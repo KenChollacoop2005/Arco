@@ -1,0 +1,219 @@
+import {
+  CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
+  WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
+  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM,
+} from '../config.js';
+import { hasPump } from './catalog.js';
+import { segmentHitsBox, toLocal } from './strings.js';
+import { groupAt } from './mounts.js';
+
+// Budgets per string type: length in cells, pivots, how deep a graze may go
+export const DRAW_RULES = {
+  power: { budget: WIRE_BUDGET_CELLS, bends: WIRE_BENDS, cut: WIRE_CUT_MM },
+  line: { budget: LINE_BUDGET_CELLS, bends: LINE_BENDS, cut: WIRE_CUT_MM },
+  water: { length: PIPE_LENGTH_CELLS, bends: PIPE_BENDS, cut: PIPE_CUT_MM },
+};
+export const DRAW_REASONS = ['too-short', 'plinth', 'blocked', 'not-straight', 'off-surface', 'hop-too-long', 'too-many-bends', 'too-long', 'over-budget', 'out-of-head', 'gravity-climb'];
+const EPS_MM = 1e-6; // lengths below this count as zero
+const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
+const ROUND = 10; // readout values to a tenth
+
+const distance = (first, second) => Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2]);
+const lerp = (from, to, share) => [0, 1, 2].map((axis) => from[axis] + (to[axis] - from[axis]) * share);
+const round = (value) => Math.round(value * ROUND) / ROUND;
+
+// Gap from a point to a box, zero inside
+function boxGap(point, box) {
+  const parts = [0, 1, 2].map((axis) => Math.max(box.min[axis] - point[axis], 0, point[axis] - box.max[axis]));
+  return Math.hypot(...parts);
+}
+
+const boxesAlong = (context, from, to) => (context.boxesNear ? context.boxesNear(from, to) : context.boxes.map((unused, index) => index)).map((index) => context.boxes[index]);
+
+// True when a point is on or close to a module or the plinth top
+export function nearSurface(context, point, reach = PIPE_SURFACE_MM) {
+  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) return true;
+  return boxesAlong(context, point, point).some((box) => boxGap(point, box) <= reach);
+}
+
+// Longest stretch of a segment inside a real module solid, and which module
+export function insideDepth(context, from, to) {
+  const length = distance(from, to);
+  const shapes = boxesAlong(context, from, to).filter((box) => segmentHitsBox(from, to, box, 0));
+  if (shapes.length === 0 || length < EPS_MM) return { mm: 0, module: null };
+  const steps = Math.max(1, Math.ceil(length / DRAW_SAMPLE_MM));
+  const piece = length / steps;
+  let run = 0;
+  let longest = 0;
+  let module = null;
+  for (let step = 0; step <= steps; step++) {
+    const point = lerp(from, to, step / steps);
+    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && groupAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point)));
+    run = hit ? run + piece : 0;
+    if (hit && run > longest) {
+      longest = run;
+      module = hit.module;
+    }
+  }
+  return { mm: longest, module };
+}
+
+// Axes a segment moves along, past the drift allowance
+const movingAxes = (from, to) => [0, 1, 2].filter((axis) => Math.abs(to[axis] - from[axis]) > AXIS_TOL_MM);
+
+// Pipe runs: the three straight runs from a point toward a target, nearest first
+export function pipeRuns(from, target) {
+  return [0, 1, 2]
+    .map((axis) => from.map((value, index) => (index === axis ? target[axis] : value)))
+    .filter((point) => distance(point, from) > EPS_MM)
+    .sort((first, second) => distance(first, target) - distance(second, target));
+}
+
+// Shape of a pipe segment: a run along a surface, a hop across a gap, or why not
+function pipeShape(context, from, to) {
+  const steps = Math.max(2, Math.ceil(distance(from, to) / DRAW_SAMPLE_MM));
+  const samples = Array.from({ length: steps + 1 }, (unused, step) => lerp(from, to, step / steps));
+  const onSurface = samples.map((point) => nearSurface(context, point));
+  if (movingAxes(from, to).length === 1 && onSurface.every(Boolean)) return { ok: true, kind: 'run' };
+  if (onSurface[Math.floor(steps / 2)]) return { ok: false, reason: 'not-straight' };
+  if (!onSurface[0] || !onSurface[steps]) return { ok: false, reason: 'off-surface' };
+  if (distance(from, to) > PIPE_CROSS_MAX_MM + EPS_MM) return { ok: false, reason: 'hop-too-long' };
+  return { ok: true, kind: 'hop' };
+}
+
+// One drawn segment: whether it may be placed and how it hangs
+export function checkSegment(context, type, from, to) {
+  if (distance(from, to) < EPS_MM) return { ok: false, reason: 'too-short', blocker: null };
+  if (from[2] < -EPS_MM || to[2] < -EPS_MM) return { ok: false, reason: 'plinth', blocker: null };
+  const rule = DRAW_RULES[type];
+  const depth = insideDepth(context, from, to);
+  if (depth.mm > rule.cut) return { ok: false, reason: 'blocked', blocker: depth.module };
+  if (type === 'water') {
+    const shape = pipeShape(context, from, to);
+    return shape.ok ? { ok: true, kind: shape.kind } : { ...shape, blocker: null };
+  }
+  // A wire lies flat along a wall, and sags across a gap
+  return { ok: true, kind: nearSurface(context, lerp(from, to, 0.5), rule.cut + PIPE_SURFACE_MM) ? 'flat' : 'span' };
+}
+
+// Head a pipe segment spends: sideways per cell, up per story, down free
+export function segmentHead(from, to) {
+  const flat = Math.hypot(to[0] - from[0], to[1] - from[1]) / CELL_MM;
+  return flat * HEAD_PER_CELL + (Math.max(0, to[2] - from[2]) / STORY_MM) * HEAD_PER_STORY_UP;
+}
+
+// Cost tint of a pipe segment: up, down or sideways
+export function segmentTilt(from, to) {
+  const rise = to[2] - from[2];
+  if (Math.abs(rise) <= AXIS_TOL_MM) return 'side';
+  return rise > 0 ? 'up' : 'down';
+}
+
+// Length, bends, head and rise of a drawn polyline
+export function measureLine(points) {
+  let length = 0;
+  let head = 0;
+  let up = 0;
+  for (let index = 1; index < points.length; index++) {
+    length += distance(points[index - 1], points[index]);
+    head += segmentHead(points[index - 1], points[index]);
+    up += Math.max(0, points[index][2] - points[index - 1][2]);
+  }
+  return { length, cells: length / CELL_MM, bends: Math.max(0, points.length - 2), head, up };
+}
+
+// Totals against limits: start is head available (water) or cells already used upstream (power, line)
+export function lineTotals(type, points, start = {}) {
+  const totals = measureLine(points);
+  const rule = DRAW_RULES[type];
+  if (totals.bends > rule.bends) return { ok: false, reason: 'too-many-bends', totals };
+  if (type === 'water') {
+    if (totals.cells > rule.length + EPS_MM) return { ok: false, reason: 'too-long', totals };
+    if (start.gravity && totals.up > AXIS_TOL_MM) return { ok: false, reason: 'gravity-climb', totals };
+    if (totals.head > (start.head === undefined ? Infinity : start.head) + EPS_MM) return { ok: false, reason: 'out-of-head', totals };
+    return { ok: true, totals };
+  }
+  if (totals.cells + (start.used || 0) > rule.budget + EPS_MM) return { ok: false, reason: 'over-budget', totals };
+  return { ok: true, totals };
+}
+
+// A whole drawn line: every segment, then its budgets
+export function checkLine(context, type, points, start = {}) {
+  const kinds = [];
+  for (let index = 1; index < points.length; index++) {
+    const segment = checkSegment(context, type, points[index - 1], points[index]);
+    if (!segment.ok) return { ...segment, at: index - 1, kinds };
+    kinds.push(segment.kind);
+  }
+  const result = lineTotals(type, points, start);
+  return { ...result, blocker: null, at: result.ok ? null : points.length - 2, kinds };
+}
+
+// Readout numbers: used and limit for length or head, and bends
+export function readout(type, points, start = {}) {
+  const totals = measureLine(points);
+  const rule = DRAW_RULES[type];
+  if (type === 'water') return { kind: 'head', used: round(totals.head), limit: start.head === undefined ? null : round(start.head), bends: totals.bends, bendLimit: rule.bends };
+  return { kind: 'length', used: round(totals.cells + (start.used || 0)), limit: rule.budget, bends: totals.bends, bendLimit: rule.bends };
+}
+
+const sameEnd = (first, second) => first.module === second.module && first.index === second.index;
+
+// Head of the water leaving a module: pumps and sources give their own, others pass on what reaches them
+// lines: drawn water lines {a, b, points}; seen guards loops
+export function headAt(modules, lines, port, seen = new Set()) {
+  const instance = modules.find((entry) => entry.id === port.module);
+  if (!instance || port.roof) return { head: GRAVITY_HEAD, gravity: true };
+  const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
+  if (pump) return { head: WATER_SOURCES[pump][1], gravity: false };
+  if (SOURCE_FAMILIES[instance.family]) return { head: GRAVITY_HEAD, gravity: true };
+  let best = null;
+  const next = new Set([...seen, instance.id]);
+  for (const line of lines) {
+    if (line.b.module !== instance.id || seen.has(line.a.module) || line.a.module === instance.id) continue;
+    const above = headAt(modules, lines, line.a, next);
+    const left = { head: above.head - measureLine(line.points).head, gravity: above.gravity };
+    if (!best || left.head > best.head) best = left;
+  }
+  return best || { head: GRAVITY_HEAD, gravity: true };
+}
+
+// True for a module that starts a fresh wire budget
+export function freshPower(instance, role) {
+  if (!instance) return false;
+  if (instance.jb || POWER_RELAYS[instance.family]) return true;
+  return !!role && (role.kind === 'source' || role.kind === 'relay');
+}
+
+// Wire cells already spent between a module and the nearest source or relay over drawn wires
+// lines: drawn power lines {a, b, points}; roleOf(instance) gives its power role
+export function wireUsedAt(modules, lines, moduleId, roleOf) {
+  const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  if (freshPower(byId.get(moduleId), roleOf(byId.get(moduleId)))) return 0;
+  const best = new Map([[moduleId, 0]]);
+  const queue = [moduleId];
+  let found = Infinity;
+  while (queue.length > 0) {
+    queue.sort((first, second) => best.get(first) - best.get(second));
+    const id = queue.shift();
+    const spent = best.get(id);
+    if (spent >= found) break;
+    for (const line of lines) {
+      const other = line.a.module === id ? line.b.module : line.b.module === id ? line.a.module : null;
+      if (other === null || other === id) continue;
+      const total = spent + measureLine(line.points).cells;
+      if (best.has(other) && best.get(other) <= total) continue;
+      best.set(other, total);
+      if (freshPower(byId.get(other), roleOf(byId.get(other)))) found = Math.min(found, total);
+      else queue.push(other);
+    }
+  }
+  return found === Infinity ? 0 : found;
+}
+
+// Full point list of a drawn connection from its two ports and pivots
+export function linePoints(first, second, pivots = []) {
+  return [first.position, ...pivots.map((point) => [...point]), second.position];
+}
+
+export { sameEnd };

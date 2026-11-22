@@ -60,8 +60,8 @@ export function stringLightDemand(runs = []) {
 
 // Water, power and plain lines of a structure as strings, seeded and render only
 // extra: added demand per module id, {water, power}, for residents' wants
-// wiring: manual connections (pinned) and cuts; base: serviceBase of these modules, reused across calls
-export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null } = {}) {
+// wiring: manual connections (pinned) and cuts; base: serviceBase of these modules, reused across calls; auto false: drawn lines only
+export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null, auto = true } = {}) {
   const addWater = extra.water || {};
   const byKey = new Map(mounts.map((port) => [portKey(port.module, port.index), port]));
   const portOf = (end) => byKey.get(portKey(end.module, end.index));
@@ -71,7 +71,7 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const pinned = manual ? manual.pinned : { power: [], water: [], line: [] };
   const cuts = manual ? manual.cuts : new Set();
   // Gravity water, then power, then pumped water
-  const gravity = planWater(modules, seedText, { ports: mounts, context, powered: new Set(), shared, extra: addWater, pinned: pinned.water, cuts });
+  const gravity = planWater(modules, seedText, { ports: mounts, context, powered: new Set(), shared, extra: addWater, pinned: pinned.water, cuts, auto });
   const wheels = {};
   for (const instance of modules) if (WHEEL_FAMILIES.includes(instance.family)) wheels[instance.id] = (gravity.solved.nodes[String(instance.id)] || { received: 0 }).received;
   // Lines first: string lights add demand to the module that feeds them
@@ -82,9 +82,9 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const plain = planLines(modules, seedText, { ports: mounts, context, owners, pinned: pinned.line, cuts });
   const lightExtra = stringLightDemand(plain.lights);
   for (const [id, amount] of Object.entries(extra.power || {})) lightExtra[id] = (lightExtra[id] || 0) + amount;
-  const power = planPower(modules, seedText, { ports: mounts, context, wheels, extra: lightExtra, shared: powerShared, pinned: pinned.power, cuts });
+  const power = planPower(modules, seedText, { ports: mounts, context, wheels, extra: lightExtra, shared: powerShared, pinned: pinned.power, cuts, auto });
   const pumpsOn = new Set(modules.filter((instance) => PUMP_KINDS[instance.family] && hasPump(instance) && power.consumers[instance.id] && power.consumers[instance.id].status === 'full').map((instance) => instance.id));
-  const water = planWater(modules, seedText, { ports: mounts, context, powered: pumpsOn, shared, extra: addWater, pinned: pinned.water, cuts });
+  const water = planWater(modules, seedText, { ports: mounts, context, powered: pumpsOn, shared, extra: addWater, pinned: pinned.water, cuts, auto });
   const pipes = water.links.map((link) => ({
     ...makeString('pipe', portOf(link.fromPort), portOf(link.toPort), link.points, { spans: link.spans, collars: solidEntries(context, link.points.slice(1, -1)) }),
     units: water.solved.links[link.id].units,

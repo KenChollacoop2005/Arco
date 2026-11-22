@@ -1,14 +1,15 @@
-import { CELL_MM, PIPE_MAX_MM, MAX_WIRES_PER_PAIR, MAX_PIPES_PER_PAIR, MAX_LINES_PER_PAIR } from '../config.js';
+import { CELL_MM, PIPE_MAX_MM, MAX_WIRES_PER_PAIR, MAX_PIPES_PER_PAIR, MAX_LINES_PER_PAIR, PIPE_HOP_SAG, WIRE_SAG, CURVE_STEPS } from '../config.js';
 import { structureMounts } from './mounts.js';
-import { stringContext, pathBlocked } from './strings.js';
+import { stringContext, pathBlocked, sagPoints, makeString } from './strings.js';
 import { pipeSearch, pipePath, pathHead } from './pipes.js';
 import { layCable, cablePoints } from './wires.js';
 import { waterGraph, linkCost } from './water.js';
-import { powerGraph, wireBetween } from './power.js';
+import { powerGraph, wireBetween, powerRole } from './power.js';
 import { lineBetween } from './lines.js';
+import { checkLine, headAt, wireUsedAt, linePoints, DRAW_REASONS } from './drawn.js';
 
 export const WIRE_TYPES = ['power', 'water', 'line']; // string types a player can connect
-export const WIRE_REASONS = ['missing-port', 'incompatible', 'same-port', 'same-part', 'port-full', 'pair-cap', 'too-long', 'blocked', 'no-route', 'not-level', 'not-power', 'not-water', 'loop']; // why a connection is refused
+export const WIRE_REASONS = ['missing-port', 'incompatible', 'same-port', 'same-part', 'port-full', 'pair-cap', 'too-long', 'blocked', 'no-route', 'not-level', 'not-power', 'not-water', 'loop', ...DRAW_REASONS]; // why a connection is refused
 export const PAIR_CAPS = { power: MAX_WIRES_PER_PAIR, water: MAX_PIPES_PER_PAIR, line: MAX_LINES_PER_PAIR }; // most strings per port pair
 const COST_ROUND = 10; // costs shown to a tenth
 
@@ -36,11 +37,20 @@ export function parseWiring(raw) {
   if (raw === undefined || raw === null) return emptyWiring();
   if (typeof raw !== 'object' || !Array.isArray(raw.connections) || !Array.isArray(raw.cuts)) return null;
   const entry = (item) => (item && endOk(item.a) && endOk(item.b) && WIRE_TYPES.includes(item.type) ? { a: endOf(item.a), b: endOf(item.b), type: item.type } : null);
-  const connections = raw.connections.map(entry);
+  const drawn = (item) => {
+    const base = entry(item);
+    if (!base || item.pivots === undefined) return base;
+    return pivotsOk(item.pivots) ? { ...base, pivots: item.pivots.map((point) => [...point]) } : null;
+  };
+  const connections = raw.connections.map(drawn);
   const cuts = raw.cuts.map(entry);
   if (connections.includes(null) || cuts.includes(null)) return null;
   return { connections, cuts };
 }
+
+// Pivots: a list of finite [x, y, z] points in mm
+const pivotsOk = (pivots) => Array.isArray(pivots) && pivots.every((point) => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite));
+export const isDrawn = (connection) => Array.isArray(connection.pivots);
 
 // Two ports as a connection: water runs out to in; else why not
 export function orient(first, second) {
@@ -157,6 +167,68 @@ export function manualRoute(base, connection) {
   return { ok: true, type: 'line', line: found.line, points: found.line.points, length: found.line.length, cost: { cells: round(found.line.length / CELL_MM) } };
 }
 
+// Drawn lines of one type as {a, b, points}, for upstream budgets; skip leaves one out
+function drawnLines(base, wiring, type, skip = null) {
+  const out = [];
+  for (const connection of wiring.connections) {
+    if (connection === skip || connection.type !== type || !isDrawn(connection)) continue;
+    const first = portIn(base, connection.a);
+    const second = portIn(base, connection.b);
+    if (first && second) out.push({ a: first, b: second, points: linePoints(first, second, connection.pivots) });
+  }
+  return out;
+}
+
+// Where a drawn line starts its budget: head at its outlet, or wire already spent upstream
+export function drawnStart(base, wiring, connection, first, second) {
+  if (connection.type === 'water') return headAt(base.modules, drawnLines(base, wiring, 'water', connection), first);
+  if (connection.type === 'line') return { used: 0 };
+  const lines = drawnLines(base, wiring, 'power', connection);
+  const roleOf = (instance) => (instance ? powerRole(instance) : null);
+  const ends = [first, second].filter(Boolean).map((port) => wireUsedAt(base.modules, lines, port.module, roleOf));
+  return { used: Math.min(...ends) };
+}
+
+// Points of a drawn line as it hangs: hops and spans sag a little
+function hangPoints(points, kinds, sagShare) {
+  const out = [points[0]];
+  kinds.forEach((kind, index) => {
+    const from = points[index];
+    const to = points[index + 1];
+    if (kind === 'hop' || kind === 'span') out.push(...sagPoints(from, to, Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * sagShare, CURVE_STEPS).slice(1));
+    else out.push(to);
+  });
+  return out;
+}
+
+// Route of a drawn connection checked by the drawing rules, shaped for the planners
+export function drawnRoute(base, connection, wiring) {
+  const first = portIn(base, connection.a);
+  const second = portIn(base, connection.b);
+  if (!first || !second) return { ok: false, reason: 'missing-port', points: [], blocker: null };
+  const oriented = orient(first, second);
+  if (!oriented.ok) return { ok: false, reason: oriented.reason, points: [], blocker: null };
+  if (oriented.connection.type !== connection.type || !sameEnd(oriented.connection.a, connection.a)) return { ok: false, reason: 'incompatible', points: [], blocker: null };
+  if (first.module === second.module) return { ok: false, reason: 'same-part', points: [first.position, second.position], blocker: null };
+  const points = linePoints(first, second, connection.pivots);
+  const start = drawnStart(base, wiring, connection, first, second);
+  const checked = checkLine(base.context, connection.type, points, start);
+  if (!checked.ok) return { ok: false, reason: checked.reason, points, blocker: checked.blocker, at: checked.at };
+  const length = checked.totals.length;
+  const cost = connection.type === 'water' ? { head: round(checked.totals.head) } : { reach: round(checked.totals.cells) };
+  if (connection.type === 'water') {
+    const hung = hangPoints(points, checked.kinds, PIPE_HOP_SAG);
+    return { ok: true, type: 'water', drawn: true, route: { points: hung, spans: [], length }, size: pathHead(points), points: hung, length, cost };
+  }
+  if (connection.type === 'power') {
+    const pieces = checked.kinds.map((kind, index) => ({ kind: kind === 'span' ? 'span' : 'stub', points: [points[index], points[index + 1]], normal: null }));
+    const route = { pieces, length, drawn: true };
+    return { ok: true, type: 'power', drawn: true, route, points: cablePoints(layCable(route, 0)).points, length, cost };
+  }
+  const hung = hangPoints(points, checked.kinds, WIRE_SAG[0]);
+  return { ok: true, type: 'line', drawn: true, line: makeString('line', first, second, hung, { drawn: true }), points: hung, length, cost };
+}
+
 // Every connection checked in order (capacity and pair cap count earlier ones); pinned routes per type and the cut keys
 export function checkWiring(base, wiring) {
   const used = new Map();
@@ -168,11 +240,11 @@ export function checkWiring(base, wiring) {
     let result = !first || !second ? { ok: false, reason: 'missing-port', points: [], blocker: null } : null;
     if (!result && [first, second].some((port) => (used.get(endKey(port)) || 0) >= port.capacity)) result = { ok: false, reason: 'port-full', points: [first.position, second.position], blocker: null };
     if (!result && (pairs.get(pairKey(first, second)) || 0) >= PAIR_CAPS[connection.type]) result = { ok: false, reason: 'pair-cap', points: [first.position, second.position], blocker: null };
-    if (!result) result = manualRoute(base, connection);
+    if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring) : manualRoute(base, connection);
     if (result.ok) {
       for (const port of [first, second]) used.set(endKey(port), (used.get(endKey(port)) || 0) + 1);
       pairs.set(pairKey(first, second), (pairs.get(pairKey(first, second)) || 0) + 1);
-      pinned[connection.type].push({ at, a: connection.a, b: connection.b, out: connection.a, in: connection.b, route: result.route, size: result.size, line: result.line });
+      pinned[connection.type].push({ at, a: connection.a, b: connection.b, out: connection.a, in: connection.b, route: result.route, size: result.size, line: result.line, drawn: isDrawn(connection) });
     }
     return { ...connection, ...result };
   });

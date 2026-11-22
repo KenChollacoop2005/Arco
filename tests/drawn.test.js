@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENGTH_CELLS, WIRE_CUT_MM, GRAVITY_HEAD, WATER_SOURCES } from '../js/config.js';
+import { normalizeVariant } from '../js/core/catalog.js';
+import { stringContext } from '../js/core/strings.js';
+import { probeSurface } from '../js/core/mounts.js';
+import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt } from '../js/core/drawn.js';
+import { serviceBase, checkWiring, parseWiring, withConnection, withCut, emptyWiring, wiringProblems } from '../js/core/wiring.js';
+import { planServices } from '../js/core/services.js';
+import { powerRole } from '../js/core/power.js';
+
+const part = (id, family, fp, h, x, y, z, extra = {}) => ({ ...normalizeVariant({ family, fp, h, seed: 7, mask: 15, roof: false, ...extra }), id, x, y, z, rot: 0 });
+const MID_Z = STORY_MM / 2; // half a story up
+const cells = (count) => count * CELL_MM;
+
+// A lone core block; its walls are probed near a corner, clear of the recessed panel
+const BLOCK = [part(1, 'core', '1x1', 1, 0, 0, 0)];
+const blockContext = stringContext(BLOCK);
+function wall(axis) {
+  const start = axis === 0 ? [-cells(1), cells(0.2), MID_Z] : [cells(0.2), -cells(1), MID_Z];
+  const direction = axis === 0 ? [1, 0, 0] : [0, 1, 0];
+  const hit = probeSurface(blockContext.opsOf(BLOCK[0]), start, direction, cells(2));
+  return hit.point[axis];
+}
+
+test('a wire straight through a body is refused, grazing a corner is allowed', () => {
+  const through = checkSegment(blockContext, 'power', [-cells(1), cells(0.5), MID_Z], [cells(2), cells(0.5), MID_Z]);
+  assert.deepEqual([through.ok, through.reason, through.blocker], [false, 'blocked', 1]);
+  // Corner at the two real walls; a 45 degree line cutting it by c mm runs c times root 2 inside
+  const cornerX = wall(0);
+  const cornerY = wall(1);
+  const cutting = (depth) => [[cornerX - cells(0.5), cornerY + depth + cells(0.5), MID_Z], [cornerX + depth + cells(0.5), cornerY - cells(0.5), MID_Z]];
+  const graze = cutting(WIRE_CUT_MM / 4);
+  assert.ok(insideDepth(blockContext, ...graze).mm > 0, 'the graze does enter the body');
+  assert.equal(checkSegment(blockContext, 'power', ...graze).ok, true);
+  assert.equal(checkSegment(blockContext, 'power', ...cutting(WIRE_CUT_MM * 2)).reason, 'blocked');
+  // A wire may not dip into the plinth
+  assert.equal(checkSegment(blockContext, 'power', [-cells(1), 0, 2], [-cells(2), 0, -1]).reason, 'plinth');
+});
+
+test('wire budget: 8 cells of straight length and 4 bends', () => {
+  const far = [-cells(3), -cells(3), MID_Z];
+  const straight = (count) => [far, [far[0] - cells(count), far[1], far[2]]];
+  assert.equal(lineTotals('power', straight(WIRE_BUDGET_CELLS)).ok, true);
+  assert.equal(lineTotals('power', straight(WIRE_BUDGET_CELLS + 0.2)).reason, 'over-budget');
+  assert.equal(lineTotals('power', straight(5), { used: 3.5 }).reason, 'over-budget', 'upstream cells count');
+  const zigzag = (bends) => Array.from({ length: bends + 2 }, (unused, index) => [far[0] - index * 5, far[1] + (index % 2) * 5, far[2]]);
+  assert.equal(lineTotals('power', zigzag(WIRE_BENDS)).ok, true);
+  assert.equal(lineTotals('power', zigzag(WIRE_BENDS + 1)).reason, 'too-many-bends');
+  assert.deepEqual(readout('power', straight(3), { used: 0.5 }), { kind: 'length', used: 3.5, limit: WIRE_BUDGET_CELLS, bends: 0, bendLimit: WIRE_BENDS });
+});
+
+test('pipes: straight runs along a surface, one hop across a gap, nothing diagonal', () => {
+  const wallX = wall(0);
+  const at = (y, z) => [wallX - 1, y, z];
+  assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(5, 20)).kind, 'run', 'up the wall');
+  assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(20, 5)).kind, 'run', 'sideways along the wall');
+  assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(20, 20)).reason, 'not-straight');
+  assert.equal(checkSegment(blockContext, 'water', [-cells(2), 0, 0.5], [-cells(4), 0, 0.5]).kind, 'run', 'along the plinth');
+  // Two blocks two cells apart: one straight hop, not three
+  const pair = [part(1, 'core', '1x1', 1, 0, 0, 0), part(2, 'core', '1x1', 1, 3, 0, 0)];
+  const context = stringContext(pair);
+  // Faces probed in each block's own frame, near a corner
+  const nearY = cells(0.2);
+  const leftFace = probeSurface(context.opsOf(pair[0]), [cells(2), nearY, MID_Z], [-1, 0, 0], cells(2)).point[0];
+  const rightFace = cells(3) + probeSurface(context.opsOf(pair[1]), [-cells(1), nearY, MID_Z], [1, 0, 0], cells(2)).point[0];
+  assert.equal(checkSegment(context, 'water', [leftFace + 0.5, nearY, MID_Z], [rightFace - 0.5, nearY, MID_Z + 3]).kind, 'hop');
+  const wide = [part(1, 'core', '1x1', 1, 0, 0, 0), part(2, 'core', '1x1', 1, 5, 0, 0)];
+  const wideContext = stringContext(wide);
+  const farFace = cells(5) + probeSurface(wideContext.opsOf(wide[1]), [-cells(1), nearY, MID_Z], [1, 0, 0], cells(2)).point[0];
+  assert.equal(checkSegment(wideContext, 'water', [leftFace + 0.5, nearY, MID_Z], [farFace - 0.5, nearY, MID_Z]).reason, 'hop-too-long');
+  // Ghost snapping offers the three straight runs, nearest first
+  assert.deepEqual(pipeRuns([0, 0, 0], [3, 10, 1])[0], [0, 10, 0]);
+});
+
+test('pipe head: sideways 1 per cell, up 2 per story, down free; bends and length capped', () => {
+  const start = [0, 0, 0];
+  const route = [start, [0, 0, 2 * STORY_MM], [cells(3), 0, 2 * STORY_MM], [cells(3), 0, 0], [cells(4), 0, 0]];
+  assert.equal(measureLine(route).head, 2 * 2 + 3 + 0 + 1);
+  assert.deepEqual(route.slice(1).map((point, index) => segmentTilt(route[index], point)), ['up', 'side', 'down', 'side']);
+  assert.equal(lineTotals('water', route, { head: 8 }).ok, true);
+  assert.equal(lineTotals('water', route, { head: 7.9 }).reason, 'out-of-head');
+  assert.equal(lineTotals('water', [start, [cells(2), 0, 0]], { head: GRAVITY_HEAD, gravity: true }).ok, true);
+  assert.equal(lineTotals('water', [start, [0, 0, 5]], { head: GRAVITY_HEAD, gravity: true }).reason, 'gravity-climb');
+  const bends = Array.from({ length: PIPE_BENDS + 3 }, (unused, index) => [index * 2, 0, 0]);
+  assert.equal(lineTotals('water', bends, { head: 99 }).reason, 'too-many-bends');
+  assert.equal(lineTotals('water', [start, [cells(PIPE_LENGTH_CELLS + 1), 0, 0]], { head: 99 }).reason, 'too-long');
+});
+
+test('head at an outlet: pumps and sources give their own, others pass on what reaches them', () => {
+  const pump = part(1, 'smallpump', '1x1', 1, 0, 0, 0);
+  const home = part(2, 'housing', '1x1', 1, 2, 0, 0);
+  const spring = part(3, 'spring', '1x1', 1, -3, -3, 0);
+  const modules = [pump, home, spring];
+  assert.deepEqual(headAt(modules, [], { module: 1 }), { head: WATER_SOURCES.smallpump[1], gravity: false });
+  assert.deepEqual(headAt(modules, [], { module: 3 }), { head: GRAVITY_HEAD, gravity: true });
+  const feed = { a: { module: 1 }, b: { module: 2 }, points: [[0, 0, 0], [cells(2), 0, 0], [cells(2), 0, STORY_MM]] };
+  assert.deepEqual(headAt(modules, [feed], { module: 2 }), { head: WATER_SOURCES.smallpump[1] - 2 - 2, gravity: false });
+  assert.deepEqual(headAt(modules, [], { module: 2, roof: true }), { head: GRAVITY_HEAD, gravity: true }, 'a gutter is gravity water');
+});
+
+test('wire budget resets at a source or relay, and runs on through consumers', () => {
+  const generator = part(1, 'generator', '1x1', 1, 0, 0, 0);
+  const first = part(2, 'housing', '1x1', 1, 3, 0, 0);
+  const second = part(3, 'housing', '1x1', 1, 6, 0, 0);
+  const relay = part(4, 'powerroom', '1x1', 1, 0, 4, 0);
+  const modules = [generator, first, second, relay];
+  const line = (a, b, length) => ({ a: { module: a }, b: { module: b }, points: [[0, 0, 0], [cells(length), 0, 0]] });
+  const roleOf = (instance) => (instance ? powerRole(instance) : null);
+  assert.equal(wireUsedAt(modules, [], 1, roleOf), 0);
+  assert.equal(wireUsedAt(modules, [line(1, 2, 5)], 2, roleOf), 5);
+  assert.equal(wireUsedAt(modules, [line(1, 2, 5), line(2, 3, 2)], 3, roleOf), 7);
+  // Through the relay the count starts again
+  assert.equal(wireUsedAt(modules, [line(1, 4, 6), line(4, 2, 2)], 2, roleOf), 2);
+  assert.equal(wireUsedAt(modules, [], 4, roleOf), 0);
+});
+
+// Generator and a house three cells apart with a clear gap
+const GENERATOR = part(1, 'generator', '1x1', 1, 0, 0, 0);
+const HOUSE = part(2, 'housing', '1x1', 1, 3, 0, 0);
+const PAIR = [GENERATOR, HOUSE];
+const pairBase = serviceBase(PAIR);
+const facing = (module, side) => pairBase.mounts.filter((port) => port.module === module && port.type === 'power' && port.active).sort((first, second) => side * (second.position[0] - first.position[0]))[0];
+
+test('a drawn wire is checked by the same rules and carries power with automatic lines off', () => {
+  const from = facing(1, 1);
+  const to = facing(2, -1);
+  const middle = [(from.position[0] + to.position[0]) / 2, from.position[1], Math.max(from.position[2], to.position[2]) + 2];
+  const connection = { a: { module: 1, index: from.index }, b: { module: 2, index: to.index }, type: 'power', pivots: [middle] };
+  const wiring = withConnection(emptyWiring(), connection);
+  const checked = checkWiring(pairBase, wiring);
+  assert.equal(checked.connections[0].ok, true, checked.connections[0].reason);
+  assert.deepEqual(wiringProblems(pairBase, wiring), []);
+  const services = planServices(PAIR, 'drawn', { base: pairBase, wiring, auto: false });
+  assert.equal(services.wires.length >= 1, true);
+  assert.equal(services.power.consumers[2].status, 'full');
+  const bare = planServices(PAIR, 'drawn', { base: serviceBase(PAIR), wiring: emptyWiring(), auto: false });
+  assert.equal(bare.wires.length, 0, 'no automatic wires');
+  // Too many pivots: the validator refuses it too
+  const twisty = { ...connection, pivots: Array.from({ length: WIRE_BENDS + 1 }, (unused, index) => [middle[0], middle[1] - 1 - index, middle[2] + index]) };
+  assert.equal(wiringProblems(pairBase, withConnection(emptyWiring(), twisty))[0].reason, 'too-many-bends');
+  // A line through a module body is refused
+  const through = { ...connection, pivots: [[GENERATOR.x * CELL_MM + cells(0.5), cells(0.5), MID_Z]] };
+  assert.equal(checkLine(pairBase.context, 'power', [from.position, ...through.pivots, to.position]).reason, 'blocked');
+});
+
+test('a layout keeps its pivots through saving, and cutting removes the drawn line', () => {
+  const connection = { a: { module: 1, index: 0 }, b: { module: 2, index: 1 }, type: 'power', pivots: [[1, 2, 3], [4.5, 5, 6]] };
+  const wiring = withConnection(emptyWiring(), connection);
+  const back = parseWiring(JSON.parse(JSON.stringify(wiring)));
+  assert.deepEqual(back, wiring);
+  assert.equal(parseWiring({ connections: [{ ...connection, pivots: [[1, 2]] }], cuts: [] }), null);
+  assert.deepEqual(parseWiring({ connections: [{ a: connection.a, b: connection.b, type: 'power' }], cuts: [] }).connections[0].pivots, undefined, 'automatic style connections stay as they were');
+  const cut = withCut(back, connection.a, connection.b, 'power', true);
+  assert.equal(cut.connections.length, 0);
+});

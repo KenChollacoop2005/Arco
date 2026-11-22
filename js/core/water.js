@@ -286,8 +286,8 @@ const portKeyOf = (port) => port.module + ':' + port.index;
 // One key for a port pair in either order
 export const pairKeyOf = (first, second) => [portKeyOf(first), portKeyOf(second)].sort().join('|');
 
-// pinned: manual pipes {out, in, route: {points, spans, length}, size}; cuts: pair keys never auto-routed
-export function planWater(modules, seedText, { ports = structureMounts(modules), context = stringContext(modules), powered = null, shared = {}, extra = {}, pinned = [], cuts = new Set() } = {}) {
+// pinned: manual pipes {out, in, route: {points, spans, length}, size}; cuts: pair keys never auto-routed; auto false lays only the pinned pipes
+export function planWater(modules, seedText, { ports = structureMounts(modules), context = stringContext(modules), powered = null, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true } = {}) {
   const world = worldFromModules(modules);
   const rng = makeRng(mixSeed(hashString(String(seedText)), WATER_SEED));
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
@@ -464,7 +464,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     links[links.length - 1].manual = true;
   }
   // Hubs first, lowest first, then consumers in a seeded order
-  const hubs = nodes.filter((node) => (node.kind === 'pump' || node.kind === 'main') && node.ins.length > 0).sort((first, second) => first.level - second.level || first.module - second.module);
+  const hubs = !auto ? [] : nodes.filter((node) => (node.kind === 'pump' || node.kind === 'main') && node.ins.length > 0).sort((first, second) => first.level - second.level || first.module - second.module);
   for (const hub of hubs) {
     for (let input = 0; input < HUB_INPUTS; input++) {
       const need = hub.kind === 'pump' ? hub.throughput - estimate.get(hub.id).units : Infinity;
@@ -475,7 +475,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     }
   }
   const noLink = new Map();
-  const consumers = rng.shuffle(nodes.filter((node) => node.kind === 'consumer'));
+  const consumers = auto ? rng.shuffle(nodes.filter((node) => node.kind === 'consumer')) : [];
   for (const node of consumers) {
     for (let input = 0; input < BASIN_INPUTS; input++) {
       const need = node.demand - estimate.get(node.id).units;

@@ -195,8 +195,8 @@ export function wireBetween(graph, context, from, to, limitMm = MANUAL_REACH * C
   return { fail: 'too-long', blocked: { route: options[0], hit: null } };
 }
 
-// pinned: manual wires {a, b, route}; cuts: pair keys never auto-routed
-export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set() }) {
+// pinned: manual wires {a, b, route}; cuts: pair keys never auto-routed; auto false strings only the pinned wires
+export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true }) {
   const seed = mixSeed(hashString(String(seedText)), POWER_SEED);
   const localRng = (key) => makeRng(mixSeed(seed, hashString(key)));
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
@@ -304,7 +304,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
   };
   // A feeder offers to its nearest nodes in batches
   const offer = (from) => {
-    if (!canFeed(from)) return;
+    if (!auto || !canFeed(from)) return;
     if (!from.queue) {
       from.queue = nodes.filter((to) => to.kind !== 'source' && to !== from && !to.connected).map((to) => ({ to, bound: lowerBound(from, to) })).filter(({ to, bound }) => {
         if (bound <= from.reachLeft + 1e-9) return true;
@@ -358,7 +358,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     }
     first.left--;
     second.left--;
-    pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false });
+    pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn });
   }
   function pinFrom(node) {
     for (const pin of pins) {
@@ -366,7 +366,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
       const side = pin.ends.indexOf(node);
       if (side < 0) continue;
       const other = pin.ends[1 - side];
-      if (other.kind === 'source' || other.connected || pin.cells > node.reachLeft + 1e-9 || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
+      if (other.kind === 'source' || other.connected || (!pin.drawn && pin.cells > node.reachLeft + 1e-9) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
       connect(node, other, { fromPort: pin.ports[side], toPort: pin.ports[1 - side], route: pin.route, cells: pin.cells, pin });
     }
   }
