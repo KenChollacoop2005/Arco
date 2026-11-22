@@ -9,7 +9,7 @@ import { layoutOf } from '../js/core/puzzleplay.js';
 import { createBuild } from '../js/core/build.js';
 
 // Daily par layout with a resident moved into a home that gets no power
-const puzzle = JSON.parse(readFileSync(new URL('../puzzles/2026-11-24.json', import.meta.url)));
+const puzzle = JSON.parse(readFileSync(new URL('./fixtures/daily-2026-11-24.json', import.meta.url)));
 const modules = layoutModules(puzzle, puzzle.par.layout);
 const DRY_HOME = 1007; // housing unit the automatic wiring leaves short
 const HELPING_WIRE = { a: { module: 1007, index: 0 }, b: { module: 1006, index: 0 }, type: 'power' }; // manual wire to the studio next door

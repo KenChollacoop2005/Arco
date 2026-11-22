@@ -14,7 +14,13 @@ import { powerRole } from './power.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome } from './residents.js';
 import { scoreLayout } from './scoring.js';
-import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom } from './wiring.js';
+import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring } from './wiring.js';
+import { prewire, keepPassing } from './prewire.js';
+
+const STRUCTURE_PROBLEMS = ['over-count', 'placement', 'site-broken', 'unstable']; // with these, lines are not judged
+
+// Puzzles with stored lines use drawn lines only; older files keep automatic ones
+export const autoFor = (puzzle) => !puzzle.wires;
 
 const PUZZLE_SALT = 0x9a221e; // keeps puzzle rolls apart from the generator
 const PAR_SALT = 0x9a2; // keeps par search rolls apart
@@ -139,8 +145,9 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
     count.set(home, (count.get(home) || 0) + 1);
     if (count.get(home) > residentCapacity(instance)) problems.push('home-full');
   }
-  // Manual strings re-checked by the same rules as automatic ones
-  if (!wiringEmpty(wiring) && wiringProblems(baseOf(modules), wiring).length > 0) problems.push('bad-wire');
+  // Lines re-checked by the drawing rules, on a structure that is itself sound
+  const unsound = problems.some((problem) => STRUCTURE_PROBLEMS.includes(problem));
+  if (!unsound && !wiringEmpty(wiring) && wiringProblems(baseOf(modules), wiring).length > 0) problems.push('bad-wire');
   return { ok: problems.length === 0, problems: [...new Set(problems)] };
 }
 
@@ -166,7 +173,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
   const key = layoutKey(layout, extra);
   let results = cache && cache.get(key);
   if (!results) {
-    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base });
+    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle) });
     if (cache) cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
@@ -299,6 +306,8 @@ function traitShare(evaluations) {
 function mutate(rng, puzzle, layout) {
   const next = { pieces: layout.pieces.map((piece) => ({ ...piece, cell: [...piece.cell] })), residents: { ...layout.residents } };
   if (layout.site) next.site = { ...layout.site };
+  // Lines stay; a move that breaks one fails the wire check
+  if (layout.wires) next.wires = layout.wires;
   if (!rng.chance(PAR_PIECE_SHARE)) {
     const modules = layoutModules(puzzle, next);
     const resident = rng.pick(puzzle.residents).id;
@@ -402,8 +411,13 @@ function tryPuzzle(seed) {
   // The answer's own services, scored once and kept for every later score of it
   const cache = new Map();
   const plain = { pieces, residents: {} };
-  const served = structureResults(layoutModules({ site: split.site, tray: removed }, plain), seed, {});
-  cache.set(layoutKey(plain, residentExtras([], {})), served);
+  const answerModules = layoutModules({ site: split.site, tray: removed }, plain);
+  // The answer's automatic lines become drawn lines a player could draw
+  const answerBase = serviceBase(answerModules);
+  const wires = prewire(answerBase, structureResults(answerModules, seed, {}, { base: answerBase }).services, seed);
+  const wired = wiringEmpty(wires) ? plain : { ...plain, wires };
+  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false });
+  cache.set(layoutKey(wired, residentExtras([], {})), served);
   const fullyServed = (id) => ['water', 'power'].every((need) => ((served.services[need] && served.services[need].consumers) || {})[layoutId(id)]?.status === 'full');
   const servedIds = new Set(answer.modules.filter((instance) => fullyServed(instance.id)).map((instance) => instance.id));
   // As many residents as the served homes hold, never under the minimum
@@ -419,8 +433,10 @@ function tryPuzzle(seed) {
     if (homes.length === 0) return { problems: ['too-few-homes'] };
     assignments[id] = rng.pick(homes);
   }
-  const answerLayout = { pieces, residents: Object.fromEntries(ids.map((id) => [id, layoutId(assignments[id])])) };
-  const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream };
+  const answerLayout = { pieces, residents: Object.fromEntries(ids.map((id) => [id, layoutId(assignments[id])])), ...(wired.wires ? { wires: wired.wires } : {}) };
+  // The site arrives with the lines between its own pieces
+  const siteWires = keepPassing(serviceBase(split.site), { connections: wiringEmpty(wires) ? [] : wires.connections.filter((connection) => siteIds.has(connection.a.module) && siteIds.has(connection.b.module)), cuts: [] });
+  const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream, wires: siteWires };
   // Traits roll first from every amenity type; what they name joins the tray after
   let chosen = null;
   for (let attempt = 0; attempt < PUZZLE_TRAIT_TRIES && !chosen; attempt++) {
@@ -444,7 +460,7 @@ function tryPuzzle(seed) {
   const puzzle = { ...base, tray, residents: chosen.residents };
   const par = findPar(puzzle, answerLayout, cache);
   if (!needsMet(scorePuzzleLayout(puzzle, par.layout, { cache, par: 0 }).evaluations)) return { problems: ['par-needs'] };
-  const startLayout = { pieces: [], residents: Object.fromEntries(chosen.residents.filter((resident) => resident.start !== null).map((resident) => [resident.id, resident.start])) };
+  const startLayout = { pieces: [], residents: Object.fromEntries(chosen.residents.filter((resident) => resident.start !== null).map((resident) => [resident.id, resident.start])), ...(siteWires.connections.length > 0 ? { wires: siteWires } : {}) };
   const startPoints = scorePuzzleLayout(puzzle, startLayout, { cache, par: 0 }).score.points;
   if (par.points < PAR_POINTS[0] || par.points > PAR_POINTS[1]) return { problems: ['par-range'] };
   if (startPoints > par.points * PAR_START_SHARE) return { problems: ['start-too-close'] };
@@ -452,9 +468,11 @@ function tryPuzzle(seed) {
 }
 
 // Puzzle from a seed; the next seeds are tried until one passes every rule
-export function generatePuzzle(seedText, { id = null } = {}) {
+// onTry(tries) is told after each failed try, for a progress bar
+export function generatePuzzle(seedText, { id = null, onTry = null } = {}) {
   const tried = [];
   for (let reroll = 0; reroll < PUZZLE_REROLLS; reroll++) {
+    if (onTry && reroll > 0) onTry(reroll);
     const seed = reroll === 0 ? String(seedText) : `${seedText}#${reroll}`;
     const result = tryPuzzle(seed);
     if (result.puzzle) return { ...result.puzzle, id: id || seed, rerolls: reroll };

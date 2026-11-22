@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { PIECE_ID_BASE } from '../js/config.js';
+import { parsePuzzle } from '../js/core/daily.js';
+import { layoutModules, scorePuzzleLayout, autoFor } from '../js/core/puzzle.js';
+import { layoutOf, puzzleStart } from '../js/core/puzzleplay.js';
+import { serviceBase, checkWiring, withCut, parseWiring, isDrawn } from '../js/core/wiring.js';
+import { nearSurface } from '../js/core/drawn.js';
+import { DRAWABLE_MM } from '../js/core/prewire.js';
+
+const PUZZLES = new URL('../puzzles/', import.meta.url);
+const files = readdirSync(PUZZLES).filter((name) => name.endsWith('.json')).sort();
+const readPuzzle = (name) => parsePuzzle(readFileSync(new URL(name, PUZZLES), 'utf8'));
+const FAST_DAY = '2026-12-18.json'; // a daily used across the puzzle tests
+
+test('every daily arrives pre-wired and par lines pass the drawing rules where a hand could draw them', () => {
+  for (const name of files) {
+    const puzzle = readPuzzle(name);
+    assert.ok(puzzle.wires, `${name} has site lines`);
+    assert.equal(autoFor(puzzle), false, `${name} uses drawn lines only`);
+    const parWires = parseWiring(puzzle.par.layout.wires);
+    assert.ok(parWires && parWires.connections.length > 0, `${name} par has lines`);
+    const modules = layoutModules(puzzle, puzzle.par.layout);
+    const base = serviceBase(modules);
+    const checked = checkWiring(base, parWires).connections;
+    checked.forEach((result, index) => assert.ok(result.ok, `${name} par line ${index}: ${result.reason}`));
+    for (const connection of parWires.connections) {
+      assert.ok(isDrawn(connection), `${name} par lines carry pivots`);
+      for (const pivot of connection.pivots) assert.ok(nearSurface(base.context, pivot, DRAWABLE_MM), `${name} pivot off any surface`);
+    }
+    // Site lines join site pieces only, and pass on the site alone
+    for (const connection of puzzle.wires.connections) assert.ok(connection.a.module < PIECE_ID_BASE && connection.b.module < PIECE_ID_BASE, name);
+    const siteBase = serviceBase(puzzleStart(puzzle).modules);
+    for (const result of checkWiring(siteBase, puzzle.wires).connections) assert.ok(result.ok, `${name} site line: ${result.reason}`);
+  }
+});
+
+test('placed pieces get no automatic lines: par without its lines scores less', () => {
+  const puzzle = readPuzzle(FAST_DAY);
+  const bare = { ...puzzle.par.layout };
+  delete bare.wires;
+  const scored = scorePuzzleLayout(puzzle, bare);
+  assert.equal(scored.valid, true);
+  assert.ok(scored.score.points < puzzle.par.points, `${scored.score.points} under par ${puzzle.par.points}`);
+});
+
+test('a site line can be cut, and restoring the stored lines brings par back', () => {
+  const puzzle = readPuzzle(FAST_DAY);
+  const wires = parseWiring(puzzle.par.layout.wires);
+  const site = puzzle.wires.connections[0];
+  assert.ok(site, 'the daily has a site line');
+  const cut = withCut(wires, site.a, site.b, site.type, true);
+  assert.equal(cut.connections.length, wires.connections.length - 1);
+  const scored = scorePuzzleLayout(puzzle, { ...puzzle.par.layout, wires: cut });
+  assert.equal(scored.valid, true);
+  assert.ok(scored.score.points <= puzzle.par.points);
+  assert.equal(scorePuzzleLayout(puzzle, { ...puzzle.par.layout, wires }).score.points, puzzle.par.points);
+  // Reset puts the site's own lines back
+  assert.deepEqual(parseWiring(puzzle.wires), puzzle.wires);
+});
+
+test('a layout keeps its drawn lines with their pivots through saving', () => {
+  const puzzle = readPuzzle(FAST_DAY);
+  const modules = layoutModules(puzzle, puzzle.par.layout);
+  const { layout } = layoutOf(modules, puzzle.par.layout.residents, puzzle.site, puzzle.par.layout.wires);
+  const back = JSON.parse(JSON.stringify(layout));
+  assert.deepEqual(parseWiring(back.wires), parseWiring(puzzle.par.layout.wires));
+  assert.ok(back.wires.connections.some((connection) => connection.pivots.length > 0), 'some lines bend');
+  assert.equal(scorePuzzleLayout(puzzle, back).score.points, puzzle.par.points);
+});

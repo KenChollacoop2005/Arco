@@ -64,7 +64,7 @@ test('a layout in progress survives a reload: saved, read back and restored to t
   const { layoutModules } = await import('../js/core/puzzle.js');
   const { layoutOf } = await import('../js/core/puzzleplay.js');
   const { PROGRESS_KEY, progressRecord, parseProgress, progressFor, restoreProgress } = await import('../js/core/puzzlestore.js');
-  const puzzle = parsePuzzle(readFileSync(new URL('../puzzles/2026-12-18.json', import.meta.url), 'utf8'));
+  const puzzle = parsePuzzle(readFileSync(new URL('./fixtures/daily-2026-12-18.json', import.meta.url), 'utf8'));
   const game = { kind: 'daily', puzzle, ranked: true, date: '2026-12-18', seed: null, test: false };
   const layout = puzzle.par.layout;
   const storage = new Map();

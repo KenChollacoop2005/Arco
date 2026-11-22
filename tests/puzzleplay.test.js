@@ -10,8 +10,8 @@ import { anchorIds, unusedTrayPieces } from '../js/core/puzzle.js';
 import { variantKey } from '../js/core/grid.js';
 import { dailyNumber, puzzleStart, trayLeft, layoutOf, scoreChange, shareText, playScore, SHARE_MARKS, submitStatus } from '../js/core/puzzleplay.js';
 
-const FAST_DAY = '2026-12-18'; // a daily that needed no reroll
-const puzzle = parsePuzzle(readFileSync(new URL(`../puzzles/${FAST_DAY}.json`, import.meta.url), 'utf8'));
+const FAST_DAY = '2026-12-18'; // a daily from before drawn lines, kept as a fixture
+const puzzle = parsePuzzle(readFileSync(new URL(`./fixtures/daily-${FAST_DAY}.json`, import.meta.url), 'utf8'));
 const variants = new Map(puzzle.tray.map((entry) => [entry.key, entry.variant]));
 
 // The par layout placed piece by piece, the way Build does it in puzzle mode
