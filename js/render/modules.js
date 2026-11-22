@@ -287,9 +287,17 @@ export function createModuleView(view, requestGeometry) {
   }
 
   // Module id and hit point under a ray
+  const hitMatrix = new THREE.Matrix4();
   function pickPoint(raycaster) {
     const hit = visibleHit(raycaster);
-    return hit ? { id: hit.object.userData.ids[hit.instanceId], point: hit.point } : null;
+    if (!hit) return null;
+    let normal = null;
+    if (hit.face) {
+      hit.object.getMatrixAt(hit.instanceId, hitMatrix);
+      hitMatrix.premultiply(hit.object.matrixWorld);
+      normal = hit.face.normal.clone().transformDirection(hitMatrix).toArray();
+    }
+    return { id: hit.object.userData.ids[hit.instanceId], point: hit.point, normal };
   }
 
   function touchBatches(settled) {

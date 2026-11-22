@@ -221,6 +221,7 @@ export const PIPE_HOP_SAG = 0.015; // sag of a pipe hop at mid span, share of th
 export const DRAW_SAMPLE_MM = 0.5; // sample spacing along a drawn segment
 export const PIVOT_OFF_MM = 1.2; // ghost pivot sits this far off the surface
 export const AXIS_TOL_MM = 0.05; // a pipe run may drift this far off its axis
+export const TILT_SLOPE = 0.3; // rise over run past this tints a pipe as up or down
 
 // Strings: pair caps, counted both ways between the same two ports
 export const MAX_WIRES_PER_PAIR = 2; // most power wires between two ports

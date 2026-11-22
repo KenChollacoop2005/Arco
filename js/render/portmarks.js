@@ -1,0 +1,269 @@
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { sectionPlanes } from './materials.js';
+
+const LIFT_MM = 0.35; // glyphs sit this far off their wall
+const MAX_MARKS = 600; // ports drawn at once
+const MARK_ORDER = 3; // drawn after modules
+const POWER_COLOR = 0xf2c230; // power plate
+const BOLT_COLOR = 0x2b2a27; // bolt on the power plate
+const WATER_COLOR = 0x2f7fc4; // water spout and ring
+const SIGN_COLOR = 0xffffff; // plus and minus on water ports
+const LINE_COLOR = 0x8a7f72; // plain line hooks
+const PLATE_MM = 1.7; // power plate radius
+const SPOUT_MM = [1.15, 1.6]; // water out spout radius and length
+const RING_MM = [0.85, 1.7]; // water in ring inner and outer radius
+const SIGN_MM = [1.3, 0.32]; // plus and minus bar length and width
+const HOOK_MM = 0.9; // plain line hook radius
+const SCALES = { shown: 1, lit: 1.45, start: 1.6, hover: 1.8 }; // glyph size per state
+const DIM_TINT = 0.55; // shown but not in play
+const GHOST_MM = 1.1; // ghost pivot radius
+const PREVIEW_MM = 0.5; // preview segment radius
+const PLACED_MM = 0.6; // placed segment radius in the overlay
+const SKETCH_MM = 0.18; // sketch stroke radius
+const PREVIEW_OPACITY = 0.55; // preview and ghost see-through
+const OK_COLOR = 0x2f9e5a; // valid preview
+const BAD_COLOR = 0xc0392b; // refused preview
+const DEEP_BAD_COLOR = 0x7a0f0a; // refused click pulse
+const SKETCH_COLOR = 0x3a3833; // pencil stroke of a fresh segment
+const SELECTED_COLOR = 0xff5a1f; // the selected line
+const TILT_COLORS = { up: 0xd08a2a, down: 0x4f86b0, side: 0x8b9296 }; // pipe segment cost tint
+const WIRE_DRAW_COLOR = 0x2b2a27; // placed wire segments
+const LINE_DRAW_COLOR = 0x5d554b; // placed plain line segments
+const SKETCH_MS = 140; // pencil stroke before the fill
+const FILL_MS = 160; // fill before the final look
+const SHAKE_MS = 320; // refused click shake
+const SHAKE_MM = 0.9; // shake sideways reach
+const SHAKE_WAVES = 4; // shake swings
+const TUBE_SIDES = 8; // facets on overlay tubes
+
+// Glyph colour per port type, for the inspector dots
+export const PORT_COLORS = { power: POWER_COLOR, 'water-out': WATER_COLOR, 'water-in': WATER_COLOR, line: LINE_COLOR };
+
+// Flat glyph parts in a frame where +z leaves the wall and +y is up
+function boltShape() {
+  const shape = new THREE.Shape();
+  const points = [[0.25, 1.1], [-0.55, -0.05], [0.0, -0.05], [-0.25, -1.1], [0.55, 0.15], [0.0, 0.15]];
+  shape.moveTo(...points[0]);
+  for (const point of points.slice(1)) shape.lineTo(...point);
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape);
+}
+
+function glyphParts() {
+  const lifted = (geometry, z) => geometry.translate(0, 0, z);
+  const spout = new THREE.CylinderGeometry(SPOUT_MM[0], SPOUT_MM[0], SPOUT_MM[1], 18, 1, false).rotateX(Math.PI / 2);
+  const bar = (wide, tall, z) => lifted(new THREE.PlaneGeometry(wide, tall), z);
+  return {
+    power: [
+      { geometry: lifted(new THREE.CircleGeometry(PLATE_MM, 24), 0), color: POWER_COLOR },
+      { geometry: lifted(boltShape(), 0.05), color: BOLT_COLOR },
+    ],
+    'water-out': [
+      { geometry: lifted(spout, SPOUT_MM[1] / 2), color: WATER_COLOR },
+      { geometry: bar(SIGN_MM[0], SIGN_MM[1], SPOUT_MM[1] + 0.02), color: SIGN_COLOR },
+      { geometry: bar(SIGN_MM[1], SIGN_MM[0], SPOUT_MM[1] + 0.03), color: SIGN_COLOR },
+    ],
+    'water-in': [
+      { geometry: lifted(new THREE.RingGeometry(RING_MM[0], RING_MM[1], 24), 0), color: WATER_COLOR },
+      { geometry: bar(SIGN_MM[0], SIGN_MM[1], 0.03), color: WATER_COLOR },
+    ],
+    line: [{ geometry: lifted(new THREE.CircleGeometry(HOOK_MM, 16), 0), color: LINE_COLOR }],
+  };
+}
+
+// Port glyphs, hidden behind walls, plus the line drawing overlay
+export function createPortMarks(view) {
+  const group = new THREE.Group();
+  view.scene.add(group);
+  const parts = glyphParts();
+  const meshes = {};
+  for (const [type, list] of Object.entries(parts)) {
+    meshes[type] = list.map((part) => {
+      const material = new THREE.MeshBasicMaterial({ color: part.color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: sectionPlanes });
+      const mesh = new THREE.InstancedMesh(part.geometry, material, MAX_MARKS);
+      mesh.count = 0;
+      mesh.renderOrder = MARK_ORDER;
+      mesh.frustumCulled = false;
+      group.add(mesh);
+      return mesh;
+    });
+  }
+  const matrix = new THREE.Matrix4();
+  const basis = new THREE.Matrix4();
+  const out = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const across = new THREE.Vector3();
+  const spot = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  const size = new THREE.Vector3();
+  const tint = new THREE.Color();
+
+  // Overlay: placed segments, preview, ghost pivot, selected line
+  const overlay = new THREE.Group();
+  overlay.renderOrder = MARK_ORDER;
+  group.add(overlay);
+  const tubeMaterial = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, clippingPlanes: sectionPlanes });
+  const preview = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(OK_COLOR, PREVIEW_OPACITY));
+  const ghost = new THREE.Mesh(new THREE.SphereGeometry(GHOST_MM, 16, 12), tubeMaterial(OK_COLOR, PREVIEW_OPACITY));
+  const selected = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(SELECTED_COLOR));
+  for (const mesh of [preview, ghost, selected]) {
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = MARK_ORDER;
+    overlay.add(mesh);
+  }
+  let placed = [];
+  let previewState = null;
+  let shakeStart = -Infinity;
+
+  function tubeGeometry(points, radius) {
+    const corners = points.map((point) => new THREE.Vector3(...point)).filter((point, index, list) => index === 0 || point.distanceTo(list[index - 1]) > 1e-6);
+    if (corners.length < 2) return null;
+    const path = new THREE.CurvePath();
+    for (let index = 1; index < corners.length; index++) path.add(new THREE.LineCurve3(corners[index - 1], corners[index]));
+    return new THREE.TubeGeometry(path, Math.max(1, corners.length - 1), radius, TUBE_SIDES, false);
+  }
+
+  function setTube(mesh, points, radius) {
+    mesh.geometry.dispose();
+    const geometry = points ? tubeGeometry(points, radius) : null;
+    mesh.geometry = geometry || new THREE.BufferGeometry();
+    mesh.visible = !!geometry;
+  }
+
+  function colorOf(segment) {
+    if (segment.type === 'water') return TILT_COLORS[segment.tilt] || TILT_COLORS.side;
+    return segment.type === 'line' ? LINE_DRAW_COLOR : WIRE_DRAW_COLOR;
+  }
+
+  // One placed segment's look at a moment: sketch, fill, final
+  function stagePlaced(segment, now) {
+    const age = now - segment.born;
+    const sketch = age < SKETCH_MS;
+    const fill = !sketch && age < SKETCH_MS + FILL_MS;
+    const share = fill ? (age - SKETCH_MS) / FILL_MS : 1;
+    const radius = sketch ? SKETCH_MM : SKETCH_MM + (PLACED_MM - SKETCH_MM) * share;
+    const key = sketch ? 'sketch' : fill ? `fill${Math.round(share * 4)}` : 'final';
+    if (segment.stage === key) return age < SKETCH_MS + FILL_MS;
+    segment.stage = key;
+    setTube(segment.mesh, segment.points, radius);
+    segment.mesh.material.color.setHex(sketch ? SKETCH_COLOR : colorOf(segment));
+    segment.mesh.material.opacity = sketch ? 0.9 : fill ? 0.6 + 0.4 * share : 1;
+    segment.mesh.material.transparent = segment.mesh.material.opacity < 1;
+    return true;
+  }
+
+  // Refused click: the preview swings sideways and pulses deep red
+  function stagePreview(now) {
+    if (!previewState) return false;
+    const age = now - shakeStart;
+    const shaking = age < SHAKE_MS;
+    const swing = shaking ? Math.sin((age / SHAKE_MS) * Math.PI * 2 * SHAKE_WAVES) * SHAKE_MM * (1 - age / SHAKE_MS) : 0;
+    const { from, to, ok, tilt, type } = previewState;
+    const side = [-(to[1] - from[1]), to[0] - from[0], 0];
+    const flat = Math.hypot(side[0], side[1]) || 1;
+    const shift = [(side[0] / flat) * swing, (side[1] / flat) * swing, flat < 1e-6 ? swing : 0];
+    const moved = (point) => point.map((value, axis) => value + shift[axis]);
+    setTube(preview, [moved(from), moved(to)], PREVIEW_MM);
+    ghost.position.set(...moved(to));
+    ghost.visible = previewState.showGhost;
+    const base = ok ? (type === 'water' ? TILT_COLORS[tilt] || OK_COLOR : OK_COLOR) : BAD_COLOR;
+    const pulse = shaking ? 1 - age / SHAKE_MS : 0;
+    tint.setHex(base).lerp(new THREE.Color(DEEP_BAD_COLOR), pulse);
+    preview.material.color.copy(tint);
+    preview.material.opacity = ok ? PREVIEW_OPACITY : PREVIEW_OPACITY + (1 - PREVIEW_OPACITY) * pulse;
+    ghost.material.color.setHex(ok ? OK_COLOR : BAD_COLOR).lerp(new THREE.Color(DEEP_BAD_COLOR), pulse);
+    return shaking;
+  }
+
+  view.onFrame((delta, now) => {
+    let busy = false;
+    for (const segment of placed) busy = stagePlaced(segment, now) || busy;
+    busy = stagePreview(now) || busy;
+    return busy;
+  });
+
+  return {
+    // ports: [{position, normal, type, state}], state one of shown, dim, lit, start, hover
+    setPorts(ports) {
+      const counts = {};
+      for (const type of Object.keys(meshes)) counts[type] = 0;
+      for (const port of ports.slice(0, MAX_MARKS)) {
+        const list = meshes[port.type];
+        if (!list) continue;
+        const scale = SCALES[port.state] || 1;
+        out.set(port.normal[0], port.normal[1], port.normal[2]).normalize();
+        up.set(0, 0, 1);
+        if (Math.abs(out.z) > 0.9) up.set(0, 1, 0);
+        across.crossVectors(up, out).normalize();
+        up.crossVectors(out, across).normalize();
+        basis.makeBasis(across, up, out);
+        turn.setFromRotationMatrix(basis);
+        spot.set(port.position[0] + out.x * LIFT_MM, port.position[1] + out.y * LIFT_MM, port.position[2] + out.z * LIFT_MM);
+        size.set(scale, scale, scale);
+        matrix.compose(spot, turn, size);
+        const order = counts[port.type]++;
+        tint.setRGB(1, 1, 1).multiplyScalar(port.state === 'dim' ? DIM_TINT : 1);
+        for (const mesh of list) {
+          mesh.setMatrixAt(order, matrix);
+          mesh.setColorAt(order, tint);
+        }
+      }
+      for (const [type, list] of Object.entries(meshes)) {
+        for (const mesh of list) {
+          mesh.count = counts[type];
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+      }
+      view.requestRender();
+    },
+    // Preview from the last point to the ghost; null hides it
+    setPreview(state) {
+      previewState = state;
+      if (!state) {
+        preview.visible = false;
+        ghost.visible = false;
+      }
+      stagePreview(performance.now());
+      view.requestRender();
+    },
+    // Refused click on the current preview
+    shake() {
+      shakeStart = performance.now();
+      view.requestRender();
+    },
+    // Placed segments of the line being drawn: [{from, to, type, tilt, key}]
+    setPlaced(segments) {
+      const now = performance.now();
+      const keep = new Map(placed.map((segment) => [segment.key, segment]));
+      const next = [];
+      for (const segment of segments) {
+        const old = keep.get(segment.key);
+        if (old) {
+          keep.delete(segment.key);
+          next.push(old);
+          continue;
+        }
+        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(colorOf(segment)));
+        mesh.frustumCulled = false;
+        mesh.renderOrder = MARK_ORDER;
+        overlay.add(mesh);
+        next.push({ ...segment, points: [segment.from, segment.to], born: now, stage: null, mesh });
+      }
+      for (const gone of keep.values()) {
+        overlay.remove(gone.mesh);
+        gone.mesh.geometry.dispose();
+        gone.mesh.material.dispose();
+      }
+      placed = next;
+      for (const segment of placed) stagePlaced(segment, now);
+      view.requestRender();
+    },
+    setSelected(points) {
+      setTube(selected, points, PLACED_MM * 1.25);
+      view.requestRender();
+    },
+    colors: { power: POWER_COLOR, water: WATER_COLOR, tilt: TILT_COLORS },
+  };
+}

@@ -9,7 +9,7 @@ import { COPY } from './copy.js';
 import { bindDrawer } from './drawers.js';
 import { footprintText, floorText, categoryLabel } from './cards.js';
 import { stringTypeOf, pairKey } from '../core/wiring.js';
-import { PORT_COLORS } from '../render/wiretool.js';
+import { PORT_COLORS } from '../render/portmarks.js';
 
 const RULE_ORDER = ['size', 'base', 'overhang', 'bridge', 'wall', 'solid'];
 const WATER_STATUS = { full: 'waterFull', partial: 'waterPartial', dry: 'waterDry' }; // consumer status to copy key

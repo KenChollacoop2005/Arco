@@ -3,6 +3,7 @@ import { STORY_MM, CELL_MM, CURVE_LIGHT_STEPS, PIPE_RADIUS_MM } from '../config.
 import { sectionPlanes } from './materials.js';
 import { flowMaterial, quadGeometry, STREAM_COLOR, STREAM_OPACITY } from './waterworks.js';
 import { sheetQuads } from '../core/falls.js';
+import { segmentTilt } from '../core/drawn.js';
 
 // Port fittings: color, size across, size up, depth off the wall
 const PORT_LOOK = {
@@ -13,7 +14,7 @@ const PORT_LOOK = {
 };
 // String looks: color, radius, radius on weak devices
 const STRING_LOOK = {
-  pipe: [0x737d82, PIPE_RADIUS_MM, 0.6],
+  pipe: [0xffffff, PIPE_RADIUS_MM, 0.6],
   wire: [0x1f1f1f, 0.42, 0.3],
   line: [0x101010, 0.25, 0.2],
 };
@@ -30,6 +31,11 @@ const LAUNDRY_THICK_MM = 0.15; // washing thickness
 const TARP_SAG_MM = 3; // tarp middle hangs this far below its corners
 const TARP_OPACITY = 0.9; // tarps let a little light through
 const TARP_LIGHT = 2; // most tarps on weak devices
+const PIPE_TILT_COLORS = { up: 0xb9824a, down: 0x5f87a6, side: 0x737d82 }; // pipe tint by cost: up warm, down cool
+const ARROW_EVERY_MM = 0.9 * CELL_MM; // flow arrow spacing along a pipe
+const ARROW_MM = [0.75, 1.5]; // flow arrow radius and length, past the pipe
+const ARROW_COLOR = 0xf4f1ea; // flow arrow tint
+const ARROW_MIN_MM = 4; // pipe pieces shorter than this get no arrow
 
 // Ports, pipes, cables, lines and overflow; render only, never picked or exported
 export function createStrings(view) {
@@ -37,6 +43,7 @@ export function createStrings(view) {
   group.visible = false;
   view.scene.add(group);
   const cube = new THREE.BoxGeometry(1, 1, 1);
+  const cone = new THREE.ConeGeometry(1, 1, 10, 1, false);
   const tube = new THREE.CylinderGeometry(1, 1, 1, TUBE_SIDES, 1, false);
   const metal = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.1, clippingPlanes: sectionPlanes });
   const looks = {};
@@ -148,7 +155,25 @@ export function createStrings(view) {
         }
       }
     }
-    addMesh(tube, looks[type], pieces.length, (mesh) => pieces.forEach(([from, to], order) => mesh.setMatrixAt(order, tubeMatrix(from, to, radius))));
+    addMesh(tube, looks[type], pieces.length, (mesh) => pieces.forEach(([from, to], order) => {
+      mesh.setMatrixAt(order, tubeMatrix(from, to, radius));
+      if (type === 'pipe') mesh.setColorAt(order, tint.setHex(PIPE_TILT_COLORS[segmentTilt(from, to)]));
+    }));
+    // Small arrows show which way the water runs
+    if (type === 'pipe' && !light) {
+      const arrows = [];
+      for (const [from, to] of pieces) {
+        const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+        if (length < ARROW_MIN_MM) continue;
+        for (let at = ARROW_EVERY_MM / 2; at < length; at += ARROW_EVERY_MM) arrows.push({ from, to, share: at / length, length });
+      }
+      addMesh(cone, metal, arrows.length, (mesh) => arrows.forEach((arrow, order) => {
+        const middle3 = [0, 1, 2].map((axis) => arrow.from[axis] + (arrow.to[axis] - arrow.from[axis]) * arrow.share);
+        const step = [0, 1, 2].map((axis) => ((arrow.to[axis] - arrow.from[axis]) / arrow.length) * ARROW_MM[1] / 2);
+        mesh.setMatrixAt(order, tubeMatrix(middle3.map((value, axis) => value - step[axis]), middle3.map((value, axis) => value + step[axis]), radius + ARROW_MM[0] - PIPE_RADIUS_MM));
+        mesh.setColorAt(order, tint.setHex(ARROW_COLOR));
+      }));
+    }
     // A yellow tag near each end of a power cable
     if (type === 'wire') {
       const tags = strings.flatMap((string) => [[string.points[1], string.points[2]], [string.points[string.points.length - 2], string.points[string.points.length - 3]]]);

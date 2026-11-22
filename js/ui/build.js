@@ -32,7 +32,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   const copyListeners = [];
 
   // The wiring tool pauses placing, moving and module keys
-  const active = () => (app.mode === 'generate' || app.mode === 'puzzle') && app.tool !== 'wire';
+  const active = () => (app.mode === 'generate' || app.mode === 'puzzle') && !app.tool;
   const cards = () => tray || entries;
 
   for (const value of [ALL, ...Object.keys(CATEGORY_COPY)]) {
@@ -215,9 +215,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
-    // Undo and redo still work while wiring
-    const wiringUndo = app.tool === 'wire' && command && (key === 'z' || key === 'y') && (app.mode === 'generate' || app.mode === 'puzzle');
-    if ((!active() && !wiringUndo) || TYPING_TAGS.includes(event.target.tagName)) return;
+    if (!active() || TYPING_TAGS.includes(event.target.tagName)) return;
     // Undo while moving only puts the module back
     if (command && moving() !== null && (key === 'z' || key === 'y')) pick(null);
     else if (command && key === 'z' && !event.shiftKey) step(build.undo());

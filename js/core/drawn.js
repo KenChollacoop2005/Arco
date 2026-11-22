@@ -1,7 +1,7 @@
 import {
   CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
-  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM,
+  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE,
 } from '../config.js';
 import { hasPump } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
@@ -105,7 +105,7 @@ export function segmentHead(from, to) {
 // Cost tint of a pipe segment: up, down or sideways
 export function segmentTilt(from, to) {
   const rise = to[2] - from[2];
-  if (Math.abs(rise) <= AXIS_TOL_MM) return 'side';
+  if (Math.abs(rise) <= Math.max(AXIS_TOL_MM, TILT_SLOPE * Math.hypot(to[0] - from[0], to[1] - from[1]))) return 'side';
   return rise > 0 ? 'up' : 'down';
 }
 

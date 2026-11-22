@@ -51,6 +51,20 @@ export function createPicker(canvas, rig, moduleView, handlers) {
     return [origin.x + direction.x * reach, origin.y + direction.y * reach, 0];
   }
 
+  // Surface under the pointer: point, outward normal and module id, plinth top included
+  function surfaceAt(event) {
+    aim(event);
+    const { origin, direction } = raycaster.ray;
+    const hit = moduleView.pickPoint(raycaster);
+    if (hit) {
+      const normal = hit.normal && hit.normal[0] * direction.x + hit.normal[1] * direction.y + hit.normal[2] * direction.z < 0 ? hit.normal : direction.toArray().map((value) => -value);
+      return { point: hit.point.toArray(), normal, module: hit.id };
+    }
+    if (direction.z >= 0) return null;
+    const reach = -origin.z / direction.z;
+    return { point: [origin.x + direction.x * reach, origin.y + direction.y * reach, 0], normal: [0, 0, 1], module: null };
+  }
+
   canvas.addEventListener('pointerdown', (event) => {
     pressed = event.button === 0 ? [event.clientX, event.clientY] : null;
   });
@@ -61,5 +75,5 @@ export function createPicker(canvas, rig, moduleView, handlers) {
     if (travel <= CLICK_SLOP_PX) handlers.onPick(pickAt(event), event.shiftKey, event);
   });
   canvas.addEventListener('dblclick', (event) => handlers.onDouble(pickAt(event)));
-  return { targetAt, pointAt, rayAt, idAt: pickAt };
+  return { targetAt, pointAt, rayAt, surfaceAt, idAt: pickAt };
 }

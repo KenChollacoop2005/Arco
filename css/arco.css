@@ -623,7 +623,7 @@ body[data-mode='collection'] .section-controls { display: none; }
 .wire-bar { top: auto; bottom: var(--gap); }
 .wire-bar .assembly-count { min-width: 300px; max-width: 520px; text-align: left; font-family: var(--font-ui); }
 .wire-peek { position: fixed; left: 0; top: 0; z-index: 9; margin: 0; padding: 2px 7px; border: 1px solid var(--ink); background: var(--paper); font: 12px var(--font-mono); pointer-events: none; white-space: nowrap; }
-#wireTool[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+#showLines[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 body.wiring #residentCards, body.wiring #buildPalette { pointer-events: none; opacity: 0.55; }
 .port-list { margin: 0; padding: 0; list-style: none; }
 .port-list > li { padding: 6px 0; border-top: 1px solid var(--hairline); }

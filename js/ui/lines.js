@@ -1,0 +1,431 @@
+import { COPY } from './copy.js';
+import { PIVOT_OFF_MM } from '../config.js';
+import { FAMILIES } from '../core/catalog.js';
+import { stringTypeOf, orient, withConnection, withCut, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
+import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt } from '../core/drawn.js';
+import { STATE_HIGHLIGHT } from '../render/materials.js';
+
+const PORT_HIT_PX = 12; // press and hover reach around a port
+const STRING_HIT_PX = 7; // click reach around a line
+const DEPTH_SLACK_MM = 2.5; // a port this close behind the surface still counts as seen
+const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
+const STRING_TYPES = { pipes: 'water', wires: 'power', lines: 'line', lights: 'line' }; // service lists a player can cut, by string type
+const PEEK_OFFSET_PX = [16, 18]; // readout offset from the cursor
+const REFUSED_MS = 1600; // a refused click's reason stays this long
+
+// Drawing lines by hand: press a port, click pivots, click a lit port to finish
+// hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
+// context() -> string context, showLines() -> bool, setStates(map or null), onDrawing(on)
+export function setupLines(app, hooks) {
+  const query = (selector) => document.querySelector(selector);
+  const bar = query('#wireBar');
+  const text = query('#wireText');
+  const cutButton = query('#wireCut');
+  const peek = query('#wirePeek');
+  let drawing = null;
+  let hoveredModule = null;
+  let hoveredPort = null;
+  let selected = null;
+  let refusedUntil = 0;
+  let lastEvent = null;
+
+  const enabled = () => !!app.structure && (app.mode === 'generate' || app.mode === 'puzzle');
+  const portsNow = () => {
+    const flows = hooks.flows();
+    return flows ? flows.ports.filter((port) => port.active !== false && stringTypeOf(port.type)) : [];
+  };
+  // The worker sends active ports only, without the flag
+  const baseNow = () => ({ modules: hooks.modules(), mounts: portsNow().map((port) => ({ ...port, active: true })), context: hooks.context() });
+
+  function screen(point) {
+    const rect = hooks.canvas.getBoundingClientRect();
+    const projected = hooks.project(point);
+    return [rect.left + ((projected[0] + 1) / 2) * rect.width, rect.top + ((1 - projected[1]) / 2) * rect.height];
+  }
+
+  // A port the camera can see: nothing nearer sits on the ray to it
+  function seen(port, event) {
+    const surface = hooks.picker.surfaceAt(event);
+    if (!surface) return true;
+    const eye = hooks.eye();
+    const toPort = Math.hypot(...port.position.map((value, axis) => value - eye[axis]));
+    const toSurface = Math.hypot(...surface.point.map((value, axis) => value - eye[axis]));
+    return toPort <= toSurface + DEPTH_SLACK_MM;
+  }
+
+  function nearestPort(event, list) {
+    let best = null;
+    for (const port of list) {
+      const [x, y] = screen(port.position);
+      const gap = Math.hypot(x - event.clientX, y - event.clientY);
+      if (gap <= PORT_HIT_PX && (!best || gap < best.gap)) best = { port, gap };
+    }
+    return best && seen(best.port, event) ? best.port : null;
+  }
+
+  // Ends already on each port, from the current lines
+  function portLoad() {
+    const flows = hooks.flows();
+    const load = new Map();
+    if (!flows) return load;
+    for (const list of Object.keys(STRING_TYPES)) for (const string of flows.services[list] || []) for (const end of [string.from, string.to]) load.set(endKey(end), (load.get(endKey(end)) || 0) + 1);
+    return load;
+  }
+
+  // Ports the line being drawn may finish on
+  function finishPorts() {
+    if (!drawing) return [];
+    const load = portLoad();
+    return portsNow().filter((port) => port.module !== drawing.start.module && orient(drawing.start, port).ok && (load.get(endKey(port)) || 0) < port.capacity);
+  }
+
+  const visiblePorts = () => (hooks.showLines() ? portsNow() : portsNow().filter((port) => port.module === hoveredModule));
+
+  function render() {
+    let shown = [];
+    if (drawing) {
+      const lit = new Set(drawing.finish.map(endKey));
+      shown = portsNow().filter((port) => lit.has(endKey(port)) || endKey(port) === endKey(drawing.start) || hooks.showLines()).map((port) => {
+        const key = endKey(port);
+        const state = key === endKey(drawing.start) ? 'start' : !lit.has(key) ? 'dim' : drawing.target && endKey(drawing.target) === key ? 'hover' : 'lit';
+        return { ...port, state };
+      });
+    } else {
+      shown = visiblePorts().map((port) => ({ ...port, state: hoveredPort && endKey(hoveredPort) === endKey(port) ? 'hover' : 'shown' }));
+    }
+    hooks.marks.setPorts(shown);
+  }
+
+  function say(message) {
+    text.textContent = message;
+    bar.hidden = !drawing && !selected;
+    cutButton.hidden = !selected;
+  }
+
+  function hint() {
+    if (performance.now() < refusedUntil) return;
+    if (drawing) say(COPY.lineHintDrawing);
+    else if (selected) say(selected.string.manual ? COPY.lineHintDrawn : COPY.lineHintAuto);
+    else say('');
+  }
+
+  function reasonText(result) {
+    const reason = COPY.wireReasons[result.reason] || result.reason;
+    const blocker = result.blocker !== null && result.blocker !== undefined ? hooks.modules().find((instance) => instance.id === result.blocker) : null;
+    return blocker ? `${reason}: ${FAMILIES[blocker.family].label}` : reason;
+  }
+
+  // Budget start for the line: head at its outlet, or wire spent upstream
+  function startOf(start) {
+    const base = baseNow();
+    if (drawing.type === 'water' && start.type === 'water-in') {
+      const heads = drawing.finish.map((port) => drawnStart(base, hooks.wiring(), { type: 'water' }, port, start).head);
+      return { head: heads.length > 0 ? Math.max(...heads) : 0, reversed: true };
+    }
+    return drawnStart(base, hooks.wiring(), { type: drawing.type }, start, start);
+  }
+
+  // Points in the direction the budget is counted: outlet first for water
+  const counted = (points) => (drawing.budget.reversed ? [...points].reverse() : points);
+
+  function begin(port) {
+    clearSelection();
+    drawing = { start: port, type: stringTypeOf(port.type), points: [port.position], redo: [], target: null, ghost: null, ok: false, finish: [] };
+    drawing.finish = finishPorts();
+    drawing.budget = startOf(port);
+    hooks.onDrawing(true);
+    placedChanged();
+    render();
+    hint();
+  }
+
+  function end() {
+    drawing = null;
+    peek.hidden = true;
+    hooks.marks.setPreview(null);
+    hooks.marks.setPlaced([]);
+    hooks.setStates(null);
+    hooks.onDrawing(false);
+    render();
+    hint();
+  }
+
+  function placedChanged() {
+    const points = drawing ? drawing.points : [];
+    hooks.marks.setPlaced(points.slice(1).map((point, index) => ({ from: points[index], to: point, type: drawing.type, tilt: segmentTilt(...(drawing.budget && drawing.budget.reversed ? [point, points[index]] : [points[index], point])), key: `${index}:${points[index].join(',')}:${point.join(',')}` })));
+  }
+
+  // Ghost pivot under the cursor, or the lit port it would finish on
+  function ghostAt(event) {
+    const target = nearestPort(event, drawing.finish);
+    if (target) return { point: target.position, port: target };
+    const surface = hooks.picker.surfaceAt(event);
+    if (!surface) return null;
+    const raw = surface.point.map((value, axis) => value + surface.normal[axis] * PIVOT_OFF_MM);
+    if (drawing.type !== 'water') return { point: raw, port: null };
+    const last = drawing.points[drawing.points.length - 1];
+    const context = hooks.context();
+    for (const run of pipeRuns(last, raw)) if (checkSegment(context, 'water', last, run).ok) return { point: run, port: null };
+    return { point: raw, port: null };
+  }
+
+  // Whether the segment to the ghost may be placed, with the readout numbers
+  function judge(ghost) {
+    const last = drawing.points[drawing.points.length - 1];
+    const segment = checkSegment(hooks.context(), drawing.type, last, ghost.point);
+    // A pivot adds a bend before the line can end; a port ends it here
+    const points = ghost.port ? [...drawing.points, ghost.point] : [...drawing.points, ghost.point, ghost.point];
+    const totals = lineTotals(drawing.type, counted(points), drawing.budget);
+    const ok = segment.ok && (totals.ok || (!ghost.port && totals.reason === 'out-of-head' && drawing.budget.reversed));
+    return { ok, result: !segment.ok ? segment : totals, numbers: readout(drawing.type, counted([...drawing.points, ghost.point]), drawing.budget) };
+  }
+
+  function readoutText(numbers) {
+    const limit = numbers.limit === null ? COPY.lineNoLimit : numbers.limit;
+    const template = numbers.kind === 'head' ? COPY.lineReadoutHead : COPY.lineReadoutLength;
+    return template.replace('{used}', numbers.used).replace('{limit}', limit).replace('{bends}', numbers.bends).replace('{bendLimit}', numbers.bendLimit);
+  }
+
+  function showPeek(event, message) {
+    peek.textContent = message;
+    peek.hidden = false;
+    peek.style.transform = `translate(${event.clientX + PEEK_OFFSET_PX[0]}px, ${event.clientY + PEEK_OFFSET_PX[1]}px)`;
+  }
+
+  function move(event) {
+    lastEvent = event;
+    if (!enabled()) return;
+    if (!drawing) {
+      const id = hooks.picker.idAt(event);
+      const port = nearestPort(event, visiblePorts());
+      const changed = id !== hoveredModule || (port ? endKey(port) : null) !== (hoveredPort ? endKey(hoveredPort) : null);
+      hoveredModule = id;
+      hoveredPort = port;
+      if (changed) render();
+      return;
+    }
+    const ghost = ghostAt(event);
+    drawing.ghost = ghost;
+    const target = ghost && ghost.port ? ghost.port : null;
+    const retarget = (target ? endKey(target) : null) !== (drawing.target ? endKey(drawing.target) : null);
+    drawing.target = target;
+    if (retarget) render();
+    if (!ghost) {
+      hooks.marks.setPreview(null);
+      peek.hidden = true;
+      return;
+    }
+    const verdict = judge(ghost);
+    drawing.ok = verdict.ok;
+    drawing.verdict = verdict;
+    const last = drawing.points[drawing.points.length - 1];
+    hooks.marks.setPreview({ from: last, to: ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port });
+    showPeek(event, verdict.ok ? readoutText(verdict.numbers) : `${readoutText(verdict.numbers)} · ${reasonText(verdict.result)}`);
+  }
+
+  function refuse(result) {
+    hooks.marks.shake();
+    refusedUntil = performance.now() + REFUSED_MS;
+    say(`${COPY.lineRefused} ${reasonText(result)}.`);
+    if (result.blocker !== null && result.blocker !== undefined) hooks.setStates(new Map([[result.blocker, STATE_HIGHLIGHT]]));
+  }
+
+  async function finish(port) {
+    const oriented = orient(drawing.start, port);
+    const forward = oriented.connection.a.module === drawing.start.module && oriented.connection.a.index === drawing.start.index;
+    const pivots = drawing.points.slice(1).map((point) => [...point]);
+    const connection = { ...oriented.connection, pivots: forward ? pivots : pivots.reverse() };
+    const result = drawnRoute(baseNow(), connection, hooks.wiring());
+    if (!result.ok) {
+      refuse(result);
+      return;
+    }
+    const wiring = withConnection(hooks.wiring(), connection);
+    end();
+    say(COPY.wireWorking);
+    await hooks.setWiring(wiring);
+    const manual = (hooks.flows() && hooks.flows().services.manual) || [];
+    const status = manual[manual.length - 1];
+    say(status && !status.ok ? `${COPY.lineRefused} ${reasonText(status)}.` : COPY.lineDone);
+  }
+
+  function addPivot() {
+    drawing.points.push(drawing.ghost.point);
+    drawing.redo = [];
+    placedChanged();
+    hooks.setStates(null);
+  }
+
+  function back() {
+    if (!drawing) return false;
+    if (drawing.points.length <= 1) {
+      end();
+      return true;
+    }
+    drawing.redo.push(drawing.points.pop());
+    placedChanged();
+    if (lastEvent) move(lastEvent);
+    return true;
+  }
+
+  function forward() {
+    if (!drawing || drawing.redo.length === 0) return false;
+    drawing.points.push(drawing.redo.pop());
+    placedChanged();
+    if (lastEvent) move(lastEvent);
+    return true;
+  }
+
+  // Lines a player can select and cut
+  function stringsNow() {
+    const flows = hooks.flows();
+    if (!flows || !hooks.linesShown()) return [];
+    const out = [];
+    for (const [list, type] of Object.entries(STRING_TYPES)) for (const string of flows.services[list] || []) out.push({ type, string });
+    return out;
+  }
+
+  function nearestString(event) {
+    let best = null;
+    for (const entry of stringsNow()) {
+      const spots = entry.string.points.map(screen);
+      for (let index = 1; index < spots.length; index++) {
+        const gap = segmentGap([event.clientX, event.clientY], spots[index - 1], spots[index]);
+        if (gap <= STRING_HIT_PX && (!best || gap < best.gap)) best = { entry, gap };
+      }
+    }
+    return best ? best.entry : null;
+  }
+
+  function clearSelection() {
+    selected = null;
+    hooks.marks.setSelected(null);
+  }
+
+  async function cut() {
+    if (!selected) return;
+    const { from, to, manual } = selected.string;
+    const wiring = withCut(hooks.wiring(), from, to, selected.type, !!manual);
+    clearSelection();
+    say(COPY.wireWorking);
+    await hooks.setWiring(wiring);
+    say(manual ? COPY.wireRemoved : COPY.wireCutDone);
+  }
+
+  // Pressing on a seen port starts a line
+  function press(event) {
+    if (event.button !== 0 || event.target !== hooks.canvas || drawing || !enabled() || app.tool) return;
+    const port = nearestPort(event, visiblePorts());
+    if (!port) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    begin(port);
+  }
+
+  // A click on the scene: place a pivot, finish, or select a line
+  function click(event) {
+    if (!enabled()) return false;
+    if (drawing) {
+      move(event);
+      if (!drawing.ghost) return true;
+      if (!drawing.ok) refuse(drawing.verdict ? drawing.verdict.result : { reason: 'blocked', blocker: null });
+      else if (drawing.ghost.port) finish(drawing.ghost.port);
+      else addPivot();
+      return true;
+    }
+    const string = nearestString(event);
+    if (!string) {
+      if (!selected) return false;
+      clearSelection();
+      hint();
+      return false;
+    }
+    selected = string;
+    hooks.marks.setSelected(string.string.points);
+    hint();
+    return true;
+  }
+
+  window.addEventListener('pointerdown', press, true);
+  hooks.canvas.addEventListener('pointermove', move);
+  hooks.canvas.addEventListener('pointerleave', () => {
+    peek.hidden = true;
+    if (!drawing && (hoveredModule !== null || hoveredPort)) {
+      hoveredModule = null;
+      hoveredPort = null;
+      render();
+    }
+  });
+  cutButton.addEventListener('click', cut);
+  window.addEventListener('keydown', (event) => {
+    if (TYPING_TAGS.includes(event.target.tagName) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const command = event.ctrlKey || event.metaKey;
+    let used = false;
+    if (drawing) {
+      if (command && key === 'z' && !event.shiftKey) used = back();
+      else if (command && (key === 'y' || key === 'z')) used = forward();
+      else if (command) return;
+      else if (key === 'escape') {
+        end();
+        used = true;
+      } else if (key === 'backspace' || key === 'delete') used = back();
+    } else if (selected && !command) {
+      if (key === 'delete' || key === 'backspace') {
+        cut();
+        used = true;
+      } else if (key === 'escape') {
+        clearSelection();
+        hint();
+        used = true;
+      }
+    }
+    if (!used) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  // A new structure or another mode drops a half-drawn line
+  app.modeListeners.push(() => {
+    if (drawing && !enabled()) end();
+    clearSelection();
+    hint();
+    render();
+  });
+  app.analysisListeners.push(() => {
+    if (drawing) {
+      drawing.finish = finishPorts();
+      drawing.budget = startOf(drawing.start);
+    }
+    if (selected && !stringsNow().some((entry) => pairKey(entry.string.from, entry.string.to) === pairKey(selected.string.from, selected.string.to))) clearSelection();
+    render();
+    hint();
+  });
+  app.structureListeners.push((result, phase) => {
+    if (phase !== 'start') return;
+    if (drawing) end();
+    clearSelection();
+    hint();
+  });
+
+  return {
+    drawing: () => !!drawing,
+    click,
+    // Right-click while drawing takes back the last pivot
+    back,
+    // Inspector's Connect from here starts a line at that port
+    startFrom(endPoint) {
+      if (!enabled()) return;
+      const port = portsNow().find((entry) => endKey(entry) === endKey(endPoint));
+      if (port) begin(port);
+    },
+    render,
+  };
+}
+
+// Pixel distance from a point to a segment
+function segmentGap(point, from, to) {
+  const along = [to[0] - from[0], to[1] - from[1]];
+  const length = along[0] * along[0] + along[1] * along[1];
+  const share = length === 0 ? 0 : Math.max(0, Math.min(1, ((point[0] - from[0]) * along[0] + (point[1] - from[1]) * along[1]) / length));
+  return Math.hypot(point[0] - (from[0] + along[0] * share), point[1] - (from[1] + along[1] * share));
+}

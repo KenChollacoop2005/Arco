@@ -12,9 +12,10 @@ import { createStrings } from './render/strings.js';
 import { createPicker } from './render/picking.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, sharedUniforms } from './render/materials.js';
 import * as THREE from '../vendor/three/three.module.min.js';
-import { setupWiring } from './ui/wiring.js';
+import { setupLines } from './ui/lines.js';
 import { withCut } from './core/wiring.js';
-import { createWireMarks } from './render/wiretool.js';
+import { stringContext } from './core/strings.js';
+import { createPortMarks } from './render/portmarks.js';
 import { createInspector } from './ui/inspector.js';
 import { setupExport } from './ui/exportpanel.js';
 import { setupCollection } from './ui/collection.js';
@@ -158,7 +159,7 @@ function refreshDuplicate() {
 }
 
 // Connections drawer: Connect from here opens the wiring tool, Cut cuts that string
-const wireHooks = { connectFrom: (end) => wiringTool.startFrom(end), cut: (group) => cutFromInspector(group) };
+const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
   inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null }, selected);
@@ -166,7 +167,6 @@ function showInspector() {
   // Puzzle anchors can be looked at but not turned or returned
   const anchored = !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id);
   for (const id of ['#buildRotate', '#buildDelete', '#buildReturn']) query(id).disabled = !selected || anchored;
-  query('#wireTool').disabled = !app.structure || app.structure.modules.length === 0;
   query('#actionNote').hidden = !anchored;
   query('#actionNote').textContent = anchored ? COPY.anchorNote : '';
   refreshDuplicate();
@@ -192,7 +192,7 @@ function select(id, extend) {
 
 const picker = createPicker(canvas, rig, modules, {
   onPick(id, extend, event) {
-    if (wiringTool.click(event) || growTool.click(event) || residentPanel.click(id) || builder.click(event)) return;
+    if (lineTool.click(event) || growTool.click(event) || residentPanel.click(id) || builder.click(event)) return;
     select(id, extend);
   },
   onDouble(id) {
@@ -226,7 +226,7 @@ app.structureListeners.push(async (result, phase) => {
   app.analysis = null;
   drawing.setServices(null);
   for (const listener of app.analysisListeners) listener(null, result);
-  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring() }).catch(() => null);
+  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines() }).catch(() => null);
   if (app.structure !== result || !analysis) return;
   app.analysis = freezeDeep(analysis);
   const flows = app.analysis.flows;
@@ -393,14 +393,20 @@ app.structureListeners.push((result, phase) => {
 });
 query('#physicsToggle').addEventListener('change', refreshDecor);
 
+// Lines show with Show lines, while drawing, and always in a puzzle
+function linesShown() {
+  return !!toggles.get('flows') || app.tool === 'line' || app.mode === 'puzzle';
+}
+// Puzzles use drawn lines only; the sandbox also lays its own
+const autoLines = () => app.world !== 'puzzle';
+
 // Strings show on a finished, still structure only
 function refreshFlows() {
   const still = app.structure && builtResult === app.structure && app.analysis && app.analysis.flows;
   const services = still ? app.analysis.flows.services : null;
   const { pipes, wires, lines, sheets, laundry, tarps } = services || {};
   strings.set(services ? { ports: drawnPorts(app.analysis.flows.ports, services), pipes, wires, lines, sheets, laundry, tarps } : {}, toggles.light);
-  // The wiring tool always shows the strings
-  strings.setShown((toggles.get('flows') || app.tool === 'wire') && app.mode !== 'drawing' && !query('#physicsToggle').checked);
+  strings.setShown(linesShown() && app.mode !== 'drawing' && !query('#physicsToggle').checked);
 }
 bindToggle(toggles, query('#flowsToggle'), { id: 'flows', on: false });
 toggles.watch('flows', refreshFlows);
@@ -520,8 +526,9 @@ function pinAt(event) {
 canvas.addEventListener('contextmenu', (event) => {
   const start = rightDown;
   rightDown = null;
-  if (wiringTool.active()) {
-    wiringTool.cancel();
+  if (lineTool.drawing()) {
+    lineTool.back();
+    event.preventDefault();
     event.stopPropagation();
     return;
   }
@@ -543,7 +550,7 @@ async function rewire() {
   if (!structure || !app.analysis) return;
   const token = ++rewireToken;
   const started = performance.now();
-  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring() }).catch(() => null);
+  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines() }).catch(() => null);
   if (token !== rewireToken || app.structure !== structure || !report || !app.analysis) return;
   app.rewireWorkerMs = Math.round(performance.now() - started);
   app.rewireSolve = { ms: report.solveMs, reused: report.reused };
@@ -556,29 +563,35 @@ async function rewire() {
   app.rewireMs = Math.round(performance.now() - started);
 }
 
-const wireMarks = createWireMarks(view);
-const wiringTool = setupWiring(app, {
+const portMarks = createPortMarks(view);
+// Collision context for drawing, made once per structure
+let drawContext = { structure: null, context: null };
+function contextNow() {
+  if (drawContext.structure !== app.structure) drawContext = { structure: app.structure, context: stringContext(app.structure ? app.structure.modules : []) };
+  return drawContext.context;
+}
+const lineTool = setupLines(app, {
   canvas,
   project: (point) => {
     const projected = new THREE.Vector3(...point).project(rig.camera);
     return [projected.x, projected.y];
   },
-  marks: wireMarks,
+  eye: () => rig.camera.position.toArray(),
+  picker,
+  marks: portMarks,
   flows: () => app.analysis && app.analysis.flows,
   modules: () => (app.structure ? app.structure.modules : []),
   wiring: () => builder.wiring(),
   setWiring: (next) => (builder.setWiring(next) ? rewire() : Promise.resolve()),
-  revert: () => {
-    builder.undo();
-    rewire();
-  },
-  candidates: (from, wiring) => analyst.call({ kind: 'candidates', modules: app.structure.modules, from: { module: from.module, index: from.index }, wiring }),
-  // Refused routes light their blocker; null puts every module back
+  context: contextNow,
+  showLines: () => !!toggles.get('flows'),
+  linesShown,
+  // Refused lines light their blocker; null puts every module back
   setStates: (map) => {
     for (const instance of app.structure ? app.structure.modules : []) modules.setState(instance.id, map && map.has(instance.id) ? map.get(instance.id) : app.selection.includes(instance.id) ? STATE_SELECTED : STATE_NORMAL);
   },
-  onToggle: (on) => {
-    app.tool = on ? 'wire' : null;
+  onDrawing: (on) => {
+    app.tool = on ? 'line' : null;
     if (on) {
       builder.cancel();
       residentPanel.cancel();
@@ -588,7 +601,23 @@ const wiringTool = setupWiring(app, {
     refreshFlows();
   },
 });
-query('#wireDone').addEventListener('click', () => wiringTool.setActive(false));
+// Show lines: every port and line, from the action box or the L key
+const showLinesButton = query('#showLines');
+function refreshShowLines() {
+  showLinesButton.setAttribute('aria-pressed', String(!!toggles.get('flows')));
+}
+showLinesButton.addEventListener('click', () => {
+  toggles.set('flows', !toggles.get('flows'));
+});
+toggles.watch('flows', refreshShowLines);
+toggles.watch('flows', () => lineTool.render());
+refreshShowLines();
+window.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
+  if (app.mode !== 'generate' && app.mode !== 'puzzle') return;
+  toggles.set('flows', !toggles.get('flows'));
+  event.preventDefault();
+});
 function cutFromInspector(group) {
   if (builder.setWiring(withCut(builder.wiring(), group.from, group.to, group.type, group.manual))) rewire();
 }
