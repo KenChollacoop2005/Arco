@@ -10,12 +10,13 @@ export const BONES = ['head', 'torso', 'hips', 'handL', 'handR']; // parts that 
 const MM_PER_M = STORY_MM / FIGURE_STORY_M; // model mm per real metre
 
 // Peg proportions as shares of height
-const HEAD_SHARE = 0.2; // head radius
+const HEAD_SHARE = 0.26; // head radius; the body below is about one head tall
 const HEAD_SIZES = [0.9, 1, 1.1]; // seeded head size factors
 const HEIGHT_STEP_M = 0.05; // heights roll in steps people can see
 const NECK_SINK = 0.9; // body top sits this far into the head radius
 const WAIST_SHARE = 0.46; // waist height as a share of the body
-const SHOULDER_DOME = 0.42; // rounded shoulder cap height, share of the top radius
+const SHOULDER_DOME = 0.62; // rounded shoulder cap height, share of the top radius
+const BASE_ROUND = 0.45; // rounded foot height, share of the base radius
 const HAND_R = 0.055; // floating hand radius
 const HAND_Z = 0.36; // hand height
 const HAND_OUT = 0.075; // hand gap outside the body
@@ -99,7 +100,11 @@ function partsInMetres(params, joints) {
   // Two-tone peg body: torso over hips, one frustum together
   put({ kind: 'cone', a: joints.waist, b: joints.neck, r1: waistR, r2: topR }, 'torso', 'top', { name: 'torso', ...patternOn('top') });
   put({ kind: 'dome', c: joints.neck, r: topR, h: topR * SHOULDER_DOME }, 'torso', 'top', { name: 'shoulders' });
-  put({ kind: 'cone', a: joints.base, b: joints.waist, r1: baseR, r2: waistR }, 'hips', 'bottom', { name: 'hips', ...patternOn('bottom') });
+  // Hips stand on a soft rounded foot instead of a sharp rim
+  const footZ = Math.min(baseR * BASE_ROUND, joints.waist[2] / 2);
+  const footR = bodyRadius(params, footZ, neckZ);
+  put({ kind: 'cone', a: [0, 0, footZ], b: joints.waist, r1: footR, r2: waistR }, 'hips', 'bottom', { name: 'hips', ...patternOn('bottom') });
+  put({ kind: 'bowl', c: [0, 0, footZ], r: footR, h: footZ }, 'hips', 'bottom');
   // Round glossy head and two floating hands
   put({ kind: 'sphere', c: joints.head, r: R }, 'head', 'skin', { name: 'head', gloss: true });
   for (const name of ['handL', 'handR']) put({ kind: 'sphere', c: joints[name], r: HAND_R * H }, name, 'skin', { name, gloss: true });
@@ -218,8 +223,8 @@ function partsInMetres(params, joints) {
   return parts;
 }
 
-const PART_POINTS = { capsule: ['a', 'b'], sphere: ['c'], dome: ['c'], box: ['c'], cone: ['a', 'b'], ring: ['c'] }; // point fields per part kind
-const PART_SIZES = { capsule: ['r'], sphere: ['r'], dome: ['r', 'h'], box: [], cone: ['r1', 'r2'], ring: ['r', 'tube'] }; // length fields per part kind
+const PART_POINTS = { capsule: ['a', 'b'], sphere: ['c'], dome: ['c'], bowl: ['c'], box: ['c'], cone: ['a', 'b'], ring: ['c'] }; // point fields per part kind
+const PART_SIZES = { capsule: ['r'], sphere: ['r'], dome: ['r', 'h'], bowl: ['r', 'h'], box: [], cone: ['r1', 'r2'], ring: ['r', 'tube'] }; // length fields per part kind
 
 // A whole figure in model mm: params, joints and parts
 export function makeFigure(looks) {
@@ -238,6 +243,7 @@ export function makeFigure(looks) {
 // Highest point of one part, mm
 export function partTop(part) {
   if (part.kind === 'dome') return part.c[2] + part.h;
+  if (part.kind === 'bowl') return part.c[2];
   if (part.kind === 'sphere') return part.c[2] + part.r * (part.squash ? part.squash[2] : 1);
   const reach = part.kind === 'box' ? part.size[2] / 2 : part.kind === 'ring' ? part.r + part.tube : part.kind === 'cone' ? 0 : part.r;
   return Math.max(...PART_POINTS[part.kind].map((field) => part[field][2] + reach));

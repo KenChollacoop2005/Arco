@@ -87,11 +87,11 @@ function disc(batch, centre, normal, across, second, radius, steps, color) {
   for (let step = 0; step < steps; step++) batch.index.push(...(facing ? [start, start + 1 + step, start + 2 + step] : [start, start + 2 + step, start + 1 + step]));
 }
 
-// Sphere or upper half dome, optionally squashed per axis
-function ellipsoid(batch, centre, radii, [cols, rows], color, fromV = 0) {
+// Sphere, upper half dome or lower half bowl, optionally squashed per axis
+function ellipsoid(batch, centre, radii, [cols, rows], color, fromV = 0, toV = 1) {
   grid(batch, cols, rows, (u, v) => {
     const theta = u * Math.PI * 2;
-    const phi = (fromV + (1 - fromV) * v) * Math.PI;
+    const phi = (fromV + (toV - fromV) * v) * Math.PI;
     const dir = [Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), -Math.cos(phi)];
     return [centre.map((value, axis) => value + dir[axis] * radii[axis]), dir.map((value, axis) => value / radii[axis])];
   }, color);
@@ -156,6 +156,7 @@ function tessellate(batch, part, color) {
     const squash = part.squash || [1, 1, 1];
     ellipsoid(batch, part.c, squash.map((value) => value * part.r), part.name === 'head' ? ROUND.head : ROUND.sphere, color);
   } else if (part.kind === 'dome') ellipsoid(batch, part.c, [part.r, part.r, part.h], ROUND.head, color, 0.5);
+  else if (part.kind === 'bowl') ellipsoid(batch, part.c, [part.r, part.r, part.h], ROUND.head, color, 0, 0.5);
   else if (part.kind === 'cone') cone(batch, part.a, part.b, part.r1, part.r2, color);
   else if (part.kind === 'capsule') {
     cone(batch, part.a, part.b, part.r, part.r, color, ROUND.capsule[0]);

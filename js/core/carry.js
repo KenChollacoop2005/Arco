@@ -9,6 +9,8 @@ export const CARRY = {
   waistSpring: 60, // waist bend stiffness
   waistDamping: 6.2, // waist bend damping
   waistCouple: 0.6, // hips lag the torso's swing by this share
+  waistFlick: 1500, // cursor speed past which the hips lag less and swing with the torso, px/s
+  flickFade: 4, // how fast a flick is forgotten, per second
   stretchSpring: 200, // stretch stiffness
   stretchDamping: 14, // stretch damping
   stretchGain: 0.000027, // settled stretch per px/s² of upward pull
@@ -38,7 +40,7 @@ const MAX_DT_S = 1 / 20; // longer frames are cut to this
 const spring = () => ({ angle: 0, speed: 0 });
 
 export function makeCarry(cursor = [0, 0]) {
-  return { torso: spring(), waist: spring(), stretch: spring(), hands: [spring(), spring()], yaw: spring(), cursor: [...cursor], velocity: [0, 0] };
+  return { torso: spring(), waist: spring(), stretch: spring(), hands: [spring(), spring()], yaw: spring(), cursor: [...cursor], velocity: [0, 0], flick: 0 };
 }
 
 // Soft limit: past the comfort range a spring stiffens toward the edge
@@ -79,6 +81,8 @@ export function stepCarry(carry, cursor, dt, tune = CARRY) {
   if (size > tune.maxAccel) accel = accel.map((value) => (value * tune.maxAccel) / size);
   const [ax, ay] = accel.map((value) => value * tune.force);
   const pull = Math.max(tune.gravity * tune.minGravity, tune.gravity - ay);
+  // Recent top speed, fading, so the swing after a flick still carries the hips
+  carry.flick = Math.max(Math.hypot(...carry.velocity), (carry.flick || 0) * Math.exp(-tune.flickFade * time));
   const steps = Math.ceil(time / STEP_S - 1e-9);
   const step = time / steps;
   const { torso, waist, stretch, hands, yaw } = carry;
@@ -87,7 +91,9 @@ export function stepCarry(carry, cursor, dt, tune = CARRY) {
     const torsoAccel = -(pull * Math.sin(torso.angle) + ax * tune.torsoForce * Math.cos(torso.angle)) / tune.torsoLength - tune.torsoSpring * torso.angle - tune.torsoDamping * torso.speed;
     advance(torso, torsoAccel, tune.maxTorso, step, tune);
     // Hips bend at the waist, lagging the torso
-    advance(waist, -tune.waistSpring * waist.angle - tune.waistDamping * waist.speed - tune.waistCouple * torsoAccel, tune.maxWaist, step, tune);
+    // A fast flick carries the hips with the torso instead of bending at the waist
+    const lag = tune.waistCouple * Math.min(1, (tune.waistFlick / Math.max(carry.flick, 1e-9)) ** 2);
+    advance(waist, -tune.waistSpring * waist.angle - tune.waistDamping * waist.speed - lag * torsoAccel, tune.maxWaist, step, tune);
     // Upward pulls stretch the body, downward ones squash it
     advance(stretch, -tune.stretchSpring * stretch.angle - tune.stretchDamping * stretch.speed - tune.stretchSpring * tune.stretchGain * ay, tune.maxStretch, step, tune);
     // Each hand on an invisible arm from the shoulder
