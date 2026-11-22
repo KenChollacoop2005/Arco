@@ -159,6 +159,10 @@ export const PORT_RAY_IN_MM = 13; // probe reaches this far inside the cell edge
 export const PORT_RAY_STEP_MM = 0.25; // probe step before refining
 export const PORT_TRIES = 8; // seeded spots tried per port
 export const PORT_FRONT_MM = 2; // space a port needs in front of it
+export const EXTRA_PORT_SHARES = [0.6, 0.3, 0.1]; // base set, one extra, one extra of each
+export const EXTRA_POWER_SHARE = 0.5; // chance a single extra port is power, else water
+export const PORT_FALLBACK_TRIES = 48; // wider tries when a needed port type is missing
+export const PORT_FALLBACK_ALONG = [0.1, 0.9]; // spot along a cell edge for fallback tries, share
 
 // Strings: water
 export const WATER_QUARTERS = 4; // units are counted in quarters inside the solver
@@ -202,6 +206,21 @@ export const LINE_SAG = [0.03, 0.08]; // plain line sag at mid span, share of th
 export const CURVE_STEPS = 10; // straight pieces per hanging string
 export const CURVE_LIGHT_STEPS = 4; // pieces per hanging string on weak devices
 export const WIRE_OUT_MM = 1.2; // cable ends this far off the bracket
+
+// Strings: lines drawn by hand
+export const WIRE_BUDGET_CELLS = 8; // wire length from the last source or relay, cells
+export const WIRE_BENDS = 4; // most pivots on one wire
+export const LINE_BUDGET_CELLS = 3; // plain line length, cells
+export const LINE_BENDS = 2; // most pivots on one plain line
+export const PIPE_LENGTH_CELLS = 12; // longest pipe, cells
+export const PIPE_BENDS = 6; // most pivots on one pipe
+export const WIRE_CUT_MM = 2.5; // a wire may graze a body up to this deep
+export const PIPE_CUT_MM = 0.6; // a pipe may graze a body up to this deep
+export const PIPE_SURFACE_MM = 3.5; // a pipe run keeps within this of a surface
+export const PIPE_HOP_SAG = 0.015; // sag of a pipe hop at mid span, share of the span
+export const DRAW_SAMPLE_MM = 0.5; // sample spacing along a drawn segment
+export const PIVOT_OFF_MM = 1.2; // ghost pivot sits this far off the surface
+export const AXIS_TOL_MM = 0.05; // a pipe run may drift this far off its axis
 
 // Strings: pair caps, counted both ways between the same two ports
 export const MAX_WIRES_PER_PAIR = 2; // most power wires between two ports

@@ -1,6 +1,6 @@
-import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM } from '../config.js';
+import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
-import { FAMILIES, hasPump, JUNCTION_FAMILIES } from './catalog.js';
+import { FAMILIES, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
 import { buildRecipe } from './recipes.js';
 import { variantColliders } from './physics.js';
@@ -10,6 +10,9 @@ import { inShape, groupAt, inBox } from './kit.js';
 export { inShape, groupAt };
 
 const MOUNT_SEED = 0x90b7; // keeps port rolls apart from shape rolls
+const FALLBACK_SEED = 0x5f1d; // keeps fallback tries apart from the base rolls
+const EXTRA_MOUNT_SEED = 0x2c4b; // keeps extra port spots apart from the base rolls
+const WATER_TYPES = ['water-in', 'water-out']; // string ports that carry water
 const REFINE_STEPS = 14; // halvings after the probe hits
 const ALONG = [0.15, 0.85]; // default spot along a cell edge, share
 const WIDE_Z = [0.08, 0.96]; // height range of the fallback tries, share
@@ -152,12 +155,12 @@ function edgeGroups(rule, variant, cells) {
 }
 
 // One port on a real surface, or null when every try misses
-function placePort(ops, rule, variant, group, rng) {
+function placePort(ops, rule, variant, group, rng, tries = PORT_TRIES) {
   const height = variant.h * STORY_MM;
   const [alongLow, alongHigh] = rule.along || ALONG;
-  for (let attempt = 0; attempt < PORT_TRIES * 2; attempt++) {
+  for (let attempt = 0; attempt < tries * 2; attempt++) {
     // Second half of the tries uses the whole wall height
-    const wide = attempt >= PORT_TRIES;
+    const wide = attempt >= tries;
     const { side, cell, story } = rng.pick(group);
     const normal = SIDES[side];
     const tangent = [-normal[1], normal[0]];
@@ -179,6 +182,24 @@ function placePort(ops, rule, variant, group, rng) {
   return null;
 }
 
+// Wider rule for a missing port: any wall, whole height, most of the edge
+function fallbackPort(ops, rule, variant, cells, rng) {
+  const wide = { ...rule, sides: 'any', each: 'module', along: PORT_FALLBACK_ALONG, z: [0, 1], zMm: undefined };
+  const group = edgeGroups(wide, variant, cells)[0];
+  return group ? placePort(ops, wide, variant, group, rng, PORT_FALLBACK_TRIES) : null;
+}
+
+// Rules for the seeded extra ports, copied from the family's own rules
+function extraRules(variant, used, rng) {
+  const extras = [];
+  const firstOf = (types) => used.find((rule) => types.includes(rule.type) && !rule.roof) || used.find((rule) => types.includes(rule.type));
+  const power = firstOf(['power']);
+  if (variant.xp & XP_POWER && power) extras.push({ ...power, each: 'module', relay: undefined, capacity: undefined });
+  const waters = WATER_TYPES.filter((type) => used.some((rule) => rule.type === type));
+  if (variant.xp & XP_WATER && waters.length > 0) extras.push({ ...firstOf([rng.pick(waters)]), each: 'module' });
+  return extras.map((rule) => ({ ...rule, extra: true }));
+}
+
 const portCache = new Map();
 
 // String ports of a variant in its local mesh frame, from its seed
@@ -190,14 +211,28 @@ export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []
     const { ops } = buildRecipe(variant);
     const cells = FOOTPRINTS[variant.fp];
     const rng = makeRng(mixSeed(variant.seed >>> 0, MOUNT_SEED));
-    for (const rule of rules) {
-      const kind = PORT_TYPES[rule.type];
-      if (!kind || (rule.when === 'pump' && !hasPump(variant)) || (rule.when === 'jbox' && !variant.jb)) continue;
+    const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb);
+    const add = (rule, port) => ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...(rule.extra ? { extra: true } : {}), ...port });
+    const used = rules.filter(applies);
+    for (const rule of used) {
       for (const group of edgeGroups(rule, variant, cells)) {
         const port = placePort(ops, rule, variant, group, rng);
-        if (!port) continue;
-        ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? kind.capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...port });
+        if (port) add(rule, port);
       }
+    }
+    // A needed type with no spot gets wider tries on any wall
+    const fallbackRng = makeRng(mixSeed(variant.seed >>> 0, FALLBACK_SEED));
+    for (const rule of used) {
+      if (ports.some((port) => port.type === rule.type)) continue;
+      const port = fallbackPort(ops, rule, variant, cells, fallbackRng);
+      if (port) add(rule, port);
+    }
+    // Seeded extras go after the base set so base indices never move
+    const extraRng = makeRng(mixSeed(variant.seed >>> 0, EXTRA_MOUNT_SEED));
+    for (const rule of extraRules(variant, used, extraRng)) {
+      const group = edgeGroups({ ...rule, each: 'module' }, variant, cells)[0];
+      const port = (group && placePort(ops, rule, variant, group, extraRng)) || fallbackPort(ops, rule, variant, cells, extraRng);
+      if (port) add(rule, port);
     }
   }
   if (rules === MOUNT_PORTS[variant.family]) portCache.set(key, ports);

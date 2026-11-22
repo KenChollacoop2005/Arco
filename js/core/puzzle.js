@@ -3,7 +3,7 @@ import {
   PUZZLE_SPLIT_TRIES, PUZZLE_TRAY_CARDS, PUZZLE_DECOYS, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
   PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES,
 } from '../config.js';
-import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
+import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
 import { checkPlacement, supportsUnder } from './placement.js';
 import { checkStability } from './stability.js';
@@ -234,7 +234,10 @@ export function homeNeeds(residents) {
 export function missingPieces(rng, residents, modules) {
   const present = new Set(modules.map((instance) => instance.family));
   const added = [];
-  const variantOfFamily = (family) => normalizeVariant({ family: family.id, fp: family.footprints[0], h: family.minStories, seed: rng.int(1, 0x7fffffff), mask: 15, roof: false });
+  const variantOfFamily = (family) => {
+    const seed = rng.int(1, 0x7fffffff);
+    return normalizeVariant({ family: family.id, fp: family.footprints[0], h: family.minStories, seed, mask: 15, roof: false, xp: rollExtraPorts(seed) });
+  };
   for (const need of neededFamilies(residents)) {
     if (need.some((id) => present.has(id))) continue;
     const family = FAMILIES[need[need.length - 1]];
@@ -268,7 +271,8 @@ function decoyOf(rng, base) {
   const pickFamily = FAMILIES[rng.chance(0.5) ? base.family : rng.pick(siblings.length > 0 ? siblings : [base.family])];
   const fp = rng.pick(pickFamily.footprints);
   const h = rng.int(pickFamily.minStories, Math.min(pickFamily.maxStories, pickFamily.minStories + 2));
-  return normalizeVariant({ family: pickFamily.id, fp, h, seed: rng.int(1, 0x7fffffff), mask: base.mask, roof: !!base.roof });
+  const seed = rng.int(1, 0x7fffffff);
+  return normalizeVariant({ family: pickFamily.id, fp, h, seed, mask: base.mask, roof: !!base.roof, xp: rollExtraPorts(seed) });
 }
 
 function addToTray(tray, variant, count = 1) {

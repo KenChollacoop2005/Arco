@@ -1,5 +1,6 @@
 import { cleanProfiles } from './profiles.js';
 import { makeRng, mixSeed } from './rng.js';
+import { EXTRA_PORT_SHARES, EXTRA_POWER_SHARE } from '../config.js';
 
 export const ROLE_GROUPS = [
   'Structure',
@@ -230,6 +231,20 @@ export function defaultPlacement(instance) {
   return 'Facade';
 }
 
+// Extra string ports on a variant: bit flags
+export const XP_POWER = 1; // one extra power port
+export const XP_WATER = 2; // one extra water port
+const EXTRA_PORT_SEED = 0x3e71; // keeps the extra port roll apart from shape rolls
+
+// Seeded extra ports: none, one of power or water, or one of each
+export function rollExtraPorts(seed) {
+  const rng = makeRng(mixSeed(seed >>> 0, EXTRA_PORT_SEED));
+  const roll = rng.range(0, 1);
+  if (roll < EXTRA_PORT_SHARES[0]) return 0;
+  if (roll < EXTRA_PORT_SHARES[0] + EXTRA_PORT_SHARES[1]) return rng.chance(EXTRA_POWER_SHARE) ? XP_POWER : XP_WATER;
+  return XP_POWER | XP_WATER;
+}
+
 export function normalizeVariant(variant) {
   const family = FAMILIES[variant.family];
   const record = {
@@ -250,6 +265,8 @@ export function normalizeVariant(variant) {
   if (variant.jb && JUNCTION_FAMILIES.includes(variant.family)) record.jb = 1;
   // A beacon is a render only fitting on an antenna
   if (variant.bc && BEACON_FAMILIES.includes(variant.family)) record.bc = 1;
+  // Extra string ports, seeded where the variant was made
+  if (Number.isInteger(variant.xp) && (variant.xp & (XP_POWER | XP_WATER))) record.xp = variant.xp & (XP_POWER | XP_WATER);
   // Bridge ends; docked ends plug into their docks and stay open
   if (Number.isInteger(variant.ends) && variant.ends > 0 && END_FAMILIES.includes(variant.family) && !record.dock) record.ends = variant.ends & 15;
   return record;
