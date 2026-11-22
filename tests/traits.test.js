@@ -28,8 +28,8 @@ const WALLED = [part(1, 'housing', '1x1', 1, 0, 0, 0), part(2, 'core', '1x1', 1,
 const LONE = [part(1, 'housing', '1x1', 1, 0, 0, 0), part(2, 'clinic', '1x1', 1, 3, 0, 0), part(3, 'disposal', '1x1', 1, -4, -4, 0)];
 
 test('wants high up, low down and outward wall, met and not', () => {
-  assert.deepEqual([want(STACK, { id: 'high', story: 2 }, { home: 2 }).met, want(STACK, { id: 'high', story: 2 }, { home: 1 }).reason], [true, 'too-low']);
-  assert.deepEqual([want(STACK, { id: 'low', story: 1 }, { home: 1 }).met, want(STACK, { id: 'low', story: 1 }, { home: 2 }).reason], [true, 'too-high']);
+  assert.deepEqual([want(STACK, { id: 'high', floor: 3 }, { home: 2 }).met, want(STACK, { id: 'high', floor: 3 }, { home: 1 }).reason], [true, 'too-low']);
+  assert.deepEqual([want(STACK, { id: 'low', floor: 2 }, { home: 1 }).met, want(STACK, { id: 'low', floor: 2 }, { home: 2 }).reason], [true, 'too-high']);
   assert.equal(want(LONE, { id: 'outward' }, { home: 1 }).met, true);
   assert.deepEqual(want(WALLED, { id: 'outward' }, { home: 1 }), { id: 'outward', met: false, reason: 'no-outward-wall' });
 });
@@ -102,8 +102,8 @@ test('hates of the surroundings: industry or smoke, noise, disposal, the dark, f
 });
 
 test('hates of the home: heights, ground floor, stairs only, long walk, crowding, no view, an amenity, a rival', () => {
-  assert.equal(hate(STACK, { id: 'heights', story: 2 }, { home: 2 }).triggered, true);
-  assert.equal(hate(STACK, { id: 'heights', story: 3 }, { home: 2 }).triggered, false);
+  assert.equal(hate(STACK, { id: 'heights', floor: 3 }, { home: 2 }).triggered, true);
+  assert.equal(hate(STACK, { id: 'heights', floor: 4 }, { home: 2 }).triggered, false);
   assert.equal(hate(STACK, { id: 'ground' }, { home: 1 }).triggered, true);
   assert.equal(hate(STACK, { id: 'ground' }, { home: 2 }).triggered, false);
   assert.equal(hate(STACK, { id: 'stairs' }, { home: 2 }).triggered, true);
@@ -123,8 +123,8 @@ test('hates of the home: heights, ground floor, stairs only, long walk, crowding
 });
 
 test('dreams about the building: tall, bridged, a roof garden, a market', () => {
-  assert.equal(dream(STACK, { id: 'tall', stories: 4 }, { home: 3 }).met, true, 'the stack is 4 stories');
-  assert.equal(dream(LONE, { id: 'tall', stories: 4 }, { home: 1 }).reason, 'too-short');
+  assert.equal(dream(STACK, { id: 'tall', floors: 4 }, { home: 3 }).met, true, 'the stack is 4 floors');
+  assert.equal(dream(LONE, { id: 'tall', floors: 4 }, { home: 1 }).reason, 'too-short');
   const towers = [part(1, 'housing', '1x1', 3, 0, 0, 0), part(2, 'housing', '1x1', 3, 4, 0, 0), part(3, 'walkway', '1x3', 1, 1, 0, 2)];
   assert.equal(dream(towers, { id: 'bridge' }, { home: 1 }).met, true);
   assert.equal(dream(towers.slice(0, 2), { id: 'bridge' }, { home: 1 }).reason, 'no-bridge');
@@ -172,13 +172,13 @@ function neverBoth(first, second) {
   if (first.kind === second.kind && first.id === second.id) return true;
   const exact = [['want:alone', 'want:roommate'], ['want:stepfree', 'hate:stairs'], ['want:outward', 'hate:view'], ['want:lit', 'hate:dark'], ['want:stay', 'want:move']];
   if (exact.some(([one, two]) => has(one, two))) return true;
-  // Home story z: high wants z >= story, low z <= story, heights hates z > story, ground hates z = 0
+  // Home floor f: high wants f >= floor, low f <= floor, heights hates f > floor, ground hates f = 1
   const highLow = has('want:high', 'want:low');
-  if (highLow && highLow[0].story > highLow[1].story) return true;
+  if (highLow && highLow[0].floor > highLow[1].floor) return true;
   const highHeights = has('want:high', 'hate:heights');
-  if (highHeights && highHeights[0].story > highHeights[1].story) return true;
+  if (highHeights && highHeights[0].floor > highHeights[1].floor) return true;
   const lowGround = has('want:low', 'hate:ground');
-  if (lowGround && lowGround[0].story < 1) return true;
+  if (lowGround && lowGround[0].floor < 2) return true;
   // Next to a resident counts their home next door, and so does a feud with them
   const friendFeud = has('want:nextto', 'hate:feud');
   if (friendFeud && friendFeud[0].resident === friendFeud[1].resident) return true;

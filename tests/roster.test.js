@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { rollResident } from '../js/core/residents.js';
+import { parsePuzzle } from '../js/core/daily.js';
 import { analyze } from '../js/core/analysis.js';
 import { STORY_MM, CELL_MM, PIN_RISE_MM } from '../js/config.js';
 import { homeSpot, residentRecord, parseResident, serializeResidents, parseResidents, assignResident, roomIn, keepHomes, rollSandboxResident, happiness, createResidentStore, assignmentsOf } from '../js/core/roster.js';
@@ -13,7 +14,7 @@ const memoryStore = () => {
 
 test('a resident record survives save and load unchanged', () => {
   const files = readdirSync('puzzles').filter((name) => name.endsWith('.json'));
-  const residents = files.flatMap((name) => JSON.parse(readFileSync(`puzzles/${name}`, 'utf8')).residents);
+  const residents = files.flatMap((name) => parsePuzzle(readFileSync(`puzzles/${name}`, 'utf8')).residents);
   for (let index = 0; index < 40; index++) residents.push(rollResident(9000 + index, `r${index}`, { amenities: ['gym', 'clinic'], others: ['r90', 'r91'], start: index % 3 === 0 ? 7 : null }));
   assert.ok(residents.length > 60);
   for (const [index, resident] of residents.entries()) {

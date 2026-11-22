@@ -1,6 +1,7 @@
 import { FAMILIES } from '../core/catalog.js';
 import { footprintSize } from '../core/grid.js';
 import { COPY } from './copy.js';
+import { floorOf, topFloorOf } from '../core/residents.js';
 import { confirmAt } from './confirm.js';
 
 // Category to copy key, base for families outside every category
@@ -9,6 +10,13 @@ export const CATEGORY_COPY = { base: 'catBase', social: 'catSocial', nature: 'ca
 export const categoryLabel = (family) => COPY[CATEGORY_COPY[family.category]] || family.category;
 
 // Footprint as width by depth by stories, for example 2×1×1
+// Floor 3, or Floors 3 to 4 for a taller module
+export function floorText(instance) {
+  const first = floorOf(instance);
+  const last = topFloorOf(instance);
+  return first === last ? COPY.floorOne.replace('{floor}', first) : COPY.floorRange.replace('{first}', first).replace('{last}', last);
+}
+
 export function footprintText(variant) {
   const [width, depth] = footprintSize(variant.fp, 0);
   return `${width}×${depth}×${variant.h}`;

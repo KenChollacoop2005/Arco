@@ -7,7 +7,7 @@ import { portUse } from '../core/services.js';
 import { variantMounts } from '../core/mounts.js';
 import { COPY } from './copy.js';
 import { bindDrawer } from './drawers.js';
-import { footprintText, categoryLabel } from './cards.js';
+import { footprintText, floorText, categoryLabel } from './cards.js';
 import { stringTypeOf, pairKey } from '../core/wiring.js';
 import { PORT_COLORS } from '../render/wiretool.js';
 
@@ -241,7 +241,7 @@ export function createInspector(body, prefix = 'arco.inspector') {
       name.append(' ', lock);
     }
     top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
-    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)]]));
+    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : [])]));
     body.append(top);
   }
 

@@ -1,6 +1,7 @@
 import { PUZZLE_FORMAT_VERSION, DAILY_TEST_MODE } from '../config.js';
 import { generatePuzzle } from './puzzle.js';
 import { randomSeedText } from './rng.js';
+import { migrateTrait } from './residents.js';
 
 export const DAILY_ZONE = 'America/New_York'; // days roll over at midnight here
 export const DAILY_PREFIX = 'arco-'; // puzzle id before the date
@@ -35,7 +36,13 @@ export function parsePuzzle(text) {
   }
   const ok = puzzle && puzzle.format === PUZZLE_FORMAT_VERSION && typeof puzzle.id === 'string' && typeof puzzle.seed === 'string'
     && Array.isArray(puzzle.site) && Array.isArray(puzzle.tray) && Array.isArray(puzzle.residents) && puzzle.par && puzzle.par.layout && Number.isFinite(puzzle.par.points);
-  return ok ? puzzle : null;
+  if (!ok) return null;
+  for (const resident of puzzle.residents) {
+    if (Array.isArray(resident.wants)) resident.wants = resident.wants.map(migrateTrait);
+    if (Array.isArray(resident.hates)) resident.hates = resident.hates.map(migrateTrait);
+    if (resident.dream) resident.dream = migrateTrait(resident.dream);
+  }
+  return puzzle;
 }
 
 // Daily for a date, same for everyone

@@ -1,6 +1,6 @@
 import {
-  RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_STORY, LOW_STORY, HEIGHTS_STORY, INDUSTRY_CELLS, DISPOSAL_CELLS,
-  AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_STORIES, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
+  RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
+  AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
@@ -21,6 +21,23 @@ const SIDE_DIRS = 4; // analysis face dirs below this are walls
 // Families counted as industry
 export const INDUSTRY_FAMILIES = Object.keys(FAMILIES).filter((id) => FAMILIES[id].categories.includes('industrial'));
 export const isHome = (instance) => residentCapacity(instance) > 0;
+
+// Floors count from 1 on the plinth; a module's floor is its lowest story
+export const FIRST_FLOOR = 1; // the floor resting on the plinth
+export const floorOf = (instance) => instance.z + FIRST_FLOOR;
+export const topFloorOf = (instance) => instance.z + instance.h - 1 + FIRST_FLOOR;
+export const floorsOf = (members) => Math.max(...members.map(topFloorOf));
+
+// Old trait records: 0-based story and mass stories, now floors
+export function migrateTrait(trait) {
+  if (!trait || typeof trait !== 'object') return trait;
+  const out = { ...trait };
+  if (out.story !== undefined && out.floor === undefined) out.floor = typeof out.story === 'number' ? out.story + FIRST_FLOOR : out.story;
+  if (out.stories !== undefined && out.floors === undefined) out.floors = out.stories;
+  delete out.story;
+  delete out.stories;
+  return out;
+}
 
 // Module voxels as [x, y, level]
 function voxels(instance) {
@@ -61,8 +78,8 @@ function floodlit(ctx, home) {
 
 // Trait table: roll(rng, setup) gives parameters, test(ctx, home, resident, trait) gives met and a reason code
 export const WANTS = {
-  high: { roll: (rng) => ({ story: rng.int(...HIGH_STORY) }), test: (ctx, home, resident, trait) => verdict(home.z >= trait.story, 'high-enough', 'too-low') },
-  low: { roll: (rng) => ({ story: rng.int(...LOW_STORY) }), test: (ctx, home, resident, trait) => verdict(home.z <= trait.story, 'low-enough', 'too-high') },
+  high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) >= trait.floor, 'high-enough', 'too-low') },
+  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) <= trait.floor, 'low-enough', 'too-high') },
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
   calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!within(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
   amenity: { needs: 'amenities', roll: (rng, setup) => ({ type: rng.pick(setup.amenities), steps: rng.int(...AMENITY_STEPS) }), test: (ctx, home, resident, trait) => verdict(amenitySteps(ctx, home, trait.type) <= trait.steps, 'amenity-near', amenitySteps(ctx, home, trait.type) === Infinity ? 'amenity-unreachable' : 'amenity-far') },
@@ -84,8 +101,8 @@ export const HATES = {
   industry: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])], trait.cells), 'industry-or-smoke-near', 'clear-air') },
   noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => NOISY_FAMILIES.includes(ctx.byId.get(id).family)), 'noisy-room-adjacent', 'quiet') },
   disposal: { roll: (rng) => ({ cells: rng.int(...DISPOSAL_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, ['disposal'], trait.cells), 'disposal-near', 'no-disposal-near') },
-  heights: { roll: (rng) => ({ story: rng.int(...HEIGHTS_STORY) }), test: (ctx, home, resident, trait) => verdict(home.z > trait.story, 'too-high', 'low-enough') },
-  ground: { test: (ctx, home) => verdict(home.z === 0, 'ground-floor', 'off-the-ground') },
+  heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) > trait.floor, 'too-high', 'low-enough') },
+  ground: { test: (ctx, home) => verdict(floorOf(home) === FIRST_FLOOR, 'ground-floor', 'off-the-ground') },
   stairs: { test: (ctx, home) => verdict(!walkOf(ctx, home).stepFree, 'stairs-only', 'step-free') },
   walk: { roll: (rng) => ({ steps: rng.int(...LONG_WALK_STEPS) }), test: (ctx, home, resident, trait) => verdict(walkOf(ctx, home).plinthSteps > trait.steps, 'long-walk', 'short-walk') },
   dark: { test: (ctx, home) => verdict(!litHome(ctx, home), 'dark-outside', 'lit-outside') },
@@ -99,7 +116,7 @@ export const HATES = {
 
 // Dreams about the building, the mass that holds the home
 export const DREAMS = {
-  tall: { roll: (rng) => ({ stories: rng.int(...TALL_STORIES) }), test: (ctx, home, resident, trait) => verdict(ctx.mass(home.id).stories >= trait.stories, 'tall-enough', 'too-short') },
+  tall: { roll: (rng) => ({ floors: rng.int(...TALL_FLOORS) }), test: (ctx, home, resident, trait) => verdict(ctx.mass(home.id).floors >= trait.floors, 'tall-enough', 'too-short') },
   bridge: { test: (ctx, home) => verdict(ctx.mass(home.id).bridged, 'bridged', 'no-bridge') },
   garden: { test: (ctx, home) => verdict(ctx.mass(home.id).members.some((other) => other.family === 'garden' && other.z > 0), 'roof-garden', 'no-roof-garden') },
   market: { test: (ctx, home) => verdict(ctx.mass(home.id).members.some((other) => other.family === 'market'), 'has-market', 'no-market') },
@@ -226,7 +243,7 @@ function massesOf(modules, analysis, byId) {
         queue.push(other);
       }
     }
-    masses.push({ members, stories: Math.max(...members.map((member) => member.z + member.h)) - Math.min(...members.map((member) => member.z)), bridged: false });
+    masses.push({ members, floors: floorsOf(members), bridged: false });
   }
   for (const bridge of modules.filter((instance) => BRIDGE_FAMILIES.includes(instance.family))) {
     const joined = [...new Set(near(bridge.id).filter((id) => massOf.has(id)).map((id) => massOf.get(id)))];
@@ -263,7 +280,7 @@ function evaluationContext(modules, { services, analysis, walking, lights }, ass
     },
     occupants: (home) => byHome.get(home) || [],
     homeOf: (resident) => (assignments[resident] === undefined ? null : assignments[resident]),
-    mass: (id) => masses[massOf.get(id)] || { members: [byId.get(id)], stories: byId.get(id).h, bridged: false },
+    mass: (id) => masses[massOf.get(id)] || { members: [byId.get(id)], floors: floorsOf([byId.get(id)]), bridged: false },
     waterIn: (home) => (waterReports[home.id] || { received: 0 }).received,
     powerIn: (home) => (powerReports[home.id] || { received: 0 }).received,
     powerBase: (home) => (powerRole(home) || { demand: 0 }).demand,

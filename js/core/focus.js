@@ -1,7 +1,7 @@
 import { CELL_MM, STORY_MM, NOISY_FAMILIES, BRIDGE_FAMILIES } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { EMITTER_FAMILIES } from './emitters.js';
-import { INDUSTRY_FAMILIES, cellGap } from './residents.js';
+import { INDUSTRY_FAMILIES, cellGap, FIRST_FLOOR } from './residents.js';
 
 const NEAREST_SHOWN = 3; // most modules shown when none is in range
 
@@ -63,10 +63,10 @@ export function traitFocus(kind, trait, ctx) {
   else if (tagText === 'want:stepfree' || tagText === 'hate:stairs' || tagText === 'hate:walk') {
     const route = analysis.walking && analysis.walking.routes && analysis.walking.routes[home.id];
     if (route) focus.lines.push(route);
-  } else if (tagText === 'want:high') focus.level = trait.story * STORY_MM;
-  else if (tagText === 'want:low' || tagText === 'hate:heights') focus.level = (trait.story + 1) * STORY_MM;
+  } else if (tagText === 'want:high') focus.level = (trait.floor - FIRST_FLOOR) * STORY_MM;
+  else if (tagText === 'want:low' || tagText === 'hate:heights') focus.level = trait.floor * STORY_MM;
   else if (tagText === 'hate:ground') focus.level = STORY_MM;
-  else if (tagText === 'dream:tall') focus.level = trait.stories * STORY_MM;
+  else if (tagText === 'dream:tall') focus.level = trait.floors * STORY_MM;
   else if (tagText === 'want:neighbour' || tagText === 'want:community' || tagText === 'hate:crowding') focus.modules = homesNext();
   else if (tagText === 'dream:bridge') focus.modules = byFamily(BRIDGE_FAMILIES);
   else if (tagText === 'dream:garden' || tagText === 'dream:market') focus.modules = byFamily([trait.id]);

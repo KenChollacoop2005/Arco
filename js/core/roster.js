@@ -1,5 +1,5 @@
 import { RESIDENT_RECORD_VERSION, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
-import { WANTS, HATES, DREAMS, rollResident } from './residents.js';
+import { WANTS, HATES, DREAMS, rollResident, migrateTrait } from './residents.js';
 import { residentCapacity } from './catalog.js';
 import { hashString, mixSeed } from './rng.js';
 import { SIDES, instanceCells } from './grid.js';
@@ -8,12 +8,13 @@ export const RESIDENTS_KEY = 'arco.residents'; // storage key for saved resident
 const FILE_KIND = 'arco-residents'; // marks a saved residents list
 const SANDBOX_PREFIX = 's'; // id prefix of sandbox residents
 const NEEDS = ['water', 'power']; // needs every resident has
-const TRAIT_FIELDS = { story: 'number', cells: 'number', steps: 'number', homes: 'number', stories: 'number', type: 'string', resident: 'string' }; // trait parameters and their types
+const TRAIT_FIELDS = { floor: 'number', cells: 'number', steps: 'number', homes: 'number', floors: 'number', type: 'string', resident: 'string' }; // trait parameters and their types
 
 const isHomeId = (value) => value === null || Number.isInteger(value);
 
 // Trait copy with only known parameters, or null
-function cleanTrait(trait, table) {
+function cleanTrait(raw, table) {
+  const trait = migrateTrait(raw);
   if (!trait || typeof trait !== 'object' || !Object.hasOwn(table, trait.id)) return null;
   const out = { id: trait.id };
   for (const [field, type] of Object.entries(TRAIT_FIELDS)) {

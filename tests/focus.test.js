@@ -36,8 +36,8 @@ test('trait focus: what each trait points at', () => {
   assert.deepEqual(traitFocus('want', { id: 'amenity', type: 'clinic', steps: 8 }, context(1)).modules, [5]);
   const friend = traitFocus('want', { id: 'nextto', resident: 'b' }, context(1));
   assert.deepEqual([friend.residents, friend.modules], [['b'], [3]]);
-  assert.equal(traitFocus('want', { id: 'high', story: 2 }, context(1)).level, 2 * STORY_MM);
-  assert.equal(traitFocus('hate', { id: 'heights', story: 2 }, context(1)).level, 3 * STORY_MM);
+  assert.equal(traitFocus('want', { id: 'high', floor: 3 }, context(1)).level, 2 * STORY_MM);
+  assert.equal(traitFocus('hate', { id: 'heights', floor: 3 }, context(1)).level, 3 * STORY_MM);
   assert.equal(traitFocus('hate', { id: 'ground' }, context(1)).level, STORY_MM);
   assert.deepEqual(traitFocus('want', { id: 'lit' }, context(1)).rings, [{ point: [10, 20, 30], radius: 2 * CELL_MM, module: 9 }]);
   assert.equal(traitFocus('want', { id: 'stepfree' }, context(2)).lines.length, 1);
