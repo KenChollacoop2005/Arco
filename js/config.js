@@ -235,6 +235,11 @@ export const CORNER_PROBE_MM = 0.6; // depth under the face where the edge is so
 export const CORNER_STEP_MM = 0.25; // search step toward a wall edge
 export const CORNER_NORMAL_MIN = 0.9; // faces this square to an axis can wrap
 export const CORNER_STUB_MM = 6; // preview stub drawn round the corner
+export const PASS_LOW_MM = 3.2; // parts this low or lower never block a line
+export const PASS_SLAB_MM = 3.5; // slabs this thin a line passes through, with a collar
+export const PASS_SLAB_SPAN_MM = 8; // a slab spans at least this in plan
+export const BODY_TALL_MM = 12.5; // parts this tall make up the main body
+export const COLLAR_END_MM = 1.5; // no collar this close to a pipe end
 
 // Strings: pair caps, counted both ways between the same two ports
 export const MAX_WIRES_PER_PAIR = 2; // most power wires between two ports

@@ -20,7 +20,7 @@ const add = (point, step, scale = 1) => point.map((value, axis) => value + step[
 const distance = (first, second) => Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2]);
 
 // Local bounds of one kit shape
-function shapeBounds(shape) {
+export function shapeBounds(shape) {
   if (shape.kind === 'box') return { min: shape.min, max: shape.max };
   if (shape.kind === 'cyl') {
     const radius = Math.max(shape.radiusLow, shape.radiusHigh);

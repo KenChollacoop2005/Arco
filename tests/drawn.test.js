@@ -4,8 +4,9 @@ import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM, DRAWABLE
 import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENGTH_CELLS, WIRE_CUT_MM, GRAVITY_HEAD, WATER_SOURCES } from '../js/config.js';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { stringContext } from '../js/core/strings.js';
-import { probeSurface } from '../js/core/mounts.js';
-import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners, nearSurface, nearWall } from '../js/core/drawn.js';
+import { probeSurface, groupAt } from '../js/core/mounts.js';
+import { box } from '../js/core/kit.js';
+import { checkSegment, checkLine, lineTotals, insideDepth, blockingAt, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners, nearSurface, nearWall } from '../js/core/drawn.js';
 import { settlePivot } from '../js/core/prewire.js';
 import { serviceBase, checkWiring, parseWiring, withConnection, withCut, emptyWiring, wiringProblems } from '../js/core/wiring.js';
 import { planServices } from '../js/core/services.js';
@@ -247,4 +248,23 @@ test('a line never joins two ports on the same module, drawn or not', () => {
   assert.equal(checkWiring(pairBase, withConnection(emptyWiring(), drawn)).connections[0].reason, 'same-part');
   const { pivots, ...plain } = drawn;
   assert.equal(checkWiring(pairBase, withConnection(emptyWiring(), plain)).connections[0].reason, 'same-part');
+});
+
+test('low parts and thin slabs outside the body never block a line; the body still does', () => {
+  const body = { group: 'concrete', cut: false, shape: box(0, 0, 0, 20, 20, 25) };
+  const hollow = { group: 'concrete', cut: true, shape: box(2, 2, 3, 18, 18, 25) };
+  const floor = { group: 'concrete', cut: false, shape: box(2, 2, 12, 18, 18, 15) };
+  const sill = { group: 'concrete', cut: false, shape: box(20, 5, 10, 22, 15, 13) };
+  const deck = { group: 'concrete', cut: false, shape: box(20, 0, 0, 30, 20, 3) };
+  const parapet = { group: 'concrete', cut: false, shape: box(28.4, 0, 0, 30, 20, 8.5) };
+  const ops = [body, hollow, floor, sill, deck, parapet];
+  assert.equal(groupAt(ops, [21, 10, 11]), 'concrete');
+  assert.equal(blockingAt(ops, [21, 10, 11]), null);
+  assert.equal(blockingAt(ops, [25, 10, 1.5]), null);
+  assert.equal(blockingAt(ops, [29, 10, 6]), 'concrete');
+  assert.equal(blockingAt(ops, [1, 10, 10]), 'concrete');
+  // A thin floor inside the body still blocks
+  assert.equal(blockingAt(ops, [10, 10, 13]), 'concrete');
+  // A module of thin parts only blocks nothing
+  assert.equal(blockingAt([deck], [25, 10, 1.5]), null);
 });

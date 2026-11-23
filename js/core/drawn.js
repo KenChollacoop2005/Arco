@@ -2,10 +2,12 @@ import {
   CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
   PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
+  PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM,
 } from '../config.js';
 import { hasPump } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
 import { groupAt } from './mounts.js';
+import { shapeBounds } from './wires.js';
 
 // Budgets per string type: length in cells, pivots, how deep a graze may go
 export const DRAW_RULES = {
@@ -74,6 +76,34 @@ export function surfaceOwners(context, point, reach = PIPE_SURFACE_MM) {
   return owners;
 }
 
+// Low parts and thin slabs outside the main body never block a line
+const passAnswers = new WeakMap();
+function blockingOps(ops) {
+  if (!passAnswers.has(ops)) {
+    const kept = [];
+    let body = null;
+    for (const op of ops) {
+      const bounds = shapeBounds(op.shape);
+      const size = [0, 1, 2].map((axis) => bounds.max[axis] - bounds.min[axis]);
+      if (!op.cut && size[2] >= BODY_TALL_MM) body = body ? { min: body.min.map((value, axis) => Math.min(value, bounds.min[axis])), max: body.max.map((value, axis) => Math.max(value, bounds.max[axis])) } : bounds;
+      const slab = size[2] <= PASS_SLAB_MM && size[0] >= PASS_SLAB_SPAN_MM && size[1] >= PASS_SLAB_SPAN_MM;
+      if (!op.cut && (size[2] <= PASS_LOW_MM || slab)) continue;
+      kept.push(op);
+    }
+    passAnswers.set(ops, { kept, body });
+  }
+  return passAnswers.get(ops);
+}
+
+// Group of the solid a line may not pass at a local point, or null
+export function blockingAt(ops, local) {
+  const { kept, body } = blockingOps(ops);
+  const group = groupAt(kept, local);
+  if (group || !body) return group;
+  const inBody = [0, 1, 2].every((axis) => local[axis] > body.min[axis] && local[axis] < body.max[axis]);
+  return inBody ? groupAt(ops, local) : null;
+}
+
 // Longest stretch of a segment inside a real module solid, and which module
 export function insideDepth(context, from, to) {
   const length = distance(from, to);
@@ -86,7 +116,7 @@ export function insideDepth(context, from, to) {
   let module = null;
   for (let step = 0; step <= steps; step++) {
     const point = lerp(from, to, step / steps);
-    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && groupAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point)));
+    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && blockingAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point)));
     run = hit ? run + piece : 0;
     if (hit && run > longest) {
       longest = run;

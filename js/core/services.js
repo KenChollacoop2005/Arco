@@ -3,7 +3,7 @@ import { stringContext, makeString, solidEntries } from './strings.js';
 import { planWater } from './water.js';
 import { planPower, powerRole } from './power.js';
 import { planLines } from './lines.js';
-import { PUMP_KINDS, LIGHT_DEMAND } from '../config.js';
+import { PUMP_KINDS, LIGHT_DEMAND, COLLAR_END_MM } from '../config.js';
 import { hasPump } from './catalog.js';
 import { checkWiring, wiringEmpty } from './wiring.js';
 
@@ -86,7 +86,7 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const pumpsOn = new Set(modules.filter((instance) => PUMP_KINDS[instance.family] && hasPump(instance) && power.consumers[instance.id] && power.consumers[instance.id].status === 'full').map((instance) => instance.id));
   const water = planWater(modules, seedText, { ports: mounts, context, powered: pumpsOn, shared, extra: addWater, pinned: pinned.water, cuts, auto });
   const pipes = water.links.map((link) => ({
-    ...makeString('pipe', portOf(link.fromPort), portOf(link.toPort), link.points, { spans: link.spans, collars: solidEntries(context, link.points.slice(1, -1)) }),
+    ...makeString('pipe', portOf(link.fromPort), portOf(link.toPort), link.points, { spans: link.spans, collars: pipeCollars(context, link.points) }),
     units: water.solved.links[link.id].units,
     link: link.id,
     ...(link.manual ? { manual: true } : {}),
@@ -107,3 +107,10 @@ function manualStatus(manual, dropped) {
     return late.has(at) ? { ...shown, ok: false, reason: late.get(at) } : shown;
   });
 }
+
+// Collars where a pipe passes into a solid, away from its two ends
+function pipeCollars(context, points) {
+  const ends = [points[0], points[points.length - 1]];
+  return solidEntries(context, points).filter((entry) => ends.every((end) => Math.hypot(...end.map((value, axis) => value - entry.at[axis])) > COLLAR_END_MM));
+}
+
