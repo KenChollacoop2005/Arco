@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { sectionPlanes } from './materials.js';
 import { withCaution } from './caution.js';
+import { pathTube } from './tubes.js';
 
 const LIFT_MM = 0.35; // glyphs sit this far off their wall
 const MAX_MARKS = 600; // ports drawn at once
@@ -139,17 +140,9 @@ export function createPortMarks(view) {
   let previewState = null;
   let shakeStart = -Infinity;
 
-  function tubeGeometry(points, radius) {
-    const corners = points.map((point) => new THREE.Vector3(...point)).filter((point, index, list) => index === 0 || point.distanceTo(list[index - 1]) > 1e-6);
-    if (corners.length < 2) return null;
-    const path = new THREE.CurvePath();
-    for (let index = 1; index < corners.length; index++) path.add(new THREE.LineCurve3(corners[index - 1], corners[index]));
-    return new THREE.TubeGeometry(path, Math.max(1, corners.length - 1), radius, TUBE_SIDES, false);
-  }
-
   function setTube(mesh, points, radius) {
     mesh.geometry.dispose();
-    const geometry = points ? tubeGeometry(points, radius) : null;
+    const geometry = points ? pathTube(points, radius, TUBE_SIDES) : null;
     mesh.geometry = geometry || new THREE.BufferGeometry();
     mesh.visible = !!geometry;
   }
