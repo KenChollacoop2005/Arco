@@ -19,6 +19,7 @@ const KINDS = ['daily', 'infinite']; // puzzle worlds beside the sandbox
 const KIND_SETTING = 'arco.puzzle.kind'; // remembered puzzle type
 const SPARE_DELAY_MS = 4000; // wait after boot before making spare puzzles
 const SANDBOX = 'sandbox'; // the Generate world
+const TIP_TAP_MS = 2400; // a tap shows Submit's tooltip this long
 const DATE_FORMAT = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // intro card date
 
 function node(tag, className, text) {
@@ -49,6 +50,15 @@ export function setupPuzzle(app, hooks) {
   const newButton = query('#puzzleNew');
   const submit = query('#puzzleSubmit');
   const check = query('#puzzleCheck');
+  // Touch has no hover: a tap on Submit shows its tooltip for a moment
+  const submitWrap = query('#puzzleSubmitWrap');
+  let tipTimer = 0;
+  submitWrap.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    submitWrap.classList.add('tip-shown');
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => submitWrap.classList.remove('tip-shown'), TIP_TAP_MS);
+  });
   const parked = new Map();
   const games = new Map();
   const thumbs = new Map();
@@ -132,7 +142,7 @@ export function setupPuzzle(app, hooks) {
     }
   }
 
-  // Submit only for a valid layout of the puzzle on show
+  // Submit and its tooltip: ready, or why not
   function renderSubmit() {
     const report = hooks.residents.report();
     const current = !!app.puzzle && !!report && report.puzzle === app.puzzle;

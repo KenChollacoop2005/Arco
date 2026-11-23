@@ -711,8 +711,28 @@ body[data-mode='puzzle'] #generateDrawer,
 body[data-mode='puzzle'] #growDrawer,
 body[data-mode='puzzle'] .sandbox-only { display: none; }
 .puzzle-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
-.puzzle-panel #puzzleSubmit { width: 100%; }
+.puzzle-panel #puzzleSubmit, .puzzle-panel #puzzleReset { width: 100%; }
 .puzzle-panel .status:empty { display: none; }
+/* Submit's reason as a tooltip on hover, focus or tap */
+.tip-wrap { position: relative; display: block; }
+.tip-wrap #puzzleSubmit:disabled { pointer-events: none; }
+.tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 5px 8px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms 300ms;
+  z-index: 5;
+}
+.tip:empty { display: none; }
+.tip-wrap:hover .tip, .tip-wrap:focus-within .tip, .tip-wrap.tip-shown .tip { opacity: 1; }
 .puzzle-intro { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--hairline); background: var(--field-bg); }
 .puzzle-intro:empty { display: none; }
 .puzzle-intro-title { font: 800 22px/1 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }

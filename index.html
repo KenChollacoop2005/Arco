@@ -63,11 +63,14 @@
 
   <aside class="column column-left" id="leftColumn" aria-label="Tools">
     <div class="mode-pane" data-pane="generate">
-      <!-- Puzzle box: Submit first, then the intro card -->
+      <!-- Puzzle box: Submit and Reset first, then the intro card -->
       <section class="panel puzzle-panel puzzle-only" id="puzzlePanel" aria-label="Puzzle">
         <div class="drawer-body">
-          <button type="button" class="primary" id="puzzleSubmit" data-copy="puzzleSubmit" disabled></button>
-          <p class="status" id="puzzleCheck" role="status"></p>
+          <span class="tip-wrap" id="puzzleSubmitWrap">
+            <button type="button" class="primary" id="puzzleSubmit" data-copy="puzzleSubmit" aria-describedby="puzzleCheck" disabled></button>
+            <span class="tip" id="puzzleCheck" role="tooltip"></span>
+          </span>
+          <button type="button" class="primary danger" id="puzzleReset" data-copy="resetPuzzle"></button>
           <fieldset class="seg pair" aria-label="Puzzle type">
             <label><input type="radio" name="puzzleKind" value="daily" checked><span data-copy="puzzleDaily"></span></label>
             <label><input type="radio" name="puzzleKind" value="infinite"><span data-copy="puzzleInfinite"></span></label>
@@ -206,7 +209,7 @@
           <div class="button-grid">
             <button type="button" class="plain" id="buildClear" data-copy="clear"></button>
             <button type="button" class="plain sandbox-only" id="buildGenerated" data-copy="backToGenerated" disabled></button>
-            <button type="button" class="plain puzzle-only" id="buildReset" data-copy="resetPuzzle"></button>
+            <button type="button" class="plain" id="showLines" data-copy="showLines" data-copy-title="showLinesTitle" aria-pressed="false"></button>
             <button type="button" class="plain sandbox-only" id="newResident" data-copy="newResident"></button>
           </div>
           <div class="field-row">
@@ -280,7 +283,6 @@
         <button type="button" class="plain puzzle-only" id="buildReturn" data-copy="returnToTray" disabled></button>
         <button type="button" class="plain sandbox-only" id="duplicateModule" data-copy="duplicate" disabled></button>
         <button type="button" class="primary sandbox-only" id="saveModule" data-copy="save" disabled></button>
-        <button type="button" class="plain" id="showLines" data-copy="showLines" data-copy-title="showLinesTitle" aria-pressed="false"></button>
       </div>
       <p class="hint action-note" id="actionNote" hidden></p>
     </section>

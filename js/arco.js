@@ -778,7 +778,7 @@ puzzle.submit.addEventListener('click', () => {
 });
 puzzle.onGame(() => results.close());
 // Reset puzzle: the starting site, tray and residents, after a confirm
-const resetButton = query('#buildReset');
+const resetButton = query('#puzzleReset');
 resetButton.addEventListener('click', async () => {
   if (!app.game || !(await confirmAt(resetButton, COPY.confirmReset, COPY.resetPuzzle))) return;
   residentPanel.cancel();

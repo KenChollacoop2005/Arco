@@ -91,7 +91,7 @@ export const COPY = {
   confirmDelete: 'Delete',
   confirmDeleteModule: 'Delete this module?',
   clear: 'Clear',
-  confirmClear: 'Remove everything on the plinth?',
+  confirmClear: 'Clear everything you placed? Locked pieces stay.',
   backToGenerated: 'Back to generated',
   resetPuzzle: 'Reset puzzle',
   loadingPuzzle: 'Making the puzzle...',
