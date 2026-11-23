@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { sectionPlanes } from './materials.js';
+import { withCaution } from './caution.js';
 
 const LIFT_MM = 0.35; // glyphs sit this far off their wall
 const MAX_MARKS = 600; // ports drawn at once
@@ -26,7 +27,7 @@ const BAD_COLOR = 0xc0392b; // refused preview
 const DEEP_BAD_COLOR = 0x7a0f0a; // refused click pulse
 const SKETCH_COLOR = 0x3a3833; // pencil stroke of a fresh segment
 const SELECTED_COLOR = 0xff5a1f; // the selected line
-const TILT_COLORS = { up: 0xd08a2a, down: 0x4f86b0, side: 0x8b9296 }; // pipe segment cost tint
+const TILT_COLORS = { up: 0xd08a2a, down: 0x4f86b0, side: 0x8b9296 }; // pipe segment cost tint; climbs also striped
 const WIRE_DRAW_COLOR = 0x2b2a27; // placed wire segments
 const LINE_DRAW_COLOR = 0x5d554b; // placed plain line segments
 const SKETCH_MS = 140; // pencil stroke before the fill
@@ -103,7 +104,10 @@ export function createPortMarks(view) {
   overlay.renderOrder = MARK_ORDER;
   group.add(overlay);
   const tubeMaterial = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, clippingPlanes: sectionPlanes });
-  const preview = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(OK_COLOR, PREVIEW_OPACITY));
+  const previewPlain = tubeMaterial(OK_COLOR, PREVIEW_OPACITY);
+  const previewClimb = withCaution(tubeMaterial(OK_COLOR, PREVIEW_OPACITY));
+  const preview = new THREE.Mesh(new THREE.BufferGeometry(), previewPlain);
+  const climbs = (segment) => segment.type === 'water' && segment.tilt === 'up';
   const ghost = new THREE.Mesh(new THREE.SphereGeometry(GHOST_MM, 16, 12), tubeMaterial(OK_COLOR, PREVIEW_OPACITY));
   const selected = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(SELECTED_COLOR));
   for (const mesh of [preview, ghost, selected]) {
@@ -147,6 +151,7 @@ export function createPortMarks(view) {
     if (segment.stage === key) return age < SKETCH_MS + FILL_MS;
     segment.stage = key;
     setTube(segment.mesh, segment.points, radius);
+    segment.mesh.material = !sketch && segment.climb ? segment.climb : segment.plain;
     segment.mesh.material.color.setHex(sketch ? SKETCH_COLOR : colorOf(segment));
     segment.mesh.material.opacity = sketch ? 0.9 : fill ? 0.6 + 0.4 * share : 1;
     segment.mesh.material.transparent = segment.mesh.material.opacity < 1;
@@ -171,6 +176,7 @@ export function createPortMarks(view) {
     const base = ok ? (type === 'water' ? TILT_COLORS[tilt] || OK_COLOR : OK_COLOR) : BAD_COLOR;
     const pulse = shaking ? 1 - age / SHAKE_MS : 0;
     tint.setHex(base).lerp(new THREE.Color(DEEP_BAD_COLOR), pulse);
+    preview.material = ok && type === 'water' && tilt === 'up' ? previewClimb : previewPlain;
     preview.material.color.copy(tint);
     preview.material.opacity = ok ? PREVIEW_OPACITY : PREVIEW_OPACITY + (1 - PREVIEW_OPACITY) * pulse;
     ghost.material.color.setHex(ok ? OK_COLOR : BAD_COLOR).lerp(new THREE.Color(DEEP_BAD_COLOR), pulse);
@@ -246,16 +252,19 @@ export function createPortMarks(view) {
           next.push(old);
           continue;
         }
-        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(colorOf(segment)));
+        const plain = tubeMaterial(colorOf(segment));
+        const climb = climbs(segment) ? withCaution(tubeMaterial(colorOf(segment))) : null;
+        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), plain);
         mesh.frustumCulled = false;
         mesh.renderOrder = MARK_ORDER;
         overlay.add(mesh);
-        next.push({ ...segment, points: [segment.from, segment.to], born: now, stage: null, mesh });
+        next.push({ ...segment, points: [segment.from, segment.to], born: now, stage: null, mesh, plain, climb });
       }
       for (const gone of keep.values()) {
         overlay.remove(gone.mesh);
         gone.mesh.geometry.dispose();
-        gone.mesh.material.dispose();
+        gone.plain.dispose();
+        if (gone.climb) gone.climb.dispose();
       }
       placed = next;
       for (const segment of placed) stagePlaced(segment, now);

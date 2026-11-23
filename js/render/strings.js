@@ -4,6 +4,7 @@ import { sectionPlanes } from './materials.js';
 import { flowMaterial, quadGeometry, STREAM_COLOR, STREAM_OPACITY } from './waterworks.js';
 import { sheetQuads } from '../core/falls.js';
 import { segmentTilt } from '../core/drawn.js';
+import { withCaution } from './caution.js';
 
 // String looks: color, radius, radius on weak devices
 const STRING_LOOK = {
@@ -25,7 +26,7 @@ const LAUNDRY_THICK_MM = 0.15; // washing thickness
 const TARP_SAG_MM = 3; // tarp middle hangs this far below its corners
 const TARP_OPACITY = 0.9; // tarps let a little light through
 const TARP_LIGHT = 2; // most tarps on weak devices
-const PIPE_TILT_COLORS = { up: 0xb9824a, down: 0x5f87a6, side: 0x737d82 }; // pipe tint by cost: up warm, down cool
+const PIPE_TILT_COLORS = { down: 0x5f87a6, side: 0x737d82 }; // pipe tint by cost; climbs are striped
 const ARROW_EVERY_MM = 0.9 * CELL_MM; // flow arrow spacing along a pipe
 const ARROW_MM = [0.75, 1.5]; // flow arrow radius and length, past the pipe
 const ARROW_COLOR = 0xf4f1ea; // flow arrow tint
@@ -42,6 +43,7 @@ export function createStrings(view) {
   const metal = new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.1, clippingPlanes: sectionPlanes });
   const looks = {};
   for (const [type, [color]] of Object.entries(STRING_LOOK)) looks[type] = new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0.05, clippingPlanes: sectionPlanes });
+  const climbing = withCaution(new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05, clippingPlanes: sectionPlanes }));
   const water = flowMaterial(STREAM_COLOR, STREAM_OPACITY, true);
   const cloth = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, side: THREE.DoubleSide, clippingPlanes: sectionPlanes });
   const canvas = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: TARP_OPACITY, clippingPlanes: sectionPlanes });
@@ -131,10 +133,14 @@ export function createStrings(view) {
         }
       }
     }
-    addMesh(tube, looks[type], pieces.length, (mesh) => pieces.forEach(([from, to], order) => {
+    // Pipe pieces that climb get caution stripes
+    const climbs = type === 'pipe' ? pieces.filter(([from, to]) => segmentTilt(from, to) === 'up') : [];
+    const level = type === 'pipe' ? pieces.filter(([from, to]) => segmentTilt(from, to) !== 'up') : pieces;
+    addMesh(tube, looks[type], level.length, (mesh) => level.forEach(([from, to], order) => {
       mesh.setMatrixAt(order, tubeMatrix(from, to, radius));
       if (type === 'pipe') mesh.setColorAt(order, tint.setHex(PIPE_TILT_COLORS[segmentTilt(from, to)]));
     }));
+    addMesh(tube, climbing, climbs.length, (mesh) => climbs.forEach(([from, to], order) => mesh.setMatrixAt(order, tubeMatrix(from, to, radius))));
     // Small arrows show which way the water runs
     if (type === 'pipe' && !light) {
       const arrows = [];
@@ -227,7 +233,7 @@ export function createStrings(view) {
     plain.push(mesh);
   }
 
-  const instanced = [metal, ...Object.values(looks), cloth].flatMap((material) => [{ material, kind: 'instanced' }, { material, kind: 'instanced', colored: true }]);
+  const instanced = [metal, ...Object.values(looks), cloth, climbing].flatMap((material) => [{ material, kind: 'instanced' }, { material, kind: 'instanced', colored: true }]);
   return {
     group,
     warm: [...instanced, { material: water, kind: 'mesh' }, { material: canvas, kind: 'mesh' }],

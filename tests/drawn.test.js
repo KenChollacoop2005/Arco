@@ -5,7 +5,7 @@ import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENG
 import { normalizeVariant } from '../js/core/catalog.js';
 import { stringContext } from '../js/core/strings.js';
 import { probeSurface } from '../js/core/mounts.js';
-import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt } from '../js/core/drawn.js';
+import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners } from '../js/core/drawn.js';
 import { serviceBase, checkWiring, parseWiring, withConnection, withCut, emptyWiring, wiringProblems } from '../js/core/wiring.js';
 import { planServices } from '../js/core/services.js';
 import { powerRole } from '../js/core/power.js';
@@ -192,4 +192,20 @@ test('window jambs and the plinth do not make corners', () => {
   const result = cornerPivot(blockContext, [wallX, jamb, MID_Z], [-1, 0, 0]);
   assert.ok(!result || result.point[1] < wall(1), 'a jamb never takes the bend');
   assert.equal(cornerPivot(blockContext, [-cells(3), 0, 0], [0, 0, 1]), null, 'the plinth top has no edge');
+});
+
+test('a pipe hops a gap only between separate masses', () => {
+  const boxes = (second) => [{ min: [0, 0, 0], max: [10, 10, 10], module: 1 }, { min: [30, 0, 0], max: [40, 10, 10], module: second }];
+  const context = (second) => ({ boxes: boxes(second), byId: new Map(), opsOf: () => [] });
+  const from = [10.5, 5, 5];
+  const to = [29.5, 5, 8];
+  assert.equal(checkSegment(context(2), 'water', from, to).kind, 'hop', 'two modules: a slight diagonal hop is fine');
+  assert.equal(checkSegment(context(1), 'water', from, to).reason, 'not-straight', 'one module across its own recess: run round it');
+  assert.deepEqual([...surfaceOwners(context(2), from)], [1]);
+});
+
+test('climbing pipe segments are told apart from level and falling ones', () => {
+  assert.equal(segmentTilt([0, 0, 0], [0, 0, STORY_MM]), 'up');
+  assert.equal(segmentTilt([0, 0, STORY_MM], [0, 0, 0]), 'down');
+  assert.equal(segmentTilt([0, 0, 0], [cells(2), 0, 0]), 'side');
 });

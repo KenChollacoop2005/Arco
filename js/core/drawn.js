@@ -36,6 +36,14 @@ export function nearSurface(context, point, reach = PIPE_SURFACE_MM) {
   return boxesAlong(context, point, point).some((box) => boxGap(point, box) <= reach);
 }
 
+// Modules (and the plinth) a point sits on or close to
+export function surfaceOwners(context, point, reach = PIPE_SURFACE_MM) {
+  const owners = new Set();
+  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) owners.add('plinth');
+  for (const box of boxesAlong(context, point, point)) if (boxGap(point, box) <= reach) owners.add(box.module);
+  return owners;
+}
+
 // Longest stretch of a segment inside a real module solid, and which module
 export function insideDepth(context, from, to) {
   const length = distance(from, to);
@@ -124,6 +132,9 @@ function pipeShape(context, from, to) {
   if (onSurface[Math.floor(steps / 2)]) return { ok: false, reason: 'not-straight' };
   if (!onSurface[0] || !onSurface[steps]) return { ok: false, reason: 'off-surface' };
   if (distance(from, to) > PIPE_CROSS_MAX_MM + EPS_MM) return { ok: false, reason: 'hop-too-long' };
+  // Only a gap between separate masses is hopped; one module's recess is run round
+  const start = surfaceOwners(context, from);
+  if ([...surfaceOwners(context, to)].some((owner) => start.has(owner))) return { ok: false, reason: 'not-straight' };
   return { ok: true, kind: 'hop' };
 }
 
