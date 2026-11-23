@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { sectionPlanes } from './materials.js';
 import { withCaution } from './caution.js';
 import { pathTube } from './tubes.js';
+import { segmentSketch, pairsOf } from '../core/linesketch.js';
 
 const LIFT_MM = 0.35; // glyphs sit this far off their wall
 const MAX_MARKS = 600; // ports drawn at once
@@ -28,7 +29,6 @@ const DIM_TINT = 0.55; // shown but not in play
 const GHOST_MM = 1.1; // ghost pivot radius
 const PREVIEW_MM = 0.5; // preview segment radius
 const PLACED_MM = 0.6; // placed segment radius in the overlay
-const SKETCH_MM = 0.18; // sketch stroke radius
 const PREVIEW_OPACITY = 0.55; // preview and ghost see-through
 const OK_COLOR = 0x2f9e5a; // valid preview
 const BAD_COLOR = 0xc0392b; // refused preview
@@ -40,8 +40,13 @@ const SELECTED_OPACITY = 0.38; // selected glow see-through
 const TILT_COLORS = { up: 0xd08a2a, down: 0x4f86b0, side: 0x8b9296 }; // pipe segment cost tint; climbs also striped
 const WIRE_DRAW_COLOR = 0x2b2a27; // placed wire segments
 const LINE_DRAW_COLOR = 0x5d554b; // placed plain line segments
-const SKETCH_MS = 140; // pencil stroke before the fill
-const FILL_MS = 160; // fill before the final look
+const SKETCH_MS = 140; // rough lines and rings drawn in
+const DOODLE_MS = 110; // quick doodle over them
+const FILL_MS = 150; // material fills in and sets
+const BUILD_MS = SKETCH_MS + DOODLE_MS + FILL_MS; // whole build of one segment
+const SKETCH_OPACITY = 0.85; // pencil marks before they fade
+const FILL_FROM = 0.6; // fill opacity as it starts
+const FILL_STEPS = 5; // tube rebuilds during the fill
 const SHAKE_MS = 320; // refused click shake
 const SHAKE_MM = 0.9; // shake sideways reach
 const SHAKE_WAVES = 4; // shake swings
@@ -83,7 +88,8 @@ function glyphParts() {
 }
 
 // Port glyphs, depth tested like strings, plus the line drawing overlay
-export function createPortMarks(view) {
+// still() true skips the segment build (reduced motion, Skip animation)
+export function createPortMarks(view, still = () => false) {
   const group = new THREE.Group();
   view.scene.add(group);
   const parts = glyphParts();
@@ -152,22 +158,47 @@ export function createPortMarks(view) {
     return segment.type === 'line' ? LINE_DRAW_COLOR : WIRE_DRAW_COLOR;
   }
 
-  // One placed segment's look at a moment: sketch, fill, final
+  // One placed segment's build: rough lines and rings, a doodle, then the fill sets
   function stagePlaced(segment, now) {
-    const age = now - segment.born;
-    const sketch = age < SKETCH_MS;
-    const fill = !sketch && age < SKETCH_MS + FILL_MS;
-    const share = fill ? (age - SKETCH_MS) / FILL_MS : 1;
-    const radius = sketch ? SKETCH_MM : SKETCH_MM + (PLACED_MM - SKETCH_MM) * share;
-    const key = sketch ? 'sketch' : fill ? `fill${Math.round(share * 4)}` : 'final';
-    if (segment.stage === key) return age < SKETCH_MS + FILL_MS;
+    const age = still() ? BUILD_MS : now - segment.born;
+    const sketching = age < SKETCH_MS;
+    const doodling = !sketching && age < SKETCH_MS + DOODLE_MS;
+    const filling = !sketching && !doodling && age < BUILD_MS;
+    const share = filling ? (age - SKETCH_MS - DOODLE_MS) / FILL_MS : 1;
+    // Pencil marks draw in by range, then fade as the fill comes
+    const marks = segment.marks;
+    marks.visible = age < BUILD_MS;
+    if (marks.visible) {
+      const shown = sketching ? segment.sketchCount * (age / SKETCH_MS) : doodling ? segment.sketchCount + (segment.totalCount - segment.sketchCount) * ((age - SKETCH_MS) / DOODLE_MS) : segment.totalCount;
+      marks.geometry.setDrawRange(0, Math.floor(shown / 2) * 2);
+      marks.material.opacity = SKETCH_OPACITY * (filling ? 1 - share : 1);
+    }
+    const key = sketching || doodling ? 'marks' : filling ? `fill${Math.ceil(share * FILL_STEPS)}` : 'final';
+    if (segment.stage === key) return age < BUILD_MS;
     segment.stage = key;
-    setTube(segment.mesh, segment.points, radius);
-    segment.mesh.material = !sketch && segment.climb ? segment.climb : segment.plain;
-    segment.mesh.material.color.setHex(sketch ? SKETCH_COLOR : colorOf(segment));
-    segment.mesh.material.opacity = sketch ? 0.9 : fill ? 0.6 + 0.4 * share : 1;
+    if (key === 'marks') {
+      setTube(segment.mesh, null, PLACED_MM);
+      return true;
+    }
+    setTube(segment.mesh, segment.points, PLACED_MM * (filling ? Math.max(share, 1 / FILL_STEPS) : 1));
+    segment.mesh.material = segment.climb || segment.plain;
+    segment.mesh.material.color.setHex(colorOf(segment));
+    segment.mesh.material.opacity = filling ? FILL_FROM + (1 - FILL_FROM) * share : 1;
     segment.mesh.material.transparent = segment.mesh.material.opacity < 1;
-    return true;
+    return age < BUILD_MS;
+  }
+
+  // Pencil marks of a new segment, in drawing order
+  function sketchMarks(segment) {
+    const sketch = segmentSketch(segment.from, segment.to, PLACED_MM, segment.key);
+    const first = pairsOf([...sketch.strokes, ...sketch.rings]);
+    const all = [...first, ...pairsOf(sketch.doodle)];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(all, 3));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: SKETCH_COLOR, transparent: true, opacity: SKETCH_OPACITY, depthWrite: false, clippingPlanes: sectionPlanes }));
+    lines.frustumCulled = false;
+    lines.renderOrder = MARK_ORDER;
+    return { lines, sketchCount: first.length / 3, totalCount: all.length / 3 };
   }
 
   // Refused click: the preview swings sideways and pulses deep red
@@ -289,10 +320,15 @@ export function createPortMarks(view) {
         mesh.frustumCulled = false;
         mesh.renderOrder = MARK_ORDER;
         overlay.add(mesh);
-        next.push({ ...segment, points: [segment.from, segment.to], born: now, stage: null, mesh, plain, climb });
+        const { lines, sketchCount, totalCount } = sketchMarks(segment);
+        overlay.add(lines);
+        next.push({ ...segment, points: [segment.from, segment.to], born: now, stage: null, mesh, plain, climb, marks: lines, sketchCount, totalCount });
       }
       for (const gone of keep.values()) {
         overlay.remove(gone.mesh);
+        overlay.remove(gone.marks);
+        gone.marks.geometry.dispose();
+        gone.marks.material.dispose();
         gone.mesh.geometry.dispose();
         gone.plain.dispose();
         if (gone.climb) gone.climb.dispose();

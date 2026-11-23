@@ -591,7 +591,8 @@ async function rewire() {
   app.rewireMs = Math.round(performance.now() - started);
 }
 
-const portMarks = createPortMarks(view);
+// Segment builds skip under reduced motion and Skip animation
+const portMarks = createPortMarks(view, () => reducedMotion || query('#skipAnimation').checked);
 const lineTool = setupLines(app, {
   canvas,
   project: (point) => {
