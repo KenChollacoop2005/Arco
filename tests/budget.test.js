@@ -10,15 +10,15 @@ import { runChecks } from '../js/core/checks.js';
 import { assemblySteps } from '../js/core/assembly.js';
 import { makeBudget, budgetCap, withinBudget, growRoll, generateLimits, growLimits, placeCap, budgetParams, budgetFromParams } from '../js/core/budget.js';
 
-// Generate and Grow results, re-recorded after the power coverage fix (Low power share, live power on blocks)
+// Generate and Grow results, re-recorded after arch open sides in masks and seeded extra ports
 const BEFORE = {
-  'barbican mega 2': [213, '24f9236a12e1269a', 202, '2375d7008eaaec68'],
-  'habitat block 1': [32, 'a6080569911070d8', 36, '7e10369b1ad1312a'],
-  'arco unit 1': [1, '6b6828ffe3949732', 46, 'f71c9b81a0acd0df'],
-  'beton block 0': [25, '258814b1b2490d58', 34, '060fcc391ebb2f96'],
-  'golden mega 1': [200, 'f47ef1bbbebaaccb', 122, '9191cdf7218b97e6'],
+  'barbican mega 2': [213, '3a1d89ef24c889c3', 202, 'a4784b2e21487c7e'],
+  'habitat block 1': [32, 'f6d950171b5a0852', 36, 'e937d63569afce5c'],
+  'arco unit 1': [1, '534042fd6d38fa24', 46, '909421e8b1bd9ca2'],
+  'beton block 0': [25, '10716d36769c40c9', 34, 'c98db61180bda896'],
+  'golden mega 1': [200, '3d44f14afbc4ed34', 122, '2df7dc524781bd51'],
 };
-const OPENING_BEFORE = [20, '41762875aa1b2d5b'];
+const OPENING_BEFORE = [20, 'a2e6fc47108f7325'];
 
 const choicesOf = (name) => {
   const [seed, scale, level] = name.split(' ');
