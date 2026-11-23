@@ -409,7 +409,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
       const size = { flat: head.flat, up: Math.round((head.up + mainRise(option.from, option.out)) * 1e6) / 1e6 };
       if (linkHead(estimate.get(option.from.id).head, estimate.get(option.from.id).gravity, size).left < 0) continue;
       const inlet = waterPorts[path.end];
-      if (cuts.size > 0 && cuts.has(pairKeyOf(option.out, inlet))) continue;
+      if (cuts.size > 0 && (cuts.has(pairKeyOf(option.out, inlet)) || cuts.has(portKeyOf(option.out)) || cuts.has(portKeyOf(inlet)))) continue;
       return { ...option, inlet, size, route: { points: path.points, spans: path.spans, length: pathLength(path.points) }, need };
     }
     // Nothing runs: out of head when a wall route exists, else no wall route

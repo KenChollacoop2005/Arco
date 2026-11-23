@@ -5,6 +5,7 @@ import { PIECE_ID_BASE } from '../js/config.js';
 import { parsePuzzle } from '../js/core/daily.js';
 import { layoutModules, scorePuzzleLayout, autoFor } from '../js/core/puzzle.js';
 import { layoutOf, puzzleStart } from '../js/core/puzzleplay.js';
+import { planServices } from '../js/core/services.js';
 import { serviceBase, checkWiring, withCut, parseWiring, isDrawn } from '../js/core/wiring.js';
 import { nearWall } from '../js/core/drawn.js';
 
@@ -73,3 +74,21 @@ test('a layout keeps its drawn lines with their pivots through saving', () => {
   assert.equal(scorePuzzleLayout(puzzle, back).score.points, puzzle.par.points);
 });
 
+test('puzzle cut: a site line goes and nothing reconnects on its own', () => {
+  const puzzle = readPuzzle(FAST_DAY);
+  const wires = parseWiring(puzzle.par.layout.wires);
+  const site = puzzle.wires.connections[0];
+  const modules = layoutModules(puzzle, puzzle.par.layout);
+  const base = serviceBase(modules);
+  const count = (services) => services.pipes.length + services.wires.length;
+  const ends = (services) => [...services.pipes, ...services.wires].flatMap((string) => [string.from, string.to]).map((end) => `${end.module}:${end.index}`);
+  const before = planServices(modules, puzzle.seed, { base, wiring: wires, auto: autoFor(puzzle) });
+  const cut = withCut(wires, site.a, site.b, site.type, true);
+  const after = planServices(modules, puzzle.seed, { base, wiring: cut, auto: autoFor(puzzle) });
+  assert.equal(autoFor(puzzle), false, 'puzzles have no live automatic wiring');
+  assert.ok(count(after) < count(before), 'the cut line is gone');
+  // Every remaining string is one of the stored drawn lines, nothing new
+  const drawnEnds = new Set(cut.connections.flatMap((connection) => [connection.a, connection.b]).map((end) => `${end.module}:${end.index}`));
+  assert.ok(ends(after).every((end) => drawnEnds.has(end)), 'no automatic line appears');
+  for (const end of [site.a, site.b]) assert.ok(!ends(after).includes(`${end.module}:${end.index}`) || cut.connections.some((connection) => [connection.a, connection.b].some((other) => other.module === end.module && other.index === end.index)), 'the cut ports carry only other drawn lines');
+});

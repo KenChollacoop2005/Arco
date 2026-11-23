@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MAX_PIPES_PER_PAIR } from '../js/config.js';
 import { planServices } from '../js/core/services.js';
-import { serviceBase, manualRoute, checkWiring, orient, stringTypeOf, parseWiring, withConnection, withCut, pairKey, emptyWiring } from '../js/core/wiring.js';
+import { serviceBase, manualRoute, checkWiring, orient, stringTypeOf, parseWiring, withConnection, withCut, cutLine, pairKey, emptyWiring } from '../js/core/wiring.js';
 import { layoutModules, validateLayout, scorePuzzleLayout } from '../js/core/puzzle.js';
 import { layoutOf } from '../js/core/puzzleplay.js';
 import { createBuild } from '../js/core/build.js';
@@ -187,4 +187,24 @@ test('wiring is deterministic, and a reused base gives the same result as a fres
   assert.deepEqual(planServices(modules, SEED, { base: kept, wiring }), fresh);
   // No wiring and empty wiring plan the same as before
   assert.deepEqual(planServices(modules, SEED, { base: kept, wiring: emptyWiring() }), planServices(modules, SEED));
+});
+
+test('sandbox cut: the line goes from both ports and neither port is wired again automatically', () => {
+  const touches = (services, end) => strings(services).some(([, string]) => [string.from, string.to].some((other) => other.module === end.module && other.index === end.index));
+  // An automatic wire
+  const plain = planServices(modules, SEED, { base });
+  const wire = plain.wires[0];
+  const cut = cutLine(emptyWiring(), wire.from, wire.to, 'power', false);
+  const after = planServices(modules, SEED, { base, wiring: cut });
+  assert.equal(touches(after, wire.from), false, 'first port left unwired');
+  assert.equal(touches(after, wire.to), false, 'second port left unwired');
+  // A drawn or manual line: removed, and nothing automatic takes its ports
+  const manual = withConnection(emptyWiring(), HELPING_WIRE);
+  assert.equal(usesPair(planServices(modules, SEED, { base, wiring: manual }), HELPING_WIRE.a, HELPING_WIRE.b), true);
+  const gone = cutLine(manual, HELPING_WIRE.a, HELPING_WIRE.b, 'power', true);
+  assert.equal(gone.connections.length, 0);
+  const replanned = planServices(modules, SEED, { base, wiring: gone });
+  assert.equal(touches(replanned, HELPING_WIRE.a) || touches(replanned, HELPING_WIRE.b), false);
+  // The cut survives a reload
+  assert.deepEqual(parseWiring(JSON.parse(JSON.stringify(gone))), gone);
 });

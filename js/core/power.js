@@ -275,7 +275,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
         const pieces = [...path.pieces].reverse().map((piece) => ({ ...piece, points: [...piece.points].reverse() }));
         route = { pieces, length: path.length };
       } else route = drapeRoute(fromPort, option.toPort);
-      if (cuts.size > 0 && cuts.has(pairKeyOf(fromPort, option.toPort))) continue;
+      if (cuts.size > 0 && (cuts.has(pairKeyOf(fromPort, option.toPort)) || cuts.has(portKeyOf(fromPort)) || cuts.has(portKeyOf(option.toPort)))) continue;
       // A route counts when the cable pulled taut is clear; slack is fitted later
       const hit = blockedOn(graph, context, route, 0, [from.module, to.module]);
       if (hit) {

@@ -43,7 +43,11 @@ export function parseWiring(raw) {
     return pivotsOk(item.pivots) ? { ...base, pivots: item.pivots.map((point) => [...point]) } : null;
   };
   const connections = raw.connections.map(drawn);
-  const cuts = raw.cuts.map(entry);
+  // A cut with ports set keeps both its ports out of automatic wiring
+  const cuts = raw.cuts.map((item) => {
+    const base = entry(item);
+    return base && item.ports === true ? { ...base, ports: true } : base;
+  });
   if (connections.includes(null) || cuts.includes(null)) return null;
   return { connections, cuts };
 }
@@ -77,6 +81,13 @@ export function withCut(wiring, first, second, type, manual) {
   }
   if (wiring.cuts.some((cut) => pairKey(cut.a, cut.b) === key)) return wiring;
   return { connections: wiring.connections, cuts: [...wiring.cuts, { a: endOf(first), b: endOf(second), type }] };
+}
+
+// Cut a line for good: a drawn one goes, and both ports leave automatic wiring
+export function cutLine(wiring, first, second, type, manual) {
+  const removed = manual ? withCut(wiring, first, second, type, true) : wiring;
+  const key = pairKey(first, second);
+  return { connections: removed.connections, cuts: [...removed.cuts.filter((cut) => pairKey(cut.a, cut.b) !== key), { a: endOf(first), b: endOf(second), type, ports: true }] };
 }
 
 // Ids mapped one by one; entries whose module maps to null are left out
@@ -248,7 +259,8 @@ export function checkWiring(base, wiring) {
     }
     return { ...connection, ...result };
   });
-  return { connections, pinned, cuts: new Set(wiring.cuts.map((cut) => pairKey(cut.a, cut.b))) };
+  // A cut blocks its pair, and with ports set each of its two ports too
+  return { connections, pinned, cuts: new Set(wiring.cuts.flatMap((cut) => (cut.ports ? [pairKey(cut.a, cut.b), endKey(cut.a), endKey(cut.b)] : [pairKey(cut.a, cut.b)]))) };
 }
 
 // Manual connections that break the rules, as indices, for the validator

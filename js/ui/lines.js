@@ -1,13 +1,13 @@
 import { COPY } from './copy.js';
 import { PIVOT_OFF_MM, CORNER_STUB_MM } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
-import { stringTypeOf, orient, withConnection, withCut, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
+import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, visiblePorts as portsVisible, settledHover } from '../core/portview.js';
 
 const PORT_HIT_PX = 12; // press and hover reach around a port
-const STRING_HIT_PX = 7; // click reach around a line
+const STRING_HIT_PX = 16; // click reach around a line, wide for trackpads
 const DEPTH_SLACK_MM = 2.5; // a port this close behind the surface still counts as seen
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const STRING_TYPES = { pipes: 'water', wires: 'power', lines: 'line', lights: 'line' }; // service lists a player can cut, by string type
@@ -17,7 +17,7 @@ const HOVER_SHOW_MS = 220; // hover settles this long before ports change
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
-// context() -> string context, showLines() -> bool, setStates(map or null), onDrawing(on)
+// context() -> string context, autoLines() -> bool, showLines() -> bool, setStates(map or null), onDrawing(on)
 export function setupLines(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const bar = query('#wireBar');
@@ -314,7 +314,8 @@ export function setupLines(app, hooks) {
   async function cut() {
     if (!selected) return;
     const { from, to, manual } = selected.string;
-    const wiring = withCut(hooks.wiring(), from, to, selected.type, !!manual);
+    // With automatic lines on, the two ports also stay unwired
+    const wiring = hooks.autoLines() ? cutLine(hooks.wiring(), from, to, selected.type, !!manual) : withCut(hooks.wiring(), from, to, selected.type, !!manual);
     clearSelection();
     say(COPY.wireWorking);
     await hooks.setWiring(wiring);

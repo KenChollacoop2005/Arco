@@ -26,7 +26,9 @@ const OK_COLOR = 0x2f9e5a; // valid preview
 const BAD_COLOR = 0xc0392b; // refused preview
 const DEEP_BAD_COLOR = 0x7a0f0a; // refused click pulse
 const SKETCH_COLOR = 0x3a3833; // pencil stroke of a fresh segment
-const SELECTED_COLOR = 0xff5a1f; // the selected line
+const SELECTED_COLOR = 0xd3302a; // glow round the selected line
+const SELECTED_MM = 2.4; // selected glow radius
+const SELECTED_OPACITY = 0.38; // selected glow see-through
 const TILT_COLORS = { up: 0xd08a2a, down: 0x4f86b0, side: 0x8b9296 }; // pipe segment cost tint; climbs also striped
 const WIRE_DRAW_COLOR = 0x2b2a27; // placed wire segments
 const LINE_DRAW_COLOR = 0x5d554b; // placed plain line segments
@@ -109,7 +111,7 @@ export function createPortMarks(view) {
   const preview = new THREE.Mesh(new THREE.BufferGeometry(), previewPlain);
   const climbs = (segment) => segment.type === 'water' && segment.tilt === 'up';
   const ghost = new THREE.Mesh(new THREE.SphereGeometry(GHOST_MM, 16, 12), tubeMaterial(OK_COLOR, PREVIEW_OPACITY));
-  const selected = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(SELECTED_COLOR));
+  const selected = new THREE.Mesh(new THREE.BufferGeometry(), tubeMaterial(SELECTED_COLOR, SELECTED_OPACITY));
   for (const mesh of [preview, ghost, selected]) {
     mesh.visible = false;
     mesh.frustumCulled = false;
@@ -271,7 +273,7 @@ export function createPortMarks(view) {
       view.requestRender();
     },
     setSelected(points) {
-      setTube(selected, points, PLACED_MM * 1.25);
+      setTube(selected, points, SELECTED_MM);
       view.requestRender();
     },
     colors: { power: POWER_COLOR, water: WATER_COLOR, tilt: TILT_COLORS },

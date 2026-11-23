@@ -93,7 +93,11 @@ function hangLaundry(line, context, rng) {
 }
 
 // String lights between line hooks; the owner end takes power for the run
-const cutOf = (cuts, first, second) => cuts.size > 0 && cuts.has([first.module + ':' + first.index, second.module + ':' + second.index].sort().join('|'));
+const cutOf = (cuts, first, second) => {
+  if (cuts.size === 0) return false;
+  const [one, two] = [first.module + ':' + first.index, second.module + ':' + second.index];
+  return cuts.has([one, two].sort().join('|')) || cuts.has(one) || cuts.has(two);
+};
 
 // Clothesline between two given hooks by the auto rules, sag at the middle of the range
 export function lineBetween(context, first, second) {

@@ -13,7 +13,7 @@ import { createPicker } from './render/picking.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, sharedUniforms } from './render/materials.js';
 import * as THREE from '../vendor/three/three.module.min.js';
 import { setupLines } from './ui/lines.js';
-import { withCut } from './core/wiring.js';
+import { withCut, cutLine } from './core/wiring.js';
 import { stringContext } from './core/strings.js';
 import { createPortMarks } from './render/portmarks.js';
 import { createInspector } from './ui/inspector.js';
@@ -593,6 +593,7 @@ const lineTool = setupLines(app, {
   wiring: () => builder.wiring(),
   setWiring: (next) => (builder.setWiring(next) ? rewire() : Promise.resolve()),
   context: contextNow,
+  autoLines,
   showLines: () => !!toggles.get('flows'),
   linesShown,
   // Refused lines light their blocker; null puts every module back
@@ -629,7 +630,8 @@ window.addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 function cutFromInspector(group) {
-  if (builder.setWiring(withCut(builder.wiring(), group.from, group.to, group.type, group.manual))) rewire();
+  const next = autoLines() ? cutLine(builder.wiring(), group.from, group.to, group.type, group.manual) : withCut(builder.wiring(), group.from, group.to, group.type, group.manual);
+  if (builder.setWiring(next)) rewire();
 }
 
 
