@@ -5,13 +5,6 @@ import { flowMaterial, quadGeometry, STREAM_COLOR, STREAM_OPACITY } from './wate
 import { sheetQuads } from '../core/falls.js';
 import { segmentTilt } from '../core/drawn.js';
 
-// Port fittings: color, size across, size up, depth off the wall
-const PORT_LOOK = {
-  power: [0x34332f, 1.6, 2, 1.3],
-  'water-in': [0x5f7f8c, 2.4, 2.4, 0.9],
-  'water-out': [0x5f7f8c, 2.4, 2.4, 0.9],
-  line: [0x222222, 0.9, 0.9, 1.1],
-};
 // String looks: color, radius, radius on weak devices
 const STRING_LOOK = {
   pipe: [0xffffff, PIPE_RADIUS_MM, 0.6],
@@ -38,7 +31,7 @@ const ARROW_MM = [0.75, 1.5]; // flow arrow radius and length, past the pipe
 const ARROW_COLOR = 0xf4f1ea; // flow arrow tint
 const ARROW_MIN_MM = 4; // pipe pieces shorter than this get no arrow
 
-// Ports, pipes, cables, lines and overflow; render only, never picked or exported
+// Pipes, cables, lines and overflow; render only, never picked or exported
 export function createStrings(view) {
   const group = new THREE.Group();
   group.visible = false;
@@ -104,24 +97,6 @@ export function createStrings(view) {
     const kept = [];
     for (let step = 0; step <= CURVE_LIGHT_STEPS; step++) kept.push(inner[Math.round((step * (inner.length - 1)) / CURVE_LIGHT_STEPS)]);
     return [points[0], ...kept, points[points.length - 1]];
-  }
-
-  function setPorts(ports) {
-    addMesh(cube, metal, ports.length, (mesh) => {
-      ports.forEach((port, order) => {
-        const [color, wide, tall, deep] = PORT_LOOK[port.type];
-        out.set(port.normal[0], port.normal[1], port.normal[2]).normalize();
-        up.set(0, 0, 1);
-        // Right-handed basis, so the fitting turns to face its wall
-        across.crossVectors(out, up).normalize();
-        basis.makeBasis(across, out, up);
-        turn.setFromRotationMatrix(basis);
-        middle.set(port.position[0] + (out.x * deep) / 2, port.position[1] + (out.y * deep) / 2, port.position[2]);
-        size.set(wide, deep, tall);
-        mesh.setMatrixAt(order, matrix.compose(middle, turn, size));
-        mesh.setColorAt(order, tint.setHex(color));
-      });
-    });
   }
 
   // Strings of one type as tubes, with brackets and collars on pipes
@@ -256,11 +231,10 @@ export function createStrings(view) {
   return {
     group,
     warm: [...instanced, { material: water, kind: 'mesh' }, { material: canvas, kind: 'mesh' }],
-    // Ports and strings from the services plan; light draws fewer and thinner
-    set({ ports = [], pipes = [], wires = [], lines = [], sheets = [], laundry = [], tarps = [] } = {}, light = false) {
+    // Strings from the services plan; light draws fewer and thinner
+    set({ pipes = [], wires = [], lines = [], sheets = [], laundry = [], tarps = [] } = {}, light = false) {
       clear();
       const keep = (list) => (light ? list.slice(0, Math.ceil(list.length * LIGHT_SHARE)) : list);
-      setPorts(ports);
       setStrings('pipe', keep(pipes), light);
       setStrings('wire', keep(wires), light);
       setStrings('line', keep(lines), light);

@@ -71,7 +71,7 @@ function glyphParts() {
   };
 }
 
-// Port glyphs, hidden behind walls, plus the line drawing overlay
+// Port glyphs, depth tested like strings, plus the line drawing overlay
 export function createPortMarks(view) {
   const group = new THREE.Group();
   view.scene.add(group);
@@ -79,7 +79,7 @@ export function createPortMarks(view) {
   const meshes = {};
   for (const [type, list] of Object.entries(parts)) {
     meshes[type] = list.map((part) => {
-      const material = new THREE.MeshBasicMaterial({ color: part.color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: sectionPlanes });
+      const material = new THREE.MeshBasicMaterial({ color: part.color, side: THREE.DoubleSide, clippingPlanes: sectionPlanes });
       const mesh = new THREE.InstancedMesh(part.geometry, material, MAX_MARKS);
       mesh.count = 0;
       mesh.renderOrder = MARK_ORDER;

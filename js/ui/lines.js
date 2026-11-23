@@ -4,6 +4,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
+import { portStates, visiblePorts as portsVisible, settledHover } from '../core/portview.js';
 
 const PORT_HIT_PX = 12; // press and hover reach around a port
 const STRING_HIT_PX = 7; // click reach around a line
@@ -12,6 +13,7 @@ const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const STRING_TYPES = { pipes: 'water', wires: 'power', lines: 'line', lights: 'line' }; // service lists a player can cut, by string type
 const PEEK_OFFSET_PX = [16, 18]; // readout offset from the cursor
 const REFUSED_MS = 1600; // a refused click's reason stays this long
+const HOVER_SHOW_MS = 220; // hover settles this long before ports change
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
@@ -23,7 +25,8 @@ export function setupLines(app, hooks) {
   const cutButton = query('#wireCut');
   const peek = query('#wirePeek');
   let drawing = null;
-  let hoveredModule = null;
+  const hover = settledHover(HOVER_SHOW_MS);
+  let hoverTimer = 0;
   let hoveredPort = null;
   let selected = null;
   let refusedUntil = 0;
@@ -79,21 +82,23 @@ export function setupLines(app, hooks) {
     return portsNow().filter((port) => port.module !== drawing.start.module && orient(drawing.start, port).ok && (load.get(endKey(port)) || 0) < port.capacity);
   }
 
-  const visiblePorts = () => (hooks.showLines() ? portsNow() : portsNow().filter((port) => port.module === hoveredModule));
+  const viewNow = () => ({ showLines: hooks.showLines(), hovered: hover.current(), selection: app.selection, hoverPort: hoveredPort });
+  const visiblePorts = () => portsVisible(portsNow(), viewNow());
+
+  // Hover changes wait a moment, so ports never blink
+  function hoverModule(id) {
+    const before = hover.current();
+    hover.update(id, performance.now());
+    clearTimeout(hoverTimer);
+    const left = hover.waiting(performance.now());
+    if (left !== null) hoverTimer = setTimeout(() => hoverModule(id), left);
+    if (hover.current() === before) return;
+    if (hoveredPort && !visiblePorts().some((port) => endKey(port) === endKey(hoveredPort))) hoveredPort = null;
+    render();
+  }
 
   function render() {
-    let shown = [];
-    if (drawing) {
-      const lit = new Set(drawing.finish.map(endKey));
-      shown = portsNow().filter((port) => lit.has(endKey(port)) || endKey(port) === endKey(drawing.start) || hooks.showLines()).map((port) => {
-        const key = endKey(port);
-        const state = key === endKey(drawing.start) ? 'start' : !lit.has(key) ? 'dim' : drawing.target && endKey(drawing.target) === key ? 'hover' : 'lit';
-        return { ...port, state };
-      });
-    } else {
-      shown = visiblePorts().map((port) => ({ ...port, state: hoveredPort && endKey(hoveredPort) === endKey(port) ? 'hover' : 'shown' }));
-    }
-    hooks.marks.setPorts(shown);
+    hooks.marks.setPorts(portStates(portsNow(), { ...viewNow(), drawing }));
   }
 
   function say(message) {
@@ -196,10 +201,9 @@ export function setupLines(app, hooks) {
     lastEvent = event;
     if (!enabled()) return;
     if (!drawing) {
-      const id = hooks.picker.idAt(event);
+      hoverModule(hooks.picker.idAt(event));
       const port = nearestPort(event, visiblePorts());
-      const changed = id !== hoveredModule || (port ? endKey(port) : null) !== (hoveredPort ? endKey(hoveredPort) : null);
-      hoveredModule = id;
+      const changed = (port ? endKey(port) : null) !== (hoveredPort ? endKey(hoveredPort) : null);
       hoveredPort = port;
       if (changed) render();
       return;
@@ -350,8 +354,9 @@ export function setupLines(app, hooks) {
   hooks.canvas.addEventListener('pointermove', move);
   hooks.canvas.addEventListener('pointerleave', () => {
     peek.hidden = true;
-    if (!drawing && (hoveredModule !== null || hoveredPort)) {
-      hoveredModule = null;
+    if (drawing) return;
+    hoverModule(null);
+    if (hoveredPort) {
       hoveredPort = null;
       render();
     }

@@ -414,7 +414,7 @@ function refreshFlows() {
   const still = app.structure && builtResult === app.structure && app.analysis && app.analysis.flows;
   const services = still ? app.analysis.flows.services : null;
   const { pipes, wires, lines, sheets, laundry, tarps } = services || {};
-  strings.set(services ? { ports: drawnPorts(app.analysis.flows.ports, services), pipes, wires, lines, sheets, laundry, tarps } : {}, toggles.light);
+  strings.set(services ? { pipes, wires, lines, sheets, laundry, tarps } : {}, toggles.light);
   strings.setShown(linesShown() && app.mode !== 'drawing' && !query('#physicsToggle').checked);
 }
 bindToggle(toggles, query('#flowsToggle'), { id: 'flows', on: false });
@@ -620,6 +620,7 @@ showLinesButton.addEventListener('click', () => {
 });
 toggles.watch('flows', refreshShowLines);
 toggles.watch('flows', () => lineTool.render());
+app.selectListeners.push(() => lineTool.render());
 refreshShowLines();
 window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
