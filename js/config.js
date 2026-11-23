@@ -222,6 +222,11 @@ export const DRAW_SAMPLE_MM = 0.5; // sample spacing along a drawn segment
 export const PIVOT_OFF_MM = 1.2; // ghost pivot sits this far off the surface
 export const AXIS_TOL_MM = 0.05; // a pipe run may drift this far off its axis
 export const TILT_SLOPE = 0.3; // rise over run past this tints a pipe as up or down
+export const CORNER_SNAP_MM = 4; // a pivot this close to a wall edge wraps it
+export const CORNER_PROBE_MM = 0.6; // depth under the face where the edge is sought
+export const CORNER_STEP_MM = 0.25; // search step toward a wall edge
+export const CORNER_NORMAL_MIN = 0.9; // faces this square to an axis can wrap
+export const CORNER_STUB_MM = 6; // preview stub drawn round the corner
 
 // Strings: pair caps, counted both ways between the same two ports
 export const MAX_WIRES_PER_PAIR = 2; // most power wires between two ports

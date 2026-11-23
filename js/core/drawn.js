@@ -1,7 +1,7 @@
 import {
   CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
-  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE,
+  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM,
 } from '../config.js';
 import { hasPump } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
@@ -56,6 +56,52 @@ export function insideDepth(context, from, to) {
     }
   }
   return { mm: longest, module };
+}
+
+// True inside a real module solid
+export function solidAt(context, point) {
+  return boxesAlong(context, point, point).some((box) => segmentHitsBox(point, point, box, 0) && groupAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point)));
+}
+
+// Corner bend: a pivot near a wall edge moves just past it, hugging both faces
+// The pivot and the way the line turns, or null
+export function cornerPivot(context, surfacePoint, normal, reach = CORNER_SNAP_MM) {
+  const axis = [0, 1, 2].reduce((best, index) => (Math.abs(normal[index]) > Math.abs(normal[best]) ? index : best), 0);
+  if (Math.abs(normal[axis]) < CORNER_NORMAL_MIN) return null;
+  const out = [0, 0, 0];
+  out[axis] = Math.sign(normal[axis]);
+  const probe = surfacePoint.map((value, index) => value - out[index] * CORNER_PROBE_MM);
+  if (!solidAt(context, probe)) return null;
+  const round = out.map((value) => (value === 0 ? 0 : -value));
+  // Open space behind the edge, so window jambs do not count
+  const clearBehind = (point) => {
+    for (let gap = 0; gap <= CORNER_STUB_MM + EPS_MM; gap += CORNER_STEP_MM) {
+      if (solidAt(context, point.map((value, index) => value + round[index] * gap))) return false;
+    }
+    return true;
+  };
+  const lifted = surfacePoint.map((value, index) => value + out[index] * PIVOT_OFF_MM);
+  const past = (point, along, sign, gap) => point.map((value, index) => (index === along ? surfacePoint[along] + sign * (gap - CORNER_STEP_MM / 2 + PIVOT_OFF_MM) : value));
+  // Nearest real edge on each face axis
+  const edges = [];
+  for (const along of [0, 1, 2].filter((index) => index !== axis)) {
+    const found = [];
+    for (const sign of [1, -1]) {
+      for (let gap = CORNER_STEP_MM; gap <= reach + EPS_MM; gap += CORNER_STEP_MM) {
+        if (solidAt(context, probe.map((value, index) => (index === along ? value + sign * gap : value)))) continue;
+        found.push({ along, sign, gap });
+        break;
+      }
+    }
+    const edge = found.sort((first, second) => first.gap - second.gap).find((entry) => clearBehind(past(lifted, entry.along, entry.sign, entry.gap)));
+    if (edge) edges.push(edge);
+  }
+  if (edges.length === 0) return null;
+  // Both edges make a box corner when that spot is clear too
+  const both = edges.reduce((point, edge) => past(point, edge.along, edge.sign, edge.gap), lifted);
+  const nearest = edges.sort((first, second) => first.gap - second.gap)[0];
+  const point = edges.length > 1 && clearBehind(both) ? both : past(lifted, nearest.along, nearest.sign, nearest.gap);
+  return { point, round };
 }
 
 // Axes a segment moves along, past the drift allowance

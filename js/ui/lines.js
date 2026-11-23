@@ -1,8 +1,8 @@
 import { COPY } from './copy.js';
-import { PIVOT_OFF_MM } from '../config.js';
+import { PIVOT_OFF_MM, CORNER_STUB_MM } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
-import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt } from '../core/drawn.js';
+import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, visiblePorts as portsVisible, settledHover } from '../core/portview.js';
 
@@ -166,10 +166,15 @@ export function setupLines(app, hooks) {
     if (target) return { point: target.position, port: target };
     const surface = hooks.picker.surfaceAt(event);
     if (!surface) return null;
+    const context = hooks.context();
+    const last = drawing.points[drawing.points.length - 1];
+    // Near a wall edge the pivot wraps it as a corner bend
+    const corner = cornerPivot(context, surface.point, surface.normal);
+    if (corner && (drawing.type !== 'water' || checkSegment(context, 'water', last, corner.point).ok)) {
+      return { point: corner.point, port: null, wrap: corner.point.map((value, axis) => value + corner.round[axis] * CORNER_STUB_MM) };
+    }
     const raw = surface.point.map((value, axis) => value + surface.normal[axis] * PIVOT_OFF_MM);
     if (drawing.type !== 'water') return { point: raw, port: null };
-    const last = drawing.points[drawing.points.length - 1];
-    const context = hooks.context();
     for (const run of pipeRuns(last, raw)) if (checkSegment(context, 'water', last, run).ok) return { point: run, port: null };
     return { point: raw, port: null };
   }
@@ -223,7 +228,7 @@ export function setupLines(app, hooks) {
     drawing.ok = verdict.ok;
     drawing.verdict = verdict;
     const last = drawing.points[drawing.points.length - 1];
-    hooks.marks.setPreview({ from: last, to: ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port });
+    hooks.marks.setPreview({ from: last, to: ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port, wrap: ghost.wrap || null });
     showPeek(event, verdict.ok ? readoutText(verdict.numbers) : `${readoutText(verdict.numbers)} · ${reasonText(verdict.result)}`);
   }
 

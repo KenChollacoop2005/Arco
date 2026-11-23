@@ -159,12 +159,13 @@ export function createPortMarks(view) {
     const age = now - shakeStart;
     const shaking = age < SHAKE_MS;
     const swing = shaking ? Math.sin((age / SHAKE_MS) * Math.PI * 2 * SHAKE_WAVES) * SHAKE_MM * (1 - age / SHAKE_MS) : 0;
-    const { from, to, ok, tilt, type } = previewState;
+    const { from, to, ok, tilt, type, wrap } = previewState;
     const side = [-(to[1] - from[1]), to[0] - from[0], 0];
     const flat = Math.hypot(side[0], side[1]) || 1;
     const shift = [(side[0] / flat) * swing, (side[1] / flat) * swing, flat < 1e-6 ? swing : 0];
     const moved = (point) => point.map((value, axis) => value + shift[axis]);
-    setTube(preview, [moved(from), moved(to)], PREVIEW_MM);
+    // A corner bend shows the line wrapping round the edge
+    setTube(preview, wrap ? [moved(from), moved(to), moved(wrap)] : [moved(from), moved(to)], PREVIEW_MM);
     ghost.position.set(...moved(to));
     ghost.visible = previewState.showGhost;
     const base = ok ? (type === 'water' ? TILT_COLORS[tilt] || OK_COLOR : OK_COLOR) : BAD_COLOR;

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM } from '../js/config.js';
 import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENGTH_CELLS, WIRE_CUT_MM, GRAVITY_HEAD, WATER_SOURCES } from '../js/config.js';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { stringContext } from '../js/core/strings.js';
 import { probeSurface } from '../js/core/mounts.js';
-import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt } from '../js/core/drawn.js';
+import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt } from '../js/core/drawn.js';
 import { serviceBase, checkWiring, parseWiring, withConnection, withCut, emptyWiring, wiringProblems } from '../js/core/wiring.js';
 import { planServices } from '../js/core/services.js';
 import { powerRole } from '../js/core/power.js';
@@ -153,4 +154,42 @@ test('a layout keeps its pivots through saving, and cutting removes the drawn li
   assert.deepEqual(parseWiring({ connections: [{ a: connection.a, b: connection.b, type: 'power' }], cuts: [] }).connections[0].pivots, undefined, 'automatic style connections stay as they were');
   const cut = withCut(back, connection.a, connection.b, 'power', true);
   assert.equal(cut.connections.length, 0);
+});
+
+test('a pivot near a wall edge becomes one corner bend that hugs the edge', () => {
+  const wallX = wall(0);
+  const wallY = wall(1);
+  const face = (y) => [wallX, y, MID_Z];
+  const near = cornerPivot(blockContext, face(wallY + CORNER_SNAP_MM - 1), [-1, 0, 0]);
+  assert.ok(near, 'near the edge it wraps');
+  assert.ok(Math.abs(near.point[0] - (wallX - PIVOT_OFF_MM)) < 1e-6, 'off the face it was placed on');
+  assert.ok(near.point[1] < wallY && near.point[1] > wallY - PIVOT_OFF_MM - CORNER_STEP_MM, 'just past the edge');
+  assert.deepEqual(near.round, [1, 0, 0], 'the line turns round onto the side wall');
+  assert.equal(solidAt(blockContext, near.point), false);
+  // Round the corner: pivot to a point along the side wall, one bend
+  const along = [wallX + cells(0.5), wallY - PIVOT_OFF_MM, MID_Z];
+  const line = [face(wallY + cells(0.4)).map((value, axis) => (axis === 0 ? value - PIVOT_OFF_MM : value)), near.point, along];
+  assert.equal(checkLine(blockContext, 'power', line).ok, true);
+  assert.equal(measureLine(line).bends, 1, 'a corner costs one pivot');
+  assert.equal(cornerPivot(blockContext, face(wallY + CORNER_SNAP_MM + 2), [-1, 0, 0]), null, 'past the snap distance it stays a plain pivot');
+  // The roof edge wraps down the facade
+  const roof = probeSurface(blockContext.opsOf(BLOCK[0]), [cells(0.5), cells(0.5), STORY_MM * 2], [0, 0, -1], STORY_MM * 2).point[2];
+  const top = cornerPivot(blockContext, [wallX + 1, cells(0.5), roof], [0, 0, 1]);
+  assert.ok(top && top.point[0] < wallX && top.point[2] > roof, 'over the roof edge');
+  assert.deepEqual(top.round, [0, 0, -1], 'down the facade');
+});
+
+test('window jambs and the plinth do not make corners', () => {
+  const wallX = wall(0);
+  // Probe across the face for spots that are solid at the face but open just inside: window openings
+  const openings = [];
+  for (let y = 1; y < cells(1) - 1; y += 0.5) {
+    const solid = solidAt(blockContext, [wallX + CORNER_PROBE_MM, y, MID_Z]);
+    if (!solid) openings.push(y);
+  }
+  assert.ok(openings.length > 0, 'the core has openings on this face');
+  const jamb = openings[0] - 1;
+  const result = cornerPivot(blockContext, [wallX, jamb, MID_Z], [-1, 0, 0]);
+  assert.ok(!result || result.point[1] < wall(1), 'a jamb never takes the bend');
+  assert.equal(cornerPivot(blockContext, [-cells(3), 0, 0], [0, 0, 1]), null, 'the plinth top has no edge');
 });
