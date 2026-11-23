@@ -207,6 +207,12 @@ export const CURVE_STEPS = 10; // straight pieces per hanging string
 export const CURVE_LIGHT_STEPS = 4; // pieces per hanging string on weak devices
 export const WIRE_OUT_MM = 1.2; // cable ends this far off the bracket
 
+// Ports: stems out past the wall
+export const PORT_PAST_MM = 1; // stem ends this far past the outer wall face
+export const PORT_STEM_MAX_MM = 25; // longest stem, deep in a recess
+export const PORT_SIDE_SLACK_MM = 0.5; // body boxes this close beside a port count
+export const PORT_END_SNAP_MM = 0.05; // a line end this close to a port moves to its stem tip
+
 // Strings: lines drawn by hand
 export const WIRE_BUDGET_CELLS = 8; // wire length from the last source or relay, cells
 export const WIRE_BENDS = 4; // most pivots on one wire

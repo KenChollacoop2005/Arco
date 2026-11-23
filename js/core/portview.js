@@ -1,6 +1,9 @@
+import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_SIDE_SLACK_MM, PORT_END_SNAP_MM } from '../config.js';
 import { endKey } from './wiring.js';
 
-// Which port glyphs show, and in what state
+const SIDE_AXIS_MAX = 0.5; // normal parts below this are sideways axes
+
+// Which port glyphs show, and in what state; ports out of view rest idle
 export function portStates(ports, view) {
   const { drawing, showLines, hovered = null, selection = [], hoverPort = null } = view;
   if (drawing) {
@@ -14,13 +17,49 @@ export function portStates(ports, view) {
     });
   }
   const hoverKey = hoverPort ? endKey(hoverPort) : null;
-  return visiblePorts(ports, { showLines, hovered, selection }).map((port) => ({ ...port, state: endKey(port) === hoverKey ? 'hover' : 'shown' }));
+  const shown = new Set(visiblePorts(ports, { showLines, hovered, selection }).map(endKey));
+  return ports.map((port) => {
+    const key = endKey(port);
+    return { ...port, state: key === hoverKey ? 'hover' : shown.has(key) ? 'shown' : 'idle' };
+  });
 }
 
 // Show lines shows all; otherwise the settled hover and the selection
 export function visiblePorts(ports, { showLines, hovered = null, selection = [] }) {
   if (showLines) return ports;
   return ports.filter((port) => (hovered !== null && port.module === hovered) || selection.includes(port.module));
+}
+
+// Port stem: from its wall out to just past its module's outer face
+// bodies: world body boxes {module, min, max}
+export function portStem(port, bodies) {
+  const length = Math.hypot(...port.normal) || 1;
+  const out = port.normal.map((value) => value / length);
+  const along = port.position.reduce((sum, value, axis) => sum + value * out[axis], 0);
+  let face = along;
+  for (const box of bodies) {
+    if (box.module !== port.module) continue;
+    const beside = [0, 1, 2].every((axis) => Math.abs(out[axis]) >= SIDE_AXIS_MAX || (port.position[axis] >= box.min[axis] - PORT_SIDE_SLACK_MM && port.position[axis] <= box.max[axis] + PORT_SIDE_SLACK_MM));
+    if (!beside) continue;
+    const reach = [0, 1, 2].reduce((sum, axis) => sum + (out[axis] > 0 ? box.max[axis] : box.min[axis]) * out[axis], 0);
+    face = Math.max(face, reach);
+  }
+  const stem = Math.min(face - along, PORT_STEM_MAX_MM) + PORT_PAST_MM;
+  return { length: stem, out, tip: port.position.map((value, axis) => value + out[axis] * stem) };
+}
+
+// Line ends moved from the port onto its stem tip; stemOf(end) gives a stem or null
+export function tipEnds(string, stemOf) {
+  const points = string.points;
+  if (!points || points.length < 2) return string;
+  const moved = [...points];
+  for (const [end, index] of [[string.from, 0], [string.to, points.length - 1]]) {
+    const stem = end && end.position ? stemOf(end) : null;
+    if (!stem) continue;
+    const gap = Math.hypot(...points[index].map((value, axis) => value - end.position[axis]));
+    if (gap <= PORT_END_SNAP_MM) moved[index] = stem.tip;
+  }
+  return { ...string, points: moved };
 }
 
 // Hover that only changes after it holds still for a delay

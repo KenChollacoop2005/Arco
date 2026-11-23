@@ -12,10 +12,17 @@ const SIGN_COLOR = 0xffffff; // plus and minus on water ports
 const LINE_COLOR = 0x8a7f72; // plain line hooks
 const PLATE_MM = 1.7; // power plate radius
 const SPOUT_MM = [1.15, 1.6]; // water out spout radius and length
-const RING_MM = [0.85, 1.7]; // water in ring inner and outer radius
+const INLET_MM = [0.85, 1.7]; // water in ring inner and outer radius
 const SIGN_MM = [1.3, 0.32]; // plus and minus bar length and width
 const HOOK_MM = 0.9; // plain line hook radius
-const SCALES = { shown: 1, lit: 1.45, start: 1.6, hover: 1.8 }; // glyph size per state
+const SCALES = { shown: 1.15, lit: 1.45, start: 1.6, hover: 1.8 }; // glyph size per state
+const STEM_MM = 1.3; // port stem radius
+const STEM_SIDES = 16; // facets round a port stem
+const STEM_COLOR = 0x9a9893; // matte grey stem
+const STEM_ROUGHNESS = 0.95; // stem stays matte
+const RING_MM = [0.95, 1.25]; // faint type ring on the stem end, inner and outer radius
+const RING_LIFT_MM = 0.02; // ring sits this far off the stem end
+const RING_MUTE = 0.55; // ring colour pulled this far toward the stem grey
 const DIM_TINT = 0.55; // shown but not in play
 const GHOST_MM = 1.1; // ghost pivot radius
 const PREVIEW_MM = 0.5; // preview segment radius
@@ -67,7 +74,7 @@ function glyphParts() {
       { geometry: bar(SIGN_MM[1], SIGN_MM[0], SPOUT_MM[1] + 0.03), color: SIGN_COLOR },
     ],
     'water-in': [
-      { geometry: lifted(new THREE.RingGeometry(RING_MM[0], RING_MM[1], 24), 0), color: WATER_COLOR },
+      { geometry: lifted(new THREE.RingGeometry(INLET_MM[0], INLET_MM[1], 24), 0), color: WATER_COLOR },
       { geometry: bar(SIGN_MM[0], SIGN_MM[1], 0.03), color: WATER_COLOR },
     ],
     line: [{ geometry: lifted(new THREE.CircleGeometry(HOOK_MM, 16), 0), color: LINE_COLOR }],
@@ -91,6 +98,16 @@ export function createPortMarks(view) {
       return mesh;
     });
   }
+  // Stems and their faint type rings, always shown
+  const stemGeometry = new THREE.CylinderGeometry(1, 1, 1, STEM_SIDES, 1, false).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+  const stems = new THREE.InstancedMesh(stemGeometry, new THREE.MeshStandardMaterial({ color: STEM_COLOR, roughness: STEM_ROUGHNESS, metalness: 0, clippingPlanes: sectionPlanes }), MAX_MARKS);
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(RING_MM[0], RING_MM[1], STEM_SIDES), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, clippingPlanes: sectionPlanes }), MAX_MARKS);
+  for (const mesh of [stems, rings]) {
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  }
+  const ringTints = Object.fromEntries(Object.entries(PORT_COLORS).map(([type, color]) => [type, new THREE.Color(color).lerp(new THREE.Color(STEM_COLOR), RING_MUTE)]));
   const matrix = new THREE.Matrix4();
   const basis = new THREE.Matrix4();
   const out = new THREE.Vector3();
@@ -193,14 +210,14 @@ export function createPortMarks(view) {
   });
 
   return {
-    // ports: [{position, normal, type, state}], state one of shown, dim, lit, start, hover
+    // ports: [{position, normal, type, state, stem}], state one of idle, shown, dim, lit, start, hover
     setPorts(ports) {
       const counts = {};
       for (const type of Object.keys(meshes)) counts[type] = 0;
+      let stemCount = 0;
       for (const port of ports.slice(0, MAX_MARKS)) {
         const list = meshes[port.type];
         if (!list) continue;
-        const scale = SCALES[port.state] || 1;
         out.set(port.normal[0], port.normal[1], port.normal[2]).normalize();
         up.set(0, 0, 1);
         if (Math.abs(out.z) > 0.9) up.set(0, 1, 0);
@@ -208,7 +225,21 @@ export function createPortMarks(view) {
         up.crossVectors(out, across).normalize();
         basis.makeBasis(across, up, out);
         turn.setFromRotationMatrix(basis);
-        spot.set(port.position[0] + out.x * LIFT_MM, port.position[1] + out.y * LIFT_MM, port.position[2] + out.z * LIFT_MM);
+        const length = port.stem ? port.stem.length : 0;
+        // Stem from the wall to its end, ring on the end
+        spot.set(...port.position);
+        size.set(STEM_MM, STEM_MM, Math.max(length, RING_LIFT_MM));
+        stems.setMatrixAt(stemCount, matrix.compose(spot, turn, size));
+        spot.set(port.position[0] + out.x * (length + RING_LIFT_MM), port.position[1] + out.y * (length + RING_LIFT_MM), port.position[2] + out.z * (length + RING_LIFT_MM));
+        size.set(1, 1, 1);
+        rings.setMatrixAt(stemCount, matrix.compose(spot, turn, size));
+        rings.setColorAt(stemCount, ringTints[port.type]);
+        stemCount++;
+        if (port.state === 'idle') continue;
+        // Full icon on the stem end
+        const scale = SCALES[port.state] || 1;
+        const lift = length + LIFT_MM;
+        spot.set(port.position[0] + out.x * lift, port.position[1] + out.y * lift, port.position[2] + out.z * lift);
         size.set(scale, scale, scale);
         matrix.compose(spot, turn, size);
         const order = counts[port.type]++;
@@ -217,6 +248,11 @@ export function createPortMarks(view) {
           mesh.setMatrixAt(order, matrix);
           mesh.setColorAt(order, tint);
         }
+      }
+      for (const mesh of [stems, rings]) {
+        mesh.count = stemCount;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
       for (const [type, list] of Object.entries(meshes)) {
         for (const mesh of list) {

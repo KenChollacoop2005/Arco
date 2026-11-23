@@ -15,6 +15,8 @@ import * as THREE from '../vendor/three/three.module.min.js';
 import { setupLines } from './ui/lines.js';
 import { withCut, cutLine } from './core/wiring.js';
 import { stringContext } from './core/strings.js';
+import { worldBodies } from './core/pipes.js';
+import { portStem, tipEnds } from './core/portview.js';
 import { createPortMarks } from './render/portmarks.js';
 import { createInspector } from './ui/inspector.js';
 import { setupExport } from './ui/exportpanel.js';
@@ -409,12 +411,29 @@ function linesShown() {
 // Puzzles use drawn lines only; the sandbox also lays its own
 const autoLines = () => app.mode !== 'puzzle' || !(app.puzzle && app.puzzle.wires);
 
+// Collision context for drawing, made once per structure
+let drawContext = { structure: null, context: null };
+function contextNow() {
+  if (drawContext.structure !== app.structure) drawContext = { structure: app.structure, context: stringContext(app.structure ? app.structure.modules : []) };
+  return drawContext.context;
+}
+// Port stems, worked out once per structure
+let stemCache = { context: null, bodies: [], stems: new Map() };
+function stemOf(port) {
+  const context = contextNow();
+  if (stemCache.context !== context) stemCache = { context, bodies: worldBodies(app.structure ? app.structure.modules : [], context), stems: new Map() };
+  const key = `${port.module}:${port.index}@${port.position.join(',')}`;
+  if (!stemCache.stems.has(key)) stemCache.stems.set(key, portStem(port, stemCache.bodies));
+  return stemCache.stems.get(key);
+}
+
 // Strings show on a finished, still structure only
 function refreshFlows() {
   const still = app.structure && builtResult === app.structure && app.analysis && app.analysis.flows;
   const services = still ? app.analysis.flows.services : null;
   const { pipes, wires, lines, sheets, laundry, tarps } = services || {};
-  strings.set(services ? { pipes, wires, lines, sheets, laundry, tarps } : {}, toggles.light);
+  const tipped = (list) => (list || []).map((string) => tipEnds(string, stemOf));
+  strings.set(services ? { pipes: tipped(pipes), wires: tipped(wires), lines: tipped(lines), sheets, laundry, tarps } : {}, toggles.light);
   strings.setShown(linesShown() && app.mode !== 'drawing' && !query('#physicsToggle').checked);
 }
 bindToggle(toggles, query('#flowsToggle'), { id: 'flows', on: false });
@@ -573,12 +592,6 @@ async function rewire() {
 }
 
 const portMarks = createPortMarks(view);
-// Collision context for drawing, made once per structure
-let drawContext = { structure: null, context: null };
-function contextNow() {
-  if (drawContext.structure !== app.structure) drawContext = { structure: app.structure, context: stringContext(app.structure ? app.structure.modules : []) };
-  return drawContext.context;
-}
 const lineTool = setupLines(app, {
   canvas,
   project: (point) => {
@@ -593,6 +606,7 @@ const lineTool = setupLines(app, {
   wiring: () => builder.wiring(),
   setWiring: (next) => (builder.setWiring(next) ? rewire() : Promise.resolve()),
   context: contextNow,
+  stemOf,
   autoLines,
   showLines: () => !!toggles.get('flows'),
   linesShown,

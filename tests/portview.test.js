@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { portStates, visiblePorts, settledHover } from '../js/core/portview.js';
+import { portStates, visiblePorts, settledHover, portStem, tipEnds } from '../js/core/portview.js';
+import { PORT_PAST_MM, PORT_STEM_MAX_MM } from '../js/config.js';
 
 const port = (module, index, type = 'power') => ({ module, index, type, position: [0, 0, 0], normal: [1, 0, 0] });
 const PORTS = [port(0, 0), port(0, 1), port(1, 0), port(2, 0, 'water-in')];
 const ids = (list) => list.map((entry) => `${entry.module}:${entry.index}`);
 
-test('ports are hidden by default', () => {
-  assert.deepEqual(portStates(PORTS, { drawing: null, showLines: false }), []);
+test('ports rest idle by default, every one still drawn', () => {
+  const states = portStates(PORTS, { drawing: null, showLines: false });
+  assert.deepEqual(ids(states), ['0:0', '0:1', '1:0', '2:0']);
+  assert.deepEqual(states.map((entry) => entry.state), ['idle', 'idle', 'idle', 'idle']);
 });
 
 test('Show lines shows every port', () => {
@@ -22,7 +25,7 @@ test('the hovered and the selected module show their ports, module 0 included', 
 
 test('a hovered port is marked hover', () => {
   const states = portStates(PORTS, { drawing: null, showLines: false, hovered: 0, hoverPort: PORTS[1] });
-  assert.deepEqual(states.map((entry) => entry.state), ['shown', 'hover']);
+  assert.deepEqual(states.map((entry) => entry.state), ['shown', 'hover', 'idle', 'idle']);
 });
 
 test('while drawing every port shows, compatible ones lit', () => {
@@ -48,3 +51,43 @@ test('a hover only settles after it holds for the delay', () => {
   assert.equal(hover.update(null, 1000), 3);
   assert.equal(hover.update(null, 1200), null);
 });
+// Module 0 body: x 0 to 20, y 0 to 20, z 0 to 25
+const BODY = [{ module: 0, min: [0, 0, 0], max: [20, 20, 25] }, { module: 1, min: [20, 0, 0], max: [60, 20, 25] }];
+const near = (first, second) => first.every((value, axis) => Math.abs(value - second[axis]) < 1e-9);
+
+test('a port on the outer face gets a stem just past the face', () => {
+  const stem = portStem({ module: 0, index: 0, position: [20, 10, 12], normal: [1, 0, 0] }, BODY);
+  assert.ok(Math.abs(stem.length - PORT_PAST_MM) < 1e-9);
+  assert.ok(near(stem.tip, [20 + PORT_PAST_MM, 10, 12]));
+});
+
+test('a port deep in a recess gets a longer stem out to the face', () => {
+  const stem = portStem({ module: 0, index: 0, position: [16, 10, 12], normal: [1, 0, 0] }, BODY);
+  assert.ok(Math.abs(stem.length - (4 + PORT_PAST_MM)) < 1e-9);
+  assert.ok(near(stem.tip, [20 + PORT_PAST_MM, 10, 12]));
+  const roof = portStem({ module: 0, index: 1, position: [10, 10, 22], normal: [0, 0, 1] }, BODY);
+  assert.ok(near(roof.tip, [10, 10, 25 + PORT_PAST_MM]));
+});
+
+test('stems ignore other modules and boxes off to the side, and stay capped', () => {
+  const stem = portStem({ module: 0, index: 0, position: [20, 10, 12], normal: [1, 0, 0] }, BODY);
+  assert.ok(stem.length < 2);
+  const aside = portStem({ module: 0, index: 0, position: [10, 30, 12], normal: [0, 1, 0] }, BODY);
+  assert.ok(Math.abs(aside.length - PORT_PAST_MM) < 1e-9);
+  const deep = portStem({ module: 0, index: 0, position: [-40, 10, 12], normal: [1, 0, 0] }, [{ module: 0, min: [-40, 0, 0], max: [20, 20, 25] }]);
+  assert.ok(Math.abs(deep.length - (PORT_STEM_MAX_MM + PORT_PAST_MM)) < 1e-9);
+});
+
+test('line ends move onto the stem tips, inner points stay', () => {
+  const from = { module: 0, index: 0, position: [20, 10, 12], normal: [1, 0, 0] };
+  const to = { module: 1, index: 0, position: [60, 10, 12], normal: [1, 0, 0] };
+  const string = { from, to, points: [[20, 10, 12], [30, 10, 12], [60, 10, 12]] };
+  const tipped = tipEnds(string, (end) => portStem(end, BODY));
+  assert.ok(near(tipped.points[0], [20 + PORT_PAST_MM, 10, 12]));
+  assert.ok(near(tipped.points[1], [30, 10, 12]));
+  assert.ok(near(tipped.points[2], [60 + PORT_PAST_MM, 10, 12]));
+  assert.ok(near(string.points[0], [20, 10, 12]));
+  const away = tipEnds({ from, to, points: [[21, 10, 12], [60, 10, 12]] }, (end) => portStem(end, BODY));
+  assert.ok(near(away.points[0], [21, 10, 12]));
+});
+

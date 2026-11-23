@@ -4,7 +4,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
-import { portStates, visiblePorts as portsVisible, settledHover } from '../core/portview.js';
+import { portStates, settledHover } from '../core/portview.js';
 
 const PORT_HIT_PX = 12; // press and hover reach around a port
 const STRING_HIT_PX = 16; // click reach around a line, wide for trackpads
@@ -17,7 +17,7 @@ const HOVER_SHOW_MS = 220; // hover settles this long before ports change
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
-// context() -> string context, autoLines() -> bool, showLines() -> bool, setStates(map or null), onDrawing(on)
+// context() -> string context, stemOf(port) -> stem, autoLines() -> bool, showLines() -> bool, setStates(map or null), onDrawing(on)
 export function setupLines(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const bar = query('#wireBar');
@@ -46,12 +46,15 @@ export function setupLines(app, hooks) {
     return [rect.left + ((projected[0] + 1) / 2) * rect.width, rect.top + ((1 - projected[1]) / 2) * rect.height];
   }
 
+  // Where a port's line meets it: the end of its stem
+  const tipOf = (port) => hooks.stemOf(port).tip;
+
   // A port the camera can see: nothing nearer sits on the ray to it
   function seen(port, event) {
     const surface = hooks.picker.surfaceAt(event);
     if (!surface) return true;
     const eye = hooks.eye();
-    const toPort = Math.hypot(...port.position.map((value, axis) => value - eye[axis]));
+    const toPort = Math.hypot(...tipOf(port).map((value, axis) => value - eye[axis]));
     const toSurface = Math.hypot(...surface.point.map((value, axis) => value - eye[axis]));
     return toPort <= toSurface + DEPTH_SLACK_MM;
   }
@@ -59,7 +62,7 @@ export function setupLines(app, hooks) {
   function nearestPort(event, list) {
     let best = null;
     for (const port of list) {
-      const [x, y] = screen(port.position);
+      const [x, y] = screen(tipOf(port));
       const gap = Math.hypot(x - event.clientX, y - event.clientY);
       if (gap <= PORT_HIT_PX && (!best || gap < best.gap)) best = { port, gap };
     }
@@ -83,7 +86,6 @@ export function setupLines(app, hooks) {
   }
 
   const viewNow = () => ({ showLines: hooks.showLines(), hovered: hover.current(), selection: app.selection, hoverPort: hoveredPort });
-  const visiblePorts = () => portsVisible(portsNow(), viewNow());
 
   // Hover changes wait a moment, so ports never blink
   function hoverModule(id) {
@@ -93,12 +95,11 @@ export function setupLines(app, hooks) {
     const left = hover.waiting(performance.now());
     if (left !== null) hoverTimer = setTimeout(() => hoverModule(id), left);
     if (hover.current() === before) return;
-    if (hoveredPort && !visiblePorts().some((port) => endKey(port) === endKey(hoveredPort))) hoveredPort = null;
     render();
   }
 
   function render() {
-    hooks.marks.setPorts(portStates(portsNow(), { ...viewNow(), drawing }));
+    hooks.marks.setPorts(portStates(portsNow(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port) })));
   }
 
   function say(message) {
@@ -157,7 +158,8 @@ export function setupLines(app, hooks) {
 
   function placedChanged() {
     const points = drawing ? drawing.points : [];
-    hooks.marks.setPlaced(points.slice(1).map((point, index) => ({ from: points[index], to: point, type: drawing.type, tilt: segmentTilt(...(drawing.budget && drawing.budget.reversed ? [point, points[index]] : [points[index], point])), key: `${index}:${points[index].join(',')}:${point.join(',')}` })));
+    const shown = points.map((point, index) => (index === 0 ? tipOf(drawing.start) : point));
+    hooks.marks.setPlaced(points.slice(1).map((point, index) => ({ from: shown[index], to: point, type: drawing.type, tilt: segmentTilt(...(drawing.budget && drawing.budget.reversed ? [point, points[index]] : [points[index], point])), key: `${index}:${points[index].join(',')}:${point.join(',')}` })));
   }
 
   // Ghost pivot under the cursor, or the lit port it would finish on
@@ -207,7 +209,7 @@ export function setupLines(app, hooks) {
     if (!enabled()) return;
     if (!drawing) {
       hoverModule(hooks.picker.idAt(event));
-      const port = nearestPort(event, visiblePorts());
+      const port = nearestPort(event, portsNow());
       const changed = (port ? endKey(port) : null) !== (hoveredPort ? endKey(hoveredPort) : null);
       hoveredPort = port;
       if (changed) render();
@@ -228,7 +230,7 @@ export function setupLines(app, hooks) {
     drawing.ok = verdict.ok;
     drawing.verdict = verdict;
     const last = drawing.points[drawing.points.length - 1];
-    hooks.marks.setPreview({ from: last, to: ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port, wrap: ghost.wrap || null });
+    hooks.marks.setPreview({ from: drawing.points.length === 1 ? tipOf(drawing.start) : last, to: ghost.port ? tipOf(ghost.port) : ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port, wrap: ghost.wrap || null });
     showPeek(event, verdict.ok ? readoutText(verdict.numbers) : `${readoutText(verdict.numbers)} · ${reasonText(verdict.result)}`);
   }
 
@@ -325,7 +327,7 @@ export function setupLines(app, hooks) {
   // Pressing on a seen port starts a line
   function press(event) {
     if (event.button !== 0 || event.target !== hooks.canvas || drawing || !enabled() || app.tool) return;
-    const port = nearestPort(event, visiblePorts());
+    const port = nearestPort(event, portsNow());
     if (!port) return;
     event.stopImmediatePropagation();
     event.preventDefault();
