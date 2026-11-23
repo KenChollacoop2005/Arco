@@ -1,4 +1,4 @@
-import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW } from './config.js';
+import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED } from './config.js';
 import { COPY } from './ui/copy.js';
 import { setupLegend } from './ui/legend.js';
 import { setupGenerate } from './ui/generate.js';
@@ -263,6 +263,8 @@ for (const input of document.querySelectorAll('input[name="drawingView"]')) {
   input.addEventListener('change', () => rig.setView(input.value));
 }
 app.analysisListeners.push(() => drawing.setWalking(app.analysis && app.analysis.walking ? app.analysis.walking.lines : null));
+// The Walking layer hides while walking is off
+query('#showWalking').closest('label').hidden = !WALKING_ENABLED;
 for (const [id, layer] of [['#showLoads', 'loads'], ['#showCenters', 'centers'], ['#showConnectors', 'connectors'], ['#showServices', 'services'], ['#showWalking', 'walking']]) {
   query(id).addEventListener('change', (event) => drawing.setLayer(layer, event.target.checked));
 }

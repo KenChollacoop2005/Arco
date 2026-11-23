@@ -1,5 +1,5 @@
 import { RESIDENT_RECORD_VERSION, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
-import { WANTS, HATES, DREAMS, rollResident, migrateTrait } from './residents.js';
+import { WANTS, HATES, DREAMS, rollResident, migrateTrait, liveTraits } from './residents.js';
 import { residentCapacity } from './catalog.js';
 import { hashString, mixSeed } from './rng.js';
 import { SIDES, instanceCells } from './grid.js';
@@ -52,8 +52,8 @@ export function parseResident(value) {
   if (!value || typeof value !== 'object' || value.v !== RESIDENT_RECORD_VERSION) return null;
   if (typeof value.id !== 'string' || !value.id || typeof value.name !== 'string' || !Number.isInteger(value.looks)) return null;
   if (!Array.isArray(value.needs) || value.needs.some((need) => !NEEDS.includes(need))) return null;
-  const wants = cleanTraits(value.wants, WANTS);
-  const hates = cleanTraits(value.hates, HATES);
+  const wants = liveTraits('want', cleanTraits(value.wants, WANTS));
+  const hates = liveTraits('hate', cleanTraits(value.hates, HATES));
   const dream = value.dream === null ? null : cleanTrait(value.dream, DREAMS);
   if (!wants || !hates || dream === null && value.dream !== null) return null;
   if (!isHomeId(value.start) || !isHomeId(value.home)) return null;

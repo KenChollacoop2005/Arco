@@ -1,7 +1,7 @@
 import {
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
-  DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM,
+  DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -56,6 +56,19 @@ export function cellGap(first, second) {
 const within = (ctx, home, families, cells) => ctx.modules.some((other) => other.id !== home.id && families.includes(other.family) && cellGap(home, other) <= cells);
 const walkOf = (ctx, home) => ctx.walking.modules[home.id] || { reached: false, stepFree: false, plinthSteps: Infinity, nearest: {} };
 const amenitySteps = (ctx, home, type) => (walkOf(ctx, home).nearest[type] || { steps: Infinity }).steps;
+// Fewest straight-line cells between two modules' voxels
+export function cellDistance(first, second) {
+  let best = Infinity;
+  for (const [ax, ay, az] of voxels(first)) for (const [bx, by, bz] of voxels(second)) best = Math.min(best, Math.hypot(ax - bx, ay - by, az - bz));
+  return best;
+}
+const amenityCells = (ctx, home, type) => Math.min(Infinity, ...ctx.modules.filter((other) => other.id !== home.id && FAMILIES[other.family].amenity === type).map((other) => cellDistance(home, other)));
+// Near an amenity: walking steps, or straight-line cells while walking is off
+function amenityNear(ctx, home, trait, farReason) {
+  if (!WALKING_ENABLED) return verdict(amenityCells(ctx, home, trait.type) <= (trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells), 'amenity-close', 'amenity-away');
+  return verdict(amenitySteps(ctx, home, trait.type) <= trait.steps, 'amenity-near', farReason(amenitySteps(ctx, home, trait.type)));
+}
+const rollAmenity = (rng, setup) => (WALKING_ENABLED ? { type: rng.pick(setup.amenities), steps: rng.int(...AMENITY_STEPS) } : { type: rng.pick(setup.amenities), cells: AMENITY_NEAR_CELLS });
 const outward = (ctx, home) => ctx.analysis.faces.some((face) => face.module === home.id && face.dir < SIDE_DIRS && face.reach >= OUTWARD_REACH_CELLS);
 const litHome = (ctx, home) => voxels(home).some(([x, y, level]) => ctx.litKeys.has(`${x},${y},${level}`));
 const adjacentHomes = (ctx, home) => ctx.adjacent(home.id).map((id) => ctx.byId.get(id)).filter(isHome);
@@ -82,7 +95,7 @@ export const WANTS = {
   low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) <= trait.floor, 'low-enough', 'too-high') },
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
   calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!within(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
-  amenity: { needs: 'amenities', roll: (rng, setup) => ({ type: rng.pick(setup.amenities), steps: rng.int(...AMENITY_STEPS) }), test: (ctx, home, resident, trait) => verdict(amenitySteps(ctx, home, trait.type) <= trait.steps, 'amenity-near', amenitySteps(ctx, home, trait.type) === Infinity ? 'amenity-unreachable' : 'amenity-far') },
+  amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, (steps) => (steps === Infinity ? 'amenity-unreachable' : 'amenity-far')) },
   stepfree: { test: (ctx, home) => verdict(walkOf(ctx, home).stepFree, 'step-free', walkOf(ctx, home).reached ? 'stairs-only' : 'unreachable') },
   alone: { test: (ctx, home) => verdict(ctx.occupants(home.id).length === 1, 'alone', 'shares-home') },
   roommate: { test: (ctx, home) => verdict(ctx.occupants(home.id).length >= 2, 'has-roommate', 'lives-alone') },
@@ -110,7 +123,7 @@ export const HATES = {
   cables: { test: (ctx, home) => verdict(ctx.wired.has(home.id), 'cables-on-home', 'no-cables') },
   crowding: { roll: (rng) => ({ homes: rng.int(...CROWDING_HOMES) }), test: (ctx, home, resident, trait) => verdict(adjacentHomes(ctx, home).length > trait.homes, 'crowded', 'room-to-breathe') },
   view: { test: (ctx, home) => verdict(!outward(ctx, home), 'no-view', 'has-view') },
-  amenity: { needs: 'amenities', roll: (rng, setup) => ({ type: rng.pick(setup.amenities), steps: rng.int(...AMENITY_STEPS) }), test: (ctx, home, resident, trait) => verdict(amenitySteps(ctx, home, trait.type) <= trait.steps, 'amenity-near', 'amenity-far') },
+  amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, () => 'amenity-far') },
   feud: { needs: 'others', roll: (rng, setup) => ({ resident: rng.pick(setup.others) }), test: (ctx, home, resident, trait) => verdict(sameOrNext(ctx, home, ctx.homeOf(trait.resident)), 'rival-near', 'rival-away') },
 };
 
@@ -123,6 +136,20 @@ export const DREAMS = {
 };
 
 const TABLES = { want: WANTS, hate: HATES, dream: DREAMS };
+
+// Traits that need walking; they never roll and drop from old records while walking is off
+export const WALKING_TRAITS = ['want:stepfree', 'hate:stairs', 'hate:walk'];
+const walkingOff = (kind, id) => !WALKING_ENABLED && WALKING_TRAITS.includes(`${kind}:${id}`);
+
+// Traits of one kind as this build plays them: walking ones dropped, amenity steps as cells
+export function liveTraits(kind, traits) {
+  if (WALKING_ENABLED || !traits) return traits;
+  return traits.filter((trait) => !walkingOff(kind, trait.id)).map((trait) => {
+    if (trait.id !== 'amenity' || trait.steps === undefined) return trait;
+    const { steps, ...rest } = trait;
+    return { ...rest, cells: AMENITY_NEAR_CELLS };
+  });
+}
 
 // Pairs that may not both appear on one resident; same marks a shared parameter
 export const CONFLICTS = [
@@ -159,7 +186,7 @@ export function conflicting(first, second) {
 
 // Trait ids open to a resident with this setup
 function openIds(kind, setup) {
-  return Object.entries(TABLES[kind]).filter(([, rule]) => !rule.needs || (rule.needs === 'start' ? setup.start !== null && setup.start !== undefined : (setup[rule.needs] || []).length > 0)).map(([id]) => id);
+  return Object.entries(TABLES[kind]).filter(([id, rule]) => !walkingOff(kind, id) && (!rule.needs || (rule.needs === 'start' ? setup.start !== null && setup.start !== undefined : (setup[rule.needs] || []).length > 0))).map(([id]) => id);
 }
 
 // One trait of a kind that fits the chosen ones, or null

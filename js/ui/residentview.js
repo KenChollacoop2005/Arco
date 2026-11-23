@@ -20,7 +20,8 @@ function node(tag, className, text) {
 
 // Trait label with its parameters filled in
 export function traitText(kind, trait, nameOf = (id) => id) {
-  const template = COPY.traits[`${kind}:${trait.id}`] || trait.id;
+  const id = trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id;
+  const template = COPY.traits[`${kind}:${id}`] || trait.id;
   return template.replace(/\{(\w+)\}/g, (match, field) => {
     if (field === 'resident') return nameOf(trait.resident);
     if (field === 'type') return String(trait.type).replace(/_/g, ' ');

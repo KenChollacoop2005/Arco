@@ -1,4 +1,4 @@
-import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, LIGHT_RADIUS_CELLS } from '../config.js';
+import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, LIGHT_RADIUS_CELLS, WALKING_ENABLED } from '../config.js';
 import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
 import { FAMILIES, defaultPlacement, residentCapacity, canSupport } from '../core/catalog.js';
@@ -382,7 +382,7 @@ export function createInspector(body, prefix = 'arco.inspector') {
     header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored);
     needsDrawer(state, variant, placed);
     connectionsDrawer(state, variant, placed);
-    if (placed) walkingDrawer(state, variant);
+    if (placed && WALKING_ENABLED) walkingDrawer(state, variant);
     advancedDrawer(state, variant, placed);
   }
 

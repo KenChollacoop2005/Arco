@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { analyze } from '../js/core/analysis.js';
 import { walkingNetwork } from '../js/core/walking.js';
-import { evaluateResidents, residentExtras, rollResident, conflicting, traitsOf } from '../js/core/residents.js';
+import { evaluateResidents, residentExtras, rollResident, conflicting, traitsOf, liveTraits, WALKING_TRAITS, cellDistance } from '../js/core/residents.js';
+import { WALKING_ENABLED, AMENITY_NEAR_CELLS } from '../js/config.js';
 import { NAME_EGGS } from '../js/core/names.js';
 
 // Hand-built structures through the real analysis and walking passes; solver and light reports by hand
@@ -37,11 +38,10 @@ test('wants high up, low down and outward wall, met and not', () => {
 test('wants away from industry, near an amenity and step-free, met and not', () => {
   assert.equal(want(STACK, { id: 'calm', cells: 2 }, { home: 1 }).reason, 'industry-near');
   assert.equal(want(STACK, { id: 'calm', cells: 1 }, { home: 2 }).met, true, 'the top flat is 3 stories above the generator');
-  const steps = walkingNetwork(LONE).modules[1].nearest.clinic.steps;
-  assert.ok(steps > 0 && steps < Infinity);
-  assert.equal(want(LONE, { id: 'amenity', type: 'clinic', steps }, { home: 1 }).met, true);
-  assert.equal(want(LONE, { id: 'amenity', type: 'clinic', steps: steps - 1 }, { home: 1 }).reason, 'amenity-far');
-  assert.equal(want(LONE, { id: 'amenity', type: 'gym', steps: 99 }, { home: 1 }).reason, 'amenity-unreachable');
+  // Walking is off: the clinic is 3 cells away in a straight line
+  assert.equal(want(LONE, { id: 'amenity', type: 'clinic', cells: 3 }, { home: 1 }).met, true);
+  assert.equal(want(LONE, { id: 'amenity', type: 'clinic', cells: 2 }, { home: 1 }).reason, 'amenity-away');
+  assert.equal(want(LONE, { id: 'amenity', type: 'gym', cells: 99 }, { home: 1 }).reason, 'amenity-away');
   assert.equal(want(STACK, { id: 'stepfree' }, { home: 3 }).met, true);
   assert.equal(want(STACK, { id: 'stepfree' }, { home: 2 }).reason, 'stairs-only');
 });
@@ -116,8 +116,8 @@ test('hates of the home: heights, ground floor, stairs only, long walk, crowding
   assert.equal(hate(STACK, { id: 'crowding', homes: 2 }, { home: 1 }).triggered, false);
   assert.equal(hate(WALLED, { id: 'view' }, { home: 1 }).triggered, true);
   assert.equal(hate(LONE, { id: 'view' }, { home: 1 }).triggered, false);
-  assert.equal(hate(LONE, { id: 'amenity', type: 'clinic', steps: 99 }, { home: 1 }).triggered, true);
-  assert.equal(hate(LONE, { id: 'amenity', type: 'clinic', steps: 0 }, { home: 1 }).triggered, false);
+  assert.equal(hate(LONE, { id: 'amenity', type: 'clinic', cells: 3 }, { home: 1 }).triggered, true);
+  assert.equal(hate(LONE, { id: 'amenity', type: 'clinic', cells: 2 }, { home: 1 }).triggered, false);
   assert.equal(hate(STACK, { id: 'feud', resident: 'b' }, { home: 1, assignments: { b: 3 }, others: ['b'] }).triggered, true);
   assert.equal(hate(LONE, { id: 'feud', resident: 'b' }, { home: 1, assignments: { b: null }, others: ['b'] }).triggered, false);
 });
@@ -198,3 +198,27 @@ test('10,000 rolled residents never carry two traits that cannot both hold', () 
   const traitOf = (tagText, extra = {}) => ({ kind: tagText.split(':')[0], id: tagText.split(':')[1], ...extra });
   for (const [first, second] of [['want:roommate', 'want:nextto'], ['want:high', 'want:low'], ['want:low', 'hate:ground'], ['want:alone', 'want:community']]) assert.ok(conflicting(traitOf(first), traitOf(second)), `${first} ${second}`);
 });
+test('walking is off: walking traits never roll and amenity wants roll a cell distance', () => {
+  assert.equal(WALKING_ENABLED, false);
+  for (let seed = 1; seed <= 3000; seed++) {
+    const traits = traitsOf(rollResident(seed, 'r1', { amenities: ['gym', 'clinic'], others: ['r2'] }));
+    for (const trait of traits) {
+      assert.ok(!WALKING_TRAITS.includes(`${trait.kind}:${trait.id}`), `${seed} ${trait.kind}:${trait.id}`);
+      if (trait.id === 'amenity') assert.deepEqual([trait.cells, trait.steps], [AMENITY_NEAR_CELLS, undefined]);
+    }
+  }
+});
+
+test('old records drop walking traits and read amenity steps as cells', () => {
+  const wants = [{ id: 'stepfree' }, { id: 'high', floor: 3 }, { id: 'amenity', type: 'gym', steps: 9 }];
+  assert.deepEqual(liveTraits('want', wants), [{ id: 'high', floor: 3 }, { id: 'amenity', type: 'gym', cells: AMENITY_NEAR_CELLS }]);
+  assert.deepEqual(liveTraits('hate', [{ id: 'stairs' }, { id: 'walk', steps: 9 }, { id: 'noise' }]), [{ id: 'noise' }]);
+  assert.equal(liveTraits('want', null), null);
+});
+
+test('straight-line cells between modules use the nearest voxels', () => {
+  assert.equal(cellDistance(LONE[0], LONE[1]), 3);
+  assert.equal(cellDistance(STACK[0], STACK[1]), 1);
+  assert.ok(Math.abs(cellDistance(part(1, 'housing', '1x1', 1, 0, 0, 0), part(2, 'clinic', '1x1', 1, 3, 4, 0)) - 5) < 1e-9);
+});
+
