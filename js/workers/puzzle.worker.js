@@ -10,7 +10,9 @@ const readText = async (path) => {
 self.onmessage = async (event) => {
   const { id, kind, seed } = event.data;
   try {
-    const result = kind === 'infinite' ? infinitePuzzle(seed) : await dailyFor(readText, seed);
+    // Each failed try is reported, so the loading card shows real work
+    const onTry = (tries) => self.postMessage({ id, tries });
+    const result = kind === 'infinite' ? infinitePuzzle(seed, onTry) : await dailyFor(readText, seed, new Date(), onTry);
     self.postMessage({ id, done: true, result });
   } catch (error) {
     self.postMessage({ id, error: String(error && error.message ? error.message : error) });

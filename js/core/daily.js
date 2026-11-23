@@ -62,14 +62,14 @@ export async function loadDaily(readText, now = new Date()) {
 }
 
 // Test mode Daily: a fresh puzzle from a random seed, never ranked; committed files untouched
-export function testDaily(seed = randomSeedText(), now = new Date()) {
-  return { date: easternDate(now), seed, puzzle: generatePuzzle(TEST_PREFIX + seed, { id: TEST_PREFIX + seed }), ranked: false, test: true };
+export function testDaily(seed = randomSeedText(), now = new Date(), onTry = null) {
+  return { date: easternDate(now), seed, puzzle: generatePuzzle(TEST_PREFIX + seed, { id: TEST_PREFIX + seed, onTry }), ranked: false, test: true };
 }
 
 // The Daily as this build plays it: today's file, or a test puzzle in test mode
-export const dailyFor = (readText, seed, now = new Date()) => (DAILY_TEST_MODE ? Promise.resolve(testDaily(seed || undefined, now)) : loadDaily(readText, now));
+export const dailyFor = (readText, seed, now = new Date(), onTry = null) => (DAILY_TEST_MODE ? Promise.resolve(testDaily(seed || undefined, now, onTry)) : loadDaily(readText, now));
 
 // Infinite mode: a live puzzle from a random or given seed, never ranked
-export function infinitePuzzle(seed = randomSeedText()) {
-  return { seed, puzzle: generatePuzzle(INFINITE_PREFIX + seed), ranked: false };
+export function infinitePuzzle(seed = randomSeedText(), onTry = null) {
+  return { seed, puzzle: generatePuzzle(INFINITE_PREFIX + seed, { onTry }), ranked: false };
 }

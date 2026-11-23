@@ -26,6 +26,7 @@ const COLLAR_MM = [1.6, 0.8]; // collar radius and height
 const LIGHT_SHARE = 0.5; // share of strings drawn on weak devices
 const TAG_COLOR = 0xe2b31c; // yellow cable tag
 const TAG_MM = [1.4, 0.75]; // tag length along the cable, radius
+const TAG_MIN_POINTS = 4; // cables with fewer points get no end tags
 const VERTICAL_TOL = 0.98; // a segment this upright counts as down a facade
 const LAUNDRY_THICK_MM = 0.15; // washing thickness
 const TARP_SAG_MM = 3; // tarp middle hangs this far below its corners
@@ -176,7 +177,7 @@ export function createStrings(view) {
     }
     // A yellow tag near each end of a power cable
     if (type === 'wire') {
-      const tags = strings.flatMap((string) => [[string.points[1], string.points[2]], [string.points[string.points.length - 2], string.points[string.points.length - 3]]]);
+      const tags = strings.filter((string) => string.points.length >= TAG_MIN_POINTS).flatMap((string) => [[string.points[1], string.points[2]], [string.points[string.points.length - 2], string.points[string.points.length - 3]]]);
       addMesh(tube, metal, tags.length, (mesh) => {
         tags.forEach(([end, next], order) => {
           out.set(next[0] - end[0], next[1] - end[1], next[2] - end[2]).normalize();

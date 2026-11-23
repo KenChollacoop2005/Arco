@@ -378,6 +378,14 @@
     </div>
     <p class="status" id="resultsStatus" role="status"></p>
   </section>
+  <section class="loading-card" id="loadingCard" role="dialog" aria-labelledby="loadingName" hidden>
+    <h2 class="loading-name" id="loadingName"></h2>
+    <p class="loading-when" id="loadingWhen"></p>
+    <p class="loading-facts"><span id="loadingPar"></span><span id="loadingResidents"></span></p>
+    <div class="loading-bar" id="loadingBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loadingFill"></span></div>
+    <p class="loading-status" id="loadingStatus" role="status"></p>
+    <button type="button" class="primary" id="loadingStart" data-copy="loadingStart" disabled></button>
+  </section>
   <div class="assembly wire-bar" id="wireBar" role="status" hidden>
     <span class="assembly-count" id="wireText"></span>
     <button type="button" class="plain" id="wireCut" data-copy="wireCut" hidden></button>

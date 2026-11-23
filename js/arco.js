@@ -59,6 +59,15 @@ import { setupResults } from './ui/results.js';
 import { createPuzzleStore } from './core/puzzlestore.js';
 import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
+import { uiScale } from './core/uiscale.js';
+import { setupLoadingCard } from './ui/loadingcard.js';
+
+// One UI scale for every box, from the window height
+function applyUiScale() {
+  document.documentElement.style.setProperty('--ui', String(uiScale(window.innerHeight)));
+}
+applyUiScale();
+window.addEventListener('resize', applyUiScale);
 
 const query = (selector) => document.querySelector(selector);
 
@@ -398,7 +407,7 @@ function linesShown() {
   return !!toggles.get('flows') || app.tool === 'line' || app.mode === 'puzzle';
 }
 // Puzzles use drawn lines only; the sandbox also lays its own
-const autoLines = () => app.world !== 'puzzle';
+const autoLines = () => app.mode !== 'puzzle' || !(app.puzzle && app.puzzle.wires);
 
 // Strings show on a finished, still structure only
 function refreshFlows() {
@@ -624,11 +633,13 @@ function cutFromInspector(group) {
 
 
 // Layer shaders compile while the first build animation plays
-let layersWarm = false;
+let layersWarm = null;
+function warmLayers() {
+  if (!layersWarm) layersWarm = warmUp(view, rig.camera, [...strings.warm, ...waterworks.warm, ...particles.warm, ...nightLights.warm, ...decor.warm, ...residentMarks.warm]);
+  return layersWarm;
+}
 app.structureListeners.push((result, phase) => {
-  if (layersWarm || phase !== 'start') return;
-  layersWarm = true;
-  warmUp(view, rig.camera, [...strings.warm, ...waterworks.warm, ...particles.warm, ...nightLights.warm, ...decor.warm, ...residentMarks.warm]);
+  if (phase === 'start') warmLayers();
 });
 query('#physicsToggle').addEventListener('change', refreshParticles);
 toggles.watch('effects', refreshParticles);
@@ -688,12 +699,24 @@ archive.render();
 
 // Puzzle tab: daily files and live puzzles come from their own worker
 const puzzleWorker = createWorkerClient(new URL('./workers/puzzle.worker.js', import.meta.url));
+// Loading card: generation, the site's build and shader warm-up fill its bar
+const loadingCard = setupLoadingCard({ warm: () => warmLayers() });
+app.analysisListeners.push(() => {
+  if (app.puzzle && app.mode === 'puzzle') loadingCard.built(app.puzzle);
+});
 const puzzle = setupPuzzle(app, {
   builder,
   residents,
   moduleView: modules,
   showBuild,
-  loader: (payload) => puzzleWorker.call(payload),
+  loader: (payload, onPart) => puzzleWorker.call(payload, onPart),
+  onLoad: (phase, value) => {
+    if (phase === 'open') {
+      if (app.mode === 'puzzle') loadingCard.open(value);
+    } else if (phase === 'tries') loadingCard.tries(value);
+    else if (phase === 'arrived') loadingCard.arrived(value);
+    else loadingCard.failed();
+  },
   readSetting,
   writeSetting,
   storage: browserStore,

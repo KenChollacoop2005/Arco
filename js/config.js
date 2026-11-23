@@ -342,8 +342,15 @@ export const POINTS = {
 };
 
 // Puzzles: content rules, site split, tray, par search
+// UI scale
+export const UI_REF_HEIGHT = 1000; // window height where the UI is full size
+export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
+
+// Loading card: share of the bar per stage
+export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
+
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
-export const PUZZLE_GENERATOR_VERSION = 3; // puzzle generator rules
+export const PUZZLE_GENERATOR_VERSION = 4; // puzzle generator rules
 export const DAILY_TEST_MODE = true; // Daily makes a fresh unranked puzzle each time
 export const PUZZLE_MAX_PIECES = 25; // most modules in the answer
 export const PUZZLE_ANSWER = { density: 0, height: 1, daring: 1, theme: 1, services: 'high' }; // Generate choices for the answer

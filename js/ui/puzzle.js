@@ -8,6 +8,9 @@ import { assignmentsOf } from '../core/roster.js';
 import { easternDate } from '../core/daily.js';
 import { layoutModules, anchorIds } from '../core/puzzle.js';
 import { emptyWiring, parseWiring } from '../core/wiring.js';
+
+// The site's own lines, as the puzzle arrives
+const siteWiring = (puzzle) => parseWiring(puzzle.wires) || emptyWiring();
 import { streamFrom } from '../core/stream.js';
 import { randomSeedText } from '../core/rng.js';
 import { variantKey } from '../core/grid.js';
@@ -38,7 +41,8 @@ const startBuild = (puzzle, modules, wiring = emptyWiring()) => ({
 const EMPTY_BUILD = { modules: [], undoStack: [], redoStack: [], cap: Infinity, stream: null, rules: { locked: new Set(), keepMasks: true, idBase: PIECE_ID_BASE } };
 
 // Puzzle tab: Daily and Infinite worlds parked beside the sandbox
-// hooks: builder, residents, moduleView, showBuild(list), loader({kind, seed}), readSetting, writeSetting, storage, onEmptySandbox()
+// hooks: builder, residents, moduleView, showBuild(list), loader({kind, seed}, onPart), readSetting, writeSetting, storage, onEmptySandbox(),
+// onLoad(phase, value): open with the kind, tries while generating, arrived with the game, failed
 export function setupPuzzle(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const intro = query('#puzzleIntro');
@@ -180,7 +184,7 @@ export function setupPuzzle(app, hooks) {
     const puzzle = game.puzzle;
     const modules = layoutModules(puzzle, puzzle.par.layout);
     const records = puzzleStart(puzzle).records.map((record) => ({ ...record, home: puzzle.par.layout.residents[record.id] === undefined ? null : puzzle.par.layout.residents[record.id] }));
-    hooks.builder.restore({ ...startBuild(puzzle, modules), rules: { locked: new Set(modules.map((instance) => instance.id)), keepMasks: true, idBase: PIECE_ID_BASE } });
+    hooks.builder.restore({ ...startBuild(puzzle, modules, parseWiring(puzzle.par.layout.wires) || emptyWiring()), rules: { locked: new Set(modules.map((instance) => instance.id)), keepMasks: true, idBase: PIECE_ID_BASE } });
     app.stream = puzzle.stream;
     refreshTray(modules);
     hooks.residents.setRecords(records, modules);
@@ -225,13 +229,16 @@ export function setupPuzzle(app, hooks) {
     loading.set(kind, token);
     renderIntro();
     renderSubmit();
+    const told = (phase, value) => hooks.onLoad && loading.get(kind) === token && hooks.onLoad(phase, value);
+    told('open', kind);
     try {
-      const result = randomKind(kind) ? await takeSpare(kind, seed) : await hooks.loader({ kind, seed });
+      const result = randomKind(kind) ? await takeSpare(kind, seed) : await hooks.loader({ kind, seed }, (part) => part.tries && told('tries', part.tries));
       if (loading.get(kind) !== token) return;
       const puzzle = result.puzzle;
       games.set(kind, { kind, puzzle, ranked: result.ranked, date: result.date || null, seed: result.seed || null, test: !!result.test });
+      told('arrived', games.get(kind));
       const start = puzzleStart(puzzle);
-      parked.set(kind, { build: startBuild(puzzle, start.modules), records: start.records, stream: puzzle.stream });
+      parked.set(kind, { build: startBuild(puzzle, start.modules, siteWiring(puzzle)), records: start.records, stream: puzzle.stream });
       loading.delete(kind);
       if (app.world === kind) {
         apply(kind);
@@ -241,6 +248,7 @@ export function setupPuzzle(app, hooks) {
       makeSpare(kind);
     } catch {
       if (loading.get(kind) !== token) return;
+      told('failed');
       loading.delete(kind);
       if (kindNow() === kind) intro.replaceChildren(node('p', 'puzzle-intro-note', COPY.puzzleLoadFailed));
     } finally {
@@ -313,7 +321,7 @@ export function setupPuzzle(app, hooks) {
       const game = app.game;
       if (!game) return;
       const start = puzzleStart(game.puzzle);
-      parked.set(game.kind, { build: startBuild(game.puzzle, start.modules), records: start.records, stream: game.puzzle.stream });
+      parked.set(game.kind, { build: startBuild(game.puzzle, start.modules, siteWiring(game.puzzle)), records: start.records, stream: game.puzzle.stream });
       apply(game.kind);
       saveProgress();
     },

@@ -64,7 +64,13 @@
   --score-tab-top: 10px; /* counter sits on the bar and hangs into the scene */
   --score-flash-ms: 700ms; /* gain or loss flash */
   --results-width: 420px; /* results sheet */
+  --ui: 1; /* UI scale from the window height, set by script */
+  --loading-width: 340px; /* loading card */
+  --loading-bar-height: 10px; /* loading progress bar */
 }
+
+/* Every floating box scales together with the window height */
+.topbar, .edge-tab, .column, .assembly, .title-block, .results, .legend, .toast, .score-tab, .loading-card { zoom: var(--ui); }
 
 * { box-sizing: border-box; }
 
@@ -816,3 +822,25 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .results .status:empty { display: none; }
 .par-bar { top: auto; bottom: var(--gap); }
 .resident-card.is-focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* Loading card for a Daily or Infinite puzzle */
+.loading-card {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(var(--loading-width), calc(100vw - 2 * var(--gap)));
+  display: grid;
+  gap: 10px;
+  padding: 20px 22px 22px;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 0 10px 30px rgba(29, 30, 32, 0.18);
+  z-index: 8;
+}
+.loading-name { margin: 0; font: 800 32px/1 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }
+.loading-when { margin: 0; color: var(--ink-soft); font-family: var(--font-mono); }
+.loading-facts { margin: 0; display: flex; gap: 18px; font-weight: 600; }
+.loading-bar { height: var(--loading-bar-height); border: 1px solid var(--ink); background: var(--field-bg); }
+.loading-bar span { display: block; height: 100%; width: 0; background: var(--ink); transition: width 160ms linear; }
+.loading-status { margin: 0; color: var(--ink-soft); font-size: 12px; }
