@@ -1,7 +1,7 @@
 import {
   CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
-  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM,
+  PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
 } from '../config.js';
 import { hasPump } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
@@ -30,10 +30,40 @@ function boxGap(point, box) {
 
 const boxesAlong = (context, from, to) => (context.boxesNear ? context.boxesNear(from, to) : context.boxes.map((unused, index) => index)).map((index) => context.boxes[index]);
 
-// True when a point is on or close to a module or the plinth top
+// Ray directions toward a nearby wall: faces, edges and corners of a cube
+const SEEK_DIRECTIONS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z])))
+  .filter((direction) => direction.some(Boolean))
+  .map((direction) => direction.map((value) => value / Math.hypot(...direction)));
+
+// True when a point is on or close to a module's collider box or the plinth top
 export function nearSurface(context, point, reach = PIPE_SURFACE_MM) {
   if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) return true;
   return boxesAlong(context, point, point).some((box) => boxGap(point, box) <= reach);
+}
+
+// Answers per structure context, since lines are checked again and again
+const wallAnswers = new WeakMap();
+
+// True when a point is close to a real module wall or the plinth top
+export function nearWall(context, point, reach = DRAWABLE_MM) {
+  if (!wallAnswers.has(context)) wallAnswers.set(context, new Map());
+  const answers = wallAnswers.get(context);
+  const key = `${point.join(',')}@${reach}`;
+  if (!answers.has(key)) answers.set(key, seekWall(context, point, reach));
+  return answers.get(key);
+}
+
+function seekWall(context, point, reach) {
+  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) return true;
+  const boxes = boxesAlong(context, point, point).filter((box) => boxGap(point, box) <= reach);
+  if (boxes.length === 0) return false;
+  // Collider boxes are whole cells; insets, profiles and balconies need the solid
+  const solid = (spot) => boxes.some((box) => segmentHitsBox(spot, spot, box, 0) && (!context.opsOf || groupAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), spot))));
+  if (solid(point)) return true;
+  for (let gap = Math.min(SURFACE_STEP_MM, reach); gap <= reach + EPS_MM; gap += SURFACE_STEP_MM) {
+    if (SEEK_DIRECTIONS.some((direction) => solid(point.map((value, axis) => value + direction[axis] * gap)))) return true;
+  }
+  return false;
 }
 
 // Modules (and the plinth) a point sits on or close to
@@ -194,9 +224,11 @@ export function lineTotals(type, points, start = {}) {
   return { ok: true, totals };
 }
 
-// A whole drawn line: every segment, then its budgets
+// A whole drawn line: pivots on a real wall, every segment, then its budgets
 export function checkLine(context, type, points, start = {}) {
   const kinds = [];
+  const floating = points.slice(1, -1).findIndex((point) => !nearWall(context, point));
+  if (floating >= 0) return { ok: false, reason: 'off-surface', blocker: null, at: floating, kinds };
   for (let index = 1; index < points.length; index++) {
     const segment = checkSegment(context, type, points[index - 1], points[index]);
     if (!segment.ok) return { ...segment, at: index - 1, kinds };

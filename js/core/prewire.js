@@ -1,7 +1,7 @@
-import { PIVOT_OFF_MM, PIPE_SURFACE_MM, PIPE_LENGTH_CELLS, WIRE_BUDGET_CELLS, CELL_MM } from '../config.js';
+import { PIPE_LENGTH_CELLS, WIRE_BUDGET_CELLS, CELL_MM, DRAWABLE_MM, PIVOT_OFF_MM, SURFACE_STEP_MM, PLINTH_DIAMETER_CELLS } from '../config.js';
 import { checkWiring, emptyWiring, drawnRoute, endKey } from './wiring.js';
 import { planServices } from './services.js';
-import { nearSurface, checkSegment } from './drawn.js';
+import { nearWall, checkSegment, solidAt } from './drawn.js';
 
 const SAME_MM = 0.3; // points closer than this merge
 const STRAIGHT_SIN = 0.02; // corners flatter than this are dropped
@@ -10,7 +10,10 @@ const KEEP_PASSES = 6; // rounds of dropping refused lines
 const STUB_MM = 2.5; // route corners this close to a port are its stub, left out
 const FILL_TRIES = 400; // most extra lines tried for consumers still short
 const AXIS_ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]; // ways to square a route
-export const DRAWABLE_MM = PIVOT_OFF_MM + PIPE_SURFACE_MM; // a pivot a player can place sits this close to a surface
+const SETTLE_REACH_MM = CELL_MM / 2; // a generated pivot looks this far for the real wall
+const AXIS_STEPS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // the six ways to a wall
+const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
+export { DRAWABLE_MM };
 
 const sub = (first, second) => [0, 1, 2].map((axis) => first[axis] - second[axis]);
 const length = (vector) => Math.hypot(...vector);
@@ -92,6 +95,29 @@ function cableCorners(wire) {
   return corners.slice(1, -1).filter((point) => length(sub(point, first)) > STUB_MM && length(sub(point, last)) > STUB_MM);
 }
 
+// A generated pivot moved onto the real wall nearest it, off by the hand pivot gap
+export function settlePivot(context, point) {
+  let best = null;
+  const onPlinth = Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM && point[2] > 0 && point[2] <= SETTLE_REACH_MM;
+  if (onPlinth) best = { step: [0, 0, -1], gap: point[2] + SURFACE_STEP_MM / 2 };
+  for (const step of AXIS_STEPS) {
+    for (let gap = 0; gap <= SETTLE_REACH_MM && (!best || gap < best.gap); gap += SURFACE_STEP_MM) {
+      if (!solidAt(context, point.map((value, axis) => value + step[axis] * gap))) continue;
+      if (gap === 0) return point;
+      best = { step, gap };
+      break;
+    }
+  }
+  if (!best) return point;
+  const move = best.gap - SURFACE_STEP_MM / 2 - PIVOT_OFF_MM;
+  return point.map((value, axis) => value + best.step[axis] * move);
+}
+
+// The same line with every pivot settled on its wall
+const settled = (context, connection) => ({ ...connection, pivots: connection.pivots.map((point) => settlePivot(context, point)) });
+// Settled, with pivots still in the air left out
+const grounded = (context, connection) => ({ ...connection, pivots: settled(context, connection).pivots.filter((point) => nearWall(context, point)) });
+
 // Candidate drawn lines from automatic pipes and wires, most faithful first
 function candidates(services, context) {
   const out = [];
@@ -100,18 +126,21 @@ function candidates(services, context) {
     const ends = { a: endOf(pipe.from), b: endOf(pipe.to), type: 'water' };
     const [start, finish] = [pipe.points[0], pipe.points[pipe.points.length - 1]];
     const route = squared(simplify(pipe.points));
-    const options = [shortcut(context, 'water', route), route, ...AXIS_ORDERS.map((order) => squared([start, finish], order))];
+    // The route moved onto the real walls, squared again so runs stay on one axis
+    const onWalls = squared([start, ...route.slice(1, -1).map((point) => settlePivot(context, point)), finish]);
+    const options = [shortcut(context, 'water', onWalls), onWalls, shortcut(context, 'water', route), route, ...AXIS_ORDERS.map((order) => squared([start, finish], order))];
     out.push(options.map((points) => ({ ...ends, pivots: points.slice(1, -1) })));
   }
   for (const wire of services.wires || []) {
     if (wire.from.module === wire.to.module) continue;
-    const thinned = thinCurve(simplify(wire.points), CABLE_TOL_MM).slice(1, -1).filter((point) => nearSurface(context, point, DRAWABLE_MM));
+    const thinned = thinCurve(simplify(wire.points), CABLE_TOL_MM).slice(1, -1).filter((point) => nearWall(context, point));
     const ends = { a: endOf(wire.from), b: endOf(wire.to), type: 'power' };
     const corners = cableCorners(wire);
     const short = shortcut(context, 'power', [wire.points[0], ...corners, wire.points[wire.points.length - 1]]).slice(1, -1);
     out.push([{ ...ends, pivots: [] }, { ...ends, pivots: short }, { ...ends, pivots: corners }, { ...ends, pivots: thinned }]);
   }
-  return out;
+  // Each option first with its pivots on the real wall, then without the ones in the air
+  return out.map((list) => list.flatMap((connection) => [settled(context, connection), connection, grounded(context, connection)]));
 }
 
 // Extra lines for consumers still short: square routes from any port with room, water or power
@@ -141,9 +170,9 @@ function fill(base, wiring, seedText, type) {
     const routes = type === 'water' ? AXIS_ORDERS.map((order) => squared([source.position, target.position], order)) : [[source.position, target.position], ...AXIS_ORDERS.map((order) => squared([source.position, target.position], order))];
     for (const points of routes) {
       tries++;
-      const connection = { a: endOf(source), b: endOf(target), type: type === 'water' ? 'water' : 'power', pivots: points.slice(1, -1) };
-      if (!connection.pivots.every((point) => nearSurface(base.context, point, DRAWABLE_MM))) continue;
-      if (!drawnRoute(base, connection, next).ok) continue;
+      const plain = { a: endOf(source), b: endOf(target), type: type === 'water' ? 'water' : 'power', pivots: points.slice(1, -1) };
+      const connection = [settled(base.context, plain), plain].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next).ok);
+      if (!connection) continue;
       next = { connections: [...next.connections, connection], cuts: [] };
       for (const end of [source, target]) load.set(endKey(end), (load.get(endKey(end)) || 0) + 1);
       short.delete(target.module);
@@ -165,7 +194,7 @@ export function keepPassing(base, wiring) {
 
 // Automatic pipes and wires as drawn lines that pass every drawing rule and sit where a hand could place them
 export function prewire(base, services, seedText = '') {
-  const options = candidates(services, base.context).map((list) => list.filter((connection) => connection.pivots.every((point) => nearSurface(base.context, point, DRAWABLE_MM))));
+  const options = candidates(services, base.context).map((list) => list.filter((connection) => connection.pivots.every((point) => nearWall(base.context, point))));
   let chosen = options.map((list) => list[0]).filter(Boolean);
   for (let pass = 0; pass < KEEP_PASSES; pass++) {
     const checked = checkWiring(base, { connections: chosen, cuts: [] }).connections;

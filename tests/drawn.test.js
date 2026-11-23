@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM } from '../js/config.js';
+import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM, DRAWABLE_MM } from '../js/config.js';
 import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENGTH_CELLS, WIRE_CUT_MM, GRAVITY_HEAD, WATER_SOURCES } from '../js/config.js';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { stringContext } from '../js/core/strings.js';
 import { probeSurface } from '../js/core/mounts.js';
-import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners } from '../js/core/drawn.js';
+import { checkSegment, checkLine, lineTotals, insideDepth, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners, nearSurface, nearWall } from '../js/core/drawn.js';
+import { settlePivot } from '../js/core/prewire.js';
 import { serviceBase, checkWiring, parseWiring, withConnection, withCut, emptyWiring, wiringProblems } from '../js/core/wiring.js';
 import { planServices } from '../js/core/services.js';
 import { powerRole } from '../js/core/power.js';
@@ -126,7 +127,7 @@ const facing = (module, side) => pairBase.mounts.filter((port) => port.module ==
 test('a drawn wire is checked by the same rules and carries power with automatic lines off', () => {
   const from = facing(1, 1);
   const to = facing(2, -1);
-  const middle = [(from.position[0] + to.position[0]) / 2, from.position[1], Math.max(from.position[2], to.position[2]) + 2];
+  const middle = [from.position[0], from.position[1], from.position[2] + 2]; // a pivot on the wall above the start port
   const connection = { a: { module: 1, index: from.index }, b: { module: 2, index: to.index }, type: 'power', pivots: [middle] };
   const wiring = withConnection(emptyWiring(), connection);
   const checked = checkWiring(pairBase, wiring);
@@ -196,7 +197,7 @@ test('window jambs and the plinth do not make corners', () => {
 
 test('a pipe hops a gap only between separate masses', () => {
   const boxes = (second) => [{ min: [0, 0, 0], max: [10, 10, 10], module: 1 }, { min: [30, 0, 0], max: [40, 10, 10], module: second }];
-  const context = (second) => ({ boxes: boxes(second), byId: new Map(), opsOf: () => [] });
+  const context = (second) => ({ boxes: boxes(second), byId: new Map() });
   const from = [10.5, 5, 5];
   const to = [29.5, 5, 8];
   assert.equal(checkSegment(context(2), 'water', from, to).kind, 'hop', 'two modules: a slight diagonal hop is fine');
@@ -208,4 +209,42 @@ test('climbing pipe segments are told apart from level and falling ones', () => 
   assert.equal(segmentTilt([0, 0, 0], [0, 0, STORY_MM]), 'up');
   assert.equal(segmentTilt([0, 0, STORY_MM], [0, 0, 0]), 'down');
   assert.equal(segmentTilt([0, 0, 0], [cells(2), 0, 0]), 'side');
+});
+
+test('a pivot must sit on the real wall, not the cell box in front of a recess', () => {
+  const wallX = wall(0);
+  // The core's face has openings with the solid set back behind them
+  // Middle of the widest opening across the face
+  let widest = { from: 0, length: 0 };
+  let run = null;
+  for (let y = 1; y < cells(1) - 1; y += 0.5) {
+    const open = !solidAt(blockContext, [wallX + CORNER_PROBE_MM, y, MID_Z]);
+    if (open && run === null) run = y;
+    if (!open && run !== null) {
+      if (y - run > widest.length) widest = { from: run, length: y - run };
+      run = null;
+    }
+  }
+  assert.ok(widest.length > 0, 'the core face has an opening');
+  const opening = widest.from + widest.length / 2;
+  const floating = [wallX - (DRAWABLE_MM - 0.2), opening, MID_Z];
+  assert.equal(nearSurface(blockContext, floating, DRAWABLE_MM), true, 'the cell box says near');
+  assert.equal(nearWall(blockContext, floating), false, 'the real wall is set back too far');
+  const settled = settlePivot(blockContext, floating);
+  assert.ok(settled[0] > floating[0], 'settling moves it in toward the recessed wall');
+  assert.equal(nearWall(blockContext, settled), true);
+  assert.equal(solidAt(blockContext, settled), false);
+  const far = [wallX - cells(1), opening, MID_Z];
+  const line = [far, floating, [floating[0], floating[1], MID_Z + 5]];
+  assert.equal(checkLine(blockContext, 'power', line).reason, 'off-surface');
+});
+
+test('a line never joins two ports on the same module, drawn or not', () => {
+  const ports = pairBase.mounts.filter((port) => port.module === 1 && port.type === 'power');
+  assert.ok(ports.length >= 2, 'the first block has two power ports');
+  const [first, second] = ports;
+  const drawn = { a: { module: 1, index: first.index }, b: { module: 1, index: second.index }, type: 'power', pivots: [] };
+  assert.equal(checkWiring(pairBase, withConnection(emptyWiring(), drawn)).connections[0].reason, 'same-part');
+  const { pivots, ...plain } = drawn;
+  assert.equal(checkWiring(pairBase, withConnection(emptyWiring(), plain)).connections[0].reason, 'same-part');
 });

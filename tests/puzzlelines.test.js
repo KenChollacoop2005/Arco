@@ -6,8 +6,7 @@ import { parsePuzzle } from '../js/core/daily.js';
 import { layoutModules, scorePuzzleLayout, autoFor } from '../js/core/puzzle.js';
 import { layoutOf, puzzleStart } from '../js/core/puzzleplay.js';
 import { serviceBase, checkWiring, withCut, parseWiring, isDrawn } from '../js/core/wiring.js';
-import { nearSurface } from '../js/core/drawn.js';
-import { DRAWABLE_MM } from '../js/core/prewire.js';
+import { nearWall } from '../js/core/drawn.js';
 
 const PUZZLES = new URL('../puzzles/', import.meta.url);
 const files = readdirSync(PUZZLES).filter((name) => name.endsWith('.json')).sort();
@@ -27,10 +26,14 @@ test('every daily arrives pre-wired and par lines pass the drawing rules where a
     checked.forEach((result, index) => assert.ok(result.ok, `${name} par line ${index}: ${result.reason}`));
     for (const connection of parWires.connections) {
       assert.ok(isDrawn(connection), `${name} par lines carry pivots`);
-      for (const pivot of connection.pivots) assert.ok(nearSurface(base.context, pivot, DRAWABLE_MM), `${name} pivot off any surface`);
+      for (const pivot of connection.pivots) assert.ok(nearWall(base.context, pivot), `${name} pivot off the real wall`);
     }
     // Site lines join site pieces only, and pass on the site alone
     for (const connection of puzzle.wires.connections) assert.ok(connection.a.module < PIECE_ID_BASE && connection.b.module < PIECE_ID_BASE, name);
+    // No line joins two ports of one module, and site pivots sit on the real wall too
+    for (const connection of [...parWires.connections, ...puzzle.wires.connections]) assert.notEqual(connection.a.module, connection.b.module, `${name} line within one module`);
+    const siteContext = serviceBase(puzzleStart(puzzle).modules).context;
+    for (const connection of puzzle.wires.connections) for (const pivot of connection.pivots || []) assert.ok(nearWall(siteContext, pivot), `${name} site pivot off the real wall`);
     const siteBase = serviceBase(puzzleStart(puzzle).modules);
     for (const result of checkWiring(siteBase, puzzle.wires).connections) assert.ok(result.ok, `${name} site line: ${result.reason}`);
   }
@@ -69,3 +72,4 @@ test('a layout keeps its drawn lines with their pivots through saving', () => {
   assert.ok(back.wires.connections.some((connection) => connection.pivots.length > 0), 'some lines bend');
   assert.equal(scorePuzzleLayout(puzzle, back).score.points, puzzle.par.points);
 });
+
