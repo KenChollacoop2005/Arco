@@ -51,11 +51,11 @@ function residentReport({ modules, seed, residents, assignments, preview, wiring
 }
 
 // Water, power and lines again after a wiring change, with the lights they feed
-function flowsReport({ modules, seed, wiring, auto = true }) {
+function flowsReport({ modules, seed, wiring, auto = true, decor = true }) {
   const started = performance.now();
   const reused = lastBase.hash === structureHash(modules);
   const base = baseOf(modules);
-  const services = planServices(modules, seed, { base, wiring, auto });
+  const services = planServices(modules, seed, { base, wiring, auto, decor });
   return { services, lights: lightPlan(modules, services), solveMs: Math.round(performance.now() - started), reused };
 }
 
@@ -83,7 +83,7 @@ self.onmessage = (event) => {
     const { mounts, context } = base;
     const ports = mounts.filter((port) => port.active).map(portView);
     // Water, power and lines as strings on the physical ports, manual ones pinned
-    const services = planServices(modules, seed, { base, wiring: event.data.wiring || null, auto: event.data.auto !== false });
+    const services = planServices(modules, seed, { base, wiring: event.data.wiring || null, auto: event.data.auto !== false, decor: event.data.decor !== false });
     // Pours from runoff and disposal stubs
     const flows = { ports, services, pours: pourPaths(modules, context) };
     // Walking: per module reach and nearest amenities, and the drawing lines

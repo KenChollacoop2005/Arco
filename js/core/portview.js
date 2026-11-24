@@ -1,7 +1,11 @@
 import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_SIDE_SLACK_MM, PORT_END_SNAP_MM } from '../config.js';
-import { endKey } from './wiring.js';
+import { endKey, stringTypeOf } from './wiring.js';
 
 const SIDE_AXIS_MAX = 0.5; // normal parts below this are sideways axes
+export const HIDDEN_PORT_TYPES = ['line']; // decoration hooks: never shown, hovered or pressed
+
+// A port the player sees and may draw from
+export const playablePort = (port) => port.active !== false && !!stringTypeOf(port.type) && !HIDDEN_PORT_TYPES.includes(port.type);
 
 // Which port glyphs show, and in what state; ports out of view rest idle
 export function portStates(ports, view) {

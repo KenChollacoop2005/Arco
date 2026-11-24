@@ -353,8 +353,8 @@ export function evaluateResidents(modules, results, residents, assignments) {
 
 // The existing passes a resident evaluation reads, services with the residents' extra demand
 // wiring: manual connections and cuts; base: a serviceBase reused while the structure is the same
-export function structureResults(modules, seedText, extra = {}, { wiring = null, base = null, auto = true } = {}) {
-  const services = planServices(modules, seedText, { extra, wiring, base, auto });
+export function structureResults(modules, seedText, extra = {}, { wiring = null, base = null, auto = true, decor = true } = {}) {
+  const services = planServices(modules, seedText, { extra, wiring, base, auto, decor });
   if (base && !base.analysis) base.analysis = analyze(modules);
   if (base && !base.walking) base.walking = walkingNetwork(modules);
   return { services, analysis: base ? base.analysis : analyze(modules), walking: base ? base.walking : walkingNetwork(modules), lights: lightPlan(modules, services) };

@@ -118,7 +118,7 @@ function looseScore(puzzle, layout, cache) {
   const key = layoutKey(layout, extra);
   let results = cache.get(key);
   if (!results) {
-    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base: layout.wires ? baseFrom(cache, structureKey(layout), modules) : null, auto: autoFor(puzzle) });
+    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base: layout.wires ? baseFrom(cache, structureKey(layout), modules) : null, auto: autoFor(puzzle), decor: false });
     cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);

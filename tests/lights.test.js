@@ -94,3 +94,18 @@ test('generated string lights hang between line hooks and feed from their owner'
   }
   assert.ok(runs > 0, 'some string lights');
 });
+
+test('with decoration off there are no plain lines and string lights light nothing', () => {
+  let before = 0;
+  for (const seed of ['arco', 'habitat', 'barbican']) {
+    const { modules } = generate({ seed, scale: 'mega', density: 2, services: 'high' });
+    before += planServices(modules, seed).lights.length;
+    const bare = planServices(modules, seed, { decor: false });
+    assert.deepEqual([bare.lines.length, bare.laundry.length, bare.tarps.length, bare.lights.length], [0, 0, 0, 0], seed);
+    const plan = lightPlan(modules, bare);
+    assert.ok(plan.sources.every((source) => source.kind !== 'stringlights'), seed);
+    // Lamp posts and floodlights still count
+    for (const instance of modules) if (!['lamppost', 'floodlight'].includes(instance.family)) assert.equal(plan.modules[instance.id].radius, 0, seed);
+  }
+  assert.ok(before > 0, 'the sandbox still hangs string lights');
+});

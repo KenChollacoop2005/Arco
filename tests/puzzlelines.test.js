@@ -92,3 +92,14 @@ test('puzzle cut: a site line goes and nothing reconnects on its own', () => {
   assert.ok(ends(after).every((end) => drawnEnds.has(end)), 'no automatic line appears');
   for (const end of [site.a, site.b]) assert.ok(!ends(after).includes(`${end.module}:${end.index}`) || cut.connections.some((connection) => [connection.a, connection.b].some((other) => other.module === end.module && other.index === end.index)), 'the cut ports carry only other drawn lines');
 });
+
+test('puzzles hang no clotheslines, tarps or string lights', () => {
+  const puzzle = readPuzzle(FAST_DAY);
+  const cache = new Map();
+  scorePuzzleLayout(puzzle, puzzle.par.layout, { cache });
+  const results = [...cache.values()].find((entry) => entry && entry.services);
+  assert.ok(results, 'par was scored');
+  const { services, lights } = results;
+  assert.deepEqual([services.lines.length, services.laundry.length, services.tarps.length, services.lights.length], [0, 0, 0, 0]);
+  assert.ok(lights.sources.every((source) => source.kind !== 'stringlights'));
+});

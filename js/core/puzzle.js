@@ -173,7 +173,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
   const key = layoutKey(layout, extra);
   let results = cache && cache.get(key);
   if (!results) {
-    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle) });
+    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false });
     if (cache) cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);

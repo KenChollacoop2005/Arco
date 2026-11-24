@@ -8,6 +8,7 @@ import { hasPump } from './catalog.js';
 import { checkWiring, wiringEmpty } from './wiring.js';
 
 const WHEEL_FAMILIES = ['wheelup']; // wheels driven by water passing through them
+const NO_DECOR = Object.freeze({ lines: [], laundry: [], tarps: [], lights: [], dropped: [] }); // plain lines when decoration is off
 
 const portKey = (module, index) => module + ':' + index;
 
@@ -61,7 +62,8 @@ export function stringLightDemand(runs = []) {
 // Water, power and plain lines of a structure as strings, seeded and render only
 // extra: added demand per module id, {water, power}, for residents' wants
 // wiring: manual connections (pinned) and cuts; base: serviceBase of these modules, reused across calls; auto false: drawn lines only
-export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null, auto = true } = {}) {
+// decor false: no clotheslines, laundry, tarps or string lights (puzzles)
+export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null, auto = true, decor = true } = {}) {
   const addWater = extra.water || {};
   const byKey = new Map(mounts.map((port) => [portKey(port.module, port.index), port]));
   const portOf = (end) => byKey.get(portKey(end.module, end.index));
@@ -79,7 +81,7 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
     const role = powerRole(instance);
     return (!role || role.kind === 'consumer') && mounts.some((port) => port.module === instance.id && port.active && port.type === 'power' && !port.relay);
   }).map((instance) => instance.id));
-  const plain = planLines(modules, seedText, { ports: mounts, context, owners, pinned: pinned.line, cuts });
+  const plain = decor ? planLines(modules, seedText, { ports: mounts, context, owners, pinned: pinned.line, cuts }) : NO_DECOR;
   const lightExtra = stringLightDemand(plain.lights);
   for (const [id, amount] of Object.entries(extra.power || {})) lightExtra[id] = (lightExtra[id] || 0) + amount;
   const power = planPower(modules, seedText, { ports: mounts, context, wheels, extra: lightExtra, shared: powerShared, pinned: pinned.power, cuts, auto });

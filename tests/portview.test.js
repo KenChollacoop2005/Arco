@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { portStates, visiblePorts, settledHover, portStem, tipEnds } from '../js/core/portview.js';
+import { portStates, visiblePorts, settledHover, portStem, tipEnds, playablePort } from '../js/core/portview.js';
 import { PORT_PAST_MM, PORT_STEM_MAX_MM } from '../js/config.js';
 
 const port = (module, index, type = 'power') => ({ module, index, type, position: [0, 0, 0], normal: [1, 0, 0] });
@@ -91,3 +91,10 @@ test('line ends move onto the stem tips, inner points stay', () => {
   assert.ok(near(away.points[0], [21, 10, 12]));
 });
 
+
+test('plain line ports are never playable', () => {
+  assert.equal(playablePort(port(0, 0, 'line')), false);
+  assert.equal(playablePort(port(0, 0, 'power')), true);
+  assert.equal(playablePort(port(0, 0, 'water-out')), true);
+  assert.equal(playablePort({ ...port(0, 0, 'power'), active: false }), false);
+});

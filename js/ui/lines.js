@@ -4,7 +4,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
-import { portStates, settledHover } from '../core/portview.js';
+import { portStates, settledHover, playablePort } from '../core/portview.js';
 
 const PORT_HIT_PX = 12; // press and hover reach around a port
 const STRING_HIT_PX = 16; // click reach around a line, wide for trackpads
@@ -35,7 +35,7 @@ export function setupLines(app, hooks) {
   const enabled = () => !!app.structure && (app.mode === 'generate' || app.mode === 'puzzle');
   const portsNow = () => {
     const flows = hooks.flows();
-    return flows ? flows.ports.filter((port) => port.active !== false && stringTypeOf(port.type)) : [];
+    return flows ? flows.ports.filter(playablePort) : [];
   };
   // The worker sends active ports only, without the flag
   const baseNow = () => ({ modules: hooks.modules(), mounts: portsNow().map((port) => ({ ...port, active: true })), context: hooks.context() });

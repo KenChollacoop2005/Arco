@@ -8,7 +8,8 @@ import { variantMounts } from '../core/mounts.js';
 import { COPY } from './copy.js';
 import { bindDrawer } from './drawers.js';
 import { footprintText, floorText, categoryLabel } from './cards.js';
-import { stringTypeOf, pairKey } from '../core/wiring.js';
+import { pairKey } from '../core/wiring.js';
+import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 
 const RULE_ORDER = ['size', 'base', 'overhang', 'bridge', 'wall', 'solid'];
@@ -283,7 +284,8 @@ export function createInspector(body, prefix = 'arco.inspector') {
 
   function connectionsDrawer({ flows, structure, wire }, variant, placed) {
     const connections = drawer('connections', COPY.connections);
-    const ports = placed ? flows && flows.ports : variantMounts(variant).map((port) => ({ ...port, module: 0 }));
+    const all = placed ? flows && flows.ports : variantMounts(variant).map((port) => ({ ...port, module: 0 }));
+    const ports = all && all.filter((port) => !HIDDEN_PORT_TYPES.includes(port.type));
     const use = ports ? portUse(ports, placed ? flows.services : null, placed ? variant.id : 0) : null;
     if (!use) connections.append(node('p', 'hint', COPY.checking));
     else if (use.length === 0) connections.append(node('p', 'hint', COPY.noPorts));
@@ -298,7 +300,7 @@ export function createInspector(body, prefix = 'arco.inspector') {
       const instance = structure && structure.modules.find((entry) => entry.id === id);
       return instance ? FAMILIES[instance.family].label : String(id);
     };
-    const own = flows.ports.filter((port) => port.module === variant.id && port.active !== false && stringTypeOf(port.type));
+    const own = flows.ports.filter((port) => port.module === variant.id && playablePort(port));
     const counts = new Map();
     for (const port of own) {
       const index = (counts.get(port.type) || 0) + 1;
