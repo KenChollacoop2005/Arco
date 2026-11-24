@@ -9,6 +9,7 @@ const SEAT_MM = 0.02; // corner post sunk into what holds it
 const BACK_MM = 6; // wall made solid again behind a balcony
 const FRONT_MM = 0.1; // ground level infill starts inside the tray root
 const TOE_MM = 0.4; // flat foot of a ground level corbel
+const PASS = { pass: true }; // lines may run through balcony parts
 
 // Flat foot of a ground level corbel, on the print bed
 const toeAt = (base) => (base === 0 ? TOE_MM : 0);
@@ -60,17 +61,17 @@ function straight(kit, run, side, base) {
   backing(kit, run, from - sink, to + sink, base, reach);
   if (side.kind === INSET_BALCONY) {
     // Piers close the ends
-    kit.add('concrete', run.prismU(traySection(base, reach), from - BURY_MM, to + BURY_MM));
+    kit.add('concrete', run.prismU(traySection(base, reach), from - BURY_MM, to + BURY_MM), PASS);
     return;
   }
-  kit.add('concrete', run.prismU(traySection(base, reach), from, to));
-  kit.add('concrete', run.prismU(endSection(base, reach), from, from + PARAPET_MM));
-  kit.add('concrete', run.prismU(endSection(base, reach), to - PARAPET_MM, to));
+  kit.add('concrete', run.prismU(traySection(base, reach), from, to), PASS);
+  kit.add('concrete', run.prismU(endSection(base, reach), from, from + PARAPET_MM), PASS);
+  kit.add('concrete', run.prismU(endSection(base, reach), to - PARAPET_MM, to), PASS);
   if (side.shift >= 0) return;
   // Roots sunk into the piers, inside the inset only
   const root = endSection(base, reach, -side.shift);
-  kit.add('concrete', run.prismU(root, from - BURY_MM, from + PARAPET_MM));
-  kit.add('concrete', run.prismU(root, to - PARAPET_MM, to + BURY_MM));
+  kit.add('concrete', run.prismU(root, from - BURY_MM, from + PARAPET_MM), PASS);
+  kit.add('concrete', run.prismU(root, to - PARAPET_MM, to + BURY_MM), PASS);
 }
 
 // Balcony along one side, round the corner, along the next
@@ -81,18 +82,18 @@ function wrapped(kit, first, second, side, base) {
   const stop = second.length - start;
   backing(kit, first, start, first.length, base, reach);
   backing(kit, second, 0, stop, base, reach);
-  kit.add('concrete', first.prismU(traySection(base, reach), start, first.length));
-  kit.add('concrete', first.prismU(endSection(base, reach), start, start + PARAPET_MM));
-  kit.add('concrete', second.prismU(traySection(base, reach), 0, stop));
-  kit.add('concrete', second.prismU(endSection(base, reach), stop - PARAPET_MM, stop));
+  kit.add('concrete', first.prismU(traySection(base, reach), start, first.length), PASS);
+  kit.add('concrete', first.prismU(endSection(base, reach), start, start + PARAPET_MM), PASS);
+  kit.add('concrete', second.prismU(traySection(base, reach), 0, stop), PASS);
+  kit.add('concrete', second.prismU(endSection(base, reach), stop - PARAPET_MM, stop), PASS);
   // Corner corbel: a pyramid on its tip at the body corner
   const [cornerX, cornerY] = first.point(first.length, 0, 0);
-  kit.add('concrete', pyramid(cornerX, cornerY, base, base + floor, TIP_MM, reach));
+  kit.add('concrete', pyramid(cornerX, cornerY, base, base + floor, TIP_MM, reach), PASS);
   const inner = reach - PARAPET_MM;
   // Arms overlap past the inner corner
-  kit.add('concrete', first.prismU(parapetSection(base, reach), first.length - JOIN_MM, first.length + inner + JOIN_MM));
-  kit.add('concrete', second.prismU(parapetSection(base, reach), -inner - JOIN_MM, JOIN_MM));
-  kit.add('concrete', first.box(first.length + inner - SEAT_MM, first.length + reach, base + floor - SEAT_MM, base + top, -inner + SEAT_MM, -reach));
+  kit.add('concrete', first.prismU(parapetSection(base, reach), first.length - JOIN_MM, first.length + inner + JOIN_MM), PASS);
+  kit.add('concrete', second.prismU(parapetSection(base, reach), -inner - JOIN_MM, JOIN_MM), PASS);
+  kit.add('concrete', first.box(first.length + inner - SEAT_MM, first.length + reach, base + floor - SEAT_MM, base + top, -inner + SEAT_MM, -reach), PASS);
 }
 
 // Balconies of every profiled side, added after the recipe

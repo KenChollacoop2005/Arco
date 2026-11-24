@@ -76,13 +76,15 @@ export function surfaceOwners(context, point, reach = PIPE_SURFACE_MM) {
   return owners;
 }
 
-// Low parts and thin slabs outside the main body never block a line
+// Low parts, thin slabs and balconies outside the main body never block a line
 const passAnswers = new WeakMap();
 function blockingOps(ops) {
   if (!passAnswers.has(ops)) {
     const kept = [];
+    // Balcony trays and parapets are flagged by their recipe
+    const solid = ops.filter((op) => !op.pass || op.cut);
     let body = null;
-    for (const op of ops) {
+    for (const op of solid) {
       const bounds = shapeBounds(op.shape);
       const size = [0, 1, 2].map((axis) => bounds.max[axis] - bounds.min[axis]);
       if (!op.cut && size[2] >= BODY_TALL_MM) body = body ? { min: body.min.map((value, axis) => Math.min(value, bounds.min[axis])), max: body.max.map((value, axis) => Math.max(value, bounds.max[axis])) } : bounds;
@@ -90,18 +92,18 @@ function blockingOps(ops) {
       if (!op.cut && (size[2] <= PASS_LOW_MM || slab)) continue;
       kept.push(op);
     }
-    passAnswers.set(ops, { kept, body });
+    passAnswers.set(ops, { kept, body, solid });
   }
   return passAnswers.get(ops);
 }
 
 // Group of the solid a line may not pass at a local point, or null
 export function blockingAt(ops, local) {
-  const { kept, body } = blockingOps(ops);
+  const { kept, body, solid } = blockingOps(ops);
   const group = groupAt(kept, local);
   if (group || !body) return group;
   const inBody = [0, 1, 2].every((axis) => local[axis] > body.min[axis] && local[axis] < body.max[axis]);
-  return inBody ? groupAt(ops, local) : null;
+  return inBody ? groupAt(solid, local) : null;
 }
 
 // Longest stretch of a segment inside a real module solid, and which module

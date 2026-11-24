@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM, DRAWABLE_MM } from '../js/config.js';
 import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENGTH_CELLS, WIRE_CUT_MM, GRAVITY_HEAD, WATER_SOURCES } from '../js/config.js';
-import { normalizeVariant } from '../js/core/catalog.js';
+import { normalizeVariant, FAMILIES } from '../js/core/catalog.js';
+import { buildRecipe } from '../js/core/recipes.js';
+import { shapeBounds } from '../js/core/wires.js';
+import { packProfiles, INSET_BALCONY, INSET_BALCONY_OUT, BULGE_BALCONY, WRAP } from '../js/core/profiles.js';
 import { stringContext } from '../js/core/strings.js';
 import { probeSurface, groupAt } from '../js/core/mounts.js';
 import { box } from '../js/core/kit.js';
@@ -267,4 +270,47 @@ test('low parts and thin slabs outside the body never block a line; the body sti
   assert.equal(blockingAt(ops, [10, 10, 13]), 'concrete');
   // A module of thin parts only blocks nothing
   assert.equal(blockingAt([deck], [25, 10, 1.5]), null);
+});
+
+test('every penthouse balcony is flagged and passed by wires and pipes alike', () => {
+  const kinds = [INSET_BALCONY, INSET_BALCONY_OUT, BULGE_BALCONY, WRAP];
+  const grid = 5; // samples per axis inside each balcony part
+  let checked = 0;
+  let drawnThrough = 0;
+  for (const fp of FAMILIES.penthouse.footprints) {
+    for (let h = FAMILIES.penthouse.minStories; h <= FAMILIES.penthouse.maxStories; h++) {
+      for (const kind of kinds) {
+        for (const roof of [false, true]) {
+          for (let seed = 1; seed <= 4; seed++) {
+            const variant = normalizeVariant({ family: 'penthouse', fp, h, seed, mask: 15, roof, prof: packProfiles([kind, kind, 0, 0]) });
+            if (!variant.prof) continue;
+            const { ops } = buildRecipe(variant);
+            const balconies = ops.filter((op) => op.pass);
+            assert.ok(balconies.length > 0, `${fp} h${h} kind ${kind} has flagged balconies`);
+            const others = ops.filter((op) => !op.pass);
+            const instance = { ...variant, id: 1, x: 0, y: 0, z: 0, rot: 0 };
+            const context = stringContext([instance]);
+            for (const op of balconies) {
+              const bounds = shapeBounds(op.shape);
+              for (let i = 0; i < grid; i++) for (let j = 0; j < grid; j++) for (let k = 0; k < grid; k++) {
+                const point = [i, j, k].map((step, axis) => bounds.min[axis] + ((step + 0.5) / grid) * (bounds.max[axis] - bounds.min[axis]));
+                if (!groupAt([op], point) || groupAt(others, point)) continue;
+                checked++;
+                assert.equal(blockingAt(ops, point), null, `${fp} h${h} kind ${kind} roof ${roof} seed ${seed} at ${point}`);
+                // A short vertical wire through the balcony alone
+                const from = [point[0], point[1], point[2] - 2];
+                const to = [point[0], point[1], point[2] + 2];
+                if (groupAt(others, from) || groupAt(others, to) || from[2] < 0) continue;
+                const wire = checkSegment(context, 'power', from, to);
+                assert.equal(wire.ok, true, `wire through ${fp} h${h} kind ${kind}: ${wire.reason}`);
+                assert.notEqual(checkSegment(context, 'water', from, to).reason, 'blocked');
+                drawnThrough++;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checked > 1000 && drawnThrough > 100, `${checked} points, ${drawnThrough} segments`);
 });

@@ -242,8 +242,8 @@ export function createKit(variant, clearance = CONNECTOR_CLEARANCE_MM) {
     rng: makeRng(mixSeed(variant.seed >>> 0, hashString(variant.family))),
     // Style choices shared across sizes of one seed
     styleRng: makeRng(mixSeed(variant.seed >>> 0, 0x51f15e)),
-    add(group, shape) {
-      ops.push({ group, cut: false, shape });
+    add(group, shape, extra = null) {
+      ops.push(extra ? { group, cut: false, shape, ...extra } : { group, cut: false, shape });
     },
     cut(shape, group = 'concrete') {
       ops.push({ group, cut: true, shape });
