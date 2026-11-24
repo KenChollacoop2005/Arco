@@ -629,6 +629,13 @@ body[data-mode='collection'] .section-controls { display: none; }
 .wire-bar { top: auto; bottom: var(--gap); }
 .wire-bar .assembly-count { min-width: 300px; max-width: 520px; text-align: left; font-family: var(--font-ui); }
 .wire-peek { position: fixed; left: 0; top: 0; z-index: 9; margin: 0; padding: 2px 7px; border: 1px solid var(--ink); background: var(--paper); font: 12px var(--font-mono); pointer-events: none; white-space: nowrap; }
+.port-card { position: fixed; left: 0; top: 0; z-index: 9; min-width: 150px; padding: 6px 9px; border: 1px solid var(--ink); background: var(--paper); font: 12px/1.4 var(--font-ui); pointer-events: none; }
+.port-card p { margin: 0; }
+.port-card-kind { font-weight: 600; }
+.port-card-module, .port-card-to { color: var(--ink-soft); }
+.port-card dl { display: grid; grid-template-columns: auto auto; gap: 1px 10px; margin: 4px 0 0; padding-top: 4px; border-top: 1px solid var(--hairline); }
+.port-card dt { margin: 0; }
+.port-card dd { margin: 0; font-family: var(--font-mono); text-align: right; }
 #showLines[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 body.wiring #residentCards, body.wiring #buildPalette { pointer-events: none; opacity: 0.55; }
 .port-list { margin: 0; padding: 0; list-style: none; }

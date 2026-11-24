@@ -5,6 +5,7 @@ import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
+import { portCard } from '../core/portcard.js';
 
 const PORT_HIT_PX = 12; // press and hover reach around a port
 const STRING_HIT_PX = 16; // click reach around a line, wide for trackpads
@@ -14,6 +15,8 @@ const STRING_TYPES = { pipes: 'water', wires: 'power', lines: 'line', lights: 'l
 const PEEK_OFFSET_PX = [16, 18]; // readout offset from the cursor
 const REFUSED_MS = 1600; // a refused click's reason stays this long
 const HOVER_SHOW_MS = 220; // hover settles this long before ports change
+const CARD_OFFSET_PX = [18, -14]; // port card offset from the port on screen
+const CARD_TAP_MS = 2400; // a tapped port's card stays this long on touch
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
@@ -24,6 +27,8 @@ export function setupLines(app, hooks) {
   const text = query('#wireText');
   const cutButton = query('#wireCut');
   const peek = query('#wirePeek');
+  const card = query('#portCard');
+  let cardUntil = 0;
   let drawing = null;
   const hover = settledHover(HOVER_SHOW_MS);
   let hoverTimer = 0;
@@ -199,6 +204,53 @@ export function setupLines(app, hooks) {
     return template.replace('{used}', numbers.used).replace('{limit}', limit).replace('{bends}', numbers.bends).replace('{bendLimit}', numbers.bendLimit);
   }
 
+  // Value text of one card fact
+  function factText(fact) {
+    if (fact.key === 'status') return COPY.portCardStatus[fact.value] || fact.value;
+    if (fact.key === 'head') return fact.gravity ? `${fact.value} (${COPY.portCardGravity})` : String(fact.value);
+    const of = fact.of === undefined ? '' : ` ${COPY.powerOf} ${fact.of}`;
+    return `${fact.value}${of} ${COPY.portCardUnits[fact.unit] || ''}`.trim();
+  }
+
+  // Card beside a port: kind, module, lines and its numbers; null hides it
+  function showCard(port) {
+    if (!port) {
+      if (performance.now() >= cardUntil) card.hidden = true;
+      return;
+    }
+    const flows = hooks.flows();
+    const data = portCard(port, { modules: hooks.modules(), services: flows ? flows.services : null });
+    const line = (className, text) => {
+      const element = document.createElement('p');
+      element.className = className;
+      element.textContent = text;
+      return element;
+    };
+    const names = [...new Set(data.to)];
+    const facts = document.createElement('dl');
+    for (const fact of data.facts) {
+      const term = document.createElement('dt');
+      term.textContent = COPY.portCardFacts[fact.key] || fact.key;
+      const value = document.createElement('dd');
+      value.textContent = factText(fact);
+      facts.append(term, value);
+    }
+    card.replaceChildren(
+      line('port-card-kind', COPY.portCardKinds[data.skin] || port.type),
+      line('port-card-module', data.module),
+      line('port-card-lines', COPY.portCardLines.replace('{used}', data.used).replace('{capacity}', data.capacity)),
+      line('port-card-to', names.length > 0 ? COPY.portCardTo.replace('{names}', names.join(', ')) : COPY.portCardNone),
+      ...(data.facts.length > 0 ? [facts] : []),
+    );
+    placeCard(port);
+    card.hidden = false;
+  }
+
+  function placeCard(port) {
+    const [x, y] = screen(tipOf(port));
+    card.style.transform = `translate(${x + CARD_OFFSET_PX[0]}px, ${y + CARD_OFFSET_PX[1]}px)`;
+  }
+
   function showPeek(event, message) {
     peek.textContent = message;
     peek.hidden = false;
@@ -214,6 +266,8 @@ export function setupLines(app, hooks) {
       const changed = (port ? endKey(port) : null) !== (hoveredPort ? endKey(hoveredPort) : null);
       hoveredPort = port;
       if (changed) render();
+      if (changed) showCard(port);
+      else if (port) placeCard(port);
       return;
     }
     const ghost = ghostAt(event);
@@ -332,6 +386,12 @@ export function setupLines(app, hooks) {
     if (!port) return;
     event.stopImmediatePropagation();
     event.preventDefault();
+    // Touch has no hover: a tap shows the card for a moment
+    if (event.pointerType === 'touch') {
+      cardUntil = performance.now() + CARD_TAP_MS;
+      showCard(port);
+      setTimeout(() => showCard(hoveredPort), CARD_TAP_MS);
+    } else showCard(null);
     begin(port);
   }
 
@@ -363,6 +423,7 @@ export function setupLines(app, hooks) {
   hooks.canvas.addEventListener('pointermove', move);
   hooks.canvas.addEventListener('pointerleave', () => {
     peek.hidden = true;
+    showCard(null);
     if (drawing) return;
     hoverModule(null);
     if (hoveredPort) {

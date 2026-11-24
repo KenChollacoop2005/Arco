@@ -1,0 +1,72 @@
+import { GRAVITY_HEAD } from '../config.js';
+import { FAMILIES } from './catalog.js';
+import { portSkin } from './portview.js';
+
+const STRING_LISTS = ['pipes', 'wires', 'lines', 'lights']; // service lists that end on ports
+const ROUND = 100; // card numbers to a hundredth
+
+const round = (value) => Math.round(value * ROUND) / ROUND;
+const sameEnd = (end, port) => end.module === port.module && end.index === port.index;
+const labelOf = (modules, id) => {
+  const instance = modules.find((entry) => entry.id === id);
+  return instance ? FAMILIES[instance.family].label : String(id);
+};
+
+// Facts per skin: key, value and unit, read from the services plan
+function facts(skin, port, services) {
+  const power = services.power || {};
+  const water = services.water || {};
+  const nodeOf = (list, test) => (list || []).find((node) => node.module === port.module && test(node));
+  if (skin === 'power-source') {
+    const node = nodeOf(power.nodes, (entry) => entry.kind === 'source');
+    return node ? [{ key: 'supply', value: round(node.supply), unit: 'units' }, { key: 'reach', value: node.reach, unit: 'cells' }] : [];
+  }
+  if (skin === 'power-relay') {
+    const node = nodeOf(power.nodes, (entry) => entry.kind === 'relay');
+    if (!node) return [];
+    const state = (power.consumers || {})[node.id];
+    return [{ key: 'reachGiven', value: node.reach, unit: 'cells' }, { key: 'throughput', value: round(state ? state.received : 0), of: node.throughput, unit: 'units' }];
+  }
+  if (skin === 'power') {
+    const report = (power.consumers || {})[port.module];
+    return report && !report.relay ? [{ key: 'demand', value: round(report.demand), unit: 'units' }, { key: 'status', value: report.status }] : [{ key: 'status', value: 'none' }];
+  }
+  if (skin === 'water-source') {
+    const node = nodeOf(water.nodes, (entry) => (port.roof ? entry.id === `${port.module}:roof` : ['source', 'pump'].includes(entry.kind) && !String(entry.id).endsWith(':roof')));
+    if (!node) return [];
+    const head = node.head === null || node.head === undefined ? GRAVITY_HEAD : node.head;
+    return [{ key: 'units', value: round(node.supply), unit: 'units' }, { key: 'head', value: head, gravity: node.head === null || node.head === undefined }];
+  }
+  if (skin === 'water-in') {
+    const report = (water.consumers || {})[port.module];
+    if (report) return [{ key: 'received', value: round(report.received), of: round(report.demand), unit: 'units' }];
+    const solved = water.solved && water.solved.nodes ? water.solved.nodes[String(port.module)] : null;
+    return [{ key: 'received', value: round(solved ? solved.received : 0), unit: 'units' }];
+  }
+  if (skin === 'water-out') {
+    const flowing = (services.pipes || []).filter((pipe) => sameEnd(pipe.from, port)).reduce((sum, pipe) => sum + (pipe.units || 0), 0);
+    return [{ key: 'flowing', value: round(flowing), unit: 'units' }];
+  }
+  return [];
+}
+
+// What a port's hover card says: kind, module, lines on it and its numbers
+export function portCard(port, { modules, services }) {
+  const instance = modules.find((entry) => entry.id === port.module) || null;
+  const skin = portSkin(port, instance);
+  const ends = [];
+  for (const list of STRING_LISTS) {
+    for (const string of (services && services[list]) || []) {
+      if (sameEnd(string.from, port)) ends.push(string.to.module);
+      else if (sameEnd(string.to, port)) ends.push(string.from.module);
+    }
+  }
+  return {
+    skin,
+    module: instance ? FAMILIES[instance.family].label : String(port.module),
+    used: Math.min(ends.length, port.capacity),
+    capacity: port.capacity,
+    to: ends.map((id) => labelOf(modules, id)),
+    facts: services ? facts(skin, port, services) : [],
+  };
+}
