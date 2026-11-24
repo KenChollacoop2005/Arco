@@ -1,6 +1,6 @@
 import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
-import { FAMILIES, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER } from './catalog.js';
+import { FAMILIES, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
 import { buildRecipe } from './recipes.js';
 import { variantColliders } from './physics.js';
@@ -118,6 +118,11 @@ MOUNT_PORTS.lamppost = [{ type: 'power', sides: 'any', each: 'module', zMm: [6, 
 MOUNT_PORTS.floodlight = [{ type: 'power', sides: 'any', each: 'module', zMm: [6, 14], along: [0.44, 0.56], capacity: 1 }];
 // A junction box sits on an outward wall of wall-bearing families that carry one
 for (const family of JUNCTION_FAMILIES) MOUNT_PORTS[family] = [...(MOUNT_PORTS[family] || []), JUNCTION];
+// Pass-through ports go last, so base indices never move
+const PASS_POWER = { type: 'power', sides: 'any', each: 'module', z: [0.25, 0.75], along: [0.3, 0.7], capacity: JUNCTION.capacity, relay: true, pass: true, when: 'passPower' };
+const PASS_IN = { type: 'water-in', sides: 'any', each: 'module', z: [0.15, 0.85], along: [0.3, 0.7], pass: true, when: 'passWater' };
+const PASS_OUT = { ...PASS_IN, type: 'water-out' };
+for (const family of PASS_FAMILIES) MOUNT_PORTS[family] = [...(MOUNT_PORTS[family] || []), PASS_POWER, PASS_IN, PASS_OUT];
 
 // First surface along a ray: the last free point and the group hit
 export function probeSurface(ops, start, direction, reach) {
@@ -211,8 +216,8 @@ export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []
     const { ops } = buildRecipe(variant);
     const cells = FOOTPRINTS[variant.fp];
     const rng = makeRng(mixSeed(variant.seed >>> 0, MOUNT_SEED));
-    const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb);
-    const add = (rule, port) => ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...(rule.extra ? { extra: true } : {}), ...port });
+    const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb) && !(rule.when === 'passPower' && variant.pt !== PT_POWER) && !(rule.when === 'passWater' && variant.pt !== PT_WATER);
+    const add = (rule, port) => ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...(rule.pass ? { pass: true } : {}), ...(rule.extra ? { extra: true } : {}), ...port });
     const used = rules.filter(applies);
     for (const rule of used) {
       for (const group of edgeGroups(rule, variant, cells)) {
@@ -223,13 +228,13 @@ export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []
     // A needed type with no spot gets wider tries on any wall
     const fallbackRng = makeRng(mixSeed(variant.seed >>> 0, FALLBACK_SEED));
     for (const rule of used) {
-      if (ports.some((port) => port.type === rule.type)) continue;
+      if (ports.some((port) => port.type === rule.type && !!port.pass === !!rule.pass)) continue;
       const port = fallbackPort(ops, rule, variant, cells, fallbackRng);
       if (port) add(rule, port);
     }
     // Seeded extras go after the base set so base indices never move
     const extraRng = makeRng(mixSeed(variant.seed >>> 0, EXTRA_MOUNT_SEED));
-    for (const rule of extraRules(variant, used, extraRng)) {
+    for (const rule of extraRules(variant, used.filter((rule) => !rule.pass), extraRng)) {
       const group = edgeGroups({ ...rule, each: 'module' }, variant, cells)[0];
       const port = (group && placePort(ops, rule, variant, group, extraRng)) || fallbackPort(ops, rule, variant, cells, extraRng);
       if (port) add(rule, port);

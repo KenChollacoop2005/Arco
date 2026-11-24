@@ -19,7 +19,7 @@ import {
   structureHash,
   instanceInZone,
 } from './grid.js';
-import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, forcedOpen, rollExtraPorts } from './catalog.js';
+import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
 import { streamOf, onStream, streamRecord } from './stream.js';
 import { quickStable, checkStability } from './stability.js';
@@ -209,8 +209,10 @@ function place(ctx, spec) {
   }
   if (PLINTH_CAPS[spec.family] && plinthFull(ctx, spec.family)) return null;
   // Extra ports per module, seeded by where it stands
-  const xp = spec.xp !== undefined ? spec.xp : rollExtraPorts(mixSeed(spec.seed >>> 0, hashString(`${spec.family}:${spec.x},${spec.y},${spec.z}`)));
-  const variant = normalizeVariant({ mask: 0, roof: false, ...spec, xp });
+  const placeSeed = mixSeed(spec.seed >>> 0, hashString(`${spec.family}:${spec.x},${spec.y},${spec.z}`));
+  const xp = spec.xp !== undefined ? spec.xp : rollExtraPorts(placeSeed);
+  const pt = spec.pt !== undefined ? spec.pt : rollPassThrough(spec.family, placeSeed);
+  const variant = normalizeVariant({ mask: 0, roof: false, ...spec, xp, pt });
   const instance = { ...variant, x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 };
   if (spec.placement) instance.placement = spec.placement;
   if (ctx.locked.size > 0 && FAMILIES[instance.family].rails) {

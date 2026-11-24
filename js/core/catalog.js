@@ -1,6 +1,9 @@
 import { cleanProfiles } from './profiles.js';
 import { makeRng, mixSeed } from './rng.js';
-import { EXTRA_PORT_SHARES, EXTRA_POWER_SHARE } from '../config.js';
+import {
+  EXTRA_PORT_SHARES, EXTRA_POWER_SHARE, PASS_THROUGH_SHARE, PASS_POWER_SHARE, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND,
+  SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE,
+} from '../config.js';
 
 export const ROLE_GROUPS = [
   'Structure',
@@ -194,6 +197,17 @@ export const categoryOn = (familyId, categories) => !FAMILIES[familyId].disabled
 
 export const FAMILY_IDS = Object.keys(FAMILIES);
 
+// Families that move water without a supply or demand row
+const WATER_ROLE_FAMILIES = ['watermain', 'runoff', 'disposal', 'spout'];
+// Families with a water or power demand, or a source or relay role
+const SERVICE_FAMILIES = new Set([
+  ...Object.keys(POWER_SUPPLY), ...Object.keys(POWER_RELAYS), ...Object.keys(POWER_DEMAND), ...Object.keys(LIGHT_DEMAND),
+  ...Object.keys(SOURCE_FAMILIES), ...Object.keys(PUMP_KINDS), ...Object.keys(DEMAND_PER_CELL), ...Object.keys(DEMAND_PER_MODULE),
+  ...WATER_ROLE_FAMILIES, ...BEACON_FAMILIES,
+]);
+// Families that may carry a pass-through: no service role of their own
+export const PASS_FAMILIES = FAMILY_IDS.filter((id) => !SERVICE_FAMILIES.has(id) && !FAMILIES[id].disabled);
+
 export function canSupport(instance) {
   return FAMILIES[instance.family].stack && !instance.roof;
 }
@@ -235,6 +249,9 @@ export function defaultPlacement(instance) {
 export const XP_POWER = 1; // one extra power port
 export const XP_WATER = 2; // one extra water port
 const EXTRA_PORT_SEED = 0x3e71; // keeps the extra port roll apart from shape rolls
+export const PT_POWER = 1; // power pass-through: one relay port
+export const PT_WATER = 2; // water pass-through: one inlet, one outlet
+const PASS_SEED = 0x7a55; // keeps the pass-through roll apart from other rolls
 
 // Seeded extra ports: none, one of power or water, or one of each
 export function rollExtraPorts(seed) {
@@ -243,6 +260,14 @@ export function rollExtraPorts(seed) {
   if (roll < EXTRA_PORT_SHARES[0]) return 0;
   if (roll < EXTRA_PORT_SHARES[0] + EXTRA_PORT_SHARES[1]) return rng.chance(EXTRA_POWER_SHARE) ? XP_POWER : XP_WATER;
   return XP_POWER | XP_WATER;
+}
+
+// Seeded pass-through of a candidate family: none, power or water
+export function rollPassThrough(familyId, seed) {
+  if (!PASS_FAMILIES.includes(familyId)) return 0;
+  const rng = makeRng(mixSeed(seed >>> 0, PASS_SEED));
+  if (!rng.chance(PASS_THROUGH_SHARE)) return 0;
+  return rng.chance(PASS_POWER_SHARE) ? PT_POWER : PT_WATER;
 }
 
 export function normalizeVariant(variant) {
@@ -267,6 +292,8 @@ export function normalizeVariant(variant) {
   if (variant.bc && BEACON_FAMILIES.includes(variant.family)) record.bc = 1;
   // Extra string ports, seeded where the variant was made
   if (Number.isInteger(variant.xp) && (variant.xp & (XP_POWER | XP_WATER))) record.xp = variant.xp & (XP_POWER | XP_WATER);
+  // A pass-through, seeded where the variant was made, on candidate families only
+  if ((variant.pt === PT_POWER || variant.pt === PT_WATER) && PASS_FAMILIES.includes(variant.family)) record.pt = variant.pt;
   // Bridge ends; docked ends plug into their docks and stay open
   if (Number.isInteger(variant.ends) && variant.ends > 0 && END_FAMILIES.includes(variant.family) && !record.dock) record.ends = variant.ends & 15;
   return record;

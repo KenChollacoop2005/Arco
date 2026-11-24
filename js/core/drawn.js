@@ -4,9 +4,9 @@ import {
   PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
   PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM,
 } from '../config.js';
-import { hasPump } from './catalog.js';
+import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
-import { groupAt } from './mounts.js';
+import { groupAt, instanceMounts } from './mounts.js';
 import { shapeBounds } from './wires.js';
 
 // Budgets per string type: length in cells, pivots, how deep a graze may go
@@ -290,19 +290,31 @@ export function headAt(modules, lines, port, seen = new Set()) {
   if (SOURCE_FAMILIES[instance.family]) return { head: GRAVITY_HEAD, gravity: true };
   let best = null;
   const next = new Set([...seen, instance.id]);
+  const inner = passInner(instance);
   for (const line of lines) {
     if (line.b.module !== instance.id || seen.has(line.a.module) || line.a.module === instance.id) continue;
     const above = headAt(modules, lines, line.a, next);
-    const left = { head: above.head - measureLine(line.points).head, gravity: above.gravity };
+    const climbs = above.gravity && inner.up > AXIS_TOL_MM;
+    const left = { head: climbs ? -1 : above.head - measureLine(line.points).head - inner.head, gravity: above.gravity };
     if (!best || left.head > best.head) best = left;
   }
   return best || { head: GRAVITY_HEAD, gravity: true };
 }
 
+// Water pass-through: head spent from its inlet to its outlet, no bends
+export function passInner(instance) {
+  if (!instance || instance.pt !== PT_WATER) return { head: 0, up: 0 };
+  const ports = instanceMounts(instance).filter((port) => port.pass);
+  const inlet = ports.find((port) => port.type === 'water-in');
+  const outlet = ports.find((port) => port.type === 'water-out');
+  if (!inlet || !outlet) return { head: 0, up: 0 };
+  return { head: segmentHead(inlet.position, outlet.position), up: Math.max(0, outlet.position[2] - inlet.position[2]) };
+}
+
 // True for a module that starts a fresh wire budget
 export function freshPower(instance, role) {
   if (!instance) return false;
-  if (instance.jb || POWER_RELAYS[instance.family]) return true;
+  if (instance.jb || instance.pt === PT_POWER || POWER_RELAYS[instance.family]) return true;
   return !!role && (role.kind === 'source' || role.kind === 'relay');
 }
 

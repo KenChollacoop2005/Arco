@@ -161,6 +161,8 @@ export const PORT_TRIES = 8; // seeded spots tried per port
 export const PORT_FRONT_MM = 2; // space a port needs in front of it
 export const EXTRA_PORT_SHARES = [0.6, 0.3, 0.1]; // base set, one extra, one extra of each
 export const EXTRA_POWER_SHARE = 0.5; // chance a single extra port is power, else water
+export const PASS_THROUGH_SHARE = 0.25; // share of pass-through candidates that get one
+export const PASS_POWER_SHARE = 0.5; // chance a pass-through carries power, else water
 export const PORT_FALLBACK_TRIES = 48; // wider tries when a needed port type is missing
 export const PORT_FALLBACK_ALONG = [0.1, 0.9]; // spot along a cell edge for fallback tries, share
 

@@ -28,7 +28,7 @@ function puzzleReport({ puzzle, layout, preview }) {
 }
 
 // Active string ports, only what the renderer and inspector need
-const portView = (port) => ({ module: port.module, index: port.index, type: port.type, capacity: port.capacity, position: port.position, normal: port.normal, ...(port.relay ? { relay: true } : {}), ...(port.roof ? { roof: true } : {}), ...(port.extra ? { extra: true } : {}) });
+const portView = (port) => ({ module: port.module, index: port.index, type: port.type, capacity: port.capacity, position: port.position, normal: port.normal, ...(port.relay ? { relay: true } : {}), ...(port.pass ? { pass: true } : {}), ...(port.roof ? { roof: true } : {}), ...(port.extra ? { extra: true } : {}) });
 
 // Residents scored on a structure; previews give raw points per candidate home for one resident
 function residentReport({ modules, seed, residents, assignments, preview, wiring = null }) {

@@ -1,7 +1,7 @@
 import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, LIGHT_RADIUS_CELLS, WALKING_ENABLED } from '../config.js';
 import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
-import { FAMILIES, defaultPlacement, residentCapacity, canSupport } from '../core/catalog.js';
+import { FAMILIES, defaultPlacement, residentCapacity, canSupport, PT_POWER, PT_WATER } from '../core/catalog.js';
 import { placementOf } from '../core/placement.js';
 import { portUse } from '../core/services.js';
 import { variantMounts } from '../core/mounts.js';
@@ -11,6 +11,8 @@ import { footprintText, floorText, categoryLabel } from './cards.js';
 import { pairKey } from '../core/wiring.js';
 import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
+
+const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
 const RULE_ORDER = ['size', 'base', 'overhang', 'bridge', 'wall', 'solid'];
 const WATER_STATUS = { full: 'waterFull', partial: 'waterPartial', dry: 'waterDry' }; // consumer status to copy key
@@ -242,7 +244,7 @@ export function createInspector(body, prefix = 'arco.inspector') {
       name.append(' ', lock);
     }
     top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
-    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : [])]));
+    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : [])]));
     body.append(top);
   }
 

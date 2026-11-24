@@ -3,7 +3,7 @@ import {
   WATER_SOURCES, SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON,
 } from '../config.js';
 import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './grid.js';
-import { FAMILIES, hasPump } from './catalog.js';
+import { FAMILIES, hasPump, PT_WATER } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
@@ -227,7 +227,22 @@ function rolesOf(instance, roofOpen, powered, extra = {}) {
   if (demand > 0) roles.push({ kind: 'consumer', supply: 0, head: null, demand });
   // A flat roof with nothing on it sheds rain from its gutter
   if (roofOpen && FAMILIES[instance.family].stack && roles.every((role) => role.kind === 'consumer')) roles.push({ kind: 'source', supply: WATER_SOURCES.roof[0], head: null, row: 'roof', roof: true });
+  // A water pass-through carries water on and never refills head
+  if (instance.pt === PT_WATER) roles.push({ kind: 'main', supply: 0, head: null, pass: true });
   return roles;
+}
+
+// Pass-through ports of a node and the run between them, in cells and stories
+function passPorts(ports) {
+  const ins = ports.filter((port) => port.pass && port.type === 'water-in');
+  const outs = ports.filter((port) => port.pass && port.type === 'water-out');
+  const inner = { flat: 0, up: 0 };
+  if (ins.length > 0 && outs.length > 0) {
+    const [from, to] = [ins[0].position, outs[0].position];
+    inner.flat = Math.hypot(to[0] - from[0], to[1] - from[1]) / CELL_MM;
+    inner.up = Math.max(0, to[2] - from[2]) / STORY_MM;
+  }
+  return { ins, outs, inner };
 }
 
 // Where a node's surplus lands: the shortest fall beside it
@@ -321,6 +336,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
       const own = members.flatMap((member) => portsOf.get(member.id) || []);
       const gutter = role.roof ? own.filter((port) => port.type === 'water-out' && port.roof) : own.filter((port) => !port.roof);
       const node = { id: role.roof ? `${instance.id}:roof` : String(instance.id), module: instance.id, members: members.map((member) => member.id), level, ...role, ins: gutter.filter((port) => port.type === 'water-in'), outs: gutter.filter((port) => port.type === 'water-out') };
+      if (role.pass) Object.assign(node, passPorts(gutter));
       if (role.roof && node.outs.length === 0) continue;
       nodes.push(node);
       if (role.kind === 'consumer') consumerAt.set(instance.id, node.id);
@@ -351,6 +367,9 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     const entry = estimate.get(from.id).entry;
     return from.kind === 'main' && entry ? Math.max(0, out.position[2] - entry.position[2]) / STORY_MM : 0;
   };
+  // Size added inside the node: a main column's rise, or a pass-through's run
+  const innerSize = (from, out) => (from.pass ? from.inner : { flat: 0, up: mainRise(from, out) });
+  const innerHead = (from, out) => linkCost(innerSize(from, out));
   // Cheapest pipe along the walls from any upstream node into this one, or why none
   function bestLink(node, need) {
     const tried = { head: Infinity, port: false, empty: false };
@@ -391,13 +410,14 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
       }
       return searches[key];
     };
-    const bound = (gravity) => Math.max(...candidates.filter(({ from }) => estimate.get(from.id).gravity === gravity).map(({ from, out }) => estimate.get(from.id).head - mainRise(from, out) * HEAD_PER_STORY_UP)) + SEARCH_SLACK;
+    const bound = (gravity) => Math.max(...candidates.filter(({ from }) => estimate.get(from.id).gravity === gravity).map(({ from, out }) => estimate.get(from.id).head - innerHead(from, out))) + SEARCH_SLACK;
     const options = [];
     for (const { from, out } of candidates) {
       const fromState = estimate.get(from.id);
       const search = searchFor(fromState.gravity, bound(fromState.gravity));
       if (!search.reached(out.node)) continue;
-      const size = { flat: Math.round(search.flat(out.node) * 1e6) / 1e6, up: Math.round((search.up(out.node) + mainRise(from, out)) * 1e6) / 1e6 };
+      const inner = innerSize(from, out);
+      const size = { flat: Math.round((search.flat(out.node) + inner.flat) * 1e6) / 1e6, up: Math.round((search.up(out.node) + inner.up) * 1e6) / 1e6 };
       const after = linkHead(fromState.head, fromState.gravity, size);
       if (after.left < 0) continue;
       options.push({ from, out, size, rank: search.rank(out.node), search });
@@ -406,7 +426,8 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     for (const option of options) {
       const path = pipePath(graph, option.search, option.out.node);
       const head = pathHead(path.points);
-      const size = { flat: head.flat, up: Math.round((head.up + mainRise(option.from, option.out)) * 1e6) / 1e6 };
+      const inner = innerSize(option.from, option.out);
+      const size = { flat: option.from.pass ? Math.round((head.flat + inner.flat) * 1e6) / 1e6 : head.flat, up: Math.round((head.up + inner.up) * 1e6) / 1e6 };
       if (linkHead(estimate.get(option.from.id).head, estimate.get(option.from.id).gravity, size).left < 0) continue;
       const inlet = waterPorts[path.end];
       if (cuts.size > 0 && (cuts.has(pairKeyOf(option.out, inlet)) || cuts.has(portKeyOf(option.out)) || cuts.has(portKeyOf(inlet)))) continue;
@@ -416,12 +437,13 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     const joined = (out) => targets.some((target) => parts[target] === parts[out.node]);
     const reachable = candidates.filter(({ out }) => joined(out));
     if (reachable.length === 0) return { fail: { reason: 'no wall route', attempt: { from: candidates[0].out, to: inlets[0] } } };
-    const limit = Math.max(...reachable.map(({ from, out }) => estimate.get(from.id).head - mainRise(from, out) * HEAD_PER_STORY_UP)) + SHORT_REACH;
+    const limit = Math.max(...reachable.map(({ from, out }) => estimate.get(from.id).head - innerHead(from, out))) + SHORT_REACH;
     const wide = searchFor(false, limit);
     for (const { from, out } of reachable) {
       if (!wide.reached(out.node)) continue;
       const fromState = estimate.get(from.id);
-      const size = { flat: wide.flat(out.node), up: wide.up(out.node) + mainRise(from, out) };
+      const inner = innerSize(from, out);
+      const size = { flat: wide.flat(out.node) + inner.flat, up: wide.up(out.node) + inner.up };
       tried.head = Math.min(tried.head, Math.round(linkHead(fromState.head, fromState.gravity, size).short * 1e6) / 1e6);
     }
     if (tried.head === Infinity) return { fail: { reason: 'out of head', short: null } };
@@ -460,7 +482,9 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
       dropped.push({ pin, reason });
       continue;
     }
-    addLink({ from, out, inlet, size: pin.size, route: pin.route, need: to.kind === 'consumer' ? to.demand : Infinity }, to);
+    const inner = innerSize(from, out);
+    const size = from.pass ? { flat: pin.size.flat + inner.flat, up: pin.size.up + inner.up } : pin.size;
+    addLink({ from, out, inlet, size, route: pin.route, need: to.kind === 'consumer' ? to.demand : Infinity }, to);
     links[links.length - 1].manual = true;
   }
   // Hubs first, lowest first, then consumers in a seeded order
