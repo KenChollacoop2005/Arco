@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { portStates, visiblePorts, settledHover, portStem, tipEnds, playablePort } from '../js/core/portview.js';
+import { portStates, visiblePorts, settledHover, portStem, tipEnds, playablePort, portSkin, PORT_SKINS } from '../js/core/portview.js';
+import { normalizeVariant, PT_POWER, PT_WATER } from '../js/core/catalog.js';
 import { PORT_PAST_MM, PORT_STEM_MAX_MM } from '../js/config.js';
 
 const port = (module, index, type = 'power') => ({ module, index, type, position: [0, 0, 0], normal: [1, 0, 0] });
@@ -97,4 +98,20 @@ test('plain line ports are never playable', () => {
   assert.equal(playablePort(port(0, 0, 'power')), true);
   assert.equal(playablePort(port(0, 0, 'water-out')), true);
   assert.equal(playablePort({ ...port(0, 0, 'power'), active: false }), false);
+});
+
+test('six port skins by role', () => {
+  const at = (family, extra = {}) => ({ ...normalizeVariant({ family, fp: '1x1', h: 1, seed: 7, mask: 15, roof: false, ...extra }), id: 1 });
+  const skin = (type, family, flags = {}, extra = {}) => portSkin({ module: 1, index: 0, type, ...flags }, at(family, extra));
+  assert.deepEqual(['turbine', 'solar', 'generator'].map((family) => skin('power', family)), ['power-source', 'power-source', 'power-source']);
+  assert.equal(skin('power', 'powerroom'), 'power-relay');
+  assert.equal(skin('power', 'housing', { relay: true }), 'power-relay', 'junction box');
+  assert.equal(skin('power', 'core', { relay: true, pass: true }, { pt: PT_POWER }), 'power-relay', 'power pass-through');
+  assert.equal(skin('power', 'housing'), 'power');
+  assert.deepEqual(['tank', 'raincatcher', 'spring', 'well', 'smallpump', 'pumptank', 'pumproom'].map((family) => skin('water-out', family)), Array(7).fill('water-source'));
+  assert.equal(skin('water-out', 'core', { roof: true }), 'water-source', 'a roof gutter supplies head');
+  assert.equal(skin('water-out', 'core', { pass: true }, { pt: PT_WATER }), 'water-out', 'a pass-through exit passes water on');
+  assert.equal(skin('water-out', 'watermain'), 'water-out');
+  assert.equal(skin('water-in', 'housing'), 'water-in');
+  assert.deepEqual(PORT_SKINS, ['power-source', 'power-relay', 'power', 'water-source', 'water-out', 'water-in']);
 });

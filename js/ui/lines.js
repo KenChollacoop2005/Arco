@@ -4,7 +4,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
-import { portStates, settledHover, playablePort } from '../core/portview.js';
+import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
 
 const PORT_HIT_PX = 12; // press and hover reach around a port
 const STRING_HIT_PX = 16; // click reach around a line, wide for trackpads
@@ -99,7 +99,8 @@ export function setupLines(app, hooks) {
   }
 
   function render() {
-    hooks.marks.setPorts(portStates(portsNow(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port) })));
+    const byId = new Map(hooks.modules().map((instance) => [instance.id, instance]));
+    hooks.marks.setPorts(portStates(portsNow(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) })));
   }
 
   function say(message) {

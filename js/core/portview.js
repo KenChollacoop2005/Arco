@@ -1,4 +1,5 @@
-import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_SIDE_SLACK_MM, PORT_END_SNAP_MM } from '../config.js';
+import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_SIDE_SLACK_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_RELAYS, SOURCE_FAMILIES, PUMP_KINDS } from '../config.js';
+import { hasPump } from './catalog.js';
 import { endKey, stringTypeOf } from './wiring.js';
 
 const SIDE_AXIS_MAX = 0.5; // normal parts below this are sideways axes
@@ -91,4 +92,21 @@ export function settledHover(delayMs) {
       pending = null;
     },
   };
+}
+
+// Port skins: one look per role
+export const PORT_SKINS = ['power-source', 'power-relay', 'power', 'water-source', 'water-out', 'water-in'];
+
+// Skin of a port from its module: sources, relays, supplied water, plain ends
+export function portSkin(port, instance) {
+  const family = instance ? instance.family : null;
+  if (port.type === 'power') {
+    if (port.relay || POWER_RELAYS[family]) return 'power-relay';
+    return POWER_SUPPLY[family] ? 'power-source' : 'power';
+  }
+  if (port.type === 'water-out') {
+    const supplied = port.roof || !!SOURCE_FAMILIES[family] || (!!PUMP_KINDS[family] && !!instance && hasPump(instance));
+    return supplied && !port.pass ? 'water-source' : 'water-out';
+  }
+  return port.type;
 }

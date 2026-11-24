@@ -13,10 +13,24 @@ const WATER_COLOR = 0x2f7fc4; // water spout and ring
 const SIGN_COLOR = 0xffffff; // plus and minus on water ports
 const LINE_COLOR = 0x8a7f72; // plain line hooks
 const PLATE_MM = 1.7; // power plate radius
-const SPOUT_MM = [1.15, 1.6]; // water out spout radius and length
+const SUN_MM = [1.15, 1.45, 2.05]; // source disc radius, rays from and to
+const SUN_RAYS = 8; // rays round a power source
+const SUN_RAY_WIDE = 0.38; // source ray width
+const RELAY_MM = 2; // relay diamond half diagonal
+const DROP_MM = 1.3; // water source drop radius
+const DROP_TIP = 1.8; // drop tip height, share of its radius
+const DROP_SHOULDER = 0.9; // drop side bulge, share of its radius
+const DROP_SHOULDER_HEIGHT = 0.45; // drop side control height, share of the tip
+const OUTLET_MM = 1.6; // water out disc radius
 const INLET_MM = [0.85, 1.7]; // water in ring inner and outer radius
 const SIGN_MM = [1.3, 0.32]; // plus and minus bar length and width
 const HOOK_MM = 0.9; // plain line hook radius
+const SHAPE_SEGMENTS = 12; // curve steps per glyph shape
+const HINT_RAYS = 4; // ticks round a source hint
+const HINT_RAY_MM = 0.3; // source tick length past the ring
+const HINT_DIAMOND_MM = 1.3; // relay hint half diagonal
+const HINT_DROP_MM = 0.85; // water source hint drop radius
+const HINT_SIGN_MM = [0.9, 0.2]; // plus and minus inside a hint ring
 const SCALES = { shown: 1.15, lit: 1.45, start: 1.6, hover: 1.8 }; // glyph size per state
 const STEM_MM = 1.3; // port stem radius
 const STEM_SIDES = 16; // facets round a port stem
@@ -54,36 +68,95 @@ const TUBE_SIDES = 8; // facets on overlay tubes
 
 // Glyph colour per port type, for the inspector dots
 export const PORT_COLORS = { power: POWER_COLOR, 'water-out': WATER_COLOR, 'water-in': WATER_COLOR, line: LINE_COLOR };
+// Colour family per skin
+const SKIN_COLORS = { 'power-source': POWER_COLOR, 'power-relay': POWER_COLOR, power: POWER_COLOR, 'water-source': WATER_COLOR, 'water-out': WATER_COLOR, 'water-in': WATER_COLOR, line: LINE_COLOR };
 
-// Flat glyph parts in a frame where +z leaves the wall and +y is up
+// Flat shapes in a frame where +z leaves the wall and +y is up
 function boltShape() {
   const shape = new THREE.Shape();
   const points = [[0.25, 1.1], [-0.55, -0.05], [0.0, -0.05], [-0.25, -1.1], [0.55, 0.15], [0.0, 0.15]];
   shape.moveTo(...points[0]);
   for (const point of points.slice(1)) shape.lineTo(...point);
   shape.closePath();
-  return new THREE.ShapeGeometry(shape);
+  return shape;
 }
 
+const discShape = (radius) => new THREE.Shape().absarc(0, 0, radius, 0, Math.PI * 2, false);
+
+function polygonShape(points) {
+  const shape = new THREE.Shape();
+  shape.moveTo(...points[0]);
+  for (const point of points.slice(1)) shape.lineTo(...point);
+  shape.closePath();
+  return shape;
+}
+
+const diamondShape = (radius) => polygonShape([[0, radius], [radius, 0], [0, -radius], [-radius, 0]]);
+const barShape = (wide, tall) => polygonShape([[-wide / 2, -tall / 2], [wide / 2, -tall / 2], [wide / 2, tall / 2], [-wide / 2, tall / 2]]);
+
+// Water drop: point up, round below, centred on its box
+function dropShape(radius) {
+  const tip = radius * DROP_TIP;
+  const shift = (tip - radius) / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(0, tip - shift);
+  shape.quadraticCurveTo(radius * DROP_SHOULDER, tip * DROP_SHOULDER_HEIGHT - shift, radius, -shift);
+  shape.absarc(0, -shift, radius, 0, Math.PI, true);
+  shape.quadraticCurveTo(-radius * DROP_SHOULDER, tip * DROP_SHOULDER_HEIGHT - shift, 0, tip - shift);
+  return shape;
+}
+
+// Outline: a shape with a smaller copy of itself as its hole
+function outlineShape(make, outer, inner) {
+  const shape = make(outer);
+  shape.holes.push(make(inner));
+  return shape;
+}
+
+// Short rays round a centre, from one radius to another
+const turned = (points, turn) => points.map(([x, y]) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)]);
+const raysAround = (count, from, to, wide) => Array.from({ length: count }, (unused, index) => polygonShape(turned([[-wide / 2, from], [wide / 2, from], [wide / 2, to], [-wide / 2, to]], (index / count) * Math.PI * 2)));
+
+const flat = (shapes, z = 0) => new THREE.ShapeGeometry(shapes, SHAPE_SEGMENTS).translate(0, 0, z);
+const plusShapes = (long, thin) => [barShape(long, thin), barShape(thin, long)];
+
+// Full skins, shown on hover, with Show lines and while drawing
 function glyphParts() {
-  const lifted = (geometry, z) => geometry.translate(0, 0, z);
-  const spout = new THREE.CylinderGeometry(SPOUT_MM[0], SPOUT_MM[0], SPOUT_MM[1], 18, 1, false).rotateX(Math.PI / 2);
-  const bar = (wide, tall, z) => lifted(new THREE.PlaneGeometry(wide, tall), z);
   return {
-    power: [
-      { geometry: lifted(new THREE.CircleGeometry(PLATE_MM, 24), 0), color: POWER_COLOR },
-      { geometry: lifted(boltShape(), 0.05), color: BOLT_COLOR },
+    'power-source': [{ geometry: flat([discShape(SUN_MM[0]), ...raysAround(SUN_RAYS, SUN_MM[1], SUN_MM[2], SUN_RAY_WIDE)]), color: POWER_COLOR }],
+    'power-relay': [
+      { geometry: flat(diamondShape(RELAY_MM)), color: POWER_COLOR },
+      { geometry: flat(boltShape(), 0.05), color: BOLT_COLOR },
     ],
+    power: [
+      { geometry: flat(discShape(PLATE_MM)), color: POWER_COLOR },
+      { geometry: flat(boltShape(), 0.05), color: BOLT_COLOR },
+    ],
+    'water-source': [{ geometry: flat(dropShape(DROP_MM)), color: WATER_COLOR }],
     'water-out': [
-      { geometry: lifted(spout, SPOUT_MM[1] / 2), color: WATER_COLOR },
-      { geometry: bar(SIGN_MM[0], SIGN_MM[1], SPOUT_MM[1] + 0.02), color: SIGN_COLOR },
-      { geometry: bar(SIGN_MM[1], SIGN_MM[0], SPOUT_MM[1] + 0.03), color: SIGN_COLOR },
+      { geometry: flat(discShape(OUTLET_MM)), color: WATER_COLOR },
+      { geometry: flat(plusShapes(SIGN_MM[0], SIGN_MM[1]), 0.05), color: SIGN_COLOR },
     ],
     'water-in': [
-      { geometry: lifted(new THREE.RingGeometry(INLET_MM[0], INLET_MM[1], 24), 0), color: WATER_COLOR },
-      { geometry: bar(SIGN_MM[0], SIGN_MM[1], 0.03), color: WATER_COLOR },
+      { geometry: flat(outlineShape(discShape, INLET_MM[1], INLET_MM[0])), color: WATER_COLOR },
+      { geometry: flat(barShape(SIGN_MM[0], SIGN_MM[1]), 0.03), color: WATER_COLOR },
     ],
-    line: [{ geometry: lifted(new THREE.CircleGeometry(HOOK_MM, 16), 0), color: LINE_COLOR }],
+    line: [{ geometry: flat(discShape(HOOK_MM)), color: LINE_COLOR }],
+  };
+}
+
+// Idle hints on the stem end: the skin's outline, small and muted
+function hintParts() {
+  const [inner, outer] = RING_MM;
+  const ring = () => outlineShape(discShape, outer, inner);
+  return {
+    'power-source': [ring(), ...raysAround(HINT_RAYS, outer, outer + HINT_RAY_MM, outer - inner)],
+    'power-relay': [outlineShape(diamondShape, HINT_DIAMOND_MM, HINT_DIAMOND_MM - (outer - inner) * Math.SQRT2)],
+    power: [ring()],
+    'water-source': [outlineShape(dropShape, HINT_DROP_MM, HINT_DROP_MM - (outer - inner))],
+    'water-out': [ring(), ...plusShapes(HINT_SIGN_MM[0], HINT_SIGN_MM[1])],
+    'water-in': [ring(), barShape(HINT_SIGN_MM[0], HINT_SIGN_MM[1])],
+    line: [ring()],
   };
 }
 
@@ -105,16 +178,19 @@ export function createPortMarks(view, still = () => false) {
       return mesh;
     });
   }
-  // Stems and their faint type rings, always shown
+  // Stems and their faint skin hints, always shown
   const stemGeometry = new THREE.CylinderGeometry(1, 1, 1, STEM_SIDES, 1, false).rotateX(Math.PI / 2).translate(0, 0, 0.5);
   const stems = new THREE.InstancedMesh(stemGeometry, new THREE.MeshStandardMaterial({ color: STEM_COLOR, roughness: STEM_ROUGHNESS, metalness: 0, clippingPlanes: sectionPlanes }), MAX_MARKS);
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(RING_MM[0], RING_MM[1], STEM_SIDES), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, clippingPlanes: sectionPlanes }), MAX_MARKS);
-  for (const mesh of [stems, rings]) {
+  const hints = {};
+  for (const [skin, shapes] of Object.entries(hintParts())) {
+    const color = new THREE.Color(SKIN_COLORS[skin]).lerp(new THREE.Color(STEM_COLOR), RING_MUTE);
+    hints[skin] = new THREE.InstancedMesh(flat(shapes), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, clippingPlanes: sectionPlanes }), MAX_MARKS);
+  }
+  for (const mesh of [stems, ...Object.values(hints)]) {
     mesh.count = 0;
     mesh.frustumCulled = false;
     group.add(mesh);
   }
-  const ringTints = Object.fromEntries(Object.entries(PORT_COLORS).map(([type, color]) => [type, new THREE.Color(color).lerp(new THREE.Color(STEM_COLOR), RING_MUTE)]));
   const matrix = new THREE.Matrix4();
   const basis = new THREE.Matrix4();
   const out = new THREE.Vector3();
@@ -234,13 +310,16 @@ export function createPortMarks(view, still = () => false) {
   });
 
   return {
-    // ports: [{position, normal, type, state, stem}], state one of idle, shown, dim, lit, start, hover
+    // ports: [{position, normal, type, skin, state, stem}], state one of idle, shown, dim, lit, start, hover
     setPorts(ports) {
       const counts = {};
-      for (const type of Object.keys(meshes)) counts[type] = 0;
+      for (const skin of Object.keys(meshes)) counts[skin] = 0;
+      const hinted = {};
+      for (const skin of Object.keys(hints)) hinted[skin] = 0;
       let stemCount = 0;
       for (const port of ports.slice(0, MAX_MARKS)) {
-        const list = meshes[port.type];
+        const skin = meshes[port.skin] ? port.skin : port.type;
+        const list = meshes[skin];
         if (!list) continue;
         out.set(port.normal[0], port.normal[1], port.normal[2]).normalize();
         up.set(0, 0, 1);
@@ -250,14 +329,13 @@ export function createPortMarks(view, still = () => false) {
         basis.makeBasis(across, up, out);
         turn.setFromRotationMatrix(basis);
         const length = port.stem ? port.stem.length : 0;
-        // Stem from the wall to its end, ring on the end
+        // Stem from the wall to its end, skin hint on the end
         spot.set(...port.position);
         size.set(STEM_MM, STEM_MM, Math.max(length, RING_LIFT_MM));
         stems.setMatrixAt(stemCount, matrix.compose(spot, turn, size));
         spot.set(port.position[0] + out.x * (length + RING_LIFT_MM), port.position[1] + out.y * (length + RING_LIFT_MM), port.position[2] + out.z * (length + RING_LIFT_MM));
         size.set(1, 1, 1);
-        rings.setMatrixAt(stemCount, matrix.compose(spot, turn, size));
-        rings.setColorAt(stemCount, ringTints[port.type]);
+        hints[skin].setMatrixAt(hinted[skin]++, matrix.compose(spot, turn, size));
         stemCount++;
         if (port.state === 'idle') continue;
         // Full icon on the stem end
@@ -266,21 +344,22 @@ export function createPortMarks(view, still = () => false) {
         spot.set(port.position[0] + out.x * lift, port.position[1] + out.y * lift, port.position[2] + out.z * lift);
         size.set(scale, scale, scale);
         matrix.compose(spot, turn, size);
-        const order = counts[port.type]++;
+        const order = counts[skin]++;
         tint.setRGB(1, 1, 1).multiplyScalar(port.state === 'dim' ? DIM_TINT : 1);
         for (const mesh of list) {
           mesh.setMatrixAt(order, matrix);
           mesh.setColorAt(order, tint);
         }
       }
-      for (const mesh of [stems, rings]) {
-        mesh.count = stemCount;
+      stems.count = stemCount;
+      stems.instanceMatrix.needsUpdate = true;
+      for (const [skin, mesh] of Object.entries(hints)) {
+        mesh.count = hinted[skin];
         mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
-      for (const [type, list] of Object.entries(meshes)) {
+      for (const [skin, list] of Object.entries(meshes)) {
         for (const mesh of list) {
-          mesh.count = counts[type];
+          mesh.count = counts[skin];
           mesh.instanceMatrix.needsUpdate = true;
           if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         }
