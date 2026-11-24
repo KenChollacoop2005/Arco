@@ -243,7 +243,7 @@ export function missingPieces(rng, residents, modules) {
   const added = [];
   const variantOfFamily = (family) => {
     const seed = rng.int(1, 0x7fffffff);
-    return normalizeVariant({ family: family.id, fp: family.footprints[0], h: family.minStories, seed, mask: 15, roof: false, xp: rollExtraPorts(seed), pt: rollPassThrough(family.id, seed) });
+    return normalizeVariant({ family: family.id, fp: family.footprints[0], h: family.minStories, seed, mask: 15, roof: false, xp: rollExtraPorts(family.id, seed), pt: rollPassThrough(family.id, seed) });
   };
   for (const need of neededFamilies(residents)) {
     if (need.some((id) => present.has(id))) continue;
@@ -279,7 +279,7 @@ function decoyOf(rng, base) {
   const fp = rng.pick(pickFamily.footprints);
   const h = rng.int(pickFamily.minStories, Math.min(pickFamily.maxStories, pickFamily.minStories + 2));
   const seed = rng.int(1, 0x7fffffff);
-  return normalizeVariant({ family: pickFamily.id, fp, h, seed, mask: base.mask, roof: !!base.roof, xp: rollExtraPorts(seed), pt: rollPassThrough(pickFamily.id, seed) });
+  return normalizeVariant({ family: pickFamily.id, fp, h, seed, mask: base.mask, roof: !!base.roof, xp: rollExtraPorts(pickFamily.id, seed), pt: rollPassThrough(pickFamily.id, seed) });
 }
 
 function addToTray(tray, variant, count = 1) {

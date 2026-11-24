@@ -174,10 +174,10 @@ export function createWaterworks(view) {
     refreshFlowing();
   }
 
-  // Junction boxes at relay brackets
+  // Junction boxes at relay brackets; a pass-through shows only its skin
   function setBoxes(ports) {
     drop('boxes');
-    const relays = ports.filter((port) => port.relay);
+    const relays = ports.filter((port) => port.relay && !port.pass);
     if (relays.length > 0) {
       const mesh = new THREE.InstancedMesh(cube, boxMaterial, relays.length);
       const [, wide, tall, deep] = BOX_LOOK;

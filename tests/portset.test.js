@@ -46,8 +46,8 @@ test('every consumer has an input of each type it needs, every source and relay 
 test('extra ports: base 60%, one extra 30%, one of each 10%, seeded', () => {
   const tally = [0, 0, 0];
   for (let seed = 1; seed <= TRIALS; seed++) {
-    const xp = rollExtraPorts(seed);
-    assert.equal(xp, rollExtraPorts(seed));
+    const xp = rollExtraPorts('housing', seed);
+    assert.equal(xp, rollExtraPorts('housing', seed));
     tally[xp === 0 ? 0 : xp === (XP_POWER | XP_WATER) ? 2 : 1]++;
   }
   for (let index = 0; index < tally.length; index++) assert.ok(Math.abs(tally[index] / TRIALS - EXTRA_PORT_SHARES[index]) < SHARE_SLACK, `share ${index}: ${tally[index] / TRIALS}`);

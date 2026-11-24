@@ -130,7 +130,7 @@ const OPEN_SIDES = { arch: 0b0101 };
 // Local sides a family always keeps open, as a mask
 export const forcedOpen = (familyId) => OPEN_SIDES[familyId] || 0;
 // Families that may carry a junction box on an outward wall
-export const JUNCTION_FAMILIES = ['housing', 'studio', 'hall', 'penthouse', 'shacks', 'flared', 'shop', 'stair', 'deck', 'core', 'podium', 'pumproom'];
+export const JUNCTION_FAMILIES = ['housing', 'studio', 'hall', 'penthouse', 'shacks', 'flared', 'shop', 'pumproom'];
 // Local side that meets the building a ground piece leans on or climbs to
 export const BUTT_SIDES = { buttress: 2, steps: 0, ramp: 0, strut: 2 };
 // Bridge families whose ends get a cap, steps or nothing, by what they meet
@@ -253,8 +253,12 @@ export const PT_POWER = 1; // power pass-through: one relay port
 export const PT_WATER = 2; // water pass-through: one inlet, one outlet
 const PASS_SEED = 0x7a55; // keeps the pass-through roll apart from other rolls
 
-// Seeded extra ports: none, one of power or water, or one of each
-export function rollExtraPorts(seed) {
+// True when a family has a water or power need, source or relay role
+export const hasServiceNeed = (familyId) => SERVICE_FAMILIES.has(familyId);
+
+// Seeded extra ports of a family with a need: none, one of power or water, or one of each
+export function rollExtraPorts(familyId, seed) {
+  if (!hasServiceNeed(familyId)) return 0;
   const rng = makeRng(mixSeed(seed >>> 0, EXTRA_PORT_SEED));
   const roll = rng.range(0, 1);
   if (roll < EXTRA_PORT_SHARES[0]) return 0;
@@ -290,8 +294,8 @@ export function normalizeVariant(variant) {
   if (variant.jb && JUNCTION_FAMILIES.includes(variant.family)) record.jb = 1;
   // A beacon is a render only fitting on an antenna
   if (variant.bc && BEACON_FAMILIES.includes(variant.family)) record.bc = 1;
-  // Extra string ports, seeded where the variant was made
-  if (Number.isInteger(variant.xp) && (variant.xp & (XP_POWER | XP_WATER))) record.xp = variant.xp & (XP_POWER | XP_WATER);
+  // Extra string ports, seeded where the variant was made, on families with a need
+  if (Number.isInteger(variant.xp) && (variant.xp & (XP_POWER | XP_WATER)) && hasServiceNeed(variant.family)) record.xp = variant.xp & (XP_POWER | XP_WATER);
   // A pass-through, seeded where the variant was made, on candidate families only
   if ((variant.pt === PT_POWER || variant.pt === PT_WATER) && PASS_FAMILIES.includes(variant.family)) record.pt = variant.pt;
   // Bridge ends; docked ends plug into their docks and stay open

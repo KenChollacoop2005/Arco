@@ -42,13 +42,6 @@ const JUNCTION = { type: 'power', sides: 'facade', each: 'module', z: [0.3, 0.6]
 
 // Physical string ports per family, resolved on the real surface
 export const MOUNT_PORTS = {
-  core: [GUTTER],
-  pilotis: [GUTTER],
-  transfer: [GUTTER],
-  podium: [GUTTER],
-  panel: [GUTTER],
-  brise: [GUTTER],
-  fins: [GUTTER],
   housing: HOME,
   studio: HOME,
   penthouse: HOME,
@@ -56,8 +49,7 @@ export const MOUNT_PORTS = {
   flared: HOME,
   hall: [LIT, GUTTER],
   shop: [LIT, GUTTER],
-  stair: [LIT, GUTTER],
-  deck: [LIT, { type: 'line', sides: 'facade', each: 'module', z: [0.5, 0.85] }, GUTTER],
+  deck: [{ type: 'line', sides: 'facade', each: 'module', z: [0.5, 0.85] }],
   spout: [{ type: 'water-out', sides: 'facade', each: 'module', z: [0.3, 0.7] }],
   balcony: [{ type: 'line', sides: 'any', each: 'module', zMm: [3, 7.5] }],
   terrace: [{ type: 'line', sides: 'any', each: 'side', zMm: [3, 5.5] }],
@@ -212,11 +204,11 @@ export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []
   const key = variantKey(variant);
   if (rules === MOUNT_PORTS[variant.family] && portCache.has(key)) return portCache.get(key);
   const ports = [];
-  if (rules.length > 0) {
+  const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb) && !(rule.when === 'passPower' && variant.pt !== PT_POWER) && !(rule.when === 'passWater' && variant.pt !== PT_WATER);
+  if (rules.some(applies)) {
     const { ops } = buildRecipe(variant);
     const cells = FOOTPRINTS[variant.fp];
     const rng = makeRng(mixSeed(variant.seed >>> 0, MOUNT_SEED));
-    const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb) && !(rule.when === 'passPower' && variant.pt !== PT_POWER) && !(rule.when === 'passWater' && variant.pt !== PT_WATER);
     const add = (rule, port) => ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...(rule.pass ? { pass: true } : {}), ...(rule.extra ? { extra: true } : {}), ...port });
     const used = rules.filter(applies);
     for (const rule of used) {
