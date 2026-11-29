@@ -223,13 +223,18 @@ function printLines(list, print) {
 }
 
 // Shared inspector: header plus Needs, Connections, Walking and Advanced drawers
-// prefix keeps each place's drawer states apart
-export function createInspector(body, prefix = 'arco.inspector') {
+// prefix keeps each place's drawer states apart; fresh() true starts each new selection at the defaults, unstored
+export function createInspector(body, prefix = 'arco.inspector', { fresh = () => false } = {}) {
+  const held = new Map();
+  let heldFor = null;
   function drawer(name, title, fallback = 'closed') {
     const section = node('details', 'drawer');
     const inner = node('div', 'drawer-body');
     section.append(node('summary', '', title), inner);
-    bindDrawer(section, `${prefix}.${name}`, fallback);
+    if (fresh()) {
+      section.open = held.has(name) ? held.get(name) : fallback === 'open';
+      section.addEventListener('toggle', () => held.set(name, section.open));
+    } else bindDrawer(section, `${prefix}.${name}`, fallback);
     body.append(section);
     return inner;
   }
@@ -393,6 +398,9 @@ export function createInspector(body, prefix = 'arco.inspector') {
   return {
     // state: structure, checks, flows, walking, printOf, socketsOf, fit
     render(state, selected) {
+      const showing = selected ? (selected.id !== undefined ? selected.id : selected) : null;
+      if (showing !== heldFor) held.clear();
+      heldFor = showing;
       body.replaceChildren();
       if (selected) moduleView(state, selected);
       else if (state.structure) structureView(state);

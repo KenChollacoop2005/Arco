@@ -39,7 +39,7 @@ import { createNightLights } from './render/nightlights.js';
 import { createParticles } from './render/particles.js';
 import { warmUp } from './render/warmup.js';
 import { growLimits, placeCap } from './core/budget.js';
-import { setupDrawers } from './ui/drawers.js';
+import { setupDrawers, setDrawer, storedOpen } from './ui/drawers.js';
 import { setupGrowTool } from './ui/growtool.js';
 import { createZone } from './render/zone.js';
 import { createShowroom } from './render/showroom.js';
@@ -109,7 +109,8 @@ const modules = createModuleView(view, (variants, onPart) =>
 
 const checker = createWorkerClient(new URL('./workers/checks.worker.js', import.meta.url));
 const analyst = createWorkerClient(new URL('./workers/analysis.worker.js', import.meta.url));
-const inspector = createInspector(query('#inspectorBody'));
+// In a puzzle each new selection opens with only the main section and Needs
+const inspector = createInspector(query('#inspectorBody'), undefined, { fresh: () => app.mode === 'puzzle' });
 // Module shaders compile while the first structure is still in the workers
 warmUp(view, rig.camera, modules.warm);
 const drawing = createDrawing(view, rig, modules, query('#overlay'), query('#titleBlock'));
@@ -647,6 +648,17 @@ showLinesButton.addEventListener('click', () => {
 toggles.watch('flows', refreshShowLines);
 toggles.watch('flows', () => lineTool.render());
 app.selectListeners.push(() => lineTool.render());
+// Puzzle selections start with Print closed; the sandbox gets its stored state back
+const printDrawer = query('#printDrawer');
+let lastSelected = null;
+app.selectListeners.push((next) => {
+  const id = next.length > 0 ? next[next.length - 1] : null;
+  if (app.mode === 'puzzle' && id !== null && id !== lastSelected) setDrawer(printDrawer, false);
+  lastSelected = id;
+});
+app.modeListeners.push((mode) => {
+  if (mode !== 'puzzle') setDrawer(printDrawer, storedOpen(printDrawer));
+});
 refreshShowLines();
 window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
