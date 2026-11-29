@@ -488,16 +488,27 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
   const pairOf = (link) => [link.fromPort.module + ':' + link.fromPort.index, link.toPort.module + ':' + link.toPort.index].sort().join('|');
   // Manual wires first, one cable each, so the pair cap counts them; unpowered ones hang too
   const manualLinks = [...links.filter((link) => link.manual), ...pins.filter((pin) => !pin.linked).map((pin) => ({ id: -1, fromPort: pin.ports[0], toPort: pin.ports[1], route: pin.route, manual: true, idle: true }))];
+  // Cables per port, and auto links still owed their first cable there
+  const portCables = new Map();
+  const owed = new Map();
+  const endsOf = (link) => [link.fromPort, link.toPort];
+  const bump = (map, port, step) => map.set(portKeyOf(port), (map.get(portKeyOf(port)) || 0) + step);
   for (const link of manualLinks) {
     perPair.set(pairOf(link), (perPair.get(pairOf(link)) || 0) + 1);
     cables.push({ link, laid: layCable(link.route, 0) });
+    for (const port of endsOf(link)) bump(portCables, port, 1);
   }
+  for (const link of links) if (!link.manual) for (const port of endsOf(link)) bump(owed, port, 1);
+  // An extra cable needs room past the first cables other links are owed
+  const roomAt = (port) => (portCables.get(portKeyOf(port)) || 0) + (owed.get(portKeyOf(port)) || 0) < port.capacity;
   for (const link of links) {
     if (link.manual) continue;
     const rng = localRng(nodes.find((node) => node.id === link.from).key + '~' + nodes.find((node) => node.id === link.to).key);
     const count = rng.int(WIRE_CABLES[0], WIRE_CABLES[1]);
+    let strung = 0;
     for (let cable = 0; cable < count; cable++) {
       if ((perPair.get(pairOf(link)) || 0) >= pairCap) break;
+      if (strung > 0 && !endsOf(link).every(roomAt)) break;
       const ends = [link.fromPort.module, link.toPort.module];
       // Seeded slack, pulled tighter in halves until the cable hangs clear
       let slack = rng.range(WIRE_SLACK[0], WIRE_SLACK[1]);
@@ -509,7 +520,13 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
       if (blockedOn(graph, context, link.route, slack, ends)) continue;
       perPair.set(pairOf(link), (perPair.get(pairOf(link)) || 0) + 1);
       cables.push({ link, laid });
+      for (const port of [link.fromPort, link.toPort]) {
+        bump(portCables, port, 1);
+        if (strung === 0) bump(owed, port, -1);
+      }
+      strung++;
     }
+    if (strung === 0) for (const port of [link.fromPort, link.toPort]) bump(owed, port, -1);
   }
   // Bundle shared runs; undo shifts that hit something
   const unshifted = cables.map((cable) => cable.laid.pieces.map((piece) => piece.points.map((point) => [...point])));
