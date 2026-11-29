@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import {
   BUILD_MS_PER_MODULE, TURBINE_RPM, TARP_SWAY_MM, WINDOW_WARM, WINDOW_GLOW_STRENGTH, SIGN_GLOW_STRENGTH, LAMP_GLOW_STRENGTH,
-  LAMP_DAY_GLOW, FLICKER_PERIOD_S, FLICKER_OFF_SHARE, BEACON_PERIOD_S, BEACON_ON_SHARE,
+  LAMP_DAY_GLOW, LAMP_WARM, LAMP_OFF_SHADE, WINDOW_DAY_GLOW, FLICKER_PERIOD_S, FLICKER_OFF_SHARE, BEACON_PERIOD_S, BEACON_ON_SHARE,
 } from '../config.js';
 
 const BOARD_MM = 3.2; // board mark spacing
@@ -188,23 +188,27 @@ diffuseColor.rgb = mix(diffuseColor.rgb, ${BLUE}, gridLine * ${glsl(GRID_STRENGT
 #endif
 `;
 
-// Lit windows, signs, lamps and beacons, from the module's power
+// Lit windows (faint by day), signs, lamps and beacons from the module's power; unfed lamps go dark
 const FRAGMENT_GLOW = `
 #ifdef ARCO_INSTANCED
-if (vLight.x > 0.0 && uDrawing < 0.5) {
-  if (vKind > 1.5 && vKind < 2.5 && uGlow > 0.0 && arcoHash(vec3(vWin * 17.0, vTone * 53.0, 3.1)) < vLight.x) {
+if (uDrawing < 0.5) {
+  if (vLight.x > 0.0 && vKind > 1.5 && vKind < 2.5 && arcoHash(vec3(vWin * 17.0, vTone * 53.0, 3.1)) < vLight.x) {
     float arcoOn = 1.0;
     if (uEffects > 0.5 && vLight.y > 0.5) {
       float period = mix(${glsl(FLICKER_PERIOD_S[0])}, ${glsl(FLICKER_PERIOD_S[1])}, arcoHash(vec3(vWin, vTone, 7.7)));
       arcoOn = step(${glsl(FLICKER_OFF_SHARE)}, fract(uTime / period + arcoHash(vec3(vWin, vTone, 9.1))));
     }
     vec3 warm = mix(${vec3(WINDOW_WARM[0])}, ${vec3(WINDOW_WARM[1])}, arcoHash(vec3(vWin, vTone, 5.3)));
-    totalEmissiveRadiance += warm * arcoOn * uGlow * ${glsl(WINDOW_GLOW_STRENGTH)};
+    totalEmissiveRadiance += warm * arcoOn * max(uGlow, ${glsl(WINDOW_DAY_GLOW)}) * ${glsl(WINDOW_GLOW_STRENGTH)};
   }
-  if (vWin < -0.5 && vWin > -1.5) totalEmissiveRadiance += diffuseColor.rgb * uGlow * ${glsl(SIGN_GLOW_STRENGTH)};
+  if (vLight.x > 0.0 && vWin < -0.5 && vWin > -1.5) totalEmissiveRadiance += diffuseColor.rgb * uGlow * ${glsl(SIGN_GLOW_STRENGTH)};
   if (vWin < -1.5) {
-    float blink = vWin < -2.5 && uEffects > 0.5 ? step(fract(uTime / ${glsl(BEACON_PERIOD_S)}), ${glsl(BEACON_ON_SHARE)}) : 1.0;
-    totalEmissiveRadiance += diffuseColor.rgb * blink * max(uGlow, ${glsl(LAMP_DAY_GLOW)}) * ${glsl(LAMP_GLOW_STRENGTH)};
+    if (vLight.x > 0.0) {
+      float blink = vWin < -2.5 && uEffects > 0.5 ? step(fract(uTime / ${glsl(BEACON_PERIOD_S)}), ${glsl(BEACON_ON_SHARE)}) : 1.0;
+      totalEmissiveRadiance += ${vec3(LAMP_WARM)} * blink * max(uGlow, ${glsl(LAMP_DAY_GLOW)}) * ${glsl(LAMP_GLOW_STRENGTH)};
+    } else {
+      diffuseColor.rgb *= ${glsl(LAMP_OFF_SHADE)};
+    }
   }
 }
 #endif

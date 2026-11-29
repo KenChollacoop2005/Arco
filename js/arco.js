@@ -473,7 +473,7 @@ app.analysisListeners.push(refreshLights);
 app.modeListeners.push(refreshLights);
 app.structureListeners.push(() => refreshLights());
 query('#physicsToggle').addEventListener('change', refreshLights);
-view.onFrame(() => lightMotion && sharedUniforms.uEffects.value > 0 && (sharedUniforms.uGlow.value > 0 || (!!app.analysis && app.analysis.lights.beacons.some((beacon) => beacon.lit))));
+view.onFrame(() => lightMotion && sharedUniforms.uEffects.value > 0);
 
 // Smoke, steam and droplets: Effects on, still structure, not Drawing
 const particles = createParticles(view, toggles.light);
