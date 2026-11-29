@@ -2,7 +2,7 @@ import { FIGURE_HEIGHT_M, FIGURE_STORY_M, FIGURE_ACCENTS, FIGURE_BOTTOMS, FIGURE
 import { makeRng } from './rng.js';
 
 export const PROFILES = { shoulders: [0.17, 0.12], base: [0.11, 0.19], straight: [0.145, 0.145] }; // body radius at top and base, share of height
-export const FEATURES = ['glasses', 'sunglasses', 'cap', 'beanie', 'bun', 'ponytail', 'headband', 'headphones']; // one head feature
+export const FEATURES = ['glasses', 'sunglasses', 'cap', 'beanie', 'bun', 'ponytail', 'headphones']; // one head feature
 export const ACCESSORIES = ['bag', 'backpack', 'briefcase', 'umbrella', 'book', 'coffee', 'shopping', 'newspaper', 'plant', 'dog', 'guitar', 'bicycle', 'balloon', 'scarf', 'toolbox']; // one thing they carry
 export const PATTERNS = ['stripes', 'dots']; // body patterns
 export const BUILDS = { slim: 0.88, medium: 1, stout: 1.14 }; // body width factor
@@ -139,7 +139,6 @@ function partsInMetres(params, joints) {
     feature({ kind: 'sphere', c: onHead([0, 0.92, 0.3], 0.2 + gap), r: R * 0.2 });
     feature({ kind: 'capsule', a: add(c, [0, R * 1.19, R * 0.25]), b: add(c, [0, R * 1.26, -R * 0.5]), r: R * 0.16 });
   }
-  if (params.feature === 'headband') feature({ kind: 'ring', c: add(c, [0, 0, R * 0.4]), r: clearRing(0.4, 0.09), tube: R * 0.09, axis: [0, 0, 1] }, 'item');
   if (params.feature === 'headphones') {
     feature({ kind: 'ring', c, r: R * 1.1, tube: R * 0.07, axis: [0, 1, 0], start: Math.PI, arc: Math.PI });
     const cupIn = 1 + gap;
