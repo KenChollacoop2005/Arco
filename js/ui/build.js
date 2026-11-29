@@ -427,13 +427,13 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     },
     click: place,
     // Shift right-click: back to the tray in a puzzle, deleted in the sandbox; false when refused
-    async takeAway(id) {
+    async takeAway(id, point = null) {
       if (!active() || picked) return false;
       if (build.isLocked(id) && tray) {
         status.textContent = COPY.anchorNote;
         return false;
       }
-      if (!(await removeOk([id], palette))) return false;
+      if (!(await removeOk([id], point || palette))) return false;
       status.textContent = '';
       if (!report(build.remove([id]))) return false;
       refreshPalette();

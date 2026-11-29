@@ -591,7 +591,7 @@ canvas.addEventListener('contextmenu', (event) => {
   if (event.shiftKey) {
     const id = picker.idAt(event);
     if (id) {
-      builder.takeAway(id);
+      builder.takeAway(id, { x: event.clientX, y: event.clientY });
       event.stopPropagation();
     }
     return;
