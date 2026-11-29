@@ -239,9 +239,14 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     return inner;
   }
 
-  function header(variant, family, placement, anchored = false) {
+  function header(variant, family, placement, anchored = false, site = false) {
     const top = node('div', 'inspector-head');
     const name = node('p', 'inspector-name', family.label);
+    if (site) {
+      const tag = node('span', 'anchor-chip site-chip', COPY.siteChip);
+      tag.title = COPY.siteNote;
+      name.append(' ', tag);
+    }
     if (anchored) {
       const lock = node('span', 'anchor-chip', COPY.anchorChip);
       lock.title = COPY.anchorNote;
@@ -388,7 +393,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   // A placed module (it has an id) or a saved variant (no id)
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
-    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored);
+    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site);
     needsDrawer(state, variant, placed);
     connectionsDrawer(state, variant, placed);
     if (placed && WALKING_ENABLED) walkingDrawer(state, variant);

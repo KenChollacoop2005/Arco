@@ -21,7 +21,7 @@ import { createPortMarks } from './render/portmarks.js';
 import { createInspector } from './ui/inspector.js';
 import { setupExport } from './ui/exportpanel.js';
 import { setupCollection } from './ui/collection.js';
-import { confirmAt } from './ui/confirm.js';
+import { confirmAt, confirmWithCheck } from './ui/confirm.js';
 import { setupBuild } from './ui/build.js';
 import { setupPhysics } from './ui/physics.js';
 import { setupToggles, bindToggle } from './ui/toggles.js';
@@ -174,7 +174,7 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null }, selected);
+  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   const anchored = !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id);
@@ -321,7 +321,29 @@ async function growStructure(base, zone = null, removed = []) {
   return { added: only.size, seed: result.seed };
 }
 
+// Demolition question: once per puzzle per load, never again that day once ticked
+const DEMOLISH_SKIP_KEY = 'arco.demolish.skip'; // puzzle id to the Eastern date its question was turned off
+const demolishAsked = new Set();
+async function confirmRemove(ids, anchor) {
+  const puzzle = app.mode === 'puzzle' ? app.puzzle : null;
+  if (!puzzle || !ids.some((id) => puzzle.site.some((instance) => instance.id === id))) return true;
+  const today = easternDate(new Date());
+  let skips = {};
+  try {
+    skips = JSON.parse(readSetting(DEMOLISH_SKIP_KEY) || '{}') || {};
+  } catch {
+    skips = {};
+  }
+  if (skips[puzzle.id] === today || demolishAsked.has(puzzle.id)) return true;
+  const answer = await confirmWithCheck(anchor, COPY.demolishTitle, COPY.demolishOk, COPY.demolishSkip);
+  if (!answer.ok) return false;
+  demolishAsked.add(puzzle.id);
+  if (answer.checked) writeSetting(DEMOLISH_SKIP_KEY, JSON.stringify({ ...skips, [puzzle.id]: today }));
+  return true;
+}
+
 const builder = setupBuild(app, canvas, modules, collectionPanel, {
+  confirmRemove,
   show: showBuild,
   grow: growStructure,
   targetAt: (event) => picker.targetAt(event),

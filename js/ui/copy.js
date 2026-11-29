@@ -108,6 +108,12 @@ export const COPY = {
   returnToTray: 'Return to tray',
   anchorNote: 'This piece anchors the site (a core, the ground floor, or under one), so it stays put.',
   anchorChip: 'Anchor',
+  siteChip: 'Site piece',
+  siteNote: 'Part of the site. Returning it to the tray costs 3 points (demolition); placing it back refunds them.',
+  siteCard: 'Site · -3',
+  demolishTitle: 'Remove this site piece? Removing a site piece costs 3 points (demolition).',
+  demolishOk: 'Remove',
+  demolishSkip: "Don't ask again today",
 
   drawingTitle: 'Drawing',
   viewAxon: 'Axonometric',
@@ -488,9 +494,11 @@ export const COPY = {
     dreamMet: 'A dream met',
     happy: 'Perfectly happy: every want, no hate, the dream',
     unusedPiece: 'Each tray piece left unused, up to +10',
+    demolition: 'Each site piece returned to the tray (demolition)',
   },
   scoreOfPar: 'of par',
   scoreUnused: 'unused pieces',
+  scoreDemolition: 'demolition',
   resultsTitle: 'Results',
   resultsPoints: 'points',
   resultsPar: 'Par',
@@ -511,6 +519,7 @@ export const COPY = {
   resultsSaveFailed: 'Could not write to browser storage, so this result is not kept.',
   resultsShareTitle: 'Arco',
   resultsUnusedLine: 'Unused pieces',
+  resultsDemolitionLine: 'Site pieces removed (demolition)',
   // Trait labels; {name} marks a parameter
   traits: {
     'want:high': 'Floor {floor} or higher',

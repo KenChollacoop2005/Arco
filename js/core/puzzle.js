@@ -83,6 +83,16 @@ export function unusedTrayPieces(puzzle, layout) {
   return trayTotal(puzzle) - fromTray;
 }
 
+// Site pieces returned and not placed back: per key, returned less those of the key placed
+export function demolishedCount(puzzle, layout) {
+  const returned = returnedKeys(puzzle, layout);
+  const placed = new Map();
+  for (const piece of layout.pieces) placed.set(piece.key, (placed.get(piece.key) || 0) + 1);
+  let count = 0;
+  for (const [key, total] of returned) count += Math.max(0, total - (placed.get(key) || 0));
+  return count;
+}
+
 // Modules of a layout: the site with its moves and returns, then placed pieces
 export function layoutModules(puzzle, layout) {
   const variants = new Map(puzzle.tray.map((entry) => [entry.key, entry.variant]));
@@ -177,7 +187,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
     if (cache) cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
-  const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par });
+  const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout) });
   return { valid: true, problems: [], score, evaluations };
 }
 

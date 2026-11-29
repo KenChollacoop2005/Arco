@@ -1,7 +1,7 @@
 import { PIECE_ID_BASE } from '../config.js';
 import { variantKey } from './grid.js';
 import { residentRecord } from './roster.js';
-import { scorePuzzleLayout, layoutModules, unusedTrayPieces, layoutKey, structureKey, autoFor } from './puzzle.js';
+import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, layoutKey, structureKey, autoFor } from './puzzle.js';
 import { mapWiring, wiringEmpty, baseFrom } from './wiring.js';
 import { residentExtras, structureResults, evaluateResidents } from './residents.js';
 import { scoreLayout } from './scoring.js';
@@ -45,7 +45,10 @@ export function trayLeft(puzzle, modules) {
       entries.push({ key, variant, total: 1 });
     }
   }
-  return entries.map((entry) => ({ ...entry, count: entry.total - (used.get(entry.key) || 0) }));
+  // Returned site pieces still off the plinth, which cost their demolition
+  const returned = new Map();
+  for (const instance of returnedOf(puzzle, modules)) returned.set(variantKey(instance), (returned.get(variantKey(instance)) || 0) + 1);
+  return entries.map((entry) => ({ ...entry, count: entry.total - (used.get(entry.key) || 0), site: Math.max(0, (returned.get(entry.key) || 0) - (used.get(entry.key) || 0)) }));
 }
 
 // Layout of a build: pieces renumbered 1000 up, homes and wires mapped to match, site moves and returns noted
@@ -122,7 +125,7 @@ function looseScore(puzzle, layout, cache) {
     cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
-  return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par.points }), evaluations };
+  return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par.points, demolished: demolishedCount(puzzle, layout) }), evaluations };
 }
 
 // Live score for play: validity, score, evaluations, and raw points per candidate home

@@ -26,11 +26,12 @@ export function percentOf(points, par) {
   return par > 0 ? Math.round((points / par) * 100) : 0;
 }
 
-// Score of a layout: every contribution with its reason, points floored at 0
-export function scoreLayout(evaluations, { unused = 0, par = 0 } = {}) {
+// Score of a layout: every contribution with its reason, points floored at 0; demolished: site pieces returned
+export function scoreLayout(evaluations, { unused = 0, par = 0, demolished = 0 } = {}) {
   const contributions = [];
   for (const result of evaluations) for (const item of residentContributions(result)) contributions.push({ resident: result.id, ...item });
   if (unused > 0) contributions.push({ resident: null, kind: 'unused', id: 'unused', count: unused, points: unusedPoints(unused), reason: 'unused-pieces' });
+  if (demolished > 0) contributions.push({ resident: null, kind: 'demolition', id: 'demolition', count: demolished, points: demolished * POINTS.demolition, reason: 'demolition' });
   const raw = contributions.reduce((sum, item) => sum + item.points, 0);
   const points = Math.max(0, raw);
   return { points, raw, percent: percentOf(points, par), happy: evaluations.filter((result) => result.happy).length, contributions };

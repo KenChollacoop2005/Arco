@@ -12,6 +12,11 @@ export function closeConfirm() {
 
 // Small confirm popover anchored on a button; resolves true on confirm
 export function confirmAt(anchor, text, confirmLabel = COPY.confirmDelete) {
+  return confirmWithCheck(anchor, text, confirmLabel).then((answer) => answer.ok);
+}
+
+// Confirm popover with an optional checkbox; resolves {ok, checked}
+export function confirmWithCheck(anchor, text, confirmLabel = COPY.confirmDelete, checkLabel = '') {
   closeConfirm();
   return new Promise((resolve) => {
     const box = document.createElement('div');
@@ -28,7 +33,18 @@ export function confirmAt(anchor, text, confirmLabel = COPY.confirmDelete) {
     const row = document.createElement('div');
     row.className = 'button-row';
     row.append(yes, no);
-    box.append(message, row);
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    box.append(message);
+    if (checkLabel) {
+      const label = document.createElement('label');
+      label.className = 'check';
+      const span = document.createElement('span');
+      span.textContent = checkLabel;
+      label.append(check, span);
+      box.append(label);
+    }
+    box.append(row);
     document.body.append(box);
     const rect = anchor.getBoundingClientRect();
     const width = box.offsetWidth;
@@ -39,7 +55,7 @@ export function confirmAt(anchor, text, confirmLabel = COPY.confirmDelete) {
       box.remove();
       document.removeEventListener('pointerdown', away, true);
       document.removeEventListener('keydown', escape, true);
-      resolve(answer);
+      resolve({ ok: answer, checked: answer && check.checked });
     };
     const away = (event) => {
       if (!box.contains(event.target)) finish(false);

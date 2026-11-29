@@ -17,7 +17,8 @@ const SIDE_FACE_MAX_Z = 0.5; // a hit normal flatter than this is a side face
 const LEVEL_DOWN_KEY = 'q'; // ghost one rest level down its column
 const LEVEL_UP_KEY = 'e'; // ghost one rest level up its column
 
-// Hooks: show(modules, {only}), grow(modules, zone), targetAt(event), rayAt(event), moved(id, instance)
+// Hooks: show(modules, {only}), grow(modules, zone), targetAt(event), rayAt(event), surfaceAt(event), moved(id, instance),
+// confirmRemove(ids, anchor) -> Promise<bool> before pieces leave the plinth
 export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   const query = (selector) => document.querySelector(selector);
   const status = query('#buildStatus');
@@ -157,13 +158,19 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     }
   }
 
-  function remove() {
+  // Asks first when a removal would demolish a site piece
+  const removeOk = (ids, anchor) => (hooks.confirmRemove && !ids.some((id) => build.isLocked(id)) ? hooks.confirmRemove(ids, anchor) : Promise.resolve(true));
+
+  async function remove(event) {
     if (app.selection.length === 0) {
       status.textContent = COPY.buildSelectFirst;
       return;
     }
+    const ids = app.selection.slice();
+    const anchor = event && event.currentTarget instanceof Element ? event.currentTarget : palette;
+    if (!(await removeOk(ids, anchor))) return;
     status.textContent = '';
-    report(build.remove(app.selection));
+    report(build.remove(ids));
   }
 
   // An undo or redo that only changed the wiring re-routes strings without a rebuild
@@ -319,12 +326,16 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   }
 
   // Dropping a moved module on the tray returns it in a puzzle, else puts it back
-  query('#buildDrawer').addEventListener('click', (event) => {
+  query('#buildDrawer').addEventListener('click', async (event) => {
     const id = moving();
     if (id === null || event.target.closest(TRAY_SKIP)) return;
     event.preventDefault();
     event.stopPropagation();
     if (!tray) {
+      pick(null);
+      return;
+    }
+    if (!(await removeOk([id], palette))) {
       pick(null);
       return;
     }
@@ -416,12 +427,13 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     },
     click: place,
     // Shift right-click: back to the tray in a puzzle, deleted in the sandbox; false when refused
-    takeAway(id) {
+    async takeAway(id) {
       if (!active() || picked) return false;
       if (build.isLocked(id) && tray) {
         status.textContent = COPY.anchorNote;
         return false;
       }
+      if (!(await removeOk([id], palette))) return false;
       status.textContent = '';
       if (!report(build.remove([id]))) return false;
       refreshPalette();

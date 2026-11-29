@@ -60,10 +60,12 @@ export function setupResults(app, hooks) {
     for (const resident of game.puzzle.residents) {
       list.append(residentBlock(resident, byId.get(resident.id), score.contributions.filter((entry) => entry.resident === resident.id)));
     }
-    const unused = score.contributions.find((entry) => entry.kind === 'unused');
-    if (unused) {
+    // Unused pieces and demolition, each as one line
+    for (const [kind, label] of [['unused', COPY.resultsUnusedLine], ['demolition', COPY.resultsDemolitionLine]]) {
+      const entry = score.contributions.find((item) => item.kind === kind);
+      if (!entry) continue;
       const line = node('li', 'results-resident results-unused');
-      line.append(node('span', '', `${COPY.resultsUnusedLine} (${unused.count})`), node('span', 'results-value', signed(unused.points)));
+      line.append(node('span', '', `${label} (${entry.count})`), node('span', 'results-value', signed(entry.points)));
       list.append(line);
     }
   }

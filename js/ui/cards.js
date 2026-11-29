@@ -62,6 +62,8 @@ export function renderBuildCards(list, entries, { onPick, onDrag, pressedKey = '
     const count = entry.count === undefined ? Infinity : entry.count;
     card.title = `${categoryLabel(family)}, ${family.group}`;
     card.append(node('span', 'card-count', countText(count)));
+    // A returned site piece still off the plinth shows its demolition cost
+    if (entry.site > 0) card.append(node('span', 'card-site', COPY.siteCard));
     if (count <= 0) {
       card.classList.add('is-out');
       card.setAttribute('aria-disabled', 'true');
