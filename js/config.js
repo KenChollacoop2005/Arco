@@ -279,6 +279,7 @@ export const TARP_COLORS = [0xb5694a, 0xc9a23f, 0x5f9c95]; // terracotta, mustar
 
 // Power: units, reach and throughput
 // Power sources: supply in units, reach in cells
+// Turbine and solar rows are the generator's planning guess and their reach; real supply comes by floor
 export const POWER_SUPPLY = {
   turbine: [2, 6],
   solar: [1, 6],
@@ -286,8 +287,11 @@ export const POWER_SUPPLY = {
   wheel: [3, 6],
   wheelup: [0, 6],
 };
-export const TURBINE_EXTRA_PER_STORY = 0.5; // turbine supply added per story past its shortest
-export const SOLAR_PER_CELL = 0.5; // solar supply per footprint cell, at least the base row
+export const FIRST_FLOOR = 1; // the floor resting on the plinth
+// Supply by the floor a turbine or solar sits on, [floor, units]; floors between interpolate, past the last row stay
+export const TURBINE_FLOOR_SUPPLY = [[1, 1], [2, 1.5], [3, 2], [5, 2.5], [7, 3]];
+export const SOLAR_FLOOR_SUPPLY = [[1, 0.5], [2, 0.5], [3, 1], [4, 1], [6, 1.5]];
+export const FLOOR_SUPPLY_STEP = 0.5; // floor supply rounded down to this
 export const WHEEL_PER_UNIT = 1; // elevated wheel power per unit of gravity water through it
 export const WHEEL_UP_CAP = 3; // most power one elevated wheel makes
 // Power relays: reach in cells, throughput in units

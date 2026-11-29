@@ -223,16 +223,19 @@ export function catenaryPoints(from, to, length, steps = CATENARY_STEPS) {
   return { points, a, vertex };
 }
 
-// Cable on a route; spans share the slack by chord
+// A span with plan length can sag; a plumb one hangs straight and takes no slack
+const sags = (from, to) => Math.hypot(to[0] - from[0], to[1] - from[1]) >= EPS_MM;
+
+// Cable on a route; spans that can sag share the slack by chord
 export function layCable(route, slack) {
-  const total = route.length * (1 + slack);
-  const spans = route.pieces.filter((piece) => piece.kind === 'span');
+  const spans = route.pieces.filter((piece) => piece.kind === 'span' && sags(piece.points[0], piece.points[1]));
   const chords = spans.reduce((sum, piece) => sum + distance(piece.points[0], piece.points[1]), 0);
+  const total = chords > 0 ? route.length * (1 + slack) : route.length;
   const leftover = total - route.length;
   const pieces = route.pieces.map((piece) => {
     if (piece.kind !== 'span') return { ...piece, points: piece.points.map((point) => [...point]) };
     const chord = distance(piece.points[0], piece.points[1]);
-    const cable = chord + (chords > 0 ? (leftover * chord) / chords : 0);
+    const cable = chord + (chords > 0 && sags(piece.points[0], piece.points[1]) ? (leftover * chord) / chords : 0);
     return { ...piece, points: catenaryPoints(piece.points[0], piece.points[1], cable).points, cable };
   });
   return { pieces, total, slack };
@@ -317,13 +320,14 @@ export function bundleCables(cables, fits = () => true) {
 // A laid cable again on its own route: total from the route and slack, spans share the extra
 export function rehang(laid) {
   const chordOf = (piece) => distance(piece.points[0], piece.points[piece.points.length - 1]);
+  const sagging = (piece) => sags(piece.points[0], piece.points[piece.points.length - 1]);
   const spans = laid.pieces.filter((piece) => piece.kind === 'span');
   const route = laid.pieces.reduce((sum, piece) => sum + (piece.kind === 'span' ? chordOf(piece) : pathLength(piece.points)), 0);
-  const chords = spans.reduce((sum, piece) => sum + chordOf(piece), 0);
-  laid.total = route * (1 + laid.slack);
+  const chords = spans.filter(sagging).reduce((sum, piece) => sum + chordOf(piece), 0);
+  laid.total = chords > 0 ? route * (1 + laid.slack) : route;
   for (const piece of spans) {
     const chord = chordOf(piece);
-    piece.cable = chord + (chords > 0 ? ((laid.total - route) * chord) / chords : 0);
+    piece.cable = chord + (chords > 0 && sagging(piece) ? ((laid.total - route) * chord) / chords : 0);
     piece.points = catenaryPoints(piece.points[0], piece.points[piece.points.length - 1], piece.cable).points;
   }
   return laid;

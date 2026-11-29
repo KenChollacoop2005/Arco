@@ -1,4 +1,5 @@
 import {
+  FIRST_FLOOR,
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
@@ -23,7 +24,7 @@ export const INDUSTRY_FAMILIES = Object.keys(FAMILIES).filter((id) => FAMILIES[i
 export const isHome = (instance) => residentCapacity(instance) > 0;
 
 // Floors count from 1 on the plinth; a module's floor is its lowest story
-export const FIRST_FLOOR = 1; // the floor resting on the plinth
+export { FIRST_FLOOR };
 export const floorOf = (instance) => instance.z + FIRST_FLOOR;
 export const topFloorOf = (instance) => instance.z + instance.h - 1 + FIRST_FLOOR;
 export const floorsOf = (members) => Math.max(...members.map(topFloorOf));

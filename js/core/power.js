@@ -1,10 +1,9 @@
 import {
-  CELL_MM, WATER_QUARTERS, POWER_SUPPLY, TURBINE_EXTRA_PER_STORY, SOLAR_PER_CELL, WHEEL_PER_UNIT, WHEEL_UP_CAP, POWER_RELAYS, POWER_DEMAND,
+  CELL_MM, WATER_QUARTERS, POWER_SUPPLY, TURBINE_FLOOR_SUPPLY, SOLAR_FLOOR_SUPPLY, FLOOR_SUPPLY_STEP, FIRST_FLOOR, WHEEL_PER_UNIT, WHEEL_UP_CAP, POWER_RELAYS, POWER_DEMAND,
   POWER_FANOUT, POWER_CHILD_FANOUT, MAX_CHAIN_LINKS, REJOIN_CHANCE, POWER_SHORT_REACH, POWER_JITTER, POWER_OVERBOOK, WIRE_SLACK, WIRE_CABLES, MAX_WIRES_PER_PAIR,
 } from '../config.js';
-import { instanceCells } from './grid.js';
 import { lightDemand } from './lights.js';
-import { FAMILIES, hasPump } from './catalog.js';
+import { hasPump } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { splitWater, topoOrder } from './water.js';
 import { makeString } from './strings.js';
@@ -39,10 +38,31 @@ const toUnits = (quarters) => quarters / WATER_QUARTERS;
 const roundReach = (cells) => Math.round(cells * 1e6) / 1e6;
 
 // Source, relay or consumer role of one module, or null
+// Supply on a floor from a [floor, units] table: rows between interpolated, rounded down to the step
+export function floorSupply(table, floor) {
+  if (floor <= table[0][0]) return table[0][1];
+  const after = table.findIndex(([rowFloor]) => rowFloor >= floor);
+  if (after < 0) return table[table.length - 1][1];
+  const [highFloor, highUnits] = table[after];
+  const [lowFloor, lowUnits] = table[after - 1];
+  const exact = lowUnits + ((highUnits - lowUnits) * (floor - lowFloor)) / (highFloor - lowFloor);
+  return Math.floor(exact / FLOOR_SUPPLY_STEP + 1e-9) * FLOOR_SUPPLY_STEP;
+}
+
+const FLOOR_TABLES = { turbine: TURBINE_FLOOR_SUPPLY, solar: SOLAR_FLOOR_SUPPLY }; // sources whose supply rises with height
+
+// Height bonus of a turbine or solar: supply on its floor, the floor 1 supply and the bonus; null for others
+export function heightBonus(instance) {
+  const table = FLOOR_TABLES[instance.family];
+  if (!table) return null;
+  const floor = instance.z + FIRST_FLOOR;
+  const supply = floorSupply(table, floor);
+  return { floor, supply, base: table[0][1], bonus: supply - table[0][1] };
+}
+
 export function powerRole(instance, wheels = {}, extra = {}) {
   const family = instance.family;
-  if (family === 'turbine') return { kind: 'source', supply: POWER_SUPPLY.turbine[0] + TURBINE_EXTRA_PER_STORY * (instance.h - FAMILIES.turbine.minStories), reach: POWER_SUPPLY.turbine[1] };
-  if (family === 'solar') return { kind: 'source', supply: Math.max(POWER_SUPPLY.solar[0], SOLAR_PER_CELL * instanceCells(instance).length), reach: POWER_SUPPLY.solar[1] };
+  if (FLOOR_TABLES[family]) return { kind: 'source', supply: heightBonus(instance).supply, reach: POWER_SUPPLY[family][1] };
   if (family === 'generator') return { kind: 'source', supply: POWER_SUPPLY.generator[0], reach: POWER_SUPPLY.generator[1] };
   if (family === 'wheel') return { kind: 'source', supply: POWER_SUPPLY.wheel[0], reach: POWER_SUPPLY.wheel[1] };
   if (family === 'wheelup') return { kind: 'source', supply: Math.min(WHEEL_UP_CAP, Math.floor((wheels[instance.id] || 0) * WHEEL_PER_UNIT * 2) / 2), reach: POWER_SUPPLY.wheelup[1] };

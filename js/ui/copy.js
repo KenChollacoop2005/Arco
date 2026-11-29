@@ -144,7 +144,7 @@ export const COPY = {
   portCardLines: '{used} of {capacity} lines',
   portCardTo: 'To {names}',
   portCardNone: 'Nothing connected',
-  portCardFacts: { supply: 'Supply', reach: 'Reach', reachGiven: 'Reach given', throughput: 'Carrying', demand: 'Demand', status: 'Status', units: 'Water', head: 'Head', received: 'Received', flowing: 'Flowing' },
+  portCardFacts: { supply: 'Output', heightBonus: 'Height bonus', floor: 'Floor', reach: 'Reach', reachGiven: 'Reach given', throughput: 'Carrying', demand: 'Demand', status: 'Status', units: 'Water', head: 'Head', received: 'Received', flowing: 'Flowing' },
   portCardUnits: { units: 'units', cells: 'cells' },
   portCardStatus: { full: 'Fully powered', partial: 'Partly powered', dry: 'Not powered', none: 'No demand' },
   portCardGravity: 'gravity',

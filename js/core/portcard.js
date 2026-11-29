@@ -1,6 +1,7 @@
 import { GRAVITY_HEAD } from '../config.js';
 import { FAMILIES } from './catalog.js';
 import { portSkin } from './portview.js';
+import { heightBonus } from './power.js';
 
 const STRING_LISTS = ['pipes', 'wires', 'lines', 'lights']; // service lists that end on ports
 const ROUND = 100; // card numbers to a hundredth
@@ -13,13 +14,16 @@ const labelOf = (modules, id) => {
 };
 
 // Facts per skin: key, value and unit, read from the services plan
-function facts(skin, port, services) {
+function facts(skin, port, services, instance) {
   const power = services.power || {};
   const water = services.water || {};
   const nodeOf = (list, test) => (list || []).find((node) => node.module === port.module && test(node));
   if (skin === 'power-source') {
     const node = nodeOf(power.nodes, (entry) => entry.kind === 'source');
-    return node ? [{ key: 'supply', value: round(node.supply), unit: 'units' }, { key: 'reach', value: node.reach, unit: 'cells' }] : [];
+    if (!node) return [];
+    const height = instance ? heightBonus(instance) : null;
+    const bonus = height ? [{ key: 'heightBonus', value: `+${round(height.bonus)}`, unit: 'units' }, { key: 'floor', value: height.floor }] : [];
+    return [{ key: 'supply', value: round(node.supply), unit: 'units' }, ...bonus, { key: 'reach', value: node.reach, unit: 'cells' }];
   }
   if (skin === 'power-relay') {
     const node = nodeOf(power.nodes, (entry) => entry.kind === 'relay');
@@ -67,6 +71,6 @@ export function portCard(port, { modules, services }) {
     used: Math.min(ends.length, port.capacity),
     capacity: port.capacity,
     to: ends.map((id) => labelOf(modules, id)),
-    facts: services ? facts(skin, port, services) : [],
+    facts: services ? facts(skin, port, services, instance) : [],
   };
 }
