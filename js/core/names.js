@@ -1,6 +1,6 @@
 import { makeRng } from './rng.js';
 
-export const NAME_COMMON_SHARE = 0.67; // share of common English and European names
+export const NAME_COMMON_SHARE = 0.85; // share of common English and European names
 export const NAME_EGG_CHANCE = 0.02; // share of easter egg first names
 export const NAME_EGGS = ['Ken', 'Oli', 'Marvin', 'Izzy', 'Kin']; // first names with no surname
 const NAME_TRIES = 40; // rerolls before a repeated surname is allowed

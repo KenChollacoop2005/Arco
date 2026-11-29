@@ -15,7 +15,7 @@ test('pools hold at least 200 first and 200 last names', () => {
   assert.ok(WORLD_POOLS.length >= 12, 'a wide mix of cultures');
 });
 
-test('over 10,000 rolls: about two thirds common names, rare easter eggs', () => {
+test('over 10,000 rolls: about 85% common names, rare easter eggs', () => {
   let common = 0;
   let eggs = 0;
   for (let index = 0; index < ROLLS; index++) {
@@ -24,7 +24,7 @@ test('over 10,000 rolls: about two thirds common names, rare easter eggs', () =>
     else if (COMMON_FIRST.includes(name.split(' ')[0])) common++;
   }
   const commonShare = common / ROLLS;
-  assert.ok(commonShare >= 0.65 && commonShare <= 0.7, `common ${commonShare}`);
+  assert.ok(commonShare >= 0.8 && commonShare <= 0.87, `common ${commonShare}`);
   assert.ok(Math.abs(commonShare - NAME_COMMON_SHARE * (1 - NAME_EGG_CHANCE)) < 0.015, `common ${commonShare}`);
   assert.ok(Math.abs(eggs / ROLLS - NAME_EGG_CHANCE) < 0.005, `eggs ${eggs / ROLLS}`);
 });
