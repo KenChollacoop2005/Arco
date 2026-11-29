@@ -6,7 +6,7 @@ import { nearWall, checkSegment, solidAt } from './drawn.js';
 const SAME_MM = 0.3; // points closer than this merge
 const STRAIGHT_SIN = 0.02; // corners flatter than this are dropped
 const CABLE_TOL_MM = 1.2; // cable sag kept within this when simplifying
-const KEEP_PASSES = 6; // rounds of dropping refused lines
+const SDS_SHARE = 0.25; // share of a run kept straight at each end of a straight, diagonal, straight line
 const STUB_MM = 2.5; // route corners this close to a port are its stub, left out
 const FILL_TRIES = 400; // most extra lines tried for consumers still short
 const AXIS_ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]; // ways to square a route
@@ -88,6 +88,19 @@ export function shortcut(context, type, points) {
   return kept;
 }
 
+// Straight, diagonal, straight: a straight leg out of each end along one axis, a diagonal between
+export function bentRoute(start, finish, axis) {
+  const leg = (finish[axis] - start[axis]) * SDS_SHARE;
+  const first = start.map((value, index) => (index === axis ? value + leg : value));
+  const second = finish.map((value, index) => (index === axis ? value - leg : value));
+  return simplify([start, first, second, finish]);
+}
+
+// Tidy shapes between two ends: squared runs in every axis order, then straight, diagonal, straight
+const tidyRoutes = (start, finish) => [...AXIS_ORDERS.map((order) => squared([start, finish], order)), ...[0, 1, 2].map((axis) => bentRoute(start, finish, axis))];
+const squaredOnly = (start, finish) => AXIS_ORDERS.map((order) => squared([start, finish], order));
+const bentOnly = (start, finish) => [0, 1, 2].map((axis) => bentRoute(start, finish, axis));
+
 // Route corners of a cable, stubs at the ports left out
 function cableCorners(wire) {
   const corners = simplify((wire.pieces || []).flatMap((piece) => [piece.points[0], piece.points[piece.points.length - 1]]));
@@ -117,9 +130,25 @@ export function settlePivot(context, point) {
 const settled = (context, connection) => ({ ...connection, pivots: connection.pivots.map((point) => settlePivot(context, point)) });
 // Settled, with pivots still in the air left out
 const grounded = (context, connection) => ({ ...connection, pivots: settled(context, connection).pivots.filter((point) => nearWall(context, point)) });
+// Settled, then squared again between the two ends, so runs stay on one axis
+const resquared = (context, connection, start, finish) => ({ ...connection, pivots: squared([start, ...settled(context, connection).pivots, finish]).slice(1, -1) });
+
+const ALIGN_MM = 0.05; // a segment moving less than this off one axis counts as straight
+// True when every segment from start through the pivots to finish runs along one axis
+export function squareLine(start, finish, pivots) {
+  const points = [start, ...pivots, finish];
+  return points.slice(1).every((point, index) => [0, 1, 2].filter((axis) => Math.abs(point[axis] - points[index][axis]) > ALIGN_MM).length <= 1);
+}
+
+// Every form of each option, square forms of all options before any diagonal one
+function ordered(context, options, start, finish) {
+  const forms = options.flatMap((connection) => [connection, resquared(context, connection, start, finish), settled(context, connection), grounded(context, connection)]);
+  const square = forms.filter((connection) => squareLine(start, finish, connection.pivots));
+  return [...square, ...forms.filter((connection) => !square.includes(connection))];
+}
 
 // Candidate drawn lines from automatic pipes and wires, most faithful first
-function candidates(services, context) {
+function candidates(services, context, positionOf) {
   const out = [];
   for (const pipe of services.pipes || []) {
     if (pipe.from.module === pipe.to.module) continue;
@@ -128,19 +157,23 @@ function candidates(services, context) {
     const route = squared(simplify(pipe.points));
     // The route moved onto the real walls, squared again so runs stay on one axis
     const onWalls = squared([start, ...route.slice(1, -1).map((point) => settlePivot(context, point)), finish]);
-    const options = [shortcut(context, 'water', onWalls), onWalls, shortcut(context, 'water', route), route, ...AXIS_ORDERS.map((order) => squared([start, finish], order))];
-    out.push(options.map((points) => ({ ...ends, pivots: points.slice(1, -1) })));
+    // Square runs first; a diagonal only where none fits, best as straight, diagonal, straight
+    const options = [onWalls, route, ...squaredOnly(start, finish), ...bentOnly(start, finish), shortcut(context, 'water', onWalls), shortcut(context, 'water', route)];
+    out.push({ ends: [positionOf(pipe.from) || start, positionOf(pipe.to) || finish], options: options.map((points) => ({ ...ends, pivots: points.slice(1, -1) })) });
   }
   for (const wire of services.wires || []) {
     if (wire.from.module === wire.to.module) continue;
     const thinned = thinCurve(simplify(wire.points), CABLE_TOL_MM).slice(1, -1).filter((point) => nearWall(context, point));
     const ends = { a: endOf(wire.from), b: endOf(wire.to), type: 'power' };
     const corners = cableCorners(wire);
-    const short = shortcut(context, 'power', [wire.points[0], ...corners, wire.points[wire.points.length - 1]]).slice(1, -1);
-    out.push([{ ...ends, pivots: [] }, { ...ends, pivots: short }, { ...ends, pivots: corners }, { ...ends, pivots: thinned }]);
+    const [start, finish] = [wire.points[0], wire.points[wire.points.length - 1]];
+    const short = shortcut(context, 'power', [start, ...corners, finish]).slice(1, -1);
+    const square = squared([start, ...corners.map((point) => settlePivot(context, point)), finish]);
+    // Square runs first; a diagonal only where none fits, best as straight, diagonal, straight
+    const tidy = [square, squared([start, ...corners, finish]), ...tidyRoutes(start, finish)].map((points) => ({ ...ends, pivots: points.slice(1, -1) }));
+    out.push({ ends: [positionOf(wire.from) || start, positionOf(wire.to) || finish], options: [...tidy, { ...ends, pivots: corners }, { ...ends, pivots: short }, { ...ends, pivots: [] }, { ...ends, pivots: thinned }] });
   }
-  // Each option first with its pivots on the real wall, then without the ones in the air
-  return out.map((list) => list.flatMap((connection) => [settled(context, connection), connection, grounded(context, connection)]));
+  return out.map(({ ends, options }) => ordered(context, options, ...ends));
 }
 
 // Extra lines for consumers still short: square routes from any port with room, water or power
@@ -167,11 +200,11 @@ function fill(base, wiring, seedText, type) {
   let tries = 0;
   for (const { source, target } of pairs) {
     if (!short.has(target.module) || tries >= FILL_TRIES || !free(source) || !free(target)) continue;
-    const routes = type === 'water' ? AXIS_ORDERS.map((order) => squared([source.position, target.position], order)) : [[source.position, target.position], ...AXIS_ORDERS.map((order) => squared([source.position, target.position], order))];
+    const routes = type === 'water' ? tidyRoutes(source.position, target.position) : [...tidyRoutes(source.position, target.position), [source.position, target.position]];
     for (const points of routes) {
       tries++;
       const plain = { a: endOf(source), b: endOf(target), type: type === 'water' ? 'water' : 'power', pivots: points.slice(1, -1) };
-      const connection = [settled(base.context, plain), plain].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next).ok);
+      const connection = [plain, resquared(base.context, plain, source.position, target.position), settled(base.context, plain)].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next).ok);
       if (!connection) continue;
       next = { connections: [...next.connections, connection], cuts: [] };
       for (const end of [source, target]) load.set(endKey(end), (load.get(endKey(end)) || 0) + 1);
@@ -194,9 +227,15 @@ export function keepPassing(base, wiring) {
 
 // Automatic pipes and wires as drawn lines that pass every drawing rule and sit where a hand could place them
 export function prewire(base, services, seedText = '') {
-  const options = candidates(services, base.context).map((list) => list.filter((connection) => connection.pivots.every((point) => nearWall(base.context, point))));
+  const positionOf = (end) => {
+    const port = base.mounts.find((entry) => entry.module === end.module && entry.index === end.index);
+    return port ? port.position : null;
+  };
+  const options = candidates(services, base.context, positionOf).map((list) => list.filter((connection) => connection.pivots.every((point) => nearWall(base.context, point))));
   let chosen = options.map((list) => list[0]).filter(Boolean);
-  for (let pass = 0; pass < KEEP_PASSES; pass++) {
+  // Enough rounds for a line to try every option it has
+  const passes = Math.max(0, ...options.map((list) => list.length));
+  for (let pass = 0; pass < passes; pass++) {
     const checked = checkWiring(base, { connections: chosen, cuts: [] }).connections;
     if (checked.every((result) => result.ok)) break;
     // A refused line tries its next option, else drops out
