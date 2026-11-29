@@ -142,13 +142,19 @@ test('a blocked route is refused with the blocking module and the attempted rout
   assert.equal(services.wires.some((wire) => wire.manual), false);
 });
 
+// Fresh 11-24 daily with automatic lines only, for the cut and add scenario
+const fresh = JSON.parse(readFileSync(new URL('./fixtures/daily-2026-11-24-auto.json', import.meta.url)));
+const FRESH_DRY_HOME = 1003; // studio the automatic wiring leaves short
+const FRESH_HELPING_WIRE = { a: { module: 1003, index: 6 }, b: { module: 1000, index: 9 }, type: 'power' }; // manual wire that needs the cut
+const FRESH_BUSY_WIRE = { a: { module: 18, index: 8 }, b: { module: 5, index: 0 }, type: 'power' }; // automatic wire to cut
+
 test('cutting one automatic wire and adding one manual wire powers a resident who had none', () => {
-  const layout = { ...puzzle.par.layout, residents: { ...puzzle.par.layout.residents, r1: DRY_HOME } };
-  const power = (wires) => scorePuzzleLayout(puzzle, wires ? { ...layout, wires } : layout).evaluations.find((entry) => entry.id === 'r1').needs.find((need) => need.id === 'power');
+  const layout = { ...fresh.par.layout, residents: { ...fresh.par.layout.residents, r1: FRESH_DRY_HOME } };
+  const power = (wires) => scorePuzzleLayout(fresh, wires ? { ...layout, wires } : layout).evaluations.find((entry) => entry.id === 'r1').needs.find((need) => need.id === 'power');
   assert.equal(power(null).met, false);
-  assert.equal(power({ connections: [HELPING_WIRE], cuts: [] }).met, false);
-  assert.equal(power({ connections: [], cuts: [BUSY_WIRE] }).met, false);
-  assert.equal(power({ connections: [HELPING_WIRE], cuts: [BUSY_WIRE] }).met, true);
+  assert.equal(power({ connections: [FRESH_HELPING_WIRE], cuts: [] }).met, false);
+  assert.equal(power({ connections: [], cuts: [FRESH_BUSY_WIRE] }).met, false);
+  assert.equal(power({ connections: [FRESH_HELPING_WIRE], cuts: [FRESH_BUSY_WIRE] }).met, true);
 });
 
 test('layouts save and restore connections and cuts, and score the same after a round trip', () => {
