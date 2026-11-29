@@ -380,6 +380,18 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       if (isCopy()) pick(null);
     },
     click: place,
+    // Shift right-click: back to the tray in a puzzle, deleted in the sandbox; false when refused
+    takeAway(id) {
+      if (!active() || picked) return false;
+      if (build.isLocked(id) && tray) {
+        status.textContent = COPY.anchorNote;
+        return false;
+      }
+      status.textContent = '';
+      if (!report(build.remove([id]))) return false;
+      refreshPalette();
+      return true;
+    },
     // Right-click on a placed module picks it up to move; false when refused
     lift(id) {
       if (!active() || picked) return false;

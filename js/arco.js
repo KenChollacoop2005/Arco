@@ -536,7 +536,7 @@ const residentPanel = setupResidentPanel(app, residents, {
   },
 });
 
-// Right-click picks up a resident by their pin, or a placed module; a right-drag pans instead
+// Right-click picks up a resident by their pin, or a placed module; Shift right-click removes; a right-drag pans instead
 let rightDown = null;
 canvas.addEventListener('pointerdown', (event) => {
   if (event.button === 2) rightDown = [event.clientX, event.clientY];
@@ -563,6 +563,15 @@ canvas.addEventListener('contextmenu', (event) => {
   }
   if (builder.holding() || residentPanel.placing() !== null || app.mode === 'drawing' || app.mode === 'collection') return;
   if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > RIGHT_CLICK_SLOP_PX) return;
+  // Shift takes the module away at once instead of carrying it
+  if (event.shiftKey) {
+    const id = picker.idAt(event);
+    if (id) {
+      builder.takeAway(id);
+      event.stopPropagation();
+    }
+    return;
+  }
   const pin = pinAt(event);
   if (pin !== null && residentPanel.move(pin)) {
     event.stopPropagation();

@@ -377,6 +377,8 @@ export const COPY = {
   legendUndoKeys: 'Ctrl Z, Ctrl Y',
   legendDelete: 'Delete a part',
   legendDeleteKeys: 'Delete, or the Build button',
+  legendTakeAway: 'Remove a part at once',
+  legendTakeAwayKeys: 'Shift right click; in a puzzle it goes back to the tray',
 
   limitReached: 'That is the most modules Arco will draw at once.',
   budget: 'Budget',
