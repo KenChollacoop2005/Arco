@@ -222,9 +222,14 @@ export function sideType(instance, worldSide) {
   const localSide = (worldSide - instance.rot + 8) & 3;
   const docked = ((instance.dock || 0) >> localSide) & 1;
   if (!family.rails) return docked ? 'plug' : 'clear';
+  // A family's own open faces (arch openings) are their own type
+  if ((forcedOpen(instance.family) >> localSide) & 1) return 'open';
   if ((instance.mask >> localSide) & 1) return 'facade';
   return docked ? 'dock' : 'connector';
 }
+
+// Side types that meet like a facade: facades and open faces
+export const facadeLike = (type) => type === 'facade' || type === 'open';
 
 // True for a bridge that hangs between two docks
 export const isDocked = (instance) => !FAMILIES[instance.family].rails && !!instance.dock;

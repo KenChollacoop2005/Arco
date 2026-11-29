@@ -11,7 +11,7 @@ import {
   worldHeight,
   worldFromModules,
 } from './grid.js';
-import { FAMILIES, OPEN_SIDE_FAMILIES, STANDING_FAMILIES, canSupport, defaultPlacement, isDocked, sideType, passEligible } from './catalog.js';
+import { FAMILIES, OPEN_SIDE_FAMILIES, STANDING_FAMILIES, canSupport, defaultPlacement, isDocked, sideType, passEligible, facadeLike } from './catalog.js';
 
 export const placementOf = (instance) => instance.placement || defaultPlacement(instance);
 
@@ -99,7 +99,10 @@ const GAP_REASON = 'A docked bridge needs an open gap under it';
 const CLOSE_REASON = 'That would close the gap under a docked bridge';
 
 // Reason two facing sides cannot meet, or ''
-function facingReason(first, firstType, second, secondType) {
+function facingReason(first, rawFirst, second, rawSecond) {
+  // Open faces meet as facades do
+  const firstType = facadeLike(rawFirst) ? 'facade' : rawFirst;
+  const secondType = facadeLike(rawSecond) ? 'facade' : rawSecond;
   if (firstType === 'clear' || secondType === 'clear') return '';
   const types = [firstType, secondType];
   if (types.includes('plug')) return types.includes('dock') && first.z === second.z ? '' : PLUG_REASON;

@@ -19,7 +19,7 @@ import {
   structureHash,
   instanceInZone,
 } from './grid.js';
-import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
+import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, facadeLike, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
 import { streamOf, onStream, streamRecord } from './stream.js';
 import { quickStable, checkStability } from './stability.js';
@@ -196,7 +196,7 @@ function lockedFacade(ctx, instance, side) {
   for (const [cellX, cellY] of instanceCells(instance)) {
     for (let level = instance.z; level < instance.z + instance.h; level++) {
       const other = moduleAt(ctx.world, cellX + SIDES[side][0], cellY + SIDES[side][1], level);
-      if (other && ctx.locked.has(other.id) && sideType(other, (side + 2) & 3) === 'facade') return true;
+      if (other && ctx.locked.has(other.id) && facadeLike(sideType(other, (side + 2) & 3))) return true;
     }
   }
   return false;
@@ -750,7 +750,7 @@ function prune(ctx) {
 function setMasks(world, locked) {
   // World sides forced to facade: they meet a locked facade, or a forced one
   const forced = new Map();
-  const closed = (other, side) => (locked.has(other.id) ? sideType(other, (side + 2) & 3) === 'facade' : !!forced.get(other.id) && forced.get(other.id).has((side + 2) & 3));
+  const closed = (other, side) => (locked.has(other.id) ? facadeLike(sideType(other, (side + 2) & 3)) : !!forced.get(other.id) && forced.get(other.id).has((side + 2) & 3));
   const meets = (instance, side, test) => {
     for (const [cellX, cellY] of instanceCells(instance)) {
       for (let level = instance.z; level < instance.z + instance.h; level++) {
