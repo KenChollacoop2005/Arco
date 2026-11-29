@@ -211,7 +211,8 @@ export const WIRE_OUT_MM = 1.2; // cable ends this far off the bracket
 
 // Ports: stems out past the wall
 export const PORT_PAST_MM = 1; // stem ends this far past the outer wall face
-export const PORT_STEM_MAX_MM = 25; // longest stem, deep in a recess
+export const PORT_STEM_MAX_MM = 25; // longest stem of a hand-made port, deep in a recess
+export const PORT_STEM_SLACK_MM = 0.5; // a placed stem may end this much further past its wall
 export const PORT_SIDE_SLACK_MM = 0.5; // body boxes this close beside a port count
 export const PORT_END_SNAP_MM = 0.05; // a line end this close to a port moves to its stem tip
 export const PORT_STEM_MM = 1.3; // port stem radius

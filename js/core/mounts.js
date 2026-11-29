@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_SIDE_SLACK_MM } from '../config.js';
+import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
 import { FAMILIES, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
@@ -6,7 +6,6 @@ import { buildRecipe } from './recipes.js';
 import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
-import { bodyPieces } from './pipes.js';
 
 export { inShape, groupAt };
 
@@ -20,7 +19,6 @@ const WIDE_Z = [0.08, 0.96]; // height range of the fallback tries, share
 // Groups a bracket never sits on
 const NO_MOUNT = new Set(['glass', 'pane', 'plant', 'plantDark', 'plantLight', 'soil', 'rotor', 'blade', 'wheel', 'tarpTerracotta', 'tarpMustard', 'tarpTeal']);
 export const MOUNT_EACH = ['module', 'side', 'cell', 'story'];
-const SIDE_AXIS_MAX = 0.5; // normal parts below this are sideways axes
 const CLEAR_ANGLES = 16; // samples round each clearance ring
 const CLEAR_STEP_MM = 0.5; // sample spacing along a stem
 const CLEAR_START_MM = 0.05; // first sample off the wall
@@ -33,7 +31,6 @@ const NUDGE_STEP_MM = 0.25; // nudge step
 const SCAN_MAX = 400; // most spots one grid scan visits
 const SPREAD_SHARE = 0.618034; // golden ratio step spreads scan visits
 const SCAN_COARSE_MM = [1, 1]; // grid along and up, over the whole wall
-const EDGE_SLACK = 1e-3; // a wall this close to a cell edge counts as on it, cells
 
 // Rule presets: type, sides, each, height share (z) or mm (zMm), along, capacity, roof
 const GUTTER = { type: 'water-out', sides: 'facade', each: 'module', z: [0.86, 0.96], roof: true };
@@ -213,18 +210,6 @@ export function seated(ops, position, normal) {
   return true;
 }
 
-// Depth from a port out to the face of the body boxes beside it
-export function bodyFace(position, out, boxes) {
-  const along = position.reduce((sum, value, axis) => sum + value * out[axis], 0);
-  let face = along;
-  for (const box of boxes) {
-    const beside = [0, 1, 2].every((axis) => Math.abs(out[axis]) >= SIDE_AXIS_MAX || (position[axis] >= box.min[axis] - PORT_SIDE_SLACK_MM && position[axis] <= box.max[axis] + PORT_SIDE_SLACK_MM));
-    if (!beside) continue;
-    face = Math.max(face, [0, 1, 2].reduce((sum, axis) => sum + (out[axis] > 0 ? box.max[axis] : box.min[axis]) * out[axis], 0));
-  }
-  return face - along;
-}
-
 // Depth from a port out to the face of the body box it sits in
 export function frontFace(position, out, boxes) {
   const along = position.reduce((sum, value, axis) => sum + value * out[axis], 0);
@@ -236,33 +221,12 @@ export function frontFace(position, out, boxes) {
   return face - along;
 }
 
-// Distance from a wall point out to the next cell edge along a side normal
-function cellEdge(position, normal) {
-  const axis = Math.abs(normal[0]) > Math.abs(normal[1]) ? 0 : 1;
-  const sign = Math.sign(normal[axis]);
-  const cells = (position[axis] * sign) / CELL_MM;
-  return (Math.ceil(cells - EDGE_SLACK) - cells) * CELL_MM;
-}
-
-// Shown stem: 1 mm off its wall, longer only where solid blocks its skin, within its cell
-function shownStem(ops, position, normal, stem) {
-  const cuts = openingsAt(ops, position, normal);
-  const shortest = Math.min(PORT_PAST_MM, stem);
-  const longest = Math.max(shortest, Math.min(stem, cellEdge(position, normal) + PORT_PAST_MM));
-  for (let length = shortest; length < longest; length += CLEAR_STEP_MM) {
-    const skin = ringPoints(position, normal, [0, PORT_STEM_MM, PORT_SKIN_MM / 2, PORT_SKIN_MM], clearSteps(length, length + PORT_SKIN_DEPTH_MM));
-    if (!skin.some((point) => blockedAt(ops, cuts, point))) return length;
-  }
-  return stem;
-}
-
-// Stem length that puts the skin clear of everything, or null
-export function stemClear(ops, position, normal, bodies = bodyPieces(ops)) {
+// Stem about 1 mm off its wall with the skin clear of everything, or null
+export function stemClear(ops, position, normal) {
   if (!seated(ops, position, normal)) return null;
   const cuts = openingsAt(ops, position, normal);
   let reached = CLEAR_START_MM;
-  const shortest = Math.min(bodyFace(position, normal, bodies), PORT_STEM_MAX_MM) + PORT_PAST_MM;
-  for (let length = shortest; length <= PORT_STEM_MAX_MM + PORT_PAST_MM; length += CLEAR_STEP_MM) {
+  for (let length = PORT_PAST_MM; length <= PORT_PAST_MM + PORT_STEM_SLACK_MM + 1e-9; length += CLEAR_STEP_MM) {
     // The foot may sit into a curved wall; openings count from the face
     const stem = ringPoints(position, normal, [0, PORT_STEM_MM], clearSteps(reached, length));
     if (stem.some((point) => carvedAt(ops, cuts, point))) return null;
@@ -275,13 +239,6 @@ export function stemClear(ops, position, normal, bodies = bodyPieces(ops)) {
     return ahead.some((point) => groupAt(ops, point)) ? null : length;
   }
   return null;
-}
-
-const bodyCache = new WeakMap();
-// Body boxes of a recipe, kept per ops list
-function bodiesOf(ops) {
-  if (!bodyCache.has(ops)) bodyCache.set(ops, bodyPieces(ops));
-  return bodyCache.get(ops);
 }
 
 const boundsCache = new WeakMap();
@@ -342,9 +299,9 @@ function portSpot(ops, rule, hit, side, others) {
   const reach = PORT_STEM_MAX_MM + PORT_PAST_MM + PORT_SKIN_DEPTH_MM + PORT_RAY_OUT_MM;
   const pad = (axis) => (normal[axis] ? PORT_SEAT_MM : PORT_SKIN_MM) + REGION_PAD_MM;
   const near = opsNear(ops, hit.point.map((value, axis) => value + Math.min(0, normal[axis] * reach) - pad(axis)), hit.point.map((value, axis) => value + Math.max(0, normal[axis] * reach) + pad(axis)));
-  const stem = stemClear(near, hit.point, normal, bodiesOf(ops));
+  const stem = stemClear(near, hit.point, normal);
   if (stem === null) return null;
-  const placed = { ...spot, stemMm: stem, tipMm: shownStem(near, hit.point, normal, stem) };
+  const placed = { ...spot, stemMm: stem };
   return others.every((other) => other.type === 'line' || apart(placed, other)) ? placed : null;
 }
 

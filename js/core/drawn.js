@@ -90,7 +90,6 @@ function blockingOps(ops) {
       if (!op.cut && bounds.max[2] - bounds.min[2] >= BODY_TALL_MM) body = body ? { min: body.min.map((value, axis) => Math.min(value, bounds.min[axis])), max: body.max.map((value, axis) => Math.max(value, bounds.max[axis])) } : bounds;
     }
     const inner = [];
-    const strictKept = [];
     for (const op of solid) {
       const bounds = shapeBounds(op.shape);
       const size = [0, 1, 2].map((axis) => bounds.max[axis] - bounds.min[axis]);
@@ -101,20 +100,17 @@ function blockingOps(ops) {
       const lip = !op.cut && ((past > 0 && past < PASS_PROTRUDE_MM) || strip);
       if (!lip) inner.push(op);
       if (!op.cut && (size[2] <= PASS_LOW_MM || slab)) continue;
-      strictKept.push(op);
       if (lip) continue;
       kept.push(op);
     }
-    passAnswers.set(ops, { kept, body, solid: inner, strict: { kept: strictKept, body, solid } });
+    passAnswers.set(ops, { kept, body, solid: inner });
   }
   return passAnswers.get(ops);
 }
 
 // Group of the solid a line may not pass at a local point, or null
-// strict: generated lines, where lips still block
-export function blockingAt(ops, local, strict = false) {
-  const answers = blockingOps(ops);
-  const { kept, body, solid } = strict ? answers.strict : answers;
+export function blockingAt(ops, local) {
+  const { kept, body, solid } = blockingOps(ops);
   const group = groupAt(kept, local);
   if (group || !body) return group;
   const inBody = [0, 1, 2].every((axis) => local[axis] > body.min[axis] && local[axis] < body.max[axis]);
@@ -122,7 +118,7 @@ export function blockingAt(ops, local, strict = false) {
 }
 
 // Longest stretch of a segment inside a real module solid, and which module
-export function insideDepth(context, from, to, strict = false) {
+export function insideDepth(context, from, to) {
   const length = distance(from, to);
   const shapes = boxesAlong(context, from, to).filter((box) => segmentHitsBox(from, to, box, 0));
   if (shapes.length === 0 || length < EPS_MM) return { mm: 0, module: null };
@@ -133,7 +129,7 @@ export function insideDepth(context, from, to, strict = false) {
   let module = null;
   for (let step = 0; step <= steps; step++) {
     const point = lerp(from, to, step / steps);
-    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && blockingAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point), strict));
+    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && blockingAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point)));
     run = hit ? run + piece : 0;
     if (hit && run > longest) {
       longest = run;
@@ -199,7 +195,7 @@ export function pipeRuns(from, target) {
 
 // A port's stem as a segment, wall to tip
 export function stemLine(port) {
-  const length = port.tipMm !== undefined ? port.tipMm : port.stemMm || 0;
+  const length = port.stemMm || 0;
   const size = Math.hypot(...port.normal) || 1;
   return { from: port.position, to: port.position.map((value, axis) => value + (port.normal[axis] / size) * length) };
 }
@@ -218,15 +214,13 @@ const nearStem = (point, stems) => stemsNear(point, stems).length > 0;
 
 // Shape of a pipe segment: a run along a surface (straight or slanted), a hop across a gap, or why not
 // stems: stems of the ports it leads into; it may leave the wall by their length to reach the tip
-// strict: generated lines, which run only straight along one axis
-function pipeShape(context, from, to, stems = [], strict = false) {
+function pipeShape(context, from, to, stems = []) {
   const steps = Math.max(2, Math.ceil(distance(from, to) / DRAW_SAMPLE_MM));
   const samples = Array.from({ length: steps + 1 }, (unused, step) => lerp(from, to, step / steps));
   const onSurface = samples.map((point) => nearStem(point, stems) || nearSurface(context, point));
-  const axes = [0, 1, 2].filter((axis) => Math.abs(to[axis] - from[axis]) > AXIS_TOL_MM).length;
-  if ((!strict || axes === 1) && onSurface.every(Boolean)) return { ok: true, kind: 'run' };
+  if (onSurface.every(Boolean)) return { ok: true, kind: 'run' };
   // Into a port the run may stand off the wall by the stem's length
-  const reach = !strict && stems.length > 0 ? PIPE_SURFACE_MM + Math.max(...stems.map((stem) => distance(stem.from, stem.to))) + PORT_TIP_NEAR_MM : 0;
+  const reach = stems.length > 0 ? PIPE_SURFACE_MM + Math.max(...stems.map((stem) => distance(stem.from, stem.to))) + PORT_TIP_NEAR_MM : 0;
   if (reach > 0 && samples.every((point, step) => onSurface[step] || nearSurface(context, point, reach))) return { ok: true, kind: 'run' };
   if (onSurface[Math.floor(steps / 2)]) return { ok: false, reason: 'not-straight' };
   if (!onSurface[0] || !onSurface[steps]) return { ok: false, reason: 'off-surface' };
@@ -238,15 +232,15 @@ function pipeShape(context, from, to, stems = [], strict = false) {
 }
 
 // One drawn segment: whether it may be placed and how it hangs
-// stems: stems of the segment's ports (stemLine); strict: the older rules generated lines keep
-export function checkSegment(context, type, from, to, stems = [], strict = false) {
+// stems: stems of the segment's ports (stemLine)
+export function checkSegment(context, type, from, to, stems = []) {
   if (distance(from, to) < EPS_MM) return { ok: false, reason: 'too-short', blocker: null };
   if (from[2] < -EPS_MM || to[2] < -EPS_MM) return { ok: false, reason: 'plinth', blocker: null };
   const rule = DRAW_RULES[type];
-  const depth = insideDepth(context, from, to, strict);
+  const depth = insideDepth(context, from, to);
   if (depth.mm > rule.cut) return { ok: false, reason: 'blocked', blocker: depth.module };
   if (type === 'water') {
-    const shape = pipeShape(context, from, to, strict ? [] : stems, strict);
+    const shape = pipeShape(context, from, to, stems);
     return shape.ok ? { ok: true, kind: shape.kind } : { ...shape, blocker: null };
   }
   // A wire lies flat along a wall, and sags across a gap
@@ -295,16 +289,15 @@ export function lineTotals(type, points, start = {}) {
 }
 
 // A whole drawn line: pivots on a real wall or by a port stem, every segment, then its budgets
-// given: [first, last] port stems (stemLine), or none; strict: the older rules generated lines keep
-export function checkLine(context, type, points, start = {}, given = [], strict = false) {
+// stems: [first, last] port stems (stemLine), or none
+export function checkLine(context, type, points, start = {}, stems = []) {
   const kinds = [];
-  const stems = strict ? [] : given;
   const floating = points.slice(1, -1).findIndex((point) => !nearStem(point, stems) && !nearWall(context, point));
   if (floating >= 0) return { ok: false, reason: 'off-surface', blocker: null, at: floating, kinds };
   for (let index = 1; index < points.length; index++) {
     // Into a port: from or to the port itself, or a pivot by its stem
     const ends = [index === 1 ? stems[0] : null, index === points.length - 1 ? stems[1] : null, ...stemsNear(points[index - 1], stems), ...stemsNear(points[index], stems)].filter(Boolean);
-    const segment = checkSegment(context, type, points[index - 1], points[index], ends, strict);
+    const segment = checkSegment(context, type, points[index - 1], points[index], ends);
     if (!segment.ok) return { ...segment, at: index - 1, kinds };
     kinds.push(segment.kind);
   }

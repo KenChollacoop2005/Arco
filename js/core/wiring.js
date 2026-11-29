@@ -236,8 +236,7 @@ function hangPoints(points, kinds, sagShare) {
 }
 
 // Route of a drawn connection checked by the drawing rules, shaped for the planners
-// strict: generated lines keep the older drawing rules
-export function drawnRoute(base, connection, wiring, strict = false) {
+export function drawnRoute(base, connection, wiring) {
   const first = portIn(base, connection.a);
   const second = portIn(base, connection.b);
   if (!first || !second) return { ok: false, reason: 'missing-port', points: [], blocker: null };
@@ -247,7 +246,7 @@ export function drawnRoute(base, connection, wiring, strict = false) {
   if (first.module === second.module) return { ok: false, reason: 'same-part', points: [first.position, second.position], blocker: null };
   const points = linePoints(first, second, connection.pivots);
   const start = drawnStart(base, wiring, connection, first, second);
-  const checked = checkLine(base.context, connection.type, points, start, [stemLine(first), stemLine(second)], strict);
+  const checked = checkLine(base.context, connection.type, points, start, [stemLine(first), stemLine(second)]);
   if (!checked.ok) return { ok: false, reason: checked.reason, points, blocker: checked.blocker, at: checked.at };
   const length = checked.totals.length;
   const cost = connection.type === 'water' ? { head: round(checked.totals.head) } : { reach: round(checked.totals.cells) };
@@ -265,7 +264,7 @@ export function drawnRoute(base, connection, wiring, strict = false) {
 }
 
 // Every connection checked in order (capacity and pair cap count earlier ones); pinned routes per type and the cut keys
-export function checkWiring(base, wiring, strict = false) {
+export function checkWiring(base, wiring) {
   const used = new Map();
   const pairs = new Map();
   const pinned = { power: [], water: [], line: [] };
@@ -275,7 +274,7 @@ export function checkWiring(base, wiring, strict = false) {
     let result = !first || !second ? { ok: false, reason: 'missing-port', points: [], blocker: null } : null;
     if (!result && [first, second].some((port) => (used.get(endKey(port)) || 0) >= port.capacity)) result = { ok: false, reason: 'port-full', points: [first.position, second.position], blocker: null };
     if (!result && (pairs.get(pairKey(first, second)) || 0) >= PAIR_CAPS[connection.type]) result = { ok: false, reason: 'pair-cap', points: [first.position, second.position], blocker: null };
-    if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring, strict) : plainRoute(base, connection);
+    if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring) : plainRoute(base, connection);
     if (result.ok && result.type === 'water' && !isDrawn(connection)) result = plainHead(base, wiring, connection, first, result);
     if (result.ok) {
       for (const port of [first, second]) used.set(endKey(port), (used.get(endKey(port)) || 0) + 1);

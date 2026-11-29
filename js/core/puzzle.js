@@ -416,7 +416,7 @@ function tryPuzzle(seed) {
   const answerBase = serviceBase(answerModules);
   const wires = prewire(answerBase, structureResults(answerModules, seed, {}, { base: answerBase }).services, seed);
   const wired = wiringEmpty(wires) ? plain : { ...plain, wires };
-  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false });
+  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false, decor: false });
   cache.set(layoutKey(wired, residentExtras([], {})), served);
   const fullyServed = (id) => ['water', 'power'].every((need) => ((served.services[need] && served.services[need].consumers) || {})[layoutId(id)]?.status === 'full');
   const servedIds = new Set(answer.modules.filter((instance) => fullyServed(instance.id)).map((instance) => instance.id));

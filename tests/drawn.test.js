@@ -363,7 +363,7 @@ test('a slanted pipe along a wall spends 1 head per cell sideways and 2 per stor
 test('the segment into a port may leave the wall to reach its stem tip, never through a body', () => {
   const wallX = wall(0);
   // Port with a long stem on the core wall; a pivot just past its tip is off every wall
-  const port = { position: [wallX, 5, 8], normal: [-1, 0, 0], tipMm: 6 };
+  const port = { position: [wallX, 5, 8], normal: [-1, 0, 0], stemMm: 6 };
   const other = { position: [wallX, 20, 8], normal: [-1, 0, 0] };
   const tipPivot = [wallX - 7, 5, 8];
   const wallPivot = [wallX - PIVOT_OFF_MM, 20, 16];

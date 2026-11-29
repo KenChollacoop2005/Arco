@@ -35,13 +35,13 @@ export function visiblePorts(ports, { showLines, hovered = null, selection = [] 
   return ports.filter((port) => (hovered !== null && port.module === hovered) || selection.includes(port.module));
 }
 
-// Port stem: 1 mm past the wall in front, longer only where its skin must clear
+// Port stem: about 1 mm past the wall in front
 // bodies: world body boxes {module, min, max}
 export function portStem(port, bodies) {
   const length = Math.hypot(...port.normal) || 1;
   const out = port.normal.map((value) => value / length);
   const face = frontFace(port.position, out, bodies.filter((box) => box.module === port.module));
-  const stem = port.tipMm !== undefined ? port.tipMm : Math.min(face, PORT_STEM_MAX_MM) + PORT_PAST_MM;
+  const stem = port.stemMm !== undefined ? port.stemMm : Math.min(face, PORT_STEM_MAX_MM) + PORT_PAST_MM;
   return { length: stem, out, tip: port.position.map((value, axis) => value + out[axis] * stem) };
 }
 
