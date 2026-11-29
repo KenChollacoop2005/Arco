@@ -10,15 +10,15 @@ import { runChecks } from '../js/core/checks.js';
 import { assemblySteps } from '../js/core/assembly.js';
 import { makeBudget, budgetCap, withinBudget, growRoll, generateLimits, growLimits, placeCap, budgetParams, budgetFromParams } from '../js/core/budget.js';
 
-// Generate and Grow results, re-recorded after arch open sides in masks and seeded extra ports
+// Generate and Grow results, re-recorded after pass-throughs (pt) and the port changes
 const BEFORE = {
-  'barbican mega 2': [213, '3a1d89ef24c889c3', 202, 'a4784b2e21487c7e'],
-  'habitat block 1': [32, 'f6d950171b5a0852', 36, 'e937d63569afce5c'],
-  'arco unit 1': [1, '534042fd6d38fa24', 46, '909421e8b1bd9ca2'],
-  'beton block 0': [25, '10716d36769c40c9', 34, 'c98db61180bda896'],
-  'golden mega 1': [200, '3d44f14afbc4ed34', 122, '2df7dc524781bd51'],
+  'barbican mega 2': [213, '82860c0adf10a4d2', 205, 'c6e0ef065a45a45b'],
+  'habitat block 1': [32, '9948fc1606faef75', 36, '230cb51d252bc2e8'],
+  'arco unit 1': [1, '534042fd6d38fa24', 46, 'c56a2ff0a0fd1ee4'],
+  'beton block 0': [25, 'eab31127dceeb86e', 34, 'd754640f27757f18'],
+  'golden mega 1': [200, '15f6c55d05bc225d', 122, '0a326d30314ceb51'],
 };
-const OPENING_BEFORE = [20, 'a2e6fc47108f7325'];
+const OPENING_BEFORE = [20, '985f38ceb3266de4'];
 
 const choicesOf = (name) => {
   const [seed, scale, level] = name.split(' ');
