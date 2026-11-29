@@ -214,6 +214,11 @@ export const PORT_PAST_MM = 1; // stem ends this far past the outer wall face
 export const PORT_STEM_MAX_MM = 25; // longest stem, deep in a recess
 export const PORT_SIDE_SLACK_MM = 0.5; // body boxes this close beside a port count
 export const PORT_END_SNAP_MM = 0.05; // a line end this close to a port moves to its stem tip
+export const PORT_STEM_MM = 1.3; // port stem radius
+export const PORT_SKIN_MM = 2.4; // widest skin on a stem end, shown size
+export const PORT_SKIN_DEPTH_MM = 0.6; // skin thickness past the stem end
+export const PORT_SEAT_MM = 0.8; // solid wall must lie this close under a stem foot
+export const PORT_SEAT_RIM_MM = 0.1; // solid wall kept round a stem foot
 
 // Strings: lines drawn by hand
 export const WIRE_BUDGET_CELLS = 8; // wire length from the last source or relay, cells

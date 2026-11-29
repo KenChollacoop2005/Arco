@@ -1,8 +1,8 @@
-import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_SIDE_SLACK_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_RELAYS, SOURCE_FAMILIES, PUMP_KINDS } from '../config.js';
+import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_RELAYS, SOURCE_FAMILIES, PUMP_KINDS } from '../config.js';
 import { hasPump } from './catalog.js';
 import { endKey, stringTypeOf } from './wiring.js';
+import { bodyFace } from './mounts.js';
 
-const SIDE_AXIS_MAX = 0.5; // normal parts below this are sideways axes
 export const HIDDEN_PORT_TYPES = ['line']; // decoration hooks: never shown, hovered or pressed
 
 // A port the player sees and may draw from
@@ -40,16 +40,9 @@ export function visiblePorts(ports, { showLines, hovered = null, selection = [] 
 export function portStem(port, bodies) {
   const length = Math.hypot(...port.normal) || 1;
   const out = port.normal.map((value) => value / length);
-  const along = port.position.reduce((sum, value, axis) => sum + value * out[axis], 0);
-  let face = along;
-  for (const box of bodies) {
-    if (box.module !== port.module) continue;
-    const beside = [0, 1, 2].every((axis) => Math.abs(out[axis]) >= SIDE_AXIS_MAX || (port.position[axis] >= box.min[axis] - PORT_SIDE_SLACK_MM && port.position[axis] <= box.max[axis] + PORT_SIDE_SLACK_MM));
-    if (!beside) continue;
-    const reach = [0, 1, 2].reduce((sum, axis) => sum + (out[axis] > 0 ? box.max[axis] : box.min[axis]) * out[axis], 0);
-    face = Math.max(face, reach);
-  }
-  const stem = Math.min(face - along, PORT_STEM_MAX_MM) + PORT_PAST_MM;
+  const face = bodyFace(port.position, out, bodies.filter((box) => box.module === port.module));
+  // Long enough for the body face and for the skin to clear nearby parts
+  const stem = Math.max(Math.min(face, PORT_STEM_MAX_MM) + PORT_PAST_MM, port.stemMm || 0);
   return { length: stem, out, tip: port.position.map((value, axis) => value + out[axis] * stem) };
 }
 

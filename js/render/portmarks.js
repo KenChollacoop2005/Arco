@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { sectionPlanes } from './materials.js';
 import { withCaution } from './caution.js';
 import { pathTube } from './tubes.js';
+import { PORT_STEM_MM } from '../config.js';
 import { segmentSketch, pairsOf } from '../core/linesketch.js';
 
 const LIFT_MM = 0.35; // glyphs sit this far off their wall
@@ -32,7 +33,7 @@ const HINT_DIAMOND_MM = 1.3; // relay hint half diagonal
 const HINT_DROP_MM = 0.85; // water source hint drop radius
 const HINT_SIGN_MM = [0.9, 0.2]; // plus and minus inside a hint ring
 const SCALES = { shown: 1.15, lit: 1.45, start: 1.6, hover: 1.8 }; // glyph size per state
-const STEM_MM = 1.3; // port stem radius
+const STEM_MM = PORT_STEM_MM; // port stem radius
 const STEM_SIDES = 16; // facets round a port stem
 const STEM_COLOR = 0x9a9893; // matte grey stem
 const STEM_ROUGHNESS = 0.95; // stem stays matte
