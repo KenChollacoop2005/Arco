@@ -385,7 +385,6 @@ app.structureListeners.push((result, phase) => {
   waterworks.setStream(result.stream || null);
   waterworks.setPours([]);
 });
-app.analysisListeners.push(() => waterworks.setBoxes(app.analysis && app.analysis.flows ? app.analysis.flows.ports : []));
 app.analysisListeners.push(() => waterworks.setPours(app.analysis && app.analysis.flows ? app.analysis.flows.pours || [] : []));
 app.modeListeners.push(() => waterworks.setShown(app.mode !== 'drawing'));
 
@@ -438,7 +437,7 @@ function refreshFlows() {
   strings.set(services ? { pipes: tipped(pipes), wires: tipped(wires), lines: tipped(lines), sheets, laundry, tarps } : {}, toggles.light);
   strings.setShown(linesShown() && app.mode !== 'drawing' && !query('#physicsToggle').checked);
 }
-bindToggle(toggles, query('#flowsToggle'), { id: 'flows', on: false });
+bindToggle(toggles, query('#flowsToggle'), { id: 'flows', on: false, remember: false });
 toggles.watch('flows', refreshFlows);
 app.analysisListeners.push(refreshFlows);
 app.modeListeners.push(refreshFlows);

@@ -18,7 +18,6 @@ export const STREAM_COLOR = 0x6fa7bd; // stream water
 export const STREAM_OPACITY = 0.85; // stream water opacity
 const POUR_LOOK = { runoff: [0xcfe6ee, 0.75], disposal: [0x5c5a33, 0.9] }; // clear runoff, murky brown-green sewage
 const BANK_COLOR = 0x8a857b; // stream bank strips
-const BOX_LOOK = [0x5d635b, 3, 3.8, 2.2]; // junction box color, width, height, depth
 
 // Flowing water: ripples move with Effects on; clip follows the section cut
 export function flowMaterial(color, opacity, clip = false) {
@@ -80,16 +79,15 @@ export function quadGeometry(quads) {
   return geometry;
 }
 
-// Stream, pours and junction boxes; render only, never picked or exported
+// Stream and pours; render only, never picked or exported
 export function createWaterworks(view) {
   const group = new THREE.Group();
   view.scene.add(group);
   const streamMaterial = flowMaterial(STREAM_COLOR, STREAM_OPACITY);
   const pourMaterials = Object.fromEntries(Object.entries(POUR_LOOK).map(([family, [color, opacity]]) => [family, flowMaterial(color, opacity, true)]));
   const bankMaterial = new THREE.MeshStandardMaterial({ color: BANK_COLOR, roughness: 0.9 });
-  const boxMaterial = new THREE.MeshStandardMaterial({ color: BOX_LOOK[0], roughness: 0.6, metalness: 0.2 });
   const cube = new THREE.BoxGeometry(1, 1, 1);
-  const parts = { stream: [], pours: [], boxes: [] };
+  const parts = { stream: [], pours: [] };
   let flowing = false;
 
   function drop(kind) {
@@ -174,32 +172,11 @@ export function createWaterworks(view) {
     refreshFlowing();
   }
 
-  // Junction boxes at relay brackets; a pass-through shows only its skin
-  function setBoxes(ports) {
-    drop('boxes');
-    const relays = ports.filter((port) => port.relay && !port.pass);
-    if (relays.length > 0) {
-      const mesh = new THREE.InstancedMesh(cube, boxMaterial, relays.length);
-      const [, wide, tall, deep] = BOX_LOOK;
-      const matrix = new THREE.Matrix4();
-      relays.forEach((port, order) => {
-        const size = port.normal[0] !== 0 ? [deep, wide, tall] : [wide, deep, tall];
-        const middle = port.position.map((value, axis) => value + (port.normal[axis] * deep) / 2);
-        matrix.makeScale(...size).setPosition(...middle);
-        mesh.setMatrixAt(order, matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      keep('boxes', mesh);
-    }
-    view.requestRender();
-  }
-
   return {
     group,
-    warm: [streamMaterial, ...Object.values(pourMaterials)].map((material) => ({ material, kind: 'mesh' })).concat([bankMaterial, boxMaterial].map((material) => ({ material, kind: 'instanced' }))),
+    warm: [streamMaterial, ...Object.values(pourMaterials)].map((material) => ({ material, kind: 'mesh' })).concat([bankMaterial].map((material) => ({ material, kind: 'instanced' }))),
     setStream,
     setPours,
-    setBoxes,
     setShown(on) {
       group.visible = on;
       view.requestRender();

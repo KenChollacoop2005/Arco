@@ -33,6 +33,7 @@ const NUDGE_STEP_MM = 0.25; // nudge step
 const SCAN_MAX = 400; // most spots one grid scan visits
 const SPREAD_SHARE = 0.618034; // golden ratio step spreads scan visits
 const SCAN_COARSE_MM = [1, 1]; // grid along and up, over the whole wall
+const EDGE_SLACK = 1e-3; // a wall this close to a cell edge counts as on it, cells
 
 // Rule presets: type, sides, each, height share (z) or mm (zMm), along, capacity, roof
 const GUTTER = { type: 'water-out', sides: 'facade', each: 'module', z: [0.86, 0.96], roof: true };
@@ -224,6 +225,37 @@ export function bodyFace(position, out, boxes) {
   return face - along;
 }
 
+// Depth from a port out to the face of the body box it sits in
+export function frontFace(position, out, boxes) {
+  const along = position.reduce((sum, value, axis) => sum + value * out[axis], 0);
+  let face = along;
+  for (const box of boxes) {
+    const holds = [0, 1, 2].every((axis) => position[axis] >= box.min[axis] - PORT_SIDE_SLACK_MM && position[axis] <= box.max[axis] + PORT_SIDE_SLACK_MM);
+    if (holds) face = Math.max(face, [0, 1, 2].reduce((sum, axis) => sum + (out[axis] > 0 ? box.max[axis] : box.min[axis]) * out[axis], 0));
+  }
+  return face - along;
+}
+
+// Distance from a wall point out to the next cell edge along a side normal
+function cellEdge(position, normal) {
+  const axis = Math.abs(normal[0]) > Math.abs(normal[1]) ? 0 : 1;
+  const sign = Math.sign(normal[axis]);
+  const cells = (position[axis] * sign) / CELL_MM;
+  return (Math.ceil(cells - EDGE_SLACK) - cells) * CELL_MM;
+}
+
+// Shown stem: 1 mm off its wall, longer only where solid blocks its skin, within its cell
+function shownStem(ops, position, normal, stem) {
+  const cuts = openingsAt(ops, position, normal);
+  const shortest = Math.min(PORT_PAST_MM, stem);
+  const longest = Math.max(shortest, Math.min(stem, cellEdge(position, normal) + PORT_PAST_MM));
+  for (let length = shortest; length < longest; length += CLEAR_STEP_MM) {
+    const skin = ringPoints(position, normal, [0, PORT_STEM_MM, PORT_SKIN_MM / 2, PORT_SKIN_MM], clearSteps(length, length + PORT_SKIN_DEPTH_MM));
+    if (!skin.some((point) => blockedAt(ops, cuts, point))) return length;
+  }
+  return stem;
+}
+
 // Stem length that puts the skin clear of everything, or null
 export function stemClear(ops, position, normal, bodies = bodyPieces(ops)) {
   if (!seated(ops, position, normal)) return null;
@@ -312,7 +344,7 @@ function portSpot(ops, rule, hit, side, others) {
   const near = opsNear(ops, hit.point.map((value, axis) => value + Math.min(0, normal[axis] * reach) - pad(axis)), hit.point.map((value, axis) => value + Math.max(0, normal[axis] * reach) + pad(axis)));
   const stem = stemClear(near, hit.point, normal, bodiesOf(ops));
   if (stem === null) return null;
-  const placed = { ...spot, stemMm: stem };
+  const placed = { ...spot, stemMm: stem, tipMm: shownStem(near, hit.point, normal, stem) };
   return others.every((other) => other.type === 'line' || apart(placed, other)) ? placed : null;
 }
 

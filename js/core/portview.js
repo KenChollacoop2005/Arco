@@ -1,7 +1,7 @@
 import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_RELAYS, SOURCE_FAMILIES, PUMP_KINDS } from '../config.js';
 import { hasPump } from './catalog.js';
 import { endKey, stringTypeOf } from './wiring.js';
-import { bodyFace } from './mounts.js';
+import { frontFace } from './mounts.js';
 
 export const HIDDEN_PORT_TYPES = ['line']; // decoration hooks: never shown, hovered or pressed
 
@@ -35,14 +35,13 @@ export function visiblePorts(ports, { showLines, hovered = null, selection = [] 
   return ports.filter((port) => (hovered !== null && port.module === hovered) || selection.includes(port.module));
 }
 
-// Port stem: from its wall out to just past its module's outer face
+// Port stem: 1 mm past the wall in front, longer only where its skin must clear
 // bodies: world body boxes {module, min, max}
 export function portStem(port, bodies) {
   const length = Math.hypot(...port.normal) || 1;
   const out = port.normal.map((value) => value / length);
-  const face = bodyFace(port.position, out, bodies.filter((box) => box.module === port.module));
-  // Long enough for the body face and for the skin to clear nearby parts
-  const stem = Math.max(Math.min(face, PORT_STEM_MAX_MM) + PORT_PAST_MM, port.stemMm || 0);
+  const face = frontFace(port.position, out, bodies.filter((box) => box.module === port.module));
+  const stem = port.tipMm !== undefined ? port.tipMm : Math.min(face, PORT_STEM_MAX_MM) + PORT_PAST_MM;
   return { length: stem, out, tip: port.position.map((value, axis) => value + out[axis] * stem) };
 }
 

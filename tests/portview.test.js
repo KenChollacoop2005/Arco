@@ -115,3 +115,10 @@ test('six port skins by role', () => {
   assert.equal(skin('water-in', 'housing'), 'water-in');
   assert.deepEqual(PORT_SKINS, ['power-source', 'power-relay', 'power', 'water-source', 'water-out', 'water-in']);
 });
+
+test('a stem stops 1 mm past the box it sits in, not a farther face beside it', () => {
+  // Port on a recessed wall box; a wider frame box sits just beside it
+  const boxes = [{ module: 0, min: [0, 0, 0], max: [16, 20, 25] }, { module: 0, min: [0, 21, 0], max: [24, 30, 25] }];
+  const stem = portStem({ module: 0, index: 0, position: [16, 19.9, 12], normal: [1, 0, 0] }, boxes);
+  assert.ok(Math.abs(stem.length - PORT_PAST_MM) < 1e-9);
+});
