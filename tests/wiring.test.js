@@ -46,8 +46,13 @@ test('capacity and the pair cap count manual strings, and no port or pair goes o
   const checked = checkWiring(base, wiring).connections;
   assert.deepEqual(checked.map((entry) => entry.ok), [...Array(start.capacity).fill(true), false]);
   assert.equal(checked[start.capacity].reason, 'port-full');
-  // One pipe per pair at most
-  const pipe = portsOf('water-out').flatMap((out) => portsOf('water-in').map((inlet) => orient(out, inlet).connection)).find((connection) => manualRoute(base, connection).ok);
+  // One pipe per pair at most; a routable pipe counts only with the head
+  const routable = portsOf('water-out').flatMap((out) => portsOf('water-in').map((inlet) => orient(out, inlet).connection)).filter((connection) => manualRoute(base, connection).ok);
+  const pipe = routable.find((connection) => checkWiring(base, { connections: [connection], cuts: [] }).connections[0].ok);
+  for (const connection of routable) {
+    const alone = checkWiring(base, { connections: [connection], cuts: [] }).connections[0];
+    assert.ok(alone.ok || ['out-of-head', 'gravity-climb'].includes(alone.reason), alone.reason);
+  }
   const twice = checkWiring(base, { connections: [pipe, pipe], cuts: [] }).connections;
   assert.equal(MAX_PIPES_PER_PAIR, 1);
   assert.deepEqual(twice.map((entry) => entry.reason || 'ok'), ['ok', 'pair-cap']);
