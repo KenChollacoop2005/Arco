@@ -3,8 +3,8 @@ import { COPY } from './copy.js';
 import { renderBuildCards, CATEGORY_COPY } from './cards.js';
 import { confirmAt } from './confirm.js';
 import { FAMILIES } from '../core/catalog.js';
-import { variantKey, cellInPlinth } from '../core/grid.js';
-import { CELL_MM } from '../config.js';
+import { variantKey, cellInPlinth, footprintSize } from '../core/grid.js';
+import { CELL_MM, STORY_MM } from '../config.js';
 import { STATE_HIDDEN, STATE_NORMAL, STATE_SELECTED } from '../render/materials.js';
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
@@ -13,6 +13,9 @@ const SANDBOX_COUNT = Infinity; // pieces of each saved module in the sandbox
 const COPY_PREFIX = 'copy:'; // key of a duplicate, never a saved card
 const MOVE_PREFIX = 'move:'; // key of a placed module being moved
 const TRAY_SKIP = '.button-grid, .field-row, summary'; // controls in the drawer, not the tray
+const SIDE_FACE_MAX_Z = 0.5; // a hit normal flatter than this is a side face
+const LEVEL_DOWN_KEY = 'q'; // ghost one rest level down its column
+const LEVEL_UP_KEY = 'e'; // ghost one rest level up its column
 
 // Hooks: show(modules, {only}), grow(modules, zone), targetAt(event), rayAt(event), moved(id, instance)
 export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
@@ -26,6 +29,9 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   // True while a pick-up has cut the lifted module's lines
   let liftCut = false;
   let turn = 0;
+  // Q and E steps within the ghost's column, reset when the column changes
+  let levelShift = 0;
+  let shiftColumn = '';
   let pointerEvent = null;
   let entries = [];
   let tray = null;
@@ -76,9 +82,16 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     liftCut = false;
   }
 
-  // Searches along the pointer ray, so raised spans over gaps can be reached
-  function ghostAt(event) {
-    if (!event) return null;
+  // A module's side face puts the ghost beside it at that story; else along the pointer ray
+  function baseGhost(event) {
+    const surface = hooks.surfaceAt ? hooks.surfaceAt(event) : null;
+    if (surface && surface.module && Math.abs(surface.normal[2]) < SIDE_FACE_MAX_Z) {
+      const [sizeX, sizeY] = footprintSize(picked.variant.fp, turn);
+      const across = Math.abs(surface.normal[0]) > Math.abs(surface.normal[1]) ? [Math.sign(surface.normal[0]) * sizeX, 0] : [0, Math.sign(surface.normal[1]) * sizeY];
+      const level = Math.max(0, Math.floor(surface.point[2] / STORY_MM));
+      return build.ghost(picked.variant, surface.point[0] + (across[0] * CELL_MM) / 2, surface.point[1] + (across[1] * CELL_MM) / 2, turn, { level });
+    }
+    // Searches along the pointer ray, so raised spans over gaps can be reached
     if (hooks.rayAt) {
       const ray = hooks.rayAt(event);
       const found = build.ghostOnRay(picked.variant, ray, turn, ray.floor);
@@ -86,6 +99,19 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     }
     const target = hooks.targetAt(event);
     return target ? build.ghost(picked.variant, target.x, target.y, turn) : null;
+  }
+
+  // Base ghost, then Q and E steps within its column
+  function ghostAt(event) {
+    if (!event) return null;
+    const found = baseGhost(event);
+    if (!found) return null;
+    const column = `${found.instance.x},${found.instance.y},${turn},${picked.key}`;
+    if (column !== shiftColumn) {
+      shiftColumn = column;
+      levelShift = 0;
+    }
+    return levelShift === 0 ? found : build.ghostCell(picked.variant, found.instance.x, found.instance.y, turn, { level: found.instance.z, shift: levelShift });
   }
 
   function refreshGhost() {
@@ -226,6 +252,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     else if (command && (key === 'y' || key === 'z')) step(build.redo());
     else if (command) return;
     else if (key === 'r') rotate();
+    else if ((key === LEVEL_DOWN_KEY || key === LEVEL_UP_KEY) && picked) {
+      levelShift += key === LEVEL_UP_KEY ? 1 : -1;
+      refreshGhost();
+    }
     else if (key === 'delete' || key === 'backspace') remove();
     else if (key === 'escape' && picked) pick(null);
     else return;

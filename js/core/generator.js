@@ -222,7 +222,7 @@ function place(ctx, spec) {
   }
   // Grow here: new modules only inside the zone sphere
   if (ctx.opts.zone && !instanceInZone(instance, ctx.opts.zone)) return null;
-  if (!checkPlacement(ctx.world, instance, { cap: Math.max(MAX_MODULES, ctx.limit), stream: ctx.stream }).ok) return null;
+  if (!checkPlacement(ctx.world, instance, { cap: Math.max(MAX_MODULES, ctx.limit), stream: ctx.stream, strictCaps: true }).ok) return null;
   return addModule(ctx.world, instance);
 }
 

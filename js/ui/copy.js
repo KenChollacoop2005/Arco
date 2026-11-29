@@ -374,6 +374,8 @@ export const COPY = {
   legendGrowHereKeys: 'Click or Enter, Esc stops',
   legendRotate: 'Rotate a part',
   legendRotateKeys: 'R',
+  legendLevel: 'Place under something',
+  legendLevelKeys: 'Point at a side face; Q down, E up',
   legendUndo: 'Undo, redo',
   legendUndoKeys: 'Ctrl Z, Ctrl Y',
   legendDelete: 'Delete a part',

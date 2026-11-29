@@ -326,6 +326,7 @@ const builder = setupBuild(app, canvas, modules, collectionPanel, {
   grow: growStructure,
   targetAt: (event) => picker.targetAt(event),
   rayAt: (event) => picker.rayAt(event),
+  surfaceAt: (event) => picker.surfaceAt(event),
   idAt: (event) => picker.idAt(event),
   moved: (id, instance) => residents.follow(id, instance),
   rewire: () => rewire(),

@@ -15,6 +15,10 @@ import { FAMILIES, OPEN_SIDE_FAMILIES, STANDING_FAMILIES, canSupport, defaultPla
 
 export const placementOf = (instance) => instance.placement || defaultPlacement(instance);
 
+// Light fixtures placed by hand may stand under an overhang or bridge; they still carry nothing
+export const UNDER_OK_FAMILIES = ['lamppost', 'floodlight'];
+const strictCap = (instance, strict) => placementOf(instance) === 'Cap' && (strict || !UNDER_OK_FAMILIES.includes(instance.family));
+
 // Platform mask from where it sits: a side beside a module is open, the rest face out
 export function outwardMask(world, instance) {
   let mask = 0;
@@ -97,6 +101,7 @@ const DOCK_REASON = 'A dock face only takes a bridge end at its base';
 const PLUG_REASON = 'A docked bridge needs a dock face at both ends, at its own level';
 const GAP_REASON = 'A docked bridge needs an open gap under it';
 const CLOSE_REASON = 'That would close the gap under a docked bridge';
+const CAP_REASON = 'A roof piece needs a top under every cell';
 
 // Reason two facing sides cannot meet, or ''
 function facingReason(first, rawFirst, second, rawSecond) {
@@ -167,11 +172,11 @@ function anythingAbove(world, instance, top) {
   return false;
 }
 
-function capBelow(world, instance) {
+function capBelow(world, instance, strict) {
   for (const [cellX, cellY] of instanceCells(instance)) {
     for (let level = instance.z - 1; level >= 0; level--) {
       const other = moduleAt(world, cellX, cellY, level);
-      if (other && other.id !== instance.id && placementOf(other) === 'Cap') return true;
+      if (other && other.id !== instance.id && strictCap(other, strict)) return true;
     }
   }
   return false;
@@ -214,7 +219,7 @@ function reserveConflict(world, instance, cells) {
   return '';
 }
 
-// Reason text is draft UI copy
+// Reason text is draft UI copy; strictCaps: lights too keep everything off their column (the generator)
 export function checkPlacement(world, instance, options = {}) {
   const family = FAMILIES[instance.family];
   const cells = instanceCells(instance);
@@ -243,6 +248,8 @@ export function checkPlacement(world, instance, options = {}) {
   // A module with nothing under it may hang in a support's rigid group
   const hangs = !STANDING_FAMILIES.includes(instance.family) && groupCarried([...world.modules.values()], instance, instanceCells);
   if (!docked && !supports.some(Boolean) && !hangs) return { ok: false, reason: 'No support below' };
+  // Roof pieces sit fully on tops: every cell needs one under it
+  if (!docked && placementOf(instance) === 'Cap' && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
   for (const support of supports) {
     if (!docked && support && support !== 'plinth' && !canSupport(support)) {
       return { ok: false, reason: 'Nothing can sit on that part' };
@@ -252,10 +259,10 @@ export function checkPlacement(world, instance, options = {}) {
     return { ok: false, reason: 'Needs support at both ends' };
   }
   const top = worldHeight(world) + 1;
-  if (placementOf(instance) === 'Cap' && anythingAbove(world, instance, top)) {
+  if (strictCap(instance, options.strictCaps) && anythingAbove(world, instance, top)) {
     return { ok: false, reason: 'Top level only' };
   }
-  if (capBelow(world, instance)) return { ok: false, reason: 'Nothing can sit over a cap' };
+  if (capBelow(world, instance, options.strictCaps)) return { ok: false, reason: 'Nothing can sit over a cap' };
   if (!canSupport(instance)) {
     for (const [cellX, cellY] of cells) {
       const above = moduleAt(world, cellX, cellY, instance.z + instance.h);

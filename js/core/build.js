@@ -1,6 +1,6 @@
 import { emptyWiring, keepWiring, mapWiring } from './wiring.js';
 import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
-import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, SIDES } from './grid.js';
+import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, moduleAt, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
 
@@ -35,6 +35,29 @@ export function snapOrigin(xMm, yMm, footprintId, rot) {
 export function restLevel(world, footprintId, rot, originX, originY) {
   const top = worldHeight(world);
   return Math.max(...footprintCells(footprintId, rot).map(([cellX, cellY]) => columnTop(world, originX + cellX, originY + cellY, top)));
+}
+
+// Levels where the footprint is free for its height and something holds it, low to high
+export function restLevels(world, footprintId, rot, originX, originY, height) {
+  const cells = footprintCells(footprintId, rot).map(([cellX, cellY]) => [originX + cellX, originY + cellY]);
+  const levels = [];
+  for (let level = 0; level <= worldHeight(world); level++) {
+    const free = cells.every(([cellX, cellY]) => Array.from({ length: height }, (unused, step) => moduleAt(world, cellX, cellY, level + step)).every((other) => !other));
+    const held = level === 0 || cells.some(([cellX, cellY]) => {
+      const below = moduleAt(world, cellX, cellY, level - 1);
+      return !!below && below.z + below.h === level;
+    });
+    if (free && held) levels.push(level);
+  }
+  return levels;
+}
+
+// Rest level at or under a wanted level, then stepped by shift within the column
+export function pickLevel(levels, wanted, shift = 0) {
+  if (levels.length === 0) return wanted;
+  let index = levels.length - 1;
+  while (index > 0 && levels[index] > wanted) index--;
+  return levels[Math.max(0, Math.min(levels.length - 1, index + shift))];
 }
 
 // Lowest level where a docked bridge meets two docks
@@ -175,13 +198,20 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
     },
     canUndo: () => undoStack.length > 0,
     canRedo: () => redoStack.length > 0,
-    // Snapped, stacked candidate under a point in mm
-    ghost(variant, xMm, yMm, rot) {
+    // Snapped candidate under a point in mm: on the column top, or at a wanted level; shift steps rest levels
+    ghost(variant, xMm, yMm, rot, options = {}) {
       const turn = rot & 3;
       const [originX, originY] = snapOrigin(xMm, yMm, variant.fp, turn);
+      return this.ghostCell(variant, originX, originY, turn, options);
+    },
+    // Candidate at an origin cell; level: wanted level (the rest level at or under it is used)
+    ghostCell(variant, originX, originY, rot, { level = null, shift = 0 } = {}) {
+      const turn = rot & 3;
       const world = worldFromModules(standing());
-      const instance = { ...normalizeVariant(variant), x: originX, y: originY, z: restLevel(world, variant.fp, turn, originX, originY), rot: turn };
-      if (isDocked(instance)) instance.z = dockLevel(world, instance, placeCap);
+      const top = restLevel(world, variant.fp, turn, originX, originY);
+      const instance = { ...normalizeVariant(variant), x: originX, y: originY, z: top, rot: turn };
+      if (isDocked(instance) && level === null) instance.z = dockLevel(world, instance, placeCap);
+      if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
       if (FAMILIES[instance.family].disabled) return { instance, ok: false, reason: DISABLED_REASON };
       const result = checkPlacement(world, instance, { cap: placeCap, stream: placeStream });
       return { instance, ok: result.ok, reason: result.reason };
