@@ -85,13 +85,10 @@ export function unusedTrayPieces(puzzle, layout) {
   return trayTotal(puzzle) - fromTray;
 }
 
-// Site pieces returned and not placed back: per key, returned less those of the key placed
+// Site pieces returned to the tray; placing one back refunds nothing
 export function demolishedCount(puzzle, layout) {
-  const returned = returnedKeys(puzzle, layout);
-  const placed = new Map();
-  for (const piece of layout.pieces) placed.set(piece.key, (placed.get(piece.key) || 0) + 1);
   let count = 0;
-  for (const [key, total] of returned) count += Math.max(0, total - (placed.get(key) || 0));
+  for (const total of returnedKeys(puzzle, layout).values()) count += total;
   return count;
 }
 

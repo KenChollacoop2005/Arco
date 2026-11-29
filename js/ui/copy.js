@@ -109,7 +109,7 @@ export const COPY = {
   anchorNote: 'This piece anchors the site (a core, the ground floor, or under one), so it stays put.',
   anchorChip: 'Anchor',
   siteChip: 'Site piece',
-  siteNote: 'Part of the site. Returning it to the tray costs 3 points (demolition); placing it back refunds them.',
+  siteNote: 'Part of the site. Returning it to the tray costs 3 points (demolition), even if you place it back later.',
   siteCard: 'Site · -3',
   demolishTitle: 'Remove this site piece? Removing a site piece costs 3 points (demolition).',
   demolishOk: 'Remove',

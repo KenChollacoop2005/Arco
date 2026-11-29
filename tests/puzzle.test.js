@@ -136,9 +136,9 @@ test('movable site: pieces move, turn or return to the tray; anchors stay; retur
   assert.equal(unusedTrayPieces(SMALL_PUZZLE, { ...base, site: { 5: null } }), 2);
   assert.equal(unusedTrayPieces(SMALL_PUZZLE, again), 2);
   assert.equal(unusedTrayPieces(SMALL_PUZZLE, { pieces: [{ key: variantKey(SPARE), cell: [0, 3, 0], rot: 0 }], residents: {} }), 1);
-  // A returned site piece costs its demolition until it is placed back
+  // A returned site piece costs its demolition, placed back or not
   assert.equal(scorePuzzleLayout(SMALL_PUZZLE, { ...base, site: { 5: null } }).score.points, unusedPoints(2) + POINTS.demolition);
-  assert.equal(scorePuzzleLayout(SMALL_PUZZLE, again).score.points, unusedPoints(2));
+  assert.equal(scorePuzzleLayout(SMALL_PUZZLE, again).score.points, unusedPoints(2) + POINTS.demolition);
 });
 
 test('the par climb scores at most PAR_MAX_BUILDS new structures', () => {

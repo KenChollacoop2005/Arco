@@ -18,15 +18,15 @@ test('demolition costs 3 points per returned site piece, as a named constant', (
   assert.equal(scoreLayout([], {}).contributions.some((item) => item.kind === 'demolition'), false);
 });
 
-test('a returned site piece counts until it goes back on the plinth', () => {
+test('a returned site piece keeps its cost when placed back; the start has none', () => {
   const movable = puzzle.site.find((instance) => !anchorIds(puzzle.site).has(instance.id));
   assert.ok(movable, 'the fixture has a movable site piece');
   const key = variantKey(movable);
   const returned = { pieces: [], residents: {}, site: { [movable.id]: null } };
   assert.equal(demolishedCount(puzzle, returned), 1);
-  // Placed back anywhere as a tray piece of its key: refunded
+  // Placed back anywhere as a tray piece of its key: no refund
   const back = { ...returned, pieces: [{ key, cell: [movable.x, movable.y, movable.z], rot: movable.rot }] };
-  assert.equal(demolishedCount(puzzle, back), 0);
+  assert.equal(demolishedCount(puzzle, back), 1);
   assert.equal(demolishedCount(puzzle, { pieces: [], residents: {} }), 0);
 });
 
