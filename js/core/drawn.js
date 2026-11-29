@@ -281,7 +281,7 @@ export function readout(type, points, start = {}) {
 const sameEnd = (first, second) => first.module === second.module && first.index === second.index;
 
 // Head of the water leaving a module: pumps and sources give their own, others pass on what reaches them
-// lines: water lines {a, b, points, head?}; seen guards loops
+// lines: drawn water lines {a, b, points}; seen guards loops
 export function headAt(modules, lines, port, seen = new Set()) {
   const instance = modules.find((entry) => entry.id === port.module);
   if (!instance || port.roof) return { head: GRAVITY_HEAD, gravity: true };
@@ -295,8 +295,7 @@ export function headAt(modules, lines, port, seen = new Set()) {
     if (line.b.module !== instance.id || seen.has(line.a.module) || line.a.module === instance.id) continue;
     const above = headAt(modules, lines, line.a, next);
     const climbs = above.gravity && inner.up > AXIS_TOL_MM;
-    const spent = line.head !== undefined ? line.head : measureLine(line.points).head;
-    const left = { head: climbs ? -1 : above.head - spent - inner.head, gravity: above.gravity };
+    const left = { head: climbs ? -1 : above.head - measureLine(line.points).head - inner.head, gravity: above.gravity };
     if (!best || left.head > best.head) best = left;
   }
   return best || { head: GRAVITY_HEAD, gravity: true };

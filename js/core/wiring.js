@@ -1,4 +1,4 @@
-import { CELL_MM, AXIS_TOL_MM, PIPE_MAX_MM, MAX_WIRES_PER_PAIR, MAX_PIPES_PER_PAIR, MAX_LINES_PER_PAIR, PIPE_HOP_SAG, WIRE_SAG, CURVE_STEPS } from '../config.js';
+import { CELL_MM, PIPE_MAX_MM, MAX_WIRES_PER_PAIR, MAX_PIPES_PER_PAIR, MAX_LINES_PER_PAIR, PIPE_HOP_SAG, WIRE_SAG, CURVE_STEPS } from '../config.js';
 import { structureMounts } from './mounts.js';
 import { stringContext, pathBlocked, sagPoints, makeString } from './strings.js';
 import { pipeSearch, pipePath, pathHead } from './pipes.js';
@@ -12,7 +12,6 @@ export const WIRE_TYPES = ['power', 'water', 'line']; // string types a player c
 export const WIRE_REASONS = ['missing-port', 'incompatible', 'same-port', 'same-part', 'port-full', 'pair-cap', 'too-long', 'blocked', 'no-route', 'not-level', 'not-power', 'not-water', 'loop', ...DRAW_REASONS]; // why a connection is refused
 export const PAIR_CAPS = { power: MAX_WIRES_PER_PAIR, water: MAX_PIPES_PER_PAIR, line: MAX_LINES_PER_PAIR }; // most strings per port pair
 const COST_ROUND = 10; // costs shown to a tenth
-const HEAD_EPS = 1e-6; // head shortfall below this counts as none
 
 // String type a port takes, or null
 export function stringTypeOf(portType) {
@@ -179,38 +178,16 @@ export function manualRoute(base, connection) {
   return { ok: true, type: 'line', line: found.line, points: found.line.points, length: found.line.length, cost: { cells: round(found.line.length / CELL_MM) } };
 }
 
-// Plain route of a connection, cached on the base by its two ends
-function plainRoute(base, connection) {
-  if (!base.plainRoutes) base.plainRoutes = new Map();
-  const key = endKey(connection.a) + '>' + endKey(connection.b);
-  if (!base.plainRoutes.has(key)) base.plainRoutes.set(key, manualRoute(base, connection));
-  return base.plainRoutes.get(key);
-}
-
-// Lines of one type as {a, b, points}, for upstream budgets; skip leaves one out
+// Drawn lines of one type as {a, b, points}, for upstream budgets; skip leaves one out
 function drawnLines(base, wiring, type, skip = null) {
   const out = [];
   for (const connection of wiring.connections) {
-    if (connection === skip || connection.type !== type) continue;
+    if (connection === skip || connection.type !== type || !isDrawn(connection)) continue;
     const first = portIn(base, connection.a);
     const second = portIn(base, connection.b);
-    if (!first || !second) continue;
-    if (isDrawn(connection)) out.push({ a: first, b: second, points: linePoints(first, second, connection.pivots) });
-    // Plain pipes spend the head of their routed pipe
-    else if (type === 'water') {
-      const route = plainRoute(base, connection);
-      if (route.ok) out.push({ a: first, b: second, points: route.points, head: linkCost(route.size) });
-    }
+    if (first && second) out.push({ a: first, b: second, points: linePoints(first, second, connection.pivots) });
   }
   return out;
-}
-
-// A plain pipe spends head like a drawn one: refused when it runs out or gravity water climbs
-function plainHead(base, wiring, connection, first, result) {
-  const start = headAt(base.modules, drawnLines(base, wiring, 'water', connection), first);
-  if (start.gravity && result.size.up > AXIS_TOL_MM) return { ok: false, reason: 'gravity-climb', points: result.points, blocker: null };
-  if (linkCost(result.size) > start.head + HEAD_EPS) return { ok: false, reason: 'out-of-head', points: result.points, blocker: null };
-  return result;
 }
 
 // Where a drawn line starts its budget: head at its outlet, or wire already spent upstream
@@ -274,8 +251,7 @@ export function checkWiring(base, wiring) {
     let result = !first || !second ? { ok: false, reason: 'missing-port', points: [], blocker: null } : null;
     if (!result && [first, second].some((port) => (used.get(endKey(port)) || 0) >= port.capacity)) result = { ok: false, reason: 'port-full', points: [first.position, second.position], blocker: null };
     if (!result && (pairs.get(pairKey(first, second)) || 0) >= PAIR_CAPS[connection.type]) result = { ok: false, reason: 'pair-cap', points: [first.position, second.position], blocker: null };
-    if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring) : plainRoute(base, connection);
-    if (result.ok && result.type === 'water' && !isDrawn(connection)) result = plainHead(base, wiring, connection, first, result);
+    if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring) : manualRoute(base, connection);
     if (result.ok) {
       for (const port of [first, second]) used.set(endKey(port), (used.get(endKey(port)) || 0) + 1);
       pairs.set(pairKey(first, second), (pairs.get(pairKey(first, second)) || 0) + 1);
