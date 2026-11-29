@@ -203,6 +203,8 @@ export function figureSurface(figure, keep = () => true) {
 export const FIGURE_VIEW = { azimuth: -68, elevation: 10 }; // portraits: front three-quarter, slightly above
 const CARD_BELOW_NECK = 0.24; // card crop this far under the shoulders, share of height
 const CARD_ABOVE_HEAD = 0.04; // card room over the head, share of height
+const CARD_HALF_M = 0.8; // card portrait half height, metres, the same for every resident
+const CARD_DROP_M = 0.2; // card portrait centre this far under the head centre, metres
 
 // Head-and-shoulders crop line and top, mm
 export function cardFrame(figure) {
@@ -210,6 +212,17 @@ export function cardFrame(figure) {
 }
 
 const figureTopOf = (figure) => Math.max(...figure.parts.filter((part) => part.bone === 'head').map((part) => (part.kind === 'sphere' ? part.c[2] + part.r : part.kind === 'dome' ? part.c[2] + part.h : part.c ? part.c[2] + (part.r || 0) : 0)));
+
+// Card view window: fixed on the head for everyone, whatever they wear or carry
+export function cardWindow(figure, width, height) {
+  const { right, up } = viewBasis(FIGURE_VIEW);
+  const mmPerM = figure.heightMm / figure.params.height;
+  const centre = figure.joints.head.map((value, axis) => value - (axis === 2 ? CARD_DROP_M * mmPerM : 0));
+  const half = CARD_HALF_M * mmPerM;
+  const middleX = dot3(centre, right);
+  const middleY = dot3(centre, up);
+  return { minX: middleX - half * (width / height), maxX: middleX + half * (width / height), minY: middleY - half, maxY: middleY + half };
+}
 
 // Portrait pixels from the 3D figure with the module thumbnail renderer; frame 'card' or 'full'
 export function figurePortrait(figure, { width, height, frame = 'full' }) {
@@ -221,20 +234,11 @@ export function figurePortrait(figure, { width, height, frame = 'full' }) {
   };
   const count = surface.positions.length / 3;
   let bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-  const crop = frame === 'card' ? cardFrame(figure) : null;
   for (let vertex = 0; vertex < count; vertex++) {
-    const [x, y, z] = flat(vertex);
-    if (crop && (z < crop.bottom || z > crop.top)) continue;
+    const [x, y] = flat(vertex);
     bounds = { minX: Math.min(bounds.minX, x), maxX: Math.max(bounds.maxX, x), minY: Math.min(bounds.minY, y), maxY: Math.max(bounds.maxY, y) };
   }
-  // Card: centred on the head, as wide as it is tall
-  if (crop) {
-    const head = figure.joints.head;
-    const middle = dot3(head, right);
-    const span = Math.max(bounds.maxY - bounds.minY, (bounds.maxX - bounds.minX) * 0.8) / 2;
-    const centreY = (bounds.maxY + bounds.minY) / 2;
-    bounds = { minX: middle - span * (width / height), maxX: middle + span * (width / height), minY: centreY - span, maxY: centreY + span };
-  }
+  if (frame === 'card') bounds = cardWindow(figure, width, height);
   const sample = surface.pattern ? (u, v) => linearColor(patternAt(surface.pattern, surface.pattern.base, u, v)) : null;
   return rasterThumb(Float32Array.from(surface.positions), Uint32Array.from(surface.index), Float32Array.from(surface.colors), width, {
     height,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { figureParams, makeFigure, figureTop, partTop, PROFILES, FEATURES, ACCESSORIES, PATTERNS, BONES } from '../js/core/figure.js';
-import { figureBatches, figurePortrait, patternAt, cardFrame } from '../js/core/figuremesh.js';
+import { figureBatches, figurePortrait, patternAt, cardFrame, cardWindow } from '../js/core/figuremesh.js';
 import { FIGURE_HEIGHT_M, FIGURE_STORY_M, STORY_MM, FIGURE_PATTERN_SHARE, FIGURE_FEATURE_NONE_SHARE, FIGURE_FEATURE_WEIGHTS, FIGURE_ACCESSORY_NONE_SHARE } from '../js/config.js';
 
 const SEEDS = Array.from({ length: 300 }, (unused, index) => (index * 2654435761) >>> 0);
@@ -170,4 +170,29 @@ test('no head feature reaches inside the head on 1,000 seeds', () => {
       }
     }
   }
+});
+
+test('every portrait uses one framing on the head, whatever feature or accessory', () => {
+  // Pairs with the same height and head size but different things on or in hand
+  const groups = new Map();
+  for (const seed of SEEDS) {
+    const params = figureParams(seed);
+    const key = `${params.height}:${params.headSize}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(seed);
+  }
+  let compared = 0;
+  for (const seeds of groups.values()) {
+    const figures = seeds.map(makeFigure);
+    const first = figures[0];
+    for (const other of figures.slice(1)) {
+      if (other.params.feature === first.params.feature && other.params.accessory === first.params.accessory) continue;
+      assert.deepEqual(cardWindow(other, 64, 64), cardWindow(first, 64, 64));
+      compared++;
+    }
+  }
+  assert.ok(compared > 20, `pairs compared ${compared}`);
+  // The window is the same size in metres for everyone
+  const sizes = SEEDS.slice(0, 40).map((seed) => { const figure = makeFigure(seed); const view = cardWindow(figure, 64, 64); return Math.round(((view.maxY - view.minY) / figure.heightMm) * figure.params.height * 1000); });
+  assert.equal(new Set(sizes).size, 1);
 });

@@ -1,7 +1,7 @@
 import { figurePortrait } from '../core/figuremesh.js';
 
 const PIXEL_SCALE = 2; // canvas pixels per CSS pixel
-const FULL_PX = [140, 186]; // full figure portrait, CSS pixels
+const FULL_PX = [140, 186]; // tall portrait, CSS pixels
 const CARD_PX = 96; // square card portrait, CSS pixels
 const fullCache = new Map();
 const cardCache = new Map();
@@ -22,8 +22,8 @@ function rendered(cache, looks, figure, width, height, frame) {
 
 export const accentCss = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
-// Full figure portrait PNG, cached per looks seed
-export const portraitOf = (looks, figure) => rendered(fullCache, looks, figure, FULL_PX[0] * PIXEL_SCALE, FULL_PX[1] * PIXEL_SCALE, 'full');
+// Tall portrait PNG, cached per looks seed; the same head-and-shoulders framing as the card
+export const portraitOf = (looks, figure) => rendered(fullCache, looks, figure, FULL_PX[0] * PIXEL_SCALE, FULL_PX[1] * PIXEL_SCALE, 'card');
 
 // Square head-and-shoulders card portrait PNG, cached per looks seed
 export const cardPortraitOf = (looks, figure) => rendered(cardCache, looks, figure, CARD_PX * PIXEL_SCALE, CARD_PX * PIXEL_SCALE, 'card');
