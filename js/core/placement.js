@@ -248,8 +248,8 @@ export function checkPlacement(world, instance, options = {}) {
   // A module with nothing under it may hang in a support's rigid group
   const hangs = !STANDING_FAMILIES.includes(instance.family) && groupCarried([...world.modules.values()], instance, instanceCells);
   if (!docked && !supports.some(Boolean) && !hangs) return { ok: false, reason: 'No support below' };
-  // Roof pieces sit fully on tops: every cell needs one under it
-  if (!docked && placementOf(instance) === 'Cap' && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
+  // Roof pieces (never stackable) sit fully on tops; roofed buildings may still cantilever
+  if (!docked && !family.stack && placementOf(instance) === 'Cap' && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
   for (const support of supports) {
     if (!docked && support && support !== 'plinth' && !canSupport(support)) {
       return { ok: false, reason: 'Nothing can sit on that part' };
