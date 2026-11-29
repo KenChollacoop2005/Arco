@@ -266,9 +266,14 @@ export function rollExtraPorts(familyId, seed) {
   return XP_POWER | XP_WATER;
 }
 
+// Mask bits a family needs before it can hold a pass-through
+const PASS_WALL_BITS = { patio: 8 }; // patio: its one low wall, local side 3
+// True when a variant of this family and mask can hold a pass-through
+export const passEligible = (familyId, mask) => PASS_FAMILIES.includes(familyId) && (mask === undefined || ((mask & (PASS_WALL_BITS[familyId] || 0)) === (PASS_WALL_BITS[familyId] || 0)));
+
 // Seeded pass-through of a candidate family: none, power or water
-export function rollPassThrough(familyId, seed) {
-  if (!PASS_FAMILIES.includes(familyId)) return 0;
+export function rollPassThrough(familyId, seed, mask) {
+  if (!passEligible(familyId, mask)) return 0;
   const rng = makeRng(mixSeed(seed >>> 0, PASS_SEED));
   if (!rng.chance(PASS_THROUGH_SHARE)) return 0;
   return rng.chance(PASS_POWER_SHARE) ? PT_POWER : PT_WATER;

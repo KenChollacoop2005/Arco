@@ -11,7 +11,7 @@ import {
   worldHeight,
   worldFromModules,
 } from './grid.js';
-import { FAMILIES, OPEN_SIDE_FAMILIES, STANDING_FAMILIES, canSupport, defaultPlacement, isDocked, sideType } from './catalog.js';
+import { FAMILIES, OPEN_SIDE_FAMILIES, STANDING_FAMILIES, canSupport, defaultPlacement, isDocked, sideType, passEligible } from './catalog.js';
 
 export const placementOf = (instance) => instance.placement || defaultPlacement(instance);
 
@@ -40,7 +40,11 @@ export function reopenSides(modules) {
   return modules.map((instance) => {
     if (!OPEN_SIDE_FAMILIES.includes(instance.family)) return instance;
     const mask = outwardMask(world, instance);
-    return mask === instance.mask ? instance : { ...instance, mask };
+    if (mask === instance.mask) return instance;
+    const fresh = { ...instance, mask };
+    // A platform that loses the wall its pass-through needs drops it
+    if (fresh.pt && !passEligible(fresh.family, mask)) delete fresh.pt;
+    return fresh;
   });
 }
 

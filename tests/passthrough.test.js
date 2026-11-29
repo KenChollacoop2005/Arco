@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CELL_MM, POWER_RELAYS, WIRE_BUDGET_CELLS, WATER_SOURCES, GRAVITY_HEAD, PASS_THROUGH_SHARE, PASS_POWER_SHARE } from '../js/config.js';
-import { FAMILIES, PASS_FAMILIES, PT_POWER, PT_WATER, rollPassThrough, rollExtraPorts, hasServiceNeed, normalizeVariant } from '../js/core/catalog.js';
+import { FAMILIES, PASS_FAMILIES, PT_POWER, PT_WATER, rollPassThrough, rollExtraPorts, hasServiceNeed, normalizeVariant, passEligible } from '../js/core/catalog.js';
 import { variantKey } from '../js/core/grid.js';
 import { variantMounts } from '../js/core/mounts.js';
 import { generate } from '../js/core/generator.js';
@@ -199,28 +199,36 @@ test('solver and validator carry water through a water pass-through', () => {
   assert.ok(services.water.solved.nodes['2'].head < WATER_SOURCES.pumptank[1], 'no head refill');
 });
 
-test('no-need families get no regular power or water ports, only a pass-through a quarter of the time', (t) => {
+test('no-need families get no regular power or water ports, only a pass-through on a quarter of eligible variants', (t) => {
   const total = { modules: 0, power: 0, water: 0 };
   for (const id of PASS_FAMILIES) {
     const family = FAMILIES[id];
     assert.equal(hasServiceNeed(id), false, id);
-    const tally = { power: 0, water: 0 };
+    const tally = { power: 0, water: 0, eligible: 0 };
     for (let seed = 1; seed <= NO_NEED_VARIANTS; seed++) {
       const fp = family.footprints[seed % family.footprints.length];
       const h = family.minStories + (seed % (family.maxStories - family.minStories + 1));
-      const variant = normalizeVariant({ family: id, fp, h, seed, mask: seed % 16, roof: false, jb: 1, xp: rollExtraPorts(id, seed), pt: rollPassThrough(id, seed) });
+      const mask = seed % 16;
+      const variant = normalizeVariant({ family: id, fp, h, seed, mask, roof: false, jb: 1, xp: rollExtraPorts(id, seed), pt: rollPassThrough(id, seed, mask) });
       assert.equal(variant.xp, undefined, `${id} extra roll`);
       assert.equal(variant.jb, undefined, `${id} junction box`);
       const service = variantMounts(variant).filter((port) => port.type !== 'line');
       assert.ok(service.every((port) => port.pass), `${variantKey(variant)} regular port`);
+      // Variants that can't hold one get no pass-through at all
+      if (!passEligible(id, variant.mask)) {
+        assert.equal(variant.pt, undefined, `${variantKey(variant)} ineligible pass-through`);
+        assert.equal(service.length, 0, `${variantKey(variant)} ineligible ports`);
+        continue;
+      }
+      tally.eligible++;
       if (service.length === 1 && service[0].type === 'power' && service[0].relay) tally.power++;
       else if (service.length === 2 && service.some((port) => port.type === 'water-in') && service.some((port) => port.type === 'water-out')) tally.water++;
       else assert.equal(service.length, 0, `${variantKey(variant)} pass-through set`);
     }
-    const rate = (tally.power + tally.water) / NO_NEED_VARIANTS;
+    const rate = (tally.power + tally.water) / tally.eligible;
     assert.ok(Math.abs(rate - PASS_THROUGH_SHARE) <= SHARE_SLACK, `${id} pass-through rate ${rate}`);
     assert.ok(Math.abs(tally.power / (tally.power + tally.water) - PASS_POWER_SHARE) <= SPLIT_SLACK, `${id} power split`);
-    total.modules += NO_NEED_VARIANTS;
+    total.modules += tally.eligible;
     total.power += tally.power;
     total.water += tally.water;
   }

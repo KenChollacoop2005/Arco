@@ -453,6 +453,12 @@ export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []
       const port = fallbackPort(ops, rule, variant, cells, fallbackRng, ports);
       if (port) add(rule, port);
     }
+    // A water pass-through is both ports or none
+    const passWater = ports.filter((port) => port.pass && port.type !== 'power');
+    if (passWater.length === 1) {
+      ports.splice(ports.indexOf(passWater[0]), 1);
+      ports.forEach((port, index) => { port.index = index; });
+    }
     // Seeded extras go after the base set so base indices never move
     const extraRng = makeRng(mixSeed(variant.seed >>> 0, EXTRA_MOUNT_SEED));
     for (const rule of extraRules(variant, used.filter((rule) => !rule.pass), extraRng)) {
