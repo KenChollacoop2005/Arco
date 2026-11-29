@@ -247,6 +247,9 @@ export const PASS_SLAB_MM = 3.5; // slabs this thin a line passes through, with 
 export const PASS_SLAB_SPAN_MM = 8; // a slab spans at least this in plan
 export const BODY_TALL_MM = 12.5; // parts this tall make up the main body
 export const COLLAR_END_MM = 1.5; // no collar this close to a pipe end
+export const PASS_PROTRUDE_MM = 4; // parts sticking out less than this past the body never block a line
+export const PORT_TIP_NEAR_MM = 2; // a pivot or pipe point this close to a port's stem counts as on a surface
+export const PIPE_AXIS_SNAP = 0.2; // a drawn pipe snaps to a straight axis run when the cursor is this close, share of the length
 
 // Strings: pair caps, counted both ways between the same two ports
 export const MAX_WIRES_PER_PAIR = 2; // most power wires between two ports

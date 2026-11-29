@@ -1,8 +1,8 @@
 import { COPY } from './copy.js';
-import { PIVOT_OFF_MM, CORNER_STUB_MM } from '../config.js';
+import { PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
-import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot } from '../core/drawn.js';
+import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
 import { portCard } from '../core/portcard.js';
@@ -176,21 +176,32 @@ export function setupLines(app, hooks) {
     if (!surface) return null;
     const context = hooks.context();
     const last = drawing.points[drawing.points.length - 1];
+    const ends = startEnds();
+    const pipeOk = (point) => checkSegment(context, 'water', last, point, ends).ok;
     // Near a wall edge the pivot wraps it as a corner bend
     const corner = cornerPivot(context, surface.point, surface.normal);
-    if (corner && (drawing.type !== 'water' || checkSegment(context, 'water', last, corner.point).ok)) {
+    if (corner && (drawing.type !== 'water' || pipeOk(corner.point))) {
       return { point: corner.point, port: null, wrap: corner.point.map((value, axis) => value + corner.round[axis] * CORNER_STUB_MM) };
     }
     const raw = surface.point.map((value, axis) => value + surface.normal[axis] * PIVOT_OFF_MM);
     if (drawing.type !== 'water') return { point: raw, port: null };
-    for (const run of pipeRuns(last, raw)) if (checkSegment(context, 'water', last, run).ok) return { point: run, port: null };
+    // Straight runs when the cursor is close to one, else a slant along the wall
+    const runs = pipeRuns(last, raw);
+    const span = Math.hypot(...raw.map((value, axis) => value - last[axis]));
+    const snapped = runs.find((run) => Math.hypot(...run.map((value, axis) => value - raw[axis])) <= PIPE_AXIS_SNAP * span && pipeOk(run));
+    if (snapped) return { point: snapped, port: null };
+    if (pipeOk(raw)) return { point: raw, port: null };
+    for (const run of runs) if (pipeOk(run)) return { point: run, port: null };
     return { point: raw, port: null };
   }
+
+  // The start port's stem, while the next segment leaves it
+  const startEnds = () => (drawing.points.length === 1 ? [stemLine(drawing.start)] : []);
 
   // Whether the segment to the ghost may be placed, with the readout numbers
   function judge(ghost) {
     const last = drawing.points[drawing.points.length - 1];
-    const segment = checkSegment(hooks.context(), drawing.type, last, ghost.point);
+    const segment = checkSegment(hooks.context(), drawing.type, last, ghost.point, [...startEnds(), ...(ghost.port ? [stemLine(ghost.port)] : [])]);
     // A pivot adds a bend before the line can end; a port ends it here
     const points = ghost.port ? [...drawing.points, ghost.point] : [...drawing.points, ghost.point, ghost.point];
     const totals = lineTotals(drawing.type, counted(points), drawing.budget);

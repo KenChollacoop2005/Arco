@@ -2,7 +2,7 @@ import {
   CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
   PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
-  PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM,
+  PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM, PASS_PROTRUDE_MM, PORT_TIP_NEAR_MM,
 } from '../config.js';
 import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
@@ -19,6 +19,7 @@ export const DRAW_REASONS = ['too-short', 'plinth', 'blocked', 'not-straight', '
 const EPS_MM = 1e-6; // lengths below this count as zero
 const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
 const ROUND = 10; // readout values to a tenth
+const PANE_GROUPS = new Set(['glass', 'pane']); // window panes always block, whatever their size
 
 const distance = (first, second) => Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2]);
 const lerp = (from, to, share) => [0, 1, 2].map((axis) => from[axis] + (to[axis] - from[axis]) * share);
@@ -76,7 +77,7 @@ export function surfaceOwners(context, point, reach = PIPE_SURFACE_MM) {
   return owners;
 }
 
-// Low parts, thin slabs and balconies outside the main body never block a line
+// Low parts, thin slabs, small protrusions and balconies outside the main body never block a line
 const passAnswers = new WeakMap();
 function blockingOps(ops) {
   if (!passAnswers.has(ops)) {
@@ -86,20 +87,34 @@ function blockingOps(ops) {
     let body = null;
     for (const op of solid) {
       const bounds = shapeBounds(op.shape);
+      if (!op.cut && bounds.max[2] - bounds.min[2] >= BODY_TALL_MM) body = body ? { min: body.min.map((value, axis) => Math.min(value, bounds.min[axis])), max: body.max.map((value, axis) => Math.max(value, bounds.max[axis])) } : bounds;
+    }
+    const inner = [];
+    const strictKept = [];
+    for (const op of solid) {
+      const bounds = shapeBounds(op.shape);
       const size = [0, 1, 2].map((axis) => bounds.max[axis] - bounds.min[axis]);
-      if (!op.cut && size[2] >= BODY_TALL_MM) body = body ? { min: body.min.map((value, axis) => Math.min(value, bounds.min[axis])), max: body.max.map((value, axis) => Math.max(value, bounds.max[axis])) } : bounds;
       const slab = size[2] <= PASS_SLAB_MM && size[0] >= PASS_SLAB_SPAN_MM && size[1] >= PASS_SLAB_SPAN_MM;
+      // Parts sticking out just past the body, and short shallow strips anywhere
+      const past = body ? Math.max(...[0, 1, 2].map((axis) => Math.max(body.min[axis] - bounds.min[axis], bounds.max[axis] - body.max[axis]))) : 0;
+      const strip = size[2] < PASS_PROTRUDE_MM && Math.min(size[0], size[1]) < PASS_PROTRUDE_MM && !PANE_GROUPS.has(op.group);
+      const lip = !op.cut && ((past > 0 && past < PASS_PROTRUDE_MM) || strip);
+      if (!lip) inner.push(op);
       if (!op.cut && (size[2] <= PASS_LOW_MM || slab)) continue;
+      strictKept.push(op);
+      if (lip) continue;
       kept.push(op);
     }
-    passAnswers.set(ops, { kept, body, solid });
+    passAnswers.set(ops, { kept, body, solid: inner, strict: { kept: strictKept, body, solid } });
   }
   return passAnswers.get(ops);
 }
 
 // Group of the solid a line may not pass at a local point, or null
-export function blockingAt(ops, local) {
-  const { kept, body, solid } = blockingOps(ops);
+// strict: generated lines, where lips still block
+export function blockingAt(ops, local, strict = false) {
+  const answers = blockingOps(ops);
+  const { kept, body, solid } = strict ? answers.strict : answers;
   const group = groupAt(kept, local);
   if (group || !body) return group;
   const inBody = [0, 1, 2].every((axis) => local[axis] > body.min[axis] && local[axis] < body.max[axis]);
@@ -107,7 +122,7 @@ export function blockingAt(ops, local) {
 }
 
 // Longest stretch of a segment inside a real module solid, and which module
-export function insideDepth(context, from, to) {
+export function insideDepth(context, from, to, strict = false) {
   const length = distance(from, to);
   const shapes = boxesAlong(context, from, to).filter((box) => segmentHitsBox(from, to, box, 0));
   if (shapes.length === 0 || length < EPS_MM) return { mm: 0, module: null };
@@ -118,7 +133,7 @@ export function insideDepth(context, from, to) {
   let module = null;
   for (let step = 0; step <= steps; step++) {
     const point = lerp(from, to, step / steps);
-    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && blockingAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point)));
+    const hit = shapes.find((box) => segmentHitsBox(point, point, box, 0) && blockingAt(context.opsOf(context.byId.get(box.module)), toLocal(context.byId.get(box.module), point), strict));
     run = hit ? run + piece : 0;
     if (hit && run > longest) {
       longest = run;
@@ -174,9 +189,6 @@ export function cornerPivot(context, surfacePoint, normal, reach = CORNER_SNAP_M
   return { point, round };
 }
 
-// Axes a segment moves along, past the drift allowance
-const movingAxes = (from, to) => [0, 1, 2].filter((axis) => Math.abs(to[axis] - from[axis]) > AXIS_TOL_MM);
-
 // Pipe runs: the three straight runs from a point toward a target, nearest first
 export function pipeRuns(from, target) {
   return [0, 1, 2]
@@ -185,12 +197,37 @@ export function pipeRuns(from, target) {
     .sort((first, second) => distance(first, target) - distance(second, target));
 }
 
-// Shape of a pipe segment: a run along a surface, a hop across a gap, or why not
-function pipeShape(context, from, to) {
+// A port's stem as a segment, wall to tip
+export function stemLine(port) {
+  const length = port.tipMm !== undefined ? port.tipMm : port.stemMm || 0;
+  const size = Math.hypot(...port.normal) || 1;
+  return { from: port.position, to: port.position.map((value, axis) => value + (port.normal[axis] / size) * length) };
+}
+
+// Gap from a point to a segment
+function segmentGap(point, from, to) {
+  const span = to.map((value, axis) => value - from[axis]);
+  const square = span.reduce((sum, value) => sum + value * value, 0);
+  const share = square < EPS_MM ? 0 : Math.max(0, Math.min(1, span.reduce((sum, value, axis) => sum + value * (point[axis] - from[axis]), 0) / square));
+  return distance(point, lerp(from, to, share));
+}
+
+// Port stems a point sits close to
+const stemsNear = (point, stems) => stems.filter((stem) => segmentGap(point, stem.from, stem.to) <= PORT_TIP_NEAR_MM);
+const nearStem = (point, stems) => stemsNear(point, stems).length > 0;
+
+// Shape of a pipe segment: a run along a surface (straight or slanted), a hop across a gap, or why not
+// stems: stems of the ports it leads into; it may leave the wall by their length to reach the tip
+// strict: generated lines, which run only straight along one axis
+function pipeShape(context, from, to, stems = [], strict = false) {
   const steps = Math.max(2, Math.ceil(distance(from, to) / DRAW_SAMPLE_MM));
   const samples = Array.from({ length: steps + 1 }, (unused, step) => lerp(from, to, step / steps));
-  const onSurface = samples.map((point) => nearSurface(context, point));
-  if (movingAxes(from, to).length === 1 && onSurface.every(Boolean)) return { ok: true, kind: 'run' };
+  const onSurface = samples.map((point) => nearStem(point, stems) || nearSurface(context, point));
+  const axes = [0, 1, 2].filter((axis) => Math.abs(to[axis] - from[axis]) > AXIS_TOL_MM).length;
+  if ((!strict || axes === 1) && onSurface.every(Boolean)) return { ok: true, kind: 'run' };
+  // Into a port the run may stand off the wall by the stem's length
+  const reach = !strict && stems.length > 0 ? PIPE_SURFACE_MM + Math.max(...stems.map((stem) => distance(stem.from, stem.to))) + PORT_TIP_NEAR_MM : 0;
+  if (reach > 0 && samples.every((point, step) => onSurface[step] || nearSurface(context, point, reach))) return { ok: true, kind: 'run' };
   if (onSurface[Math.floor(steps / 2)]) return { ok: false, reason: 'not-straight' };
   if (!onSurface[0] || !onSurface[steps]) return { ok: false, reason: 'off-surface' };
   if (distance(from, to) > PIPE_CROSS_MAX_MM + EPS_MM) return { ok: false, reason: 'hop-too-long' };
@@ -201,14 +238,15 @@ function pipeShape(context, from, to) {
 }
 
 // One drawn segment: whether it may be placed and how it hangs
-export function checkSegment(context, type, from, to) {
+// stems: stems of the segment's ports (stemLine); strict: the older rules generated lines keep
+export function checkSegment(context, type, from, to, stems = [], strict = false) {
   if (distance(from, to) < EPS_MM) return { ok: false, reason: 'too-short', blocker: null };
   if (from[2] < -EPS_MM || to[2] < -EPS_MM) return { ok: false, reason: 'plinth', blocker: null };
   const rule = DRAW_RULES[type];
-  const depth = insideDepth(context, from, to);
+  const depth = insideDepth(context, from, to, strict);
   if (depth.mm > rule.cut) return { ok: false, reason: 'blocked', blocker: depth.module };
   if (type === 'water') {
-    const shape = pipeShape(context, from, to);
+    const shape = pipeShape(context, from, to, strict ? [] : stems, strict);
     return shape.ok ? { ok: true, kind: shape.kind } : { ...shape, blocker: null };
   }
   // A wire lies flat along a wall, and sags across a gap
@@ -256,13 +294,17 @@ export function lineTotals(type, points, start = {}) {
   return { ok: true, totals };
 }
 
-// A whole drawn line: pivots on a real wall, every segment, then its budgets
-export function checkLine(context, type, points, start = {}) {
+// A whole drawn line: pivots on a real wall or by a port stem, every segment, then its budgets
+// given: [first, last] port stems (stemLine), or none; strict: the older rules generated lines keep
+export function checkLine(context, type, points, start = {}, given = [], strict = false) {
   const kinds = [];
-  const floating = points.slice(1, -1).findIndex((point) => !nearWall(context, point));
+  const stems = strict ? [] : given;
+  const floating = points.slice(1, -1).findIndex((point) => !nearStem(point, stems) && !nearWall(context, point));
   if (floating >= 0) return { ok: false, reason: 'off-surface', blocker: null, at: floating, kinds };
   for (let index = 1; index < points.length; index++) {
-    const segment = checkSegment(context, type, points[index - 1], points[index]);
+    // Into a port: from or to the port itself, or a pivot by its stem
+    const ends = [index === 1 ? stems[0] : null, index === points.length - 1 ? stems[1] : null, ...stemsNear(points[index - 1], stems), ...stemsNear(points[index], stems)].filter(Boolean);
+    const segment = checkSegment(context, type, points[index - 1], points[index], ends, strict);
     if (!segment.ok) return { ...segment, at: index - 1, kinds };
     kinds.push(segment.kind);
   }

@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM, DRAWABLE_MM } from '../js/config.js';
+import { CORNER_SNAP_MM, CORNER_STEP_MM, CORNER_PROBE_MM, PIVOT_OFF_MM, DRAWABLE_MM, PASS_PROTRUDE_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP } from '../js/config.js';
 import { CELL_MM, STORY_MM, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, PIPE_LENGTH_CELLS, WIRE_CUT_MM, GRAVITY_HEAD, WATER_SOURCES } from '../js/config.js';
 import { normalizeVariant, FAMILIES } from '../js/core/catalog.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { shapeBounds } from '../js/core/wires.js';
 import { packProfiles, INSET_BALCONY, INSET_BALCONY_OUT, BULGE_BALCONY, WRAP } from '../js/core/profiles.js';
-import { stringContext } from '../js/core/strings.js';
+import { stringContext, toLocal } from '../js/core/strings.js';
 import { probeSurface, groupAt } from '../js/core/mounts.js';
-import { box } from '../js/core/kit.js';
-import { checkSegment, checkLine, lineTotals, insideDepth, blockingAt, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners, nearSurface, nearWall } from '../js/core/drawn.js';
+import { box, inShape } from '../js/core/kit.js';
+import { checkSegment, checkLine, lineTotals, insideDepth, blockingAt, pipeRuns, headAt, wireUsedAt, measureLine, readout, segmentTilt, cornerPivot, solidAt, surfaceOwners, nearSurface, nearWall, stemLine } from '../js/core/drawn.js';
 import { settlePivot } from '../js/core/prewire.js';
 import { serviceBase, checkWiring, parseWiring, withConnection, withCut, emptyWiring, wiringProblems } from '../js/core/wiring.js';
 import { planServices } from '../js/core/services.js';
@@ -56,12 +56,13 @@ test('wire budget: 8 cells of straight length and 4 bends', () => {
   assert.deepEqual(readout('power', straight(3), { used: 0.5 }), { kind: 'length', used: 3.5, limit: WIRE_BUDGET_CELLS, bends: 0, bendLimit: WIRE_BENDS });
 });
 
-test('pipes: straight runs along a surface, one hop across a gap, nothing diagonal', () => {
+test('pipes: straight or slanted runs along a surface, one hop across a gap, never off the wall', () => {
   const wallX = wall(0);
   const at = (y, z) => [wallX - 1, y, z];
   assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(5, 20)).kind, 'run', 'up the wall');
   assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(20, 5)).kind, 'run', 'sideways along the wall');
-  assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(20, 20)).reason, 'not-straight');
+  assert.equal(checkSegment(blockContext, 'water', at(5, 5), at(20, 20)).kind, 'run', 'slanted along the wall');
+  assert.equal(checkSegment(blockContext, 'water', at(5, 5), [wallX - 15, 20, 20]).ok, false, 'a slant out into the air');
   assert.equal(checkSegment(blockContext, 'water', [-cells(2), 0, 0.5], [-cells(4), 0, 0.5]).kind, 'run', 'along the plinth');
   // Two blocks two cells apart: one straight hop, not three
   const pair = [part(1, 'core', '1x1', 1, 0, 0, 0), part(2, 'core', '1x1', 1, 3, 0, 0)];
@@ -313,4 +314,64 @@ test('every penthouse balcony is flagged and passed by wires and pipes alike', (
     }
   }
   assert.ok(checked > 1000 && drawnThrough > 100, `${checked} points, ${drawnThrough} segments`);
+});
+
+test('a pipe from a studio inlet down past two lips to the pump room below takes 2 bends or fewer', () => {
+  const pump = { ...normalizeVariant({ family: 'pumproom', fp: '1x1', h: 1, seed: 1, mask: 15, roof: false }), id: 1, x: 0, y: 0, z: 0, rot: 0 };
+  const studio = { ...normalizeVariant({ family: 'studio', fp: '1x1', h: 1, seed: 1, mask: 15, roof: false }), id: 2, x: 0, y: 0, z: 1, rot: 0 };
+  // Two lips 3.6 mm tall (taller than a low part) on the set back pump room wall
+  const lipsOf = (wallY, depth) => [6, 11].map((low) => ({ group: 'concrete', cut: false, shape: box(0, wallY, low, 25, wallY + depth, low + 3.6) }));
+  const drawn = (depth) => {
+    const base = serviceBase([pump, studio]);
+    const inlet = base.mounts.find((port) => port.module === 2 && port.type === 'water-in' && port.active);
+    const outlet = base.mounts.find((port) => port.module === 1 && port.type === 'water-out' && port.active && port.side === inlet.side);
+    assert.ok(inlet && outlet && inlet.side === 1, 'inlet and pumped outlet on the same side');
+    const lips = lipsOf(outlet.position[1], depth);
+    const plain = base.context.opsOf;
+    const made = new Map();
+    base.context.opsOf = (instance) => {
+      if (!made.has(instance.id)) made.set(instance.id, instance.id === pump.id ? [...plain(instance), ...lips] : plain(instance));
+      return made.get(instance.id);
+    };
+    // Out from the outlet, a slant up past both lips, then up the studio face into its inlet
+    const pivots = [[outlet.position[0], outlet.position[1] + 2, outlet.position[2]], [inlet.position[0], inlet.position[1] + 0.35, 20]];
+    const wiring = withConnection(emptyWiring(), { a: { module: 1, index: outlet.index }, b: { module: 2, index: inlet.index }, type: 'water', pivots });
+    return { lips, pivots, inlet, outlet, result: checkWiring(base, wiring).connections[0] };
+  };
+  const { lips, pivots, inlet, outlet, result } = drawn(PASS_PROTRUDE_MM - 0.5);
+  assert.equal(result.ok, true, result.reason);
+  assert.ok(pivots.length <= 2);
+  assert.ok(outlet.position[2] < inlet.position[2], 'the inlet is above the source');
+  // The slant really goes through both lips, inside the pump room's cell
+  const along = Array.from({ length: 401 }, (unused, step) => pivots[0].map((value, axis) => value + ((pivots[1][axis] - value) * step) / 400));
+  for (const lip of lips) assert.ok(along.some((point) => inShape(lip.shape, toLocal(pump, point)) && point[1] < cells(1)), 'passes a lip');
+  // Parts as deep as the protrusion limit block again
+  assert.equal(drawn(PASS_PROTRUDE_MM + 0.5).result.reason, 'blocked');
+});
+
+test('a slanted pipe along a wall spends 1 head per cell sideways and 2 per story up', () => {
+  const wallX = wall(0);
+  const from = [wallX - 1, 3, 3];
+  const to = [wallX - 1, 22, 22];
+  assert.equal(checkSegment(blockContext, 'water', from, to).kind, 'run');
+  const head = measureLine([from, to]).head;
+  assert.ok(Math.abs(head - ((19 / CELL_MM) * HEAD_PER_CELL + (19 / STORY_MM) * HEAD_PER_STORY_UP)) < 1e-9);
+  assert.equal(lineTotals('water', [from, to], { head: head - 0.1 }).reason, 'out-of-head');
+  assert.equal(lineTotals('water', [to, from], { head: (19 / CELL_MM) * HEAD_PER_CELL }).ok, true, 'falling costs only the sideways part');
+});
+
+test('the segment into a port may leave the wall to reach its stem tip, never through a body', () => {
+  const wallX = wall(0);
+  // Port with a long stem on the core wall; a pivot just past its tip is off every wall
+  const port = { position: [wallX, 5, 8], normal: [-1, 0, 0], tipMm: 6 };
+  const other = { position: [wallX, 20, 8], normal: [-1, 0, 0] };
+  const tipPivot = [wallX - 7, 5, 8];
+  const wallPivot = [wallX - PIVOT_OFF_MM, 20, 16];
+  assert.equal(nearWall(blockContext, tipPivot), false, 'the tip pivot hangs in the air');
+  const points = [other.position, wallPivot, tipPivot, port.position];
+  assert.equal(checkLine(blockContext, 'water', points, {}, [stemLine(other), stemLine(port)]).ok, true);
+  assert.equal(checkLine(blockContext, 'water', points).reason, 'off-surface', 'without the stem it is midair');
+  // Through the block to the far side is still refused
+  const farSide = [wallX + cells(1) + 2, 5, 8];
+  assert.equal(checkLine(blockContext, 'water', [farSide, tipPivot, port.position], {}, [stemLine({ position: farSide, normal: [1, 0, 0] }), stemLine(port)]).reason, 'blocked');
 });

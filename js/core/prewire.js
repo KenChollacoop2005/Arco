@@ -13,6 +13,7 @@ const AXIS_ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 
 const SETTLE_REACH_MM = CELL_MM / 2; // a generated pivot looks this far for the real wall
 const AXIS_STEPS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // the six ways to a wall
 const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
+const STRICT = true; // generated lines keep the older, stricter drawing rules
 export { DRAWABLE_MM };
 
 const sub = (first, second) => [0, 1, 2].map((axis) => first[axis] - second[axis]);
@@ -77,7 +78,7 @@ export function shortcut(context, type, points) {
   while (at < points.length - 1) {
     let next = at + 1;
     for (let later = points.length - 1; later > at + 1; later--) {
-      if (checkSegment(context, type, points[at], points[later]).ok) {
+      if (checkSegment(context, type, points[at], points[later], [], STRICT).ok) {
         next = later;
         break;
       }
@@ -171,7 +172,7 @@ function fill(base, wiring, seedText, type) {
     for (const points of routes) {
       tries++;
       const plain = { a: endOf(source), b: endOf(target), type: type === 'water' ? 'water' : 'power', pivots: points.slice(1, -1) };
-      const connection = [settled(base.context, plain), plain].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next).ok);
+      const connection = [settled(base.context, plain), plain].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next, STRICT).ok);
       if (!connection) continue;
       next = { connections: [...next.connections, connection], cuts: [] };
       for (const end of [source, target]) load.set(endKey(end), (load.get(endKey(end)) || 0) + 1);
@@ -186,7 +187,7 @@ function fill(base, wiring, seedText, type) {
 export function keepPassing(base, wiring) {
   let kept = wiring.connections;
   for (;;) {
-    const checked = checkWiring(base, { connections: kept, cuts: [] }).connections;
+    const checked = checkWiring(base, { connections: kept, cuts: [] }, STRICT).connections;
     if (checked.every((result) => result.ok)) return { connections: kept, cuts: [] };
     kept = kept.filter((connection, index) => checked[index].ok);
   }
@@ -197,7 +198,7 @@ export function prewire(base, services, seedText = '') {
   const options = candidates(services, base.context).map((list) => list.filter((connection) => connection.pivots.every((point) => nearWall(base.context, point))));
   let chosen = options.map((list) => list[0]).filter(Boolean);
   for (let pass = 0; pass < KEEP_PASSES; pass++) {
-    const checked = checkWiring(base, { connections: chosen, cuts: [] }).connections;
+    const checked = checkWiring(base, { connections: chosen, cuts: [] }, STRICT).connections;
     if (checked.every((result) => result.ok)) break;
     // A refused line tries its next option, else drops out
     chosen = chosen.map((connection, index) => {
