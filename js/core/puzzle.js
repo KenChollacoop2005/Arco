@@ -1,11 +1,12 @@
 import {
-  PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_RESIDENTS, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
-  PUZZLE_SPLIT_TRIES, PUZZLE_TRAY_CARDS, PUZZLE_DECOYS, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
+  PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
+  PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
   PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
-import { checkPlacement, supportsUnder } from './placement.js';
+import { checkPlacement, supportsUnder, validateStructure } from './placement.js';
+import { capKinds, isUtility, overCaps, weekIndex, weekRow, UTILITY_KIND } from './puzzlecaps.js';
 import { checkStability } from './stability.js';
 import { streamFrom } from './stream.js';
 import { generate } from './generator.js';
@@ -25,19 +26,20 @@ export const autoFor = (puzzle) => !puzzle.wires;
 const PUZZLE_SALT = 0x9a221e; // keeps puzzle rolls apart from the generator
 const PAR_SALT = 0x9a2; // keeps par search rolls apart
 const ADDED_SALT = 0xadd; // keeps added piece seeds apart
+const TRIM_SALT = 0x7a1; // keeps cap trimming rolls apart
+const AMENITY_SALT = 0xa3e; // keeps the puzzle's amenity picks apart
 
 const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || (!!PUMP_KINDS[instance.family] && hasPump(instance) && instance.family !== 'smallpump');
 const isPowerSource = (instance) => (powerRole(instance) || {}).kind === 'source';
 const byOrder = (first, second) => first.z - second.z || first.y - second.y || first.x - second.x || first.id - second.id;
 
-// Content rules of an answer: sources, a pump, an amenity, enough homes
+// Content rules of an answer: sources, a pump, enough homes; amenities come from traits
 export function answerProblems(modules, residents) {
   const problems = [];
   if (modules.length > PUZZLE_MAX_PIECES) problems.push('too-many-pieces');
   if (!modules.some(isWaterSource)) problems.push('no-water-source');
   if (!modules.some(isPowerSource)) problems.push('no-power-source');
   if (!modules.some(hasPump)) problems.push('no-pump');
-  if (!modules.some((instance) => FAMILIES[instance.family].amenity)) problems.push('no-amenity');
   if (modules.reduce((sum, instance) => sum + residentCapacity(instance), 0) < residents) problems.push('too-few-homes');
   return problems;
 }
@@ -407,19 +409,51 @@ export function findPar(puzzle, start, cache = new Map()) {
   return best;
 }
 
+// Answer cut to the caps: flags dropped first, then over-cap pieces taken off free tops; null when it cannot be
+function trimToCaps(rng, modules, residents) {
+  let list = modules.map((instance) => ({ ...instance }));
+  for (let round = 0; round <= modules.length * 2; round++) {
+    const over = overCaps(list, residents);
+    if (over.length === 0) return list;
+    const flagOver = over.find((kind) => PUZZLE_CAPS[kind] && PUZZLE_CAPS[kind].flag && list.some((instance) => instance[PUZZLE_CAPS[kind].flag]));
+    if (flagOver) {
+      const flag = PUZZLE_CAPS[flagOver].flag;
+      const holder = rng.pick(list.filter((instance) => instance[flag]));
+      list = list.map((instance) => {
+        if (instance !== holder) return instance;
+        const kept = { ...instance };
+        delete kept[flag];
+        return kept;
+      });
+      continue;
+    }
+    const counts = (instance) => capKinds(instance).some((kind) => over.includes(kind)) || (over.includes(UTILITY_KIND) && isUtility(instance));
+    const sound = (rest) => validateStructure(worldFromModules(rest)).length === 0 && checkStability(rest.map(toBody)).status === 'pass';
+    const next = rng.shuffle(freeTops(list).filter(counts)).map((taken) => list.filter((instance) => instance !== taken)).find(sound);
+    if (!next) return null;
+    list = next;
+  }
+  return null;
+}
+
 // Every resident housed with full water and power
 const needsMet = (evaluations) => evaluations.every((result) => result.home !== null && result.needs.every((need) => need.met));
 
 // One try at a puzzle from a seed: {puzzle} or {problems}
-function tryPuzzle(seed) {
+// week: row of the weekly ramp (residents, hates, dream chance)
+function tryPuzzle(seed, week) {
   const rng = makeRng(mixSeed(hashString(seed), PUZZLE_SALT));
-  const count = rng.int(...PUZZLE_RESIDENTS);
-  const answer = generate({ seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES });
-  const problems = answerProblems(answer.modules, PUZZLE_RESIDENTS[0]);
+  const count = week.residents;
+  const generated = generate({ seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES });
+  const trimmed = trimToCaps(makeRng(mixSeed(hashString(seed), TRIM_SALT)), generated.modules, count);
+  if (!trimmed) return { problems: ['caps'] };
+  const answer = { ...generated, modules: trimmed };
+  const problems = answerProblems(answer.modules, count);
   if (problems.length > 0) return { problems };
   if (answer.modules.some((instance) => instance.id >= PIECE_ID_BASE)) return { problems: ['ids'] };
   const split = splitSite(rng, answer.modules);
   if (!split) return { problems: ['no-site'] };
+  if (split.site.length < PUZZLE_SITE[0] || split.site.length > PUZZLE_SITE[1]) return { problems: ['site-size'] };
   const siteIds = new Set(split.site.map((instance) => instance.id));
   const removed = [];
   for (const instance of split.rest) addToTray(removed, instance);
@@ -440,8 +474,8 @@ function tryPuzzle(seed) {
   const servedIds = new Set(answer.modules.filter((instance) => fullyServed(instance.id)).map((instance) => instance.id));
   // As many residents as the served homes hold, never under the minimum
   const servedRoom = answer.modules.filter((instance) => servedIds.has(instance.id)).reduce((sum, instance) => sum + residentCapacity(instance), 0);
-  if (servedRoom < PUZZLE_RESIDENTS[0]) return { problems: ['too-few-homes'] };
-  const ids = Array.from({ length: Math.min(count, servedRoom) }, (unused, index) => `r${index + 1}`);
+  if (servedRoom < count) return { problems: ['too-few-homes'] };
+  const ids = Array.from({ length: count }, (unused, index) => `r${index + 1}`);
   // Answer homes, all with full water and power: preset residents in site homes, the rest anywhere with room
   const assignments = {};
   const siteRoom = roomyHomes(split.site, {}, servedIds);
@@ -455,26 +489,42 @@ function tryPuzzle(seed) {
   // The site arrives with the lines between its own pieces
   const siteWires = keepPassing(serviceBase(split.site), { connections: wiringEmpty(wires) ? [] : wires.connections.filter((connection) => siteIds.has(connection.a.module) && siteIds.has(connection.b.module)), cuts: [] });
   const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream, wires: siteWires };
-  // Traits roll first from every amenity type; what they name joins the tray after
+  // Traits roll from a few amenity types and the week's hates and dream; what they name joins the tray after
   let chosen = null;
   for (let attempt = 0; attempt < PUZZLE_TRAIT_TRIES && !chosen; attempt++) {
+    const amenities = makeRng(mixSeed(hashString(seed), attempt + AMENITY_SALT)).shuffle([...AMENITY_TYPES]).slice(0, PUZZLE_AMENITY_TYPES).sort();
     const residents = [];
-    for (const [index, id] of ids.entries()) residents.push(rollResident(mixSeed(hashString(seed), attempt), id, { amenities: AMENITY_TYPES, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null }));
+    for (const [index, id] of ids.entries()) residents.push(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null }));
     if (!residents.every((resident) => traitsOf(resident).length > 0)) continue;
     const added = missingPieces(makeRng(mixSeed(hashString(seed), attempt + ADDED_SALT)), residents, answer.modules);
-    if (removed.length + added.length > PUZZLE_TRAY_CARDS[1]) continue;
+    if (split.rest.length + added.length + PUZZLE_DECOYS[0] > PUZZLE_TRAY_PIECES[1]) continue;
+    if (overCaps([...answer.modules, ...added], count).length > 0) continue;
     const scored = scorePuzzleLayout({ ...base, tray: removed, residents }, answerLayout, { cache, par: 0 });
     if (!scored.valid) return { problems: ['answer-invalid', ...scored.problems] };
     const share = traitShare(scored.evaluations);
     if (share >= PUZZLE_TRAIT_SHARE[0] && share <= PUZZLE_TRAIT_SHARE[1]) chosen = { residents, added };
   }
   if (!chosen) return { problems: ['trait-share'] };
-  // Tray: the removed pieces, what the traits name, then decoys inside the card limit
+  // Tray: the removed pieces, what the traits name, then decoys that keep every cap and the piece limit
   const tray = removed.map((entry) => ({ ...entry }));
   for (const variant of chosen.added) addToTray(tray, variant);
-  const room = PUZZLE_TRAY_CARDS[1] - tray.length;
-  for (let decoy = Math.min(rng.int(...PUZZLE_DECOYS), room); decoy > 0; decoy--) addToTray(tray, decoyOf(rng, rng.pick(split.rest)));
-  if (tray.length < PUZZLE_TRAY_CARDS[0]) return { problems: ['tray-small'] };
+  const parts = [...answer.modules, ...chosen.added];
+  const trayPieces = () => tray.reduce((sum, entry) => sum + entry.count, 0);
+  const wanted = Math.min(rng.int(...PUZZLE_DECOYS), PUZZLE_TRAY_PIECES[1] - trayPieces());
+  let decoys = 0;
+  for (let decoy = 0; decoy < wanted; decoy++) {
+    for (let tries = 0; tries < PUZZLE_DECOY_TRIES; tries++) {
+      const variant = decoyOf(rng, rng.pick(split.rest));
+      // Amenities come only from traits, so a decoy is never one
+      if (FAMILIES[variant.family].amenity || overCaps([...parts, variant], count).length > 0) continue;
+      addToTray(tray, variant);
+      parts.push(variant);
+      decoys += 1;
+      break;
+    }
+  }
+  if (decoys < PUZZLE_DECOYS[0]) return { problems: ['decoys'] };
+  if (trayPieces() < PUZZLE_TRAY_PIECES[0] || trayPieces() > PUZZLE_TRAY_PIECES[1]) return { problems: ['tray-size'] };
   const puzzle = { ...base, tray, residents: chosen.residents };
   const par = findPar(puzzle, answerLayout, cache);
   if (!needsMet(scorePuzzleLayout(puzzle, par.layout, { cache, par: 0 }).evaluations)) return { problems: ['par-needs'] };
@@ -482,18 +532,20 @@ function tryPuzzle(seed) {
   const startPoints = scorePuzzleLayout(puzzle, startLayout, { cache, par: 0 }).score.points;
   if (par.points < PAR_POINTS[0] || par.points > PAR_POINTS[1]) return { problems: ['par-range'] };
   if (startPoints > par.points * PAR_START_SHARE) return { problems: ['start-too-close'] };
-  return { puzzle: { ...puzzle, par: { layout: par.layout, points: par.points }, start: { points: startPoints } } };
+  return { puzzle: { ...puzzle, par: { layout: par.layout, points: par.points }, start: { points: startPoints }, decoys } };
 }
 
 // Puzzle from a seed; the next seeds are tried until one passes every rule
 // onTry(tries) is told after each failed try, for a progress bar
-export function generatePuzzle(seedText, { id = null, onTry = null } = {}) {
+// date: the puzzle's Eastern YYYY-MM-DD, which picks its weekly ramp row; without one the seed picks it
+export function generatePuzzle(seedText, { id = null, onTry = null, date = null } = {}) {
   const tried = [];
+  const week = date ? weekIndex(date) : hashString(String(seedText)) % PUZZLE_WEEK.length;
   for (let reroll = 0; reroll < PUZZLE_REROLLS; reroll++) {
     if (onTry && reroll > 0) onTry(reroll);
     const seed = reroll === 0 ? String(seedText) : `${seedText}#${reroll}`;
-    const result = tryPuzzle(seed);
-    if (result.puzzle) return { ...result.puzzle, id: id || seed, rerolls: reroll };
+    const result = tryPuzzle(seed, weekRow(week));
+    if (result.puzzle) return { ...result.puzzle, id: id || seed, rerolls: reroll, week, ...(date ? { date } : {}) };
     tried.push({ seed, problems: result.problems });
   }
   throw new Error(`no puzzle from ${seedText}: ${JSON.stringify(tried)}`);

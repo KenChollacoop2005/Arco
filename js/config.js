@@ -389,16 +389,42 @@ export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
 export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
-export const PUZZLE_GENERATOR_VERSION = 4; // puzzle generator rules
+export const PUZZLE_GENERATOR_VERSION = 5; // puzzle generator rules
 export const DAILY_TEST_MODE = true; // Daily makes a fresh unranked puzzle each time
-export const PUZZLE_MAX_PIECES = 25; // most modules in the answer
-export const PUZZLE_ANSWER = { density: 0, height: 1, daring: 1, theme: 1, services: 'high' }; // Generate choices for the answer
-export const PUZZLE_RESIDENTS = [3, 4]; // residents per puzzle
+export const PUZZLE_MAX_PIECES = 19; // most modules in the answer
+export const PUZZLE_ANSWER = { density: 0, height: 1, daring: 1, theme: 1, services: 'high', categories: ['nature', 'industrial', 'walled', 'utilities'] }; // Generate choices for the answer; amenities come only from traits
+export const PUZZLE_RESIDENTS = [2, 4]; // residents per puzzle
 export const PUZZLE_PRESET_RESIDENTS = [0, 2]; // residents already living in locked homes
-export const PUZZLE_REMOVED = [4, 6]; // answer pieces taken off the site into the tray
+export const PUZZLE_REMOVED = [3, 5]; // answer pieces taken off the site into the tray
 export const PUZZLE_SPLIT_TRIES = 12; // removal picks tried until the site stands
-export const PUZZLE_TRAY_CARDS = [5, 9]; // tray cards, distinct pieces
-export const PUZZLE_DECOYS = [2, 3]; // extra tray pieces beside the answer
+export const PUZZLE_SITE = [10, 16]; // site modules
+export const PUZZLE_TRAY_PIECES = [4, 7]; // tray pieces, decoys included
+export const PUZZLE_DECOYS = [1, 2]; // extra tray pieces beside the answer
+export const PUZZLE_DECOY_TRIES = 6; // stand-ins tried per decoy before one fits the caps
+export const PUZZLE_AMENITY_TYPES = 2; // amenity types a puzzle's wants may name
+// Per-kind caps over site and tray: families, a record flag that also counts, and the most; water also at most residents plus perResident
+export const PUZZLE_CAPS = {
+  water: { families: ['tank', 'raincatcher', 'spring', 'well'], max: 4, perResident: 1 },
+  pump: { families: ['smallpump', 'pumptank', 'pumproom'], max: 2 },
+  pumproom: { families: ['pumproom'], max: 1 },
+  power: { families: ['turbine', 'solar', 'generator'], max: 3 },
+  generator: { families: ['generator'], max: 1 },
+  relay: { families: ['powerroom'], flag: 'jb', max: 2 },
+  industrial: { category: 'industrial', max: 2 },
+  amenity: { amenity: true, max: 2 },
+  light: { families: ['lamppost', 'floodlight'], flag: 'bc', max: 2 },
+};
+export const PUZZLE_UTILITY_EXTRA = 4; // utility and industry pieces together at most residents plus this
+// Weekly ramp by the puzzle's Eastern date, Monday first: residents, hates per resident, dream chance
+export const PUZZLE_WEEK = [
+  { residents: 2, hates: [0, 0], dream: 0 },
+  { residents: 2, hates: [0, 1], dream: 0 },
+  { residents: 3, hates: [0, 1], dream: 0.2 },
+  { residents: 3, hates: [0, 1], dream: 0.35 },
+  { residents: 3, hates: [1, 1], dream: 0.5 },
+  { residents: 4, hates: [1, 2], dream: 0.6 },
+  { residents: 4, hates: [1, 2], dream: 1 },
+];
 export const PUZZLE_TRAIT_SHARE = [0.45, 0.85]; // share of traits the answer satisfies
 export const PUZZLE_TRAIT_TRIES = 12; // resident rolls tried per answer
 export const PUZZLE_REROLLS = 48; // seeds tried before giving up

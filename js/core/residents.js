@@ -218,8 +218,9 @@ export function rollResident(seed, id, setup = {}) {
     return out;
   };
   const wants = take('want', rng.int(...RESIDENT_WANTS));
-  const hates = take('hate', rng.int(...RESIDENT_HATES));
-  const dream = rng.chance(RESIDENT_DREAM_CHANCE) ? take('dream', 1)[0] || null : null;
+  // Puzzles may set the hate range and dream chance (the weekly ramp)
+  const hates = take('hate', rng.int(...(setup.hates || RESIDENT_HATES)));
+  const dream = rng.chance(setup.dream === undefined ? RESIDENT_DREAM_CHANCE : setup.dream) ? take('dream', 1)[0] || null : null;
   const strip = ({ kind, ...rest }) => rest;
   return {
     id,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { POINTS, PUZZLE_RESIDENTS, PAR_START_SHARE, PIECE_ID_BASE, PUZZLE_ANSWER, PUZZLE_MAX_PIECES, BRIDGE_FAMILIES, PAR_MAX_BUILDS } from '../js/config.js';
+import { POINTS, PUZZLE_RESIDENTS, PAR_START_SHARE, PIECE_ID_BASE, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_WEEK, BRIDGE_FAMILIES, PAR_MAX_BUILDS } from '../js/config.js';
 import { normalizeVariant, FAMILIES } from '../js/core/catalog.js';
 import { variantKey } from '../js/core/grid.js';
 import { generate } from '../js/core/generator.js';
@@ -159,14 +159,13 @@ test('the same seed gives the same puzzle and par, equal to its daily file', () 
   assert.notDeepEqual(copy(generatePuzzle('another-seed')).residents, first.residents);
 });
 
-test('generated puzzles: 3 to 4 residents, the site is the answer less 4 to 6 pieces, 5 to 9 tray cards, every named thing present, par meets every need', () => {
+test('generated puzzles: residents by the weekly ramp, 10 to 16 site modules, 4 to 7 tray pieces, every named thing present, par meets every need', () => {
   for (const seedText of ['size-a', 'size-b', 'size-c']) {
     const puzzle = generatePuzzle(seedText);
-    const answer = generate({ seed: puzzle.seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES });
-    assert.ok(puzzle.residents.length >= 3 && puzzle.residents.length <= 4, `${seedText} residents`);
-    const removed = answer.modules.length - puzzle.site.length;
-    assert.ok(removed >= 4 && removed <= 6, `${seedText} removed ${removed}`);
-    assert.ok(puzzle.tray.length >= 5 && puzzle.tray.length <= 9, `${seedText} cards ${puzzle.tray.length}`);
+    assert.equal(puzzle.residents.length, PUZZLE_WEEK[puzzle.week].residents, `${seedText} residents`);
+    assert.ok(puzzle.site.length >= PUZZLE_SITE[0] && puzzle.site.length <= PUZZLE_SITE[1], `${seedText} site ${puzzle.site.length}`);
+    const pieces = puzzle.tray.reduce((sum, entry) => sum + entry.count, 0);
+    assert.ok(pieces >= PUZZLE_TRAY_PIECES[0] && pieces <= PUZZLE_TRAY_PIECES[1], `${seedText} tray ${pieces}`);
     // Whatever a trait names is on the site or in the tray
     const families = new Set([...puzzle.site.map((instance) => instance.family), ...puzzle.tray.map((entry) => entry.variant.family)]);
     for (const resident of puzzle.residents) {
