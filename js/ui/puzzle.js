@@ -37,9 +37,9 @@ const startBuild = (puzzle, modules, wiring = emptyWiring()) => ({
   redoStack: [],
   cap: Infinity,
   stream: streamFrom(puzzle.stream),
-  rules: { locked: new Set(anchorIds(puzzle.site)), keepMasks: true, idBase: PIECE_ID_BASE },
+  rules: { locked: new Set(anchorIds(puzzle.site)), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true },
 });
-const EMPTY_BUILD = { modules: [], undoStack: [], redoStack: [], cap: Infinity, stream: null, rules: { locked: new Set(), keepMasks: true, idBase: PIECE_ID_BASE } };
+const EMPTY_BUILD = { modules: [], undoStack: [], redoStack: [], cap: Infinity, stream: null, rules: { locked: new Set(), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true } };
 
 // Puzzle tab: Daily and Infinite worlds parked beside the sandbox
 // hooks: builder, residents, moduleView, showBuild(list), loader({kind, seed}, onPart), readSetting, writeSetting, storage, onEmptySandbox(),
@@ -194,7 +194,7 @@ export function setupPuzzle(app, hooks) {
     const puzzle = game.puzzle;
     const modules = layoutModules(puzzle, puzzle.par.layout);
     const records = puzzleStart(puzzle).records.map((record) => ({ ...record, home: puzzle.par.layout.residents[record.id] === undefined ? null : puzzle.par.layout.residents[record.id] }));
-    hooks.builder.restore({ ...startBuild(puzzle, modules, parseWiring(puzzle.par.layout.wires) || emptyWiring()), rules: { locked: new Set(modules.map((instance) => instance.id)), keepMasks: true, idBase: PIECE_ID_BASE } });
+    hooks.builder.restore({ ...startBuild(puzzle, modules, parseWiring(puzzle.par.layout.wires) || emptyWiring()), rules: { locked: new Set(modules.map((instance) => instance.id)), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true } });
     app.stream = puzzle.stream;
     refreshTray(modules);
     hooks.residents.setRecords(records, modules);

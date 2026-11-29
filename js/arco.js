@@ -410,8 +410,8 @@ query('#physicsToggle').addEventListener('change', refreshDecor);
 function linesShown() {
   return !!toggles.get('flows') || app.tool === 'line' || app.mode === 'puzzle';
 }
-// Puzzles use drawn lines only; the sandbox also lays its own
-const autoLines = () => app.mode !== 'puzzle' || !(app.puzzle && app.puzzle.wires);
+// Puzzle mode never wires on its own; the sandbox does
+const autoLines = () => app.mode !== 'puzzle';
 
 // Collision context for drawing, made once per structure
 let drawContext = { structure: null, context: null };

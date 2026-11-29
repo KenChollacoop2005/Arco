@@ -1,4 +1,4 @@
-import { emptyWiring, keepWiring } from './wiring.js';
+import { emptyWiring, keepWiring, mapWiring } from './wiring.js';
 import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
 import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
@@ -46,6 +46,12 @@ export function dockLevel(world, instance, cap = MAX_MODULES) {
 }
 
 export const nextRot = (rot) => (rot + 1) & 3;
+
+// Wiring without any line or cut that touches one of the ids
+export function withoutLinesOf(wiring, ids) {
+  const gone = new Set(ids);
+  return mapWiring(wiring, (id) => (gone.has(id) ? null : id));
+}
 
 // Grow keeps every current module and never makes one unit
 export function growOptions(choices, modules, zone = null) {
@@ -104,17 +110,27 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   let redoStack = [];
   // Manual connections and cuts, kept in the same history as the modules
   let wiring = emptyWiring();
-  // Puzzle rules: locked site ids, masks kept as given, ids from a base
-  let rules = { locked: new Set(), keepMasks: false, idBase: 0 };
+  // Puzzle rules: locked site ids, masks kept as given, ids from a base, lines cut on any move
+  let rules = { locked: new Set(), keepMasks: false, idBase: 0, cutLines: false };
   // Module picked up to move; placement checks leave it out
   let lifted = null;
+  // Wiring from before a pick-up cut the lifted module's lines
+  let liftedWiring = null;
+  const cutFor = (ids) => (rules.cutLines ? withoutLinesOf(wiring, ids) : undefined);
+  // A cancelled pick-up gets its lines back
+  function unlift() {
+    if (liftedWiring) wiring = liftedWiring;
+    liftedWiring = null;
+    lifted = null;
+  }
   const standing = () => (lifted === null ? modules : modules.filter((instance) => instance.id !== lifted));
   const near = (list, changed, keepIds) => (rules.keepMasks ? list : reopenNear(list, changed, keepIds));
   const lockedIn = (ids) => ids.some((id) => rules.locked.has(id));
 
   // Wiring follows the modules it names; a strict keep also needs them unmoved
   function commit(next, nextWiring = keepWiring(wiring, modules, next)) {
-    undoStack.push({ modules, wiring });
+    undoStack.push({ modules, wiring: liftedWiring || wiring });
+    liftedWiring = null;
     if (undoStack.length > UNDO_LIMIT) undoStack.shift();
     redoStack = [];
     modules = next;
@@ -204,11 +220,16 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (lockedIn([id])) return { ok: false, reason: LOCKED_REASON };
       if (breaksOthers(modules.filter((instance) => instance.id !== id), 0)) return { ok: false, reason: RESTS_REASON };
       lifted = id;
-      return { ok: true, reason: '', instance: current };
+      if (rules.cutLines) {
+        liftedWiring = wiring;
+        wiring = withoutLinesOf(wiring, [id]);
+      }
+      const cut = !!liftedWiring && (wiring.connections.length !== liftedWiring.connections.length || wiring.cuts.length !== liftedWiring.cuts.length);
+      return { ok: true, reason: '', instance: current, cut };
     },
     // Puts a lifted module down without moving it
     drop() {
-      lifted = null;
+      unlift();
     },
     lifted: () => lifted,
     // Moves a placed module to a new spot as one step, keeping its id
@@ -223,7 +244,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       const next = [...rest, moved];
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
       lifted = null;
-      commit(near(next, [current, moved], [id]));
+      commit(near(next, [current, moved], [id]), cutFor([id]));
       return { ok: true, reason: '', id };
     },
     remove(ids) {
@@ -232,7 +253,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (lockedIn(ids)) return { ok: false, reason: LOCKED_REASON };
       if (breaksOthers(next, 0)) return { ok: false, reason: RESTS_REASON };
       if (ids.includes(lifted)) lifted = null;
-      commit(near(next, modules.filter((instance) => ids.includes(instance.id))));
+      commit(near(next, modules.filter((instance) => ids.includes(instance.id))), cutFor(ids));
       return { ok: true, reason: '' };
     },
     // Quarter turn of a placed module, in place
@@ -247,7 +268,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (!result.ok) return { ok: false, reason: result.reason };
       const next = modules.map((instance) => (instance.id === id ? turned : instance));
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
-      commit(near(next, [current, turned]));
+      commit(near(next, [current, turned]), cutFor([id]));
       return { ok: true, reason: '' };
     },
     // Swap in a whole structure as one step
@@ -263,26 +284,27 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       return true;
     },
     // Whole state, to park one build while another is shown
-    snapshot: () => ({ modules, wiring, undoStack, redoStack, cap: placeCap, stream: placeStream, rules }),
+    snapshot: () => ({ modules, wiring: liftedWiring || wiring, undoStack, redoStack, cap: placeCap, stream: placeStream, rules }),
     restore(state) {
       lifted = null;
+      liftedWiring = null;
       ({ modules, undoStack, redoStack, cap: placeCap, stream: placeStream, rules } = state);
       wiring = state.wiring || emptyWiring();
     },
     // Puzzle rules; locked ids can be selected but never moved or removed
-    setRules({ locked = [], keepMasks = false, idBase = 0 } = {}) {
-      rules = { locked: new Set(locked), keepMasks, idBase };
+    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false } = {}) {
+      rules = { locked: new Set(locked), keepMasks, idBase, cutLines };
     },
     isLocked: (id) => rules.locked.has(id),
     undo() {
-      lifted = null;
+      unlift();
       if (undoStack.length === 0) return false;
       redoStack.push({ modules, wiring });
       ({ modules, wiring } = undoStack.pop());
       return true;
     },
     redo() {
-      lifted = null;
+      unlift();
       if (redoStack.length === 0) return false;
       undoStack.push({ modules, wiring });
       ({ modules, wiring } = redoStack.pop());

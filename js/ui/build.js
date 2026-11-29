@@ -23,6 +23,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   const category = query('#buildCategory');
   const build = createBuild();
   let picked = null;
+  // True while a pick-up has cut the lifted module's lines
+  let liftCut = false;
   let turn = 0;
   let pointerEvent = null;
   let entries = [];
@@ -64,12 +66,14 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   const isCopy = () => !!picked && picked.key.startsWith(COPY_PREFIX);
   const moving = () => (picked && picked.moving !== undefined ? picked.moving : null);
   const pickedText = () => (isCopy() ? COPY.duplicatePicked : moving() !== null ? (tray ? COPY.buildMovingPuzzle : COPY.buildMoving) : COPY.buildPicked);
-  // The lifted module shows again where it stood
-  function unlift() {
+  // The lifted module shows again where it stood, with its lines back unless quiet
+  function unlift(quiet = false) {
     const id = moving();
     if (id === null) return;
     build.drop();
     moduleView.setState(id, app.selection.includes(id) ? STATE_SELECTED : STATE_NORMAL);
+    if (liftCut && !quiet && hooks.rewire) hooks.rewire();
+    liftCut = false;
   }
 
   // Searches along the pointer ray, so raised spans over gaps can be reached
@@ -245,6 +249,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     }
     const instance = build.modules.find((candidate) => candidate.id === id);
     picked = null;
+    liftCut = false;
     status.textContent = '';
     refreshPalette();
     if (hooks.moved) hooks.moved(id, instance);
@@ -293,7 +298,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       pick(null);
       return;
     }
-    unlift();
+    unlift(true);
     picked = null;
     status.textContent = '';
     if (report(build.remove([id]))) refreshPalette();
@@ -402,6 +407,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       }
       const { id: unused, x, y, z, rot, ...variant } = result.instance;
       picked = { key: MOVE_PREFIX + id, variant, count: 1, moving: id };
+      liftCut = !!result.cut;
+      if (liftCut && hooks.rewire) hooks.rewire();
       turn = rot & 3;
       moduleView.setState(id, STATE_HIDDEN);
       status.textContent = pickedText();

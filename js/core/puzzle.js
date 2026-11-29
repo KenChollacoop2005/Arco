@@ -14,7 +14,7 @@ import { powerRole } from './power.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome } from './residents.js';
 import { scoreLayout } from './scoring.js';
-import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring } from './wiring.js';
+import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring, mapWiring } from './wiring.js';
 import { prewire, keepPassing } from './prewire.js';
 
 const STRUCTURE_PROBLEMS = ['over-count', 'placement', 'site-broken', 'unstable']; // with these, lines are not judged
@@ -306,8 +306,14 @@ function traitShare(evaluations) {
 function mutate(rng, puzzle, layout) {
   const next = { pieces: layout.pieces.map((piece) => ({ ...piece, cell: [...piece.cell] })), residents: { ...layout.residents } };
   if (layout.site) next.site = { ...layout.site };
-  // Lines stay; a move that breaks one fails the wire check
+  // Lines stay, but a piece moved, returned or taken away loses its own
   if (layout.wires) next.wires = layout.wires;
+  const dropLines = (goneId, shift) => {
+    if (!next.wires) return;
+    const kept = mapWiring(next.wires, (id) => (id === goneId ? null : shift && id > goneId ? id - 1 : id));
+    if (wiringEmpty(kept)) delete next.wires;
+    else next.wires = kept;
+  };
   if (!rng.chance(PAR_PIECE_SHARE)) {
     const modules = layoutModules(puzzle, next);
     const resident = rng.pick(puzzle.residents).id;
@@ -324,6 +330,7 @@ function mutate(rng, puzzle, layout) {
     if (movable.length === 0) return null;
     const gone = rng.pick(movable).id;
     next.site = { ...(next.site || {}), [gone]: null };
+    dropLines(gone, false);
     for (const [resident, home] of Object.entries(next.residents)) if (home === gone) next.residents[resident] = null;
     return next;
   }
@@ -336,6 +343,7 @@ function mutate(rng, puzzle, layout) {
   const dropPiece = (index) => {
     const goneId = PIECE_ID_BASE + index;
     next.pieces.splice(index, 1);
+    dropLines(goneId, true);
     for (const [resident, home] of Object.entries(next.residents)) {
       if (home === goneId) next.residents[resident] = null;
       else if (home !== null && home > goneId) next.residents[resident] = home - 1;
