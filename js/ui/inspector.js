@@ -11,6 +11,7 @@ import { footprintText, floorText, categoryLabel } from './cards.js';
 import { pairKey } from '../core/wiring.js';
 import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
+import { serviceOutput } from '../core/output.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
@@ -173,6 +174,57 @@ function lockIcon() {
   return svg;
 }
 
+const ICON_PATHS = {
+  bolt: 'M7 1L2.5 7H6l-1 4 4.5-6H6z', // lightning bolt
+  drop: 'M6 1.2C4.4 3.6 3 5.4 3 7.4a3 3 0 0 0 6 0c0-2-1.4-3.8-3-6.2z', // water droplet
+};
+
+// Small outline icon from ICON_PATHS
+function serviceIcon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 12 12');
+  svg.setAttribute('class', `service-icon service-icon-${name}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICON_PATHS[name]);
+  svg.append(path);
+  return svg;
+}
+
+const fillIn = (text, values) => Object.entries(values).reduce((line, [key, value]) => line.replace(`{${key}}`, value), text);
+
+// Height note for a turbine or solar against its standard supply
+function heightText(height) {
+  const values = { floor: height.floor, delta: amount(height.delta) };
+  if (height.delta > 0) return fillIn(COPY.outputHeightUp, values);
+  return fillIn(height.delta < 0 ? COPY.outputHeightDown : COPY.outputHeightLevel, values);
+}
+
+// Output lines: power and water made, pump head, relay reach; null when none
+function outputBlock(variant, flows) {
+  const { power, water, relay } = serviceOutput(variant, flows);
+  if (!power && !water && !relay) return null;
+  const block = node('div', 'output');
+  const main = (icon, text) => {
+    const line = node('p', 'output-line');
+    line.append(serviceIcon(icon), node('span', '', text));
+    block.append(line);
+  };
+  if (power) {
+    main('bolt', `${COPY.outputLabel} ${amount(power.supply)}`);
+    if (power.height) block.append(node('p', 'output-note', heightText(power.height)));
+  }
+  if (water) {
+    if (water.supply > 0) main('drop', `${COPY.outputLabel} ${amount(water.supply)}`);
+    // A pump that only pushes shows its head as the main line
+    const head = water.head === null ? '' : `${COPY.outputHead} ${water.head}`;
+    if (head && water.supply > 0) block.append(node('p', 'output-note', head));
+    else if (head) main('drop', head);
+  }
+  if (relay) main('bolt', fillIn(COPY.outputRelay, { reach: relay.reach, carries: relay.carries }));
+  return block;
+}
+
 // Water and power as two chips on one line; reasons and notes on hover or tap
 function needRow(flows, id) {
   const line = node('div', 'need-chips');
@@ -239,7 +291,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     return inner;
   }
 
-  function header(variant, family, placement, anchored = false, site = false) {
+  function header(variant, family, placement, anchored = false, site = false, flows = null) {
     const top = node('div', 'inspector-head');
     const name = node('p', 'inspector-name', family.label);
     if (site) {
@@ -255,6 +307,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     }
     top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
     top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : [])]));
+    const output = outputBlock(variant, flows);
+    if (output) top.append(output);
     body.append(top);
   }
 
@@ -393,7 +447,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   // A placed module (it has an id) or a saved variant (no id)
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
-    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site);
+    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows);
     needsDrawer(state, variant, placed);
     connectionsDrawer(state, variant, placed);
     if (placed && WALKING_ENABLED) walkingDrawer(state, variant);
