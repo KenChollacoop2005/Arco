@@ -18,6 +18,7 @@ export const COPY = {
   timeNight: 'Night',
   viewDecor: 'Decor',
   viewFlows: 'Show lines',
+  viewPorts: 'Ports',
 
   generateTitle: 'Generate',
   scale: 'Scale',

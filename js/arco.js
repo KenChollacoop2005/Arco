@@ -621,6 +621,8 @@ const lineTool = setupLines(app, {
   stemOf,
   autoLines,
   showLines: () => !!toggles.get('flows'),
+  // Puzzles always show ports; the sandbox only with Ports or Show lines on
+  portsShown: () => app.mode === 'puzzle' || !!toggles.get('ports') || !!toggles.get('flows'),
   linesShown,
   // Refused lines light their blocker; null puts every module back
   setStates: (map) => {
@@ -647,6 +649,9 @@ showLinesButton.addEventListener('click', () => {
 });
 toggles.watch('flows', refreshShowLines);
 toggles.watch('flows', () => lineTool.render());
+bindToggle(toggles, query('#portsToggle'), { id: 'ports', on: false, remember: false });
+toggles.watch('ports', () => lineTool.render());
+app.modeListeners.push(() => lineTool.render());
 app.selectListeners.push(() => lineTool.render());
 // Puzzle selections start with Print closed; the sandbox gets its stored state back
 const printDrawer = query('#printDrawer');

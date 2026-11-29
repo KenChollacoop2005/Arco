@@ -20,7 +20,7 @@ const CARD_TAP_MS = 2400; // a tapped port's card stays this long on touch
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
-// context() -> string context, stemOf(port) -> stem, autoLines() -> bool, showLines() -> bool, setStates(map or null), onDrawing(on)
+// context() -> string context, stemOf(port) -> stem, autoLines() -> bool, showLines() -> bool, portsShown() -> bool, setStates(map or null), onDrawing(on)
 export function setupLines(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const bar = query('#wireBar');
@@ -42,6 +42,8 @@ export function setupLines(app, hooks) {
     const flows = hooks.flows();
     return flows ? flows.ports.filter(playablePort) : [];
   };
+  // Ports to see and press: always while drawing, else when the mode shows them
+  const shownPorts = () => (drawing || hooks.portsShown() ? portsNow() : []);
   // The worker sends active ports only, without the flag
   const baseNow = () => ({ modules: hooks.modules(), mounts: portsNow().map((port) => ({ ...port, active: true })), context: hooks.context() });
 
@@ -105,7 +107,7 @@ export function setupLines(app, hooks) {
 
   function render() {
     const byId = new Map(hooks.modules().map((instance) => [instance.id, instance]));
-    hooks.marks.setPorts(portStates(portsNow(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) })));
+    hooks.marks.setPorts(portStates(shownPorts(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) })));
   }
 
   function say(message) {
@@ -273,7 +275,7 @@ export function setupLines(app, hooks) {
     if (!enabled()) return;
     if (!drawing) {
       hoverModule(hooks.picker.idAt(event));
-      const port = nearestPort(event, portsNow());
+      const port = nearestPort(event, shownPorts());
       const changed = (port ? endKey(port) : null) !== (hoveredPort ? endKey(hoveredPort) : null);
       hoveredPort = port;
       if (changed) render();
@@ -393,7 +395,7 @@ export function setupLines(app, hooks) {
   // Pressing on a seen port starts a line
   function press(event) {
     if (event.button !== 0 || event.target !== hooks.canvas || drawing || !enabled() || app.tool) return;
-    const port = nearestPort(event, portsNow());
+    const port = nearestPort(event, shownPorts());
     if (!port) return;
     event.stopImmediatePropagation();
     event.preventDefault();
