@@ -1,0 +1,153 @@
+import { COPY } from './copy.js';
+import { titleStrokes, TITLE_VIEW } from '../core/titleart.js';
+import { capsDate } from './puzzleintro.js';
+import { cardPortraitOf } from './portrait.js';
+import { avatarFigure } from '../core/avatar.js';
+import { applyFrame } from './residentview.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const LOCK_PATH = 'M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v7h-9z'; // small padlock, 16 unit box
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function svgNode(tag, attributes = {}) {
+  const element = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+  return element;
+}
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+
+// The drawn ARCO title as an SVG; each stroke has its draw-in order
+export function titleArtSvg() {
+  const { strokes, steps, labels } = titleStrokes();
+  const svg = svgNode('svg', { class: 'title-art', viewBox: `0 0 ${TITLE_VIEW[0]} ${TITLE_VIEW[1]}`, role: 'img', 'aria-label': COPY.wordmark });
+  svg.style.setProperty('--title-steps', String(steps));
+  for (const stroke of strokes) {
+    const path = svgNode('path', { d: stroke.d, class: `title-${stroke.kind}`, 'stroke-width': stroke.width, fill: 'none', 'stroke-linecap': 'round', pathLength: 1 });
+    path.style.setProperty('--order', String(stroke.order));
+    svg.append(path);
+  }
+  for (const label of labels) {
+    const text = svgNode('text', { class: 'title-dim-label', x: label.x, y: label.y, 'text-anchor': 'middle', transform: label.rotate ? `rotate(${label.rotate} ${label.x} ${label.y})` : '' });
+    text.textContent = label.key === 'width' ? COPY.titleDimWidth : COPY.titleDimHeight;
+    text.style.setProperty('--order', String(steps));
+    svg.append(text);
+  }
+  return svg;
+}
+
+const lockIcon = () => {
+  const svg = svgNode('svg', { class: 'title-lock', viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
+  svg.append(svgNode('path', { d: LOCK_PATH, fill: 'none', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
+  return svg;
+};
+
+// Title screen: drawn ARCO, the tagline and the main menu
+// hooks: today(), daily(), sandbox(), collection(), openAccount(tab), accountDailies()
+export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
+  let shown = false;
+  const art = node('div', 'title-art-wrap');
+  const drawing = titleArtSvg();
+  art.append(drawing);
+  const tagline = node('p', 'title-tagline', COPY.titleTagline);
+  const menu = node('nav', 'title-menu');
+  menu.setAttribute('aria-label', COPY.titleMenu);
+  screen.replaceChildren(art, tagline, menu);
+
+  const button = (className, label) => {
+    const element = node('button', `title-button ${className}`);
+    element.type = 'button';
+    element.append(node('span', 'title-button-label', label));
+    return element;
+  };
+  const daily = button('is-primary title-daily', COPY.titleDaily);
+  const dailyDate = node('span', 'title-button-note');
+  const dailyStatus = node('span', 'title-button-status');
+  daily.append(dailyDate, dailyStatus);
+  const sandbox = button('title-sandbox', COPY.titleSandbox);
+  const collection = button('title-collection', COPY.titleCollection);
+  const account = node('div', 'title-account');
+  menu.append(daily, sandbox, collection, account);
+
+  daily.addEventListener('click', () => hooks.daily());
+  sandbox.addEventListener('click', () => hooks.sandbox());
+  collection.addEventListener('click', () => {
+    if (api.user()) hooks.collection();
+    else hooks.openAccount('signin', 'collection');
+  });
+
+  function renderAccount(user) {
+    if (!user) {
+      const signIn = button('title-signin', COPY.titleSignIn);
+      const signUp = button('title-signup', COPY.titleSignUp);
+      signIn.addEventListener('click', () => hooks.openAccount('signin'));
+      signUp.addEventListener('click', () => hooks.openAccount('signup'));
+      account.replaceChildren(signIn, signUp);
+      account.classList.remove('is-signed-in');
+      return;
+    }
+    const me = node('button', 'title-button title-me');
+    me.type = 'button';
+    me.setAttribute('aria-label', fill(COPY.titleProfileLabel, user));
+    const { key, figure } = avatarFigure(user.avatar);
+    const image = node('img', 'title-avatar');
+    image.alt = '';
+    image.src = cardPortraitOf(key, figure);
+    applyFrame(image, user.avatar);
+    const who = node('span', 'title-who');
+    who.append(node('span', 'title-name', user.username), node('span', 'title-id', user.playerId));
+    me.append(image, who);
+    me.addEventListener('click', () => hooks.openAccount(null));
+    account.replaceChildren(me);
+    account.classList.add('is-signed-in');
+  }
+
+  // Date always; Played or the streak only from the account
+  function render() {
+    const user = api.user();
+    const today = hooks.today();
+    dailyDate.textContent = capsDate(today);
+    const stats = user ? hooks.accountDailies() : null;
+    let status = '';
+    if (stats && stats.lastDaily === today) status = COPY.titlePlayed;
+    else if (stats && stats.stats.streak > 0) status = fill(COPY.titleStreak, { streak: stats.stats.streak });
+    dailyStatus.textContent = status;
+    dailyStatus.hidden = !status;
+    collection.classList.toggle('is-locked', !user);
+    collection.querySelector('.title-lock')?.remove();
+    if (!user) collection.append(lockIcon());
+    collection.title = user ? '' : COPY.collectionLocked;
+    renderAccount(user);
+  }
+
+  function show({ animate = false } = {}) {
+    shown = true;
+    render();
+    screen.hidden = false;
+    document.body.classList.add('has-title');
+    drawing.classList.toggle('is-drawing', animate && !reducedMotion());
+    daily.focus();
+  }
+
+  function hide() {
+    shown = false;
+    screen.hidden = true;
+    document.body.classList.remove('has-title');
+    drawing.classList.remove('is-drawing');
+  }
+
+  // The app's keys stay off behind the title screen
+  window.addEventListener('keydown', (event) => {
+    if (shown && !(event.target.closest && event.target.closest('.account-panel'))) event.stopPropagation();
+  }, true);
+  api.onChange(() => {
+    if (shown) render();
+  });
+  return { show, hide, render, isOpen: () => shown };
+}

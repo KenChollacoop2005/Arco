@@ -15,6 +15,7 @@
   <link rel="modulepreload" href="vendor/three/three.core.min.js">
   <link rel="stylesheet" href="css/arco.css">
   <link rel="stylesheet" href="css/profile.css">
+  <link rel="stylesheet" href="css/title.css">
 </head>
 <body data-mode="generate">
   <div class="stage" id="stage">
@@ -24,7 +25,7 @@
 
   <header class="topbar">
     <div class="topbar-left">
-      <h1 class="wordmark" data-copy="wordmark">Arco</h1>
+      <h1 class="wordmark"><button type="button" class="wordmark-button" id="wordmarkButton" data-copy="wordmark" data-copy-title="wordmarkTitle">Arco</button></h1>
       <nav class="tabs" role="tablist" aria-label="Modes">
         <button role="tab" data-mode="generate" aria-selected="true" data-copy="tabGenerate"></button>
         <button role="tab" data-mode="puzzle" aria-selected="false" data-copy="tabPuzzle"></button>
@@ -32,8 +33,6 @@
         <button role="tab" data-mode="drawing" aria-selected="false" data-copy="tabDrawing"></button>
       </nav>
     </div>
-    <!-- Logo slot: swap this one element for a drawn logo -->
-    <div class="logo-slot" id="logoSlot" aria-hidden="true">x</div>
     <!-- Score counter: takes the logo's place in puzzle mode -->
     <div class="score-tab" id="scoreTab" hidden>
       <span class="score-label" data-copy="scoreTitle"></span>
@@ -59,6 +58,9 @@
       <input type="range" id="sectionPosition" min="0" max="1000" value="500" aria-label="Section position">
     </div>
   </header>
+
+  <!-- Title screen over the app on a fresh load -->
+  <section class="title-screen" id="titleScreen" aria-label="Arco" hidden></section>
 
   <button type="button" class="edge-tab edge-tab-left" id="leftTab" aria-controls="leftColumn" aria-expanded="false" data-copy="toolsTab"></button>
   <button type="button" class="edge-tab edge-tab-right" id="rightTab" aria-controls="rightColumn" aria-expanded="false" data-copy="inspectTab"></button>

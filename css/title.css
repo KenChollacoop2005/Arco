@@ -1,0 +1,105 @@
+/* Title screen: drawn ARCO on drafting paper, menu below */
+:root {
+  --title-z: 25; /* over the app and the loading card */
+  --title-art-width: 760px; /* widest drawn title */
+  --title-room: clamp(32px, 9vh, 110px); /* paper above the title */
+  --title-button-width: 340px; /* menu column width */
+  --title-button-height: 56px; /* menu buttons, easy to hit */
+  --title-draw-ms: 520ms; /* one stroke drawing in */
+  --title-draw-step: 40ms; /* pause between strokes */
+  --title-ink-wash: #1d1e20; /* bold letter ink, opaque so overlaps stay even */
+}
+
+.title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--title-z);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: var(--title-room) var(--gap) 32px;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  background-color: var(--sheet-paper);
+  background-image:
+    linear-gradient(var(--sheet-grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-major) 1px, transparent 1px),
+    linear-gradient(var(--sheet-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-minor) 1px, transparent 1px);
+  background-size: calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), var(--sheet-grid) var(--sheet-grid), var(--sheet-grid) var(--sheet-grid);
+}
+.title-screen[hidden] { display: none; }
+
+/* The top bar steps back; only its account panel stays usable */
+body.has-title .topbar { background: none; border-color: transparent; pointer-events: none; }
+body.has-title .topbar * { visibility: hidden; }
+body.has-title .topbar .account-panel, body.has-title .topbar .account-panel * { visibility: visible; pointer-events: auto; }
+body.has-title .topbar:has(.account-panel:not([hidden])) { z-index: calc(var(--title-z) + 1); }
+body.has-title .toast { z-index: calc(var(--title-z) + 2); }
+
+.title-art-wrap { width: min(var(--title-art-width), 100%); }
+.title-art { display: block; width: 100%; height: auto; overflow: visible; }
+.title-art path { stroke: var(--ink); }
+.title-art .title-ink { stroke: var(--title-ink-wash); }
+.title-art .title-pencil { stroke: var(--pencil); }
+.title-art .title-wire { stroke: var(--ink); }
+.title-art .title-echo { stroke: var(--ink); opacity: 0.55; }
+.title-art .title-scaffold { stroke: var(--ink-soft); }
+.title-art .title-dim { stroke: var(--check-ink); }
+.title-dim-label { fill: var(--check-ink); font: 15px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; paint-order: stroke; stroke: var(--sheet-paper); stroke-width: 6px; }
+
+/* Draw-in on load, stroke by stroke */
+.title-art.is-drawing path { animation: title-draw var(--title-draw-ms) ease-out both; animation-delay: calc(var(--order) * var(--title-draw-step)); stroke-dasharray: 1 2; }
+.title-art.is-drawing text { animation: title-fade var(--title-draw-ms) ease-out both; animation-delay: calc(var(--order) * var(--title-draw-step)); }
+@keyframes title-draw {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  2% { opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes title-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .title-art.is-drawing path, .title-art.is-drawing text { animation: none; stroke-dasharray: none; }
+}
+
+.title-tagline { margin: 6px 0 28px; font-size: 17px; color: var(--ink-soft); text-align: center; }
+
+.title-menu { display: grid; gap: 10px; width: min(var(--title-button-width), 100%); }
+.title-button {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: var(--title-button-height);
+  padding: 8px 16px;
+  border: 1.5px solid var(--ink);
+  background: var(--sheet-paper);
+  color: var(--ink);
+  font: 600 16px/1.2 var(--font-ui);
+  cursor: pointer;
+}
+.title-button:hover { background: var(--paper-deep); }
+.title-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.title-button.is-primary { min-height: calc(var(--title-button-height) + 16px); background: var(--ink); color: var(--paper); }
+.title-button.is-primary:hover { background: #000; }
+.title-button-label { font: 800 22px/1 var(--font-wordmark); letter-spacing: 0.08em; text-transform: uppercase; }
+.title-button-note { font: 11px var(--font-mono); letter-spacing: 0.12em; }
+.title-button-status { font: 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--grow); }
+.title-button-status[hidden] { display: none; }
+.title-button.is-locked { color: var(--ink-soft); border-style: dashed; }
+.title-lock { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); stroke: currentColor; }
+
+.title-account { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.title-account.is-signed-in { grid-template-columns: 1fr; }
+.title-account .title-button-label { font: 600 15px/1.2 var(--font-ui); letter-spacing: 0; text-transform: none; }
+.title-me { grid-template-columns: auto 1fr; justify-items: start; align-items: center; gap: 12px; text-align: left; }
+.title-avatar { width: 40px; height: 40px; border: 1px solid var(--hairline); background: var(--paper); }
+.title-who { display: grid; gap: 2px; }
+.title-name { font-weight: 600; }
+.title-id { font: 11px var(--font-mono); color: var(--ink-soft); }
+
+@media (max-width: 520px) {
+  .title-tagline { font-size: 15px; margin-bottom: 22px; }
+  .title-dim-label { font-size: 22px; }
+}

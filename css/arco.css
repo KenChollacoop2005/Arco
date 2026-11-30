@@ -45,7 +45,6 @@
   --bar-height: 52px;
   --gap: 16px;
   --panel-width: 252px;
-  --logo-size: 24px;
   /* Floating boxes over a full-width stage */
   --col-width: 268px;
   --col-left: 0px;
@@ -125,7 +124,6 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
 }
 .topbar-left { display: flex; align-items: center; gap: 28px; min-width: 0; }
 .topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.logo-slot { font-size: var(--logo-size); line-height: 1; user-select: none; }
 .profile-button:disabled { cursor: not-allowed; }
 .wordmark {
   margin: 0;
@@ -133,6 +131,8 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
+.wordmark-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.wordmark-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .tabs { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .tabs button {
   padding: 8px 12px 6px;
@@ -143,6 +143,9 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
   white-space: nowrap;
 }
 .tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+/* Signed out the Collection tab reads as locked */
+.tabs button.is-locked { color: var(--ink-soft); text-decoration: line-through dotted var(--hairline); }
+.tabs button.is-locked::after { content: ''; display: inline-block; width: 7px; height: 6px; margin-left: 5px; border: 1.2px solid currentColor; border-top-width: 2.4px; border-radius: 1px; vertical-align: 1px; }
 .tabs button:hover { color: var(--ink); }
 
 /* Side columns: clear holders for stacked floating boxes */
@@ -691,11 +694,10 @@ body.wiring #residentCards, body.wiring #buildPalette { pointer-events: none; op
 
 /* Phones */
 @media (max-width: 760px) {
-  :root { --gap: 8px; --bar-height: 46px; --logo-size: 20px; }
+  :root { --gap: 8px; --bar-height: 46px; }
   .topbar { display: flex; gap: 6px; }
   .topbar-left { flex: 1 1 auto; gap: 10px; }
   .topbar-right { flex: none; }
-  .logo-slot { display: none; }
   .wordmark { font-size: 20px; }
   .tabs { gap: 0; }
   .tabs button { padding: 8px 4px 6px; font-size: 12px; }
@@ -757,7 +759,6 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .puzzle-week select { font: inherit; color: var(--ink); }
 
 /* Score counter hanging from the top bar */
-.topbar:has(.score-tab:not([hidden])) .logo-slot { visibility: hidden; }
 .score-tab {
   position: absolute;
   top: var(--score-tab-top);

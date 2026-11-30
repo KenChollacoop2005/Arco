@@ -71,6 +71,9 @@ import { setupBoard } from './ui/board.js';
 import { setupProfilePage } from './ui/profilepage.js';
 import { setupBoardsPage } from './ui/boardspage.js';
 import { setupPages } from './ui/pages.js';
+import { setupTitleScreen } from './ui/titlescreen.js';
+import { showToast } from './ui/toast.js';
+import { parseRoute } from './core/route.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -168,7 +171,15 @@ const socketsOf = (instance) => {
   return part ? part.sockets : null;
 };
 
-const saveModule = (instance) => collectionPanel.save(instance, modules.partOf(variantKey(instance)));
+// The Collection needs an account; signed out, saving opens sign in
+const saveModule = (instance) => {
+  if (!api.user()) {
+    account.open('signin');
+    showToast(COPY.saveNeedsAccount);
+    return;
+  }
+  collectionPanel.save(instance, modules.partOf(variantKey(instance)));
+};
 
 const selectedModule = () => {
   const lastId = app.selection[app.selection.length - 1];
@@ -382,7 +393,14 @@ export function setMode(next) {
 }
 
 for (const tab of document.querySelectorAll('.tabs button')) {
-  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+  tab.addEventListener('click', () => {
+    // Signed out, the Collection tab opens sign in instead
+    if (tab.dataset.mode === 'collection' && !api.user()) {
+      account.open('signin');
+      return;
+    }
+    setMode(tab.dataset.mode);
+  });
 }
 
 // Perspective box in Show; orthographic when off
@@ -566,6 +584,10 @@ const residentPanel = setupResidentPanel(app, residents, {
   },
   // Save resident: kept in the Collection's Residents section
   save: (record) => {
+    if (!api.user()) {
+      account.open('signin');
+      return COPY.saveNeedsAccount;
+    }
     const result = residentStore.add(record);
     residentArchive.refresh();
     if (!result.stored) return COPY.residentStoreFull;
@@ -943,4 +965,63 @@ app.structureListeners.push((result, phase) => {
 
 // Back to the tab of the last visit, unless a shared link names a structure
 const lastMode = readSetting(MODE_SETTING, 'generate');
-if (!location.search && lastMode !== 'generate' && MODES.includes(lastMode)) setMode(lastMode);
+const lockedMode = lastMode === 'collection' && !api.user();
+if (!location.search && lastMode !== 'generate' && MODES.includes(lastMode) && !lockedMode) setMode(lastMode);
+
+// Collection locked while signed out; signing out there goes back to the sandbox
+const collectionTab = query('.tabs button[data-mode="collection"]');
+function lockCollection() {
+  const locked = !api.user();
+  collectionTab.classList.toggle('is-locked', locked);
+  collectionTab.title = locked ? COPY.collectionLocked : '';
+  if (locked && app.mode === 'collection') setMode('generate');
+}
+lockCollection();
+api.onChange(lockCollection);
+
+// Title screen on every fresh load, except profile and boards links
+let afterSignIn = null;
+const titleScreen = setupTitleScreen(api, {
+  screen: query('#titleScreen'),
+  reducedMotion: () => reducedMotion,
+  hooks: {
+    today: () => easternDate(),
+    accountDailies: () => accountDailies,
+    daily() {
+      titleScreen.hide();
+      const daily = query('input[name="puzzleKind"][value="daily"]');
+      if (!daily.checked) {
+        daily.checked = true;
+        daily.dispatchEvent(new Event('change'));
+      }
+      setMode('puzzle');
+    },
+    sandbox() {
+      titleScreen.hide();
+      setMode('generate');
+    },
+    collection() {
+      titleScreen.hide();
+      setMode('collection');
+    },
+    openAccount(tab, then = null) {
+      afterSignIn = then;
+      account.open(tab);
+    },
+  },
+});
+accountListeners.push(() => titleScreen.render());
+api.onChange((user) => {
+  if (!user) afterSignIn = null;
+  if (user && afterSignIn === 'collection' && titleScreen.isOpen()) {
+    afterSignIn = null;
+    account.close();
+    titleScreen.hide();
+    setMode('collection');
+  }
+});
+query('#wordmarkButton').addEventListener('click', () => {
+  account.close();
+  titleScreen.show();
+});
+if (!parseRoute(location.hash)) titleScreen.show({ animate: true });
