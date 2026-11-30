@@ -7,7 +7,7 @@ import { variantKey } from '../js/core/grid.js';
 import { generate } from '../js/core/generator.js';
 import { traitsOf } from '../js/core/residents.js';
 import { scoreLayout, residentPoints, unusedPoints, percentOf } from '../js/core/scoring.js';
-import { validateLayout, scorePuzzleLayout, generatePuzzle, missingPieces, anchorIds, unusedTrayPieces, findPar, movedSiteCount, layoutModules } from '../js/core/puzzle.js';
+import { validateLayout, scorePuzzleLayout, generatePuzzle, missingPieces, anchorIds, unusedTrayPieces, findPar, movedSiteCount, layoutModules, sameSpot } from '../js/core/puzzle.js';
 import { parsePuzzle, loadDaily, makeDaily, dailyId, easternDate, datesFrom, infinitePuzzle } from '../js/core/daily.js';
 import * as CONFIG from '../js/config.js';
 
@@ -123,6 +123,8 @@ test('movable site: pieces move, turn or return to the tray; anchors stay; retur
   assert.ok(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [-3, 0, 2], rot: 1 } } }).ok);
   assert.ok(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 0, 1], rot: 1 } } }).ok, 'turned in place');
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 3, 0], rot: 1 } } }).problems, ['site-on-plinth']);
+  assert.equal(sameSpot({ x: 3, y: 3, z: 0 }, { cell: [3, 3, 0], rot: 1 }), true, 'turn in place');
+  assert.equal(sameSpot({ x: 3, y: 3, z: 0 }, { cell: [3, 2, 0], rot: 1 }), false);
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 6: { cell: [2, 2, 0], rot: 0 } } }).problems, ['anchor-moved']);
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 3: null } }).problems, ['anchor-moved']);
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 99: null } }).problems, ['unknown-piece']);

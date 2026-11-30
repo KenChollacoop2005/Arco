@@ -78,10 +78,25 @@ test('moving a site piece costs 1 point for good: it must land on a module, and 
   assert.equal(layoutOf(build.modules, {}, site).layout.site, undefined);
 });
 
-test('turning a site piece is a move; on the plinth it is refused, and a cancelled pick-up costs nothing', () => {
+test('turning a site piece in place is a move, on the plinth too; a cancelled pick-up costs nothing', () => {
   const { build, site } = siteBuild();
   build.setRules({ locked: [1, 6], keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
-  assert.equal(build.rotate(4).ok, false, 'a site piece on the plinth cannot turn');
+  assert.equal(build.rotate(4).ok, true, 'a site piece on the plinth turns in place');
+  const turned = build.modules.find((instance) => instance.id === 4);
+  assert.deepEqual([turned.z, turned.rot, turned.siteMoved], [0, 1, 1]);
+  const { layout: turnedLayout } = layoutOf(build.modules, {}, site);
+  assert.deepEqual(turnedLayout.site, { 4: { cell: [3, 0, 0], rot: 1 } });
+  assert.equal(movedSiteCount({ site }, turnedLayout), 1);
+  assert.equal(scoreLayout([], { moved: 1 }).raw, POINTS.siteMove);
+  // Lifted and put down turned on its own cell is allowed; a new plinth cell is not
+  build.lift(4);
+  assert.equal(build.ghostCell(turned, 3, 0, 2).ok, true);
+  assert.equal(build.move(4, { x: 3, y: 0, z: 0, rot: 2 }).ok, true);
+  build.lift(4);
+  assert.equal(build.move(4, { x: 5, y: 0, z: 0, rot: 2 }).ok, false);
+  build.drop();
+  build.undo();
+  build.undo();
   assert.equal(build.rotate(2).ok, true);
   assert.equal(build.modules.find((instance) => instance.id === 2).siteMoved, 1);
   build.undo();

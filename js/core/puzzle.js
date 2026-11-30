@@ -113,6 +113,8 @@ export function layoutModules(puzzle, layout) {
   return [...site, ...pieces].sort(byOrder);
 }
 
+// A site move that keeps the piece on its own cell (a turn in place)
+export const sameSpot = (instance, move) => !!instance && move.cell[0] === instance.x && move.cell[1] === instance.y && move.cell[2] === instance.z;
 const cellOk = (entry) => Array.isArray(entry.cell) && entry.cell.length === 3 && entry.cell.every(Number.isInteger) && Number.isInteger(entry.rot);
 
 // Validity of a submitted layout: anchors kept, tray counts, placement, stability, homes with room
@@ -128,8 +130,8 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
   for (const [id, move] of Object.entries(layout.site || {})) {
     if (!siteById.has(Number(id)) || (move !== null && !cellOk(move))) return { ok: false, problems: ['unknown-piece'] };
     if (anchors.has(Number(id))) problems.push('anchor-moved');
-    // A moved site piece rests on another module, never on the plinth
-    else if (move !== null && move.cell[2] === 0) problems.push('site-on-plinth');
+    // A moved site piece rests on another module; turning in place is allowed
+    else if (move !== null && move.cell[2] === 0 && !sameSpot(siteById.get(Number(id)), move)) problems.push('site-on-plinth');
   }
   // Pieces returned from the site join the tray
   const left = new Map(puzzle.tray.map((entry) => [entry.key, entry.count]));

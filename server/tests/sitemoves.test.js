@@ -43,3 +43,22 @@ test('verify re-scores a moved site piece at 1 point and names it in the report'
   assert.equal(siteNote(row, loaded), ' (site: 1 moved, 0 returned)');
   assert.equal(siteNote({ ...row, layout: JSON.stringify(puzzle.par.layout) }, loaded), '');
 });
+
+test('a site piece turned in place counts as a move: the Worker takes it and verify scores it at 1 point', () => {
+  const anchors = anchorIds(puzzle.site);
+  let found = null;
+  for (const piece of puzzle.site.filter((instance) => !anchors.has(instance.id))) {
+    for (const turn of [1, 2, 3]) {
+      const layout = { ...puzzle.par.layout, site: { [piece.id]: { cell: [piece.x, piece.y, piece.z], rot: (piece.rot + turn) & 3 } } };
+      const result = scorePuzzleLayout(puzzle, layout);
+      if (result.valid) found = found || { layout, score: result.score };
+    }
+  }
+  assert.ok(found, 'a valid turn exists');
+  const { layout, score } = found;
+  assert.deepEqual(lightProblems(puzzle, layout, { points: score.points, percent: percentOf(score.points, puzzle.par.points) }), []);
+  assert.ok(score.contributions.some((entry) => entry.kind === 'site-move' && entry.count === 1 && entry.points === -1));
+  const row = { id: 4, puzzle_id: puzzle.id, puzzle_date: DATE, points: score.points, percent: percentOf(score.points, puzzle.par.points), layout: JSON.stringify(layout) };
+  assert.equal(verifyRow(row, loaded).verified, 1);
+  assert.equal(siteNote(row, loaded), ' (site: 1 moved, 0 returned)');
+});

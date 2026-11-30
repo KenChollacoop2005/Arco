@@ -152,6 +152,11 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   const lockedIn = (ids) => ids.some((id) => rules.locked.has(id));
   // Puzzle site pieces have ids under the piece base
   const isSite = (id) => rules.idBase > 0 && id < rules.idBase;
+  // A lifted piece put back on its own cell, turned or not
+  const onOwnSpot = (id, instance) => {
+    const own = modules.find((entry) => entry.id === id);
+    return !!own && own.x === instance.x && own.y === instance.y && own.z === instance.z;
+  };
 
   // Wiring follows the modules it names; a strict keep also needs them unmoved
   function commit(next, nextWiring = keepWiring(wiring, modules, next)) {
@@ -231,7 +236,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (isDocked(instance) && level === null) instance.z = dockLevel(world, instance, placeCap);
       if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
       if (FAMILIES[instance.family].disabled) return { instance, ok: false, reason: DISABLED_REASON };
-      if (lifted !== null && isSite(lifted) && instance.z === 0) return { instance, ok: false, reason: SITE_PLINTH_REASON };
+      if (lifted !== null && isSite(lifted) && instance.z === 0 && !onOwnSpot(lifted, instance)) return { instance, ok: false, reason: SITE_PLINTH_REASON };
       const result = checkPlacement(world, instance, { cap: placeCap, stream: placeStream });
       return { instance, ok: result.ok, reason: result.reason };
     },
@@ -289,7 +294,9 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       const moved = { ...current, x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 };
       // A site piece that moves stays marked; undo and reset drop the mark with the step
       if (isSite(id) && (moved.x !== current.x || moved.y !== current.y || moved.z !== current.z || moved.rot !== (current.rot & 3))) {
-        if (moved.z === 0) return { ok: false, reason: SITE_PLINTH_REASON };
+        // Turning in place is allowed anywhere; a new spot must be on a module
+        const sameCell = moved.x === current.x && moved.y === current.y && moved.z === current.z;
+        if (moved.z === 0 && !sameCell) return { ok: false, reason: SITE_PLINTH_REASON };
         moved.siteMoved = 1;
       }
       const rest = modules.filter((instance) => instance.id !== id);
@@ -316,10 +323,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (!current) return { ok: false, reason: '' };
       if (lockedIn([id])) return { ok: false, reason: LOCKED_REASON };
       const turned = { ...current, rot: nextRot(current.rot) };
-      if (isSite(id)) {
-        if (current.z === 0) return { ok: false, reason: SITE_PLINTH_REASON };
-        turned.siteMoved = 1;
-      }
+      if (isSite(id)) turned.siteMoved = 1;
       const rest = modules.filter((instance) => instance.id !== id);
       // Turning keeps the count, so the cap never refuses it
       const result = checkPlacement(worldFromModules(rest), { ...turned, id: 0 }, { ignoreCap: true, stream: placeStream });
