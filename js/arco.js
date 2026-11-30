@@ -808,7 +808,7 @@ const archive = setupArchive(app, {
     return builder.pickKey(entry.key);
   },
 });
-const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive });
+const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
 archive.render();
 
 // Puzzle tab: daily files and live puzzles come from their own worker
@@ -897,6 +897,7 @@ async function loadAccountDailies() {
   for (const listener of accountListeners) listener(accountDailies);
 }
 api.onChange(() => loadAccountDailies());
+api.onChange(() => residentArchive.render());
 // Profile and boards pop-ups from the hash, over the app
 const pages = setupPages({
   profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, openAccount: () => {

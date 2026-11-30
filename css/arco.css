@@ -634,6 +634,66 @@ body[data-mode='collection'] .section-controls { display: none; }
 .archive-resident { padding: 14px; }
 .archive[data-shown='resident'] .archive-actions, .archive[data-shown='resident'] #archiveInspector { display: none; }
 
+/* Resident ID card: paper on the dark Collection page */
+.rarity-tag { --tag: var(--resident-common); display: inline-block; padding: 2px 7px; border: 1.5px solid var(--tag); color: var(--tag); font: 600 10px/1.3 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.rarity-tag[data-rarity='rare'] { --tag: var(--resident-rare); }
+.rarity-tag[data-rarity='landmark'] { --tag: var(--resident-landmark); }
+.rarity-tag[data-rarity='exotic'] { --tag: var(--resident-exotic); }
+.id-card {
+  --paper: var(--sheet-paper);
+  --ink: #1d1e20;
+  --ink-soft: #5f5d58;
+  --hairline: rgba(29, 30, 32, 0.18);
+  --icon: var(--ink);
+  --card-edge: var(--resident-common);
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  background: var(--sheet-paper);
+  color: var(--ink);
+  border-top: 5px solid var(--card-edge);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.id-card[data-rarity='rare'] { --card-edge: var(--resident-rare); }
+.id-card[data-rarity='landmark'] { --card-edge: var(--resident-landmark); }
+.id-card[data-rarity='exotic'] { --card-edge: var(--resident-exotic); }
+.id-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1.5px solid var(--ink); }
+.id-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.id-card-name { margin: 0; font: 800 26px/1 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
+.id-card-meta { display: grid; grid-template-columns: auto auto; gap: 1px 10px; margin: 0; font: 11px/1.4 var(--font-mono); }
+.id-card-meta dt, .id-card-facts dt, .id-card-numbers dt { color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; font: 10px/1.6 var(--font-mono); }
+.id-card-meta dd, .id-card-facts dd, .id-card-numbers dd { margin: 0; }
+.id-card-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.id-card-col { display: grid; align-content: start; gap: 8px; }
+.id-card-heading { margin: 0; font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; border-bottom: 1px solid var(--hairline); padding-bottom: 4px; }
+.id-card-sub { margin: 0; font: 10px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.id-card-traits { display: grid; gap: 3px; }
+.id-card-trait-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.id-card-trait { display: grid; grid-template-columns: 14px 1fr; gap: 6px; align-items: center; font-size: 12.5px; line-height: 1.3; }
+.id-card-trait.is-none { display: block; color: var(--ink-soft); }
+.id-card-trait[data-kind='want'] { --icon: var(--pass); }
+.id-card-trait[data-kind='hate'] { --icon: var(--fail); }
+.id-card-trait[data-kind='dream'] { --icon: var(--resident-landmark); }
+.id-card-bar { display: grid; grid-template-columns: 66px minmax(40px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; }
+.id-card-bar-label { font: 10px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.id-card-track { position: relative; height: 8px; border: 1px solid var(--ink); background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--hairline) calc(25% - 1px) 25%); }
+.id-card-marker { position: absolute; top: -4px; bottom: -4px; left: calc(var(--at) * 100%); width: 3px; margin-left: -1.5px; background: var(--card-edge); }
+.id-card-bar-value { min-width: 54px; font: 11px var(--font-mono); text-align: right; }
+.id-card-facts, .id-card-numbers { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 2px 0 0; font-size: 12px; align-items: center; }
+.id-card-swatch { display: flex; align-items: center; gap: 6px; }
+.id-card-chip { width: 16px; height: 16px; border: 1px solid var(--ink); background: var(--swatch); }
+.id-card-hex { font: 11px var(--font-mono); }
+.id-card-details { border-top: 1px dashed var(--hairline); padding-top: 6px; }
+.id-card-details summary { cursor: pointer; font: 600 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.id-card-numbers { margin-top: 8px; font: 11px var(--font-mono); }
+.id-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.id-card-equip { min-height: 36px; padding: 6px 16px; }
+.id-card-equip:disabled { opacity: 0.6; cursor: default; }
+.id-card-status { font-size: 12px; color: var(--ink-soft); }
+@media (max-width: 520px) {
+  .id-card-cols { grid-template-columns: 1fr; }
+}
+
 /* Placing and moving residents */
 /* Wiring tool */
 .wire-bar { top: auto; bottom: var(--gap); }

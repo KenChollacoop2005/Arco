@@ -1,12 +1,14 @@
-import { renderResidentCards, renderResidentDetail } from './residentview.js';
-import { portraitOf, cardPortraitOf } from './portrait.js';
+import { renderResidentCards } from './residentview.js';
+import { renderResidentCard } from './residentcard.js';
+import { cardPortraitOf } from './portrait.js';
 import { confirmAt } from './confirm.js';
 import { makeFigure } from '../core/figure.js';
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
 
 // Residents section of the Collection page: cards, the turning figure and their traits
-export function setupResidentArchive(app, { store, showroom, archive }) {
+// account: user() and setAvatar(avatar), read only while a resident is shown
+export function setupResidentArchive(app, { store, showroom, archive, account }) {
   const query = (selector) => document.querySelector(selector);
   const page = query('#archive');
   const section = query('#archiveResidents');
@@ -18,7 +20,6 @@ export function setupResidentArchive(app, { store, showroom, archive }) {
     if (!figures.has(record.looks)) figures.set(record.looks, makeFigure(record.looks));
     return figures.get(record.looks);
   };
-  const portrait = (record) => portraitOf(record.looks, figureOf(record));
   const cardPortrait = (record) => cardPortraitOf(record.looks, figureOf(record));
   const nameOf = (id) => {
     const record = store.list().find((entry) => entry.id === id);
@@ -39,7 +40,13 @@ export function setupResidentArchive(app, { store, showroom, archive }) {
     const record = records.find((entry) => entry.looks === shown) || null;
     page.dataset.shown = record ? 'resident' : 'module';
     detail.hidden = !record;
-    if (record) renderResidentDetail(detail, record, null, { portrait, nameOf, stored: true });
+    if (record) {
+      renderResidentCard(detail, record, {
+        nameOf,
+        equipped: (entry) => account.user()?.avatar?.looks === entry.looks,
+        equip: (entry) => account.setAvatar({ looks: entry.looks, name: entry.name }),
+      });
+    }
     const selectedId = record ? record.id : null;
     renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: choose, pressedId: selectedId, shownId: selectedId });
     // Each card gets a remove button, like module cards
@@ -86,5 +93,5 @@ export function setupResidentArchive(app, { store, showroom, archive }) {
     if (mode === 'collection') showFigure();
   });
   render();
-  return { refresh, leave, count: () => store.list().length };
+  return { refresh, render, leave, count: () => store.list().length };
 }

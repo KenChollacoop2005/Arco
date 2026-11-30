@@ -11,7 +11,7 @@ const MM_PER_M = STORY_MM / FIGURE_STORY_M; // model mm per real metre
 
 // Peg proportions as shares of height
 const HEAD_SHARE = 0.26; // head radius; the body below is about one head tall
-const HEAD_SIZES = [0.9, 1, 1.1]; // seeded head size factors
+export const HEAD_SIZES = [0.9, 1, 1.1]; // seeded head size factors
 const HEIGHT_STEP_M = 0.05; // heights roll in steps people can see
 const NECK_SINK = 0.9; // body top sits this far into the head radius
 const WAIST_SHARE = 0.46; // waist height as a share of the body
