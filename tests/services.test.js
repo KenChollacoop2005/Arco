@@ -89,6 +89,8 @@ test('service families are reachable from Build and save as parts', () => {
   const specs = [
     { family: 'pumproom', fp: '1x2', h: 2, seed: 7, mask: 15, roof: false, x: -3, y: 0, z: 0 },
     { family: 'core', fp: '1x1', h: 1, seed: 1, mask: 0, roof: false, x: -3, y: 0, z: 2 },
+    // A roof piece needs a top under both cells (Nov 29 rule)
+    { family: 'core', fp: '1x1', h: 1, seed: 1, mask: 0, roof: false, x: -2, y: 0, z: 2 },
     { family: 'smallpump', fp: '1x1', h: 1, seed: 3, mask: 15, roof: true, x: 0, y: 0, z: 2 },
     { family: 'pumptank', fp: '2x2', h: 2, seed: 4, mask: 15, roof: true, x: 2, y: -3, z: 0 },
     { family: 'watermain', fp: '1x1', h: 3, seed: 2, mask: 15, roof: false, x: 1, y: 0, z: 0 },
