@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { scorePuzzleLayout, generatePuzzle } from '../js/core/puzzle.js';
-import { parsePuzzle, dailyPath, dailyId, TEST_PREFIX } from '../js/core/daily.js';
+import { scorePuzzleLayout } from '../js/core/puzzle.js';
+import { parsePuzzle, dailyPath, dailyId } from '../js/core/daily.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // repo root
 const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangler project
@@ -13,7 +13,6 @@ const MISMATCH = -1; // verified: client score is wrong
 
 // Puzzle a stored result was played on, or null
 export function puzzleFor(row, readText = (path) => readFileSync(ROOT + path, 'utf8')) {
-  if (row.puzzle_id.startsWith(TEST_PREFIX)) return generatePuzzle(row.puzzle_id, { id: row.puzzle_id, date: row.puzzle_date });
   if (row.puzzle_id !== dailyId(row.puzzle_date)) return null;
   try {
     const puzzle = parsePuzzle(readText(dailyPath(row.puzzle_date)));

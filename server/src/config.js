@@ -3,7 +3,8 @@ export const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/; // loc
 export const MAX_BODY_BYTES = 65536; // largest request body read
 export const MAX_LAYOUT_BYTES = 49152; // largest stored layout JSON
 
-export const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/; // letters, digits, underscore
+export const RENAME_WAIT_MS = 86400000; // one username change per this long
+export const PASSWORD_TICKET_MS = 300000; // a checked current password stays good this long
 export const PASSWORD_MIN = 8; // shortest password
 export const PASSWORD_MAX = 200; // longest password hashed
 
@@ -20,3 +21,15 @@ export const RATE_LIMITS = { signup: { count: 5, windowMs: 3600000 }, signin: { 
 export const LEADERBOARD_TOP = 10; // rows shown above your own rank
 export const VERIFIED = { unchecked: 0, match: 1, mismatch: -1 }; // results verified flag values
 export const PUZZLE_CACHE_S = 3600; // edge cache for fetched daily files
+
+export const SYNC_KINDS = { collection: { cap: 200, itemBytes: 2048 }, residents: { cap: 100, itemBytes: 4096 } }; // synced lists: live items and bytes per item
+export const SYNC_ID_MAX = 120; // longest synced item id
+export const SYNC_BODY_BYTES = 393216; // largest sync request body
+export const SYNC_TOMBSTONE_DAYS = 180; // deletions kept this long for other devices
+export const SERVER_RESIDENT_FIELDS = { rarity: 'common', event: null, heldItem: null }; // stored until the server grants others
+
+export const SHOWCASE_MAX = 3; // pinned badges per player
+export const RECENT_DAILIES = 7; // dailies listed on a profile
+export const WIN_PERCENT = 100; // a Daily is a win at par or better
+export const AVERAGE_BOARD_MIN = 10; // dailies needed for the average board
+export const ALL_TIME_BOARDS = ['streak', 'wins', 'average']; // all-time board kinds

@@ -46,3 +46,22 @@ export async function checkPassword(password, saltHex, stored, pepper) {
 export async function tokenKey(token) {
   return toHex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
 }
+
+// HMAC hex of a text under the server pepper
+async function signed(text, pepper) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper), { name: 'HMAC', hash: PBKDF2_HASH }, false, ['sign']);
+  return toHex(await crypto.subtle.sign('HMAC', key, encoder.encode(text)));
+}
+
+// Password change ticket: expiry and an HMAC over the user and the current hash, so any change voids it
+export async function passwordTicket(user, expires, pepper) {
+  return `${expires}.${await signed(`${user.id}:${expires}:${user.password_hash}`, pepper)}`;
+}
+
+export async function ticketOk(user, ticket, pepper, now = Date.now()) {
+  if (typeof ticket !== 'string') return false;
+  const [expiresText, mac] = ticket.split('.');
+  const expires = Number(expiresText);
+  if (!Number.isInteger(expires) || expires < now || !mac) return false;
+  return sameText(await signed(`${user.id}:${expires}:${user.password_hash}`, pepper), mac);
+}

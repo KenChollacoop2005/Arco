@@ -4,7 +4,6 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 
 [vars]
-DAILY_TEST_MODE = "1" # 1 while the site's Daily test mode is on: nothing is ranked
 PUZZLE_BASE = "https://kenchollacoop2005.github.io/Arco/puzzles/" # daily files on the site
 
 [[d1_databases]]
@@ -14,7 +13,6 @@ database_id = "959451e9-aa02-43da-b3e4-765eddd3e1d5"
 migrations_dir = "migrations"
 
 [env.dev.vars]
-DAILY_TEST_MODE = "1"
 PUZZLE_BASE = "http://127.0.0.1:8080/puzzles/"
 
 [[env.dev.d1_databases]]

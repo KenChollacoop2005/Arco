@@ -1,13 +1,14 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unstable_dev } from 'wrangler';
 import { verifyRow, updateSql } from '../../tools/verify-scores.js';
+import { badgeSql } from '../../tools/grant-badge.js';
 
 const SERVER = fileURLToPath(new URL('..', import.meta.url)); // wrangler project
 const PUZZLES = fileURLToPath(new URL('../../puzzles/', import.meta.url)); // committed daily files
@@ -46,8 +47,7 @@ before(async () => {
   await new Promise((resolve) => puzzleServer.listen(0, '127.0.0.1', resolve));
   persistDir = await mkdtemp(join(tmpdir(), 'arco-api-'));
   puzzle = JSON.parse(await readFile(join(PUZZLES, `${TEST_DATE}.json`), 'utf8'));
-  await startWorker('ranked', { DAILY_TEST_MODE: '0' });
-  await startWorker('testmode', { DAILY_TEST_MODE: '1' });
+  await startWorker('ranked', {});
 });
 
 after(async () => {
@@ -78,7 +78,8 @@ test('sign up, sign in, me and sign out', async () => {
   assert.ok(made.body.expires - Date.now() > 59 * 86400000);
   assert.equal((await call('ranked', 'GET', '/me', { token: made.body.token })).body.user.username, 'Brutalist_Ana');
   assert.equal((await signUp('ranked', 'brutalist_ana')).body.error, 'username-taken', 'unique ignoring case');
-  assert.equal((await signUp('ranked', 'ab')).body.error, 'bad-username');
+  assert.equal((await signUp('ranked', 'a')).body.error, 'bad-username');
+  assert.equal((await signUp('ranked', 'a b')).body.error, 'bad-username');
   assert.equal((await signUp('ranked', 'Sh1t_Lord')).body.error, 'blocked-username');
   assert.equal((await signUp('ranked', 'short_pass', 'seven77')).body.error, 'bad-password');
   const wrong = await call('ranked', 'POST', '/signin', { body: { username: 'BRUTALIST_ANA', password: 'not it at all' }, address: nextAddress() });
@@ -132,25 +133,11 @@ test('submitting runs the light checks and stores an unverified ranked result', 
   assert.equal((await submitPar('ranked', token, puzzle.par.points, { ...layout, pieces: [{ key: 'castle:9x9', cell: [0, 0, 0], rot: 0 }] })).body.error, 'unknown-piece');
   assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: puzzle.id, layout, points: 94, percent: 90 } })).body.error, 'bad-score');
   assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: 'arco-2026-11-23', layout, points: 94, percent: 100 } })).body.error, 'not-today');
-  assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: 'arco-test-abc', layout, points: 94, percent: 100 } })).body.error, 'unranked-puzzle');
+  assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: 'arco-test-abc', layout, points: 94, percent: 100 } })).body.error, 'not-today', 'old test mode ids are refused');
   const stored = await submitPar('ranked', token);
   assert.equal(stored.status, 201);
   assert.deepEqual({ ranked: stored.body.ranked, verified: stored.body.verified }, { ranked: true, verified: false });
   assert.equal((await submitPar('ranked', token)).body.error, 'already-submitted', 'one ranked result per player per day');
-});
-
-test('test mode stores results unranked and allows repeats', async () => {
-  const { body } = await signUp('testmode', 'tester');
-  const first = await submitPar('testmode', body.token);
-  assert.equal(first.status, 201);
-  assert.equal(first.body.ranked, false);
-  assert.equal((await submitPar('testmode', body.token, 50)).status, 201);
-  const test = await call('testmode', 'POST', '/submit', { token: body.token, body: { puzzleId: 'arco-test-k2x9', layout: puzzle.par.layout, points: 12, percent: 30 } });
-  assert.equal(test.status, 201, 'browser made test puzzles are taken on shape alone');
-  assert.equal((await call('testmode', 'POST', '/submit', { token: body.token, body: { puzzleId: 'arco-test-k2x9', layout: { pieces: 'x' }, points: 12, percent: 30 } })).body.error, 'bad-layout');
-  const board = await call('testmode', 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token: body.token });
-  assert.equal(board.body.total, 1, 'best result per player');
-  assert.equal(board.body.top[0].percent, 100);
 });
 
 test('the leaderboard ranks by percent, ties to the earlier result, and shows your own rank', async () => {
@@ -202,4 +189,33 @@ test('the verify script re-scores a layout and flags a wrong score', () => {
   assert.equal(broken.reason, 'over-count');
   assert.equal(verifyRow({ ...row, puzzle_id: 'arco-2030-01-01', puzzle_date: '2030-01-01' }).reason, 'no-puzzle');
   assert.equal(updateSql([{ id: 7, verified: 1 }, { id: '8; DROP', verified: -1 }]), 'UPDATE results SET verified = 1 WHERE id = 7;\nUPDATE results SET verified = -1 WHERE id = NaN;');
+});
+
+test('names like <img> come back as plain text; rename, sync, profile and boards run on local D1', async () => {
+  const made = await signUp('ranked', '<img>');
+  assert.equal(made.status, 201);
+  const token = made.body.token;
+  assert.equal(made.body.user.username, '<img>');
+  assert.equal((await submitPar('ranked', token)).status, 201);
+  const renamed = await call('ranked', 'POST', '/account/username', { token, body: { username: ':D' } });
+  assert.equal(renamed.body.user.username, ':D');
+  assert.equal((await call('ranked', 'POST', '/account/username', { token, body: { username: '<3' } })).body.error, 'rename-too-soon');
+  const board = await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token });
+  assert.ok(board.body.top.some((row) => row.username === ':D'), 'the board shows the new name');
+  const id = made.body.user.playerId.slice(1);
+  const profile = await call('ranked', 'GET', `/profile?id=${id.replace('-', '')}`);
+  assert.equal(profile.status, 200);
+  assert.deepEqual([profile.body.username, profile.body.stats.played, profile.body.stats.streak, profile.body.stats.wins, profile.body.recent.length], [':D', 1, 1, 1, 1]);
+  for (const kind of ['streak', 'wins', 'average']) assert.equal((await call('ranked', 'GET', `/boards?kind=${kind}`, { token })).status, 200, kind);
+  assert.equal((await call('ranked', 'GET', '/boards?kind=streak', { token })).body.you.value, 1);
+  const now = Date.now();
+  assert.equal((await call('ranked', 'POST', '/sync', { token, body: { collection: [{ id: 'k1', updated: now, data: { family: 'tower' } }], residents: [{ id: '5:Bo', updated: now, data: { name: 'Bo', rarity: 'rare' } }] } })).status, 200);
+  const synced = (await call('ranked', 'GET', '/sync', { token })).body;
+  assert.deepEqual([synced.collection.length, synced.residents[0].data.rarity], [1, 'common']);
+  // The badge tool's SQL on the real local engine
+  const grant = join(persistDir, 'grant.sql');
+  await writeFile(grant, badgeSql({ player: id, badge: 'creator', note: 'test' }));
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'arco', '--local', '--persist-to', join(persistDir, 'ranked'), '--file', grant], { cwd: SERVER, shell: process.platform === 'win32', stdio: 'ignore', env: { ...process.env, CI: '1' } });
+  const badges = (await call('ranked', 'GET', `/profile?id=${id}`)).body.badges;
+  assert.deepEqual(badges.map((badge) => [badge.id, badge.showcase]), [['creator', true]]);
 });

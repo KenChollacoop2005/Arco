@@ -1,19 +1,22 @@
 import BLOCKLIST from '../data/blocklist.json' with { type: 'json' };
 
 const SWAPS = { 0: 'o', 2: 'z', 3: 'e', 4: 'a', 5: 's', 6: 'g', 7: 't', 8: 'b', 9: 'g' }; // digits read as letters
+const MARK_SWAPS = { '!': 'i', $: 's' }; // marks read as letters
 const ONE_AS = ['i', 'l']; // 1 may stand for either
 const SQUEEZE_MIN = 3; // squeezed words shorter than this are skipped
 
 const squeeze = (text) => text.replace(/(.)\1+/g, '$1'); // repeated letters as one
 
-// Readings of a name after common swaps: whole names and underscore parts
+const BREAK = /[^a-z0-9]+/; // punctuation splits a name into parts
+
+// Readings after common swaps: punctuation removed, and each typed part
 export function readings(name) {
   const lower = name.toLowerCase();
   const joined = new Set();
   const parts = new Set();
   for (const one of ONE_AS) {
-    const swapped = lower.replace(/\d/g, (digit) => (digit === '1' ? one : SWAPS[digit]));
-    const pieces = swapped.split('_').filter(Boolean);
+    const swapped = lower.replace(/\d/g, (digit) => (digit === '1' ? one : SWAPS[digit])).replace(/[!$]/g, (mark) => MARK_SWAPS[mark]);
+    const pieces = swapped.split(BREAK).filter(Boolean);
     joined.add(pieces.join(''));
     for (const piece of pieces) parts.add(piece);
   }
