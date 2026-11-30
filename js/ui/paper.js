@@ -6,6 +6,9 @@ const BOX_OVERSHOOT = [0.4, 1.6]; // corner run past, in stretched units
 const BOX_BOW = 0.004; // stretched boxes bow less, wide ones would curve
 const INK_WEIGHT = 1.2; // ruled box stroke, px
 const PENCIL_WEIGHT = 0.7; // second pass and dividers, px
+const FRAME_OUTER = 0.027; // portrait frame inset, share of its size
+const FRAME_INNER = 0.068; // inner frame line inset, share of its size
+const FRAME_OVERSHOOT = [0.01, 0.034]; // portrait frame corner run past, share of its size
 
 function svgNode(tag, attributes = {}) {
   const element = document.createElementNS(SVG_NS, tag);
@@ -50,7 +53,9 @@ export function tickSvg(key, size = 22) {
 export function portraitFrame(key, size, colour) {
   const rng = sketchRng(`frame:${key}`);
   const svg = svgNode('svg', { class: 'portrait-frame', viewBox: `0 0 ${size} ${size}`, width: size, height: size, 'aria-hidden': 'true' });
-  for (const d of inkRect(rng, 4, 4, size - 8, size - 8, { overshoot: [1.5, 5] })) svg.append(svgNode('path', { d, fill: 'none', class: 'ink', 'stroke-width': sketchWeight(rng, 1.6), 'stroke-linecap': 'round' }));
-  for (const d of inkRect(rng, 10, 10, size - 20, size - 20, { overshoot: [0.5, 2] })) svg.append(svgNode('path', { d, fill: 'none', style: `stroke: ${colour}`, 'stroke-width': sketchWeight(rng, 1), 'stroke-linecap': 'round' }));
+  const outer = size * FRAME_OUTER;
+  const inner = size * FRAME_INNER;
+  for (const d of inkRect(rng, outer, outer, size - 2 * outer, size - 2 * outer, { overshoot: [size * FRAME_OVERSHOOT[0], size * FRAME_OVERSHOOT[1]] })) svg.append(svgNode('path', { d, fill: 'none', class: 'ink', 'stroke-width': sketchWeight(rng, 1.6), 'stroke-linecap': 'round' }));
+  for (const d of inkRect(rng, inner, inner, size - 2 * inner, size - 2 * inner, { overshoot: [size * FRAME_OVERSHOOT[0] / 3, size * FRAME_OVERSHOOT[1] / 3] })) svg.append(svgNode('path', { d, fill: 'none', style: `stroke: ${colour}`, 'stroke-width': sketchWeight(rng, 1), 'stroke-linecap': 'round' }));
   return svg;
 }

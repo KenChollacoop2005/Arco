@@ -172,7 +172,7 @@ body.has-sheet { overflow: hidden; }
   .sheet-page { padding: 12px var(--gap) 32px; }
   .sheet { gap: 14px; padding: 18px 16px 24px; outline-offset: -6px; }
   .sheet-top { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
-  .sheet-portrait { width: 112px; height: 112px; }
+  .sheet-top .sheet-portrait { width: 112px; height: 112px; }
   .sheet-title-block { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
   .sheet-title-cell { border-left: 0; padding: 6px 10px; }
   .sheet-title-name dd { font-size: 28px; }
