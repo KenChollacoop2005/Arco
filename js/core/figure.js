@@ -226,8 +226,10 @@ const PART_POINTS = { capsule: ['a', 'b'], sphere: ['c'], dome: ['c'], bowl: ['c
 const PART_SIZES = { capsule: ['r'], sphere: ['r'], dome: ['r', 'h'], bowl: ['r', 'h'], box: [], cone: ['r1', 'r2'], ring: ['r', 'tube'] }; // length fields per part kind
 
 // A whole figure in model mm: params, joints and parts
-export function makeFigure(looks) {
-  const params = figureParams(looks);
+export const makeFigure = (looks) => figureOf(figureParams(looks));
+
+// A whole figure from given params, for the default avatar
+export function figureOf(params) {
   const { headR, ...joints } = figureJoints(params);
   const parts = partsInMetres(params, { ...joints, headR }).map((part) => {
     const out = { ...part };

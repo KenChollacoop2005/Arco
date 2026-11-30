@@ -1,0 +1,77 @@
+import { API_BASE, API_DEV_HOSTS, API_TIMEOUT_MS, SESSION_STORE_KEY } from '../config.js';
+
+// Dev server for local pages, the Worker everywhere else
+export const apiBase = (host = location.hostname) => (API_DEV_HOSTS.includes(host) ? API_BASE.dev : API_BASE.production);
+
+// Accounts server client; the session token stays in this browser only
+export function createApi(storage, base = apiBase()) {
+  const listeners = [];
+  const read = () => {
+    try {
+      const stored = JSON.parse(storage.getItem(SESSION_STORE_KEY));
+      return stored && typeof stored.token === 'string' && stored.expires > Date.now() && stored.user ? stored : null;
+    } catch {
+      return null;
+    }
+  };
+  let session = read();
+  const write = (next) => {
+    session = next;
+    try {
+      if (next) storage.setItem(SESSION_STORE_KEY, JSON.stringify(next));
+      else storage.removeItem(SESSION_STORE_KEY);
+    } catch {
+      // storage blocked: the session lasts this page only
+    }
+    for (const listener of listeners) listener(session ? session.user : null);
+  };
+
+  // JSON request; network trouble comes back as error offline
+  async function request(method, path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (session) headers.Authorization = `Bearer ${session.token}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    try {
+      const response = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401 && session && data.error === 'signed-out') write(null);
+      return { ok: response.ok, status: response.status, data, error: response.ok ? null : data.error || 'server' };
+    } catch {
+      return { ok: false, status: 0, data: {}, error: 'offline' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const enter = async (path, username, password) => {
+    const result = await request('POST', path, { username, password });
+    if (result.ok) write({ token: result.data.token, expires: result.data.expires, user: result.data.user });
+    return result;
+  };
+
+  return {
+    user: () => (session ? session.user : null),
+    onChange: (listener) => listeners.push(listener),
+    signUp: (username, password) => enter('/signup', username, password),
+    signIn: (username, password) => enter('/signin', username, password),
+    async signOut() {
+      if (session) await request('POST', '/signout');
+      write(null);
+    },
+    async deleteAccount(password) {
+      const result = await request('POST', '/account/delete', { password });
+      if (result.ok) write(null);
+      return result;
+    },
+    // Fresh user row; a dead token signs out
+    async refresh() {
+      if (!session) return null;
+      const result = await request('GET', '/me');
+      if (result.ok) write({ ...session, user: result.data.user });
+      return session ? session.user : null;
+    },
+    submit: (entry) => request('POST', '/submit', entry),
+    leaderboard: (puzzleId) => request('GET', `/leaderboard?puzzle=${encodeURIComponent(puzzleId)}`),
+  };
+}
