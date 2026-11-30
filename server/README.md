@@ -13,9 +13,11 @@ On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 - `POST /account/avatar`: a saved resident's looks and name as your avatar, or null for the grey peg
 - `GET /sync`, `POST /sync`: saved modules (200 at most) and residents (100 at most), one row per item with its changed time; newer wins, deletions are kept for 180 days so other devices hear about them
 - `POST /submit`: the puzzle id, layout, points and percent of today's Daily
-- `GET /leaderboard?puzzle=arco-YYYY-MM-DD`: the top 10 by percent (ties go to the earlier result) and your own rank; each row carries the player's first showcase badge
+- `GET /leaderboard?puzzle=arco-YYYY-MM-DD&offset=0&scope=friends`: 10 rows by percent from `offset` (ties go to the earlier result), the total, and your own row (`mine`) even when it is on the page; `scope=friends` keeps only you and your friends. Each row carries the avatar and up to 3 showcase badges with their style.
 - `GET /profile?id=000-002` (dash and # optional): username, id, joined date, avatar, badges (showcase first), stats and the last 7 dailies
-- `GET /boards?kind=streak|wins|average`: all-time top 10 and your own place; average needs 10 or more dailies. Boards and profiles read `user_stats`, one row per player that each submit updates in the same batch, so a view reads about 2 rows per player instead of every result.
+- `GET /boards?kind=streak|wins|average&offset=0`: all-time boards 10 rows at a time and your own row; average needs 10 or more dailies. Boards and profiles read `user_stats`, one row per player that each submit updates in the same batch, so a view reads about 2 rows per player instead of every result.
+- `GET /friends`, `POST /friends/add`, `POST /friends/remove` (`{id}`): one-way friends. Adding puts the player on your list at once with no request to accept; 100 at most (`friends-full`), never yourself (`friend-self`). The list carries each friend's avatar, name, id and today's percent.
+- Badges carry `style`, `stamp` or `sticker` (migration 0005); an unknown style reads as stamp.
 - `GET /health`
 
 Usernames are 2 to 20 printable ASCII characters (letters, digits and marks like `:D` or `<3`), with at least one letter or digit, no spaces, and none of `#`, `@`, `/`, `\`, the backtick or `"`. They are unique ignoring case. The blocklist reads a name with its punctuation removed and part by part.
@@ -39,7 +41,17 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (turn in place, local dev header)
+## Deploy this update (friends, board paging, badge styles)
+
+One new migration, `0005_friends.sql` (the `friends` table and `badges.style`). Apply it before deploying, because the new Worker reads both. From PowerShell, in this order:
+
+1. `cd server`
+2. `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes). It lists only `0005_friends.sql`.
+3. `npx.cmd wrangler deploy`.
+4. Push main. The site gets the new title, resident ID cards with rarity, the profile menu, account settings, the reorganized profile sheet, the badge viewer, the boards switch with paging, friends, Share and the server down notes.
+5. Check it: `https://arco-api.kencho.workers.dev/health` shows `{"ok":true}`; signed in on the site, the Friends pop-up opens with an empty list and the Boards pop-up pages with the arrows.
+
+## Earlier update (turn in place, local dev header; deployed)
 
 No new migrations. From PowerShell:
 
@@ -83,7 +95,7 @@ From the repo root:
 
 ## Tests
 
-`cd server`, then `npm.cmd test`. `api.test.js` starts a local Worker on its own temporary D1 database and a small file server for the daily files; `profile.test.js` runs the Worker's handler in Node on an in-memory SQLite stand-in for D1 (`tests/d1shim.js`), so it can seed months of results; `stats.test.js` does the same for the stats table (each submit against a rebuild, the migration backfill, a verify mismatch, board order and badges, avatars). Nothing touches the live database.
+`cd server`, then `npm.cmd test`. `api.test.js` starts a local Worker on its own temporary D1 database and a small file server for the daily files; `profile.test.js` runs the Worker's handler in Node on an in-memory SQLite stand-in for D1 (`tests/d1shim.js`), so it can seed months of results; `stats.test.js` does the same for the stats table (each submit against a rebuild, the migration backfill, a verify mismatch, board order and badges, avatars); `friends.test.js` covers one-way friends, the friends board and paging of both board kinds. Nothing touches the live database.
 
 ## Measuring
 
