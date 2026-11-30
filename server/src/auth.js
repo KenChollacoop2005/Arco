@@ -1,0 +1,48 @@
+import { PBKDF2_ITERATIONS, PBKDF2_HASH, HASH_BITS, SALT_BYTES, TOKEN_BYTES } from './config.js';
+
+const HASH_SCHEME = 'pbkdf2-sha256'; // stored hash prefix
+const encoder = new TextEncoder();
+
+export const toHex = (bytes) => [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+export const fromHex = (text) => new Uint8Array(text.match(/../g).map((pair) => parseInt(pair, 16)));
+export const randomHex = (length) => toHex(crypto.getRandomValues(new Uint8Array(length)));
+export const newSalt = () => randomHex(SALT_BYTES);
+export const newToken = () => randomHex(TOKEN_BYTES);
+
+// Plain PBKDF2 bits, for the published test vectors
+export async function pbkdf2(password, salt, iterations, bits = HASH_BITS) {
+  const key = await crypto.subtle.importKey('raw', typeof password === 'string' ? encoder.encode(password) : password, 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: PBKDF2_HASH, salt: typeof salt === 'string' ? encoder.encode(salt) : salt, iterations }, key, bits));
+}
+
+// Password keyed by the server pepper before stretching
+async function peppered(password, pepper) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper), { name: 'HMAC', hash: PBKDF2_HASH }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(password)));
+}
+
+// Stored hash text: scheme, iterations and hex
+export async function hashPassword(password, saltHex, pepper, iterations = PBKDF2_ITERATIONS) {
+  const bits = await pbkdf2(await peppered(password, pepper), fromHex(saltHex), iterations);
+  return `${HASH_SCHEME}$${iterations}$${toHex(bits)}`;
+}
+
+// Same length strings compared without an early exit
+export function sameText(first, second) {
+  if (first.length !== second.length) return false;
+  let diff = 0;
+  for (let index = 0; index < first.length; index++) diff |= first.charCodeAt(index) ^ second.charCodeAt(index);
+  return diff === 0;
+}
+
+// True when the password matches the stored hash
+export async function checkPassword(password, saltHex, stored, pepper) {
+  const [scheme, iterations] = stored.split('$');
+  if (scheme !== HASH_SCHEME) return false;
+  return sameText(await hashPassword(password, saltHex, pepper, Number(iterations)), stored);
+}
+
+// Sessions keep only the token's SHA-256
+export async function tokenKey(token) {
+  return toHex(await crypto.subtle.digest('SHA-256', encoder.encode(token)));
+}
