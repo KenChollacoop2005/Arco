@@ -13,7 +13,7 @@ export const FANTASY_GROW = [8, 30]; // fewest and most modules one fantasy Grow
 
 // Grow here tool
 export const GROW_ZONE_CELLS = { S: 2, M: 3, L: 4 }; // zone radius in cells per size stop
-export const GROW_ZONE_DEFAULT = 'M'; // size stop the slider starts on
+export const GROW_ZONE_DEFAULT = "M"; // size stop the slider starts on
 export const GROW_ZONE_COLOR = 0xa8e6b8; // pastel green zone sphere
 export const GROW_ZONE_OPACITY = 0.28; // zone sphere see-through share
 
@@ -109,15 +109,32 @@ export const TURBINE_RPM = 22; // rotor speed
 export const TARP_SWAY_MM = 0.5; // tarp sway size
 
 // Time of day, visual only
-export const TIMES = ['day', 'dusk', 'night']; // slider stops, left to right
-export const TIME_KEY = 'arco.time'; // remembered time of day
+export const TIMES = ["day", "dusk", "night"]; // slider stops, left to right
+export const TIME_KEY = "arco.time"; // remembered time of day
 // Per time: key colour, key strength, key direction, sky colour, ground colour, fill strength
-export const DUSK_LIGHT = [0xffa25e, 2.3, [-0.9, -0.32, 0.26], 0x7f93c4, 0x6b5448, 0.95];
-export const NIGHT_LIGHT = [0x8ea6dc, 0.42, [0.35, -0.55, 0.75], 0x26314f, 0x15171d, 0.42];
+export const DUSK_LIGHT = [
+  0xffa25e,
+  2.3,
+  [-0.9, -0.32, 0.26],
+  0x7f93c4,
+  0x6b5448,
+  0.95,
+];
+export const NIGHT_LIGHT = [
+  0x8ea6dc,
+  0.42,
+  [0.35, -0.55, 0.75],
+  0x26314f,
+  0x15171d,
+  0.42,
+];
 export const WINDOW_GLOW = { day: 0, dusk: 0.55, night: 1 }; // window and lamp glow strength by time
 export const WINDOW_LIT_SHARE = 1; // share of windows lit at full power
 export const WINDOW_DAY_GLOW = 0.12; // faint warm window tint in daylight, share of the night glow
-export const WINDOW_WARM = [[1, 0.72, 0.4], [1, 0.84, 0.58]]; // window glow colour range, linear
+export const WINDOW_WARM = [
+  [1, 0.72, 0.4],
+  [1, 0.84, 0.58],
+]; // window glow colour range, linear
 export const WINDOW_GLOW_STRENGTH = 1.6; // window emissive strength at night
 export const SIGN_GLOW_STRENGTH = 0.55; // amenity sign glow, share of its colour
 export const LAMP_GLOW_STRENGTH = 2.4; // lamp bulb emissive strength at night
@@ -137,8 +154,17 @@ export const POINT_LIGHT_REACH_MM = 110; // point light distance
 export const POINT_CLUSTER_MM = 60; // lamps within this join one cluster
 
 // Lights from power and light pieces
-export const LIGHT_DEMAND = { lamppost: 0.25, floodlight: 0.25, beacon: 0.25, stringlights: 0.25 }; // power per light
-export const LIGHT_RADIUS_CELLS = { lamppost: 2, floodlight: 3.5, stringlights: 1.5 }; // outdoor light reach in cells
+export const LIGHT_DEMAND = {
+  lamppost: 0.25,
+  floodlight: 0.25,
+  beacon: 0.25,
+  stringlights: 0.25,
+}; // power per light
+export const LIGHT_RADIUS_CELLS = {
+  lamppost: 2,
+  floodlight: 3.5,
+  stringlights: 1.5,
+}; // outdoor light reach in cells
 export const STRING_LIGHTS_MAX = 4; // most string light runs per structure
 export const STRING_LIGHTS_CHANCE = 0.4; // chance a free line hook starts a run
 export const STRING_LIGHTS_SAG = [0.06, 0.12]; // string light sag, share of the span
@@ -187,10 +213,32 @@ export const WATER_SOURCES = {
   pumproom: [6, 20, 12],
   well: [3, 6, 3],
 };
-export const SOURCE_FAMILIES = { raincatcher: 'rain', spring: 'spring', tank: 'tank' }; // families that are gravity sources
-export const PUMP_KINDS = { pumptank: 'pumptank', smallpump: 'smallpump', plant: 'plantpump', pumproom: 'pumproom', well: 'well' }; // family to pump row
-export const DEMAND_PER_CELL = { farm: 0.5, planter: 0.5, greenhouse: 0.5, planted: 0.5 }; // crop beds, units per footprint cell
-export const DEMAND_PER_MODULE = { housing: 0.25, studio: 0.25, penthouse: 0.25, shacks: 0.25, flared: 0.25, garden: 0.5 }; // homes and pools, units per module
+export const SOURCE_FAMILIES = {
+  raincatcher: "rain",
+  spring: "spring",
+  tank: "tank",
+}; // families that are gravity sources
+export const PUMP_KINDS = {
+  pumptank: "pumptank",
+  smallpump: "smallpump",
+  plant: "plantpump",
+  pumproom: "pumproom",
+  well: "well",
+}; // family to pump row
+export const DEMAND_PER_CELL = {
+  farm: 0.5,
+  planter: 0.5,
+  greenhouse: 0.5,
+  planted: 0.5,
+}; // crop beds, units per footprint cell
+export const DEMAND_PER_MODULE = {
+  housing: 0.25,
+  studio: 0.25,
+  penthouse: 0.25,
+  shacks: 0.25,
+  flared: 0.25,
+  garden: 0.5,
+}; // homes and pools, units per module
 export const HUB_INPUTS = 2; // most pipes into one pump or main
 export const BASIN_INPUTS = 2; // most pipes into one consumer
 export const TRICKLE_ON = false; // surplus falls to lower basins as drawn sheets
@@ -205,7 +253,11 @@ export const BODY_MIN_MM = 8; // solids thinner than this in plan are protrusion
 export const STRING_CLEAR_MM = 0.3; // strings keep this far from collider boxes
 export const WIRE_MAX_MM = 6 * 25; // longest power wire, port to port
 export const LINE_MAX_MM = 3 * 25; // longest plain line, port to port
-export const STRING_MAX_MM = { pipe: PIPE_MAX_MM, wire: WIRE_MAX_MM, line: LINE_MAX_MM }; // length limit per string type
+export const STRING_MAX_MM = {
+  pipe: PIPE_MAX_MM,
+  wire: WIRE_MAX_MM,
+  line: LINE_MAX_MM,
+}; // length limit per string type
 export const WIRE_SAG = [0.05, 0.13]; // wire sag at mid span, share of the span
 export const LINE_SAG = [0.03, 0.08]; // plain line sag at mid span, share of the span
 export const CURVE_STEPS = 10; // straight pieces per hanging string
@@ -261,7 +313,7 @@ export const MAX_PIPES_PER_PAIR = 1; // most pipes between two ports
 export const MAX_LINES_PER_PAIR = 1; // most plain lines between two ports
 
 // Strings: power
-export const POWER_ROOMS = ['powerroom']; // families wires fan out from
+export const POWER_ROOMS = ["powerroom"]; // families wires fan out from
 export const CABLE_SHIFT_MM = 0.9; // seeded shift of each cable's ends
 export const CABLE_TILT = 0.35; // most sideways swing of a cable's sag, radians
 export const SPARE_SHARE = 0.15; // share of links with a slack spare cable
@@ -272,8 +324,13 @@ export const LINE_RISE_MM = 0.6 * 25; // most height difference along a clothesl
 export const CLOTHESLINES_MAX = 36; // most clotheslines per structure
 export const LAUNDRY_GAP_MM = [2.6, 5.5]; // spacing of laundry along a line
 export const LAUNDRY_CHANCE = 0.7; // chance a spot on the line has laundry
-export const LAUNDRY_SIZE_MM = [[1.4, 3], [1.8, 3.6]]; // laundry width range, drop range
-export const LAUNDRY_COLORS = [0xe4ded0, 0x9b3d3d, 0x3d5e8a, 0xd9b44a, 0x6f8f5e, 0xc4c4c4, 0xb86040]; // washing colors
+export const LAUNDRY_SIZE_MM = [
+  [1.4, 3],
+  [1.8, 3.6],
+]; // laundry width range, drop range
+export const LAUNDRY_COLORS = [
+  0xe4ded0, 0x9b3d3d, 0x3d5e8a, 0xd9b44a, 0x6f8f5e, 0xc4c4c4, 0xb86040,
+]; // washing colors
 export const TARP_REACH_MM = 2.3 * 25; // longest tarp edge
 export const TARP_RISE_MM = 25; // most height difference between tarp corners
 export const TARP_MIN_AREA_MM2 = 60; // smallest tarp in plan
@@ -292,8 +349,20 @@ export const POWER_SUPPLY = {
 };
 export const FIRST_FLOOR = 1; // the floor resting on the plinth
 // Supply by the floor a turbine or solar sits on, [floor, units]; floors between interpolate, past the last row stay
-export const TURBINE_FLOOR_SUPPLY = [[1, 1], [2, 1.5], [3, 2], [5, 2.5], [7, 3]];
-export const SOLAR_FLOOR_SUPPLY = [[1, 0.5], [2, 0.5], [3, 1], [4, 1], [6, 1.5]];
+export const TURBINE_FLOOR_SUPPLY = [
+  [1, 1],
+  [2, 1.5],
+  [3, 2],
+  [5, 2.5],
+  [7, 3],
+];
+export const SOLAR_FLOOR_SUPPLY = [
+  [1, 0.5],
+  [2, 0.5],
+  [3, 1],
+  [4, 1],
+  [6, 1.5],
+];
 export const FLOOR_SUPPLY_STEP = 0.5; // floor supply rounded down to this
 export const WHEEL_PER_UNIT = 1; // elevated wheel power per unit of gravity water through it
 export const WHEEL_UP_CAP = 3; // most power one elevated wheel makes
@@ -301,10 +370,22 @@ export const WHEEL_UP_CAP = 3; // most power one elevated wheel makes
 export const POWER_RELAYS = { powerroom: [12, 8], junction: [6, 3] };
 // Power demand per module
 export const POWER_DEMAND = {
-  housing: 0.5, studio: 0.5, penthouse: 0.5, shacks: 0.5, flared: 0.5,
-  smokestack: 1, chimney: 1, cooling: 1, tankfarm: 1,
-  smallpump: 0.5, pumptank: 0.5, plantpump: 0.5, pumproom: 1, well: 0.5,
-  hall: 0.5, shop: 0.5,
+  housing: 0.5,
+  studio: 0.5,
+  penthouse: 0.5,
+  shacks: 0.5,
+  flared: 0.5,
+  smokestack: 1,
+  chimney: 1,
+  cooling: 1,
+  tankfarm: 1,
+  smallpump: 0.5,
+  pumptank: 0.5,
+  plantpump: 0.5,
+  pumproom: 1,
+  well: 0.5,
+  hall: 0.5,
+  shop: 0.5,
 };
 export const POWER_FANOUT = [1, 3]; // children a source or relay feeds, seeded
 export const POWER_CHILD_FANOUT = [0, 3]; // children a fed consumer passes power on to, seeded
@@ -341,8 +422,8 @@ export const CROWDING_HOMES = [2, 3]; // crowding: more adjacent homes than this
 export const TALL_FLOORS = [4, 6]; // dream: building with at least this many floors
 export const EXTRA_SUPPLY = 0.5; // extra water or power: units above the home's demand
 export const OUTWARD_REACH_CELLS = 4; // a side face looks out when this many cells are free
-export const NOISY_FAMILIES = ['generator', 'powerroom', 'pumproom']; // noise when adjacent
-export const BRIDGE_FAMILIES = ['walkway', 'bridge', 'gantry']; // join masses, never part of one
+export const NOISY_FAMILIES = ["generator", "powerroom", "pumproom"]; // noise when adjacent
+export const BRIDGE_FAMILIES = ["walkway", "bridge", "gantry"]; // join masses, never part of one
 export const RESIDENT_RECORD_VERSION = 1; // resident record format
 export const HAPPY_SEGMENTS = 5; // happiness meter segments
 export const HAPPY_HATE_COST = 0.25; // meter share lost per triggered hate
@@ -351,17 +432,34 @@ export const HAPPY_DREAM_GAIN = 0.2; // meter share gained by a met dream
 // Resident figures: architectural scale people
 export const FIGURE_HEIGHT_M = [1.55, 1.9]; // seeded standing height range
 export const FIGURE_STORY_M = 3; // a story in real metres, sets the figure scale
-export const FIGURE_ACCENTS = [0xc8553d, 0x2a7ab0, 0xd9a400, 0x3f8f5a, 0x8e5aa8, 0xd97a2b, 0x2f9e9e, 0xb8486e]; // one seeded accent each
+export const FIGURE_ACCENTS = [
+  0xc8553d, 0x2a7ab0, 0xd9a400, 0x3f8f5a, 0x8e5aa8, 0xd97a2b, 0x2f9e9e,
+  0xb8486e,
+]; // one seeded accent each
 export const FIGURE_BODY_COLOR = 0xeeebe3; // matte off-white
 export const FIGURE_DARK_COLOR = 0x5d5a55; // hair and small dark parts
 export const AVATAR_GREY = 0x9b9994; // default avatar peg body
 export const AVATAR_HEIGHT_M = 1.7; // default avatar height, the middle step
-export const FIGURE_BOTTOMS = [0x3b4250, 0x6b5a48, 0x4f5d4a, 0x7a7266, 0x2f3a4a, 0x8a6f5a, 0x5a4a5e, 0xa39a8a]; // lower body colours
-export const FIGURE_ITEM_COLORS = [0xc8553d, 0x2a7ab0, 0xd9a400, 0x3f8f5a, 0x8e5aa8, 0x2f9e9e, 0x6b5a48, 0x3b4250]; // hats, bags and props
+export const FIGURE_BOTTOMS = [
+  0x3b4250, 0x6b5a48, 0x4f5d4a, 0x7a7266, 0x2f3a4a, 0x8a6f5a, 0x5a4a5e,
+  0xa39a8a,
+]; // lower body colours
+export const FIGURE_ITEM_COLORS = [
+  0xc8553d, 0x2a7ab0, 0xd9a400, 0x3f8f5a, 0x8e5aa8, 0x2f9e9e, 0x6b5a48,
+  0x3b4250,
+]; // hats, bags and props
 export const FIGURE_PATTERN_COLORS = [0xf3efe6, 0x2e2d2b, 0xe7c36a]; // stripe and dot colours
 export const FIGURE_PATTERN_SHARE = 0.4; // share of residents with a patterned body
 export const FIGURE_FEATURE_NONE_SHARE = 0.15; // share with no head feature
-export const FIGURE_FEATURE_WEIGHTS = { glasses: 0.45, sunglasses: 0.45, cap: 1, beanie: 1, bun: 1, ponytail: 1, headphones: 1 }; // head feature odds, glasses rarer
+export const FIGURE_FEATURE_WEIGHTS = {
+  glasses: 0.45,
+  sunglasses: 0.45,
+  cap: 1,
+  beanie: 1,
+  bun: 1,
+  ponytail: 1,
+  headphones: 1,
+}; // head feature odds, glasses rarer
 export const FIGURE_ACCESSORY_NONE_SHARE = 0.15; // share with no accessory
 export const PIN_RISE_MM = 9; // pin height above a home's top
 export const PIN_SPREAD_MM = 6; // gap between pins on one home
@@ -395,12 +493,22 @@ export const PUZZLE_GENERATOR_VERSION = 5; // puzzle generator rules
 export const DAILY_TEST_MODE = true; // Daily makes a fresh unranked puzzle each time
 
 // Accounts server: local wrangler dev, or the deployed Worker
-export const API_BASE = { dev: 'http://127.0.0.1:8787', production: 'https://arco-api.SUBDOMAIN.workers.dev' }; // set SUBDOMAIN at deploy
-export const API_DEV_HOSTS = ['localhost', '127.0.0.1']; // pages served from here use the dev server
+export const API_BASE = {
+  dev: "http://127.0.0.1:8787",
+  production: "https://arco-api.kencho.workers.dev",
+}; // set SUBDOMAIN at deploy
+export const API_DEV_HOSTS = ["localhost", "127.0.0.1"]; // pages served from here use the dev server
 export const API_TIMEOUT_MS = 8000; // a request gives up after this
-export const SESSION_STORE_KEY = 'arco.session'; // sign in token in this browser
+export const SESSION_STORE_KEY = "arco.session"; // sign in token in this browser
 export const PUZZLE_MAX_PIECES = 19; // most modules in the answer
-export const PUZZLE_ANSWER = { density: 0, height: 1, daring: 1, theme: 1, services: 'high', categories: ['nature', 'industrial', 'walled', 'utilities'] }; // Generate choices for the answer; amenities come only from traits
+export const PUZZLE_ANSWER = {
+  density: 0,
+  height: 1,
+  daring: 1,
+  theme: 1,
+  services: "high",
+  categories: ["nature", "industrial", "walled", "utilities"],
+}; // Generate choices for the answer; amenities come only from traits
 export const PUZZLE_RESIDENTS = [2, 4]; // residents per puzzle
 export const PUZZLE_PRESET_RESIDENTS = [0, 2]; // residents already living in locked homes
 export const PUZZLE_REMOVED = [3, 5]; // answer pieces taken off the site into the tray
@@ -412,15 +520,19 @@ export const PUZZLE_DECOY_TRIES = 6; // stand-ins tried per decoy before one fit
 export const PUZZLE_AMENITY_TYPES = 2; // amenity types a puzzle's wants may name
 // Per-kind caps over site and tray: families, a record flag that also counts, and the most; water also at most residents plus perResident
 export const PUZZLE_CAPS = {
-  water: { families: ['tank', 'raincatcher', 'spring', 'well'], max: 4, perResident: 1 },
-  pump: { families: ['smallpump', 'pumptank', 'pumproom'], max: 2 },
-  pumproom: { families: ['pumproom'], max: 1 },
-  power: { families: ['turbine', 'solar', 'generator'], max: 3 },
-  generator: { families: ['generator'], max: 1 },
-  relay: { families: ['powerroom'], flag: 'jb', max: 2 },
-  industrial: { category: 'industrial', max: 2 },
+  water: {
+    families: ["tank", "raincatcher", "spring", "well"],
+    max: 4,
+    perResident: 1,
+  },
+  pump: { families: ["smallpump", "pumptank", "pumproom"], max: 2 },
+  pumproom: { families: ["pumproom"], max: 1 },
+  power: { families: ["turbine", "solar", "generator"], max: 3 },
+  generator: { families: ["generator"], max: 1 },
+  relay: { families: ["powerroom"], flag: "jb", max: 2 },
+  industrial: { category: "industrial", max: 2 },
   amenity: { amenity: true, max: 2 },
-  light: { families: ['lamppost', 'floodlight'], flag: 'bc', max: 2 },
+  light: { families: ["lamppost", "floodlight"], flag: "bc", max: 2 },
 };
 export const PUZZLE_UTILITY_EXTRA = 4; // utility and industry pieces together at most residents plus this
 // Weekly ramp by the puzzle's Eastern date, Monday first: residents, hates per resident, dream chance
