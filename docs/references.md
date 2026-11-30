@@ -8,6 +8,10 @@ One line per source or library, with its license.
 - Rapier 3D compat build 0.21.0, rigid body physics, Apache-2.0. https://github.com/dimforge/rapier.js
 - manifold-3d 3.5.5, manifold booleans for printable solids, Apache-2.0. https://github.com/elalish/manifold
 
+## Server tools (dev dependency in `server/`, never loaded by the site)
+
+- Wrangler 4.169.1, Cloudflare Workers and D1 command line tool and local runtime (workerd), MIT OR Apache-2.0. https://github.com/cloudflare/workers-sdk
+
 ## Fonts (in `fonts/`, license files beside them)
 
 - Big Shoulders Display, wordmark and headings, SIL Open Font License 1.1. https://github.com/xotypeco/big_shoulders
@@ -27,3 +31,8 @@ One line per source or library, with its license.
 - CRC-32 for zip entries, checked against the standard value 0xCBF43926 for "123456789". Williams, "A Painless Guide to CRC Error Detection Algorithms" (1993).
 - Simplex method, phase one feasibility with Bland's rule against cycling. Chvatal, "Linear Programming" (1983), chapters 2 and 3.
 - Catenary through two points with a given cable length (sinh relation and low point offset). Irvine, "Cable Structures" (1981), chapter 1.
+- PBKDF2 password stretching. Moriarty, Kaliski and Rusch, RFC 8018, "PKCS #5: Password-Based Cryptography Specification Version 2.1" (2017), section 5.2. Test vectors for PBKDF2-HMAC-SHA256 from Percival and Josefsson, RFC 7914, "The scrypt Password-Based Key Derivation Function" (2016), section 11.
+- HMAC for the server pepper. Krawczyk, Bellare and Canetti, RFC 2104, "HMAC: Keyed-Hashing for Message Authentication" (1997).
+- SHA-256 test value for "abc". NIST FIPS 180-2, "Secure Hash Standard" (2002), appendix B.1.
+- Workers limits (10 ms CPU per request on the free plan) and D1 limits. Cloudflare developer docs, "Limits", https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/d1/platform/limits/
+- Never reused row ids. SQLite documentation, "SQLite Autoincrement", https://www.sqlite.org/autoinc.html
