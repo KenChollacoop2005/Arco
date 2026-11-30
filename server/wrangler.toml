@@ -12,8 +12,13 @@ database_name = "arco"
 database_id = "959451e9-aa02-43da-b3e4-765eddd3e1d5"
 migrations_dir = "migrations"
 
+[dev]
+ip = "127.0.0.1" # the site's dev base is 127.0.0.1:8787
+port = 8787
+
 [env.dev.vars]
-PUZZLE_BASE = "http://127.0.0.1:8080/puzzles/"
+PUZZLE_BASE = "http://127.0.0.1:8080/puzzles/" # used when the page sends no folder
+LOCAL_PUZZLES = "1" # read daily files from the local page's own folder
 
 [[env.dev.d1_databases]]
 binding = "DB"

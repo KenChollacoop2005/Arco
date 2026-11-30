@@ -1,10 +1,13 @@
-import { API_BASE, API_DEV_HOSTS, API_TIMEOUT_MS, SESSION_STORE_KEY } from '../config.js';
+import { API_BASE, API_DEV_HOSTS, API_TIMEOUT_MS, SESSION_STORE_KEY, PUZZLE_BASE_HEADER } from '../config.js';
 
 // Dev server for local pages, the Worker everywhere else
 export const apiBase = (host = location.hostname) => (API_DEV_HOSTS.includes(host) ? API_BASE.dev : API_BASE.production);
 
+// Daily files beside this local page, for the dev Worker to read
+export const localPuzzleBase = (href = location.href) => new URL('puzzles/', href).href;
+
 // Accounts server client; the session token stays in this browser only
-export function createApi(storage, base = apiBase()) {
+export function createApi(storage, base = apiBase(), puzzleBase = base === API_BASE.dev ? localPuzzleBase() : null) {
   const listeners = [];
   const read = () => {
     try {
@@ -27,8 +30,8 @@ export function createApi(storage, base = apiBase()) {
   };
 
   // JSON request; network trouble comes back as error offline
-  async function request(method, path, body) {
-    const headers = { 'Content-Type': 'application/json' };
+  async function request(method, path, body, extra = {}) {
+    const headers = { 'Content-Type': 'application/json', ...extra };
     if (session) headers.Authorization = `Bearer ${session.token}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
@@ -83,7 +86,8 @@ export function createApi(storage, base = apiBase()) {
       if (!checked.ok) return checked;
       return request('POST', '/account/password', { ticket: checked.data.ticket, next });
     },
-    submit: (entry) => request('POST', '/submit', entry),
+    // A local page tells the dev Worker where its daily files are
+    submit: (entry) => request('POST', '/submit', entry, puzzleBase ? { [PUZZLE_BASE_HEADER]: puzzleBase } : {}),
     leaderboard: (puzzleId) => request('GET', `/leaderboard?puzzle=${encodeURIComponent(puzzleId)}`),
     profile: (playerId) => request('GET', `/profile?id=${encodeURIComponent(playerId)}`),
     board: (kind) => request('GET', `/boards?kind=${encodeURIComponent(kind)}`),

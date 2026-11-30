@@ -502,6 +502,7 @@ export const API_BASE = {
   production: "https://arco-api.kencho.workers.dev",
 }; // local Worker and the deployed one
 export const API_DEV_HOSTS = ["localhost", "127.0.0.1"]; // pages served from here use the dev server
+export const PUZZLE_BASE_HEADER = "X-Puzzle-Base"; // local page's daily folder, read by the dev Worker only
 export const API_TIMEOUT_MS = 8000; // a request gives up after this
 export const SESSION_STORE_KEY = "arco.session"; // sign in token in this browser
 export const SYNC_CAPS = { collection: 200, residents: 100 }; // most saved modules and residents an account keeps

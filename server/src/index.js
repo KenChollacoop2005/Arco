@@ -10,6 +10,7 @@ import { lightProblems } from './checks.js';
 import { planSync, itemView } from './sync.js';
 import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, boardView } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
+import { PUZZLE_BASE_HEADER } from '../../js/config.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
 import { easternDate, dailyId, parsePuzzle, rankedDailyDate } from '../../js/core/daily.js';
 
@@ -28,7 +29,7 @@ class Refusal extends Error {
 function corsFor(request) {
   const origin = request.headers.get('Origin');
   if (!origin || (origin !== SITE_ORIGIN && !LOCAL_ORIGIN.test(origin))) return {};
-  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': `Content-Type, Authorization, ${PUZZLE_BASE_HEADER}`, 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
 }
 
 const reply = (body, status, cors) => Response.json(body, { status, headers: { ...cors, 'Cache-Control': 'no-store' } });
@@ -204,9 +205,21 @@ async function deleteAccount(request, env) {
   return { status: 200, body: { ok: true } };
 }
 
+// Dev only: a local page's own daily folder, so any local server and port works
+export function localPuzzleBase(request, env) {
+  if (env.LOCAL_PUZZLES !== '1') return null;
+  try {
+    const url = new URL(request.headers.get(PUZZLE_BASE_HEADER) || '');
+    return LOCAL_ORIGIN.test(url.origin) && url.pathname.endsWith('/puzzles/') && !url.search && !url.hash ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 // Today's daily file from the site, cached at the edge
-async function loadPuzzle(env, date) {
-  const response = await fetch(`${env.PUZZLE_BASE}${date}.json`, { cf: { cacheTtl: PUZZLE_CACHE_S, cacheEverything: true } });
+async function loadPuzzle(env, date, request) {
+  const base = localPuzzleBase(request, env) || env.PUZZLE_BASE;
+  const response = await fetch(`${base}${date}.json`, { cf: { cacheTtl: PUZZLE_CACHE_S, cacheEverything: true } });
   if (!response.ok) return null;
   return parsePuzzle(await response.text());
 }
@@ -221,7 +234,7 @@ async function submit(request, env) {
   // Today's Daily, or yesterday's just after midnight
   const date = rankedDailyDate(puzzleId, nowOf(env));
   if (!date) throw new Refusal(400, 'not-today');
-  const puzzle = await loadPuzzle(env, date);
+  const puzzle = await loadPuzzle(env, date, request);
   if (!puzzle || puzzle.id !== puzzleId) throw new Refusal(404, 'no-puzzle');
   const problems = lightProblems(puzzle, layout, { points, percent });
   if (problems.length > 0) throw new Refusal(400, problems[0]);
