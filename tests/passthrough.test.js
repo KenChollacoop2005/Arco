@@ -234,3 +234,31 @@ test('no-need families get no regular power or water ports, only a pass-through 
   }
   t.diagnostic(`pass-through rate ${((total.power + total.water) / total.modules).toFixed(4)}, power ${(total.power / total.modules).toFixed(4)}, water ${(total.water / total.modules).toFixed(4)}`);
 });
+
+// Generator into a house's own port, out of its junction box to a lamp post, and the reverse
+test('a module and its own junction box are one unit: power in either port lights a lamp wired to the other', () => {
+  const off = (port, mm) => port.position.map((value, axis) => value + port.normal[axis] * mm);
+  const wire = (from, to) => ({ a: { module: from.module, index: from.index }, b: { module: to.module, index: to.index }, type: 'power', pivots: [off(from, 2), off(to, 2)] });
+  const found = { 'house in, box out': null, 'box in, house out': null };
+  for (let seed = 1; seed <= 12 && Object.values(found).some((entry) => !entry); seed++) {
+    const modules = [part(1, 'generator', 0, 0), part(2, 'housing', 3, 0, { seed, jb: 1 }), part(3, 'lamppost', 6, 0, { seed })];
+    const base = serviceBase(modules);
+    const ports = base.mounts.filter((port) => port.active && port.type === 'power');
+    const own = ports.filter((port) => port.module === 2 && !port.relay);
+    const box = ports.filter((port) => port.module === 2 && port.relay);
+    for (const from of ports.filter((port) => port.module === 1)) for (const lamp of ports.filter((port) => port.module === 3)) for (const house of own) for (const relay of box) {
+      for (const [name, into, out] of [['house in, box out', house, relay], ['box in, house out', relay, house]]) {
+        if (found[name]) continue;
+        const wiring = withConnection(withConnection(emptyWiring(), wire(from, into)), wire(out, lamp));
+        if (checkWiring(base, wiring).connections.every((result) => result.ok)) found[name] = { modules, base, wiring };
+      }
+    }
+  }
+  for (const [name, layout] of Object.entries(found)) {
+    assert.ok(layout, `${name}: a layout exists`);
+    const services = planServices(layout.modules, 'own-box', { base: layout.base, wiring: layout.wiring, auto: false });
+    assert.equal(services.power.consumers[3].status, 'full', `${name}: the lamp is lit`);
+    assert.equal(services.power.consumers[2].status, 'full', `${name}: the house is powered`);
+    assert.equal(services.wires.length, 2, `${name}: only the two drawn wires are strung`);
+  }
+});

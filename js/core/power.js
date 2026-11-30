@@ -345,11 +345,11 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     if (from.pending <= 0) offer(from);
   };
   function connect(from, to, found) {
-    if (!found.pin) {
+    if (!found.pin && !found.internal) {
       found.fromPort.left--;
       found.toPort.left--;
     }
-    const link = { id: links.length, from: from.id, to: to.id, length: roundReach(found.cells), port: found.toPort.module * 1000 + found.toPort.index, fromPort: found.fromPort, toPort: found.toPort, route: found.route, ...(found.pin ? { manual: true } : {}) };
+    const link = { id: links.length, from: from.id, to: to.id, length: roundReach(found.cells), port: found.toPort.module * 1000 + found.toPort.index, fromPort: found.fromPort, toPort: found.toPort, route: found.route, ...(found.pin ? { manual: true } : {}), ...(found.internal ? { internal: true } : {}) };
     if (found.pin) found.pin.linked = true;
     links.push(link);
     from.out.push(link);
@@ -380,6 +380,18 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     second.left--;
     pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn });
   }
+  // A module and its own box are one unit, as the drawing rules treat them; joined only where wires left one dark
+  function joinOwnBoxes() {
+    for (let joined = true; joined;) {
+      joined = false;
+      for (const node of nodes) {
+        const other = nodes.find((entry) => entry.module === node.module && entry !== node);
+        if (!node.connected || !other || other.connected || other.kind === 'source' || !pins.some((pin) => !pin.linked && pin.ends.includes(other)) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
+        connect(node, other, { fromPort: node.ports[0] || other.ports[0], toPort: other.ports[0] || node.ports[0], route: null, cells: 0, internal: true });
+        joined = true;
+      }
+    }
+  }
   function pinFrom(node) {
     for (const pin of pins) {
       if (pin.linked) continue;
@@ -398,6 +410,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
   }
   for (const node of nodes) if (node.kind === 'relay') node.throughput = node.throughput || 0;
   for (const node of nodes) if (node.kind === 'source') pinFrom(node);
+  joinOwnBoxes();
   for (const node of nodes) if (node.kind === 'source') offer(node);
   // Cheapest link first; routes are found when an entry first comes up
   while (heap.size > 0) {
@@ -518,11 +531,11 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     cables.push({ link, laid: layCable(link.route, 0) });
     for (const port of endsOf(link)) bump(portCables, port, 1);
   }
-  for (const link of links) if (!link.manual) for (const port of endsOf(link)) bump(owed, port, 1);
+  for (const link of links) if (!link.manual && !link.internal) for (const port of endsOf(link)) bump(owed, port, 1);
   // An extra cable needs room past the first cables other links are owed
   const roomAt = (port) => (portCables.get(portKeyOf(port)) || 0) + (owed.get(portKeyOf(port)) || 0) < port.capacity;
   for (const link of links) {
-    if (link.manual) continue;
+    if (link.manual || link.internal) continue;
     const rng = localRng(nodes.find((node) => node.id === link.from).key + '~' + nodes.find((node) => node.id === link.to).key);
     const count = rng.int(WIRE_CABLES[0], WIRE_CABLES[1]);
     let strung = 0;
