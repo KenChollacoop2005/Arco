@@ -1,4 +1,4 @@
-import { WIN_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOARD_TOP } from './config.js';
+import { WIN_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOARD_TOP, BADGE_STYLES } from './config.js';
 import { formatPlayerId } from '../../js/core/playerid.js';
 
 const COUNTED = 'ranked = 1 AND verified >= 0'; // results that count toward stats
@@ -42,10 +42,10 @@ export const STATS_SQL = `SELECT ${STATS_COLUMNS} FROM user_stats WHERE user_id 
 
 export const RECENT_SQL = `SELECT puzzle_id, puzzle_date, points, percent FROM results WHERE user_id = ?1 AND ${COUNTED} ORDER BY puzzle_date DESC LIMIT ${RECENT_DAILIES}`;
 
-export const BADGES_SQL = 'SELECT badges.id, badges.name, badges.description, badges.art, badges.colour, user_badges.granted FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ?1 ORDER BY user_badges.granted DESC, badges.id';
+export const BADGES_SQL = 'SELECT badges.id, badges.name, badges.description, badges.art, badges.colour, badges.style, user_badges.granted FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ?1 ORDER BY user_badges.granted DESC, badges.id';
 
 // A player's badges as JSON, for the small badge beside a board name
-export const badgesJsonSql = (userColumn) => `(SELECT json_group_array(json_object('id', badges.id, 'name', badges.name, 'art', badges.art, 'colour', badges.colour, 'granted', user_badges.granted))
+export const badgesJsonSql = (userColumn) => `(SELECT json_group_array(json_object('id', badges.id, 'name', badges.name, 'art', badges.art, 'colour', badges.colour, 'style', badges.style, 'granted', user_badges.granted))
   FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ${userColumn}) AS badges_json`;
 
 // Column and filter of each all-time board; ties go to the lower player id
@@ -57,15 +57,15 @@ export const BOARDS = {
 
 export const BOARD_TOP = LEADERBOARD_TOP; // rows shown on an all-time board
 
-// Top rows, your own row with its place, and the total; ?1 top size, ?2 your id
+// One page of rows, your own row with its place, and the total; top binds ?1 page size, ?2 offset; you binds ?1 your id
 export function boardStatements(kind) {
   const { column, where } = BOARDS[kind];
   return {
-    top: `SELECT user_stats.user_id, user_stats.${column} AS value, user_stats.played, users.username, users.showcase, ${badgesJsonSql('user_stats.user_id')}
-      FROM user_stats JOIN users ON users.id = user_stats.user_id WHERE ${where('user_stats')} ORDER BY user_stats.${column} DESC, user_stats.user_id ASC LIMIT ?1`,
-    you: `SELECT me.${column} AS value, me.played, 1 + (SELECT COUNT(*) FROM user_stats AS other WHERE ${where('other')}
+    top: `SELECT user_stats.user_id, user_stats.${column} AS value, user_stats.played, users.username, users.avatar, users.showcase, ${badgesJsonSql('user_stats.user_id')}
+      FROM user_stats JOIN users ON users.id = user_stats.user_id WHERE ${where('user_stats')} ORDER BY user_stats.${column} DESC, user_stats.user_id ASC LIMIT ?1 OFFSET ?2`,
+    you: `SELECT me.user_id, me.${column} AS value, me.played, users.username, users.avatar, users.showcase, ${badgesJsonSql('me.user_id')}, 1 + (SELECT COUNT(*) FROM user_stats AS other WHERE ${where('other')}
         AND (other.${column} > me.${column} OR (other.${column} = me.${column} AND other.user_id < me.user_id))) AS place
-      FROM user_stats AS me WHERE me.user_id = ?1 AND ${where('me')}`,
+      FROM user_stats AS me JOIN users ON users.id = me.user_id WHERE me.user_id = ?1 AND ${where('me')}`,
     total: `SELECT COUNT(*) AS total FROM user_stats WHERE ${where('user_stats')}`,
   };
 }
@@ -93,20 +93,35 @@ export function orderBadges(badges, pinned) {
 
 const newestFirst = (first, second) => second.granted - first.granted || (first.id < second.id ? -1 : first.id > second.id ? 1 : 0);
 
-// First showcase badge from a board row's badge JSON and pins, or null
-export function firstBadge(badgesJson, showcaseJson) {
+export const badgeStyle = (style) => (BADGE_STYLES.includes(style) ? style : BADGE_STYLES[0]);
+
+// Showcase badges from a board row's badge JSON and pins, up to three
+export function showcaseBadges(badgesJson, showcaseJson) {
   const badges = JSON.parse(badgesJson || '[]').sort(newestFirst);
-  if (badges.length === 0) return null;
-  const top = orderBadges(badges, showcaseJson ? JSON.parse(showcaseJson) : null)[0];
-  return { id: top.id, name: top.name, art: top.art, colour: top.colour };
+  return orderBadges(badges, showcaseJson ? JSON.parse(showcaseJson) : null).filter((badge) => badge.showcase)
+    .map((badge) => ({ id: badge.id, name: badge.name, art: badge.art, colour: badge.colour, style: badgeStyle(badge.style) }));
 }
 
-// All-time board rows as sent
-export function boardView(kind, top, mine, total, userId) {
+// First showcase badge from a board row's badge JSON and pins, or null
+export function firstBadge(badgesJson, showcaseJson) {
+  const [top] = showcaseBadges(badgesJson, showcaseJson);
+  return top ? { id: top.id, name: top.name, art: top.art, colour: top.colour } : null;
+}
+
+// Avatar column as sent
+export const avatarOf = (text) => (text ? JSON.parse(text) : null);
+
+// All-time board rows as sent; mine is your full row for the pinned line
+export function boardView(kind, top, mine, total, userId, offset = 0) {
   const shown = (value) => (kind === 'average' ? tenth(value) : value);
   const row = (entry, place) => ({
-    rank: place, username: entry.username, playerId: formatPlayerId(entry.user_id), badge: firstBadge(entry.badges_json, entry.showcase),
+    rank: place, username: entry.username, playerId: formatPlayerId(entry.user_id), avatar: avatarOf(entry.avatar),
+    badge: firstBadge(entry.badges_json, entry.showcase), badges: showcaseBadges(entry.badges_json, entry.showcase),
     value: shown(entry.value), ...(kind === 'average' ? { played: entry.played } : {}), you: !!userId && entry.user_id === userId,
   });
-  return { kind, total, top: top.map((entry, index) => row(entry, index + 1)), you: mine ? { rank: mine.place, total, value: shown(mine.value) } : null };
+  return {
+    kind, total, offset, top: top.map((entry, index) => row(entry, offset + index + 1)),
+    you: mine ? { rank: mine.place, total, value: shown(mine.value) } : null,
+    mine: mine ? row(mine, mine.place) : null,
+  };
 }

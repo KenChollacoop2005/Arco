@@ -36,3 +36,6 @@ export const AVERAGE_BOARD_MIN = 10; // dailies needed for the average board
 export const AVATAR_NAME_MAX = 40; // longest avatar resident name
 export const AVATAR_LOOKS_MAX = 4294967295; // looks seeds are 32 bit
 export const ALL_TIME_BOARDS = ['streak', 'wins', 'average']; // all-time board kinds
+export const FRIENDS_MAX = 100; // players on one friends list
+export const BOARD_OFFSET_MAX = 100000; // deepest board page start
+export const BADGE_STYLES = ['stamp', 'sticker']; // badge looks; unknown ones read as stamp

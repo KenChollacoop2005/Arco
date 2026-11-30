@@ -2,13 +2,14 @@ import {
   SITE_ORIGIN, LOCAL_ORIGIN, MAX_BODY_BYTES, MAX_LAYOUT_BYTES, PASSWORD_MIN, PASSWORD_MAX,
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
+  FRIENDS_MAX, BOARD_OFFSET_MAX,
 } from './config.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk } from './auth.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
 import { planSync, itemView } from './sync.js';
-import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, boardView } from './stats.js';
+import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, showcaseBadges, avatarOf, badgeStyle, boardView } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
 import { PUZZLE_BASE_HEADER } from '../../js/config.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
@@ -200,8 +201,11 @@ async function deleteAccount(request, env) {
   const password = typeof body.password === 'string' ? body.password.slice(0, PASSWORD_MAX) : '';
   if (!(await checkPassword(password, user.salt, user.password_hash, pepperOf(env)))) throw new Refusal(401, 'wrong-password');
   // One batch, so a failure leaves nothing half deleted
-  await env.DB.batch(['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'users'].map((table) =>
-    env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)));
+  await env.DB.batch([
+    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'users'].map((table) =>
+      env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)),
+    env.DB.prepare('DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1').bind(user.id),
+  ]);
   return { status: 200, body: { ok: true } };
 }
 
@@ -252,27 +256,92 @@ async function submit(request, env) {
   }
 }
 
-// Top rows by percent, ties to the earlier submission, plus your own rank
+// Board page start from ?offset, a whole number from 0
+function offsetOf(url) {
+  const value = Number(url.searchParams.get('offset') || 0);
+  return Number.isInteger(value) && value >= 0 ? Math.min(value, BOARD_OFFSET_MAX) : 0;
+}
+
+// One page of today's board by percent, ties to the earlier submission, plus your own row; scope friends keeps you and your list
 async function leaderboard(request, env) {
   const url = new URL(request.url);
   const puzzleId = url.searchParams.get('puzzle') || dailyId(today(env));
+  const friendsOnly = url.searchParams.get('scope') === 'friends';
+  const offset = offsetOf(url);
   const user = await sessionUser(request, env);
+  if (friendsOnly && !user) throw new Refusal(401, 'signed-out');
+  const circle = friendsOnly ? 'AND (user_id = ?3 OR user_id IN (SELECT friend_id FROM friends WHERE user_id = ?3))' : '';
   const { results } = await env.DB.prepare(
     `WITH best AS (
        SELECT user_id, points, percent, submitted, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY percent DESC, submitted ASC) AS pick
-       FROM results WHERE puzzle_id = ?1 AND ranked = 1 AND verified >= 0
+       FROM results WHERE puzzle_id = ?1 AND ranked = 1 AND verified >= 0 ${circle}
      ), board AS (
        SELECT user_id, points, percent, submitted, ROW_NUMBER() OVER (ORDER BY percent DESC, submitted ASC, user_id ASC) AS place, COUNT(*) OVER () AS total
        FROM best WHERE pick = 1
      )
-     SELECT board.place, board.total, board.points, board.percent, board.user_id, users.username, users.showcase, ${badgesJsonSql('board.user_id')}
+     SELECT board.place, board.total, board.points, board.percent, board.user_id, users.username, users.avatar, users.showcase, ${badgesJsonSql('board.user_id')}
      FROM board JOIN users ON users.id = board.user_id
-     WHERE board.place <= ?2 OR board.user_id = ?3 ORDER BY board.place`,
-  ).bind(puzzleId, LEADERBOARD_TOP, user ? user.id : 0).all();
-  const row = (entry) => ({ rank: entry.place, username: entry.username, playerId: formatPlayerId(entry.user_id), badge: firstBadge(entry.badges_json, entry.showcase), points: entry.points, percent: entry.percent, you: !!user && entry.user_id === user.id });
+     WHERE (board.place > ?2 AND board.place <= ?2 + ?4) OR board.user_id = ?3 ORDER BY board.place`,
+  ).bind(puzzleId, offset, user ? user.id : 0, LEADERBOARD_TOP).all();
+  const row = (entry) => ({
+    rank: entry.place, username: entry.username, playerId: formatPlayerId(entry.user_id), avatar: avatarOf(entry.avatar),
+    badge: firstBadge(entry.badges_json, entry.showcase), badges: showcaseBadges(entry.badges_json, entry.showcase),
+    points: entry.points, percent: entry.percent, you: !!user && entry.user_id === user.id,
+  });
   const total = results.length > 0 ? results[0].total : 0;
   const own = user ? results.find((entry) => entry.user_id === user.id) : null;
-  return { status: 200, body: { puzzleId, total, top: results.filter((entry) => entry.place <= LEADERBOARD_TOP).map(row), you: own ? { rank: own.place, total } : null } };
+  const page = results.filter((entry) => entry.place > offset && entry.place <= offset + LEADERBOARD_TOP);
+  return { status: 200, body: { puzzleId, scope: friendsOnly ? 'friends' : 'all', total, offset, top: page.map(row), you: own ? { rank: own.place, total } : null, mine: own ? row(own) : null } };
+}
+
+// Player id from a request body, or a refusal
+function friendIdOf(body, user) {
+  const id = parsePlayerId(String(body && body.id !== undefined ? body.id : ''));
+  if (!id) throw new Refusal(400, 'bad-player-id');
+  if (id === user.id) throw new Refusal(400, 'friend-self');
+  return id;
+}
+
+// Adds a player to your list at once, no request to accept; at most FRIENDS_MAX
+async function addFriend(request, env) {
+  const user = await needUser(request, env);
+  const id = friendIdOf(await readBody(request), user);
+  const [found, count, already] = await env.DB.batch([
+    env.DB.prepare('SELECT id FROM users WHERE id = ?1').bind(id),
+    env.DB.prepare('SELECT COUNT(*) AS count FROM friends WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare('SELECT 1 AS yes FROM friends WHERE user_id = ?1 AND friend_id = ?2').bind(user.id, id),
+  ]);
+  if (!found.results[0]) throw new Refusal(404, 'no-player');
+  const listed = count.results[0].count;
+  if (already.results[0]) return { status: 200, body: { ok: true, count: listed } };
+  if (listed >= FRIENDS_MAX) throw new Refusal(409, 'friends-full');
+  await env.DB.prepare('INSERT OR IGNORE INTO friends (user_id, friend_id, added) VALUES (?1, ?2, ?3)').bind(user.id, id, Date.now()).run();
+  return { status: 200, body: { ok: true, count: listed + 1 } };
+}
+
+async function removeFriend(request, env) {
+  const user = await needUser(request, env);
+  const id = friendIdOf(await readBody(request), user);
+  await env.DB.prepare('DELETE FROM friends WHERE user_id = ?1 AND friend_id = ?2').bind(user.id, id).run();
+  return { status: 200, body: { ok: true } };
+}
+
+// Your friends with today's best Daily percent, by name
+async function friendsList(request, env) {
+  const user = await needUser(request, env);
+  const puzzleId = dailyId(today(env));
+  const { results } = await env.DB.prepare(
+    `SELECT users.id, users.username, users.avatar, users.showcase, friends.added, ${badgesJsonSql('users.id')},
+       (SELECT MAX(percent) FROM results WHERE results.user_id = users.id AND puzzle_id = ?2 AND ranked = 1 AND verified >= 0) AS today
+     FROM friends JOIN users ON users.id = friends.friend_id WHERE friends.user_id = ?1 ORDER BY users.username COLLATE NOCASE, users.id`,
+  ).bind(user.id, puzzleId).all();
+  return {
+    status: 200,
+    body: {
+      puzzleId, max: FRIENDS_MAX,
+      friends: results.map((row) => ({ playerId: formatPlayerId(row.id), username: row.username, avatar: avatarOf(row.avatar), badges: showcaseBadges(row.badges_json, row.showcase), added: row.added, today: row.today })),
+    },
+  };
 }
 
 // Account copy of both synced lists, deletions included
@@ -334,11 +403,13 @@ async function setAvatar(request, env) {
 async function profile(request, env) {
   const id = parsePlayerId(new URL(request.url).searchParams.get('id') || '');
   if (!id) throw new Refusal(400, 'bad-player-id');
-  const [users, stats, badges, recent] = await env.DB.batch([
+  const viewer = await sessionUser(request, env);
+  const [users, stats, badges, recent, following] = await env.DB.batch([
     env.DB.prepare('SELECT id, username, avatar, created, showcase FROM users WHERE id = ?1').bind(id),
     env.DB.prepare(STATS_SQL).bind(id),
     env.DB.prepare(BADGES_SQL).bind(id),
     env.DB.prepare(RECENT_SQL).bind(id),
+    env.DB.prepare('SELECT 1 AS yes FROM friends WHERE user_id = ?1 AND friend_id = ?2').bind(viewer ? viewer.id : 0, id),
   ]);
   const row = users.results[0];
   if (!row) throw new Refusal(404, 'no-player');
@@ -347,7 +418,8 @@ async function profile(request, env) {
     body: {
       username: row.username, playerId: formatPlayerId(row.id), joined: easternDate(new Date(row.created)),
       avatar: row.avatar ? JSON.parse(row.avatar) : null,
-      badges: orderBadges(badges.results, row.showcase ? JSON.parse(row.showcase) : null),
+      badges: orderBadges(badges.results.map((badge) => ({ ...badge, style: badgeStyle(badge.style) })), row.showcase ? JSON.parse(row.showcase) : null),
+      following: !!following.results[0],
       stats: statsView(stats.results[0], dayBefore(today(env))),
       lastDaily: stats.results[0] ? stats.results[0].last_date : null,
       recent: recent.results.map((entry) => ({ puzzleId: entry.puzzle_id, date: entry.puzzle_date, points: entry.points, percent: entry.percent })),
@@ -357,16 +429,18 @@ async function profile(request, env) {
 
 // All-time boards: best streak, wins, average share of par
 async function allTimeBoard(request, env) {
-  const kind = new URL(request.url).searchParams.get('kind');
+  const url = new URL(request.url);
+  const kind = url.searchParams.get('kind');
   if (!ALL_TIME_BOARDS.includes(kind)) throw new Refusal(400, 'bad-board');
+  const offset = offsetOf(url);
   const user = await sessionUser(request, env);
   const sql = boardStatements(kind);
   const [top, mine, count] = await env.DB.batch([
-    env.DB.prepare(sql.top).bind(BOARD_TOP),
+    env.DB.prepare(sql.top).bind(BOARD_TOP, offset),
     env.DB.prepare(sql.you).bind(user ? user.id : 0),
     env.DB.prepare(sql.total),
   ]);
-  return { status: 200, body: boardView(kind, top.results, mine.results[0] || null, count.results[0].total, user ? user.id : 0) };
+  return { status: 200, body: boardView(kind, top.results, mine.results[0] || null, count.results[0].total, user ? user.id : 0, offset) };
 }
 
 const ROUTES = {
@@ -383,6 +457,9 @@ const ROUTES = {
   'POST /sync': syncWrite,
   'GET /profile': profile,
   'GET /boards': allTimeBoard,
+  'GET /friends': friendsList,
+  'POST /friends/add': addFriend,
+  'POST /friends/remove': removeFriend,
   'GET /me': async (request, env) => ({ status: 200, body: { user: userView(await needUser(request, env)) } }),
   'POST /submit': submit,
   'GET /leaderboard': leaderboard,

@@ -88,9 +88,13 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
     },
     // A local page tells the dev Worker where its daily files are
     submit: (entry) => request('POST', '/submit', entry, puzzleBase ? { [PUZZLE_BASE_HEADER]: puzzleBase } : {}),
-    leaderboard: (puzzleId) => request('GET', `/leaderboard?puzzle=${encodeURIComponent(puzzleId)}`),
+    // Today's board one page at a time; scope friends keeps you and your list
+    leaderboard: (puzzleId, { offset = 0, scope = null } = {}) => request('GET', `/leaderboard?${puzzleId ? `puzzle=${encodeURIComponent(puzzleId)}&` : ''}offset=${offset}${scope ? `&scope=${scope}` : ''}`),
     profile: (playerId) => request('GET', `/profile?id=${encodeURIComponent(playerId)}`),
-    board: (kind) => request('GET', `/boards?kind=${encodeURIComponent(kind)}`),
+    board: (kind, { offset = 0 } = {}) => request('GET', `/boards?kind=${encodeURIComponent(kind)}&offset=${offset}`),
+    friends: () => request('GET', '/friends'),
+    addFriend: (playerId) => request('POST', '/friends/add', { id: playerId }),
+    removeFriend: (playerId) => request('POST', '/friends/remove', { id: playerId }),
     setShowcase: (badges) => request('POST', '/account/showcase', { badges }),
     // Saved resident or null; the session copy updates every avatar
     async setAvatar(avatar) {
