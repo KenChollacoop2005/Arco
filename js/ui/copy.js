@@ -539,6 +539,7 @@ export const COPY = {
   boardAlready: 'Only your first result today counts on the board.',
   boardOffline: 'Could not reach the board.',
   boardRefused: 'The board did not take this result.',
+  boardClosed: 'This Daily closed at midnight Eastern, so it is saved on this device only.',
   accountSignIn: 'Sign in',
   accountSignUp: 'Sign up',
   accountUsername: 'Username',

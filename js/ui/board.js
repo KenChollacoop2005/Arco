@@ -1,6 +1,7 @@
 import { COPY } from './copy.js';
 import { boardsHash, playerHash } from '../core/route.js';
 import { badgeSvg } from './badgeart.js';
+import { rankedDailyDate } from '../core/daily.js';
 
 export const NAME_BADGE_SIZE = 18; // small badge beside a board name, px
 
@@ -77,10 +78,15 @@ export function setupBoard(api, { section, openProfile }) {
       return;
     }
     pending = null;
+    // Past midnight and the grace, the board would refuse it
+    if (!rankedDailyDate(puzzleId)) {
+      await refreshBoard(puzzleId, COPY.boardClosed);
+      return;
+    }
     note.textContent = COPY.boardLoading;
     const sent = await api.submit({ puzzleId, layout: report.layout, points: report.score.points, percent: report.score.percent });
     if (shown !== puzzleId) return;
-    const message = sent.ok ? '' : sent.error === 'already-submitted' ? COPY.boardAlready : sent.error === 'offline' ? COPY.boardOffline : COPY.boardRefused;
+    const message = sent.ok ? '' : sent.error === 'already-submitted' ? COPY.boardAlready : sent.error === 'not-today' ? COPY.boardClosed : sent.error === 'offline' ? COPY.boardOffline : COPY.boardRefused;
     await refreshBoard(puzzleId, message);
   }
 

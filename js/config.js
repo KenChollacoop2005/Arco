@@ -493,6 +493,7 @@ export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
 export const PUZZLE_GENERATOR_VERSION = 5; // puzzle generator rules
+export const DAILY_GRACE_MS = 3600000; // yesterday's Daily is still ranked this long after midnight
 
 // Accounts server: local wrangler dev, or the deployed Worker
 export const API_BASE = {

@@ -8,10 +8,10 @@ import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
 import { planSync, itemView } from './sync.js';
-import { ADD_RESULT_SQL, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, boardView } from './stats.js';
+import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, boardView } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
-import { easternDate, dailyId, parsePuzzle } from '../../js/core/daily.js';
+import { easternDate, dailyId, parsePuzzle, rankedDailyDate } from '../../js/core/daily.js';
 
 const DUMMY_SALT = '00000000000000000000000000000000'; // hashed for unknown names, keeps timing even
 const DUMMY_HASH = 'pbkdf2-sha256$10000$00'; // never matches
@@ -46,7 +46,9 @@ async function readBody(request, limit = MAX_BODY_BYTES) {
 }
 
 const addressOf = (request) => request.headers.get('CF-Connecting-IP') || 'local';
-const today = (env) => env.TEST_DATE || easternDate(new Date());
+const TEST_NOON_UTC = 'T17:00:00Z'; // pinned test date reads as midday Eastern
+const nowOf = (env) => new Date(env.TEST_NOW ? Number(env.TEST_NOW) : env.TEST_DATE ? Date.parse(env.TEST_DATE + TEST_NOON_UTC) : Date.now());
+const today = (env) => easternDate(nowOf(env));
 const dayBefore = (date) => new Date(Date.parse(date + 'T00:00:00Z') - DAY_MS).toISOString().slice(0, 10);
 
 function pepperOf(env) {
@@ -118,7 +120,7 @@ async function signUp(request, env) {
   let row;
   try {
     row = await env.DB.prepare('INSERT INTO users (username, username_key, salt, password_hash, avatar, created) VALUES (?1, ?2, ?3, ?4, NULL, ?5) RETURNING *')
-      .bind(username, usernameKey(username), salt, hash, Date.now()).first();
+      .bind(username, usernameKey(username), salt, hash, nowOf(env).getTime()).first();
   } catch {
     throw new Refusal(409, 'username-taken');
   }
@@ -213,11 +215,12 @@ async function submit(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
   const { puzzleId, layout, points, percent } = body;
-  const date = today(env);
   const layoutText = JSON.stringify(layout ?? null);
   if (layoutText.length > MAX_LAYOUT_BYTES) throw new Refusal(413, 'too-large');
   if (!Number.isInteger(points) || !Number.isInteger(percent)) throw new Refusal(400, 'bad-score');
-  if (puzzleId !== dailyId(date)) throw new Refusal(400, 'not-today');
+  // Today's Daily, or yesterday's just after midnight
+  const date = rankedDailyDate(puzzleId, nowOf(env));
+  if (!date) throw new Refusal(400, 'not-today');
   const puzzle = await loadPuzzle(env, date);
   if (!puzzle || puzzle.id !== puzzleId) throw new Refusal(404, 'no-puzzle');
   const problems = lightProblems(puzzle, layout, { points, percent });
@@ -227,7 +230,8 @@ async function submit(request, env) {
     const [stored] = await env.DB.batch([
       env.DB.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) RETURNING id')
         .bind(user.id, puzzleId, date, points, percent, layoutText, Date.now(), VERIFIED.unchecked),
-      env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, percent, dayBefore(date)),
+      // A late result for yesterday rebuilds the row, so the streak stays in date order
+      ...(date === today(env) ? [env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, percent, dayBefore(date))] : rebuildStatsSql([user.id]).split(';\n').map((sql) => env.DB.prepare(sql))),
     ]);
     return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false } };
   } catch {

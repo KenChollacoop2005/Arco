@@ -157,3 +157,34 @@ test('avatar: a saved resident\'s looks and name, or back to the grey peg', asyn
   assert.equal((await call(env, 'GET', '/profile?id=000-001')).body.avatar, null);
   assert.equal((await set(null, '')).status, 401);
 });
+
+test('midnight: yesterday\'s Daily is still ranked within the grace, then refused; a late result keeps the streak in order', async () => {
+  const env = makeEnv();
+  delete env.TEST_DATE;
+  const player = await signUp(env, 'night_owl');
+  const id = player.user.id;
+  const send = (date, share = 1) => {
+    const puzzle = puzzleOn(date);
+    const points = Math.round(puzzle.par.points * share);
+    return call(env, 'POST', '/submit', { token: player.token, body: { puzzleId: puzzle.id, layout: puzzle.par.layout, points, percent: Math.round((points / puzzle.par.points) * 100) } });
+  };
+  await servePuzzles(async () => {
+    env.TEST_NOW = String(Date.parse('2026-11-28T17:00:00Z'));
+    assert.equal((await send('2026-11-28')).status, 201);
+    // 00:20 Eastern on Nov 30: today's first, then yesterday's late
+    env.TEST_NOW = String(Date.parse('2026-11-30T05:20:00Z'));
+    assert.equal((await send('2026-11-30')).status, 201);
+    assert.deepEqual([statsRow(env, id).streak, statsRow(env, id).last_date], [1, '2026-11-30']);
+    const late = await send('2026-11-29');
+    assert.equal(late.status, 201, 'within the grace');
+    const stored = env.DB.db.prepare('SELECT puzzle_date FROM results WHERE user_id = ? ORDER BY id').all(id).map((row) => row.puzzle_date);
+    assert.deepEqual(stored, ['2026-11-28', '2026-11-30', '2026-11-29'], 'stored under the puzzle\'s own date');
+    const row = statsRow(env, id);
+    assert.deepEqual([row.played, row.streak, row.best_streak, row.last_date], [3, 3, 3, '2026-11-30']);
+    env.DB.db.exec(rebuildStatsSql([id]));
+    assert.deepEqual(row, statsRow(env, id), 'equals a rebuild');
+    // 01:20 Eastern: past the grace
+    env.TEST_NOW = String(Date.parse('2026-12-01T06:20:00Z'));
+    assert.equal((await send('2026-11-30')).body.error, 'not-today');
+  });
+});

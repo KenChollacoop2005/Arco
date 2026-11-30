@@ -1,4 +1,4 @@
-import { PUZZLE_FORMAT_VERSION } from '../config.js';
+import { PUZZLE_FORMAT_VERSION, DAILY_GRACE_MS } from '../config.js';
 import { generatePuzzle } from './puzzle.js';
 import { randomSeedText } from './rng.js';
 import { migrateTrait, liveTraits } from './residents.js';
@@ -18,6 +18,14 @@ export function easternDate(now = new Date()) {
 
 export const dailyId = (date) => DAILY_PREFIX + date;
 export const dailyPath = (date) => `${PUZZLE_DIR}${date}.json`;
+
+// Date a Daily id is ranked for now: today, or yesterday within the grace after midnight
+export function rankedDailyDate(puzzleId, now = new Date()) {
+  const today = easternDate(now);
+  if (puzzleId === dailyId(today)) return today;
+  const before = easternDate(new Date(now.getTime() - DAILY_GRACE_MS));
+  return before !== today && puzzleId === dailyId(before) ? before : null;
+}
 
 // Dates from a YYYY-MM-DD start, count days long
 export function datesFrom(start, count) {
