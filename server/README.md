@@ -39,16 +39,14 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (ranked Dailies, profiles, sync, badges, player stats)
+## Deploy this update (midnight grace, site move rule)
 
-Nothing from the last two runs is live yet, so this does both at once. From PowerShell, in this order:
+No new migrations. From PowerShell, in this order:
 
 1. `cd server`
-2. `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes). It runs three files in order: `0002_ranked.sql` deletes every stored result (all test data); `0003_profiles.sql` adds the rename and showcase columns, the badge tables with the Creator badge, the sync table, and drops the unused `collections` and `residents` tables; `0004_user_stats.sql` adds the `user_stats` table and its board indexes and fills it from the results (empty after 0002, so it adds no rows).
-3. `npx.cmd wrangler deploy`, right after step 2: the old Worker still names the dropped tables when deleting an account.
-4. `cd ..`, then `node tools/grant-badge.js --player 000-002 --badge creator`. It should print `Granted creator to #000-002.` Leave out the `#` in PowerShell, where it starts a comment.
-5. Push main. The Worker reads daily files from Pages, so today's file has to be there.
-6. Check it: open `https://arco-api.kencho.workers.dev/profile?id=000-002` (it should list the Creator badge) and the site with `#player=000-002` on the end of the address.
+2. `npx.cmd wrangler deploy`. The Worker now ranks yesterday's Daily for an hour after Eastern midnight (stored under the puzzle's own date) and refuses a moved site piece standing on the plinth (`site-on-plinth`).
+3. Push main. The site's scoring charges 1 point per moved site piece from then on, and `verify-scores.js` uses the same rule.
+4. Check it: `https://arco-api.kencho.workers.dev/health` shows `{"ok":true}`, and `#boards` on the site shows the boards.
 
 If `verify-scores.js` later marks a result as a mismatch, it rebuilds that player's `user_stats` row in the same SQL file, so profiles and boards stay right.
 
