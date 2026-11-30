@@ -10,11 +10,12 @@ On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 - `POST /account/username`: a new username, once every 24 hours; the old one is free at once
 - `POST /account/password/check` then `POST /account/password`: the current password buys a 5 minute ticket, then the ticket and the new password set it and sign out every other session. Two requests, so each does one password hash and stays inside the CPU budget.
 - `POST /account/showcase`: up to 3 of your badge ids to pin (an empty list goes back to the newest three)
+- `POST /account/avatar`: a saved resident's looks and name as your avatar, or null for the grey peg
 - `GET /sync`, `POST /sync`: saved modules (200 at most) and residents (100 at most), one row per item with its changed time; newer wins, deletions are kept for 180 days so other devices hear about them
 - `POST /submit`: the puzzle id, layout, points and percent of today's Daily
-- `GET /leaderboard?puzzle=arco-YYYY-MM-DD`: the top 10 by percent (ties go to the earlier result) and your own rank
+- `GET /leaderboard?puzzle=arco-YYYY-MM-DD`: the top 10 by percent (ties go to the earlier result) and your own rank; each row carries the player's first showcase badge
 - `GET /profile?id=000-002` (dash and # optional): username, id, joined date, avatar, badges (showcase first), stats and the last 7 dailies
-- `GET /boards?kind=streak|wins|average`: all-time top 10 and your own place; average needs 10 or more dailies
+- `GET /boards?kind=streak|wins|average`: all-time top 10 and your own place; average needs 10 or more dailies. Boards and profiles read `user_stats`, one row per player that each submit updates in the same batch, so a view reads about 2 rows per player instead of every result.
 - `GET /health`
 
 Usernames are 2 to 20 printable ASCII characters (letters, digits and marks like `:D` or `<3`), with at least one letter or digit, no spaces, and none of `#`, `@`, `/`, `\`, the backtick or `"`. They are unique ignoring case. The blocklist reads a name with its punctuation removed and part by part.
@@ -38,15 +39,18 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (ranked Dailies, profiles, sync, badges)
+## Deploy this update (ranked Dailies, profiles, sync, badges, player stats)
 
-From PowerShell, in this order:
+Nothing from the last two runs is live yet, so this does both at once. From PowerShell, in this order:
 
 1. `cd server`
-2. `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes). `0002_ranked.sql` deletes every stored result (all test data); `0003_profiles.sql` adds the rename and showcase columns, the badge tables with the Creator badge, the sync table, and drops the unused `collections` and `residents` tables.
+2. `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes). It runs three files in order: `0002_ranked.sql` deletes every stored result (all test data); `0003_profiles.sql` adds the rename and showcase columns, the badge tables with the Creator badge, the sync table, and drops the unused `collections` and `residents` tables; `0004_user_stats.sql` adds the `user_stats` table and its board indexes and fills it from the results (empty after 0002, so it adds no rows).
 3. `npx.cmd wrangler deploy`, right after step 2: the old Worker still names the dropped tables when deleting an account.
 4. `cd ..`, then `node tools/grant-badge.js --player 000-002 --badge creator`. It should print `Granted creator to #000-002.` Leave out the `#` in PowerShell, where it starts a comment.
 5. Push main. The Worker reads daily files from Pages, so today's file has to be there.
+6. Check it: open `https://arco-api.kencho.workers.dev/profile?id=000-002` (it should list the Creator badge) and the site with `#player=000-002` on the end of the address.
+
+If `verify-scores.js` later marks a result as a mismatch, it rebuilds that player's `user_stats` row in the same SQL file, so profiles and boards stay right.
 
 ## Daily files
 
@@ -72,10 +76,12 @@ From the repo root:
 
 ## Tests
 
-`cd server`, then `npm.cmd test`. `api.test.js` starts a local Worker on its own temporary D1 database and a small file server for the daily files; `profile.test.js` runs the Worker's handler in Node on an in-memory SQLite stand-in for D1 (`tests/d1shim.js`), so it can seed months of results. Nothing touches the live database.
+`cd server`, then `npm.cmd test`. `api.test.js` starts a local Worker on its own temporary D1 database and a small file server for the daily files; `profile.test.js` runs the Worker's handler in Node on an in-memory SQLite stand-in for D1 (`tests/d1shim.js`), so it can seed months of results; `stats.test.js` does the same for the stats table (each submit against a rebuild, the migration backfill, a verify mismatch, board order and badges, avatars). Nothing touches the live database.
 
 ## Measuring
 
 `server/bench/` is a separate Worker that scores three daily par layouts and times PBKDF2. Run it with `npx.cmd wrangler dev` from that folder and open `/score?day=24` or `/pbkdf2?it=10000`. It is never deployed.
 
 `node bench/cpu.js` (from `server/`) seeds 500 players with 90 days of results and times the Worker's own JavaScript for each new endpoint, leaving out the time spent in SQLite (D1 runs queries outside the Worker).
+
+`node bench/rows.js` (from `server/`) seeds the same data into a fresh local D1 in a temporary folder and prints rows read and written per request, through a small local Worker (`bench/rowsworker.js`), because `wrangler d1 execute` leaves rows read out of its output. Pass the path of an older `src/stats.js` to compare against it.
