@@ -39,7 +39,16 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (midnight grace, site move rule)
+## Deploy this update (turn in place, local dev header)
+
+No new migrations. From PowerShell:
+
+1. `cd server`
+2. `npx.cmd wrangler deploy`. The Worker accepts a site piece turned in place (a move, 1 point) and allows the `X-Puzzle-Base` header, which only the dev Worker reads.
+3. Push main. The site gets the title screen, the Sandbox tab name, the account gate on the Collection and the account stats in the results sheet.
+4. Check it: `https://arco-api.kencho.workers.dev/health` shows `{"ok":true}`; a fresh load of the site shows the title screen.
+
+## Earlier update (midnight grace, site move rule)
 
 No new migrations. From PowerShell, in this order:
 
@@ -70,7 +79,7 @@ From the repo root:
 
 1. Make `server/.dev.vars` (git ignored) with one line: `PASSWORD_PEPPER=` and any long random value.
 2. `cd server`, then `npm.cmd run dev`. It applies the migrations to a local database and serves the Worker at `http://127.0.0.1:8787`, reading daily files from the local site.
-3. In another window, from the repo root: `npm.cmd run serve`, then open `http://localhost:8080`. Pages on localhost talk to the local Worker.
+3. In another window, from the repo root: `npm.cmd run serve`, then open `http://localhost:8080`. Pages on localhost or 127.0.0.1, on any port, talk to the local Worker. VS Code Live Server works too (for example `http://127.0.0.1:5500`): the page sends its own `puzzles/` folder and the dev Worker reads the daily files from there.
 
 ## Tests
 
