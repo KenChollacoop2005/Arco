@@ -838,9 +838,12 @@ function puzzleStats(game) {
 const api = createApi(browserStore);
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel') });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: () => account.open('signin') });
-// Profile and boards pages from the hash, over the app
+// Profile and boards pop-ups from the hash, over the app
 const pages = setupPages({
-  profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, openAccount: () => account.open(), close: () => pages.close() }),
+  profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, openAccount: () => {
+    pages.close();
+    account.open();
+  }, close: () => pages.close() }),
   boards: setupBoardsPage(api, { page: query('#boardsPage'), close: () => pages.close() }),
   onOpen: () => account.close(),
 });

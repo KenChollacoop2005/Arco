@@ -36,6 +36,7 @@ export class FakeElement {
     this.disabled = false;
     this.value = '';
     this.ownText = '';
+    this.dataset = {};
     this.style = { setProperty: (name, value) => { this.style[name] = value; } };
     this.classList = new FakeClassList(this);
   }
@@ -111,7 +112,12 @@ export class FakeElement {
     const form = this.tagName === 'BUTTON' && this.type === 'submit' ? this.closest('form') : null;
     if (form) form.dispatch('submit');
   }
-  focus() {}
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
+  scrollIntoView(options) {
+    this.scrolledInto = options || true;
+  }
   select() {}
   matches(selector) {
     return selector.split(',').some((part) => matchChain(this, part.trim().split(/\s+/)));
@@ -155,7 +161,11 @@ function matchOne(element, selector) {
 export function installFakeDom({ hash = '' } = {}) {
   const listeners = {};
   const document = {
-    createElement: (tag) => new FakeElement(tag, document),
+    createElement: (tag) => {
+      const element = new FakeElement(tag, document);
+      if (tag === 'canvas') Object.assign(element, { getContext: () => ({ putImageData() {} }), toDataURL: () => 'data:image/png;base64,' });
+      return element;
+    },
     createElementNS: (ns, tag) => new FakeElement(tag, document),
     addEventListener: (type, handler) => (listeners[type] ||= []).push(handler),
     removeEventListener: (type, handler) => { listeners[type] = (listeners[type] || []).filter((entry) => entry !== handler); },
@@ -172,6 +182,7 @@ export function installFakeDom({ hash = '' } = {}) {
     listeners: windowListeners,
   };
   const history = { replaceState: (state, title, url) => { location.hash = url.includes('#') ? url.slice(url.indexOf('#')) : ''; } };
+  if (!globalThis.ImageData) globalThis.ImageData = class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };
   Object.assign(globalThis, { document, window, location, history });
   return document;
 }

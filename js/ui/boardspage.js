@@ -107,6 +107,10 @@ export function setupBoardsPage(api, { page, close }) {
   }
 
   page.setAttribute('aria-label', COPY.boardsKicker);
+  // A click on the dimmed app around the sheet closes it
+  page.addEventListener('click', (event) => {
+    if (event.target === page) close();
+  });
   api.onChange(() => {
     if (shown) load(shown);
   });

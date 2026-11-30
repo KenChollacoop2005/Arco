@@ -265,6 +265,12 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
       open.addEventListener('click', () => {
         tool = tool === which ? null : which;
         render(profile);
+        // The tool opens under the buttons, often below the fold
+        const opened = page.querySelector('.sheet-tool');
+        if (!opened) return;
+        opened.scrollIntoView({ block: 'nearest' });
+        const first = opened.querySelector('button, input');
+        if (first) first.focus({ preventScroll: true });
       });
       row.append(open);
     }
@@ -340,6 +346,10 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
   }
 
   page.setAttribute('aria-label', COPY.profileKicker);
+  // A click on the dimmed app around the sheet closes it
+  page.addEventListener('click', (event) => {
+    if (event.target === page) close();
+  });
   api.onChange(() => {
     if (shown) load(shown);
   });

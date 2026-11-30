@@ -7,16 +7,41 @@
   --sheet-width: 920px; /* widest sheet */
   --pencil: #9b988f; /* pencil grey */
   --check-ink: #2346c7; /* blue pencil tick */
+  --sheet-dim: rgba(29, 30, 32, 0.32); /* app dimmed behind a sheet */
+  --sheet-blur: 3px; /* app blur behind a sheet */
+  --sheet-shadow: rgba(29, 30, 32, 0.28); /* sheet drop shadow */
 }
 
 body.has-sheet { overflow: hidden; }
+/* The app stays in view behind a sheet, dimmed and soft */
+body.has-sheet > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); }
 
 .sheet-page {
   position: fixed;
   inset: 0;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   overflow-y: auto;
-  padding: 24px var(--gap) 48px;
+  padding: 24px var(--gap);
+  background: var(--sheet-dim);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+.sheet-page[hidden] { display: none; }
+
+/* Sheet edge: a heavy printed border and a thin inner one, on grid paper */
+.sheet {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  width: min(var(--sheet-width), 100%);
+  margin: auto 0;
+  padding: 26px 32px 34px;
+  border: 2px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: -8px;
   background-color: var(--sheet-paper);
   background-image:
     linear-gradient(var(--sheet-grid-major) 1px, transparent 1px),
@@ -24,25 +49,11 @@ body.has-sheet { overflow: hidden; }
     linear-gradient(var(--sheet-grid-minor) 1px, transparent 1px),
     linear-gradient(90deg, var(--sheet-grid-minor) 1px, transparent 1px);
   background-size: calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), var(--sheet-grid) var(--sheet-grid), var(--sheet-grid) var(--sheet-grid);
-  color: var(--ink);
-  font-family: var(--font-ui);
+  box-shadow: 0 18px 50px var(--sheet-shadow);
 }
-.sheet-page[hidden] { display: none; }
-
-/* Sheet edge: a heavy printed border and a thin inner one */
-.sheet {
-  position: relative;
-  display: grid;
-  gap: 18px;
-  max-width: var(--sheet-width);
-  margin: 0 auto;
-  padding: 26px 32px 34px;
-  border: 2px solid var(--ink);
-  outline: 1px solid var(--ink);
-  outline-offset: -8px;
-  background: rgba(247, 245, 239, 0.72);
-}
-.sheet.is-message { min-height: 200px; align-content: start; }
+.boards-sheet { --sheet-width: 640px; }
+.sheet.is-message { --sheet-width: 460px; }
+.sheet.is-message { min-height: 160px; align-content: start; }
 
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sheet-kicker { font: 10px/1.2 var(--font-mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-soft); }
