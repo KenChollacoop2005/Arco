@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { causeText } from './scoretab.js';
-import { shareText, dailyNumber } from '../core/puzzleplay.js';
+import { shareText, shortShareText, dailyNumber } from '../core/puzzleplay.js';
 import { applyFrame } from './residentview.js';
 
 function node(tag, className, text) {
@@ -15,6 +15,13 @@ const signed = (value) => (value > 0 ? `+${value}` : String(value));
 // Title of the share text, before the share of par
 export function shareTitle(game) {
   return game.kind === 'daily' ? `${COPY.resultsShareTitle} ${COPY.puzzleDaily} #${dailyNumber(game.date)}` : `${COPY.resultsShareTitle} ${COPY.puzzleInfinite} ${game.seed}`;
+}
+
+const SHARE_DATE = { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // date in the short share
+
+// Title of the short share: the Daily's date, or the Infinite seed
+export function shortShareTitle(game) {
+  return game.kind === 'daily' ? `${COPY.resultsShareTitle} ${COPY.puzzleDaily} ${new Date(`${game.date}T00:00:00Z`).toLocaleDateString('en-US', SHARE_DATE).replace(',', '')}` : `${COPY.resultsShareTitle} ${COPY.puzzleInfinite} ${game.seed}`;
 }
 
 // Link shared under the grid: this page without its query
@@ -117,6 +124,19 @@ export function setupResults(app, hooks) {
   }
 
   query('#resultsClose').addEventListener('click', close);
+  // Share: the short result, Wordle style
+  query('#resultsShareButton').addEventListener('click', async () => {
+    const { game, report } = shown;
+    const text = shortShareText({ title: shortShareTitle(game), percent: report.score.percent, residents: game.puzzle.residents, evaluations: report.evaluations, link: siteLink() });
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = COPY.resultsShared;
+    } catch {
+      share.textContent = text;
+      window.getSelection().selectAllChildren(share);
+      status.textContent = COPY.resultsCopyFailed;
+    }
+  });
   query('#resultsCopy').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(share.textContent);

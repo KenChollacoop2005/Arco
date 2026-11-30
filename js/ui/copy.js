@@ -532,6 +532,8 @@ export const COPY = {
   resultsPoints: 'points',
   resultsPar: 'Par',
   resultsShare: 'Copy result',
+  resultsShareButton: 'Share',
+  resultsShared: 'Short result copied.',
   resultsCopied: 'Copied.',
   resultsCopyFailed: 'Could not copy. Select the text and copy it.',
   resultsShowPar: 'Show par',

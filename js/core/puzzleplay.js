@@ -112,6 +112,19 @@ export function shareText({ title, residents, evaluations, score, par, link = ''
   return [`${title} · ${score.percent}% ${SHARE_WORDS.ofPar}`, ...rows, `${score.points} ${SHARE_WORDS.points} · ${SHARE_WORDS.par} ${par}`, ...(link ? [link] : [])].join('\n');
 }
 
+// Short share: title and date with the share of par, one row of squares for every need and want met, the link
+export function shortShareText({ title, percent, residents, evaluations, link = '' }) {
+  const byId = new Map(evaluations.map((result) => [result.id, result]));
+  const squares = residents.flatMap((resident) => {
+    const result = byId.get(resident.id);
+    const placed = !!result && result.home !== null;
+    const needs = resident.needs.map((need, index) => (placed && result.needs[index] && result.needs[index].met ? SHARE_MARKS.met : SHARE_MARKS.missed));
+    const wants = resident.wants.map((want, index) => (placed && result.wants[index] && result.wants[index].met ? SHARE_MARKS.met : SHARE_MARKS.missed));
+    return [...needs, ...wants];
+  });
+  return [`${title}: ${percent}%`, squares.join(''), ...(link ? [link] : [])].join('\n');
+}
+
 const BLOCKING = ['bad-layout', 'unknown-piece']; // problems that leave nothing to score
 
 // Score without the validity rules, so the counter moves while a layout is not valid yet
