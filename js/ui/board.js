@@ -29,16 +29,21 @@ export function boardName(row) {
 }
 
 // Today's board in the results sheet: posts a Daily result, then lists the top and your rank
-export function setupBoard(api, { section, openProfile }) {
+// openProfile(tab): the account panel on sign in or sign up; onPosted(game): a signed in post is done
+export function setupBoard(api, { section, openProfile, onPosted = () => {} }) {
   let pending = null;
   let shown = null;
   const title = node('h3', 'results-board-title', COPY.boardTitle);
   const list = node('ol', 'results-board-list');
   const you = node('p', 'results-board-you');
   const note = node('p', 'results-board-note');
-  const signIn = node('button', 'plain', COPY.boardSignInButton);
-  signIn.type = 'button';
-  signIn.addEventListener('click', () => openProfile());
+  const signIn = node('div', 'results-board-enter');
+  for (const [tab, label] of [['signin', COPY.boardSignInButton], ['signup', COPY.boardSignUpButton]]) {
+    const button = node('button', tab === 'signup' ? 'primary' : 'plain', label);
+    button.type = 'button';
+    button.addEventListener('click', () => openProfile(tab));
+    signIn.append(button);
+  }
   const all = node('a', 'results-board-all', COPY.boardAll);
   all.href = boardsHash();
   section.replaceChildren(title, list, you, note, signIn, all);
@@ -81,6 +86,7 @@ export function setupBoard(api, { section, openProfile }) {
     // Past midnight and the grace, the board would refuse it
     if (!rankedDailyDate(puzzleId)) {
       await refreshBoard(puzzleId, COPY.boardClosed);
+      onPosted(game);
       return;
     }
     note.textContent = COPY.boardLoading;
@@ -88,6 +94,7 @@ export function setupBoard(api, { section, openProfile }) {
     if (shown !== puzzleId) return;
     const message = sent.ok ? '' : sent.error === 'already-submitted' ? COPY.boardAlready : sent.error === 'not-today' ? COPY.boardClosed : sent.error === 'offline' ? COPY.boardOffline : COPY.boardRefused;
     await refreshBoard(puzzleId, message);
+    onPosted(game);
   }
 
   function clear() {

@@ -876,6 +876,8 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .results-board-note { margin: 0; font-size: 12px; color: var(--ink-soft); }
 .results-board .plain { justify-self: start; }
 .results-board .plain[hidden] { display: none; }
+.results-board-enter { display: flex; gap: 8px; justify-self: start; }
+.results-board-enter[hidden] { display: none; }
 
 /* Profile panel under the top bar */
 .profile-button[aria-expanded='true'] { border-color: var(--ink); }

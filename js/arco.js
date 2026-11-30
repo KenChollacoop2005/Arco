@@ -832,10 +832,19 @@ setupScoreTab(app, residents, { recordOf, nameOf: residentPanel.nameOf, screenOf
 // Results, streak, wins and the Infinite best stay in this browser
 const puzzleStore = createPuzzleStore(browserStore);
 puzzleStore.load();
+// Signed in: the account's played, streak and wins from the server, never this device's count
+let accountDailies = null;
+const accountListeners = [];
 function puzzleStats(game) {
   if (game.kind === 'infinite') {
     const { played, best } = puzzleStore.infiniteStats();
     return [[COPY.resultsPlayed, played], [COPY.resultsBest, best ? `${best.percent}%` : '0%']];
+  }
+  if (api.user()) {
+    if (!accountDailies) return [];
+    const { played, streak, wins } = accountDailies.stats;
+    const stored = accountDailies.recent.find((entry) => entry.puzzleId === game.puzzle.id);
+    return [[COPY.resultsPlayed, played], [COPY.resultsStreak, streak], [COPY.resultsWins, wins], [COPY.resultsBest, stored ? `${stored.percent}%` : '0%']];
   }
   const { played, streak, wins } = puzzleStore.dailyStats(easternDate());
   const day = puzzleStore.daily(game.date);
@@ -845,7 +854,25 @@ function puzzleStats(game) {
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel') });
-const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: () => account.open('signin') });
+const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies() });
+// The account's Daily stats; device days it never stored are dropped
+async function loadAccountDailies() {
+  const user = api.user();
+  if (!user) {
+    accountDailies = null;
+    for (const listener of accountListeners) listener(null);
+    return;
+  }
+  const result = await api.profile(user.playerId);
+  const now = api.user();
+  if (!result.ok || !now || now.playerId !== user.playerId) return;
+  const { stats, recent } = result.data;
+  accountDailies = { stats, recent, lastDaily: result.data.lastDaily };
+  puzzleStore.dropUnstored(recent.map((entry) => entry.date), stats.played <= recent.length);
+  results.refreshStats();
+  for (const listener of accountListeners) listener(accountDailies);
+}
+api.onChange(() => loadAccountDailies());
 // Profile and boards pop-ups from the hash, over the app
 const pages = setupPages({
   profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, openAccount: () => {
@@ -877,12 +904,15 @@ const results = setupResults(app, {
   hidePar: puzzle.hidePar,
   stats: puzzleStats,
 });
+loadAccountDailies();
 puzzle.submit.addEventListener('click', () => {
   const report = residents.report();
   if (!app.game || !report || !report.valid || report.puzzle !== app.puzzle) return;
   residentPanel.cancel();
   const game = app.game;
   const saved = game.kind === 'daily' ? puzzleStore.recordDaily(game.date, report.score, game.ranked) : puzzleStore.recordInfinite(game.seed, report.score);
+  // Signed in stats wait for the server's answer
+  if (game.kind === 'daily' && api.user()) accountDailies = null;
   results.open(report, game, saved.stored ? '' : COPY.resultsSaveFailed);
   // Only a Daily goes to the server; Infinite stays on this device
   if (game.kind === 'daily') board.post(game, report);

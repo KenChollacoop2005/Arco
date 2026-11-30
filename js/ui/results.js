@@ -71,15 +71,20 @@ export function setupResults(app, hooks) {
     }
   }
 
+  // Played, streak, wins and best: the account's when signed in
+  function fillStats() {
+    const stats = query('#resultsStats');
+    stats.replaceChildren();
+    for (const [label, value] of hooks.stats(shown.game)) stats.append(node('dt', '', label), node('dd', '', String(value)));
+    stats.hidden = stats.children.length === 0;
+  }
+
   function render() {
     const { game, report } = shown;
     const score = report.score;
     query('#resultsPoints').textContent = String(score.points);
     query('#resultsPercent').textContent = `${score.percent}% ${COPY.scoreOfPar} (${COPY.resultsPar} ${game.puzzle.par.points})`;
-    const stats = query('#resultsStats');
-    stats.replaceChildren();
-    for (const [label, value] of hooks.stats(game)) stats.append(node('dt', '', label), node('dd', '', String(value)));
-    stats.hidden = stats.children.length === 0;
+    fillStats();
     fillResidents(query('#resultsResidents'), report, game);
     share.textContent = shareText({ title: shareTitle(game), residents: game.puzzle.residents, evaluations: report.evaluations, score, par: game.puzzle.par.points, link: siteLink() });
   }
@@ -104,6 +109,11 @@ export function setupResults(app, hooks) {
   function close() {
     sheet.hidden = true;
     leavePar();
+  }
+
+  // New account stats arrived for the shown result
+  function refreshStats() {
+    if (shown) fillStats();
   }
 
   query('#resultsClose').addEventListener('click', close);
@@ -150,6 +160,7 @@ export function setupResults(app, hooks) {
   return {
     open,
     close,
+    refreshStats,
     isOpen: () => !sheet.hidden || !parBar.hidden,
   };
 }

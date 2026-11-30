@@ -86,3 +86,21 @@ test('a layout in progress survives a reload: saved, read back and restored to t
   assert.deepEqual(parseProgress(JSON.stringify({ daily: { ...record, v: 9 } })), { daily: null, infinite: null });
   assert.deepEqual(parseProgress(JSON.stringify({ daily: { ...record, layout: { pieces: 'x', residents: {} } } })), { daily: null, infinite: null });
 });
+
+test('device days the account never stored are dropped, so device and account agree', () => {
+  const storage = memory();
+  const store = createPuzzleStore(storage);
+  store.load();
+  for (const date of ['2026-11-20', '2026-11-27', '2026-11-29', '2026-11-30']) store.recordDaily(date, score(80, 100), true);
+  // A partial account list (more played than listed): only days inside it can go
+  assert.deepEqual(store.dropUnstored(['2026-11-27', '2026-11-30'], false), ['2026-11-29']);
+  assert.equal(store.daily('2026-11-20').best.percent, 100, 'older than the list, kept');
+  // A whole list: the refused day and anything else unstored goes
+  assert.deepEqual(store.dropUnstored(['2026-11-30'], true).sort(), ['2026-11-20', '2026-11-27']);
+  assert.equal(store.dailyStats('2026-11-30').played, 1);
+  // Written back to storage
+  const again = createPuzzleStore(storage);
+  again.load();
+  assert.equal(again.dailyStats('2026-11-30').played, 1);
+  assert.deepEqual(again.dropUnstored([], true), ['2026-11-30']);
+});

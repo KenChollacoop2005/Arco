@@ -67,6 +67,15 @@ export function createPuzzleStore(storage) {
       if (best) data.infinite.best = { points: score.points, percent: score.percent, seed };
       return { best, stored: write() };
     },
+    // Device days the account never stored go, so both agree; complete: the account list is whole
+    dropUnstored(accountDates, complete) {
+      const kept = new Set(accountDates);
+      const oldest = accountDates.reduce((low, date) => (date < low ? date : low), '9999-12-31');
+      const gone = Object.keys(data.daily).filter((date) => !kept.has(date) && (complete || date >= oldest));
+      for (const date of gone) delete data.daily[date];
+      if (gone.length > 0) write();
+      return gone;
+    },
     daily: (date) => data.daily[date] || null,
     dailyStats(today) {
       const dates = Object.keys(data.daily);
