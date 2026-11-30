@@ -29,7 +29,8 @@ export function titleArtSvg() {
   const svg = svgNode('svg', { class: 'title-art', viewBox: `0 0 ${TITLE_VIEW[0]} ${TITLE_VIEW[1]}`, role: 'img', 'aria-label': COPY.wordmark });
   svg.style.setProperty('--title-steps', String(steps));
   for (const stroke of strokes) {
-    const path = svgNode('path', { d: stroke.d, class: `title-${stroke.kind}`, 'stroke-width': stroke.width, fill: 'none', 'stroke-linecap': 'round', pathLength: 1 });
+    const path = svgNode('path', { d: stroke.d, class: `title-${stroke.kind}${stroke.fill ? ' is-filled' : ''}`, 'stroke-width': stroke.width, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': stroke.fill ? 'miter' : 'round', pathLength: 1 });
+    if (stroke.fill) path.setAttribute('fill-rule', 'evenodd');
     path.style.setProperty('--order', String(stroke.order));
     svg.append(path);
   }

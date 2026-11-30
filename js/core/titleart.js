@@ -6,14 +6,19 @@ export const TITLE_BASE = 390; // baseline of the letters
 export const TITLE_LETTER_W = 170; // letter width
 export const TITLE_LETTER_GAP = 40; // space between letters
 export const TITLE_LEFT = 100; // left edge of the A
-export const TITLE_INK = 22; // bold letter stroke
-export const TITLE_ECHO = 2.4; // second pass beside a bold stroke
-export const TITLE_ECHO_SHIFT = [3, -4]; // second pass offset, units
+export const TITLE_STROKE = 40; // one even letter stroke weight
+export const TITLE_CHAMFER = 40; // cut corner on R, C and O
+export const TITLE_A_APEX = 16; // half width of the A's flat apex
+export const TITLE_A_BAR = 100; // A crossbar top, above the baseline
+export const TITLE_R_BOWL = 132; // R bowl height from the capline
+export const TITLE_R_LEG = 108; // R leg start, from the stem's left edge
+export const TITLE_FORM_CUT = [84, 92]; // O corner left as formwork, width and height
+export const TITLE_OUTLINE = 1.2; // outline traced before a letter fills
+export const TITLE_FORM_LINE = 2.6; // formwork outline
+export const TITLE_SCAFFOLD_LINE = 2.2; // scaffold tubes
+export const TITLE_SCAFFOLD = { left: 914, right: 954, levels: 3, lift: 46 }; // scaffold poles and lifts beside the O
 export const TITLE_PENCIL = 1.4; // construction lines
-export const TITLE_WIRE = 2.4; // wireframe edges of an unfinished stroke
 export const TITLE_DIM = 1.6; // dimension lines
-export const TITLE_WIRE_OFFSET = 12; // half width of a wireframe stroke
-export const TITLE_INK_RUN = [3, 12]; // bold strokes run past their ends
 export const TITLE_GUIDE_RUN = [10, 40]; // construction lines run past
 export const TITLE_TICK = 9; // dimension end slash half length
 export const TITLE_SEED = 'arco-title'; // strokes draw the same every load
@@ -21,42 +26,102 @@ export const TITLE_SEED = 'arco-title'; // strokes draw the same every load
 const W = TITLE_LETTER_W;
 const T = TITLE_CAP;
 const B = TITLE_BASE;
+const S = TITLE_STROKE;
+const CH = TITLE_CHAMFER;
+const INNER_CH = Math.max(0, CH - S * (2 - Math.SQRT2)); // chamfer left on the inside edge
 const letterX = (index) => TITLE_LEFT + index * (W + TITLE_LETTER_GAP);
+const round = (value) => Math.round(value * 10) / 10;
 
-// Bold letter strokes as centre lines, one list per letter
-function letterLines() {
-  const [a, r, c, o] = [0, 1, 2, 3].map(letterX);
-  const bevel = 22;
-  return {
-    A: [[a, B, a + W / 2, T], [a + W / 2, T, a + W, B], [a + W * 0.24, B - 86, a + W * 0.76, B - 86]],
-    R: [[r, T, r, B], [r, T, r + W - bevel - 10, T], [r + W - bevel - 10, T, r + W - 10, T + bevel], [r + W - 10, T + bevel, r + W - 10, T + 98], [r + W - 10, T + 98, r + W - bevel - 10, T + 120], [r + W - bevel - 10, T + 120, r, T + 120]],
-    C: [[c + bevel, T, c + W, T], [c, T + bevel, c + bevel, T], [c, T + bevel, c, B - bevel], [c, B - bevel, c + bevel, B], [c + bevel, B, c + W, B], [c + W, T, c + W, T + 44], [c + W, B, c + W, B - 44]],
-    O: [[o + bevel, T, o + W - bevel, T], [o + W - bevel, T, o + W, T + bevel], [o + W, T + bevel, o + W, (T + B) / 2], [o, T + bevel, o + bevel, T], [o, T + bevel, o, B - bevel], [o, B - bevel, o + bevel, B], [o + bevel, B, o + W / 2, B]],
-  };
+// Closed polygon outlines as one path; holes fill even-odd
+const polygonPath = (rings) => rings.map((ring) => `M${ring.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}Z`).join('');
+
+// x on the line through two points at height y
+const xAt = ([x1, y1], [x2, y2], y) => x1 + ((x2 - x1) * (y - y1)) / (y2 - y1);
+
+// Where two lines cross, each given by two points
+function crossing([p1, p2], [p3, p4]) {
+  const d = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]);
+  const a = p1[0] * p2[1] - p1[1] * p2[0];
+  const b = p3[0] * p4[1] - p3[1] * p4[0];
+  return [(a * (p3[0] - p4[0]) - (p1[0] - p2[0]) * b) / d, (a * (p3[1] - p4[1]) - (p1[1] - p2[1]) * b) / d];
 }
 
-// Unfinished strokes: two edges with braces, the R leg and the O's lower right
-function wireLines() {
-  const r = letterX(1);
-  const o = letterX(3);
-  const bevel = 22;
-  return [
-    { from: [r + 78, T + 120], to: [r + W, B], braces: 5 },
-    { from: [o + W / 2, B], to: [o + W - bevel, B], braces: 2 },
-    { from: [o + W - bevel, B], to: [o + W, B - bevel], braces: 0 },
-    { from: [o + W, B - bevel], to: [o + W, (T + B) / 2], braces: 3 },
+// A line moved sideways by its perpendicular distance
+function offsetLine([p1, p2], distance) {
+  const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+  const nx = (-(p2[1] - p1[1]) / length) * distance;
+  const ny = ((p2[0] - p1[0]) / length) * distance;
+  return [[p1[0] + nx, p1[1] + ny], [p2[0] + nx, p2[1] + ny]];
+}
+
+function letterA(a) {
+  const cx = a + W / 2;
+  const left = [[a, B], [cx - TITLE_A_APEX, T]];
+  const right = [[cx + TITLE_A_APEX, T], [a + W, B]];
+  const leftIn = offsetLine(left, S);
+  const rightIn = offsetLine(right, S);
+  const barTop = B - TITLE_A_BAR;
+  const barBottom = barTop + S;
+  const outer = [
+    left[0], left[1], right[0], right[1],
+    [xAt(...rightIn, B), B], [xAt(...rightIn, barBottom), barBottom],
+    [xAt(...leftIn, barBottom), barBottom], [xAt(...leftIn, B), B],
   ];
+  const counter = [crossing(leftIn, rightIn), [xAt(...rightIn, barTop), barTop], [xAt(...leftIn, barTop), barTop]];
+  return [outer, counter];
 }
 
-// Seeded strokes of the ARCO title: kind ink, echo, pencil, wire or dim; order is draw-in order
+function letterR(r) {
+  const bowl = T + TITLE_R_BOWL;
+  const legTop = [r + TITLE_R_LEG, bowl];
+  const legLine = [legTop, [r + W, B]];
+  const legIn = offsetLine(legLine, S);
+  const outer = [
+    [r, B], [r, T], [r + W - CH, T], [r + W, T + CH], [r + W, bowl - CH], [r + W - CH, bowl],
+    legTop, [r + W, B], [xAt(...legIn, B), B], [xAt(...legIn, bowl), bowl], [r + S, bowl], [r + S, B],
+  ];
+  const hole = [
+    [r + S, T + S], [r + W - S - INNER_CH, T + S], [r + W - S, T + S + INNER_CH],
+    [r + W - S, bowl - S - INNER_CH], [r + W - S - INNER_CH, bowl - S], [r + S, bowl - S],
+  ];
+  return [outer, hole];
+}
+
+function letterC(c) {
+  return [[
+    [c + W, T], [c + CH, T], [c, T + CH], [c, B - CH], [c + CH, B], [c + W, B],
+    [c + W, B - S], [c + S + INNER_CH, B - S], [c + S, B - S - INNER_CH],
+    [c + S, T + S + INNER_CH], [c + S + INNER_CH, T + S], [c + W, T + S],
+  ]];
+}
+
+// The O as one solid piece with its lower right corner still in formwork
+function letterO(o) {
+  const [cutW, cutH] = TITLE_FORM_CUT;
+  const cutX = o + W - cutW;
+  const cutY = B - cutH;
+  const solid = [
+    [o + CH, T], [o + W - CH, T], [o + W, T + CH], [o + W, cutY], [o + W - S, cutY],
+    [o + W - S, T + S + INNER_CH], [o + W - S - INNER_CH, T + S], [o + S + INNER_CH, T + S], [o + S, T + S + INNER_CH],
+    [o + S, B - S - INNER_CH], [o + S + INNER_CH, B - S], [cutX, B - S], [cutX, B], [o + CH, B], [o, B - CH], [o, T + CH],
+  ];
+  const form = [
+    [cutX, B - S], [cutX, B], [o + W - CH, B], [o + W, B - CH], [o + W, cutY], [o + W - S, cutY],
+    [o + W - S, B - S - INNER_CH], [o + W - S - INNER_CH, B - S],
+  ];
+  return { solid: [solid], form };
+}
+
+// Seeded strokes of the ARCO title: kind ink (filled), echo, pencil, wire, scaffold or dim; order is draw-in order
 export function titleStrokes(seed = TITLE_SEED) {
   const rng = sketchRng(seed);
   const strokes = [];
   let order = 0;
-  const add = (kind, d, width, step = true) => {
-    strokes.push({ kind, d, width: sketchWeight(rng, width), order });
+  const add = (kind, d, width, step = true, fill = false) => {
+    strokes.push({ kind, d, width: sketchWeight(rng, width), order, ...(fill ? { fill: true } : {}) });
     if (step) order++;
   };
+  const crisp = (kind, points, width, step = false) => add(kind, polygonPath([points]).replace(/Z$/, ''), width, step);
   const [viewW] = TITLE_VIEW;
 
   // Construction first: capline, baseline, midline, letter edges
@@ -66,64 +131,51 @@ export function titleStrokes(seed = TITLE_SEED) {
     for (const x of [letterX(index), letterX(index) + W]) add('pencil', inkLine(rng, x, T - 30, x, B + 26, { overshoot: [4, 18], bow: 0.004 }), TITLE_PENCIL * 0.8, false);
   }
   // The A's legs carried on as construction past the apex
-  add('pencil', inkLine(rng, letterX(0) + W / 2, T, letterX(0) + W * 0.68, T - 50, { overshoot: [0, 6] }), TITLE_PENCIL);
-  order++;
-
-  // Bold letters, each stroke with a thin second pass beside it
-  for (const lines of Object.values(letterLines())) {
-    for (const [x1, y1, x2, y2] of lines) {
-      add('ink', inkLine(rng, x1, y1, x2, y2, { overshoot: TITLE_INK_RUN, bow: 0.01 }), TITLE_INK, false);
-      add('echo', inkLine(rng, x1 + TITLE_ECHO_SHIFT[0], y1 + TITLE_ECHO_SHIFT[1], x2 + TITLE_ECHO_SHIFT[0], y2 + TITLE_ECHO_SHIFT[1], { overshoot: TITLE_INK_RUN, bow: 0.014 }), TITLE_ECHO);
-    }
-  }
-
-  // Wireframe: both edges of the stroke, braced across
-  for (const wire of wireLines()) {
-    const [x1, y1] = wire.from;
-    const [x2, y2] = wire.to;
-    const length = Math.hypot(x2 - x1, y2 - y1);
-    const nx = (-(y2 - y1) / length) * TITLE_WIRE_OFFSET;
-    const ny = ((x2 - x1) / length) * TITLE_WIRE_OFFSET;
-    add('wire', inkLine(rng, x1 + nx, y1 + ny, x2 + nx, y2 + ny, { overshoot: [2, 10] }), TITLE_WIRE, false);
-    add('wire', inkLine(rng, x1 - nx, y1 - ny, x2 - nx, y2 - ny, { overshoot: [2, 10] }), TITLE_WIRE);
-    for (let brace = 0; brace < wire.braces; brace++) {
-      const t0 = brace / wire.braces;
-      const t1 = (brace + 1) / wire.braces;
-      const side = brace % 2 === 0 ? 1 : -1;
-      add('wire', inkLine(rng, x1 + (x2 - x1) * t0 + nx * side, y1 + (y2 - y1) * t0 + ny * side, x1 + (x2 - x1) * t1 - nx * side, y1 + (y2 - y1) * t1 - ny * side, { overshoot: [0, 3] }), TITLE_WIRE * 0.6, false);
-    }
-    order++;
-  }
-
-  // Scaffold growing out of the A's apex, with a small block on top
   const apex = letterX(0) + W / 2;
-  const poles = [apex - 22, apex + 22];
-  const levels = [T - 4, T - 34, T - 64, T - 94];
-  for (const x of poles) add('scaffold', inkLine(rng, x, T + 18, x, levels[3] - 6, { overshoot: [0, 5] }), TITLE_PENCIL * 1.5, false);
-  order++;
-  for (let index = 1; index < levels.length; index++) {
-    add('scaffold', inkLine(rng, poles[0] - 6, levels[index], poles[1] + 6, levels[index], { overshoot: [0, 4] }), TITLE_PENCIL * 1.3, false);
-    const [from, to] = index % 2 ? poles : [...poles].reverse();
-    add('scaffold', inkLine(rng, from, levels[index - 1], to, levels[index], { overshoot: [0, 2] }), TITLE_PENCIL, false);
+  add('pencil', inkLine(rng, apex - TITLE_A_APEX, T, apex - TITLE_A_APEX * 3.2, T - 54, { overshoot: [0, 6] }), TITLE_PENCIL, false);
+  add('pencil', inkLine(rng, apex + TITLE_A_APEX, T, apex + TITLE_A_APEX * 3.2, T - 54, { overshoot: [0, 6] }), TITLE_PENCIL);
+
+  // Letters: a thin outline traced, then the solid fill
+  const o = letterO(letterX(3));
+  const letters = [letterA(letterX(0)), letterR(letterX(1)), letterC(letterX(2)), o.solid];
+  for (const rings of letters) {
+    const d = polygonPath(rings);
+    add('echo', d, TITLE_OUTLINE, false);
+    add('ink', d, TITLE_OUTLINE, true, true);
   }
+
+  // Formwork on the O's corner: crisp outline, board joints, all closed
+  add('wire', polygonPath([o.form]), TITLE_FORM_LINE, false, true);
+  const [cutW, cutH] = TITLE_FORM_CUT;
+  const formRight = letterX(3) + W;
+  const midJoint = (formRight - cutW + formRight - CH) / 2;
+  crisp('wire', [[midJoint, B - S], [midJoint, B]], TITLE_FORM_LINE * 0.45);
+  crisp('wire', [[formRight - S, (B - cutH + B - CH) / 2], [formRight, (B - cutH + B - CH) / 2]], TITLE_FORM_LINE * 0.45);
+  const innerCorner = [formRight - S - INNER_CH / 2, B - S - INNER_CH / 2];
+  const outerCorner = [formRight - CH / 2, B - CH / 2];
+  crisp('wire', [innerCorner, outerCorner], TITLE_FORM_LINE * 0.45);
   order++;
-  const block = [poles[0] - 4, levels[3] - 30, poles[1] - poles[0] + 18, 30];
-  for (const d of [
-    inkLine(rng, block[0], block[1] + block[3], block[0], block[1], { overshoot: [0, 4] }),
-    inkLine(rng, block[0], block[1], block[0] + block[2], block[1], { overshoot: [1, 6] }),
-    inkLine(rng, block[0] + block[2], block[1], block[0] + block[2], block[1] + block[3], { overshoot: [0, 4] }),
-  ]) add('ink', d, TITLE_INK * 0.28, false);
-  add('pencil', inkLine(rng, block[0] + 8, block[1] + 10, block[0] + block[2] - 8, block[1] + 10, { overshoot: [0, 2] }), TITLE_PENCIL, false);
-  order++;
+
+  // Scaffold beside the formwork: poles, lifts, braces, ties, every end on a node
+  const { left, right, levels, lift } = TITLE_SCAFFOLD;
+  const lifts = Array.from({ length: levels + 1 }, (unused, index) => B - index * lift);
+  for (const x of [left, right]) crisp('scaffold', [[x, B], [x, lifts[levels]]], TITLE_SCAFFOLD_LINE);
+  for (const y of lifts) crisp('scaffold', [[left, y], [right, y]], TITLE_SCAFFOLD_LINE);
+  for (let index = 0; index < levels; index++) {
+    const [from, to] = index % 2 ? [left, right] : [right, left];
+    crisp('scaffold', [[from, lifts[index]], [to, lifts[index + 1]]], TITLE_SCAFFOLD_LINE * 0.7);
+  }
+  for (const y of lifts.slice(1, 3)) crisp('scaffold', [[formRight, y], [left, y]], TITLE_SCAFFOLD_LINE * 0.7);
+  crisp('scaffold', [[left - 8, B], [right + 8, B]], TITLE_SCAFFOLD_LINE * 1.3, true);
 
   // Dimensions: width under the word, height down the left side
-  const right = letterX(3) + W;
+  const dimRight = letterX(3) + W;
   const dimY = B + 46;
-  for (const x of [TITLE_LEFT, right]) {
+  for (const x of [TITLE_LEFT, dimRight]) {
     add('dim', inkLine(rng, x, B + 14, x, dimY + 14, { overshoot: [0, 3] }), TITLE_DIM * 0.7, false);
     add('dim', inkLine(rng, x - TITLE_TICK, dimY + TITLE_TICK, x + TITLE_TICK, dimY - TITLE_TICK, { overshoot: [0, 1] }), TITLE_DIM * 1.4, false);
   }
-  add('dim', inkLine(rng, TITLE_LEFT, dimY, right, dimY, { overshoot: [8, 16], bow: 0.002 }), TITLE_DIM);
+  add('dim', inkLine(rng, TITLE_LEFT, dimY, dimRight, dimY, { overshoot: [8, 16], bow: 0.002 }), TITLE_DIM);
   const dimX = TITLE_LEFT - 46;
   for (const y of [T, B]) {
     add('dim', inkLine(rng, TITLE_LEFT - 14, y, dimX - 14, y, { overshoot: [0, 3] }), TITLE_DIM * 0.7, false);
@@ -143,7 +195,7 @@ export function titleStrokes(seed = TITLE_SEED) {
     strokes,
     steps: order,
     labels: [
-      { key: 'width', x: (TITLE_LEFT + right) / 2, y: dimY - 8, rotate: 0 },
+      { key: 'width', x: (TITLE_LEFT + dimRight) / 2, y: dimY - 8, rotate: 0 },
       { key: 'height', x: dimX - 8, y: (T + B) / 2, rotate: -90 },
     ],
   };
