@@ -5,6 +5,17 @@ import { dailyId, easternDate } from '../core/daily.js';
 import { boardName } from './board.js';
 import { ruledBox } from './paper.js';
 
+const TAB_COPY = { today: 'boardsToday', streak: 'boardsStreak', wins: 'boardsWins', average: 'boardsAverage' }; // tab label copy keys
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+
 // Value column per board
 function valueText(tab, row) {
   if (tab === 'today') return `${row.percent}%`;
