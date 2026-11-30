@@ -3,15 +3,16 @@ import { cardPortraitOf } from './portrait.js';
 import { avatarFigure } from '../core/avatar.js';
 import { frameFor } from '../core/frames.js';
 import { applyFrame } from './residentview.js';
-import { playerHash } from '../core/route.js';
+import { playerHash, settingsHash } from '../core/route.js';
 import { badgeSvg, emptySlotSvg } from './badgeart.js';
 import { ruledBox, ruledRule, tickSvg, portraitFrame } from './paper.js';
 import { showToast } from './toast.js';
+import { setupBadgeViewer } from './badgeviewer.js';
 
 const SHOWCASE_SLOTS = 3; // stamps in the sheet header
-const SHOWCASE_SIZE = 104; // header stamp size, px
-const CASE_SIZE = 76; // badge case stamp size, px
-const PORTRAIT_SIZE = 148; // avatar frame size, px
+const SHOWCASE_SIZE = 124; // header stamp size, px
+const CASE_SIZE = 60; // badge case stamp size, px
+const PORTRAIT_SIZE = 176; // avatar frame size, px
 const PICKER_SIZE = 64; // avatar picker portrait size, px
 const RECENT_SLOTS = 7; // cells in the recent dailies strip
 const WIN_PERCENT = 100; // a daily at par or better gets a tick
@@ -48,22 +49,19 @@ export function avatarFigureEl(avatar, key, size = PORTRAIT_SIZE) {
   return wrap;
 }
 
-// A stamp with its name, description and grant date on hover, focus or tap
-function stampButton(badge, size, key) {
+// A stamp: name, description and date on hover or focus; a press opens the viewer
+function stampButton(badge, size, key, onOpen, label = false) {
   const holder = node('div', 'sheet-stamp');
   const press = makeButton('sheet-stamp-press', '');
-  press.setAttribute('aria-label', badge.name);
-  press.setAttribute('aria-expanded', 'false');
+  press.setAttribute('aria-label', fill(COPY.profileOpenBadge, { name: badge.name }));
+  press.setAttribute('aria-haspopup', 'dialog');
   press.append(badgeSvg(badge, { size, key }));
   const card = node('div', 'sheet-stamp-card');
   card.setAttribute('role', 'tooltip');
   card.append(node('strong', '', badge.name), node('span', '', badge.description), node('span', 'sheet-stamp-date', fill(COPY.profileGranted, { date: stampDate(badge.granted) })));
-  press.addEventListener('click', () => {
-    const open = press.getAttribute('aria-expanded') !== 'true';
-    for (const other of document.querySelectorAll('.sheet-stamp-press[aria-expanded="true"]')) other.setAttribute('aria-expanded', 'false');
-    press.setAttribute('aria-expanded', String(open));
-  });
+  press.addEventListener('click', () => onOpen(badge, press));
   holder.append(press, card);
+  if (label) holder.append(node('span', 'sheet-stamp-name', badge.name));
   return holder;
 }
 
@@ -104,7 +102,7 @@ function recordSection(profile) {
   const grid = node('div', 'spec-grid');
   const id = profile.playerId;
   grid.append(
-    specBox(`${id}:streak`, COPY.profileStreak, stats.streak, days(stats.streak), 'spec-lead'),
+    specBox(`${id}:streak`, COPY.profileStreak, stats.streak, days(stats.streak)),
     specBox(`${id}:best-streak`, COPY.profileBestStreak, stats.bestStreak, days(stats.bestStreak)),
     specBox(`${id}:wins`, COPY.profileWins, stats.wins, COPY.profileWinsNote),
     specBox(`${id}:played`, COPY.profilePlayed, stats.played, ''),
@@ -138,14 +136,11 @@ function recentSection(profile) {
   return parts;
 }
 
-function badgeCase(profile) {
+function badgeCase(profile, onOpen) {
   const list = node('ul', 'badge-case');
   for (const badge of profile.badges) {
     const item = node('li', 'badge-case-item');
-    item.append(badgeSvg(badge, { size: CASE_SIZE, key: `case:${profile.playerId}` }));
-    const words = node('div', 'badge-case-words');
-    words.append(node('strong', '', badge.name), node('span', '', badge.description), node('span', 'sheet-stamp-date', fill(COPY.profileGranted, { date: stampDate(badge.granted) })));
-    item.append(words);
+    item.append(stampButton(badge, CASE_SIZE, `case:${profile.playerId}`, onOpen, true));
     list.append(item);
   }
   const parts = [sectionHead(COPY.profileBadges, `${profile.playerId}:case`)];
@@ -154,10 +149,13 @@ function badgeCase(profile) {
 }
 
 // Profile page: one drawing sheet per player, opened from #player=000-002
-export function setupProfilePage(api, { page, residentStore, openAccount, close }) {
+export function setupProfilePage(api, { page, residentStore, close, reducedMotion = () => false }) {
   let shown = null;
   let tool = null;
   let loadCount = 0;
+  let current = null;
+  const viewer = setupBadgeViewer({ reducedMotion });
+  const openBadge = (badge, from) => viewer.open(badge, current.playerId, from);
 
   function header() {
     const head = node('header', 'sheet-head');
@@ -174,7 +172,7 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
     const pinned = profile.badges.filter((badge) => badge.showcase);
     for (let index = 0; index < SHOWCASE_SLOTS; index++) {
       const badge = pinned[index];
-      if (badge) slots.append(stampButton(badge, SHOWCASE_SIZE, `show:${profile.playerId}:${index}`));
+      if (badge) slots.append(stampButton(badge, SHOWCASE_SIZE, `show:${profile.playerId}:${index}`, openBadge));
       else {
         const empty = node('div', 'sheet-stamp is-empty');
         empty.title = COPY.profileShowcaseEmpty;
@@ -254,32 +252,52 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
     return wrap;
   }
 
-  function ownTools(profile) {
+  // Footer: your tools or the friend button on the left, Copy link on the right
+  function footer(profile, own, signedIn) {
     const section = node('section', 'sheet-own');
     const status = node('p', 'sheet-status');
     status.setAttribute('role', 'status');
     const row = node('div', 'sheet-own-row');
-    for (const [which, label] of [['avatar', COPY.profileChangeAvatar], ['showcase', COPY.profileChooseShowcase]]) {
-      const open = makeButton(tool === which ? 'plain is-on' : 'plain', label);
-      open.setAttribute('aria-expanded', String(tool === which));
-      open.addEventListener('click', () => {
-        tool = tool === which ? null : which;
-        render(profile);
-        // The tool opens under the buttons, often below the fold
-        const opened = page.querySelector('.sheet-tool');
-        if (!opened) return;
-        opened.scrollIntoView({ block: 'nearest' });
-        const first = opened.querySelector('button, input');
-        if (first) first.focus({ preventScroll: true });
+    const left = node('div', 'sheet-own-left');
+    if (own) {
+      for (const [which, label] of [['avatar', COPY.profileChangeAvatar], ['showcase', COPY.profileChooseShowcase]]) {
+        const open = makeButton(tool === which ? 'plain is-on' : 'plain', label);
+        open.setAttribute('aria-expanded', String(tool === which));
+        open.addEventListener('click', () => {
+          tool = tool === which ? null : which;
+          render(profile);
+          // The tool opens under the buttons, often below the fold
+          const opened = page.querySelector('.sheet-tool');
+          if (!opened) return;
+          opened.scrollIntoView({ block: 'nearest' });
+          const first = opened.querySelector('button, input');
+          if (first) first.focus({ preventScroll: true });
+        });
+        left.append(open);
+      }
+      const settings = node('a', 'plain sheet-settings-link', COPY.profileAccount);
+      settings.href = settingsHash();
+      left.append(settings);
+    } else if (signedIn) {
+      const friend = makeButton(`plain sheet-friend${profile.following ? ' is-on' : ''}`, profile.following ? COPY.profileRemoveFriend : COPY.profileAddFriend);
+      friend.setAttribute('aria-pressed', String(!!profile.following));
+      friend.addEventListener('click', async () => {
+        friend.disabled = true;
+        status.textContent = COPY.accountWorking;
+        const result = profile.following ? await api.removeFriend(profile.playerId) : await api.addFriend(profile.playerId);
+        friend.disabled = false;
+        if (!result.ok) {
+          status.textContent = COPY.accountErrors[result.error] || COPY.accountErrors.server;
+          return;
+        }
+        load(shown, profile.following ? COPY.profileFriendRemoved : COPY.profileFriendAdded);
       });
-      row.append(open);
+      left.append(friend);
     }
-    const settings = makeButton('plain', COPY.profileAccount);
-    settings.addEventListener('click', () => openAccount());
-    row.append(settings);
-    section.append(sectionHead(COPY.profileYours, `${profile.playerId}:own`), row);
-    if (tool === 'avatar') section.append(avatarTool(status));
-    if (tool === 'showcase') section.append(showcaseTool(profile, status));
+    row.append(left, shareButton(profile));
+    section.append(row);
+    if (own && tool === 'avatar') section.append(avatarTool(status));
+    if (own && tool === 'showcase') section.append(showcaseTool(profile, status));
     section.append(status);
     return section;
   }
@@ -299,6 +317,7 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
   }
 
   function render(profile, note = '') {
+    current = profile;
     const user = api.user();
     const own = !!user && user.playerId === profile.playerId;
     const sheet = node('article', 'sheet profile-sheet');
@@ -306,8 +325,7 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
     const portrait = avatarFigureEl(profile.avatar, `avatar:${profile.playerId}`);
     portrait.querySelector('img').alt = fill(COPY.profileAvatarAlt, { name: profile.username });
     top.append(portrait, titleBlock(profile), showcaseRow(profile));
-    sheet.append(header(), top, shareButton(profile), ...recordSection(profile), ...recentSection(profile), ...badgeCase(profile));
-    if (own) sheet.append(ownTools(profile));
+    sheet.append(header(), top, ...recordSection(profile), ...recentSection(profile), ...badgeCase(profile, openBadge), footer(profile, own, !!user));
     if (note) sheet.append(node('p', 'sheet-status', note));
     page.replaceChildren(sheet);
   }
@@ -323,7 +341,7 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
     const result = await api.profile(route.playerId);
     if (count !== loadCount || shown !== route) return;
     if (!result.ok) {
-      message(result.error === 'no-player' ? COPY.profileMissing : COPY.profileOffline);
+      message(result.error === 'no-player' ? COPY.profileMissing : result.error === 'offline' ? COPY.accountErrors.offline : COPY.profileOffline);
       return;
     }
     render(result.data, note);
@@ -338,6 +356,7 @@ export function setupProfilePage(api, { page, residentStore, openAccount, close 
   }
 
   function hide() {
+    viewer.close();
     shown = null;
     tool = null;
     loadCount++;

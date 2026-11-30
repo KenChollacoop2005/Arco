@@ -85,14 +85,15 @@ body.has-sheet > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur))
 .sheet-title-name dd { font: 800 clamp(30px, 5.5vw, 52px)/0.95 var(--font-wordmark); letter-spacing: 0.01em; text-transform: uppercase; }
 
 .sheet-showcase { display: grid; gap: 8px; justify-items: start; }
-.showcase-slots { display: flex; gap: 10px; }
-.sheet-share { justify-self: start; padding: 4px 10px; font: 11px var(--font-mono); }
+.showcase-slots { display: flex; gap: 12px; }
+.sheet-share { padding: 6px 12px; font: 11px var(--font-mono); }
 
 /* Stamps: pressed ink, details on hover, focus or tap */
 .sheet-stamp { position: relative; display: grid; justify-items: center; }
 .sheet-stamp-press { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
 .sheet-stamp-press:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .badge-art { display: block; overflow: visible; mix-blend-mode: multiply; }
+.badge-art.is-sticker { mix-blend-mode: normal; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3)); }
 .badge-ring-text, .badge-letter { font-family: var(--font-wordmark); font-weight: 800; letter-spacing: 0.08em; stroke: none; }
 .sheet-stamp-card {
   position: absolute;
@@ -116,14 +117,11 @@ body.has-sheet > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur))
 .sheet-stamp:last-child .sheet-stamp-card { left: auto; right: 0; transform: none; }
 .sheet-stamp-date { font: 10px var(--font-mono); color: var(--ink-soft); }
 
-/* Record: hand ruled spec boxes of mixed sizes */
-.spec-grid { display: grid; grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr)); gap: 14px; }
-.spec-box { display: grid; align-content: space-between; gap: 6px; min-height: 92px; padding: 12px 14px; }
-.spec-value { font: 800 40px/1 var(--font-wordmark); }
-.spec-note { font: 11px var(--font-mono); color: var(--ink-soft); }
-.spec-lead { grid-row: span 2; }
-.spec-lead .spec-value { font-size: 96px; }
-.spec-grid .spec-box:last-child { grid-column: span 2; }
+/* Record: six even hand ruled boxes in one row */
+.spec-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.spec-box { display: grid; align-content: space-between; gap: 6px; min-height: 86px; padding: 10px 12px; }
+.spec-value { font: 800 34px/1 var(--font-wordmark); }
+.spec-note { font: 10px var(--font-mono); color: var(--ink-soft); }
 
 /* Last seven dailies, one ruled strip */
 .recent-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
@@ -132,16 +130,17 @@ body.has-sheet > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur))
 .recent-percent { font: 800 26px/1 var(--font-wordmark); }
 .ink-tick { stroke: var(--check-ink); }
 
-/* Badge case: every badge with its words */
-.badge-case { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
-.badge-case-item { display: flex; gap: 12px; align-items: center; }
-.badge-case-words { display: grid; gap: 2px; font-size: 12px; line-height: 1.35; }
-.badge-case-words strong { font-size: 13px; }
+/* Badge case: a compact grid of stamps, names under */
+.badge-case { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 10px; margin: 0; padding: 0; list-style: none; }
+.badge-case-item { display: grid; justify-items: center; }
+.sheet-stamp-name { max-width: 100%; margin-top: 4px; overflow: hidden; font: 10px var(--font-mono); letter-spacing: 0.06em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 
-/* Your own sheet: avatar, showcase, account */
-.sheet-own { display: grid; gap: 10px; }
-.sheet-own-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.sheet-own-row button { padding: 6px 12px; }
+/* Footer: tools or friend button left, Copy link right */
+.sheet-own { display: grid; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.sheet-own-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.sheet-own-left { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-own-row button, .sheet-settings-link { padding: 6px 12px; }
+.sheet-settings-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 .sheet-own-row .is-on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .sheet-tool { display: grid; gap: 10px; }
 .avatar-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; }
@@ -178,6 +177,90 @@ body.has-sheet > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur))
 .account-pages { display: flex; gap: 14px; }
 .account-page-link { font: 11px var(--font-mono); letter-spacing: 0.06em; color: var(--ink); text-transform: uppercase; }
 
+/* Account settings: a blueprint, white linework on blue */
+.blueprint-sheet {
+  --sheet-width: 560px;
+  --bp-blue: #1d4f8f; /* blueprint ground */
+  --bp-line: rgba(255, 255, 255, 0.92); /* white linework */
+  --bp-faint: rgba(255, 255, 255, 0.14); /* grid and fields */
+  --bp-soft: rgba(255, 255, 255, 0.78); /* notes and labels */
+  --bp-danger: #ffb4a3; /* delete, readable on the blue */
+  overflow: hidden;
+  border-color: var(--bp-line);
+  outline-color: var(--bp-line);
+  background-color: var(--bp-blue);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  color: #fff;
+}
+.blueprint-sheet .sheet-kicker { color: var(--bp-soft); }
+.blueprint-sheet .sheet-close { position: relative; z-index: 1; border-color: var(--bp-line); background: var(--bp-blue); color: #fff; }
+.blueprint-protractor { position: absolute; top: 6px; right: 70px; width: 150px; transform: rotate(196deg); pointer-events: none; }
+.blueprint-pencil { position: absolute; top: 92px; right: -26px; width: 170px; transform: rotate(-24deg); pointer-events: none; }
+.blueprint-tool-body { fill: rgba(255, 255, 255, 0.1); stroke: var(--bp-line); stroke-width: 1.2; }
+.blueprint-tool-tip { fill: rgba(255, 255, 255, 0.3); stroke: var(--bp-line); stroke-width: 1.2; }
+.blueprint-tool-line { fill: none; stroke: var(--bp-line); stroke-width: 1; }
+.blueprint-who { display: grid; gap: 2px; justify-items: start; }
+.blueprint-name { font: 800 34px/1 var(--font-wordmark); letter-spacing: 0.02em; text-transform: uppercase; }
+.blueprint-id { font: 12px var(--font-mono); color: var(--bp-soft); }
+.blueprint-link { margin-top: 6px; color: #fff; font: 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.blueprint-section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--bp-faint); }
+.blueprint-heading { margin: 0; font: 600 12px/1.2 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; }
+.blueprint-form { display: grid; gap: 8px; justify-items: start; }
+.blueprint-field { display: grid; gap: 3px; width: min(320px, 100%); }
+.blueprint-label { font: 10px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--bp-soft); }
+.blueprint-field input { width: 100%; padding: 7px 9px; border: 1px solid var(--bp-line); background: rgba(255, 255, 255, 0.08); color: #fff; font: 14px var(--font-mono); }
+.blueprint-field input:disabled { opacity: 0.6; }
+.blueprint-field input:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.blueprint-note, .blueprint-status { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--bp-soft); }
+.blueprint-status:empty { display: none; }
+.blueprint-button { padding: 7px 16px; border: 1.5px solid var(--bp-line); background: none; color: #fff; font: 600 13px var(--font-ui); cursor: pointer; }
+.blueprint-button:hover { background: rgba(255, 255, 255, 0.12); }
+.blueprint-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.blueprint-button:disabled { opacity: 0.5; cursor: default; }
+.blueprint-button.is-danger { border-color: var(--bp-danger); color: var(--bp-danger); }
+.blueprint-danger { position: relative; display: grid; justify-items: center; gap: 10px; margin-top: 10px; padding: 34px 18px 20px; }
+.blueprint-danger-sketch { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.blueprint-ink { fill: none; stroke: var(--bp-line); stroke-width: 1.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.blueprint-danger-label { position: absolute; top: 10px; left: 16px; margin: 0; font: 800 18px/1 var(--font-wordmark); letter-spacing: 0.12em; text-transform: uppercase; }
+.settings-delete { position: relative; margin-top: 18px; }
+.settings-delete-form { justify-items: center; text-align: center; }
+
+/* Badge viewer: a worn scrap under one soft light */
+.badge-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: 14px;
+  padding: 28px var(--gap) 34px;
+  background: #121316;
+  color: #f2ede2;
+  font-family: var(--font-ui);
+}
+.badge-viewer[hidden] { display: none; }
+.badge-viewer-light { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 238, 205, 0.2), rgba(255, 238, 205, 0.05) 45%, transparent 75%); pointer-events: none; }
+.badge-viewer-stage { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; perspective: 900px; }
+.badge-scrap { position: relative; width: min(300px, 70vw, 44vh); aspect-ratio: 300 / 340; transform-style: preserve-3d; transition: transform 120ms ease-out; filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.55)); }
+.badge-scrap-paper { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.badge-scrap-art { position: absolute; inset: 0; display: grid; place-items: center; }
+.badge-scrap-art .badge-art { width: 66%; height: auto; }
+.badge-viewer-words { position: relative; display: grid; gap: 4px; justify-items: center; max-width: 420px; text-align: center; }
+.badge-viewer-name { margin: 0; font: 800 30px/1 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }
+.badge-viewer-date { margin: 0; font: 11px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #b9b2a4; }
+.badge-viewer-text { display: -webkit-box; margin: 4px 0 0; overflow: hidden; font-size: 14px; line-height: 1.45; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.badge-viewer-close { position: absolute; top: 14px; right: var(--gap); z-index: 1; padding: 5px 12px; border: 1px solid rgba(242, 237, 226, 0.6); background: none; color: #f2ede2; font: 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.badge-viewer-close:focus-visible { outline: 2px solid #f2ede2; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .badge-scrap { transition: none; }
+}
+
 /* Phones: one column */
 @media (max-width: 760px) {
   .sheet-page { padding: 12px var(--gap) 32px; }
@@ -190,17 +273,14 @@ body.has-sheet > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur))
   .sheet-showcase { grid-column: 1 / -1; justify-items: stretch; }
   .showcase-slots { justify-content: flex-start; }
   .showcase-slots .badge-art { width: min(104px, calc((100vw - 2 * var(--gap) - 60px) / 3)); height: auto; }
-  .spec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .spec-lead { grid-row: auto; grid-column: 1 / -1; }
-  .spec-lead .spec-value { font-size: 64px; }
-  .spec-value { font-size: 32px; }
-  .spec-box { min-height: 78px; padding: 10px; }
-  .spec-grid .spec-box:last-child { grid-column: 1 / -1; }
+  .badge-case { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+  .spec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .spec-value { font-size: 26px; }
+  .spec-box { min-height: 70px; padding: 8px; }
   .recent-cell { min-height: 76px; padding: 8px 1px; }
   .recent-date { font-size: 9px; letter-spacing: 0; }
   .recent-percent { font-size: 16px; }
   .recent-cell .ink-tick { width: 16px; height: 16px; }
-  .badge-case { grid-template-columns: minmax(0, 1fr); }
   .boards-list li { grid-template-columns: 24px minmax(0, 1fr) 56px; padding: 7px 10px; }
   .boards-list .board-id { display: none; }
   .boards-find { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; }

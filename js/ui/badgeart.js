@@ -8,6 +8,14 @@ const STAMP_GAP_NOISE = 0.85; // speckle frequency of missing ink
 const STAMP_WARP = 1.8; // edge wobble of the pressed ink
 const SMALL_SIZE = 32; // below this, rings and mark only
 const PENCIL = '#9b988f'; // empty slot pencil grey
+const BLOT_NOISE = 0.06; // patchy ink: low frequency blotches
+const BLOT_FLOOR = 0.35; // thinnest ink left in a blotch
+const MISPRINT = [1.6, -1.2]; // second strike offset of a stamp, units
+const MISPRINT_OPACITY = 0.3; // second strike ink
+const CROWN_YELLOW = '#f2c12e'; // Creator crown, warm yellow, not metallic
+const CROWN_SHADE = '#d9792a'; // crown shading, darker orange
+const CROWN_SHINE = '#fff6d2'; // one shine streak
+const STICKER_EDGE = '#ffffff'; // die cut white border of a sticker
 
 let uniqueCount = 0; // ids for filters and text paths
 const nextId = (prefix) => `${prefix}-${++uniqueCount}`;
@@ -19,13 +27,16 @@ function svgNode(tag, attributes = {}, text) {
   return element;
 }
 
-// Ink speckle and edge wobble of a rubber stamp, seeded
+// Ink speckle, patchy blotches and edge wobble of a rubber stamp, seeded
 function stampFilter(id, seed) {
   const filter = svgNode('filter', { id, x: '-10%', y: '-10%', width: '120%', height: '120%' });
   filter.append(
     svgNode('feTurbulence', { type: 'fractalNoise', baseFrequency: STAMP_GAP_NOISE, numOctaves: 2, seed, result: 'grain' }),
     svgNode('feColorMatrix', { in: 'grain', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -2.4 0 0 0 2.05', result: 'speckle' }),
-    svgNode('feComposite', { in: 'SourceGraphic', in2: 'speckle', operator: 'in', result: 'inked' }),
+    svgNode('feComposite', { in: 'SourceGraphic', in2: 'speckle', operator: 'in', result: 'speckled' }),
+    svgNode('feTurbulence', { type: 'fractalNoise', baseFrequency: BLOT_NOISE, numOctaves: 1, seed: seed + 2, result: 'blot' }),
+    svgNode('feColorMatrix', { in: 'blot', type: 'matrix', values: `0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.1 0 0 0 ${BLOT_FLOOR}`, result: 'patchy' }),
+    svgNode('feComposite', { in: 'speckled', in2: 'patchy', operator: 'in', result: 'inked' }),
     svgNode('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.05, numOctaves: 2, seed: seed + 1, result: 'warp' }),
     svgNode('feDisplacementMap', { in: 'inked', in2: 'warp', scale: STAMP_WARP, xChannelSelector: 'R', yChannelSelector: 'G' }),
   );
@@ -41,7 +52,7 @@ function ringText(group, radius, text, size, defs) {
   group.append(label);
 }
 
-// Architect's seal for the Creator: ringed lettering round a block on a round plinth
+// Creator seal: ringed lettering round a low-angle crown that breaks the inner ring
 function creatorArt(group, defs, small) {
   group.append(
     svgNode('circle', { cx: CENTRE, cy: CENTRE, r: 56, fill: 'none', 'stroke-width': 3.4 }),
@@ -49,17 +60,23 @@ function creatorArt(group, defs, small) {
     svgNode('circle', { cx: CENTRE, cy: CENTRE, r: 34, fill: 'none', 'stroke-width': 1.1 }),
   );
   if (!small) ringText(group, 41, 'ARCO · CREATOR · MADE ARCO · EST 2026 ·', 9.5, defs);
-  const building = svgNode('g', { 'stroke-width': 1.4, 'stroke-linejoin': 'miter' });
-  building.append(
-    svgNode('ellipse', { cx: CENTRE, cy: 76, rx: 25, ry: 5.5, fill: 'none' }),
-    svgNode('path', { d: 'M35 76v3.4a25 5.5 0 0 0 50 0V76', fill: 'none' }),
-    svgNode('rect', { x: 47, y: 52, width: 11, height: 24, fill: 'none' }),
-    svgNode('rect', { x: 58, y: 44, width: 12, height: 32, class: 'badge-fill' }),
-    svgNode('rect', { x: 70, y: 60, width: 8, height: 16, fill: 'none' }),
-    svgNode('path', { d: 'M43 44h30v5H43z', fill: 'none' }),
-    svgNode('path', { d: 'M50 57h5M50 63h5M50 69h5M72 65h4M72 70h4', fill: 'none', 'stroke-width': 1 }),
+  // Seen from below: the rim sags in the middle, the middle point stands tallest
+  const crown = svgNode('g', { 'stroke-width': 1.5, 'stroke-linejoin': 'round' });
+  const body = 'M27 78Q60 90 93 78L93 48L82 64L74 36L65 60L60 27L55 60L46 36L38 64L27 48Z';
+  crown.append(
+    svgNode('path', { d: 'M27 78Q60 90 93 78L93 84Q60 97 27 84Z', fill: CROWN_SHADE }),
+    svgNode('path', { d: body, fill: CROWN_YELLOW }),
+    svgNode('path', { d: 'M60 27L65 60L60 64ZM74 36L82 64L77 66ZM93 48L93 78L86 73Z', fill: CROWN_SHADE, stroke: 'none' }),
+    svgNode('path', { d: 'M27 72Q60 84 93 72L93 78Q60 90 27 78Z', fill: CROWN_SHADE, stroke: 'none', opacity: 0.75 }),
+    svgNode('path', { d: body, fill: 'none' }),
+    svgNode('path', { d: 'M27 72Q60 84 93 72', fill: 'none', 'stroke-width': 1.1 }),
+    svgNode('circle', { cx: 60, cy: 26.5, r: 2.6 }),
+    svgNode('circle', { cx: 46, cy: 35.5, r: 2.1 }),
+    svgNode('circle', { cx: 74, cy: 35.5, r: 2.1 }),
+    svgNode('path', { d: 'M33 70Q36 56 41 49', fill: 'none', stroke: CROWN_SHINE, 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
   );
-  group.append(building);
+  if (small) crown.setAttribute('stroke-width', 2.2);
+  group.append(crown);
 }
 
 // Any other badge: double ring, its name round the edge, its first letter in the middle
@@ -75,22 +92,32 @@ function plainSeal(group, defs, badge, small) {
 
 const ART = { creator: creatorArt }; // badge art id to its drawing
 
-// A badge pressed into the paper as a stamp: seeded tilt and ink per placement key
+// A badge as a pressed stamp (seeded tilt, ink and a faint second strike) or a die cut sticker
 export function badgeSvg(badge, { size = 96, key = badge.id } = {}) {
   const rng = sketchRng(`badge:${badge.id}:${key}`);
   const small = size < SMALL_SIZE;
-  const svg = svgNode('svg', { class: 'badge-art', viewBox: `0 0 ${VIEW} ${VIEW}`, width: size, height: size, 'aria-hidden': 'true' });
+  const sticker = badge.style === 'sticker';
+  const svg = svgNode('svg', { class: `badge-art${sticker ? ' is-sticker' : ''}`, viewBox: `0 0 ${VIEW} ${VIEW}`, width: size, height: size, 'aria-hidden': 'true' });
   const defs = svgNode('defs');
   svg.append(defs);
   const ink = badge.colour && /^#[0-9a-f]{6}$/i.test(badge.colour) ? badge.colour : 'currentColor';
   const tilt = rng.range(-STAMP_TILT_DEG, STAMP_TILT_DEG);
+  const draw = ART[badge.art] || ((target, holder, tiny) => plainSeal(target, holder, badge, tiny));
   const group = svgNode('g', { stroke: ink, fill: ink, transform: `rotate(${tilt.toFixed(1)} ${CENTRE} ${CENTRE})` });
+  if (sticker) {
+    group.append(svgNode('circle', { cx: CENTRE, cy: CENTRE, r: 59, fill: STICKER_EDGE, stroke: 'none', class: 'badge-sticker-edge' }));
+    draw(group, defs, small);
+    svg.append(group);
+    return svg;
+  }
   if (!small) {
     const filterId = nextId('stamp');
     defs.append(stampFilter(filterId, Math.floor(rng.range(1, 999))));
     group.setAttribute('filter', `url(#${filterId})`);
+    // Misprint: the stamp rocked and left a faint second ring
+    group.append(svgNode('circle', { cx: CENTRE + MISPRINT[0], cy: CENTRE + MISPRINT[1], r: 56, fill: 'none', 'stroke-width': 2.4, opacity: MISPRINT_OPACITY }));
   }
-  (ART[badge.art] || ((target, holder) => plainSeal(target, holder, badge, small)))(group, defs, small);
+  draw(group, defs, small);
   svg.append(group);
   return svg;
 }
