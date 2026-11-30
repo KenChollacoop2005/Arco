@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { POINTS } from '../js/config.js';
+import { POINTS, PIECE_ID_BASE } from '../js/config.js';
 import { parsePuzzle } from '../js/core/daily.js';
-import { anchorIds, demolishedCount } from '../js/core/puzzle.js';
+import { anchorIds, demolishedCount, movedSiteCount } from '../js/core/puzzle.js';
+import { createBuild } from '../js/core/build.js';
+import { normalizeVariant } from '../js/core/catalog.js';
 import { variantKey } from '../js/core/grid.js';
 import { scoreLayout } from '../js/core/scoring.js';
-import { trayLeft, puzzleStart } from '../js/core/puzzleplay.js';
+import { trayLeft, puzzleStart, layoutOf } from '../js/core/puzzleplay.js';
 
 const puzzle = parsePuzzle(readFileSync(new URL('./fixtures/daily-2026-12-18.json', import.meta.url), 'utf8'));
 
@@ -39,4 +41,51 @@ test('the tray marks a returned site piece until it is placed back', () => {
   assert.equal(trayLeft(puzzle, without).find((entry) => entry.key === key).site, 1);
   const placed = [...without, { ...movable, id: 1000 }];
   assert.equal(trayLeft(puzzle, placed).find((entry) => entry.key === key).site, 0);
+});
+
+// A small puzzle build: a two story stack, a lone house, and a tall house to stand on
+const unit = (id, x, y, z, h = 1) => ({ ...normalizeVariant({ family: 'housing', fp: '1x1', h, seed: 5, mask: 15, roof: false }), id, x, y, z, rot: 0 });
+function siteBuild() {
+  const site = [unit(1, 0, 0, 0), unit(2, 0, 0, 1), unit(4, 3, 0, 0), unit(6, -3, 0, 0, 2)];
+  const build = createBuild(site);
+  build.setRules({ locked: [1, 4, 6], keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
+  return { build, site };
+}
+
+test('moving a site piece costs 1 point for good: it must land on a module, and only undo or reset clears the mark', () => {
+  assert.equal(POINTS.siteMove, -1);
+  const { build, site } = siteBuild();
+  // Onto the plinth is refused, and the ghost says so
+  assert.equal(build.lift(2).ok, true);
+  assert.equal(build.ghostCell(site[1], 5, 0, 0).ok, false);
+  assert.equal(build.move(2, { x: 5, y: 0, z: 0, rot: 0 }).ok, false);
+  // Onto the tall house: marked, and the layout records it
+  assert.equal(build.move(2, { x: -3, y: 0, z: 2, rot: 0 }).ok, true);
+  assert.equal(build.modules.find((instance) => instance.id === 2).siteMoved, 1);
+  // Back on its own spot it stays moved
+  build.lift(2);
+  assert.equal(build.move(2, { x: 0, y: 0, z: 1, rot: 0 }).ok, true);
+  const back = build.modules.find((instance) => instance.id === 2);
+  assert.deepEqual([back.x, back.y, back.z, back.siteMoved], [0, 0, 1, 1]);
+  const { layout } = layoutOf(build.modules, {}, site);
+  assert.deepEqual(layout.site, { 2: { cell: [0, 0, 1], rot: 0 } });
+  assert.equal(scoreLayout([], { moved: movedSiteCount({ site }, layout) }).points, 0, 'floored at 0, raw below');
+  assert.equal(scoreLayout([], { moved: movedSiteCount({ site }, layout) }).raw, -1);
+  // Undo both moves: the mark goes with them
+  build.undo();
+  build.undo();
+  assert.equal(build.modules.find((instance) => instance.id === 2).siteMoved, undefined);
+  assert.equal(layoutOf(build.modules, {}, site).layout.site, undefined);
+});
+
+test('turning a site piece is a move; on the plinth it is refused, and a cancelled pick-up costs nothing', () => {
+  const { build, site } = siteBuild();
+  build.setRules({ locked: [1, 6], keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
+  assert.equal(build.rotate(4).ok, false, 'a site piece on the plinth cannot turn');
+  assert.equal(build.rotate(2).ok, true);
+  assert.equal(build.modules.find((instance) => instance.id === 2).siteMoved, 1);
+  build.undo();
+  build.lift(2);
+  build.drop();
+  assert.equal(layoutOf(build.modules, {}, site).layout.site, undefined);
 });

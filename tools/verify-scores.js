@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { scorePuzzleLayout } from '../js/core/puzzle.js';
+import { scorePuzzleLayout, movedSiteCount, demolishedCount } from '../js/core/puzzle.js';
 import { parsePuzzle, dailyPath, dailyId } from '../js/core/daily.js';
 import { rebuildStatsSql } from '../server/src/stats.js';
 
@@ -39,6 +39,20 @@ export function verifyRow(row, loadPuzzle = puzzleFor) {
   return { id: row.id, verified: same ? MATCH : MISMATCH, points: result.score.points, percent: result.score.percent, reason: same ? null : 'score-differs' };
 }
 
+// Site pieces a stored layout moved (-1 each) and returned (-3 each), for the report
+export function siteNote(row, loadPuzzle = puzzleFor) {
+  const puzzle = loadPuzzle(row);
+  try {
+    const layout = JSON.parse(row.layout);
+    if (!puzzle || !layout) return '';
+    const moved = movedSiteCount(puzzle, layout);
+    const returned = demolishedCount(puzzle, layout);
+    return moved + returned > 0 ? ` (site: ${moved} moved, ${returned} returned)` : '';
+  } catch {
+    return '';
+  }
+}
+
 // SQL that stores the verdicts, then rebuilds the stats of players who lost a result
 export function updateSql(verdicts, rows = []) {
   const flags = verdicts.map((verdict) => `UPDATE results SET verified = ${verdict.verified} WHERE id = ${Number(verdict.id)};`).join('\n');
@@ -67,7 +81,7 @@ function run() {
   for (const [index, verdict] of verdicts.entries()) {
     const row = rows[index];
     const mark = verdict.verified === MATCH ? 'ok      ' : 'MISMATCH';
-    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''}`);
+    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''}${siteNote(row)}`);
   }
   const bad = verdicts.filter((verdict) => verdict.verified === MISMATCH).length;
   console.log(`${rows.length} checked, ${rows.length - bad} match, ${bad} mismatch`);

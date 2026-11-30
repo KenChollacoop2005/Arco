@@ -24,6 +24,7 @@ const RAY_SLACK_MM = 0.5; // a level counts as visible this far under the surfac
 const RESTS_REASON = 'Something rests on this part'; // draft UI copy
 const DISABLED_REASON = 'This part is switched off for now'; // draft UI copy
 const LOCKED_REASON = 'This part anchors the site and stays put'; // draft UI copy
+const SITE_PLINTH_REASON = 'A moved site piece has to sit on another module'; // draft UI copy
 
 // Footprint origin cell that centers it on a point
 export function snapOrigin(xMm, yMm, footprintId, rot) {
@@ -149,6 +150,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   const standing = () => (lifted === null ? modules : modules.filter((instance) => instance.id !== lifted));
   const near = (list, changed, keepIds) => (rules.keepMasks ? list : reopenNear(list, changed, keepIds));
   const lockedIn = (ids) => ids.some((id) => rules.locked.has(id));
+  // Puzzle site pieces have ids under the piece base
+  const isSite = (id) => rules.idBase > 0 && id < rules.idBase;
 
   // Wiring follows the modules it names; a strict keep also needs them unmoved
   function commit(next, nextWiring = keepWiring(wiring, modules, next)) {
@@ -228,6 +231,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (isDocked(instance) && level === null) instance.z = dockLevel(world, instance, placeCap);
       if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
       if (FAMILIES[instance.family].disabled) return { instance, ok: false, reason: DISABLED_REASON };
+      if (lifted !== null && isSite(lifted) && instance.z === 0) return { instance, ok: false, reason: SITE_PLINTH_REASON };
       const result = checkPlacement(world, instance, { cap: placeCap, stream: placeStream });
       return { instance, ok: result.ok, reason: result.reason };
     },
@@ -283,6 +287,11 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (!current) return { ok: false, reason: '' };
       if (lockedIn([id])) return { ok: false, reason: LOCKED_REASON };
       const moved = { ...current, x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 };
+      // A site piece that moves stays marked; undo and reset drop the mark with the step
+      if (isSite(id) && (moved.x !== current.x || moved.y !== current.y || moved.z !== current.z || moved.rot !== (current.rot & 3))) {
+        if (moved.z === 0) return { ok: false, reason: SITE_PLINTH_REASON };
+        moved.siteMoved = 1;
+      }
       const rest = modules.filter((instance) => instance.id !== id);
       const result = checkPlacement(worldFromModules(rest), { ...moved, id: 0 }, { ignoreCap: true, stream: placeStream });
       if (!result.ok) return { ok: false, reason: result.reason };
@@ -307,6 +316,10 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (!current) return { ok: false, reason: '' };
       if (lockedIn([id])) return { ok: false, reason: LOCKED_REASON };
       const turned = { ...current, rot: nextRot(current.rot) };
+      if (isSite(id)) {
+        if (current.z === 0) return { ok: false, reason: SITE_PLINTH_REASON };
+        turned.siteMoved = 1;
+      }
       const rest = modules.filter((instance) => instance.id !== id);
       // Turning keeps the count, so the cap never refuses it
       const result = checkPlacement(worldFromModules(rest), { ...turned, id: 0 }, { ignoreCap: true, stream: placeStream });

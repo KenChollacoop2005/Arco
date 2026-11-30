@@ -61,8 +61,8 @@ export function setupResults(app, hooks) {
     for (const resident of game.puzzle.residents) {
       list.append(residentBlock(resident, byId.get(resident.id), score.contributions.filter((entry) => entry.resident === resident.id)));
     }
-    // Unused pieces and demolition, each as one line
-    for (const [kind, label] of [['unused', COPY.resultsUnusedLine], ['demolition', COPY.resultsDemolitionLine]]) {
+    // Unused pieces, demolition and site moves, each as one line
+    for (const [kind, label] of [['unused', COPY.resultsUnusedLine], ['demolition', COPY.resultsDemolitionLine], ['site-move', COPY.resultsSiteMoveLine]]) {
       const entry = score.contributions.find((item) => item.kind === kind);
       if (!entry) continue;
       const line = node('li', 'results-resident results-unused');

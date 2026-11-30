@@ -7,7 +7,7 @@ import { variantKey } from '../js/core/grid.js';
 import { generate } from '../js/core/generator.js';
 import { traitsOf } from '../js/core/residents.js';
 import { scoreLayout, residentPoints, unusedPoints, percentOf } from '../js/core/scoring.js';
-import { validateLayout, scorePuzzleLayout, generatePuzzle, missingPieces, anchorIds, unusedTrayPieces, findPar } from '../js/core/puzzle.js';
+import { validateLayout, scorePuzzleLayout, generatePuzzle, missingPieces, anchorIds, unusedTrayPieces, findPar, movedSiteCount, layoutModules } from '../js/core/puzzle.js';
 import { parsePuzzle, loadDaily, makeDaily, dailyId, easternDate, datesFrom, infinitePuzzle } from '../js/core/daily.js';
 import * as CONFIG from '../js/config.js';
 
@@ -119,7 +119,10 @@ test('anchors: cores, ground-floor modules and what holds an anchor up', () => {
 
 test('movable site: pieces move, turn or return to the tray; anchors stay; returned pieces join the tray', () => {
   const base = { pieces: [], residents: {} };
-  assert.ok(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 3, 0], rot: 1 } } }).ok);
+  // A moved site piece rests on another module, never on the plinth (Ken, Nov 30)
+  assert.ok(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [-3, 0, 2], rot: 1 } } }).ok);
+  assert.ok(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 0, 1], rot: 1 } } }).ok, 'turned in place');
+  assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 3, 0], rot: 1 } } }).problems, ['site-on-plinth']);
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 6: { cell: [2, 2, 0], rot: 0 } } }).problems, ['anchor-moved']);
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 3: null } }).problems, ['anchor-moved']);
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 99: null } }).problems, ['unknown-piece']);
@@ -130,7 +133,7 @@ test('movable site: pieces move, turn or return to the tray; anchors stay; retur
   assert.ok(validateLayout(SMALL_PUZZLE, { ...again, pieces: [...again.pieces, { key: key5, cell: [0, -3, 0], rot: 0 }] }).problems.includes('over-count'));
   assert.deepEqual(validateLayout(SMALL_PUZZLE, { pieces: [{ key: key5, cell: [0, 3, 0], rot: 0 }], residents: {} }).problems, ['unknown-piece']);
   // A moved piece that lands on another breaks placement
-  assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [-3, 0, 0], rot: 0 } } }).problems, ['placement']);
+  assert.deepEqual(validateLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [-3, 0, 1], rot: 0 } } }).problems, ['placement']);
   // Unused bonus: only pieces that started in the tray
   assert.equal(unusedTrayPieces(SMALL_PUZZLE, base), 2);
   assert.equal(unusedTrayPieces(SMALL_PUZZLE, { ...base, site: { 5: null } }), 2);
@@ -139,6 +142,15 @@ test('movable site: pieces move, turn or return to the tray; anchors stay; retur
   // A returned site piece costs its demolition, placed back or not
   assert.equal(scorePuzzleLayout(SMALL_PUZZLE, { ...base, site: { 5: null } }).score.points, unusedPoints(2) + POINTS.demolition);
   assert.equal(scorePuzzleLayout(SMALL_PUZZLE, again).score.points, unusedPoints(2) + POINTS.demolition);
+  // A moved one costs its move, even back on its own spot; returned it is demolition only
+  assert.equal(POINTS.siteMove, -1);
+  const moved = scorePuzzleLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [-3, 0, 2], rot: 1 } } }).score;
+  assert.equal(moved.points, unusedPoints(2) + POINTS.siteMove);
+  assert.deepEqual(moved.contributions.find((entry) => entry.kind === 'site-move'), { resident: null, kind: 'site-move', id: 'site-move', count: 1, points: -1, reason: 'site-move' });
+  assert.equal(scorePuzzleLayout(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 0, 1], rot: 0 } } }).score.points, unusedPoints(2) + POINTS.siteMove, 'back on its spot');
+  assert.equal(movedSiteCount(SMALL_PUZZLE, { ...base, site: { 5: null } }), 0);
+  assert.equal(scorePuzzleLayout(SMALL_PUZZLE, { ...base, site: { 5: null } }).score.contributions.some((entry) => entry.kind === 'site-move'), false);
+  assert.equal(layoutModules(SMALL_PUZZLE, { ...base, site: { 5: { cell: [3, 0, 1], rot: 0 } } }).find((instance) => instance.id === 5).siteMoved, 1, 'a restored layout keeps the mark');
 });
 
 test('the par climb scores at most PAR_MAX_BUILDS new structures', () => {

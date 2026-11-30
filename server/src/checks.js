@@ -28,6 +28,7 @@ export function lightProblems(puzzle, layout, { points, percent }) {
     const instance = siteById.get(Number(id));
     if (!instance || (move !== null && !cellOk(move))) return ['unknown-piece'];
     if (anchors.has(instance.id)) problems.push('anchor-moved');
+    else if (move !== null && move.cell[2] === 0) problems.push('site-on-plinth');
     // Returned site pieces join the tray
     if (move === null) left.set(variantKey(instance), (left.get(variantKey(instance)) || 0) + 1);
   }

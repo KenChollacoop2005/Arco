@@ -1,7 +1,7 @@
 import { PIECE_ID_BASE } from '../config.js';
 import { variantKey } from './grid.js';
 import { residentRecord } from './roster.js';
-import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, layoutKey, structureKey, autoFor } from './puzzle.js';
+import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor } from './puzzle.js';
 import { mapWiring, wiringEmpty, baseFrom } from './wiring.js';
 import { residentExtras, structureResults, evaluateResidents } from './residents.js';
 import { scoreLayout } from './scoring.js';
@@ -64,7 +64,8 @@ export function layoutOf(modules, assignments, site = [], wiring = null) {
   for (const instance of site) {
     const now = byId.get(instance.id);
     if (!now) moves[instance.id] = null;
-    else if (now.x !== instance.x || now.y !== instance.y || now.z !== instance.z || (now.rot & 3) !== (instance.rot & 3)) moves[instance.id] = { cell: [now.x, now.y, now.z], rot: now.rot & 3 };
+    // Once moved, a site piece stays moved even back on its spot
+    else if (now.siteMoved || now.x !== instance.x || now.y !== instance.y || now.z !== instance.z || (now.rot & 3) !== (instance.rot & 3)) moves[instance.id] = { cell: [now.x, now.y, now.z], rot: now.rot & 3 };
   }
   // A home that is not a placed piece keeps its site id; a removed piece or site piece means no home
   const mapHome = (home) => (home === null || home === undefined ? null : home >= PIECE_ID_BASE ? toLayout.get(home) || null : moves[home] === null ? null : home);
@@ -125,7 +126,7 @@ function looseScore(puzzle, layout, cache) {
     cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
-  return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par.points, demolished: demolishedCount(puzzle, layout) }), evaluations };
+  return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par.points, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) }), evaluations };
 }
 
 // Live score for play: validity, score, evaluations, and raw points per candidate home

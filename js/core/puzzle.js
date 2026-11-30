@@ -92,6 +92,12 @@ export function demolishedCount(puzzle, layout) {
   return count;
 }
 
+// Site pieces moved to a new spot; a returned one is demolition instead
+export function movedSiteCount(puzzle, layout) {
+  const ids = new Set(puzzle.site.map((instance) => instance.id));
+  return Object.entries(layout.site || {}).filter(([id, move]) => move !== null && ids.has(Number(id))).length;
+}
+
 // Modules of a layout: the site with its moves and returns, then placed pieces
 export function layoutModules(puzzle, layout) {
   const variants = new Map(puzzle.tray.map((entry) => [entry.key, entry.variant]));
@@ -101,7 +107,7 @@ export function layoutModules(puzzle, layout) {
   for (const instance of puzzle.site) {
     const move = moves[instance.id];
     if (move === null) continue;
-    site.push(move ? { ...instance, x: move.cell[0], y: move.cell[1], z: move.cell[2], rot: move.rot & 3 } : instance);
+    site.push(move ? { ...instance, x: move.cell[0], y: move.cell[1], z: move.cell[2], rot: move.rot & 3, siteMoved: 1 } : instance);
   }
   const pieces = layout.pieces.map((piece, index) => ({ ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 }));
   return [...site, ...pieces].sort(byOrder);
@@ -122,6 +128,8 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
   for (const [id, move] of Object.entries(layout.site || {})) {
     if (!siteById.has(Number(id)) || (move !== null && !cellOk(move))) return { ok: false, problems: ['unknown-piece'] };
     if (anchors.has(Number(id))) problems.push('anchor-moved');
+    // A moved site piece rests on another module, never on the plinth
+    else if (move !== null && move.cell[2] === 0) problems.push('site-on-plinth');
   }
   // Pieces returned from the site join the tray
   const left = new Map(puzzle.tray.map((entry) => [entry.key, entry.count]));
@@ -186,7 +194,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
     if (cache) cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
-  const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout) });
+  const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
   return { valid: true, problems: [], score, evaluations };
 }
 

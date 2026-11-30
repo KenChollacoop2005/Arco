@@ -13,6 +13,7 @@ const FLOAT_STAGGER_MS = 120; // delay between deltas of one change
 export function causeText(cause, recordOf, nameOf) {
   if (cause.kind === 'unused') return COPY.scoreUnused;
   if (cause.kind === 'demolition') return COPY.scoreDemolition;
+  if (cause.kind === 'site-move') return COPY.scoreSiteMove;
   if (cause.kind === 'happy') return COPY.residentHappy;
   if (cause.kind === 'need') return cause.id === 'water' ? COPY.needWater : COPY.needPower;
   const record = recordOf(cause.resident);

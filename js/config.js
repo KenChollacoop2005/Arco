@@ -480,7 +480,8 @@ export const POINTS = {
   happy: 20, // every want met, no hate, dream met if any
   unusedPiece: 2, // each tray piece left unused
   unusedCap: 10, // most points from unused pieces
-  demolition: -3, // each site piece returned to the tray and not placed back
+  demolition: -3, // each site piece returned to the tray, placed back or not
+  siteMove: -1, // each site piece moved or turned, even back to its spot
 };
 
 // Puzzles: content rules, site split, tray, par search
