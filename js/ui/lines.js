@@ -1,7 +1,7 @@
 import { COPY } from './copy.js';
 import { PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
-import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart } from '../core/wiring.js';
+import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd } from '../core/wiring.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
@@ -142,9 +142,9 @@ export function setupLines(app, hooks) {
   // Points in the direction the budget is counted: outlet first for water
   const counted = (points) => (drawing.budget.reversed ? [...points].reverse() : points);
 
-  function begin(port) {
+  function begin(port, { pivots = [], pickedUp = false } = {}) {
     clearSelection();
-    drawing = { start: port, type: stringTypeOf(port.type), points: [port.position], redo: [], target: null, ghost: null, ok: false, finish: [] };
+    drawing = { start: port, type: stringTypeOf(port.type), points: [port.position, ...pivots], redo: [], target: null, ghost: null, ok: false, finish: [], pickedUp };
     drawing.finish = finishPorts();
     drawing.budget = startOf(port);
     hooks.onDrawing(true);
@@ -153,7 +153,9 @@ export function setupLines(app, hooks) {
     hint();
   }
 
+  // A picked up line that never landed goes back where it was
   function end() {
+    if (drawing && drawing.pickedUp) hooks.releaseWiring();
     drawing = null;
     peek.hidden = true;
     hooks.marks.setPreview(null);
@@ -320,6 +322,7 @@ export function setupLines(app, hooks) {
       return;
     }
     const wiring = withConnection(hooks.wiring(), connection);
+    drawing.pickedUp = false;
     end();
     say(COPY.wireWorking);
     await hooks.setWiring(wiring);
@@ -390,6 +393,19 @@ export function setupLines(app, hooks) {
     say(COPY.wireWorking);
     await hooks.setWiring(wiring);
     say(manual ? COPY.wireRemoved : COPY.wireCutDone);
+  }
+
+  // Right-click on a port with a drawn line: the line comes out and is redrawn from its other end
+  function pickUp(event) {
+    if (drawing || !enabled() || app.tool) return false;
+    const port = nearestPort(event, portsNow());
+    const picked = port ? pickUpEnd(hooks.wiring(), port) : null;
+    const from = picked ? portsNow().find((entry) => endKey(entry) === endKey(picked.from)) : null;
+    if (!from || !hooks.holdWiring(picked.wiring)) return false;
+    showCard(null);
+    begin(from, { pivots: picked.pivots, pickedUp: true });
+    say(COPY.linePickedUp);
+    return true;
   }
 
   // Pressing on a seen port starts a line
@@ -498,8 +514,14 @@ export function setupLines(app, hooks) {
   return {
     drawing: () => !!drawing,
     click,
-    // Right-click while drawing takes back the last pivot
-    back,
+    pickUp,
+    // Right-click while drawing takes back the last pivot; on a picked up line it puts the line back
+    rightClick() {
+      if (!drawing) return false;
+      if (drawing.pickedUp) end();
+      else back();
+      return true;
+    },
     // Inspector's Connect from here starts a line at that port
     startFrom(endPoint) {
       if (!enabled()) return;

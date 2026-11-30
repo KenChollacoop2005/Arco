@@ -467,6 +467,9 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     wiring: () => build.wiring,
     // New wiring as one undo step; false when nothing changed
     setWiring: (next) => build.setWiring(next),
+    // A picked up line end: the line is out until it lands or is put back
+    holdWiring: (next) => build.holdWiring(next),
+    releaseWiring: () => build.releaseWiring(),
     // Takes back the last step, for a connection a planner refused
     undo() {
       build.undo();

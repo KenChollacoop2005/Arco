@@ -84,6 +84,24 @@ export function withCut(wiring, first, second, type, manual) {
   return { connections: wiring.connections, cuts: [...wiring.cuts, { a: endOf(first), b: endOf(second), type }] };
 }
 
+// Picking up the end of a drawn line at a port: the newest one there is taken out; it is redrawn from its other end
+export function pickUpEnd(wiring, end) {
+  const key = endKey(end);
+  let at = -1;
+  wiring.connections.forEach((connection, index) => {
+    if (isDrawn(connection) && (endKey(connection.a) === key || endKey(connection.b) === key)) at = index;
+  });
+  if (at < 0) return null;
+  const connection = wiring.connections[at];
+  const fromA = endKey(connection.b) === key;
+  return {
+    connection,
+    wiring: { connections: wiring.connections.filter((unused, index) => index !== at), cuts: wiring.cuts },
+    from: fromA ? connection.a : connection.b,
+    pivots: (fromA ? connection.pivots : [...connection.pivots].reverse()).map((point) => [...point]),
+  };
+}
+
 // Cut a line for good: a drawn one goes, and both ports leave automatic wiring
 export function cutLine(wiring, first, second, type, manual) {
   const removed = manual ? withCut(wiring, first, second, type, true) : wiring;

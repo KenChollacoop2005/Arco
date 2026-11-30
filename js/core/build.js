@@ -188,6 +188,21 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       commit(modules, next);
       return true;
     },
+    // A drawn line taken out while its end is carried; no undo step until it lands
+    holdWiring(next) {
+      if (liftedWiring || lifted !== null) return false;
+      liftedWiring = wiring;
+      wiring = next;
+      return true;
+    },
+    // A cancelled line pick-up puts the line back
+    releaseWiring() {
+      if (!liftedWiring || lifted !== null) return false;
+      wiring = liftedWiring;
+      liftedWiring = null;
+      return true;
+    },
+    holdingWiring: () => !!liftedWiring && lifted === null,
     // Most modules Build may place
     setCap(next) {
       placeCap = next;

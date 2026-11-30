@@ -594,7 +594,7 @@ canvas.addEventListener('contextmenu', (event) => {
   const start = rightDown;
   rightDown = null;
   if (lineTool.drawing()) {
-    lineTool.back();
+    lineTool.rightClick();
     event.preventDefault();
     event.stopPropagation();
     return;
@@ -608,6 +608,12 @@ canvas.addEventListener('contextmenu', (event) => {
       builder.takeAway(id, { x: event.clientX, y: event.clientY });
       event.stopPropagation();
     }
+    return;
+  }
+  // A port with a drawn line gives up that line's end
+  if (lineTool.pickUp(event)) {
+    event.preventDefault();
+    event.stopPropagation();
     return;
   }
   const pin = pinAt(event);
@@ -654,6 +660,8 @@ const lineTool = setupLines(app, {
   modules: () => (app.structure ? app.structure.modules : []),
   wiring: () => builder.wiring(),
   setWiring: (next) => (builder.setWiring(next) ? rewire() : Promise.resolve()),
+  holdWiring: (next) => builder.holdWiring(next) && (rewire(), true),
+  releaseWiring: () => builder.releaseWiring() && (rewire(), true),
   context: contextNow,
   stemOf,
   autoLines,

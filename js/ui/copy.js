@@ -194,6 +194,7 @@ export const COPY = {
   lineNoLimit: '?',
   lineRefused: 'Not placed:',
   lineDone: 'Line drawn.',
+  linePickedUp: 'Line picked up. Click a port to put its end down, or Esc or right-click to put it back.',
   wireWorking: 'Re-routing...',
   wireCutDone: 'Cut. That pair stays unconnected.',
   wireRemoved: 'Manual string removed.',
