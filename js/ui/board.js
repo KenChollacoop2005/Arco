@@ -14,17 +14,20 @@ function node(tag, className, text) {
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
-// Player name as a profile link, with their first showcase badge small beside it
+export const NAME_BADGES = 3; // showcase badges after a board name
+
+// Player name as a profile link, with up to three showcase badges small after it
 export function boardName(row) {
   const link = node('a', 'board-link');
   link.href = playerHash(row.playerId);
-  if (row.badge) {
+  link.append(node('span', 'board-name', row.username));
+  const badges = Array.isArray(row.badges) ? row.badges : row.badge ? [row.badge] : [];
+  for (const badge of badges.slice(0, NAME_BADGES)) {
     const mark = node('span', 'board-badge');
-    mark.title = row.badge.name;
-    mark.append(badgeSvg(row.badge, { size: NAME_BADGE_SIZE, key: 'board' }));
+    mark.title = badge.name;
+    mark.append(badgeSvg(badge, { size: NAME_BADGE_SIZE, key: 'board' }));
     link.append(mark);
   }
-  link.append(node('span', 'board-name', row.username));
   return link;
 }
 

@@ -17,3 +17,9 @@ export function frameFor(resident) {
   const eventMark = resident && Object.hasOwn(EVENT_MARKS, resident.event) ? EVENT_MARKS[resident.event] : NONE;
   return { id, rarity, colour: style.colour, ornament: style.ornament, itemMotif, eventMark };
 }
+
+// Board row look from the same frame lookup, so a rare frame also styles its row
+export function rowStyleFor(avatar) {
+  const frame = frameFor(avatar);
+  return { frame: frame.id, className: `row-frame-${frame.id}`, accent: frame.colour, ornament: frame.ornament };
+}

@@ -54,3 +54,13 @@ test('the server keeps browser sources and a past collected time, and drops gran
   const granted = serverData('residents', { name: 'Bo', source: 'code:instagram', collected: now + 99, rarity: 'exotic' }, now);
   assert.deepEqual(granted, { name: 'Bo', collected: now, rarity: 'common', event: null, heldItem: null });
 });
+
+test('board rows take their look from the same frame lookup as the avatar', async () => {
+  const { rowStyleFor, frameFor } = await import('../js/core/frames.js');
+  for (const avatar of [null, { looks: 5, name: 'Bo' }, { looks: 5, name: 'Bo', rarity: 'exotic' }]) {
+    const style = rowStyleFor(avatar);
+    assert.equal(style.frame, frameFor(avatar).id);
+    assert.equal(style.accent, frameFor(avatar).colour);
+    assert.equal(style.className, `row-frame-${frameFor(avatar).id}`);
+  }
+});

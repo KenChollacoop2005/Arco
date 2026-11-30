@@ -18,18 +18,45 @@ const fakeApi = (overrides = {}) => ({
 test('boards page renders its tabs, rows and find box for every tab', async () => {
   const page = document.createElement('section');
   const boards = setupBoardsPage(fakeApi(), { page, close: () => {} });
-  for (const tab of ['today', 'streak', 'wins', 'average']) {
+  for (const tab of ['today', 'friends', 'streak', 'wins', 'average']) {
     boards.show({ view: 'boards', tab });
     await settle();
     const sheet = page.querySelector('.boards-sheet');
     assert.ok(sheet, tab);
-    assert.deepEqual(page.querySelectorAll('.boards-tabs a').map((link) => link.textContent), [COPY.boardsToday, COPY.boardsStreak, COPY.boardsWins, COPY.boardsAverage]);
-    assert.equal(page.querySelector('.boards-tabs .is-on').textContent, COPY[{ today: 'boardsToday', streak: 'boardsStreak', wins: 'boardsWins', average: 'boardsAverage' }[tab]]);
+    // Ken, Nov 30: a segmented switch with Friends second; rows 1 to 10 always drawn, dashes when empty
+    assert.deepEqual(page.querySelectorAll('.boards-switch a').map((link) => link.textContent), [COPY.boardsToday, COPY.boardsFriends, COPY.boardsStreak, COPY.boardsWins, COPY.boardsAverage]);
+    assert.equal(page.querySelector('.boards-switch .is-on').textContent, COPY[{ today: 'boardsToday', friends: 'boardsFriends', streak: 'boardsStreak', wins: 'boardsWins', average: 'boardsAverage' }[tab]]);
     assert.ok(page.querySelector('.boards-find'), `${tab} find box`);
     const rows = page.querySelectorAll('.boards-list li');
+    assert.equal(rows.length, 10, `${tab} draws ten rows`);
     if (tab === 'today') assert.match(rows[0].textContent, /Ken.*#000-002.*100%/);
-    else assert.equal(rows[0].textContent, COPY.boardEmpty);
+    else assert.match(rows[0].textContent, /^1-+$/);
+    assert.equal(page.querySelector('.board-signin').textContent, COPY.boardsSignInRank, 'signed out, the pinned row asks to sign in');
   }
+});
+
+test('boards page pages ten rows at a time and pins your own row under the divider', async () => {
+  const page = document.createElement('section');
+  const asked = [];
+  const top = (offset) => Array.from({ length: 10 }, (unused, index) => ({ rank: offset + index + 1, username: `p${offset + index}`, playerId: '#000-009', avatar: null, badges: [], percent: 90, you: false }));
+  const mine = { rank: 4, username: 'Ken', playerId: '#000-002', avatar: null, badges: [], percent: 120, you: true };
+  const api = fakeApi({ user: () => ({ playerId: '#000-002' }), leaderboard: (id, { offset }) => {
+    asked.push(offset);
+    return okReply({ total: 25, offset, top: top(offset), you: { rank: 4, total: 25 }, mine });
+  } });
+  const boards = setupBoardsPage(api, { page, close: () => {} });
+  boards.show({ view: 'boards', tab: 'today' });
+  await settle();
+  assert.equal(page.querySelector('.board-prev').disabled, true);
+  assert.match(page.querySelector('.board-mine').textContent, /Ken.*120%/);
+  assert.equal(page.querySelector('.is-top-1').getAttribute('aria-label'), '1', 'ranks 1 to 3 are inked numerals');
+  page.querySelector('.board-next').click();
+  await settle();
+  page.querySelector('.board-next').click();
+  await settle();
+  assert.deepEqual(asked, [0, 10, 20]);
+  assert.equal(page.querySelector('.board-next').disabled, true);
+  assert.equal(page.querySelectorAll('.boards-list li').length, 11, 'ten page rows plus the pinned row');
 });
 
 const { setupProfilePage } = await import('../js/ui/profilepage.js');
