@@ -1,4 +1,4 @@
-import { dailyFor, infinitePuzzle } from '../core/daily.js';
+import { loadDaily, infinitePuzzle } from '../core/daily.js';
 
 // Daily files sit two folders up from this worker
 const readText = async (path) => {
@@ -8,11 +8,11 @@ const readText = async (path) => {
 };
 
 self.onmessage = async (event) => {
-  const { id, kind, seed } = event.data;
+  const { id, kind, seed, week } = event.data;
   try {
     // Each failed try is reported, so the loading card shows real work
     const onTry = (tries) => self.postMessage({ id, tries });
-    const result = kind === 'infinite' ? infinitePuzzle(seed, onTry) : await dailyFor(readText, seed, new Date(), onTry);
+    const result = kind === 'infinite' ? infinitePuzzle(seed, onTry, Number.isInteger(week) ? week : null) : await loadDaily(readText, new Date());
     self.postMessage({ id, done: true, result });
   } catch (error) {
     self.postMessage({ id, error: String(error && error.message ? error.message : error) });

@@ -699,7 +699,6 @@ body.wiring #residentCards, body.wiring #buildPalette { pointer-events: none; op
   .wordmark { font-size: 20px; }
   .tabs { gap: 0; }
   .tabs button { padding: 8px 4px 6px; font-size: 12px; }
-  .profile-button { display: none; }
   .toggle span { padding: 7px 4px; gap: 5px; font-size: 12px; }
   .legend { left: var(--gap); right: auto; width: 210px; z-index: 4; }
   .title-block { display: none !important; }
@@ -752,6 +751,10 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .puzzle-intro-title { font: 800 22px/1 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }
 .puzzle-intro-line { font: 11px/1.4 var(--font-mono); color: var(--ink-soft); }
 .puzzle-intro-note { margin: 4px 0 0; font-size: 12px; color: var(--ink-soft); }
+.puzzle-intro-description { overflow: hidden; margin-top: 4px; font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.puzzle-week { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-soft); }
+.puzzle-week[hidden] { display: none; }
+.puzzle-week select { font: inherit; color: var(--ink); }
 
 /* Score counter hanging from the top bar */
 .topbar:has(.score-tab:not([hidden])) .logo-slot { visibility: hidden; }
@@ -878,6 +881,7 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .profile-button[aria-expanded='true'] { border-color: var(--ink); }
 .account-panel { position: fixed; top: calc(var(--bar-height) + 6px); right: var(--gap); z-index: 8; display: grid; gap: 10px; width: 248px; padding: 12px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
 .account-panel[hidden] { display: none; }
+.topbar:has(.account-panel:not([hidden])) { z-index: 12; }
 .account-tabs { display: grid; grid-template-columns: 1fr 1fr; }
 .account-tabs button { padding: 6px 8px; border: 1px solid var(--hairline); background: none; font: 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .account-tabs button + button { margin-left: -1px; }
@@ -891,12 +895,20 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .account-hint, .account-status { margin: 0; font-size: 11px; color: var(--ink-soft); }
 .account-status:empty { display: none; }
 .account-head { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
-.account-avatar { width: 56px; height: 56px; border: 1px solid var(--hairline); background: var(--field-bg); }
+.account-avatar { width: 56px; height: 56px; border: 1px solid var(--frame-colour, var(--hairline)); background: var(--field-bg); }
 .account-who { display: grid; gap: 2px; min-width: 0; }
 .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .account-id { font: 11px var(--font-mono); color: var(--ink-soft); }
 .plain.danger { color: var(--fail); }
 .account-panel .button-grid { grid-template-columns: 1fr; }
+
+/* Profile on phones: a short button, the panel across the window */
+@media (max-width: 760px) {
+  .profile-button { flex: none; min-width: 44px; max-width: 84px; overflow: hidden; padding: 6px 8px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .account-panel { left: var(--gap); right: var(--gap); width: auto; max-height: calc(100dvh - var(--bar-height) - 2 * var(--gap)); overflow-y: auto; }
+  .account-field input { padding: 8px; font-size: 16px; }
+  .account-panel .button-grid button { min-height: 40px; }
+}
 .par-bar { top: auto; bottom: var(--gap); }
 .resident-card.is-focus { outline: 2px solid var(--ink); outline-offset: 1px; }
 

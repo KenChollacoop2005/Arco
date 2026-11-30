@@ -26,6 +26,8 @@ import { setupBuild } from './ui/build.js';
 import { setupPhysics } from './ui/physics.js';
 import { setupToggles, bindToggle } from './ui/toggles.js';
 import { createCollection } from './core/collection.js';
+import { createTombstones, residentSyncId } from './core/sync.js';
+import { setupSync } from './ui/sync.js';
 import { growOptions, grownIds } from './core/build.js';
 import { structureHash, variantKey } from './core/grid.js';
 import { SECTION_STEPS, sectionShare } from './core/section.js';
@@ -146,7 +148,11 @@ const browserStore = {
   setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: (key) => localStorage.removeItem(key),
 };
-const collection = createCollection(browserStore);
+// Deletions are kept so they reach the account; changes go up while signed in
+const tombstones = createTombstones(browserStore);
+let syncer = null;
+const syncChanged = () => syncer && syncer.changed();
+const collection = createCollection(browserStore, { removed: (key) => tombstones.add('collection', key), changed: syncChanged });
 const collectionPanel = setupCollection(collection);
 collectionPanel.useParts(modules);
 
@@ -560,6 +566,7 @@ const residentPanel = setupResidentPanel(app, residents, {
     const result = residentStore.add(record);
     residentArchive.refresh();
     if (!result.stored) return COPY.residentStoreFull;
+    if (result.full) return COPY.residentStoreCapped;
     return result.added ? COPY.residentSaved : COPY.residentAlreadySaved;
   },
 });
@@ -749,7 +756,7 @@ builder.onDuplicate(refreshDuplicate);
 
 // Collection page; Place in Build picks the module up on the main screen
 const showroom = createShowroom(query('#showroom'), reducedMotion);
-const residentStore = createResidentStore(browserStore);
+const residentStore = createResidentStore(browserStore, { removed: (record) => tombstones.add('residents', residentSyncId(record)), changed: syncChanged });
 residentStore.load();
 const archive = setupArchive(app, {
   collectionPanel,
@@ -815,7 +822,6 @@ setupScoreTab(app, residents, { recordOf, nameOf: residentPanel.nameOf, screenOf
 const puzzleStore = createPuzzleStore(browserStore);
 puzzleStore.load();
 function puzzleStats(game) {
-  if (game.test) return [];
   if (game.kind === 'infinite') {
     const { played, best } = puzzleStore.infiniteStats();
     return [[COPY.resultsPlayed, played], [COPY.resultsBest, best ? `${best.percent}%` : '0%']];
@@ -829,6 +835,15 @@ function puzzleStats(game) {
 const api = createApi(browserStore);
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel') });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: () => account.open('signin') });
+syncer = setupSync(api, {
+  collection,
+  residentStore,
+  tombstones,
+  onApplied() {
+    collectionPanel.render();
+    residentArchive.refresh();
+  },
+});
 
 // Submit records the result and opens the results sheet for a valid layout
 const results = setupResults(app, {
@@ -846,9 +861,9 @@ puzzle.submit.addEventListener('click', () => {
   if (!app.game || !report || !report.valid || report.puzzle !== app.puzzle) return;
   residentPanel.cancel();
   const game = app.game;
-  // Test mode results are never kept, so streaks stay real
-  const saved = game.test ? { stored: true } : game.kind === 'daily' ? puzzleStore.recordDaily(game.date, report.score, game.ranked) : puzzleStore.recordInfinite(game.seed, report.score);
+  const saved = game.kind === 'daily' ? puzzleStore.recordDaily(game.date, report.score, game.ranked) : puzzleStore.recordInfinite(game.seed, report.score);
   results.open(report, game, saved.stored ? '' : COPY.resultsSaveFailed);
+  // Only a Daily goes to the server; Infinite stays on this device
   if (game.kind === 'daily') board.post(game, report);
 });
 puzzle.onGame(() => {

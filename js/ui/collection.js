@@ -44,7 +44,7 @@ export function setupCollection(collection) {
   function save(instance, part) {
     const result = collection.add(instance, part ? makeThumb(part) : '', Date.now());
     if (!result.ok) return;
-    showToast(!result.added ? COPY.savedAlready : result.stored ? COPY.saved : COPY.collectionFull);
+    showToast(result.full ? COPY.collectionCapped : !result.added ? COPY.savedAlready : result.stored ? COPY.saved : COPY.collectionFull);
     render();
   }
 

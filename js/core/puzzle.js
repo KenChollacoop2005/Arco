@@ -534,10 +534,10 @@ function tryPuzzle(seed, week) {
 
 // Puzzle from a seed; the next seeds are tried until one passes every rule
 // onTry(tries) is told after each failed try, for a progress bar
-// date: the puzzle's Eastern YYYY-MM-DD, which picks its weekly ramp row; without one the seed picks it
-export function generatePuzzle(seedText, { id = null, onTry = null, date = null } = {}) {
+// date: the puzzle's Eastern YYYY-MM-DD, which picks its weekly ramp row; else week (a row index), else the seed picks it
+export function generatePuzzle(seedText, { id = null, onTry = null, date = null, week: givenWeek = null } = {}) {
   const tried = [];
-  const week = date ? weekIndex(date) : hashString(String(seedText)) % PUZZLE_WEEK.length;
+  const week = date ? weekIndex(date) : Number.isInteger(givenWeek) && PUZZLE_WEEK[givenWeek] ? givenWeek : hashString(String(seedText)) % PUZZLE_WEEK.length;
   for (let reroll = 0; reroll < PUZZLE_REROLLS; reroll++) {
     if (onTry && reroll > 0) onTry(reroll);
     const seed = reroll === 0 ? String(seedText) : `${seedText}#${reroll}`;

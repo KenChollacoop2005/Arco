@@ -1,4 +1,4 @@
-import { RESIDENT_RECORD_VERSION, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
+import { SYNC_CAPS, RESIDENT_RECORD_VERSION, RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY, RESIDENT_TAG_MAX, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
 import { WANTS, HATES, DREAMS, rollResident, migrateTrait, liveTraits } from './residents.js';
 import { residentCapacity } from './catalog.js';
 import { hashString, mixSeed } from './rng.js';
@@ -31,9 +31,21 @@ function cleanTraits(list, table) {
   return out.every(Boolean) ? out : null;
 }
 
+// Optional rarity, event and held item; common and none are left out
+function extrasOf(value) {
+  const out = {};
+  if (RESIDENT_RARITIES.includes(value.rarity) && value.rarity !== DEFAULT_RESIDENT_RARITY) out.rarity = value.rarity;
+  for (const field of ['event', 'heldItem']) if (typeof value[field] === 'string' && value[field] && value[field].length <= RESIDENT_TAG_MAX) out[field] = value[field];
+  return out;
+}
+
+// Changed time for sync, when one is known
+const updatedOf = (value) => (Number.isInteger(value.updated) && value.updated > 0 ? { updated: value.updated } : {});
+
 // One record for layouts, the Collection and the server
 export function residentRecord(resident, home = null) {
   return {
+    ...extrasOf(resident),
     v: RESIDENT_RECORD_VERSION,
     id: resident.id,
     name: resident.name,
@@ -57,7 +69,7 @@ export function parseResident(value) {
   const dream = value.dream === null ? null : cleanTrait(value.dream, DREAMS);
   if (!wants || !hates || dream === null && value.dream !== null) return null;
   if (!isHomeId(value.start) || !isHomeId(value.home)) return null;
-  return { v: RESIDENT_RECORD_VERSION, id: value.id, name: value.name, looks: value.looks, needs: [...value.needs], wants, hates, dream, start: value.start, home: value.home };
+  return { v: RESIDENT_RECORD_VERSION, id: value.id, name: value.name, looks: value.looks, needs: [...value.needs], wants, hates, dream, start: value.start, home: value.home, ...extrasOf(value), ...updatedOf(value) };
 }
 
 export const serializeResidents = (records) => JSON.stringify({ kind: FILE_KIND, residents: records });
@@ -124,8 +136,10 @@ export function happiness(evaluation) {
 }
 
 // Saved residents in storage; writes report stored false when storage throws
-export function createResidentStore(storage) {
+// hooks.removed(record) hears deletions, hooks.changed() any change
+export function createResidentStore(storage, hooks = {}, cap = SYNC_CAPS.residents) {
   let records = [];
+  const told = (name, ...values) => hooks[name] && hooks[name](...values);
   const write = () => {
     try {
       storage.setItem(RESIDENTS_KEY, serializeResidents(records));
@@ -146,15 +160,25 @@ export function createResidentStore(storage) {
       return records;
     },
     // Saved by name and looks, so one person is kept once
-    add(record) {
-      const clean = parseResident({ ...record, home: null, start: null });
+    add(record, now = Date.now()) {
+      const clean = parseResident({ ...record, home: null, start: null, updated: now });
       if (!clean) return { added: false, stored: true };
       if (records.some((other) => other.looks === clean.looks && other.name === clean.name)) return { added: false, stored: true };
+      if (records.length >= cap) return { added: false, full: true, stored: true };
       records = [...records, clean];
+      told('changed');
       return { added: true, stored: write() };
     },
     remove(looks) {
+      const gone = records.filter((record) => record.looks === looks);
       records = records.filter((record) => record.looks !== looks);
+      for (const record of gone) told('removed', record);
+      if (gone.length > 0) told('changed');
+      return { stored: write() };
+    },
+    // Whole list from a sync, without telling the hooks
+    replaceAll(next) {
+      records = [...next];
       return { stored: write() };
     },
   };

@@ -71,7 +71,24 @@ export function createApi(storage, base = apiBase()) {
       if (result.ok) write({ ...session, user: result.data.user });
       return session ? session.user : null;
     },
+    // Once a day; the user row comes back renamed
+    async changeUsername(username) {
+      const result = await request('POST', '/account/username', { username });
+      if (result.ok && session) write({ ...session, user: result.data.user });
+      return result;
+    },
+    // Two steps, one password hash each: check the current one, then set the new one
+    async changePassword(password, next) {
+      const checked = await request('POST', '/account/password/check', { password });
+      if (!checked.ok) return checked;
+      return request('POST', '/account/password', { ticket: checked.data.ticket, next });
+    },
     submit: (entry) => request('POST', '/submit', entry),
     leaderboard: (puzzleId) => request('GET', `/leaderboard?puzzle=${encodeURIComponent(puzzleId)}`),
+    profile: (playerId) => request('GET', `/profile?id=${encodeURIComponent(playerId)}`),
+    board: (kind) => request('GET', `/boards?kind=${encodeURIComponent(kind)}`),
+    setShowcase: (badges) => request('POST', '/account/showcase', { badges }),
+    readSync: () => request('GET', '/sync'),
+    writeSync: (lists) => request('POST', '/sync', lists),
   };
 }

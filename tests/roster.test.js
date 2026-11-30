@@ -79,10 +79,11 @@ test('saved residents stay after a reload, once each', () => {
   const store = createResidentStore(storage);
   store.load();
   const record = residentRecord(rollResident(3, 'r1', {}), 4);
-  assert.equal(store.add(record).added, true);
+  assert.equal(store.add(record, 5).added, true);
   assert.equal(store.add(record).added, false);
   const again = createResidentStore(storage);
-  assert.deepEqual(again.load(), [{ ...record, home: null, start: null }]);
+  // Each saved resident carries its save time for sync
+  assert.deepEqual(again.load(), [{ ...record, home: null, start: null, updated: 5 }]);
   again.remove(record.looks);
   assert.deepEqual(createResidentStore(storage).load(), []);
   const broken = createResidentStore({ getItem: () => null, setItem: () => { throw new Error('full'); } });

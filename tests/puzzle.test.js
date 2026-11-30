@@ -8,8 +8,8 @@ import { generate } from '../js/core/generator.js';
 import { traitsOf } from '../js/core/residents.js';
 import { scoreLayout, residentPoints, unusedPoints, percentOf } from '../js/core/scoring.js';
 import { validateLayout, scorePuzzleLayout, generatePuzzle, missingPieces, anchorIds, unusedTrayPieces, findPar } from '../js/core/puzzle.js';
-import { parsePuzzle, loadDaily, makeDaily, dailyId, easternDate, datesFrom, dailyFor, TEST_PREFIX } from '../js/core/daily.js';
-import { DAILY_TEST_MODE } from '../js/config.js';
+import { parsePuzzle, loadDaily, makeDaily, dailyId, easternDate, datesFrom, infinitePuzzle } from '../js/core/daily.js';
+import * as CONFIG from '../js/config.js';
 
 const PUZZLES = new URL('../puzzles/', import.meta.url);
 const files = readdirSync(PUZZLES).filter((name) => name.endsWith('.json')).sort();
@@ -196,32 +196,27 @@ test('missing pieces: a named amenity, a market, a light and a bridge join the t
   assert.deepEqual(missingPieces(rng, [{ wants: [], hates: [{ id: 'dark' }], dream: { id: 'market' } }], []).map((variant) => variant.family), ['lamppost', 'market']);
 });
 
-test('test mode Daily: a fresh unranked puzzle from the given seed, never reading the daily files', async () => {
-  assert.equal(DAILY_TEST_MODE, true);
-  let reads = 0;
-  const readText = async () => {
-    reads += 1;
-    throw new Error('not read in test mode');
-  };
-  const now = new Date('2026-12-19T03:00:00Z');
-  const first = await dailyFor(readText, 'tm-1', now);
-  assert.deepEqual([first.test, first.ranked, first.date, first.seed, first.puzzle.id, reads], [true, false, FAST_DAY, 'tm-1', TEST_PREFIX + 'tm-1', 0]);
-  const other = await dailyFor(readText, 'tm-2', now);
-  assert.notDeepEqual(other.puzzle.residents, first.puzzle.residents);
+test('Daily test mode is gone: no switch, Infinite plays a chosen or seed-picked weekday', () => {
+  assert.equal('DAILY_TEST_MODE' in CONFIG, false);
+  const chosen = infinitePuzzle('week-pick', null, 3);
+  assert.deepEqual([chosen.ranked, chosen.puzzle.week, chosen.puzzle.residents.length], [false, 3, PUZZLE_WEEK[3].residents]);
+  const picked = infinitePuzzle('week-pick');
+  assert.ok(Number.isInteger(picked.puzzle.week) && picked.puzzle.week >= 0 && picked.puzzle.week < 7);
+  assert.equal(picked.puzzle.date, undefined, 'Infinite is tied to no date');
 });
 
-test('the loader reads today\'s file by the New York date, and generates live and unranked when it is missing', async () => {
+test('the loader reads today\'s file by the New York date, and reports a missing file instead of making one', async () => {
   // 03:00 UTC on Dec 19 is still Dec 18 in New York
   const now = new Date('2026-12-19T03:00:00Z');
   assert.equal(easternDate(now), FAST_DAY);
   assert.deepEqual(datesFrom('2026-12-31', 2), ['2026-12-31', '2027-01-01']);
   const fromFile = await loadDaily(async (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8'), now);
   assert.deepEqual([fromFile.date, fromFile.ranked, fromFile.puzzle.id], [FAST_DAY, true, dailyId(FAST_DAY)]);
-  const live = await loadDaily(async () => {
+  const gone = await loadDaily(async () => {
     throw new Error('missing');
   }, now);
-  assert.equal(live.ranked, false);
-  assert.deepEqual(copy(live.puzzle), fromFile.puzzle);
+  assert.deepEqual(gone, { date: FAST_DAY, puzzle: null, ranked: false, missing: true });
+  assert.deepEqual(copy(makeDaily(FAST_DAY)), fromFile.puzzle, 'the file is what the generator makes');
   assert.equal(parsePuzzle('{"format": 99}'), null);
   assert.equal(parsePuzzle('not json'), null);
 });

@@ -1,4 +1,4 @@
-import { PUZZLE_FORMAT_VERSION, DAILY_TEST_MODE } from '../config.js';
+import { PUZZLE_FORMAT_VERSION } from '../config.js';
 import { generatePuzzle } from './puzzle.js';
 import { randomSeedText } from './rng.js';
 import { migrateTrait, liveTraits } from './residents.js';
@@ -6,7 +6,6 @@ import { migrateTrait, liveTraits } from './residents.js';
 export const DAILY_ZONE = 'America/New_York'; // days roll over at midnight here
 export const DAILY_PREFIX = 'arco-'; // puzzle id before the date
 export const INFINITE_PREFIX = 'infinite-'; // seed before a random Infinite seed
-export const TEST_PREFIX = 'arco-test-'; // seed before a test mode Daily seed
 export const PUZZLE_DIR = 'puzzles/'; // daily files, one per date
 const DAY_MS = 86400000; // one day in milliseconds
 
@@ -48,7 +47,7 @@ export function parsePuzzle(text) {
 // Daily for a date, same for everyone
 export const makeDaily = (date) => generatePuzzle(dailyId(date), { id: dailyId(date), date });
 
-// Today's puzzle; readText(path) resolves to file text or throws. Missing files generate live, unranked
+// Today's puzzle; readText(path) resolves to file text or throws. A missing file is reported, never made live
 export async function loadDaily(readText, now = new Date()) {
   const date = easternDate(now);
   let puzzle = null;
@@ -58,18 +57,10 @@ export async function loadDaily(readText, now = new Date()) {
     puzzle = null;
   }
   if (puzzle && puzzle.id === dailyId(date)) return { date, puzzle, ranked: true };
-  return { date, puzzle: makeDaily(date), ranked: false };
+  return { date, puzzle: null, ranked: false, missing: true };
 }
 
-// Test mode Daily: a fresh puzzle from a random seed, never ranked; committed files untouched
-export function testDaily(seed = randomSeedText(), now = new Date(), onTry = null) {
-  return { date: easternDate(now), seed, puzzle: generatePuzzle(TEST_PREFIX + seed, { id: TEST_PREFIX + seed, onTry, date: easternDate(now) }), ranked: false, test: true };
-}
-
-// The Daily as this build plays it: today's file, or a test puzzle in test mode
-export const dailyFor = (readText, seed, now = new Date(), onTry = null) => (DAILY_TEST_MODE ? Promise.resolve(testDaily(seed || undefined, now, onTry)) : loadDaily(readText, now));
-
-// Infinite mode: a live puzzle from a random or given seed, never ranked
-export function infinitePuzzle(seed = randomSeedText(), onTry = null, now = new Date()) {
-  return { seed, puzzle: generatePuzzle(INFINITE_PREFIX + seed, { onTry, date: easternDate(now) }), ranked: false };
+// Infinite: a live puzzle from a seed, never ranked; week is a weekday row (Monday 0) or null for one the seed picks
+export function infinitePuzzle(seed = randomSeedText(), onTry = null, week = null) {
+  return { seed, puzzle: generatePuzzle(INFINITE_PREFIX + seed, { onTry, week }), ranked: false };
 }

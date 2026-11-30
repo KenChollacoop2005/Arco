@@ -425,6 +425,9 @@ export const OUTWARD_REACH_CELLS = 4; // a side face looks out when this many ce
 export const NOISY_FAMILIES = ["generator", "powerroom", "pumproom"]; // noise when adjacent
 export const BRIDGE_FAMILIES = ["walkway", "bridge", "gantry"]; // join masses, never part of one
 export const RESIDENT_RECORD_VERSION = 1; // resident record format
+export const RESIDENT_RARITIES = ["common", "uncommon", "rare", "legendary"]; // resident rarity tiers; only the server grants above common
+export const DEFAULT_RESIDENT_RARITY = "common"; // rarity when none is stored
+export const RESIDENT_TAG_MAX = 40; // longest event or held item id
 export const HAPPY_SEGMENTS = 5; // happiness meter segments
 export const HAPPY_HATE_COST = 0.25; // meter share lost per triggered hate
 export const HAPPY_DREAM_GAIN = 0.2; // meter share gained by a met dream
@@ -490,16 +493,19 @@ export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
 export const PUZZLE_GENERATOR_VERSION = 5; // puzzle generator rules
-export const DAILY_TEST_MODE = true; // Daily makes a fresh unranked puzzle each time
 
 // Accounts server: local wrangler dev, or the deployed Worker
 export const API_BASE = {
   dev: "http://127.0.0.1:8787",
   production: "https://arco-api.kencho.workers.dev",
-}; // set SUBDOMAIN at deploy
+}; // local Worker and the deployed one
 export const API_DEV_HOSTS = ["localhost", "127.0.0.1"]; // pages served from here use the dev server
 export const API_TIMEOUT_MS = 8000; // a request gives up after this
 export const SESSION_STORE_KEY = "arco.session"; // sign in token in this browser
+export const SYNC_CAPS = { collection: 200, residents: 100 }; // most saved modules and residents an account keeps
+export const SYNC_TOMBSTONE_KEY = "arco.sync.deleted"; // deletions waiting to reach the account
+export const SYNC_TOMBSTONE_DAYS = 180; // deletions kept this long
+export const SYNC_DELAY_MS = 2000; // wait after a change before it is sent
 export const PUZZLE_MAX_PIECES = 19; // most modules in the answer
 export const PUZZLE_ANSWER = {
   density: 0,
@@ -545,6 +551,7 @@ export const PUZZLE_WEEK = [
   { residents: 4, hates: [1, 2], dream: 0.6 },
   { residents: 4, hates: [1, 2], dream: 1 },
 ];
+export const PUZZLE_DIFFICULTY = ["easy", "easy", "medium", "medium", "medium", "hard", "hard"]; // label per weekday row, Monday first
 export const PUZZLE_TRAIT_SHARE = [0.45, 0.85]; // share of traits the answer satisfies
 export const PUZZLE_TRAIT_TRIES = 12; // resident rolls tried per answer
 export const PUZZLE_REROLLS = 48; // seeds tried before giving up

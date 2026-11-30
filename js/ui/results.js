@@ -1,6 +1,7 @@
 import { COPY } from './copy.js';
 import { causeText } from './scoretab.js';
 import { shareText, dailyNumber } from '../core/puzzleplay.js';
+import { applyFrame } from './residentview.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -13,7 +14,6 @@ const signed = (value) => (value > 0 ? `+${value}` : String(value));
 
 // Title of the share text, before the share of par
 export function shareTitle(game) {
-  if (game.test) return COPY.resultsShareTest;
   return game.kind === 'daily' ? `${COPY.resultsShareTitle} ${COPY.puzzleDaily} #${dailyNumber(game.date)}` : `${COPY.resultsShareTitle} ${COPY.puzzleInfinite} ${game.seed}`;
 }
 
@@ -38,6 +38,7 @@ export function setupResults(app, hooks) {
     const image = node('img', 'resident-portrait');
     image.alt = '';
     image.src = hooks.portrait(record);
+    applyFrame(image, record);
     const total = contributions.reduce((sum, entry) => sum + entry.points, 0);
     head.append(image, node('strong', 'results-name', resident.name), node('span', 'results-total', signed(total)));
     item.append(head);

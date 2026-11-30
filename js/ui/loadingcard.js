@@ -75,7 +75,7 @@ export function setupLoadingCard(hooks) {
         name.textContent = COPY.puzzleInfinite;
         when.textContent = COPY.puzzleInfinite;
       } else {
-        name.textContent = game.test ? COPY.puzzleTest : `${COPY.puzzleNumber} #${dailyNumber(game.date)}`;
+        name.textContent = `${COPY.puzzleNumber} #${dailyNumber(game.date)}`;
         when.textContent = game.date ? new Date(game.date + 'T00:00:00Z').toLocaleDateString('en-US', DATE_FORMAT) : '';
       }
       par.textContent = `${COPY.loadingPar} ${puzzle.par.points}`;

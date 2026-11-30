@@ -1,8 +1,9 @@
-import { PIECE_ID_BASE, DAILY_TEST_MODE } from '../config.js';
+import { PIECE_ID_BASE, PUZZLE_WEEK } from '../config.js';
 import { COPY } from './copy.js';
+import { introLines } from './puzzleintro.js';
 import { makeThumb } from './collection.js';
 import { confirmAt } from './confirm.js';
-import { puzzleStart, trayLeft, dailyNumber, submitStatus, layoutOf } from '../core/puzzleplay.js';
+import { puzzleStart, trayLeft, submitStatus, layoutOf } from '../core/puzzleplay.js';
 import { PROGRESS_KEY, progressRecord, parseProgress, progressFor, restoreProgress } from '../core/puzzlestore.js';
 import { assignmentsOf } from '../core/roster.js';
 import { easternDate } from '../core/daily.js';
@@ -20,7 +21,8 @@ const KIND_SETTING = 'arco.puzzle.kind'; // remembered puzzle type
 const SPARE_DELAY_MS = 4000; // wait after boot before making spare puzzles
 const SANDBOX = 'sandbox'; // the Generate world
 const TIP_TAP_MS = 2400; // a tap shows Submit's tooltip this long
-const DATE_FORMAT = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // intro card date
+const WEEK_SETTING = 'arco.puzzle.week'; // remembered Infinite weekday, or any
+const ANY_WEEK = 'any'; // Infinite picks a weekday from its seed
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -70,6 +72,14 @@ export function setupPuzzle(app, hooks) {
   app.showingPar = false;
 
   const kindNow = () => query('input[name="puzzleKind"]:checked').value;
+  // Infinite weekday picker: any, or one weekday's difficulty
+  const weekPick = query('#puzzleWeek');
+  const weekWrap = query('#puzzleWeekWrap');
+  weekPick.replaceChildren(new Option(COPY.puzzleWeekAny, ANY_WEEK), ...COPY.puzzleWeekdays.map((day, index) => new Option(day, String(index))));
+  const storedWeek = hooks.readSetting(WEEK_SETTING, ANY_WEEK);
+  weekPick.value = storedWeek === ANY_WEEK || PUZZLE_WEEK[Number(storedWeek)] ? storedWeek : ANY_WEEK;
+  const weekNow = () => (weekPick.value === ANY_WEEK ? null : Number(weekPick.value));
+  const missing = new Set();
   // Layouts in progress, one per kind, kept across reloads
   let progress = { daily: null, infinite: null };
   try {
@@ -120,25 +130,36 @@ export function setupPuzzle(app, hooks) {
     return '';
   }
 
+  // Info card: date or Infinite, seed, weekday line, description
   function renderIntro() {
     const kind = kindNow();
     const game = games.get(kind);
     intro.replaceChildren();
-    newButton.hidden = !(kind === 'infinite' || (kind === 'daily' && DAILY_TEST_MODE)) || loading.has(kind);
+    newButton.hidden = kind !== 'infinite' || loading.has(kind);
+    weekWrap.hidden = kind !== 'infinite';
     if (loading.has(kind)) {
       intro.append(node('p', 'puzzle-intro-note', kind === 'daily' ? COPY.puzzleLoadingDaily : COPY.puzzleLoadingInfinite));
       return;
     }
+    // No file for today: say so and offer Infinite
+    if (kind === 'daily' && missing.has(kind) && !game) {
+      const play = node('button', 'plain', COPY.puzzlePlayInfinite);
+      play.type = 'button';
+      play.addEventListener('click', () => {
+        const other = query('input[name="puzzleKind"][value="infinite"]');
+        other.checked = true;
+        other.dispatchEvent(new Event('change'));
+      });
+      intro.append(node('p', 'puzzle-intro-note', COPY.puzzleMissing), play);
+      return;
+    }
     if (!game) return;
-    const count = `${game.puzzle.residents.length} ${COPY.puzzleResidents}`;
-    if (kind === 'daily' && game.test) {
-      intro.append(node('strong', 'puzzle-intro-title', COPY.puzzleTest), node('span', 'puzzle-intro-line', `${COPY.puzzleSeed} ${game.seed}`), node('span', 'puzzle-intro-line', count), node('p', 'puzzle-intro-note', COPY.puzzleTestNote));
-    } else if (kind === 'daily') {
-      const date = new Date(game.date + 'T00:00:00Z').toLocaleDateString('en-US', DATE_FORMAT);
-      intro.append(node('strong', 'puzzle-intro-title', `${COPY.puzzleNumber} #${dailyNumber(game.date)}`), node('span', 'puzzle-intro-line', date), node('span', 'puzzle-intro-line', count));
-      if (!game.ranked) intro.append(node('p', 'puzzle-intro-note', COPY.puzzleUnranked));
-    } else {
-      intro.append(node('strong', 'puzzle-intro-title', COPY.puzzleInfinite), node('span', 'puzzle-intro-line', `${COPY.puzzleSeed} ${game.seed}`), node('span', 'puzzle-intro-line', count), node('p', 'puzzle-intro-note', COPY.puzzleInfiniteNote));
+    const lines = introLines(game);
+    intro.append(node('strong', 'puzzle-intro-title', lines.title), node('span', 'puzzle-intro-line', lines.seed), node('span', 'puzzle-intro-line', lines.line));
+    if (lines.description) {
+      const text = node('span', 'puzzle-intro-description', lines.description);
+      text.title = lines.description;
+      intro.append(text);
     }
   }
 
@@ -222,16 +243,19 @@ export function setupPuzzle(app, hooks) {
   // Loads a puzzle in the worker; the start replaces that world's build
   // A spare puzzle made in the background, so the next one is ready at once
   const spares = new Map();
-  const randomKind = (kind) => kind === 'infinite' || DAILY_TEST_MODE;
+  const randomKind = (kind) => kind === 'infinite';
   function makeSpare(kind) {
     if (!randomKind(kind) || spares.has(kind)) return;
-    spares.set(kind, hooks.loader({ kind, seed: randomSeedText() }).catch(() => null));
+    const week = weekNow();
+    spares.set(kind, { week, made: hooks.loader({ kind, seed: randomSeedText(), week }).catch(() => null) });
   }
+  // A spare made for another weekday choice is dropped
   async function takeSpare(kind, seed) {
     const spare = spares.get(kind);
     spares.delete(kind);
-    const result = spare ? await spare : null;
-    return result || hooks.loader({ kind, seed });
+    const week = weekNow();
+    const result = spare && spare.week === week ? await spare.made : null;
+    return result || hooks.loader({ kind, seed, week });
   }
 
   async function load(kind, seed = null) {
@@ -244,8 +268,16 @@ export function setupPuzzle(app, hooks) {
     try {
       const result = randomKind(kind) ? await takeSpare(kind, seed) : await hooks.loader({ kind, seed }, (part) => part.tries && told('tries', part.tries));
       if (loading.get(kind) !== token) return;
+      if (result.missing) {
+        missing.add(kind);
+        games.delete(kind);
+        loading.delete(kind);
+        told('failed');
+        return;
+      }
+      missing.delete(kind);
       const puzzle = result.puzzle;
-      games.set(kind, { kind, puzzle, ranked: result.ranked, date: result.date || null, seed: result.seed || null, test: !!result.test });
+      games.set(kind, { kind, puzzle, ranked: result.ranked, date: result.date || null, seed: result.seed || null });
       told('arrived', games.get(kind));
       const start = puzzleStart(puzzle);
       parked.set(kind, { build: startBuild(puzzle, start.modules, siteWiring(puzzle)), records: start.records, stream: puzzle.stream });
@@ -280,7 +312,7 @@ export function setupPuzzle(app, hooks) {
       install(stored);
       makeSpare(kind);
     }
-    else if (!games.has(kind) && !loading.has(kind)) load(kind, kind === 'infinite' || DAILY_TEST_MODE ? randomSeedText() : null);
+    else if (!games.has(kind) && !loading.has(kind)) load(kind, kind === 'infinite' ? randomSeedText() : null);
   }
 
   app.modeListeners.push((mode) => {
@@ -294,12 +326,25 @@ export function setupPuzzle(app, hooks) {
       else renderIntro();
     });
   }
-  newButton.addEventListener('click', async () => {
+  // A started puzzle asks before it is replaced
+  async function freshPuzzle(anchor) {
     const kind = kindNow();
     const game = games.get(kind);
-    const started = game && app.structure && app.structure.modules.length > game.puzzle.site.length;
-    if (started && !(await confirmAt(newButton, COPY.puzzleConfirmNew, COPY.puzzleNew))) return;
+    const started = game && app.world === kind && app.structure && app.structure.modules.length > game.puzzle.site.length;
+    if (started && !(await confirmAt(anchor, COPY.puzzleConfirmNew, COPY.puzzleNew))) return false;
     load(kind, randomSeedText());
+    return true;
+  }
+  newButton.addEventListener('click', () => freshPuzzle(newButton));
+  // A new weekday choice starts a new Infinite puzzle
+  let shownWeek = weekPick.value;
+  weekPick.addEventListener('change', async () => {
+    if (kindNow() !== 'infinite' || !(await freshPuzzle(weekPick))) {
+      weekPick.value = shownWeek;
+      return;
+    }
+    shownWeek = weekPick.value;
+    hooks.writeSetting(WEEK_SETTING, weekPick.value);
   });
   app.structureListeners.push((result, phase) => {
     if (phase === 'start') refreshTray(result.modules);

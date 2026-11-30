@@ -82,7 +82,7 @@ const PROGRESS_KINDS = ['daily', 'infinite']; // one layout kept per kind
 
 // One game and its layout in progress, as stored
 export function progressRecord(game, layout) {
-  return { v: PROGRESS_VERSION, kind: game.kind, puzzle: game.puzzle, ranked: !!game.ranked, date: game.date || null, seed: game.seed || null, test: !!game.test, layout };
+  return { v: PROGRESS_VERSION, kind: game.kind, puzzle: game.puzzle, ranked: !!game.ranked, date: game.date || null, seed: game.seed || null, layout };
 }
 
 // Stored progress read back, kind by kind; anything unreadable is dropped
@@ -104,11 +104,11 @@ export function parseProgress(text) {
   return out;
 }
 
-// The record to restore for a kind: a ranked Daily only on its own day
+// The record to restore for a kind: a Daily only on its own day; old test mode Dailies are dropped
 export function progressFor(progress, kind, today) {
   const record = progress[kind];
   if (!record) return null;
-  if (kind === 'daily' && !record.test && record.date !== today) return null;
+  if (kind === 'daily' && (record.test || record.date !== today)) return null;
   return record;
 }
 
@@ -116,7 +116,7 @@ export function progressFor(progress, kind, today) {
 export function restoreProgress(record, layoutModules) {
   const { puzzle, layout } = record;
   return {
-    game: { kind: record.kind, puzzle, ranked: record.ranked, date: record.date, seed: record.seed, test: record.test },
+    game: { kind: record.kind, puzzle, ranked: record.ranked, date: record.date, seed: record.seed },
     modules: layoutModules(puzzle, layout),
     homes: Object.fromEntries(puzzle.residents.map((resident) => [resident.id, layout.residents[resident.id] === undefined ? null : layout.residents[resident.id]])),
   };

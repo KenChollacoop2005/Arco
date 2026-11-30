@@ -2,6 +2,14 @@ import { COPY } from './copy.js';
 import { HAPPY_SEGMENTS } from '../config.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
+import { frameFor } from '../core/frames.js';
+
+// Frame data on an avatar image; the common frame looks as before
+export function applyFrame(image, resident) {
+  const frame = frameFor(resident);
+  Object.assign(image.dataset, { frame: frame.id, ornament: frame.ornament, motif: frame.itemMotif, mark: frame.eventMark });
+  image.style.setProperty('--frame-colour', frame.colour);
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Icon outlines on a 16 unit box
@@ -96,6 +104,7 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     const image = node('img', 'resident-portrait');
     image.alt = '';
     image.src = portrait(record);
+    applyFrame(image, record);
     card.append(image, node('strong', 'card-name resident-name', record.name), iconRow(record, record.home === null ? null : evaluation, nameOf), meter(record.home === null ? null : evaluation));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
@@ -170,6 +179,7 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   const image = node('img', 'resident-portrait');
   image.alt = '';
   image.src = portrait(record);
+  applyFrame(image, record);
   const title = node('div', 'resident-title');
   title.append(node('h3', 'resident-big-name', record.name));
   const where = home ? `${FAMILIES[home.family].label}, ${COPY.residentLevel.toLowerCase()} ${home.z}` : COPY.residentNotPlaced;
