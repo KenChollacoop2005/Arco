@@ -37,9 +37,11 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
     const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
     try {
       const response = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
-      const data = await response.json().catch(() => ({}));
-      if (response.status === 401 && session && data.error === 'signed-out') write(null);
-      return { ok: response.ok, status: response.status, data, error: response.ok ? null : data.error || 'server' };
+      const data = await response.json().catch(() => null);
+      if (response.status === 401 && session && data && data.error === 'signed-out') write(null);
+      // A gateway error page instead of the Worker counts as the server being down
+      const error = response.ok ? null : data && data.error ? data.error : response.status >= 500 && !data ? 'offline' : 'server';
+      return { ok: response.ok, status: response.status, data: data || {}, error };
     } catch {
       return { ok: false, status: 0, data: {}, error: 'offline' };
     } finally {

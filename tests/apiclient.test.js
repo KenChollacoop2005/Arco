@@ -28,3 +28,14 @@ test('a submit to the dev Worker names the page folder; production sends none', 
   assert.equal(sent[1].headers[PUZZLE_BASE_HEADER], undefined);
   delete globalThis.fetch;
 });
+
+test('no answer or a gateway error page reads as the server being down; the Worker own errors stay', async () => {
+  const replies = [() => Promise.reject(new TypeError('Failed to fetch')), () => new Response('<html>502</html>', { status: 502 }), () => new Response('{"error":"server"}', { status: 500 }), () => new Response('{"error":"no-player"}', { status: 404 })];
+  const errors = [];
+  for (const reply of replies) {
+    globalThis.fetch = async () => reply();
+    errors.push((await createApi(memory(), API_BASE.production, null).profile('000-002')).error);
+  }
+  delete globalThis.fetch;
+  assert.deepEqual(errors, ['offline', 'offline', 'server', 'no-player']);
+});
