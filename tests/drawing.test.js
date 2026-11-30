@@ -74,7 +74,8 @@ test('services overlay draws strings, dashed blocked attempts and dry or partial
   // Hand built: a pump room short for three crop beds, a garden, houses and a turbine
   const structure = { modules: SERVICES_FIXTURE.map(([id, family, fp, h, x, y, z]) => ({ ...normalizeVariant({ family, fp, h, seed: 3, mask: 15, roof: false }), id, x, y, z, rot: 0 })) };
   assert.deepEqual(validateStructure(worldFromModules(structure.modules)), []);
-  const services = planServices(structure.modules, 'drawing');
+  // Seed whose consumer order leaves the pump short mid bed
+  const services = planServices(structure.modules, 'overlay');
   const lines = serviceLines(services, structure.modules);
   assert.equal(lines.positions.length, lines.statuses.length * 6);
   assert.ok(lines.statuses.every((status) => STATUSES.includes(status)));
