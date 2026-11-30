@@ -63,6 +63,9 @@ import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
+import { createApi } from './ui/api.js';
+import { setupAccount } from './ui/account.js';
+import { setupBoard } from './ui/board.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -141,6 +144,7 @@ export const app = {
 const browserStore = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
 };
 const collection = createCollection(browserStore);
 const collectionPanel = setupCollection(collection);
@@ -821,6 +825,11 @@ function puzzleStats(game) {
   return [[COPY.resultsPlayed, played], [COPY.resultsStreak, streak], [COPY.resultsWins, wins], [COPY.resultsBest, day ? `${day.best.percent}%` : '0%']];
 }
 
+// Accounts: optional; the board needs one, nothing else does
+const api = createApi(browserStore);
+const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel') });
+const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: () => account.open('signin') });
+
 // Submit records the result and opens the results sheet for a valid layout
 const results = setupResults(app, {
   recordOf,
@@ -840,8 +849,12 @@ puzzle.submit.addEventListener('click', () => {
   // Test mode results are never kept, so streaks stay real
   const saved = game.test ? { stored: true } : game.kind === 'daily' ? puzzleStore.recordDaily(game.date, report.score, game.ranked) : puzzleStore.recordInfinite(game.seed, report.score);
   results.open(report, game, saved.stored ? '' : COPY.resultsSaveFailed);
+  if (game.kind === 'daily') board.post(game, report);
 });
-puzzle.onGame(() => results.close());
+puzzle.onGame(() => {
+  results.close();
+  board.clear();
+});
 // Reset puzzle: the starting site, tray and residents, after a confirm
 const resetButton = query('#puzzleReset');
 resetButton.addEventListener('click', async () => {

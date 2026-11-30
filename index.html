@@ -47,7 +47,8 @@
     <div class="topbar-right">
       <label class="toggle"><input type="checkbox" id="physicsToggle"><span data-copy="physics"></span></label>
       <label class="toggle"><input type="checkbox" id="sectionToggle"><span data-copy="section"></span></label>
-      <button class="plain profile-button" id="profileButton" disabled data-copy="profile" data-copy-title="comingSoon"></button>
+      <button type="button" class="plain profile-button" id="profileButton" data-copy="profile"></button>
+      <div class="account-panel" id="accountPanel" role="dialog" hidden></div>
     </div>
     <div class="section-controls" id="sectionControls">
       <fieldset class="seg tight">
@@ -373,6 +374,7 @@
       <span class="results-percent" id="resultsPercent"></span>
     </div>
     <dl class="results-stats" id="resultsStats" hidden></dl>
+    <section class="results-board" id="resultsBoard" aria-live="polite" hidden></section>
     <ul class="results-residents" id="resultsResidents"></ul>
     <pre class="results-share" id="resultsShare"></pre>
     <div class="button-grid">
