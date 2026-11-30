@@ -1,0 +1,13 @@
+{
+  "name": "arco-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply arco --local --env dev && wrangler dev --env dev",
+    "test": "node --test --test-reporter=dot tests/*.test.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  }
+}

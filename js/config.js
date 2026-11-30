@@ -391,6 +391,12 @@ export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
 export const PUZZLE_GENERATOR_VERSION = 5; // puzzle generator rules
 export const DAILY_TEST_MODE = true; // Daily makes a fresh unranked puzzle each time
+
+// Accounts server: local wrangler dev, or the deployed Worker
+export const API_BASE = { dev: 'http://127.0.0.1:8787', production: 'https://arco-api.SUBDOMAIN.workers.dev' }; // set SUBDOMAIN at deploy
+export const API_DEV_HOSTS = ['localhost', '127.0.0.1']; // pages served from here use the dev server
+export const API_TIMEOUT_MS = 8000; // a request gives up after this
+export const SESSION_STORE_KEY = 'arco.session'; // sign in token in this browser
 export const PUZZLE_MAX_PIECES = 19; // most modules in the answer
 export const PUZZLE_ANSWER = { density: 0, height: 1, daring: 1, theme: 1, services: 'high', categories: ['nature', 'industrial', 'walled', 'utilities'] }; // Generate choices for the answer; amenities come only from traits
 export const PUZZLE_RESIDENTS = [2, 4]; // residents per puzzle
