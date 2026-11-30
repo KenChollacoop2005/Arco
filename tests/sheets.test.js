@@ -114,3 +114,15 @@ test('own profile: Change avatar and Choose showcase open their tools in view, f
   assert.ok(page.querySelector('.showcase-tool').scrolledInto);
   assert.equal(page.querySelectorAll('.showcase-tool input').length, 1);
 });
+
+test('a badge viewer left open closes when the sheet moves to another player', async () => {
+  const page = document.createElement('section');
+  const sheet = setupProfilePage(profileApi(), { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });
+  sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
+  await settle();
+  page.querySelector('.showcase-slots button').click();
+  const viewers = () => [...document.body.querySelectorAll('.badge-viewer')].filter((viewer) => !viewer.hidden);
+  assert.equal(viewers().length, 1, 'viewer open');
+  sheet.show({ view: 'player', id: 3, playerId: '#000-003' });
+  assert.equal(viewers().length, 0, 'closed for the next player');
+});

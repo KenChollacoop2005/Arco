@@ -349,6 +349,8 @@ export function setupProfilePage(api, { page, residentStore, close, reducedMotio
 
   function show(route) {
     if (shown && shown.id !== route.id) tool = null;
+    // Another player's sheet never opens under an old badge
+    if (!shown || shown.id !== route.id) viewer.close();
     shown = route;
     page.hidden = false;
     message(COPY.profileLoading);
