@@ -88,6 +88,12 @@ export function createApi(storage, base = apiBase()) {
     profile: (playerId) => request('GET', `/profile?id=${encodeURIComponent(playerId)}`),
     board: (kind) => request('GET', `/boards?kind=${encodeURIComponent(kind)}`),
     setShowcase: (badges) => request('POST', '/account/showcase', { badges }),
+    // Saved resident or null; the session copy updates every avatar
+    async setAvatar(avatar) {
+      const result = await request('POST', '/account/avatar', { avatar });
+      if (result.ok && session) write({ ...session, user: { ...session.user, avatar: result.data.avatar } });
+      return result;
+    },
     readSync: () => request('GET', '/sync'),
     writeSync: (lists) => request('POST', '/sync', lists),
   };

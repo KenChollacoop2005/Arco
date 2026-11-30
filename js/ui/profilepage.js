@@ -1,0 +1,347 @@
+import { COPY } from './copy.js';
+import { cardPortraitOf } from './portrait.js';
+import { avatarFigure } from '../core/avatar.js';
+import { frameFor } from '../core/frames.js';
+import { applyFrame } from './residentview.js';
+import { playerHash } from '../core/route.js';
+import { badgeSvg, emptySlotSvg } from './badgeart.js';
+import { ruledBox, ruledRule, tickSvg, portraitFrame } from './paper.js';
+import { showToast } from './toast.js';
+
+const SHOWCASE_SLOTS = 3; // stamps in the sheet header
+const SHOWCASE_SIZE = 104; // header stamp size, px
+const CASE_SIZE = 76; // badge case stamp size, px
+const PORTRAIT_SIZE = 148; // avatar frame size, px
+const PICKER_SIZE = 64; // avatar picker portrait size, px
+const RECENT_SLOTS = 7; // cells in the recent dailies strip
+const WIN_PERCENT = 100; // a daily at par or better gets a tick
+const SHEET_DATE = { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // joined and granted dates
+const STRIP_DATE = { month: 'short', day: 'numeric', timeZone: 'UTC' }; // recent strip dates
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function makeButton(className, text) {
+  const element = node('button', className, text);
+  element.type = 'button';
+  return element;
+}
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+const dayText = (date, format = SHEET_DATE) => (date ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', format) : COPY.profileNever);
+const stampDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+// Portrait of an avatar in its sketched frame
+export function avatarFigureEl(avatar, key, size = PORTRAIT_SIZE) {
+  const wrap = node('figure', 'sheet-portrait');
+  wrap.style.setProperty('--portrait-size', `${size}px`);
+  const { key: cacheKey, figure } = avatarFigure(avatar);
+  const image = node('img', 'sheet-portrait-image');
+  image.src = cardPortraitOf(cacheKey, figure);
+  image.alt = '';
+  applyFrame(image, avatar);
+  wrap.append(image, portraitFrame(key, size, frameFor(avatar).colour));
+  return wrap;
+}
+
+// A stamp with its name, description and grant date on hover, focus or tap
+function stampButton(badge, size, key) {
+  const holder = node('div', 'sheet-stamp');
+  const press = makeButton('sheet-stamp-press', '');
+  press.setAttribute('aria-label', badge.name);
+  press.setAttribute('aria-expanded', 'false');
+  press.append(badgeSvg(badge, { size, key }));
+  const card = node('div', 'sheet-stamp-card');
+  card.setAttribute('role', 'tooltip');
+  card.append(node('strong', '', badge.name), node('span', '', badge.description), node('span', 'sheet-stamp-date', fill(COPY.profileGranted, { date: stampDate(badge.granted) })));
+  press.addEventListener('click', () => {
+    const open = press.getAttribute('aria-expanded') !== 'true';
+    for (const other of document.querySelectorAll('.sheet-stamp-press[aria-expanded="true"]')) other.setAttribute('aria-expanded', 'false');
+    press.setAttribute('aria-expanded', String(open));
+  });
+  holder.append(press, card);
+  return holder;
+}
+
+function sectionHead(text, key) {
+  const head = node('div', 'sheet-section-head');
+  head.append(node('h2', 'sheet-label', text), ruledRule(key));
+  return head;
+}
+
+// Title block cells, like the corner of a drawing sheet
+function titleBlock(profile) {
+  const block = node('dl', 'sheet-title-block');
+  const cell = (label, value, className = '') => {
+    const wrap = node('div', `sheet-title-cell ${className}`.trim());
+    wrap.append(node('dt', 'sheet-label', label), node('dd', '', value));
+    block.append(wrap);
+  };
+  cell(COPY.profileName, profile.username, 'sheet-title-name');
+  cell(COPY.profileNumber, profile.playerId);
+  cell(COPY.profileJoined, dayText(profile.joined));
+  cell(COPY.profileLastDaily, dayText(profile.lastDaily));
+  ruledBox(block, `title:${profile.playerId}`, { echo: false });
+  return block;
+}
+
+function specBox(key, label, value, note, className = '') {
+  const box = node('div', `spec-box ${className}`.trim());
+  box.append(node('span', 'sheet-label', label), node('strong', 'spec-value', value === null ? '-' : String(value)));
+  if (note) box.append(node('span', 'spec-note', note));
+  ruledBox(box, key);
+  return box;
+}
+
+function recordSection(profile) {
+  const { stats } = profile;
+  const days = (count) => (count === 1 ? COPY.profileDay : COPY.profileDays);
+  const percent = (value) => (value === null ? null : `${value}%`);
+  const grid = node('div', 'spec-grid');
+  const id = profile.playerId;
+  grid.append(
+    specBox(`${id}:streak`, COPY.profileStreak, stats.streak, days(stats.streak), 'spec-lead'),
+    specBox(`${id}:best-streak`, COPY.profileBestStreak, stats.bestStreak, days(stats.bestStreak)),
+    specBox(`${id}:wins`, COPY.profileWins, stats.wins, COPY.profileWinsNote),
+    specBox(`${id}:played`, COPY.profilePlayed, stats.played, ''),
+    specBox(`${id}:average`, COPY.profileAverage, percent(stats.average), COPY.profileOfPar),
+    specBox(`${id}:best`, COPY.profileBest, percent(stats.best), COPY.profileOfPar),
+  );
+  return [sectionHead(COPY.profileRecord, `${id}:record`), grid];
+}
+
+function recentSection(profile) {
+  const strip = node('ol', 'recent-strip');
+  const played = [...profile.recent].reverse();
+  for (let index = 0; index < RECENT_SLOTS; index++) {
+    const entry = played[index];
+    const cell = node('li', entry ? 'recent-cell' : 'recent-cell is-empty');
+    if (entry) {
+      cell.append(node('span', 'recent-date', dayText(entry.date, STRIP_DATE)), node('strong', 'recent-percent', `${entry.percent}%`));
+      if (entry.percent >= WIN_PERCENT) {
+        const tick = tickSvg(`${profile.playerId}:${entry.date}`);
+        tick.setAttribute('role', 'img');
+        tick.setAttribute('aria-label', COPY.profileAtPar);
+        tick.removeAttribute('aria-hidden');
+        cell.append(tick);
+      }
+    }
+    strip.append(cell);
+  }
+  ruledBox(strip, `${profile.playerId}:recent`, { columns: RECENT_SLOTS });
+  const parts = [sectionHead(COPY.profileRecent, `${profile.playerId}:recent-head`), strip];
+  if (profile.recent.length === 0) parts.push(node('p', 'sheet-pencil', COPY.profileRecentEmpty));
+  return parts;
+}
+
+function badgeCase(profile) {
+  const list = node('ul', 'badge-case');
+  for (const badge of profile.badges) {
+    const item = node('li', 'badge-case-item');
+    item.append(badgeSvg(badge, { size: CASE_SIZE, key: `case:${profile.playerId}` }));
+    const words = node('div', 'badge-case-words');
+    words.append(node('strong', '', badge.name), node('span', '', badge.description), node('span', 'sheet-stamp-date', fill(COPY.profileGranted, { date: stampDate(badge.granted) })));
+    item.append(words);
+    list.append(item);
+  }
+  const parts = [sectionHead(COPY.profileBadges, `${profile.playerId}:case`)];
+  parts.push(profile.badges.length > 0 ? list : node('p', 'sheet-pencil', COPY.profileBadgesEmpty));
+  return parts;
+}
+
+// Profile page: one drawing sheet per player, opened from #player=000-002
+export function setupProfilePage(api, { page, residentStore, openAccount, close }) {
+  let shown = null;
+  let tool = null;
+  let loadCount = 0;
+
+  function header() {
+    const head = node('header', 'sheet-head');
+    const shut = makeButton('plain sheet-close', COPY.pageClose);
+    shut.addEventListener('click', close);
+    head.append(node('span', 'sheet-kicker', COPY.profileKicker), shut);
+    return head;
+  }
+
+  function showcaseRow(profile) {
+    const row = node('div', 'sheet-showcase');
+    row.append(node('span', 'sheet-label', COPY.profileShowcase));
+    const slots = node('div', 'showcase-slots');
+    const pinned = profile.badges.filter((badge) => badge.showcase);
+    for (let index = 0; index < SHOWCASE_SLOTS; index++) {
+      const badge = pinned[index];
+      if (badge) slots.append(stampButton(badge, SHOWCASE_SIZE, `show:${profile.playerId}:${index}`));
+      else {
+        const empty = node('div', 'sheet-stamp is-empty');
+        empty.title = COPY.profileShowcaseEmpty;
+        empty.append(emptySlotSvg(`${profile.playerId}:${index}`, SHOWCASE_SIZE));
+        slots.append(empty);
+      }
+    }
+    row.append(slots);
+    return row;
+  }
+
+  // Avatar picker: saved residents and the grey peg
+  function avatarTool(status) {
+    const wrap = node('div', 'sheet-tool');
+    wrap.append(node('p', 'sheet-pencil', COPY.profileAvatarHint));
+    const grid = node('div', 'avatar-picker');
+    const choose = async (avatar) => {
+      status.textContent = COPY.accountWorking;
+      const result = await api.setAvatar(avatar);
+      status.textContent = result.ok ? COPY.profileSaved : COPY.accountErrors[result.error] || COPY.accountErrors.server;
+      if (result.ok) {
+        tool = null;
+        load(shown, COPY.profileSaved);
+      }
+    };
+    const option = (avatar, label) => {
+      const pick = makeButton('avatar-option', '');
+      pick.setAttribute('aria-label', label);
+      pick.append(avatarFigureEl(avatar, `pick:${label}`, PICKER_SIZE), node('span', 'avatar-option-name', label));
+      pick.addEventListener('click', () => choose(avatar));
+      return pick;
+    };
+    grid.append(option(null, COPY.profilePeg));
+    const records = residentStore.list();
+    for (const record of records) grid.append(option({ looks: record.looks, name: record.name }, record.name));
+    wrap.append(grid);
+    if (records.length === 0) wrap.append(node('p', 'sheet-pencil', COPY.profileAvatarNone));
+    return wrap;
+  }
+
+  // Showcase picker: up to three owned badges in order of ticking
+  function showcaseTool(profile, status) {
+    const wrap = node('form', 'sheet-tool showcase-tool');
+    wrap.append(node('p', 'sheet-pencil', COPY.profileShowcaseHint));
+    const chosen = profile.badges.filter((badge) => badge.showcase).map((badge) => badge.id);
+    const boxes = [];
+    for (const badge of profile.badges) {
+      const label = node('label', 'showcase-choice');
+      const box = node('input');
+      Object.assign(box, { type: 'checkbox', value: badge.id, checked: chosen.includes(badge.id) });
+      box.addEventListener('change', () => {
+        const index = chosen.indexOf(badge.id);
+        if (box.checked && index < 0) chosen.push(badge.id);
+        if (!box.checked && index >= 0) chosen.splice(index, 1);
+        for (const other of boxes) other.disabled = !other.checked && chosen.length >= SHOWCASE_SLOTS;
+      });
+      boxes.push(box);
+      label.append(box, badgeSvg(badge, { size: 28, key: 'pick' }), node('span', '', badge.name));
+      wrap.append(label);
+    }
+    for (const other of boxes) other.disabled = !other.checked && chosen.length >= SHOWCASE_SLOTS;
+    if (profile.badges.length === 0) wrap.append(node('p', 'sheet-pencil', COPY.profileBadgesEmpty));
+    const save = node('button', 'primary', COPY.profileSave);
+    save.type = 'submit';
+    save.disabled = profile.badges.length === 0;
+    wrap.append(save);
+    wrap.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      status.textContent = COPY.accountWorking;
+      const result = await api.setShowcase(chosen);
+      status.textContent = result.ok ? COPY.profileSaved : COPY.accountErrors[result.error] || COPY.accountErrors.server;
+      if (result.ok) {
+        tool = null;
+        load(shown, COPY.profileSaved);
+      }
+    });
+    return wrap;
+  }
+
+  function ownTools(profile) {
+    const section = node('section', 'sheet-own');
+    const status = node('p', 'sheet-status');
+    status.setAttribute('role', 'status');
+    const row = node('div', 'sheet-own-row');
+    for (const [which, label] of [['avatar', COPY.profileChangeAvatar], ['showcase', COPY.profileChooseShowcase]]) {
+      const open = makeButton(tool === which ? 'plain is-on' : 'plain', label);
+      open.setAttribute('aria-expanded', String(tool === which));
+      open.addEventListener('click', () => {
+        tool = tool === which ? null : which;
+        render(profile);
+      });
+      row.append(open);
+    }
+    const settings = makeButton('plain', COPY.profileAccount);
+    settings.addEventListener('click', () => openAccount());
+    row.append(settings);
+    section.append(sectionHead(COPY.profileYours, `${profile.playerId}:own`), row);
+    if (tool === 'avatar') section.append(avatarTool(status));
+    if (tool === 'showcase') section.append(showcaseTool(profile, status));
+    section.append(status);
+    return section;
+  }
+
+  function shareButton(profile) {
+    const share = makeButton('plain sheet-share', COPY.profileShare);
+    share.addEventListener('click', async () => {
+      const link = `${location.origin}${location.pathname}${location.search}${playerHash(profile.playerId)}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast(COPY.profileShared);
+      } catch {
+        showToast(link);
+      }
+    });
+    return share;
+  }
+
+  function render(profile, note = '') {
+    const user = api.user();
+    const own = !!user && user.playerId === profile.playerId;
+    const sheet = node('article', 'sheet profile-sheet');
+    const top = node('div', 'sheet-top');
+    const portrait = avatarFigureEl(profile.avatar, `avatar:${profile.playerId}`);
+    portrait.querySelector('img').alt = fill(COPY.profileAvatarAlt, { name: profile.username });
+    top.append(portrait, titleBlock(profile), showcaseRow(profile));
+    sheet.append(header(), top, shareButton(profile), ...recordSection(profile), ...recentSection(profile), ...badgeCase(profile));
+    if (own) sheet.append(ownTools(profile));
+    if (note) sheet.append(node('p', 'sheet-status', note));
+    page.replaceChildren(sheet);
+  }
+
+  function message(text) {
+    const sheet = node('article', 'sheet profile-sheet is-message');
+    sheet.append(header(), node('p', 'sheet-pencil', text));
+    page.replaceChildren(sheet);
+  }
+
+  async function load(route, note = '') {
+    const count = ++loadCount;
+    const result = await api.profile(route.playerId);
+    if (count !== loadCount || shown !== route) return;
+    if (!result.ok) {
+      message(result.error === 'no-player' ? COPY.profileMissing : COPY.profileOffline);
+      return;
+    }
+    render(result.data, note);
+  }
+
+  function show(route) {
+    if (shown && shown.id !== route.id) tool = null;
+    shown = route;
+    page.hidden = false;
+    message(COPY.profileLoading);
+    load(route);
+  }
+
+  function hide() {
+    shown = null;
+    tool = null;
+    loadCount++;
+    page.hidden = true;
+    page.replaceChildren();
+  }
+
+  page.setAttribute('aria-label', COPY.profileKicker);
+  api.onChange(() => {
+    if (shown) load(shown);
+  });
+  return { show, hide };
+}

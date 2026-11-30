@@ -68,6 +68,9 @@ import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
 import { setupAccount } from './ui/account.js';
 import { setupBoard } from './ui/board.js';
+import { setupProfilePage } from './ui/profilepage.js';
+import { setupBoardsPage } from './ui/boardspage.js';
+import { setupPages } from './ui/pages.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -835,6 +838,13 @@ function puzzleStats(game) {
 const api = createApi(browserStore);
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel') });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: () => account.open('signin') });
+// Profile and boards pages from the hash, over the app
+const pages = setupPages({
+  profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, openAccount: () => account.open(), close: () => pages.close() }),
+  boards: setupBoardsPage(api, { page: query('#boardsPage'), close: () => pages.close() }),
+  onOpen: () => account.close(),
+});
+pages.apply();
 syncer = setupSync(api, {
   collection,
   residentStore,

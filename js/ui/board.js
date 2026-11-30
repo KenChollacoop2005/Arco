@@ -1,4 +1,8 @@
 import { COPY } from './copy.js';
+import { boardsHash, playerHash } from '../core/route.js';
+import { badgeSvg } from './badgeart.js';
+
+export const NAME_BADGE_SIZE = 18; // small badge beside a board name, px
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -8,6 +12,20 @@ function node(tag, className, text) {
 }
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+
+// Player name as a profile link, with their first showcase badge small beside it
+export function boardName(row) {
+  const link = node('a', 'board-link');
+  link.href = playerHash(row.playerId);
+  if (row.badge) {
+    const mark = node('span', 'board-badge');
+    mark.title = row.badge.name;
+    mark.append(badgeSvg(row.badge, { size: NAME_BADGE_SIZE, key: 'board' }));
+    link.append(mark);
+  }
+  link.append(node('span', 'board-name', row.username));
+  return link;
+}
 
 // Today's board in the results sheet: posts a Daily result, then lists the top and your rank
 export function setupBoard(api, { section, openProfile }) {
@@ -20,12 +38,14 @@ export function setupBoard(api, { section, openProfile }) {
   const signIn = node('button', 'plain', COPY.boardSignInButton);
   signIn.type = 'button';
   signIn.addEventListener('click', () => openProfile());
-  section.replaceChildren(title, list, you, note, signIn);
+  const all = node('a', 'results-board-all', COPY.boardAll);
+  all.href = boardsHash();
+  section.replaceChildren(title, list, you, note, signIn, all);
 
   function showRows(board) {
     list.replaceChildren(...board.top.map((row) => {
       const item = node('li', row.you ? 'is-you' : '');
-      item.append(node('span', 'board-rank', String(row.rank)), node('span', 'board-name', row.username), node('span', 'board-id', row.playerId), node('span', 'board-percent', `${row.percent}%`));
+      item.append(node('span', 'board-rank', String(row.rank)), boardName(row), node('span', 'board-id', row.playerId), node('span', 'board-percent', `${row.percent}%`));
       return item;
     }));
     if (board.top.length === 0) list.replaceChildren(node('li', 'board-empty', COPY.boardEmpty));

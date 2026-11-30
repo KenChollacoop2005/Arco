@@ -3,6 +3,7 @@ import { cardPortraitOf } from './portrait.js';
 import { avatarFigure } from '../core/avatar.js';
 import { usernameProblem, USERNAME_MIN, USERNAME_MAX } from '../core/username.js';
 import { applyFrame } from './residentview.js';
+import { playerHash, boardsHash } from '../core/route.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -157,6 +158,12 @@ export function setupAccount(api, { button, panel }) {
     const who = node('div', 'account-who');
     who.append(node('strong', 'account-name', user.username), node('span', 'account-id', user.playerId));
     head.append(avatar, who);
+    const pages = node('div', 'account-pages');
+    for (const [label, hash] of [[COPY.accountViewProfile, playerHash(user.playerId)], [COPY.accountBoards, boardsHash()]]) {
+      const link = node('a', 'account-page-link', label);
+      link.href = hash;
+      pages.append(link);
+    }
     const actions = node('div', 'button-grid');
     const choices = [['rename', COPY.accountChangeName, 'plain'], ['password', COPY.accountChangePassword, 'plain'], ['delete', COPY.accountDelete, 'plain danger']];
     for (const [which, label, className] of choices) {
@@ -175,7 +182,7 @@ export function setupAccount(api, { button, panel }) {
     out.addEventListener('click', () => api.signOut());
     actions.append(out);
     const forms = { rename: () => renameForm(user), password: passwordForm, delete: deleteForm };
-    return asking ? [head, actions, forms[asking]()] : [head, actions];
+    return asking ? [head, pages, actions, forms[asking]()] : [head, pages, actions];
   }
 
   function render() {
