@@ -231,6 +231,24 @@ export function setupResidentPanel(app, residents, hooks) {
     event.stopImmediatePropagation();
     cancel();
   }, true);
+  // A press back on the box or the Resident drawer puts a moved resident back, as right-click does
+  let swallowClick = false;
+  for (const area of [box, drawer]) {
+    area.addEventListener('pointerdown', (event) => {
+      swallowClick = false;
+      if (!placing || placing.mode !== 'move' || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancel();
+      swallowClick = true;
+    }, true);
+    area.addEventListener('click', (event) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+  }
   // A new structure or another mode ends placing
   app.structureListeners.push((result, phase) => {
     if (phase === 'start' && placing && placing.structure !== result) cancel();

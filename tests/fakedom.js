@@ -95,15 +95,27 @@ export class FakeElement {
     for (let node = this; node; node = node.parentNode) if (node.matches && node.matches(selector)) return node;
     return null;
   }
-  addEventListener(type, handler) {
-    (this.listeners[type] ||= []).push(handler);
+  addEventListener(type, handler, options) {
+    const capture = options === true || !!(options && options.capture);
+    (this.listeners[type] ||= []).push({ handler, capture });
   }
   removeEventListener(type, handler) {
-    this.listeners[type] = (this.listeners[type] || []).filter((entry) => entry !== handler);
+    this.listeners[type] = (this.listeners[type] || []).filter((entry) => entry.handler !== handler);
   }
+  // Capture from the top down, then bubble up; stopPropagation ends the walk
   dispatch(type, extra = {}) {
-    const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {}, ...extra };
-    for (let node = this; node; node = node.parentNode) for (const handler of node.listeners[type] || []) handler(event);
+    let stopped = false;
+    const event = { type, target: this, button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { stopped = true; }, stopImmediatePropagation() { stopped = true; }, ...extra };
+    const path = [];
+    for (let node = this; node; node = node.parentNode) path.push(node);
+    for (const node of [...path].reverse()) {
+      for (const entry of node.listeners[type] || []) if (entry.capture && !stopped) entry.handler(event);
+      if (stopped) return event;
+    }
+    for (const node of path) {
+      for (const entry of node.listeners[type] || []) if (!entry.capture && !stopped) entry.handler(event);
+      if (stopped) return event;
+    }
     return event;
   }
   click() {
