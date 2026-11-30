@@ -1,0 +1,74 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { scorePuzzleLayout, generatePuzzle } from '../js/core/puzzle.js';
+import { parsePuzzle, dailyPath, dailyId, TEST_PREFIX } from '../js/core/daily.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url)); // repo root
+const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangler project
+const DATABASE = 'arco'; // D1 database name
+const SQL_DIR = fileURLToPath(new URL('../server/.wrangler/', import.meta.url)); // scratch SQL files, git ignored
+const MATCH = 1; // verified: client score matches
+const MISMATCH = -1; // verified: client score is wrong
+
+// Puzzle a stored result was played on, or null
+export function puzzleFor(row, readText = (path) => readFileSync(ROOT + path, 'utf8')) {
+  if (row.puzzle_id.startsWith(TEST_PREFIX)) return generatePuzzle(row.puzzle_id, { id: row.puzzle_id, date: row.puzzle_date });
+  if (row.puzzle_id !== dailyId(row.puzzle_date)) return null;
+  try {
+    const puzzle = parsePuzzle(readText(dailyPath(row.puzzle_date)));
+    return puzzle && puzzle.id === row.puzzle_id ? puzzle : null;
+  } catch {
+    return null;
+  }
+}
+
+// Re-scores one stored result: {id, verified, points, percent, reason}
+export function verifyRow(row, loadPuzzle = puzzleFor) {
+  const puzzle = loadPuzzle(row);
+  if (!puzzle) return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: 'no-puzzle' };
+  let layout = null;
+  try {
+    layout = JSON.parse(row.layout);
+  } catch {
+    return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: 'bad-layout' };
+  }
+  const result = scorePuzzleLayout(puzzle, layout);
+  if (!result.valid) return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: result.problems[0] };
+  const same = result.score.points === row.points && result.score.percent === row.percent;
+  return { id: row.id, verified: same ? MATCH : MISMATCH, points: result.score.points, percent: result.score.percent, reason: same ? null : 'score-differs' };
+}
+
+// SQL that stores the verdicts
+export const updateSql = (verdicts) => verdicts.map((verdict) => `UPDATE results SET verified = ${verdict.verified} WHERE id = ${Number(verdict.id)};`).join('\n');
+
+// Runs a SQL file through wrangler, local or remote
+function d1(name, sql, where, persistTo) {
+  mkdirSync(SQL_DIR, { recursive: true });
+  const file = SQL_DIR + name;
+  writeFileSync(file, sql);
+  const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', '--file', file, ...(persistTo ? ['--persist-to', persistTo] : [])];
+  return JSON.parse(execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 }));
+}
+
+function run() {
+  const flags = new Set(process.argv.slice(2).filter((arg) => !arg.includes('=')));
+  const where = flags.has('--local') ? '--local' : '--remote';
+  const filter = flags.has('--all') ? '' : ' WHERE verified = 0';
+  const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
+  const rows = d1('verify-select.sql', `SELECT id, user_id, puzzle_id, puzzle_date, points, percent, layout FROM results${filter} ORDER BY id;`, where, persistTo)[0].results;
+  const verdicts = rows.map((row) => verifyRow(row));
+  for (const [index, verdict] of verdicts.entries()) {
+    const row = rows[index];
+    const mark = verdict.verified === MATCH ? 'ok      ' : 'MISMATCH';
+    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''}`);
+  }
+  const bad = verdicts.filter((verdict) => verdict.verified === MISMATCH).length;
+  console.log(`${rows.length} checked, ${rows.length - bad} match, ${bad} mismatch`);
+  if (verdicts.length === 0 || flags.has('--dry')) return;
+  d1('verify-update.sql', updateSql(verdicts), where, persistTo);
+  console.log('Verified flags written.');
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) run();

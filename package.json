@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-reporter=dot",
+    "test": "node --test --test-reporter=dot tests/*.test.js",
     "serve": "node tools/serve.js"
   }
 }

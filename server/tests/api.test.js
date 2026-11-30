@@ -1,0 +1,205 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { unstable_dev } from 'wrangler';
+import { verifyRow, updateSql } from '../../tools/verify-scores.js';
+
+const SERVER = fileURLToPath(new URL('..', import.meta.url)); // wrangler project
+const PUZZLES = fileURLToPath(new URL('../../puzzles/', import.meta.url)); // committed daily files
+const TEST_DATE = '2026-11-24'; // pinned Eastern date with a committed file
+const PEPPER = 'local test pepper'; // never the production secret
+const PASSWORD = 'concrete slab 9'; // shared test password
+
+let puzzleServer;
+let persistDir;
+const workers = {};
+let puzzle;
+let addressCount = 0;
+const nextAddress = () => `10.0.${Math.floor(++addressCount / 250)}.${addressCount % 250}`; // fresh address per sign up
+
+// Local worker on its own D1, with test vars
+async function startWorker(name, vars) {
+  const dir = join(persistDir, name);
+  execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'migrations', 'apply', 'arco', '--local', '--persist-to', dir], { cwd: SERVER, shell: process.platform === 'win32', stdio: 'ignore', env: { ...process.env, CI: '1' } });
+  workers[name] = await unstable_dev(join(SERVER, 'src/index.js'), {
+    config: join(SERVER, 'wrangler.toml'),
+    persistTo: dir,
+    vars: { PASSWORD_PEPPER: PEPPER, TEST_DATE, PUZZLE_BASE: `http://127.0.0.1:${puzzleServer.address().port}/`, ...vars },
+    logLevel: 'none',
+    experimental: { disableExperimentalWarning: true },
+  });
+}
+
+before(async () => {
+  puzzleServer = createServer(async (request, response) => {
+    try {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(await readFile(join(PUZZLES, request.url.replace(/^\/+/, ''))));
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve) => puzzleServer.listen(0, '127.0.0.1', resolve));
+  persistDir = await mkdtemp(join(tmpdir(), 'arco-api-'));
+  puzzle = JSON.parse(await readFile(join(PUZZLES, `${TEST_DATE}.json`), 'utf8'));
+  await startWorker('ranked', { DAILY_TEST_MODE: '0' });
+  await startWorker('testmode', { DAILY_TEST_MODE: '1' });
+});
+
+after(async () => {
+  for (const worker of Object.values(workers)) await worker.stop();
+  puzzleServer.close();
+  await rm(persistDir, { recursive: true, force: true });
+});
+
+// JSON request with an optional token and address
+async function call(name, method, path, { body, token, address = '10.9.9.9', origin } = {}) {
+  const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': address };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (origin) headers.Origin = origin;
+  const response = await workers[name].fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null, headers: response.headers };
+}
+
+const signUp = (name, username, password = PASSWORD) => call(name, 'POST', '/signup', { body: { username, password }, address: nextAddress() });
+const percentOf = (points) => Math.round((points / puzzle.par.points) * 100);
+const submitPar = (name, token, points = puzzle.par.points, layout = puzzle.par.layout) => call(name, 'POST', '/submit', { token, body: { puzzleId: puzzle.id, layout, points, percent: percentOf(points) } });
+
+test('sign up, sign in, me and sign out', async () => {
+  const made = await signUp('ranked', 'Brutalist_Ana');
+  assert.equal(made.status, 201);
+  assert.match(made.body.user.playerId, /^#\d{3}-\d{3}$/);
+  assert.equal(made.body.user.avatar, null, 'default avatar is the grey peg');
+  assert.ok(made.body.expires - Date.now() > 59 * 86400000);
+  assert.equal((await call('ranked', 'GET', '/me', { token: made.body.token })).body.user.username, 'Brutalist_Ana');
+  assert.equal((await signUp('ranked', 'brutalist_ana')).body.error, 'username-taken', 'unique ignoring case');
+  assert.equal((await signUp('ranked', 'ab')).body.error, 'bad-username');
+  assert.equal((await signUp('ranked', 'Sh1t_Lord')).body.error, 'blocked-username');
+  assert.equal((await signUp('ranked', 'short_pass', 'seven77')).body.error, 'bad-password');
+  const wrong = await call('ranked', 'POST', '/signin', { body: { username: 'BRUTALIST_ANA', password: 'not it at all' }, address: nextAddress() });
+  assert.equal(wrong.status, 401);
+  const again = await call('ranked', 'POST', '/signin', { body: { username: 'BRUTALIST_ANA', password: PASSWORD }, address: nextAddress() });
+  assert.equal(again.status, 200);
+  assert.notEqual(again.body.token, made.body.token);
+  assert.equal((await call('ranked', 'POST', '/signout', { token: again.body.token })).status, 200);
+  assert.equal((await call('ranked', 'GET', '/me', { token: again.body.token })).status, 401);
+  assert.equal((await call('ranked', 'GET', '/me', { token: made.body.token })).status, 200, 'other sessions stay');
+});
+
+test('CORS allows only the site and localhost', async () => {
+  const site = await call('ranked', 'OPTIONS', '/signin', { origin: 'https://kenchollacoop2005.github.io' });
+  assert.equal(site.status, 204);
+  assert.equal(site.headers.get('Access-Control-Allow-Origin'), 'https://kenchollacoop2005.github.io');
+  assert.equal((await call('ranked', 'OPTIONS', '/signin', { origin: 'http://localhost:8080' })).headers.get('Access-Control-Allow-Origin'), 'http://localhost:8080');
+  const other = await call('ranked', 'OPTIONS', '/signin', { origin: 'https://example.com' });
+  assert.equal(other.status, 403);
+  assert.equal(other.headers.get('Access-Control-Allow-Origin'), null);
+  assert.equal((await call('ranked', 'GET', '/health', { origin: 'https://kenchollacoop2005.github.io.evil.com' })).headers.get('Access-Control-Allow-Origin'), null);
+});
+
+test('player ids count up and are never reused after a delete', async () => {
+  const first = await signUp('ranked', 'id_first');
+  const second = await signUp('ranked', 'id_second');
+  assert.equal(second.body.user.id, first.body.user.id + 1);
+  assert.equal((await submitPar('ranked', second.body.token)).status, 201);
+  const refused = await call('ranked', 'POST', '/account/delete', { token: second.body.token, body: { password: 'wrong password' } });
+  assert.equal(refused.body.error, 'wrong-password');
+  const deleted = await call('ranked', 'POST', '/account/delete', { token: second.body.token, body: { password: PASSWORD } });
+  assert.equal(deleted.status, 200);
+  assert.equal((await call('ranked', 'GET', '/me', { token: second.body.token })).status, 401, 'sessions gone');
+  const board = await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`);
+  assert.ok(!board.body.top.some((row) => row.username === 'id_second'), 'results gone');
+  const third = await signUp('ranked', 'id_third');
+  assert.equal(third.body.user.id, second.body.user.id + 1, 'the deleted id is skipped');
+  const reused = await signUp('ranked', 'id_second');
+  assert.equal(reused.status, 201, 'the name is free again');
+  assert.equal(reused.body.user.id, third.body.user.id + 1);
+});
+
+test('submitting runs the light checks and stores an unverified ranked result', async () => {
+  const { body } = await signUp('ranked', 'checker');
+  const token = body.token;
+  const layout = puzzle.par.layout;
+  assert.equal((await call('ranked', 'POST', '/submit', { body: { puzzleId: puzzle.id, layout, points: 94, percent: 100 } })).status, 401);
+  assert.equal((await submitPar('ranked', token, puzzle.par.points, { ...layout, pieces: [...layout.pieces, layout.pieces[0]] })).body.error, 'over-count');
+  const anchor = puzzle.site.find((instance) => instance.z === 0);
+  assert.equal((await submitPar('ranked', token, puzzle.par.points, { ...layout, site: { [anchor.id]: { cell: [5, 5, 0], rot: 0 } } })).body.error, 'anchor-moved');
+  assert.equal((await submitPar('ranked', token, puzzle.par.points, { ...layout, pieces: [{ key: 'castle:9x9', cell: [0, 0, 0], rot: 0 }] })).body.error, 'unknown-piece');
+  assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: puzzle.id, layout, points: 94, percent: 90 } })).body.error, 'bad-score');
+  assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: 'arco-2026-11-23', layout, points: 94, percent: 100 } })).body.error, 'not-today');
+  assert.equal((await call('ranked', 'POST', '/submit', { token, body: { puzzleId: 'arco-test-abc', layout, points: 94, percent: 100 } })).body.error, 'unranked-puzzle');
+  const stored = await submitPar('ranked', token);
+  assert.equal(stored.status, 201);
+  assert.deepEqual({ ranked: stored.body.ranked, verified: stored.body.verified }, { ranked: true, verified: false });
+  assert.equal((await submitPar('ranked', token)).body.error, 'already-submitted', 'one ranked result per player per day');
+});
+
+test('test mode stores results unranked and allows repeats', async () => {
+  const { body } = await signUp('testmode', 'tester');
+  const first = await submitPar('testmode', body.token);
+  assert.equal(first.status, 201);
+  assert.equal(first.body.ranked, false);
+  assert.equal((await submitPar('testmode', body.token, 50)).status, 201);
+  const test = await call('testmode', 'POST', '/submit', { token: body.token, body: { puzzleId: 'arco-test-k2x9', layout: puzzle.par.layout, points: 12, percent: 30 } });
+  assert.equal(test.status, 201, 'browser made test puzzles are taken on shape alone');
+  assert.equal((await call('testmode', 'POST', '/submit', { token: body.token, body: { puzzleId: 'arco-test-k2x9', layout: { pieces: 'x' }, points: 12, percent: 30 } })).body.error, 'bad-layout');
+  const board = await call('testmode', 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token: body.token });
+  assert.equal(board.body.total, 1, 'best result per player');
+  assert.equal(board.body.top[0].percent, 100);
+});
+
+test('the leaderboard ranks by percent, ties to the earlier result, and shows your own rank', async () => {
+  const before = (await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`)).body.total;
+  const points = [40, 90, 60, 90, 20, 75, 10, 30, 50, 85, 5, 2];
+  const players = [];
+  for (const [index, score] of points.entries()) {
+    const { body } = await signUp('ranked', `board_${index}`);
+    assert.equal((await submitPar('ranked', body.token, score)).status, 201);
+    players.push({ token: body.token, name: `board_${index}`, percent: percentOf(score) });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const last = players[points.indexOf(2)];
+  const board = await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token: last.token });
+  assert.equal(board.body.total, before + points.length);
+  assert.equal(board.body.top.length, 10);
+  const percents = board.body.top.map((row) => row.percent);
+  assert.deepEqual(percents, [...percents].sort((first, second) => second - first));
+  assert.ok(board.body.top.every((row, index) => row.rank === index + 1 && /^#\d{3}-\d{3}$/.test(row.playerId)));
+  // Two players on 96%: board_1 sent first
+  const tied = board.body.top.filter((row) => row.username === 'board_1' || row.username === 'board_3').map((row) => row.username);
+  assert.deepEqual(tied, ['board_1', 'board_3']);
+  assert.deepEqual(board.body.you, { rank: board.body.total, total: board.body.total }, 'the 2% player is last');
+  assert.ok(!board.body.top.some((row) => row.you));
+  const signedOut = await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`);
+  assert.equal(signedOut.body.you, null);
+});
+
+test('sign up and sign in are rate limited per address', async () => {
+  const address = '10.200.0.1';
+  const codes = [];
+  for (let index = 0; index < 6; index++) codes.push((await call('ranked', 'POST', '/signup', { body: { username: `flood_${index}`, password: PASSWORD }, address })).status);
+  assert.deepEqual(codes, [201, 201, 201, 201, 201, 429]);
+  const signIns = [];
+  for (let index = 0; index < 11; index++) signIns.push((await call('ranked', 'POST', '/signin', { body: { username: 'flood_0', password: 'guess guess' }, address: '10.200.0.2' })).status);
+  assert.deepEqual(signIns, [...Array(10).fill(401), 429]);
+  assert.equal((await call('ranked', 'POST', '/signin', { body: { username: 'flood_0', password: PASSWORD }, address: '10.200.0.3' })).status, 200, 'other addresses unaffected');
+});
+
+test('the verify script re-scores a layout and flags a wrong score', () => {
+  const row = { id: 7, puzzle_id: puzzle.id, puzzle_date: TEST_DATE, points: puzzle.par.points, percent: 100, layout: JSON.stringify(puzzle.par.layout) };
+  const parsed = () => JSON.parse(JSON.stringify(puzzle));
+  assert.deepEqual(verifyRow(row, parsed), { id: 7, verified: 1, points: puzzle.par.points, percent: 100, reason: null });
+  const inflated = verifyRow({ ...row, points: puzzle.par.points + 20, percent: percentOf(puzzle.par.points + 20) }, parsed);
+  assert.equal(inflated.verified, -1);
+  assert.equal(inflated.reason, 'score-differs');
+  const broken = verifyRow({ ...row, layout: JSON.stringify({ ...puzzle.par.layout, pieces: [...puzzle.par.layout.pieces, puzzle.par.layout.pieces[0]] }) }, parsed);
+  assert.equal(broken.verified, -1);
+  assert.equal(broken.reason, 'over-count');
+  assert.equal(verifyRow({ ...row, puzzle_id: 'arco-2030-01-01', puzzle_date: '2030-01-01' }).reason, 'no-puzzle');
+  assert.equal(updateSql([{ id: 7, verified: 1 }, { id: '8; DROP', verified: -1 }]), 'UPDATE results SET verified = 1 WHERE id = 7;\nUPDATE results SET verified = -1 WHERE id = NaN;');
+});
