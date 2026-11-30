@@ -1,21 +1,29 @@
 # Arco API
 
-A Cloudflare Worker (`arco-api`) with a D1 database (`arco`). It handles accounts, Daily submissions and the daily board. The site works without it; only the board needs an account.
+A Cloudflare Worker (`arco-api`) with a D1 database (`arco`). It handles accounts, Daily submissions, the boards, profiles, badges and syncing saved modules and residents. The site works without it; only the boards and sync need an account.
 
 On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 
 ## What it does
 
 - `POST /signup`, `POST /signin`, `POST /signout`, `GET /me`, `POST /account/delete`
-- `POST /submit`: the puzzle id, layout, points and percent of a Daily result
+- `POST /account/username`: a new username, once every 24 hours; the old one is free at once
+- `POST /account/password/check` then `POST /account/password`: the current password buys a 5 minute ticket, then the ticket and the new password set it and sign out every other session. Two requests, so each does one password hash and stays inside the CPU budget.
+- `POST /account/showcase`: up to 3 of your badge ids to pin (an empty list goes back to the newest three)
+- `GET /sync`, `POST /sync`: saved modules (200 at most) and residents (100 at most), one row per item with its changed time; newer wins, deletions are kept for 180 days so other devices hear about them
+- `POST /submit`: the puzzle id, layout, points and percent of today's Daily
 - `GET /leaderboard?puzzle=arco-YYYY-MM-DD`: the top 10 by percent (ties go to the earlier result) and your own rank
+- `GET /profile?id=000-002` (dash and # optional): username, id, joined date, avatar, badges (showcase first), stats and the last 7 dailies
+- `GET /boards?kind=streak|wins|average`: all-time top 10 and your own place; average needs 10 or more dailies
 - `GET /health`
+
+Usernames are 2 to 20 printable ASCII characters (letters, digits and marks like `:D` or `<3`), with at least one letter or digit, no spaces, and none of `#`, `@`, `/`, `\`, the backtick or `"`. They are unique ignoring case. The blocklist reads a name with its punctuation removed and part by part.
+
+The server never takes a resident's rarity, event or held item from the browser: it stores common and none until a server side system grants them.
 
 Passwords are hashed with PBKDF2-SHA256 (10,000 iterations, random salt per user) after an HMAC with a server secret, `PASSWORD_PEPPER`. The iteration count is low because the free plan allows about 10 ms of CPU per request, and 10,000 iterations already take about 6 ms. Session tokens last 60 days; the database keeps only their SHA-256.
 
 Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does not re-score. It checks the cheap things (the puzzle exists, tray counts, anchors untouched, the percent matches the points, one ranked result per player per day) and stores the result as unverified. `tools/verify-scores.js` re-scores stored layouts later.
-
-While `DAILY_TEST_MODE` is `"1"` in `wrangler.toml`, nothing is ranked.
 
 ## Deploy (first time)
 
@@ -30,11 +38,23 @@ While `DAILY_TEST_MODE` is `"1"` in `wrangler.toml`, nothing is ranked.
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Going live with ranked Dailies
+## Deploy this update (ranked Dailies, profiles, sync, badges)
 
-1. Set `DAILY_TEST_MODE = false` in `js/config.js` and `DAILY_TEST_MODE = "0"` in `wrangler.toml` (the top `[vars]`).
-2. Make sure today's and the coming days' files are in `puzzles/` and pushed.
-3. `npx.cmd wrangler deploy`, then push the site.
+From PowerShell, in this order:
+
+1. `cd server`
+2. `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes). `0002_ranked.sql` deletes every stored result (all test data); `0003_profiles.sql` adds the rename and showcase columns, the badge tables with the Creator badge, the sync table, and drops the unused `collections` and `residents` tables.
+3. `npx.cmd wrangler deploy`, right after step 2: the old Worker still names the dropped tables when deleting an account.
+4. `cd ..`, then `node tools/grant-badge.js --player 000-002 --badge creator`. It should print `Granted creator to #000-002.` Leave out the `#` in PowerShell, where it starts a comment.
+5. Push main. The Worker reads daily files from Pages, so today's file has to be there.
+
+## Daily files
+
+`node tools/gen-dailies.js --through YYYY-MM-DD` writes the days after today (Eastern) that have no file yet; `--force` rewrites those future days when puzzle rules change. Today's and past files are never changed. If a day has no file, the Daily tab says so and offers Infinite.
+
+## Badges
+
+`node tools/grant-badge.js --player 000-002 --badge creator [--note "text"]` grants a badge on the live database (a second grant only updates the note); add `--remove` to take it away, `--local` for the local dev database. New badges are added with a migration. There is no admin page or endpoint.
 
 ## Checking scores
 
@@ -52,8 +72,10 @@ From the repo root:
 
 ## Tests
 
-`cd server`, then `npm.cmd test`. The tests start two local Workers with their own temporary D1 databases (one ranked, one in test mode) and a small file server for the daily files. Nothing touches the live database.
+`cd server`, then `npm.cmd test`. `api.test.js` starts a local Worker on its own temporary D1 database and a small file server for the daily files; `profile.test.js` runs the Worker's handler in Node on an in-memory SQLite stand-in for D1 (`tests/d1shim.js`), so it can seed months of results. Nothing touches the live database.
 
 ## Measuring
 
 `server/bench/` is a separate Worker that scores three daily par layouts and times PBKDF2. Run it with `npx.cmd wrangler dev` from that folder and open `/score?day=24` or `/pbkdf2?it=10000`. It is never deployed.
+
+`node bench/cpu.js` (from `server/`) seeds 500 players with 90 days of results and times the Worker's own JavaScript for each new endpoint, leaving out the time spent in SQLite (D1 runs queries outside the Worker).
