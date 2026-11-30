@@ -4,6 +4,7 @@ import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
 import { SYNC_KINDS } from '../src/config.js';
 import { badgeSql } from '../../tools/grant-badge.js';
+import { rebuildStatsSql } from '../src/stats.js';
 
 const TEST_DATE = '2026-11-29'; // pinned Eastern today
 const PEPPER = 'local test pepper'; // never the production secret
@@ -24,10 +25,11 @@ async function call(env, method, path, { body, token } = {}) {
 
 const signUp = async (env, username, password = PASSWORD) => (await call(env, 'POST', '/signup', { body: { username, password } })).body;
 
-// Results straight into the table: [date, percent, verified, ranked]
+// Results straight into the table: [date, percent, verified, ranked]; the stats row is rebuilt as verify does
 function addResults(env, userId, rows) {
   const insert = env.DB.db.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   for (const [date, percent, verified = 0, ranked = 1] of rows) insert.run(userId, `arco-${date}`, date, percent, percent, '{}', Date.parse(date), verified, ranked);
+  env.DB.db.exec(rebuildStatsSql([userId]));
 }
 
 test('usernames: punctuation and short faces are fine, shown back exactly as typed', async () => {

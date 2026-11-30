@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker from '../src/index.js';
+import { createD1, applyMigration } from './d1shim.js';
+import { rebuildStatsSql } from '../src/stats.js';
+import { updateSql } from '../../tools/verify-scores.js';
+
+const PEPPER = 'local test pepper'; // never the production secret
+const PASSWORD = 'concrete slab 9'; // shared test password
+const PUZZLE_DIR = new URL('../../puzzles/', import.meta.url); // committed daily files
+
+const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: '2026-11-29', PUZZLE_BASE: 'http://puzzles/' });
+
+let addressCount = 0;
+async function call(env, method, path, { body, token } = {}) {
+  const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': `10.2.0.${++addressCount % 250}` };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await worker.fetch(new Request(`http://worker${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  return { status: response.status, body: await response.json() };
+}
+
+const signUp = async (env, username) => (await call(env, 'POST', '/signup', { body: { username, password: PASSWORD } })).body;
+const puzzleOn = (date) => JSON.parse(readFileSync(new URL(`${date}.json`, PUZZLE_DIR), 'utf8'));
+const statsRow = (env, userId) => ({ ...env.DB.db.prepare('SELECT * FROM user_stats WHERE user_id = ?').get(userId) });
+
+// Results straight into the table, then the stats rebuilt as verify does: [date, percent, verified, ranked]
+function addResults(env, userId, rows) {
+  const insert = env.DB.db.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const [date, percent, verified = 0, ranked = 1] of rows) insert.run(userId, `arco-${date}`, date, percent, percent, '{}', Date.parse(date), verified, ranked);
+  env.DB.db.exec(rebuildStatsSql([userId]));
+}
+
+// The Worker's daily file fetch served from the repo
+async function servePuzzles(work) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    try {
+      return new Response(readFileSync(new URL(String(url).split('/').pop(), PUZZLE_DIR), 'utf8'), { status: 200 });
+    } catch {
+      return new Response('', { status: 404 });
+    }
+  };
+  try {
+    return await work();
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+test('user_stats: each submit updates the row in the same request and matches a rebuild', async () => {
+  const env = makeEnv();
+  const player = await signUp(env, 'daily_player');
+  const id = player.user.id;
+  // [date, share of par]: two days, a gap, then three days
+  const plays = [['2026-11-20', 1], ['2026-11-21', 0.5], ['2026-11-23', 1.2], ['2026-11-24', 1], ['2026-11-25', 0.75]];
+  const percents = [];
+  await servePuzzles(async () => {
+    for (const [date, share] of plays) {
+      env.TEST_DATE = date;
+      const puzzle = puzzleOn(date);
+      const points = Math.round(puzzle.par.points * share);
+      const percent = Math.round((points / puzzle.par.points) * 100);
+      percents.push(percent);
+      const sent = await call(env, 'POST', '/submit', { token: player.token, body: { puzzleId: puzzle.id, layout: puzzle.par.layout, points, percent } });
+      assert.equal(sent.status, 201, date);
+      const live = statsRow(env, id);
+      env.DB.db.exec(rebuildStatsSql([id]));
+      assert.deepEqual(live, statsRow(env, id), `incremental row equals a rebuild on ${date}`);
+    }
+    const last = puzzleOn('2026-11-25');
+    const again = await call(env, 'POST', '/submit', { token: player.token, body: { puzzleId: last.id, layout: last.par.layout, points: last.par.points, percent: 100 } });
+    assert.equal(again.body.error, 'already-submitted');
+  });
+  const row = statsRow(env, id);
+  const wins = percents.filter((percent) => percent >= 100).length;
+  const sum = percents.reduce((total, percent) => total + percent, 0);
+  assert.deepEqual([row.played, row.wins, row.percent_sum, row.best, row.streak, row.best_streak, row.last_date], [5, wins, sum, Math.max(...percents), 3, 3, '2026-11-25'], 'a refused second submit changes nothing');
+  env.TEST_DATE = '2026-11-26';
+  const shown = (await call(env, 'GET', '/profile?id=000-001')).body;
+  assert.deepEqual(shown.stats, { streak: 3, bestStreak: 3, wins, played: 5, average: Math.round((sum / 5) * 10) / 10, best: Math.max(...percents) }, 'alive the day after');
+  assert.equal(shown.lastDaily, '2026-11-25');
+  env.TEST_DATE = '2026-11-27';
+  assert.equal((await call(env, 'GET', '/profile?id=000-001')).body.stats.streak, 0, 'gone after a missed day');
+});
+
+test('user_stats: the migration backfills every player from counted results only', () => {
+  const db = createD1({ before: '0004' }).db;
+  const addUser = db.prepare("INSERT INTO users (username, username_key, salt, password_hash, created) VALUES (?, ?, '00', 'x', 0)");
+  for (const name of ['a', 'b', 'c']) addUser.run(name, name);
+  const insert = db.prepare("INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?, ?, ?, ?, ?, '{}', 0, ?, ?)");
+  const rows = [
+    [1, '2026-11-01', 100], [1, '2026-11-02', 80], [1, '2026-11-03', 120], [1, '2026-11-05', 100], [1, '2026-11-06', 90],
+    [1, '2026-11-04', 300, -1], [1, '2026-11-07', 300, 0, 0],
+    [2, '2026-11-10', 50, -1],
+    [3, '2026-11-20', 100, 1],
+  ];
+  for (const [user, date, percent, verified = 0, ranked = 1] of rows) insert.run(user, `arco-${date}`, date, percent, percent, verified, ranked);
+  applyMigration(db, '0004_user_stats.sql');
+  const all = () => db.prepare('SELECT * FROM user_stats ORDER BY user_id').all().map((row) => ({ ...row }));
+  const backfilled = all();
+  assert.deepEqual(backfilled, [
+    { user_id: 1, played: 5, wins: 3, percent_sum: 490, average: 98, best: 120, streak: 2, best_streak: 3, last_date: '2026-11-06' },
+    { user_id: 3, played: 1, wins: 1, percent_sum: 100, average: 100, best: 100, streak: 1, best_streak: 1, last_date: '2026-11-20' },
+  ], 'a player with only refused results gets no row');
+  db.exec(rebuildStatsSql());
+  assert.deepEqual(all(), backfilled, 'migration and rebuild agree');
+});
+
+test('a verify mismatch rebuilds that player\'s stats', async () => {
+  const env = makeEnv();
+  const player = await signUp(env, 'checked');
+  addResults(env, player.user.id, [['2026-11-27', 100], ['2026-11-28', 100], ['2026-11-29', 100]]);
+  const rows = env.DB.db.prepare('SELECT id, user_id FROM results ORDER BY puzzle_date').all();
+  env.DB.db.exec(updateSql([{ id: rows[0].id, verified: 1 }, { id: rows[1].id, verified: -1 }, { id: rows[2].id, verified: 1 }], rows));
+  const after = statsRow(env, player.user.id);
+  assert.deepEqual([after.played, after.wins, after.streak, after.best_streak], [2, 2, 1, 1]);
+});
+
+test('all-time boards read user_stats: order, ties, your place, and the first showcase badge beside a name', async () => {
+  const env = makeEnv();
+  const players = [];
+  for (const name of ['p1', 'p2', 'p3', 'p4']) players.push(await signUp(env, name));
+  const days = (count) => Array.from({ length: count }, (unused, index) => [new Date(Date.parse('2026-11-01') + index * 86400000).toISOString().slice(0, 10), 100]);
+  addResults(env, players[0].user.id, days(3));
+  addResults(env, players[1].user.id, days(5));
+  addResults(env, players[2].user.id, days(5));
+  addResults(env, players[3].user.id, days(1));
+  env.DB.db.prepare("INSERT INTO badges (id, name, description, art, colour, created) VALUES ('early', 'Early', 'd', 'early', '#000000', 0)").run();
+  const grant = env.DB.db.prepare('INSERT INTO user_badges (user_id, badge_id, granted) VALUES (?, ?, ?)');
+  grant.run(players[2].user.id, 'creator', 1);
+  grant.run(players[2].user.id, 'early', 2);
+  const board = async (token) => (await call(env, 'GET', '/boards?kind=streak', { token })).body;
+  let shown = await board(players[3].token);
+  assert.deepEqual(shown.top.map((row) => [row.rank, row.username, row.value]), [[1, 'p2', 5], [2, 'p3', 5], [3, 'p1', 3], [4, 'p4', 1]], 'ties go to the lower id');
+  assert.deepEqual(shown.you, { rank: 4, total: 4, value: 1 });
+  assert.deepEqual(shown.top[1].badge, { id: 'early', name: 'Early', art: 'early', colour: '#000000' }, 'newest badge when nothing is pinned');
+  assert.equal(shown.top[0].badge, null);
+  await call(env, 'POST', '/account/showcase', { token: players[2].token, body: { badges: ['creator'] } });
+  shown = await board();
+  assert.equal(shown.top[1].badge.id, 'creator', 'a pinned badge comes first');
+  assert.equal(shown.you, null);
+  const daily = await call(env, 'GET', '/leaderboard?puzzle=arco-2026-11-01');
+  assert.deepEqual(daily.body.top.map((row) => [row.username, row.badge && row.badge.id]), [['p1', null], ['p2', null], ['p3', 'creator'], ['p4', null]]);
+});
+
+test('avatar: a saved resident\'s looks and name, or back to the grey peg', async () => {
+  const env = makeEnv();
+  const player = await signUp(env, 'portrait');
+  const set = (avatar, token = player.token) => call(env, 'POST', '/account/avatar', { token, body: { avatar } });
+  assert.equal((await set({ looks: 1234, name: 'Ada Vance', rarity: 'legendary' })).status, 200);
+  assert.deepEqual((await call(env, 'GET', '/profile?id=000-001')).body.avatar, { looks: 1234, name: 'Ada Vance' }, 'rarity is the server\'s to grant');
+  for (const bad of [{ looks: -1, name: 'x' }, { looks: 1.5, name: 'x' }, { looks: 1, name: '' }, { looks: 1, name: 'x'.repeat(41) }, 'peg']) {
+    assert.equal((await set(bad)).body.error, 'bad-avatar', JSON.stringify(bad));
+  }
+  assert.equal((await set(null)).status, 200);
+  assert.equal((await call(env, 'GET', '/profile?id=000-001')).body.avatar, null);
+  assert.equal((await set(null, '')).status, 401);
+});

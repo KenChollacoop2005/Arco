@@ -1,14 +1,14 @@
 import {
   SITE_ORIGIN, LOCAL_ORIGIN, MAX_BODY_BYTES, MAX_LAYOUT_BYTES, PASSWORD_MIN, PASSWORD_MAX,
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
-  SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS,
+  SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
 } from './config.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk } from './auth.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
 import { planSync, itemView } from './sync.js';
-import { PROFILE_STATS_SQL, RECENT_SQL, BADGES_SQL, boardSql, BOARD_TOP, statsView, orderBadges, boardView } from './stats.js';
+import { ADD_RESULT_SQL, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, boardView } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
 import { easternDate, dailyId, parsePuzzle } from '../../js/core/daily.js';
@@ -197,7 +197,7 @@ async function deleteAccount(request, env) {
   const password = typeof body.password === 'string' ? body.password.slice(0, PASSWORD_MAX) : '';
   if (!(await checkPassword(password, user.salt, user.password_hash, pepperOf(env)))) throw new Refusal(401, 'wrong-password');
   // One batch, so a failure leaves nothing half deleted
-  await env.DB.batch(['sessions', 'results', 'sync_items', 'user_badges', 'users'].map((table) =>
+  await env.DB.batch(['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'users'].map((table) =>
     env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)));
   return { status: 200, body: { ok: true } };
 }
@@ -222,10 +222,14 @@ async function submit(request, env) {
   if (!puzzle || puzzle.id !== puzzleId) throw new Refusal(404, 'no-puzzle');
   const problems = lightProblems(puzzle, layout, { points, percent });
   if (problems.length > 0) throw new Refusal(400, problems[0]);
+  // Result and stats row in one batch, so both land or neither
   try {
-    const row = await env.DB.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) RETURNING id')
-      .bind(user.id, puzzleId, date, points, percent, layoutText, Date.now(), VERIFIED.unchecked).first();
-    return { status: 201, body: { id: row.id, ranked: true, verified: false } };
+    const [stored] = await env.DB.batch([
+      env.DB.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) RETURNING id')
+        .bind(user.id, puzzleId, date, points, percent, layoutText, Date.now(), VERIFIED.unchecked),
+      env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, percent, dayBefore(date)),
+    ]);
+    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false } };
   } catch {
     throw new Refusal(409, 'already-submitted');
   }
@@ -244,11 +248,11 @@ async function leaderboard(request, env) {
        SELECT user_id, points, percent, submitted, ROW_NUMBER() OVER (ORDER BY percent DESC, submitted ASC, user_id ASC) AS place, COUNT(*) OVER () AS total
        FROM best WHERE pick = 1
      )
-     SELECT board.place, board.total, board.points, board.percent, board.user_id, users.username
+     SELECT board.place, board.total, board.points, board.percent, board.user_id, users.username, users.showcase, ${badgesJsonSql('board.user_id')}
      FROM board JOIN users ON users.id = board.user_id
      WHERE board.place <= ?2 OR board.user_id = ?3 ORDER BY board.place`,
   ).bind(puzzleId, LEADERBOARD_TOP, user ? user.id : 0).all();
-  const row = (entry) => ({ rank: entry.place, username: entry.username, playerId: formatPlayerId(entry.user_id), points: entry.points, percent: entry.percent, you: !!user && entry.user_id === user.id });
+  const row = (entry) => ({ rank: entry.place, username: entry.username, playerId: formatPlayerId(entry.user_id), badge: firstBadge(entry.badges_json, entry.showcase), points: entry.points, percent: entry.percent, you: !!user && entry.user_id === user.id });
   const total = results.length > 0 ? results[0].total : 0;
   const own = user ? results.find((entry) => entry.user_id === user.id) : null;
   return { status: 200, body: { puzzleId, total, top: results.filter((entry) => entry.place <= LEADERBOARD_TOP).map(row), you: own ? { rank: own.place, total } : null } };
@@ -294,13 +298,28 @@ async function setShowcase(request, env) {
   return { status: 200, body: { ok: true } };
 }
 
+// Avatar is a saved resident's looks and name, or null for the grey peg; frames stay the server's to grant
+async function setAvatar(request, env) {
+  const user = await needUser(request, env);
+  const { avatar } = await readBody(request);
+  if (avatar === null) {
+    await env.DB.prepare('UPDATE users SET avatar = NULL WHERE id = ?1').bind(user.id).run();
+    return { status: 200, body: { avatar: null } };
+  }
+  const name = avatar && typeof avatar.name === 'string' ? avatar.name.trim() : '';
+  if (!avatar || !Number.isInteger(avatar.looks) || avatar.looks < 0 || avatar.looks > AVATAR_LOOKS_MAX || !name || name.length > AVATAR_NAME_MAX) throw new Refusal(400, 'bad-avatar');
+  const stored = { looks: avatar.looks, name };
+  await env.DB.prepare('UPDATE users SET avatar = ?1 WHERE id = ?2').bind(JSON.stringify(stored), user.id).run();
+  return { status: 200, body: { avatar: stored } };
+}
+
 // Public profile by player id, with or without the dash
 async function profile(request, env) {
   const id = parsePlayerId(new URL(request.url).searchParams.get('id') || '');
   if (!id) throw new Refusal(400, 'bad-player-id');
   const [users, stats, badges, recent] = await env.DB.batch([
     env.DB.prepare('SELECT id, username, avatar, created, showcase FROM users WHERE id = ?1').bind(id),
-    env.DB.prepare(PROFILE_STATS_SQL).bind(id, dayBefore(today(env))),
+    env.DB.prepare(STATS_SQL).bind(id),
     env.DB.prepare(BADGES_SQL).bind(id),
     env.DB.prepare(RECENT_SQL).bind(id),
   ]);
@@ -312,7 +331,8 @@ async function profile(request, env) {
       username: row.username, playerId: formatPlayerId(row.id), joined: easternDate(new Date(row.created)),
       avatar: row.avatar ? JSON.parse(row.avatar) : null,
       badges: orderBadges(badges.results, row.showcase ? JSON.parse(row.showcase) : null),
-      stats: statsView(stats.results[0]),
+      stats: statsView(stats.results[0], dayBefore(today(env))),
+      lastDaily: stats.results[0] ? stats.results[0].last_date : null,
       recent: recent.results.map((entry) => ({ puzzleId: entry.puzzle_id, date: entry.puzzle_date, points: entry.points, percent: entry.percent })),
     },
   };
@@ -323,8 +343,13 @@ async function allTimeBoard(request, env) {
   const kind = new URL(request.url).searchParams.get('kind');
   if (!ALL_TIME_BOARDS.includes(kind)) throw new Refusal(400, 'bad-board');
   const user = await sessionUser(request, env);
-  const { results } = await env.DB.prepare(boardSql(kind)).bind(BOARD_TOP, user ? user.id : 0).all();
-  return { status: 200, body: boardView(kind, results, user ? user.id : 0) };
+  const sql = boardStatements(kind);
+  const [top, mine, count] = await env.DB.batch([
+    env.DB.prepare(sql.top).bind(BOARD_TOP),
+    env.DB.prepare(sql.you).bind(user ? user.id : 0),
+    env.DB.prepare(sql.total),
+  ]);
+  return { status: 200, body: boardView(kind, top.results, mine.results[0] || null, count.results[0].total, user ? user.id : 0) };
 }
 
 const ROUTES = {
@@ -336,6 +361,7 @@ const ROUTES = {
   'POST /account/password/check': checkCurrentPassword,
   'POST /account/password': changePassword,
   'POST /account/showcase': setShowcase,
+  'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,
   'POST /sync': syncWrite,
   'GET /profile': profile,

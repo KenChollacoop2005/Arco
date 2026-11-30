@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { parsePuzzle, dailyPath, dailyId } from '../js/core/daily.js';
+import { rebuildStatsSql } from '../server/src/stats.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // repo root
 const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangler project
@@ -38,8 +39,13 @@ export function verifyRow(row, loadPuzzle = puzzleFor) {
   return { id: row.id, verified: same ? MATCH : MISMATCH, points: result.score.points, percent: result.score.percent, reason: same ? null : 'score-differs' };
 }
 
-// SQL that stores the verdicts
-export const updateSql = (verdicts) => verdicts.map((verdict) => `UPDATE results SET verified = ${verdict.verified} WHERE id = ${Number(verdict.id)};`).join('\n');
+// SQL that stores the verdicts, then rebuilds the stats of players who lost a result
+export function updateSql(verdicts, rows = []) {
+  const flags = verdicts.map((verdict) => `UPDATE results SET verified = ${verdict.verified} WHERE id = ${Number(verdict.id)};`).join('\n');
+  const owners = new Map(rows.map((row) => [row.id, row.user_id]));
+  const lost = [...new Set(verdicts.filter((verdict) => verdict.verified === MISMATCH).map((verdict) => owners.get(verdict.id)).filter(Number.isInteger))];
+  return lost.length > 0 ? `${flags}\n${rebuildStatsSql(lost)}` : flags;
+}
 
 // Runs a SQL file through wrangler, local or remote
 function d1(name, sql, where, persistTo) {
@@ -66,7 +72,7 @@ function run() {
   const bad = verdicts.filter((verdict) => verdict.verified === MISMATCH).length;
   console.log(`${rows.length} checked, ${rows.length - bad} match, ${bad} mismatch`);
   if (verdicts.length === 0 || flags.has('--dry')) return;
-  d1('verify-update.sql', updateSql(verdicts), where, persistTo);
+  d1('verify-update.sql', updateSql(verdicts, rows), where, persistTo);
   console.log('Verified flags written.');
 }
 

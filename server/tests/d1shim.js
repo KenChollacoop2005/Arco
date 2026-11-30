@@ -4,10 +4,13 @@ import { performance } from 'node:perf_hooks';
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url); // the real schema
 
+export const MIGRATION_FILES = readdirSync(MIGRATIONS).filter((file) => file.endsWith('.sql')).sort(); // in apply order
+export const applyMigration = (db, name) => db.exec(readFileSync(new URL(name, MIGRATIONS), 'utf8'));
+
 // In-memory D1 stand-in on node:sqlite; spent counts ms inside SQLite, which a real Worker waits on
-export function createD1() {
+export function createD1({ before = null } = {}) {
   const db = new DatabaseSync(':memory:');
-  for (const name of readdirSync(MIGRATIONS).filter((file) => file.endsWith('.sql')).sort()) db.exec(readFileSync(new URL(name, MIGRATIONS), 'utf8'));
+  for (const name of MIGRATION_FILES.filter((file) => before === null || file < before)) applyMigration(db, name);
   const shim = { db, spent: 0, statements: 0 };
   const timed = (work) => {
     const started = performance.now();

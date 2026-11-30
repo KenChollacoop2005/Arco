@@ -2,55 +2,82 @@ import { WIN_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOA
 import { formatPlayerId } from '../../js/core/playerid.js';
 
 const COUNTED = 'ranked = 1 AND verified >= 0'; // results that count toward stats
+const STATS_COLUMNS = 'user_id, played, wins, percent_sum, average, best, streak, best_streak, last_date'; // user_stats columns
 
-// One player's stats in one statement; ?1 player, ?2 yesterday (a streak still alive)
-export const PROFILE_STATS_SQL = `
+// One counted result folded into a player's row; ?1 player, ?2 date, ?3 percent, ?4 day before
+export const ADD_RESULT_SQL = `
+INSERT INTO user_stats (${STATS_COLUMNS}) VALUES (?1, 1, ?3 >= ${WIN_PERCENT}, ?3, ?3, ?3, 1, 1, ?2)
+ON CONFLICT (user_id) DO UPDATE SET
+  played = played + 1,
+  wins = wins + excluded.wins,
+  percent_sum = percent_sum + excluded.percent_sum,
+  average = CAST(percent_sum + excluded.percent_sum AS REAL) / (played + 1),
+  best = MAX(best, excluded.best),
+  streak = CASE WHEN last_date = ?4 THEN streak + 1 ELSE 1 END,
+  best_streak = MAX(best_streak, CASE WHEN last_date = ?4 THEN streak + 1 ELSE 1 END),
+  last_date = excluded.last_date`;
+
+// Rows rebuilt from results, for every player or a list of ids (backfill and verify)
+export function rebuildStatsSql(userIds = null) {
+  const only = userIds === null ? '' : ` AND user_id IN (${userIds.map((id) => Number(id)).join(', ')})`;
+  return `DELETE FROM user_stats WHERE true${only};
 WITH mine AS (
-  SELECT puzzle_date, percent FROM results WHERE user_id = ?1 AND ${COUNTED}
+  SELECT user_id, puzzle_date, percent FROM results WHERE ${COUNTED}${only}
 ), days AS (
-  SELECT puzzle_date, julianday(puzzle_date) - ROW_NUMBER() OVER (ORDER BY puzzle_date) AS run FROM mine
+  SELECT user_id, puzzle_date, julianday(puzzle_date) - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY puzzle_date) AS run FROM mine
 ), runs AS (
-  SELECT COUNT(*) AS length, MAX(puzzle_date) AS last FROM days GROUP BY run
+  SELECT user_id, COUNT(*) AS length, MAX(puzzle_date) AS last FROM days GROUP BY user_id, run
+), totals AS (
+  SELECT user_id, COUNT(*) AS played, SUM(percent >= ${WIN_PERCENT}) AS wins, SUM(percent) AS percent_sum, MAX(percent) AS best, MAX(puzzle_date) AS last_date FROM mine GROUP BY user_id
 )
-SELECT
-  (SELECT COUNT(*) FROM mine) AS played,
-  (SELECT COALESCE(SUM(percent >= ${WIN_PERCENT}), 0) FROM mine) AS wins,
-  (SELECT AVG(percent) FROM mine) AS average,
-  (SELECT MAX(percent) FROM mine) AS best,
-  (SELECT COALESCE(MAX(length), 0) FROM runs) AS best_streak,
-  (SELECT COALESCE(MAX(length), 0) FROM runs WHERE last >= ?2) AS streak`;
+INSERT INTO user_stats (${STATS_COLUMNS})
+SELECT totals.user_id, played, wins, percent_sum, CAST(percent_sum AS REAL) / played, best,
+  (SELECT length FROM runs WHERE runs.user_id = totals.user_id AND runs.last = totals.last_date),
+  (SELECT MAX(length) FROM runs WHERE runs.user_id = totals.user_id),
+  last_date
+FROM totals;`;
+}
+
+export const STATS_SQL = `SELECT ${STATS_COLUMNS} FROM user_stats WHERE user_id = ?1`;
 
 export const RECENT_SQL = `SELECT puzzle_id, puzzle_date, points, percent FROM results WHERE user_id = ?1 AND ${COUNTED} ORDER BY puzzle_date DESC LIMIT ${RECENT_DAILIES}`;
 
 export const BADGES_SQL = 'SELECT badges.id, badges.name, badges.description, badges.art, badges.colour, user_badges.granted FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ?1 ORDER BY user_badges.granted DESC, badges.id';
 
-// Per player value for each all-time board; ties go to the earlier player id
-const BOARD_VALUES = {
-  streak: `WITH days AS (
-      SELECT user_id, julianday(puzzle_date) - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY puzzle_date) AS run FROM results WHERE ${COUNTED}
-    ), runs AS (SELECT user_id, COUNT(*) AS length FROM days GROUP BY user_id, run)
-    SELECT user_id, MAX(length) AS value, NULL AS played FROM runs GROUP BY user_id`,
-  wins: `SELECT user_id, SUM(percent >= ${WIN_PERCENT}) AS value, NULL AS played FROM results WHERE ${COUNTED} GROUP BY user_id HAVING value > 0`,
-  average: `SELECT user_id, AVG(percent) AS value, COUNT(*) AS played FROM results WHERE ${COUNTED} GROUP BY user_id HAVING COUNT(*) >= ${AVERAGE_BOARD_MIN}`,
-};
+// A player's badges as JSON, for the small badge beside a board name
+export const badgesJsonSql = (userColumn) => `(SELECT json_group_array(json_object('id', badges.id, 'name', badges.name, 'art', badges.art, 'colour', badges.colour, 'granted', user_badges.granted))
+  FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ${userColumn}) AS badges_json`;
 
-// Top rows of an all-time board and your own place; ?1 top size, ?2 your id
-export const boardSql = (kind) => `
-WITH value AS (${BOARD_VALUES[kind]}),
-board AS (SELECT user_id, value, played, ROW_NUMBER() OVER (ORDER BY value DESC, user_id ASC) AS place, COUNT(*) OVER () AS total FROM value)
-SELECT board.place, board.total, board.value, board.played, board.user_id, users.username
-FROM board JOIN users ON users.id = board.user_id
-WHERE board.place <= ?1 OR board.user_id = ?2 ORDER BY board.place`;
+// Column and filter of each all-time board; ties go to the lower player id
+export const BOARDS = {
+  streak: { column: 'best_streak', where: (table) => `${table}.best_streak > 0` },
+  wins: { column: 'wins', where: (table) => `${table}.wins > 0` },
+  average: { column: 'average', where: (table) => `${table}.played >= ${AVERAGE_BOARD_MIN}` },
+};
 
 export const BOARD_TOP = LEADERBOARD_TOP; // rows shown on an all-time board
 
+// Top rows, your own row with its place, and the total; ?1 top size, ?2 your id
+export function boardStatements(kind) {
+  const { column, where } = BOARDS[kind];
+  return {
+    top: `SELECT user_stats.user_id, user_stats.${column} AS value, user_stats.played, users.username, users.showcase, ${badgesJsonSql('user_stats.user_id')}
+      FROM user_stats JOIN users ON users.id = user_stats.user_id WHERE ${where('user_stats')} ORDER BY user_stats.${column} DESC, user_stats.user_id ASC LIMIT ?1`,
+    you: `SELECT me.${column} AS value, me.played, 1 + (SELECT COUNT(*) FROM user_stats AS other WHERE ${where('other')}
+        AND (other.${column} > me.${column} OR (other.${column} = me.${column} AND other.user_id < me.user_id))) AS place
+      FROM user_stats AS me WHERE me.user_id = ?1 AND ${where('me')}`,
+    total: `SELECT COUNT(*) AS total FROM user_stats WHERE ${where('user_stats')}`,
+  };
+}
+
 const tenth = (value) => Math.round(value * 10) / 10;
 
-// Stats row as sent
-export function statsView(row) {
+// Stats row as sent; the streak is alive while the last daily is today or yesterday
+export function statsView(row, yesterday) {
+  if (!row) return { streak: 0, bestStreak: 0, wins: 0, played: 0, average: null, best: null };
   return {
-    streak: row.streak, bestStreak: row.best_streak, wins: row.wins, played: row.played,
-    average: row.average === null ? null : tenth(row.average), best: row.best,
+    streak: row.last_date >= yesterday ? row.streak : 0, bestStreak: row.best_streak, wins: row.wins, played: row.played,
+    average: tenth(row.percent_sum / row.played), best: row.best,
   };
 }
 
@@ -64,13 +91,22 @@ export function orderBadges(badges, pinned) {
   return [...first, ...rest];
 }
 
+const newestFirst = (first, second) => second.granted - first.granted || (first.id < second.id ? -1 : first.id > second.id ? 1 : 0);
+
+// First showcase badge from a board row's badge JSON and pins, or null
+export function firstBadge(badgesJson, showcaseJson) {
+  const badges = JSON.parse(badgesJson || '[]').sort(newestFirst);
+  if (badges.length === 0) return null;
+  const top = orderBadges(badges, showcaseJson ? JSON.parse(showcaseJson) : null)[0];
+  return { id: top.id, name: top.name, art: top.art, colour: top.colour };
+}
+
 // All-time board rows as sent
-export function boardView(kind, rows, userId) {
-  const row = (entry) => ({
-    rank: entry.place, username: entry.username, playerId: formatPlayerId(entry.user_id),
-    value: kind === 'average' ? tenth(entry.value) : entry.value, ...(kind === 'average' ? { played: entry.played } : {}), you: !!userId && entry.user_id === userId,
+export function boardView(kind, top, mine, total, userId) {
+  const shown = (value) => (kind === 'average' ? tenth(value) : value);
+  const row = (entry, place) => ({
+    rank: place, username: entry.username, playerId: formatPlayerId(entry.user_id), badge: firstBadge(entry.badges_json, entry.showcase),
+    value: shown(entry.value), ...(kind === 'average' ? { played: entry.played } : {}), you: !!userId && entry.user_id === userId,
   });
-  const total = rows.length > 0 ? rows[0].total : 0;
-  const own = userId ? rows.find((entry) => entry.user_id === userId) : null;
-  return { kind, total, top: rows.filter((entry) => entry.place <= BOARD_TOP).map(row), you: own ? { rank: own.place, total, value: row(own).value } : null };
+  return { kind, total, top: top.map((entry, index) => row(entry, index + 1)), you: mine ? { rank: mine.place, total, value: shown(mine.value) } : null };
 }

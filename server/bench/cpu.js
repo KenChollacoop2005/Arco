@@ -1,6 +1,9 @@
 import { performance } from 'node:perf_hooks';
 import worker from '../src/index.js';
+import { readFileSync } from 'node:fs';
 import { createD1 } from '../tests/d1shim.js';
+import * as stats from '../src/stats.js';
+import { tokenKey } from '../src/auth.js';
 
 const PLAYERS = 500; // seeded players
 const DAYS = 90; // days of history
@@ -8,6 +11,8 @@ const PLAY_SHARE = 0.6; // chance a player played a given day
 const RUNS = 200; // timed requests per endpoint
 const TODAY = '2026-11-29'; // pinned Eastern today
 const PEPPER = 'bench pepper'; // never the production secret
+const SUBMIT_DATE = '2026-11-30'; // submits land the day after the seeded history
+const PUZZLES = new URL('../../puzzles/', import.meta.url); // committed daily files
 
 // Worker JavaScript time only: request time less time spent inside SQLite (D1 runs that outside the Worker)
 async function timed(env, make) {
@@ -53,6 +58,7 @@ for (let user = 1; user <= PLAYERS; user++) {
   }
 }
 db.exec('COMMIT');
+if (stats.rebuildStatsSql) db.exec(stats.rebuildStatsSql());
 db.exec("INSERT INTO user_badges (user_id, badge_id, granted) VALUES (1, 'creator', 1)");
 const now = Date.now();
 const collection = Array.from({ length: 200 }, (unused, index) => ({ id: `tower:1x1:2:${index}:0`, updated: now - index, data: { family: 'tower', fp: '1x1', h: 2, seed: index, mask: 0, roof: false, saved: now } }));
@@ -71,6 +77,19 @@ report['POST /account/username'] = await timed(env, (run) => {
   db.prepare('UPDATE users SET username_changed = NULL WHERE id = 1').run();
   return json('POST', '/account/username', token, { username: `bench:${run}` });
 });
+// One submit per seeded player, each with its own session; the daily file fetch is served locally
+const puzzleText = readFileSync(new URL(`${SUBMIT_DATE}.json`, PUZZLES), 'utf8');
+const puzzle = JSON.parse(puzzleText);
+globalThis.fetch = async () => new Response(puzzleText, { status: 200 });
+const tokens = [];
+const addSession = db.prepare('INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)');
+for (let run = 0; run < RUNS; run++) {
+  tokens.push(`bench-token-${run}`);
+  addSession.run(await tokenKey(tokens[run]), run + 2, Date.now() + 86400000);
+}
+env.TEST_DATE = SUBMIT_DATE;
+report['POST /submit'] = await timed(env, (run) => json('POST', '/submit', tokens[run], { puzzleId: puzzle.id, layout: puzzle.par.layout, points: puzzle.par.points, percent: 100 }));
+env.TEST_DATE = TODAY;
 report['GET /leaderboard (for comparison)'] = await timed(env, () => json('GET', '/leaderboard?puzzle=arco-2026-11-29', token));
 for (const [name, result] of Object.entries(report)) console.log(`${name.padEnd(34)} median ${result.median.toFixed(2)} ms, p95 ${result.p95.toFixed(2)} ms, first ${result.first.toFixed(2)} ms; local SQLite ${result.sqlMedian.toFixed(2)} ms`);
 

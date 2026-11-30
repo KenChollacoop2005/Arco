@@ -32,4 +32,6 @@ export const SHOWCASE_MAX = 3; // pinned badges per player
 export const RECENT_DAILIES = 7; // dailies listed on a profile
 export const WIN_PERCENT = 100; // a Daily is a win at par or better
 export const AVERAGE_BOARD_MIN = 10; // dailies needed for the average board
+export const AVATAR_NAME_MAX = 40; // longest avatar resident name
+export const AVATAR_LOOKS_MAX = 4294967295; // looks seeds are 32 bit
 export const ALL_TIME_BOARDS = ['streak', 'wins', 'average']; // all-time board kinds
