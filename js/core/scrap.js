@@ -105,5 +105,5 @@ export const scrapPath = (outline) => `M${outline.map(([x, y]) => `${x} ${y}`).j
 // Pointer share across the card (0 to 1 each way) to a tilt that never shows the back
 export function scrapTilt(shareX, shareY, limit) {
   const clamp = (value) => Math.max(-1, Math.min(1, value));
-  return { rotateY: round(clamp(shareX * 2 - 1) * limit), rotateX: round(-clamp(shareY * 2 - 1) * limit) };
+  return { rotateY: round(clamp(shareX * 2 - 1) * limit) + 0, rotateX: round(-clamp(shareY * 2 - 1) * limit) + 0 };
 }
