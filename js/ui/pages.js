@@ -1,18 +1,20 @@
 import { parseRoute } from '../core/route.js';
 
-// Hash pages over the app: #player=000-002 and #boards; closing clears the hash
-export function setupPages({ profile, boards, onOpen }) {
+// Hash pages over the app: #player=000-002, #boards, #settings, #friends; one at a time, closing clears the hash
+export function setupPages({ profile, boards, settings = null, friends = null, onOpen }) {
+  const views = { player: profile, boards, settings, friends };
   let open = null;
 
   function apply() {
-    const route = parseRoute(location.hash);
+    const found = parseRoute(location.hash);
+    const route = found && views[found.view] ? found : null;
     const next = route ? route.view : null;
-    if (open && open !== next) (open === 'player' ? profile : boards).hide();
+    if (open && open !== next) views[open].hide();
     open = next;
     document.body.classList.toggle('has-sheet', !!route);
     if (!route) return;
     onOpen();
-    (route.view === 'player' ? profile : boards).show(route);
+    views[route.view].show(route);
   }
 
   function close() {

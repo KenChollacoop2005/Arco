@@ -957,10 +957,14 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .account-form .primary { margin-top: 4px; }
 .account-hint, .account-status { margin: 0; font-size: 11px; color: var(--ink-soft); }
 .account-status:empty { display: none; }
-.account-head { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
-.account-avatar { width: 56px; height: 56px; border: 1px solid var(--frame-colour, var(--hairline)); background: var(--field-bg); }
+.account-head { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
+.account-avatar { width: 76px; height: 76px; border: 1px solid var(--frame-colour, var(--hairline)); background: var(--field-bg); }
+.account-menu { display: grid; }
+.account-menu-link { display: block; padding: 8px 4px; border-bottom: 1px dashed var(--hairline); color: var(--ink); font-size: 13px; text-decoration: none; }
+.account-menu-link:hover, .account-menu-link:focus-visible { background: var(--paper-deep); }
+.account-signout { margin-top: 10px; }
 .account-who { display: grid; gap: 2px; min-width: 0; }
-.account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
 .account-id { font: 11px var(--font-mono); color: var(--ink-soft); }
 .plain.danger { color: var(--fail); }
 .account-panel .button-grid { grid-template-columns: 1fr; }

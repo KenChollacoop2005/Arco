@@ -71,6 +71,8 @@ import { setupBoard } from './ui/board.js';
 import { setupProfilePage } from './ui/profilepage.js';
 import { setupBoardsPage } from './ui/boardspage.js';
 import { setupPages } from './ui/pages.js';
+import { setupSettingsPage } from './ui/settingspage.js';
+import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
 import { parseRoute } from './core/route.js';
@@ -900,11 +902,10 @@ api.onChange(() => loadAccountDailies());
 api.onChange(() => residentArchive.render());
 // Profile and boards pop-ups from the hash, over the app
 const pages = setupPages({
-  profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, openAccount: () => {
-    pages.close();
-    account.open();
-  }, close: () => pages.close() }),
-  boards: setupBoardsPage(api, { page: query('#boardsPage'), close: () => pages.close() }),
+  profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, close: () => pages.close(), reducedMotion: () => app.reducedMotion }),
+  boards: setupBoardsPage(api, { page: query('#boardsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
+  settings: setupSettingsPage(api, { page: query('#settingsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
+  friends: setupFriendsPage(api, { page: query('#friendsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
   onOpen: () => account.close(),
 });
 pages.apply();
