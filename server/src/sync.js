@@ -1,10 +1,15 @@
-import { SYNC_KINDS, SYNC_ID_MAX, SERVER_RESIDENT_FIELDS } from './config.js';
+import { SYNC_KINDS, SYNC_ID_MAX, SERVER_RESIDENT_FIELDS, BROWSER_RESIDENT_SOURCES } from './config.js';
 
 const plainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 
-// Stored item data; residents lose any rarity, event or held item the browser sent
-export function serverData(kind, data) {
-  return kind === 'residents' ? { ...data, ...SERVER_RESIDENT_FIELDS } : data;
+// Stored item data; residents lose any rarity, event, held item or granted source the browser sent
+export function serverData(kind, data, now = Date.now()) {
+  if (kind !== 'residents') return data;
+  const out = { ...data, ...SERVER_RESIDENT_FIELDS };
+  if (!BROWSER_RESIDENT_SOURCES.includes(out.source)) delete out.source;
+  if (!Number.isInteger(out.collected) || out.collected <= 0) delete out.collected;
+  else out.collected = Math.min(out.collected, now);
+  return out;
 }
 
 // Checked incoming item {id, updated, deleted, text}, or a problem code
@@ -15,7 +20,7 @@ export function cleanItem(kind, item, now) {
   const updated = Math.min(item.updated, now);
   if (item.deleted === true) return { id: item.id, updated, deleted: 1, text: null };
   if (!plainObject(item.data)) return { problem: 'bad-item' };
-  const text = JSON.stringify(serverData(kind, item.data));
+  const text = JSON.stringify(serverData(kind, item.data, now));
   if (text.length > SYNC_KINDS[kind].itemBytes) return { problem: 'item-too-large' };
   return { id: item.id, updated, deleted: 0, text };
 }

@@ -771,4 +771,6 @@ export const COPY = {
     'has-market': 'There is a market in it.',
     'no-market': 'No market in it.',
   },
+  rarityNames: { common: 'Common', rare: 'Rare', landmark: 'Landmark', exotic: 'Exotic' },
+  residentSources: { daily: 'Daily puzzle', infinite: 'Infinite puzzle', sandbox: 'Sandbox' },
 };

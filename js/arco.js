@@ -1,4 +1,4 @@
-import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED } from './config.js';
+import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS } from './config.js';
 import { COPY } from './ui/copy.js';
 import { setupLegend } from './ui/legend.js';
 import { setupGenerate } from './ui/generate.js';
@@ -81,6 +81,8 @@ function applyUiScale() {
 }
 applyUiScale();
 window.addEventListener('resize', applyUiScale);
+// Resident rarity colours as CSS tokens
+for (const [rarity, colour] of Object.entries(RARITY_COLOURS)) document.documentElement.style.setProperty(`--resident-${rarity}`, colour);
 
 const query = (selector) => document.querySelector(selector);
 
@@ -588,7 +590,7 @@ const residentPanel = setupResidentPanel(app, residents, {
       account.open('signin');
       return COPY.saveNeedsAccount;
     }
-    const result = residentStore.add(record);
+    const result = residentStore.add(record, Date.now(), app.mode === 'puzzle' && app.world !== 'sandbox' ? app.world : 'sandbox');
     residentArchive.refresh();
     if (!result.stored) return COPY.residentStoreFull;
     if (result.full) return COPY.residentStoreCapped;

@@ -27,6 +27,7 @@ export const SYNC_ID_MAX = 120; // longest synced item id
 export const SYNC_BODY_BYTES = 393216; // largest sync request body
 export const SYNC_TOMBSTONE_DAYS = 180; // deletions kept this long for other devices
 export const SERVER_RESIDENT_FIELDS = { rarity: 'common', event: null, heldItem: null }; // stored until the server grants others
+export const BROWSER_RESIDENT_SOURCES = ['daily', 'infinite', 'sandbox']; // sources a browser may send; others are granted
 
 export const SHOWCASE_MAX = 3; // pinned badges per player
 export const RECENT_DAILIES = 7; // dailies listed on a profile
