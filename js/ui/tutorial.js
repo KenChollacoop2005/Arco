@@ -67,8 +67,7 @@ function writeSeen() {
 export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
   let open = null;
 
-  // Device or account seen; a seen device tells the account once signed in
-  const seen = () => readSeen() || !!(api.user() && api.user().tutorialSeen);
+  // A seen device tells the account once signed in
   api.onChange((user) => {
     if (user && !user.tutorialSeen && readSeen()) api.markTutorial();
   });
@@ -337,7 +336,7 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
       stillTimer = 0;
     }
 
-    // Runs while the pop-up is open and the page is shown; reduced motion redraws one still frame a few times
+    // Animates while open and shown; still frame under reduced motion
     function run() {
       stop();
       if (!pop.isOpen() || document.hidden) return;
@@ -396,7 +395,6 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
       show({ inDaily: true });
       return true;
     },
-    seen,
     isOpen: () => !!open,
   };
 }

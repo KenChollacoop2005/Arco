@@ -1033,7 +1033,7 @@ const titleScreen = setupTitleScreen(api, {
 });
 accountListeners.push(() => titleScreen.render());
 
-// Phones get a paper card instead of the game, with the pages that work there
+// Phones get a paper card instead of the game
 const coarsePointer = window.matchMedia('(pointer: coarse)');
 const phoneCard = setupPhoneCard({
   host: query('#phoneCard'),
@@ -1050,7 +1050,7 @@ const phoneCard = setupPhoneCard({
 });
 app.modeListeners.push(() => phoneCard.update());
 
-// How to play: title, Puzzle panel, and by itself the first time a Daily starts
+// How to play, opened by itself on a first Daily
 const tutorial = setupTutorial(api, {
   createView: (canvas) => createTutorView(canvas, { prepare: (records) => modules.prepare(records), partOf: (key) => modules.partOf(key) }),
   reducedMotion: () => reducedMotion,

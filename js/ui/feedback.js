@@ -14,7 +14,7 @@ function node(tag, className, text) {
 
 const errorText = (code) => COPY.feedbackErrors[code] || COPY.accountErrors[code] || COPY.accountErrors.server;
 
-// Report a bug or idea: a type, a text box and Send; works signed out too
+// Bug or idea pop-up, signed in or out
 // tab is the part of the site the player was on
 export function openFeedback(api, { tab = 'unknown' } = {}) {
   const pop = openPaperPop({ className: 'feedback-sheet', kicker: COPY.feedbackKicker });

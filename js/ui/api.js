@@ -60,7 +60,7 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
 
   const enter = async (path, username, password) => signedIn(await request('POST', path, { username, password }));
 
-  // A new recovery code for a ticket; the session copy learns the account has one
+  // New recovery code for a ticket
   const makeRecovery = async (ticket) => {
     const result = await request('POST', '/account/recovery', { ticket });
     if (result.ok && session) write({ ...session, user: { ...session.user, hasRecovery: true } });
@@ -78,7 +78,7 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
       if (!checked.ok) return checked;
       return makeRecovery(checked.data.ticket);
     },
-    // Forgot password: the code buys a ticket, then the new password signs this device in
+    // Forgot password: code check, then new password
     async recover(username, code, password) {
       const checked = await request('POST', '/recover/check', { username, code });
       if (!checked.ok) return checked;

@@ -172,7 +172,7 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     return form;
   }
 
-  // New recovery code: the password, then the code shown once; the old one stops working
+  // New recovery code; the old one stops working
   function recoveryForm(user) {
     const form = node('form', 'blueprint-form settings-recovery');
     const password = textInput('password', 'current-password');

@@ -63,7 +63,7 @@ function pepperOf(env) {
 // Public view of a user row
 const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen });
 
-// An account with no recovery code gets a short ticket to make one in a second request
+// Ticket to make a first recovery code
 const recoveryOffer = async (row, pepper) => (row.recovery_hash ? {} : { recoveryTicket: await passwordTicket(row, Date.now() + PASSWORD_TICKET_MS, pepper) });
 
 function bearer(request) {
@@ -148,7 +148,7 @@ async function signIn(request, env) {
   return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(row), ...(await recoveryOffer(row, pepper)) } };
 }
 
-// A new recovery code for a live password ticket; the old code stops working. Shown once, stored hashed
+// New recovery code for a password ticket, stored hashed
 async function newRecovery(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
@@ -161,7 +161,7 @@ async function newRecovery(request, env) {
   return { status: 200, body: { code: groupRecovery(code) } };
 }
 
-// Forgot password, step one: username and recovery code buy a short ticket (one hash per request)
+// Forgot password, step one: the code buys a ticket
 async function checkRecovery(request, env) {
   const body = await readBody(request);
   const pepper = pepperOf(env);
@@ -175,7 +175,7 @@ async function checkRecovery(request, env) {
   return { status: 200, body: { ticket: await recoverTicket(row, Date.now() + RECOVER_TICKET_MS, pepper) } };
 }
 
-// Step two: the ticket and a new password; the code is burned, every session ends, this device signs in
+// Step two: new password, code burned, sessions ended
 async function recoverAccount(request, env) {
   const body = await readBody(request);
   const pepper = pepperOf(env);
@@ -263,7 +263,7 @@ async function deleteAccount(request, env) {
   return { status: 200, body: { ok: true } };
 }
 
-// How to play was finished or skipped; it never opens by itself again on any device
+// How to play seen on the account
 async function tutorialSeen(request, env) {
   const user = await needUser(request, env);
   const row = await env.DB.prepare('UPDATE users SET tutorial_seen = 1 WHERE id = ?1 RETURNING *').bind(user.id).first();

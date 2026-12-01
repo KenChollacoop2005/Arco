@@ -32,7 +32,7 @@ export function tutorialNumbers(points = POINTS) {
   };
 }
 
-// Template text with {name} filled; an unknown name is an error, so copy never shows braces
+// Fills {name} slots; an unknown name throws
 export function fillTutorial(template, numbers = tutorialNumbers()) {
   return template.replace(/\{(\w+)\}/g, (match, name) => {
     if (!(name in numbers)) throw new Error(`no tutorial number ${name}`);
@@ -40,13 +40,13 @@ export function fillTutorial(template, numbers = tutorialNumbers()) {
   });
 }
 
-// Loop time of a card: the still frame under reduced motion, else the place in its loop
+// Loop time, or the still frame under reduced motion
 export function loopTime(card, elapsedMs, reduced) {
   if (reduced) return card.stillMs;
   return ((elapsedMs % card.loopMs) + card.loopMs) % card.loopMs;
 }
 
-// Share 0 to 1 of a span [from, to] at time t, eased or plain
+// Share 0 to 1 of a time span
 export function span(t, from, to, ease = true) {
   const share = Math.min(1, Math.max(0, (t - from) / (to - from)));
   return ease ? share * share * (3 - 2 * share) : share;
@@ -87,7 +87,7 @@ export function pathUpTo(points, share) {
   return drawn;
 }
 
-// Opens by itself only on a Daily, and only while neither this device nor the account has seen it
+// Opens by itself on a Daily nobody here has seen
 export const tutorialDue = ({ daily, deviceSeen, accountSeen }) => !!daily && !deviceSeen && !accountSeen;
 
 // Next card index for a key, or null when the key does nothing

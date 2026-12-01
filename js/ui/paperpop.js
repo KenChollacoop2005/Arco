@@ -11,7 +11,7 @@ function node(tag, className, text) {
 
 let openCount = 0; // pop-ups open now, for the blur behind
 
-// Small paper sheet over a dimmed app; closable ones close on Esc, Close or a click outside
+// Paper sheet over the dimmed app
 // options: className, kicker, closable, onClose(), onKey(event)
 export function openPaperPop({ className = '', kicker = '', closable = true, onClose = null, onKey = null } = {}) {
   const page = node('div', 'sheet-page paper-pop-page');
@@ -76,9 +76,5 @@ export function openPaperPop({ className = '', kicker = '', closable = true, onC
   document.body.append(page);
   openCount += 1;
   document.body.classList.add('has-pop');
-  const focusFirst = () => {
-    const first = body.querySelector(FOCUSABLE) || sheet.querySelector(FOCUSABLE);
-    if (first) first.focus();
-  };
-  return { page, sheet, body, close, focusFirst, isOpen: () => open };
+  return { page, sheet, body, close, isOpen: () => open };
 }

@@ -52,10 +52,6 @@ const SCENES = {
   power: { modules: [piece(1, 'generator', '1x1', 1, -2, -0.5, 0, 731), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483)] },
   water: { modules: [piece(1, 'well', '1x1', 1, -2, -0.5, 0, 412), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483), piece(3, 'farm', '1x1', 1, 1, -0.5, 2, 88)] },
 };
-export const TUTOR_SCENE_IDS = Object.keys(SCENES); // cards that use the 3D view
-
-// Every module the scenes draw, for building their meshes ahead
-export const tutorModules = () => Object.values(SCENES).flatMap((scene) => scene.modules);
 
 // Rest matrix of a module record, as the main view places it
 function restMatrix(instance) {
@@ -366,7 +362,7 @@ export function createTutorView(canvas, { prepare, partOf }) {
       for (const node of modules) node.attach();
       return true;
     },
-    // Draws the scene at loop time t; returns cursor, tags and extras for the overlay
+    // Draws loop time t; returns overlay data
     frame(t) {
       if (!stage) return null;
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) fit();

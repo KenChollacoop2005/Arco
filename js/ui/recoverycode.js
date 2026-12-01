@@ -18,7 +18,7 @@ async function copyText(text) {
   }
 }
 
-// Shows a recovery code once; resolves when the player ticks I saved it and continues
+// Shows a code once; resolves after I saved it
 export function showRecoveryCode(code) {
   return new Promise((resolve) => {
     const pop = openPaperPop({ className: 'recovery-sheet', kicker: COPY.recoveryKicker, closable: false, onClose: resolve });
@@ -51,7 +51,7 @@ export function showRecoveryCode(code) {
   });
 }
 
-// Any sign in that hands back a recovery ticket makes a code and shows it once
+// A recovery ticket from any sign in shows a code
 export function setupRecoveryCodes(api) {
   api.onRecoveryTicket(async (ticket) => {
     const result = await api.makeRecovery(ticket);
