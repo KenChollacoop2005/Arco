@@ -559,5 +559,5 @@ export const PAR_START_SHARE = 0.5; // the empty tray scores at most this share 
 export const PIECE_ID_BASE = 1000; // ids of placed tray pieces start here
 
 // Release
-export const VERSION = "0.2.2"; // shown on the title stamp and the profile menu
+export const VERSION = "0.2.3"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card

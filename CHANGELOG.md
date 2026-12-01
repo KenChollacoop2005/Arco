@@ -2,6 +2,12 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.2.3 (Dec 1, 2026)
+
+- Every amenity has its own look from the default view: a red cross panel on the clinic, a green cross sign on the pharmacy, awnings on the noodle bar, barber and canteen, a laundry line, a clock and flag on the school, banners and porch columns on the library, a flue and door curtain on the bathhouse, a hoist and hazard posts on the repair workshop, parcels and a canopy at the courier depot, bulbs and a tall sign on the arcade, a gate and lanterns at the shrine, lanterns at the teahouse, a telescope and pennant on the lookout, a seesaw on the playground. These are display only; printed parts are unchanged.
+- Steps and ramps now climb a full story and only stand where their top lands on a roof or deck and their foot is clear. Struts and buttresses only stand against the building they hold. Build turns them to face the right way, and refuses a spot that would block them.
+- Dailies from Dec 2 on are made with the new rules.
+
 ## 0.2.2 (Dec 1, 2026)
 
 - Recovery codes: an account with no code is asked for its password once per visit and then shown one, even when it stays signed in. A failed request now says so instead of doing nothing.
