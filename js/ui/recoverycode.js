@@ -54,7 +54,7 @@ export function showRecoveryCode(code) {
 const errorText = (code) => COPY.accountErrors[code] || COPY.accountErrors.server;
 
 // No code yet: the password buys one; Later asks again next load
-export function askRecoveryPassword(api, problem = null) {
+function askRecoveryPassword(api, problem = null) {
   return new Promise((resolve) => {
     let code = null;
     const pop = openPaperPop({ className: 'recovery-sheet recovery-ask', kicker: COPY.recoveryKicker, onClose: () => resolve(code) });

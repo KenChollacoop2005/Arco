@@ -6,10 +6,9 @@ import { layCable, cablePoints } from './wires.js';
 import { waterGraph, linkCost } from './water.js';
 import { powerGraph, wireBetween, powerRole } from './power.js';
 import { lineBetween } from './lines.js';
-import { checkLine, headAt, wireUsedAt, linePoints, stemLine, DRAW_REASONS } from './drawn.js';
+import { checkLine, headAt, wireUsedAt, linePoints, stemLine } from './drawn.js';
 
 export const WIRE_TYPES = ['power', 'water', 'line']; // string types a player can connect
-export const WIRE_REASONS = ['missing-port', 'incompatible', 'same-port', 'same-part', 'port-full', 'pair-cap', 'too-long', 'blocked', 'no-route', 'not-level', 'not-power', 'not-water', 'loop', ...DRAW_REASONS]; // why a connection is refused
 export const PAIR_CAPS = { power: MAX_WIRES_PER_PAIR, water: MAX_PIPES_PER_PAIR, line: MAX_LINES_PER_PAIR }; // most strings per port pair
 const COST_ROUND = 10; // costs shown to a tenth
 const HEAD_EPS = 1e-6; // head shortfall below this counts as none
@@ -84,7 +83,7 @@ export function withCut(wiring, first, second, type, manual) {
   return { connections: wiring.connections, cuts: [...wiring.cuts, { a: endOf(first), b: endOf(second), type }] };
 }
 
-// Picking up the end of a drawn line at a port: the newest one there is taken out; it is redrawn from its other end
+// Pick up a drawn line's end
 export function pickUpEnd(wiring, end) {
   const key = endKey(end);
   let at = -1;
@@ -119,7 +118,7 @@ export function mapWiring(wiring, mapId) {
   return { connections: wiring.connections.map(move).filter(Boolean), cuts: wiring.cuts.map(move).filter(Boolean) };
 }
 
-// Wiring kept across a structure change: both modules still there as the same family (strict: also unmoved)
+// Wiring kept across a structure change
 export function keepWiring(wiring, before, after, strict = false) {
   if (wiringEmpty(wiring)) return wiring;
   const sign = (instance) => (strict ? [instance.family, instance.x, instance.y, instance.z, instance.rot & 3].join(':') : instance.family);
@@ -137,7 +136,7 @@ export function serviceBase(modules) {
 const BASES_KEPT = 4; // structure bases a cache keeps
 const BASE_PREFIX = 'base:'; // cache keys of structure bases
 
-// Base for a structure from a cache map, made once per structure key; oldest dropped past the limit
+// Cached base per structure key
 export function baseFrom(store, key, modules) {
   if (!store) return serviceBase(modules);
   const found = store.get(BASE_PREFIX + key);
@@ -152,7 +151,7 @@ export function baseFrom(store, key, modules) {
 const portIn = (base, end) => base.mounts.find((port) => port.module === end.module && port.index === end.index && port.active) || null;
 const round = (value) => Math.round(value * COST_ROUND) / COST_ROUND;
 
-// Route of one connection by the automatic rules: points, length and cost, or a reason with the attempt and blocker
+// Automatic route of one connection, or a reason
 export function manualRoute(base, connection) {
   const context = base.context;
   const first = portIn(base, connection.a);
@@ -223,7 +222,7 @@ function drawnLines(base, wiring, type, skip = null) {
   return out;
 }
 
-// A plain pipe spends head like a drawn one: refused when it runs out or gravity water climbs
+// Plain pipes spend head like drawn ones
 function plainHead(base, wiring, connection, first, result) {
   const start = headAt(base.modules, drawnLines(base, wiring, 'water', connection), first);
   if (start.gravity && result.size.up > AXIS_TOL_MM) return { ok: false, reason: 'gravity-climb', points: result.points, blocker: null };
@@ -281,7 +280,7 @@ export function drawnRoute(base, connection, wiring) {
   return { ok: true, type: 'line', drawn: true, line: makeString('line', first, second, hung, { drawn: true }), points: hung, length, cost };
 }
 
-// Every connection checked in order (capacity and pair cap count earlier ones); pinned routes per type and the cut keys
+// Every connection checked in order
 export function checkWiring(base, wiring) {
   const used = new Map();
   const pairs = new Map();

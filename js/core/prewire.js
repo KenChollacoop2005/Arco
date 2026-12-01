@@ -70,7 +70,7 @@ export function squared(points, order = null) {
   return simplify(out);
 }
 
-// Fewest corners of a route: from each point, the farthest later point a straight segment may reach
+// Fewest corners of a route
 export function shortcut(context, type, points) {
   const kept = [points[0]];
   let at = 0;
@@ -225,7 +225,7 @@ export function keepPassing(base, wiring) {
   }
 }
 
-// Automatic pipes and wires as drawn lines that pass every drawing rule and sit where a hand could place them
+// Automatic lines that pass every drawing rule
 export function prewire(base, services, seedText = '') {
   const positionOf = (end) => {
     const port = base.mounts.find((entry) => entry.module === end.module && entry.index === end.index);

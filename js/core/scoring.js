@@ -26,7 +26,7 @@ export function percentOf(points, par) {
   return par > 0 ? Math.round((points / par) * 100) : 0;
 }
 
-// Score of a layout: every contribution with its reason, points floored at 0; demolished: site pieces returned, moved: site pieces moved
+// Score of a layout, points floored at 0
 export function scoreLayout(evaluations, { unused = 0, par = 0, demolished = 0, moved = 0 } = {}) {
   const contributions = [];
   for (const result of evaluations) for (const item of residentContributions(result)) contributions.push({ resident: result.id, ...item });

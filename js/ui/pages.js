@@ -1,6 +1,6 @@
 import { parseRoute } from '../core/route.js';
 
-// Hash pages over the app: #player=000-002, #boards, #settings, #friends; one at a time, closing clears the hash
+// Hash pages over the app, one open
 export function setupPages({ profile, boards, settings = null, friends = null, onOpen }) {
   const views = { player: profile, boards, settings, friends };
   let open = null;

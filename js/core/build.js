@@ -94,7 +94,7 @@ function restsOn(other, piece) {
   return instanceCells(other).some(([x, y]) => under.has(x + ',' + y));
 }
 
-// Base for a grow: with replace on, roof clutter inside the zone that carries nothing kept is left out
+// Base for a grow, minus replaced roof clutter
 export function growBase(modules, zone, replace) {
   if (!replace || !zone) return { base: modules, removed: [] };
   const removed = new Set(modules.filter((instance) => CLUTTER_FAMILIES.includes(instance.family) && instance.z > 0 && instanceInZone(instance, zone)).map((instance) => instance.id));
@@ -134,7 +134,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   let redoStack = [];
   // Manual connections and cuts, kept in the same history as the modules
   let wiring = emptyWiring();
-  // Puzzle rules: locked site ids, masks kept as given, ids from a base, lines cut on any move
+  // Puzzle rules: locked ids, kept masks, cut lines
   let rules = { locked: new Set(), keepMasks: false, idBase: 0, cutLines: false };
   // Module picked up to move; placement checks leave it out
   let lifted = null;
@@ -221,13 +221,13 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
     },
     canUndo: () => undoStack.length > 0,
     canRedo: () => redoStack.length > 0,
-    // Snapped candidate under a point in mm: on the column top, or at a wanted level; shift steps rest levels
+    // Snapped candidate under a point in mm
     ghost(variant, xMm, yMm, rot, options = {}) {
       const turn = rot & 3;
       const [originX, originY] = snapOrigin(xMm, yMm, variant.fp, turn);
       return this.ghostCell(variant, originX, originY, turn, options);
     },
-    // Candidate at an origin cell; level: wanted level (the rest level at or under it is used)
+    // Candidate at an origin cell and wanted level
     ghostCell(variant, originX, originY, rot, { level = null, shift = 0 } = {}) {
       const turn = rot & 3;
       const world = worldFromModules(standing());

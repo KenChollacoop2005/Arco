@@ -130,7 +130,7 @@ export function createWaterworks(view) {
       const lengthAt = (across) => Math.abs(rimAt(across) - upstream);
       const corner = (across, onRim, z, fade, extra) => ({ point: point(onRim ? rimAt(across) : upstream, across, z), along: (onRim ? lengthAt(across) : 0) + extra, fade });
       const quads = [[corner(-half, false, STREAM_LIFT_MM, 1, 0), corner(-half, true, STREAM_LIFT_MM, 1, 0), corner(half, true, STREAM_LIFT_MM, 1, 0), corner(half, false, STREAM_LIFT_MM, 1, 0)]];
-      // Off the rim: a sheet that falls, full to its fade start, then to nothing at its seeded length
+      // Falling sheet off the rim
       const shape = flowShape(hashString(`stream:${record.line}:${record.flow}:${record.cells.length}`));
       const marks = [0, shape.fadeStart, shape.length];
       for (let index = 1; index < marks.length; index++) {

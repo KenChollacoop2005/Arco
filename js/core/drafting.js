@@ -150,7 +150,7 @@ function portMark(target, port) {
   corners.forEach((corner, index) => segment(target, corner, corners[(index + 1) % 4], 'line'));
 }
 
-// Services from the strings: pipes and overflow as 'water', cables as 'power', blocked dashed; unused ports hollow when given
+// Services drawn from the strings
 export function serviceLines(services, modules = [], unused = []) {
   const target = sheet();
   if (!services) return target;

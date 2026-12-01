@@ -159,7 +159,7 @@ function groundbreakerArt(group, defs, small) {
 
 const ART = { creator: creatorArt, groundbreaker: groundbreakerArt }; // badge art id to its drawing
 
-// A badge as a pressed stamp (seeded tilt, ink and a faint second strike), a die cut sticker or a wax seal
+// Badge as stamp, sticker or wax seal
 export function badgeSvg(badge, { size = 96, key = badge.id } = {}) {
   const rng = sketchRng(`badge:${badge.id}:${key}`);
   const small = size < SMALL_SIZE;

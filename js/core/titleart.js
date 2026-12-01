@@ -140,7 +140,7 @@ function letterC(c) {
   return { arms, side: [side], pivot: [c + TITLE_C_RADIUS, (T + B) / 2] };
 }
 
-// The O: its top lowered by the crane, the rest cast, the lower right corner still in formwork
+// The O: lowered top, cast rest, formwork corner
 function letterO(o) {
   const [cutW, cutH] = TITLE_FORM_CUT;
   const cutX = o + W - cutW;
@@ -225,7 +225,7 @@ export function titleStrokes(seed = TITLE_SEED) {
   letter(rLetter.body, r + 150, 350, r + 430, 260);
   letter(rLetter.leg, r + 640, 360, r + 640, 360, 'turn', { turn: TITLE_R_FOLD_DEG, origin: rLetter.hinge.map(round) });
 
-  // C: arms cast, then the compass radius swings round and the curved side follows it into place
+  // C: arms cast, curved side swings in
   building = 'C';
   const c = 0;
   const cx = letterX(2);

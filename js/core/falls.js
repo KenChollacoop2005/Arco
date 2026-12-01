@@ -98,7 +98,7 @@ export function fallQuads(top, side, wide, drop, shape, startAlong = 0) {
   return quads;
 }
 
-// One outlet flow: straight down from the stub tip to where it lands, at most its length
+// One outlet flow, straight down from the stub
 function outletFall(context, instance, start, dir, shape) {
   const onPlinth = Math.hypot(start[0], start[1]) <= RIM_MM;
   const lowest = onPlinth ? Math.max(0, start[2] - shape.length) : start[2] - shape.length;

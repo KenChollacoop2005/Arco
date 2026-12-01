@@ -24,7 +24,7 @@ export function causeText(cause, recordOf, nameOf) {
 
 const signed = (value) => (value > 0 ? `+${value}` : String(value));
 
-// Score counter over the top bar: share of par large, points and par small, rules behind ?
+// Score counter over the top bar
 // hooks: recordOf(id), nameOf(id), screenOf(resident id) as [x, y] or null
 export function setupScoreTab(app, residents, hooks) {
   const tab = document.querySelector('#scoreTab');

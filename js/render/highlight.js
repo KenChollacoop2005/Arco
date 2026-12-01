@@ -7,7 +7,7 @@ const RING_STEPS = 48; // points around a circle
 const FOCUS_ORDER = 3; // drawn over the modules
 const LEVEL_RADIUS_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // level line runs round the plinth edge
 
-// Trait focus in the scene: a level line round the plinth, light rings and walking or cable routes
+// Trait focus in the scene
 export function createHighlight(view) {
   const group = new THREE.Group();
   group.renderOrder = FOCUS_ORDER;

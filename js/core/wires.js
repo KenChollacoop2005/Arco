@@ -317,7 +317,7 @@ export function bundleCables(cables, fits = () => true) {
   return cables;
 }
 
-// A laid cable again on its own route: total from the route and slack, spans share the extra
+// A laid cable again on its own route
 export function rehang(laid) {
   const chordOf = (piece) => distance(piece.points[0], piece.points[piece.points.length - 1]);
   const sagging = (piece) => sags(piece.points[0], piece.points[piece.points.length - 1]);

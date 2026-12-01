@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 
 const SAME_MM = 1e-6; // points closer than this are one point
 
-// Tube along a polyline, one piece per segment so every bend sits on its point; null under two points
+// Tube along a polyline, one piece per segment
 export function pathTube(points, radius, sides) {
   const corners = points.map((point) => new THREE.Vector3(...point)).filter((point, index, list) => index === 0 || point.distanceTo(list[index - 1]) > SAME_MM);
   if (corners.length < 2) return null;

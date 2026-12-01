@@ -51,7 +51,7 @@ export function trayLeft(puzzle, modules) {
   return entries.map((entry) => ({ ...entry, count: entry.total - (used.get(entry.key) || 0), site: Math.max(0, (returned.get(entry.key) || 0) - (used.get(entry.key) || 0)) }));
 }
 
-// Layout of a build: pieces renumbered 1000 up, homes and wires mapped to match, site moves and returns noted
+// Layout of a build, pieces renumbered from 1000
 export function layoutOf(modules, assignments, site = [], wiring = null) {
   const toLayout = new Map();
   const pieces = piecesOf(modules).map((instance, index) => {
@@ -67,7 +67,7 @@ export function layoutOf(modules, assignments, site = [], wiring = null) {
     // Once moved, a site piece stays moved even back on its spot
     else if (now.siteMoved || now.x !== instance.x || now.y !== instance.y || now.z !== instance.z || (now.rot & 3) !== (instance.rot & 3)) moves[instance.id] = { cell: [now.x, now.y, now.z], rot: now.rot & 3 };
   }
-  // A home that is not a placed piece keeps its site id; a removed piece or site piece means no home
+  // Home ids: site ids kept, removed pieces none
   const mapHome = (home) => (home === null || home === undefined ? null : home >= PIECE_ID_BASE ? toLayout.get(home) || null : moves[home] === null ? null : home);
   const residents = Object.fromEntries(Object.entries(assignments).map(([id, home]) => [id, mapHome(home)]));
   const layout = { pieces, residents };
@@ -98,7 +98,7 @@ export function scoreChange(before, after) {
   return { total, cause: changes[0] || null, changes };
 }
 
-// Share text: title with the share of par, one row per resident, points against par, the link
+// Share text: rows per resident and the link
 export function shareText({ title, residents, evaluations, score, par, link = '' }) {
   const byId = new Map(evaluations.map((result) => [result.id, result]));
   const rows = residents.map((resident) => {
@@ -112,7 +112,7 @@ export function shareText({ title, residents, evaluations, score, par, link = ''
   return [`${title} · ${score.percent}% ${SHARE_WORDS.ofPar}`, ...rows, `${score.points} ${SHARE_WORDS.points} · ${SHARE_WORDS.par} ${par}`, ...(link ? [link] : [])].join('\n');
 }
 
-// Short share: title and date with the share of par, one row of squares for every need and want met, the link
+// Short share: squares for needs and wants met
 export function shortShareText({ title, percent, residents, evaluations, link = '' }) {
   const byId = new Map(evaluations.map((result) => [result.id, result]));
   const squares = residents.flatMap((resident) => {

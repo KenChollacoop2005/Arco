@@ -38,7 +38,7 @@ export function walkingGraph(modules) {
       const next = voxel(x + stepX, y + stepY, level);
       const other = owner.get(next);
       if (!other || key > next) continue;
-      // Inside one module, side by side at one level, or a bridge end meeting what it touches
+      // Same module, side by side, or bridge end
       if (other === instance) link(key, next, true);
       else if (!bridge(instance) && !bridge(other)) link(key, next, true);
     }
@@ -53,7 +53,7 @@ export function walkingGraph(modules) {
       if (owner.has(voxel(x + stepX, y + stepY, level + 1))) link(key, voxel(x + stepX, y + stepY, level + 1), false);
     }
   }
-  // Bridge ends: open meets the wall or dock at deck level, stepped meets the roof, capped meets nothing
+  // Bridge ends meet by their kind
   for (const instance of modules) {
     if (!bridge(instance)) continue;
     const cells = instanceCells(instance);
@@ -109,7 +109,7 @@ function spread(graph, starts, freeOnly) {
 const voxelsOf = (graph, instance) => [...graph.owner].filter(([, owner]) => owner === instance).map(([key]) => key);
 const nearestIn = (steps, keys) => keys.reduce((best, key) => (steps.has(key) ? Math.min(best, steps.get(key)) : best), Infinity);
 
-// Walking network of a structure: steps between modules, nearest amenity of each type, step-free reach from the plinth
+// Walking network of a structure
 export function walkingNetwork(modules) {
   const graph = walkingGraph(modules);
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
@@ -140,7 +140,7 @@ export function walkingNetwork(modules) {
   return { graph, modules: report, between };
 }
 
-// Drawing lines: links between modules, step-free in walk colour, with steps in warn; unreachable modules crossed in fail
+// Drawing lines for the walking network
 export function walkingLines(network, modules) {
   const target = { positions: [], statuses: [] };
   if (!network) return target;

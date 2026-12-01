@@ -11,7 +11,7 @@ const TAB_COPY = { today: 'boardsToday', friends: 'boardsFriends', streak: 'boar
 const SCORE_COPY = { today: 'boardsScore', friends: 'boardsScore', streak: 'boardsDaysHead', wins: 'boardsWinsHead', average: 'boardsAverageHead' }; // score column heading per board
 export const PAGE_ROWS = 10; // rows drawn per page, empty ones as dashes
 const SVG_NS = 'http://www.w3.org/2000/svg';
-// Hand inked numerals for the top three, in a 24 by 32 box: a flagged and footed 1, a 2, a 3
+// Hand inked numerals for the top three
 const NUMERALS = {
   1: 'M7.5 9.5Q11 7.5 13.6 3.8L13.2 27.4M8 27.6Q13 26.8 18.6 27.5',
   2: 'M5.8 10.4Q6.4 3.6 12.4 3.8Q18.6 4.2 17.8 10.2Q17 15 6 27.2Q12 26.4 19.2 27.2',
@@ -78,7 +78,7 @@ function emptyRow(rank) {
   return item;
 }
 
-// Boards page: a switch of boards, ten rows a page, your own row pinned under them; hooks: openSignIn()
+// Boards page with your row pinned
 export function setupBoardsPage(api, { page, close, openSignIn = () => {} }) {
   let shown = null;
   let offset = 0;

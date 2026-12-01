@@ -5,20 +5,6 @@ import {
   SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE,
 } from '../config.js';
 
-export const ROLE_GROUPS = [
-  'Structure',
-  'Living',
-  'Circulation',
-  'Outdoor',
-  'Roof and services',
-  'Expression',
-  'Ground',
-  'Industrial',
-  'Eco',
-];
-
-export const PLACEMENTS = ['Facade', 'Interior', 'Filler', 'Cap', 'Base', 'Spanning'];
-
 const ANY = ['1x1', '1x2', '2x2', '2x3', 'L3', 'L4'];
 const SPAN = ['1x3', '2x3']; // two ends and one cell between
 const DOCK_SPAN = ['1x2', '1x3', '1x4', '1x5']; // docked bridge lengths
@@ -212,10 +198,6 @@ export function canSupport(instance) {
   return FAMILIES[instance.family].stack && !instance.roof;
 }
 
-export function hasRails(instance) {
-  return FAMILIES[instance.family].rails;
-}
-
 // Local side type after rotation
 export function sideType(instance, worldSide) {
   const family = FAMILIES[instance.family];
@@ -261,7 +243,7 @@ const PASS_SEED = 0x7a55; // keeps the pass-through roll apart from other rolls
 // True when a family has a water or power need, source or relay role
 export const hasServiceNeed = (familyId) => SERVICE_FAMILIES.has(familyId);
 
-// Seeded extra ports of a family with a need: none, one of power or water, or one of each
+// Seeded extra ports for families with a need
 export function rollExtraPorts(familyId, seed) {
   if (!hasServiceNeed(familyId)) return 0;
   const rng = makeRng(mixSeed(seed >>> 0, EXTRA_PORT_SEED));

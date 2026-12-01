@@ -231,7 +231,7 @@ export function setupResidentPanel(app, residents, hooks) {
     event.stopImmediatePropagation();
     cancel();
   }, true);
-  // A press back on the box or the Resident drawer puts a moved resident back, as right-click does
+  // Pressing back on the box returns a resident
   let swallowClick = false;
   for (const area of [box, drawer]) {
     area.addEventListener('pointerdown', (event) => {

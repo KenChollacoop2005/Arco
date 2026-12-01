@@ -41,9 +41,3 @@ export const GROUPS = {
   lamp: [0xf1dcae, KIND_DETAIL, false],
   beacon: [0xc23a2c, KIND_DETAIL, false],
 };
-
-export const GROUP_IDS = Object.keys(GROUPS);
-
-export const groupColor = (group) => GROUPS[group][0];
-export const groupKind = (group) => GROUPS[group][1];
-export const groupPrinted = (group) => GROUPS[group][2];

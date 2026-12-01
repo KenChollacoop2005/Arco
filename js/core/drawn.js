@@ -15,7 +15,6 @@ export const DRAW_RULES = {
   line: { budget: LINE_BUDGET_CELLS, bends: LINE_BENDS, cut: WIRE_CUT_MM },
   water: { length: PIPE_LENGTH_CELLS, bends: PIPE_BENDS, cut: PIPE_CUT_MM },
 };
-export const DRAW_REASONS = ['too-short', 'plinth', 'blocked', 'not-straight', 'off-surface', 'hop-too-long', 'too-many-bends', 'too-long', 'over-budget', 'out-of-head', 'gravity-climb'];
 const EPS_MM = 1e-6; // lengths below this count as zero
 const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
 const ROUND = 10; // readout values to a tenth
@@ -38,7 +37,7 @@ const SEEK_DIRECTIONS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1,
   .filter((direction) => direction.some(Boolean))
   .map((direction) => direction.map((value) => value / Math.hypot(...direction)));
 
-// True when a point is on or close to a module's collider box or the plinth top
+// True near a module's collider or the plinth
 export function nearSurface(context, point, reach = PIPE_SURFACE_MM) {
   if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) return true;
   return boxesAlong(context, point, point).some((box) => boxGap(point, box) <= reach);
@@ -212,8 +211,8 @@ function segmentGap(point, from, to) {
 const stemsNear = (point, stems) => stems.filter((stem) => segmentGap(point, stem.from, stem.to) <= PORT_TIP_NEAR_MM);
 const nearStem = (point, stems) => stemsNear(point, stems).length > 0;
 
-// Shape of a pipe segment: a run along a surface (straight or slanted), a hop across a gap, or why not
-// stems: stems of the ports it leads into; it may leave the wall by their length to reach the tip
+// Shape of a pipe segment, or why not
+// stems: may leave the wall by their length
 function pipeShape(context, from, to, stems = []) {
   const steps = Math.max(2, Math.ceil(distance(from, to) / DRAW_SAMPLE_MM));
   const samples = Array.from({ length: steps + 1 }, (unused, step) => lerp(from, to, step / steps));
@@ -288,7 +287,7 @@ export function lineTotals(type, points, start = {}) {
   return { ok: true, totals };
 }
 
-// A whole drawn line: pivots on a real wall or by a port stem, every segment, then its budgets
+// A whole drawn line: pivots, segments, budgets
 // stems: [first, last] port stems (stemLine), or none
 export function checkLine(context, type, points, start = {}, stems = []) {
   const kinds = [];
@@ -315,7 +314,7 @@ export function readout(type, points, start = {}) {
 
 const sameEnd = (first, second) => first.module === second.module && first.index === second.index;
 
-// Head of the water leaving a module: pumps and sources give their own, others pass on what reaches them
+// Head of water leaving a module
 // lines: water lines {a, b, points, head?}; seen guards loops
 export function headAt(modules, lines, port, seen = new Set()) {
   const instance = modules.find((entry) => entry.id === port.module);

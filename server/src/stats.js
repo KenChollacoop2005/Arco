@@ -4,7 +4,7 @@ import { formatPlayerId } from '../../js/core/playerid.js';
 const COUNTED = 'ranked = 1 AND verified >= 0'; // results that count toward stats
 const STATS_COLUMNS = 'user_id, played, wins, percent_sum, average, best, streak, best_streak, last_date'; // user_stats columns
 
-// One counted result folded into a player's row; ?1 player, ?2 date, ?3 percent, ?4 day before
+// One result folded into a player's row
 export const ADD_RESULT_SQL = `
 INSERT INTO user_stats (${STATS_COLUMNS}) VALUES (?1, 1, ?3 >= ${WIN_PERCENT}, ?3, ?3, ?3, 1, 1, ?2)
 ON CONFLICT (user_id) DO UPDATE SET
@@ -57,7 +57,7 @@ export const BOARDS = {
 
 export const BOARD_TOP = LEADERBOARD_TOP; // rows shown on an all-time board
 
-// One page of rows, your own row with its place, and the total; top binds ?1 page size, ?2 offset; you binds ?1 your id
+// One board page, your row and the total
 export function boardStatements(kind) {
   const { column, where } = BOARDS[kind];
   return {

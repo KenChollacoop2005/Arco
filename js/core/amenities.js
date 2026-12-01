@@ -95,7 +95,7 @@ function postSign(kit, floor) {
   faceSign(kit, middle, back, bottom);
 }
 
-// Plain wall each kind keeps for its detail: a band under the top, or up to a door head
+// Plain wall each kind keeps for its detail
 const TOP_BAND = ['gym', 'clinic', 'pharmacy', 'school', 'canteen'];
 const DOOR_HEADS = { workshop: () => Math.min(DOOR_MM[1], STORY_MM - 3), courier: () => Math.min(DOOR_MM[1], STORY_MM - 3), bathhouse: () => ARCH_DOOR_MM[1] + ARCH_DOOR_MM[2], library: () => PORCH_MM[1] };
 
@@ -196,7 +196,7 @@ function rollerDoor(kit, run) {
   for (let at = rib; at + rib < top - 0.5; at += rib * 2) kit.add('dark', run.box(middle - half, middle + half, at, at + rib, deep - DOOR_RIB_MM, deep + SINK_MM));
 }
 
-// A building amenity: shopfront or styled body, its own detail on the outward wall, and a sign
+// Building amenity: body, wall detail and sign
 function building(kind) {
   return (kit) => {
     kit.slab('concrete', kit.inset, 0, kit.H);
@@ -279,7 +279,7 @@ const CAPS = {
       const cornerX = low + ((highX - low - post * 2) * step) / count;
       for (const cornerY of [low, highY - post * 2]) kit.add('wood', box(cornerX, cornerY, 1.6 - SINK_MM, cornerX + post * 2, cornerY + post * 2, eave));
     }
-    // Roof widens at 45 degrees to its eaves along the long sides, a thick edge at the tips
+    // Roof widens at 45 degrees to its eaves
     const edge = TEA_EDGE_MM;
     kit.add('dark', prismX([[low, eave - SINK_MM], [highY, eave - SINK_MM], [highY + flare, eave + flare], [highY + flare, eave + flare + edge], [low - flare, eave + flare + edge], [low - flare, eave + flare]], low, highX));
     postSign(kit, 1.6);
@@ -301,7 +301,7 @@ const CAPS = {
       kit.add('concrete', box(x - post, y - post, 0, x + post, y + post, under));
       kit.add('concrete', pyramid(x, y, under - (half - post), under + SINK_MM, post, half));
     } else {
-      // Beside a wall: a pier against it and a 45 degree corbel out to the deck edge
+      // Wall pier with a 45 degree corbel
       for (let side = 0; side < 4; side++) if (isOpen(side)) wallCorbel(kit, side, under, [lowX, lowY, highX, highY]);
     }
     // Rails on every side that faces air
@@ -314,5 +314,4 @@ const CAPS = {
 };
 
 export const AMENITY_KINDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];
-export const AMENITY_CAPS = Object.keys(CAPS);
 export const AMENITY_RECIPES = Object.fromEntries(AMENITY_KINDS.map((kind) => [kind, CAPS[kind] || building(kind)]));

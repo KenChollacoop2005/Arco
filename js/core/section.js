@@ -5,8 +5,6 @@ export const SECTION_PAD_MM = 2; // plane travel past the model
 const TOWARD_VIEWER = [0, -1, 0]; // side a vertical cut removes
 const MIN_HEIGHT_MM = STORY_MM; // cut range on an empty plinth
 
-export const SECTION_AXES = ['h', 'v'];
-
 // Size the cut plane travels through, in mm
 export function sectionExtent(modules) {
   const top = Math.max(0, ...modules.map((instance) => instance.z + instance.h)) * STORY_MM;

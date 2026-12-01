@@ -218,7 +218,7 @@ async function changeUsername(request, env) {
   return { status: 200, body: { user: userView(row) } };
 }
 
-// Step one of a password change: the current password buys a short ticket (one PBKDF2 per request)
+// Password change step one: buys a ticket
 async function checkCurrentPassword(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
@@ -338,7 +338,7 @@ function offsetOf(url) {
   return Number.isInteger(value) && value >= 0 ? Math.min(value, BOARD_OFFSET_MAX) : 0;
 }
 
-// One page of today's board by percent, ties to the earlier submission, plus your own row; scope friends keeps you and your list
+// One page of today's board plus your row
 async function leaderboard(request, env) {
   const url = new URL(request.url);
   const puzzleId = url.searchParams.get('puzzle') || dailyId(today(env));
@@ -460,7 +460,7 @@ async function setShowcase(request, env) {
   return { status: 200, body: { ok: true } };
 }
 
-// Avatar is a saved resident's looks and name, or null for the grey peg; frames stay the server's to grant
+// Avatar: a saved resident's looks and name
 async function setAvatar(request, env) {
   const user = await needUser(request, env);
   const { avatar } = await readBody(request);

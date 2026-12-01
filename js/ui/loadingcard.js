@@ -5,7 +5,7 @@ import { emptyLoad, advanceLoad, loadShare, loadReady, triesShare } from '../cor
 const DATE_FORMAT = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // card date
 const PERCENT = 100; // bar width scale
 
-// Loading card for a Daily or Infinite puzzle: name, date, par, residents, a real progress bar, Start once ready
+// Loading card for a puzzle
 // hooks: warm() -> Promise when shaders are compiled
 export function setupLoadingCard(hooks) {
   const query = (selector) => document.querySelector(selector);

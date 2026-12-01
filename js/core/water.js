@@ -301,7 +301,7 @@ const portKeyOf = (port) => port.module + ':' + port.index;
 // One key for a port pair in either order
 export const pairKeyOf = (first, second) => [portKeyOf(first), portKeyOf(second)].sort().join('|');
 
-// pinned: manual pipes {out, in, route: {points, spans, length}, size}; cuts: pair keys never auto-routed; auto false lays only the pinned pipes
+// pinned pipes, cut pairs, auto flag
 export function planWater(modules, seedText, { ports = structureMounts(modules), context = stringContext(modules), powered = null, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true } = {}) {
   const world = worldFromModules(modules);
   const rng = makeRng(mixSeed(hashString(String(seedText)), WATER_SEED));

@@ -19,7 +19,7 @@ export const placementOf = (instance) => instance.placement || defaultPlacement(
 export const UNDER_OK_FAMILIES = ['lamppost', 'floodlight'];
 const strictCap = (instance, strict) => placementOf(instance) === 'Cap' && (strict || !UNDER_OK_FAMILIES.includes(instance.family));
 
-// Platform mask from where it sits: a side beside a module is open, the rest face out
+// Platform mask from where it sits
 export function outwardMask(world, instance) {
   let mask = 0;
   const own = new Set(instanceCells(instance).map(([cellX, cellY]) => cellX + ',' + cellY));

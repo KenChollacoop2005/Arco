@@ -203,7 +203,7 @@ function rollTrait(rng, kind, setup, chosen) {
   return null;
 }
 
-// setup: {amenities, others (resident ids), names (others' names), start (home id or null), weights: {want: {id: weight}}}
+// setup: amenities, others, names, start, weights
 export function rollResident(seed, id, setup = {}) {
   const rng = makeRng(mixSeed(seed >>> 0, hashString(String(id))));
   const chosen = [];

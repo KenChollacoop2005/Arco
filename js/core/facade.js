@@ -70,8 +70,6 @@ const STYLE_WEIGHTS = [
   ['grid', 4], ['strip', 2.5], ['slit', 1.4], ['egg', 1], ['fins', 1.2], ['loggia', 1.6], ['oct', 1], ['blank', 0.7],
 ];
 
-export const STYLE_TYPES = STYLE_WEIGHTS.map((entry) => entry[0]);
-
 // Recess with a 45 degree sloped head
 export function recess(run, u0, u1, v0, v1, depth) {
   const safeDepth = Math.min(depth, v1 - v0 - HEAD_MIN_MM);

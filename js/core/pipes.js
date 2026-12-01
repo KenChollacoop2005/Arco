@@ -263,7 +263,7 @@ export function pipeGraph(modules, ports, context, { crossMax = PIPE_CROSS_MAX_M
     }
     return true;
   };
-  // Exact check of a straight run along one axis: never closer than the offset, covered all along
+  // Exact check of a straight run
   const runHugs = (from, to, axis) => {
     const low = Math.min(from[axis], to[axis]);
     const high = Math.max(from[axis], to[axis]);
@@ -343,7 +343,7 @@ export function pipeGraph(modules, ports, context, { crossMax = PIPE_CROSS_MAX_M
     for (const point of onPlanes.get(planeKey(axis, plane)) || []) values.push(point[other]);
     if (axis === 2) for (const point of loose) if (point[2] >= plane - EPS_MM) values.push(point[other]);
     const kept = new Map();
-    // Lines may run just past the edge, where a set back neighbour leaves no room on the edge itself
+    // Lines may run just past the edge
     for (const value of values) if (value >= low - OFF - EPS_MM && value <= high + OFF + EPS_MM) kept.set(Math.round(value * KEY_SCALE), value);
     return [...kept.keys()].sort((first, second) => first - second).map((key) => kept.get(key));
   }
@@ -410,7 +410,7 @@ export function pipeGraph(modules, ports, context, { crossMax = PIPE_CROSS_MAX_M
       }
     }
   }
-  // Wrap end on a face: at the edge, or the nearest node just past it, with its shift
+  // Wrap end on a face, with its shift
   const wrapEnd = (exact, face, axis, edge, sign) => {
     if (keyed.has(keyOf(exact))) return { id: keyed.get(keyOf(exact)), shift: 0 };
     const past = face.lists[axis].filter((value) => (value - edge) * sign > EPS_MM && (value - edge) * sign <= OFF + EPS_MM).sort((first, second) => (first - second) * sign);
@@ -420,7 +420,7 @@ export function pipeGraph(modules, ports, context, { crossMax = PIPE_CROSS_MAX_M
     }
     return null;
   };
-  // Wrap points round an edge, as an arc cut short where an end sits past the edge
+  // Wrap points round an edge
   const wrapVia = (edgePoint, axisA, signA, axisB, signB, shiftA, shiftB) => {
     const start = Math.asin(Math.min(1, shiftA / OFF));
     const end = Math.acos(Math.min(1, shiftB / OFF));
@@ -708,7 +708,7 @@ function straightOn(first, middle, last) {
   return Math.hypot(...cross) <= EPS_MM * Math.hypot(...before) * Math.hypot(...after) && dot > 0;
 }
 
-// Points of the route from a node down to its target, straight runs merged, gap spans kept apart
+// Route points from a node to its target
 export function pipePath(graph, search, start) {
   const points = [graph.nodes[start].p];
   const spans = [];

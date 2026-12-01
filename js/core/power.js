@@ -20,7 +20,7 @@ const SLACK_TIGHTEN = 4; // halvings of a cable's slack before it is pulled taut
 const SEARCHES_KEPT = 2000; // wire searches kept per structure
 const BLOCKED_KEPT = 20000; // cable collision results kept per structure
 
-// Collision of a cable laid on a route, kept on the graph: it depends only on the route, slack and ends
+// Cable collision on a route, cached on graph
 function blockedOn(graph, context, route, slack, ends) {
   const corners = route.pieces.flatMap((piece) => [...piece.points[0], ...piece.points[piece.points.length - 1]]);
   const key = [route.drape ? 1 : 0, route.length.toFixed(5), slack, ...ends, ...corners.map((value) => value.toFixed(4))].join(',');
@@ -31,14 +31,13 @@ function blockedOn(graph, context, route, slack, ends) {
   graph.blocked.set(key, hit);
   return hit;
 }
-export const POWER_REASONS = ['out of reach', 'no route', 'source empty', 'relay at throughput', 'no free port', 'blocked by module'];
 
 const toQuarters = (units) => Math.round(units * WATER_QUARTERS);
 const toUnits = (quarters) => quarters / WATER_QUARTERS;
 const roundReach = (cells) => Math.round(cells * 1e6) / 1e6;
 
 // Source, relay or consumer role of one module, or null
-// Supply on a floor from a [floor, units] table: rows between interpolated, rounded down to the step
+// Supply on a floor from a table
 export function floorSupply(table, floor) {
   if (floor <= table[0][0]) return table[0][1];
   const after = table.findIndex(([rowFloor]) => rowFloor >= floor);
@@ -51,7 +50,7 @@ export function floorSupply(table, floor) {
 
 const FLOOR_TABLES = { turbine: TURBINE_FLOOR_SUPPLY, solar: SOLAR_FLOOR_SUPPLY }; // sources whose supply rises with height
 
-// Height bonus of a turbine or solar: supply on its floor, the floor 1 supply and the bonus; null for others
+// Height bonus of a turbine or solar
 export function heightBonus(instance) {
   const table = FLOOR_TABLES[instance.family];
   if (!table) return null;
@@ -73,7 +72,7 @@ export function powerRole(instance, wheels = {}, extra = {}) {
   return demand > 0 ? { kind: 'consumer', demand } : null;
 }
 
-// Flow of power over a built network; reach is spent per cell of wire and reset at relays
+// Power flow; reach resets at relays
 export function solvePower({ nodes, links }) {
   const order = topoOrder(nodes, links);
   const outOf = new Map(nodes.map((node) => [node.id, links.filter((link) => link.from === node.id)]));
@@ -175,7 +174,7 @@ export function powerStatus(node, solved, links, fail) {
 const placeKey = (instance) => `${instance.family}:${instance.x},${instance.y},${instance.z}:${instance.rot}`;
 
 // Power network of a structure: a seeded branching tree of wires, flows and diagnostics
-// Wire surface graph of a structure's power ports, kept in shared; ports get their node and free capacity
+// Wire surface graph of a structure's power ports
 export function powerGraph(modules, ports, context, shared = {}) {
   const live = ports.filter((port) => port.active && port.type === 'power').map((port) => ({ ...port, left: port.capacity }));
   if (!shared.graph) shared.graph = wireGraph(modules, live, context);
@@ -215,7 +214,7 @@ export function wireBetween(graph, context, from, to, limitMm = MANUAL_REACH * C
   return { fail: 'too-long', blocked: { route: options[0], hit: null } };
 }
 
-// pinned: manual wires {a, b, route}; cuts: pair keys never auto-routed; auto false strings only the pinned wires
+// pinned wires, cut pairs, auto flag
 export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true }) {
   const seed = mixSeed(hashString(String(seedText)), POWER_SEED);
   const localRng = (key) => makeRng(mixSeed(seed, hashString(key)));
@@ -380,7 +379,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     second.left--;
     pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn });
   }
-  // A module and its own box are one unit, as the drawing rules treat them; joined only where wires left one dark
+  // A module and its box: one unit
   function joinOwnBoxes() {
     for (let joined = true; joined;) {
       joined = false;

@@ -605,7 +605,7 @@ const residentPanel = setupResidentPanel(app, residents, {
   },
 });
 
-// Right-click picks up a resident by their pin, or a placed module; Shift right-click removes; a right-drag pans instead
+// Right-click picks up; Shift removes; drag pans
 let rightDown = null;
 canvas.addEventListener('pointerdown', (event) => {
   if (event.button === 2) rightDown = [event.clientX, event.clientY];

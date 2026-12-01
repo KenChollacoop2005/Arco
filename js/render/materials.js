@@ -188,7 +188,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, ${BLUE}, gridLine * ${glsl(GRID_STRENGT
 #endif
 `;
 
-// Lit windows (faint by day), signs, lamps and beacons from the module's power; unfed lamps go dark
+// Powered windows, signs, lamps and beacons
 const FRAGMENT_GLOW = `
 #ifdef ARCO_INSTANCED
 if (uDrawing < 0.5) {

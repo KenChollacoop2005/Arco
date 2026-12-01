@@ -35,7 +35,7 @@ function powerFocus(flows, home) {
   return out;
 }
 
-// What a trait is about, for highlighting: modules, residents, a level line in mm, light rings, route lines
+// What a trait highlights
 // ctx: {modules, home (instance), homeOf(residentId), analysis ({modules, flows, walking, lights}), start (home id)}
 export function traitFocus(kind, trait, ctx) {
   const focus = { modules: [], residents: [], level: null, rings: [], lines: [] };

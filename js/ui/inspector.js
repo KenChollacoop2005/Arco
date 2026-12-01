@@ -275,7 +275,7 @@ function printLines(list, print) {
 }
 
 // Shared inspector: header plus Needs, Connections, Walking and Advanced drawers
-// prefix keeps each place's drawer states apart; fresh() true starts each new selection at the defaults, unstored
+// prefix keeps drawer states apart per place
 export function createInspector(body, prefix = 'arco.inspector', { fresh = () => false } = {}) {
   const held = new Map();
   let heldFor = null;

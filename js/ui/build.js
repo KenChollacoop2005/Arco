@@ -83,7 +83,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     liftCut = false;
   }
 
-  // A module's side face puts the ghost beside it at that story; else along the pointer ray
+  // Ghost beside a side face, else on ray
   function baseGhost(event) {
     const surface = hooks.surfaceAt ? hooks.surfaceAt(event) : null;
     if (surface && surface.module && Math.abs(surface.normal[2]) < SIDE_FACE_MAX_Z) {

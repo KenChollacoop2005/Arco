@@ -171,7 +171,7 @@ function traitLine(kind, trait, judged, nameOf, placed, index) {
 }
 
 // Full detail of one resident, compact; evaluation may be null when unplaced or still scoring
-// stored: a saved resident away from any structure, so no needs or home; actions: a row under the head
+// stored: a saved resident away from structures
 export function renderResidentDetail(body, record, evaluation, { portrait, nameOf, home = null, stored = false, actions = null }) {
   body.replaceChildren();
   const placed = record.home !== null && !!evaluation && evaluation.home !== null;

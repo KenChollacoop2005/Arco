@@ -8,7 +8,7 @@ export const ITEM_MOTIFS = {}; // held item id to its motif on the frame
 export const EVENT_MARKS = {}; // event id to its mark on the frame
 const NONE = 'none'; // no motif or mark
 
-// Frame for an avatar or resident: rarity, event and held item pick the parts, unknown ones fall back
+// Frame parts for an avatar or resident
 export function frameFor(resident) {
   const rarity = resident && RESIDENT_RARITIES.includes(resident.rarity) ? resident.rarity : DEFAULT_RESIDENT_RARITY;
   const id = Object.hasOwn(FRAME_STYLES, rarity) ? rarity : DEFAULT_RESIDENT_RARITY;

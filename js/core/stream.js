@@ -10,7 +10,7 @@ export const STREAM_REASON = 'Only a water wheel or an arched foundation can sta
 export const STREAM_TURN_REASON = 'Turn it to run with the stream';
 export const WHEEL_REASON = 'A water wheel stands only on the stream';
 
-// The seeded stream of a plinth, or null; it rises in a pool and runs off the rim
+// Seeded stream of a plinth, or null
 export function streamOf(seedText) {
   const rng = makeRng(mixSeed(hashString(String(seedText)), STREAM_SEED));
   if (!rng.chance(STREAM_CHANCE)) return null;

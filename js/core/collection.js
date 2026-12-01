@@ -25,7 +25,7 @@ function cleanThumb(thumb) {
   return typeof thumb === 'string' && thumb.startsWith(THUMB_PREFIX) && thumb.length <= THUMB_MAX_CHARS ? thumb : '';
 }
 
-// Entry: variant, thumbnail, rarity, the time it was saved and last changed (ms, or 0 when unknown)
+// Entry: variant, thumbnail, rarity, saved and changed times
 export function makeEntry(record, thumb, saved = record && record.saved) {
   const variant = variantOf(record);
   if (!variant) return null;

@@ -800,7 +800,7 @@ function openDock(ctx, instance, side) {
   return null;
 }
 
-// Module that takes a bridge end: one already there, or a new one on a free top
+// Module that takes a bridge end
 function dockEnd(ctx, rng, cell, level, side) {
   const { world } = ctx;
   const [cellX, cellY] = cell;
@@ -1206,7 +1206,7 @@ const centreOf = (instance) => {
   const cells = instanceCells(instance);
   return [cells.reduce((sum, cell) => sum + cell[0] + 0.5, 0) / cells.length, cells.reduce((sum, cell) => sum + cell[1] + 0.5, 0) / cells.length, instance.z + instance.h];
 };
-// Wire run between two modules as cells across plus stories between: a short guess at the real route
+// Guessed wire run between two modules
 const runBetween = (first, second) => {
   const [ax, ay, az] = centreOf(first);
   const [bx, by, bz] = centreOf(second);
@@ -1273,7 +1273,7 @@ function cover(consumers, sources, need, reachOf, left) {
   return unserved;
 }
 
-// Services planner: powers pumps, adds pumps and sources near consumers left without, a share by level; never removes
+// Services planner: adds pumps and sources, never removes
 function fillServices(ctx) {
   const { world, opts } = ctx;
   const share = PLANNER_SHARE[opts.services];
@@ -1285,12 +1285,12 @@ function fillServices(ctx) {
     return instance;
   };
   const all = () => [...world.modules.values()];
-  // A source near a module: on a roof when one is free, else on the ground beside a building
+  // A source near a module: roof, else ground
   const powerNear = (target) => {
     const family = rng.weighted(allowedIn(ctx, opts.services === 'high' ? PLANNER_SOURCES_HIGH : PLANNER_SOURCES));
     return keep(roofNear(ctx, rng, family, target, PLANNER_POWER_REACH)) || keep(groundNear(ctx, rng, family, target, PLANNER_POWER_REACH));
   };
-  // Water: dry consumers get a pump room beside them now; rain catchers wait until power has its roofs
+  // Water first: pump rooms beside dry consumers
   const order = rng.shuffle(all().filter((instance) => thirst(instance) > 0));
   const waterLeft = new Map(all().map((instance) => [instance.id, ownWater(instance)]));
   const waterReach = (source, consumer) => (hasPump(source) || source.z + source.h >= consumer.z + consumer.h ? PLANNER_PUMP_REACH : 0);
@@ -1320,7 +1320,7 @@ function fillServices(ctx) {
   const powerReach = (source, consumer) => Math.max(roleOf(source).reach, ...all().filter((relay) => relayReach(relay) > 0 && runBetween(source, relay) <= roleOf(source).reach && runBetween(relay, consumer) <= relayReach(relay)).map(() => Infinity));
   for (const consumer of cover(pumpsFirst, all().filter((instance) => roleOf(instance).power === 'source'), (instance) => roleOf(instance).demand, powerReach, powerLeft)) {
     if (!rng.chance(PLANNER_POWER_SHARE[opts.services])) continue;
-    // A junction box when a source with power to spare is near, else a source of its own
+    // Junction box near spare power, else a source
     const spare = all().find((source) => powerLeft.get(source.id) >= roleOf(consumer).demand && runBetween(source, consumer) <= roleOf(source).reach + POWER_RELAYS.junction[0]);
     if (spare && JUNCTION_FAMILIES.includes(consumer.family) && !consumer.jb && !ctx.locked.has(consumer.id)) {
       consumer.jb = 1;

@@ -77,7 +77,7 @@ export function givenOf(name) {
   return parts[0] || '';
 }
 
-// Sex the name was picked with: F or M from the pools, X for easter eggs and typed names
+// Sex the name was picked with
 export function sexOfName(name) {
   const given = givenOf(name);
   if (!ALL_GIVEN.has(given)) return 'X';
@@ -103,7 +103,7 @@ function rollName(rng, eggAllowed) {
   return pool.familyFirst ? `${family} ${given}` : `${given} ${family}`;
 }
 
-// Seeded full name; taken lists the other names in the same puzzle (no repeated surname, one egg at most)
+// Seeded full name, unique within a puzzle
 export function residentName(seed, taken = []) {
   const rng = makeRng(seed >>> 0);
   const surnames = new Set(taken.map(surnameOf).filter(Boolean));

@@ -86,7 +86,7 @@ export function figureJoints(params) {
   return { ...joints, headR };
 }
 
-// Parts in metres: sphere {c, r, squash}, dome {c, r, h}, cone {a, b, r1, r2}, capsule {a, b, r}, box {c, size}, ring {c, r, tube, axis, start, arc}
+// Figure parts in metres, by shape
 function partsInMetres(params, joints) {
   const H = params.height;
   const R = joints.headR;

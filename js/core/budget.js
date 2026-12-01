@@ -1,7 +1,6 @@
 import { MAX_MODULES, BUDGET_HARD_CAP, BUDGET_CUSTOM_MIN, BUDGET_CUSTOM_DEFAULT, FANTASY_GROW } from '../config.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 
-export const BUDGET_MODES = ['fixed', 'custom', 'fantasy'];
 const FANTASY_SEED = 0xfa47; // keeps Grow rolls apart from other rolls
 
 // A budget as plain data: mode, and a cap for custom
@@ -36,7 +35,7 @@ export function generateLimits(budget) {
   return budget.mode === 'fixed' ? {} : { cap: budgetCap(budget) };
 }
 
-// Generator options for Grow on a structure of count modules; fantasy grows on its own seed per press, upward
+// Generator options for Grow on a structure
 export function growLimits(budget, seedText, count) {
   if (budget.mode !== 'fantasy') return generateLimits(budget);
   const roll = growRoll(seedText, count);

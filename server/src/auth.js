@@ -55,7 +55,7 @@ async function signed(text, pepper) {
   return toHex(await crypto.subtle.sign('HMAC', key, encoder.encode(text)));
 }
 
-// Password change ticket: expiry and an HMAC over the user and the current hash, so any change voids it
+// Password change ticket, void on any change
 export async function passwordTicket(user, expires, pepper) {
   return `${expires}.${await signed(`${user.id}:${expires}:${user.password_hash}`, pepper)}`;
 }

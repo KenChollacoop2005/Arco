@@ -7,7 +7,7 @@ const dayBefore = (date) => new Date(Date.parse(date + 'T00:00:00Z') - DAY_MS).t
 const empty = () => ({ v: STORE_VERSION, daily: {}, infinite: { played: 0, best: null, last: null } });
 const better = (score, best) => !best || score.percent > best.percent || (score.percent === best.percent && score.points > best.points);
 
-// Days in a row with a result, ending today, or yesterday when today is not played yet
+// Days in a row with a result
 export function streakOf(dates, today) {
   const played = new Set(dates);
   let day = played.has(today) ? today : dayBefore(today);
@@ -113,7 +113,7 @@ export function parseProgress(text) {
   return out;
 }
 
-// The record to restore for a kind: a Daily only on its own day; old test mode Dailies are dropped
+// Record to restore; Dailies only on their day
 export function progressFor(progress, kind, today) {
   const record = progress[kind];
   if (!record) return null;

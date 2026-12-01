@@ -61,7 +61,7 @@ export function stringLightDemand(runs = []) {
 
 // Water, power and plain lines of a structure as strings, seeded and render only
 // extra: added demand per module id, {water, power}, for residents' wants
-// wiring: manual connections (pinned) and cuts; base: serviceBase of these modules, reused across calls; auto false: drawn lines only
+// wiring, reused base and auto flag
 // decor false: no clotheslines, laundry, tarps or string lights (puzzles)
 export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null, auto = true, decor = true } = {}) {
   const addWater = extra.water || {};

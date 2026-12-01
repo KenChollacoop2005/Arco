@@ -61,7 +61,7 @@ function scrapSvg(shape) {
   return svg;
 }
 
-// Badge viewer: the badge on a seeded scrap of paper under one soft light; returns {open(badge, playerId, from), close, isOpen}
+// Badge viewer on a seeded paper scrap
 // Drag turns the scrap and it stays put; wheel or pinch zooms
 export function setupBadgeViewer({ host = document.body } = {}) {
   const viewer = node('div', 'badge-viewer');

@@ -216,7 +216,7 @@ function equipRow(record, equipped, equip) {
   return actions;
 }
 
-// A saved resident's ID card and File, side by side; hooks: nameOf(id), equipped(record), equip(record) resolves {ok, error}
+// A saved resident's ID card and File
 export function renderResidentCard(body, record, { nameOf, equipped, equip }) {
   const origin = residentOrigin(record);
   const spec = residentSpec(record.looks);

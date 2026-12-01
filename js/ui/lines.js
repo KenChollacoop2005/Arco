@@ -20,7 +20,7 @@ const CARD_TAP_MS = 2400; // a tapped port's card stays this long on touch
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
-// context() -> string context, stemOf(port) -> stem, autoLines() -> bool, showLines() -> bool, portsShown() -> bool, setStates(map or null), onDrawing(on)
+// hooks from the app: context, stems, line flags
 export function setupLines(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const bar = query('#wireBar');
@@ -400,7 +400,7 @@ export function setupLines(app, hooks) {
     say(manual ? COPY.wireRemoved : COPY.wireCutDone);
   }
 
-  // Right-click on a port with a drawn line: the line comes out and is redrawn from its other end
+  // Right-click a port to redraw its line
   function pickUp(event) {
     if (drawing || !enabled() || app.tool) return false;
     const port = nearestPort(event, portsNow());
@@ -535,7 +535,7 @@ export function setupLines(app, hooks) {
     drawing: () => !!drawing,
     click,
     pickUp,
-    // Right-click while drawing takes back the last pivot; on a picked up line it puts the line back
+    // Right-click undoes a pivot or puts back
     rightClick() {
       if (!drawing) return false;
       if (drawing.pickedUp) end();

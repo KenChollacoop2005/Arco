@@ -36,14 +36,14 @@ function textInput(type, autocomplete, extra = {}) {
   return input;
 }
 
-// Sign in or sign up form with its own status line; withTabs adds the switch between them
+// Sign in or sign up form
 export function createSignInForm(api, { tab: first = 'signin', withTabs = true, className = '' } = {}) {
   let tab = first;
   const element = node('div', `account-signin${className ? ` ${className}` : ''}`);
   const status = node('p', 'account-status');
   status.setAttribute('role', 'status');
 
-  // Runs a request with the form locked and the reason shown on failure; a name is checked here first
+  // Runs a request with the form locked
   async function busy(form, work, name = null) {
     const problem = name === null ? null : usernameProblem(name);
     if (problem) {

@@ -144,7 +144,7 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
   const modules = layoutModules(puzzle, layout);
   const world = worldFromModules(modules);
   const stream = streamFrom(puzzle.stream);
-  // Pieces and moved site pieces first, so an overlap is theirs; then the rest of the site
+  // Pieces and moved site pieces first, then site
   const moved = (instance) => instance.id >= PIECE_ID_BASE || !!(layout.site && layout.site[instance.id]);
   const ordered = [...modules.filter(moved), ...modules.filter((instance) => !moved(instance))];
   const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true }).ok);
@@ -321,7 +321,7 @@ function traitShare(evaluations) {
   return total > 0 ? good / total : 0;
 }
 
-// One step of the par search: a resident moves, a piece is added, moved or taken away, or a site piece goes back to the tray
+// One step of the par search
 function mutate(rng, puzzle, layout) {
   const next = { pieces: layout.pieces.map((piece) => ({ ...piece, cell: [...piece.cell] })), residents: { ...layout.residents } };
   if (layout.site) next.site = { ...layout.site };
@@ -416,7 +416,7 @@ export function findPar(puzzle, start, cache = new Map()) {
   return best;
 }
 
-// Answer cut to the caps: flags dropped first, then over-cap pieces taken off free tops; null when it cannot be
+// Answer cut to the caps, or null
 function trimToCaps(rng, modules, residents) {
   let list = modules.map((instance) => ({ ...instance }));
   for (let round = 0; round <= modules.length * 2; round++) {
@@ -483,7 +483,7 @@ function tryPuzzle(seed, week) {
   const servedRoom = answer.modules.filter((instance) => servedIds.has(instance.id)).reduce((sum, instance) => sum + residentCapacity(instance), 0);
   if (servedRoom < count) return { problems: ['too-few-homes'] };
   const ids = Array.from({ length: count }, (unused, index) => `r${index + 1}`);
-  // Answer homes, all with full water and power: preset residents in site homes, the rest anywhere with room
+  // Answer homes, all with water and power
   const assignments = {};
   const siteRoom = roomyHomes(split.site, {}, servedIds);
   const presets = Math.min(rng.int(...PUZZLE_PRESET_RESIDENTS), siteRoom.length);
@@ -496,7 +496,7 @@ function tryPuzzle(seed, week) {
   // The site arrives with the lines between its own pieces
   const siteWires = keepPassing(serviceBase(split.site), { connections: wiringEmpty(wires) ? [] : wires.connections.filter((connection) => siteIds.has(connection.a.module) && siteIds.has(connection.b.module)), cuts: [] });
   const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream, wires: siteWires };
-  // Traits roll from a few amenity types and the week's hates and dream; what they name joins the tray after
+  // Traits roll from amenity types and the week
   let chosen = null;
   for (let attempt = 0; attempt < PUZZLE_TRAIT_TRIES && !chosen; attempt++) {
     const amenities = makeRng(mixSeed(hashString(seed), attempt + AMENITY_SALT)).shuffle([...AMENITY_TYPES]).slice(0, PUZZLE_AMENITY_TYPES).sort();
@@ -512,7 +512,7 @@ function tryPuzzle(seed, week) {
     if (share >= PUZZLE_TRAIT_SHARE[0] && share <= PUZZLE_TRAIT_SHARE[1]) chosen = { residents, added };
   }
   if (!chosen) return { problems: ['trait-share'] };
-  // Tray: the removed pieces, what the traits name, then decoys that keep every cap and the piece limit
+  // Tray: removed pieces, trait pieces, then decoys
   const tray = removed.map((entry) => ({ ...entry }));
   for (const variant of chosen.added) addToTray(tray, variant);
   const parts = [...answer.modules, ...chosen.added];
@@ -544,7 +544,7 @@ function tryPuzzle(seed, week) {
 
 // Puzzle from a seed; the next seeds are tried until one passes every rule
 // onTry(tries) is told after each failed try, for a progress bar
-// date: the puzzle's Eastern YYYY-MM-DD, which picks its weekly ramp row; else week (a row index), else the seed picks it
+// Weekly row from date, else week, else seed
 export function generatePuzzle(seedText, { id = null, onTry = null, date = null, week: givenWeek = null } = {}) {
   const tried = [];
   const week = date ? weekIndex(date) : Number.isInteger(givenWeek) && PUZZLE_WEEK[givenWeek] ? givenWeek : hashString(String(seedText)) % PUZZLE_WEEK.length;

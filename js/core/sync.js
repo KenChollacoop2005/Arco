@@ -24,7 +24,7 @@ function tombstoneItems(deleted, live) {
   return Object.entries(deleted).filter(([id]) => !live.has(id)).map(([id, updated]) => ({ id, updated, deleted: true }));
 }
 
-// Newest wins per item, the account copy on a tie; push holds what the account lacks, at most cap live items
+// Newest wins per item; account wins ties
 export function mergeItems(device, account, cap) {
   const merged = new Map(account.map((item) => [item.id, item]));
   for (const item of device) {
@@ -70,7 +70,7 @@ export function residentsFrom(merged) {
   return { records, deleted };
 }
 
-// Deletions on this device per kind, kept so they reach the account at the next sign in
+// Device deletions per kind, kept for sign in
 export function createTombstones(storage, now = () => Date.now()) {
   let data = Object.fromEntries(SYNC_KINDS.map((kind) => [kind, {}]));
   try {

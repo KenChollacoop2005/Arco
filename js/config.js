@@ -104,13 +104,11 @@ export const DRIP_GRAVITY_MM = 60; // droplet fall, mm per second squared
 export const DRIP_SIZE_MM = 0.7; // droplet size
 export const DRIP_ALPHA = 0.5; // droplet opacity
 export const PARTICLE_LIGHT_SHARE = 0.4; // share of particles kept on the light preset
-export const RUNOFF_STREAMS_MAX = 4; // runoff stream cap
 export const TURBINE_RPM = 22; // rotor speed
 export const TARP_SWAY_MM = 0.5; // tarp sway size
 
 // Time of day, visual only
 export const TIMES = ["day", "dusk", "night"]; // slider stops, left to right
-export const TIME_KEY = "arco.time"; // remembered time of day
 // Per time: key colour, key strength, key direction, sky colour, ground colour, fill strength
 export const DUSK_LIGHT = [
   0xffa25e,
@@ -253,11 +251,6 @@ export const BODY_MIN_MM = 8; // solids thinner than this in plan are protrusion
 export const STRING_CLEAR_MM = 0.3; // strings keep this far from collider boxes
 export const WIRE_MAX_MM = 6 * 25; // longest power wire, port to port
 export const LINE_MAX_MM = 3 * 25; // longest plain line, port to port
-export const STRING_MAX_MM = {
-  pipe: PIPE_MAX_MM,
-  wire: WIRE_MAX_MM,
-  line: LINE_MAX_MM,
-}; // length limit per string type
 export const WIRE_SAG = [0.05, 0.13]; // wire sag at mid span, share of the span
 export const LINE_SAG = [0.03, 0.08]; // plain line sag at mid span, share of the span
 export const CURVE_STEPS = 10; // straight pieces per hanging string
@@ -305,7 +298,7 @@ export const BODY_TALL_MM = 12.5; // parts this tall make up the main body
 export const COLLAR_END_MM = 1.5; // no collar this close to a pipe end
 export const PASS_PROTRUDE_MM = 4; // parts sticking out less than this past the body never block a line
 export const PORT_TIP_NEAR_MM = 2; // a pivot or pipe point this close to a port's stem counts as on a surface
-export const PIPE_AXIS_SNAP = 0.2; // a drawn pipe snaps to a straight axis run when the cursor is this close, share of the length
+export const PIPE_AXIS_SNAP = 0.2; // drawn pipe snaps straight this close, length share
 
 // Strings: pair caps, counted both ways between the same two ports
 export const MAX_WIRES_PER_PAIR = 2; // most power wires between two ports
@@ -314,10 +307,6 @@ export const MAX_LINES_PER_PAIR = 1; // most plain lines between two ports
 
 // Strings: power
 export const POWER_ROOMS = ["powerroom"]; // families wires fan out from
-export const CABLE_SHIFT_MM = 0.9; // seeded shift of each cable's ends
-export const CABLE_TILT = 0.35; // most sideways swing of a cable's sag, radians
-export const SPARE_SHARE = 0.15; // share of links with a slack spare cable
-export const SPARE_SAG = [0.22, 0.32]; // spare cable sag, share of the span
 
 // Strings: plain lines and decor
 export const LINE_RISE_MM = 0.6 * 25; // most height difference along a clothesline
@@ -339,7 +328,7 @@ export const TARP_COLORS = [0xb5694a, 0xc9a23f, 0x5f9c95]; // terracotta, mustar
 
 // Power: units, reach and throughput
 // Power sources: supply in units, reach in cells
-// Turbine and solar rows are the generator's planning guess and their reach; real supply comes by floor
+// Turbine and solar rows: generator guess and reach
 export const POWER_SUPPLY = {
   turbine: [2, 6],
   solar: [1, 6],
@@ -348,7 +337,7 @@ export const POWER_SUPPLY = {
   wheelup: [0, 6],
 };
 export const FIRST_FLOOR = 1; // the floor resting on the plinth
-// Supply by the floor a turbine or solar sits on, [floor, units]; floors between interpolate, past the last row stay
+// Supply by floor, [floor, units], interpolated
 export const TURBINE_FLOOR_SUPPLY = [
   [1, 1],
   [2, 1.5],
@@ -427,7 +416,6 @@ export const BRIDGE_FAMILIES = ["walkway", "bridge", "gantry"]; // join masses, 
 export const RESIDENT_RECORD_VERSION = 1; // resident record format
 export const RESIDENT_RARITIES = ["common", "rare", "landmark", "exotic"]; // resident rarity tiers; only the server grants above common
 export const RARITY_COLOURS = { common: "#7f7d78", rare: "#3d6fd1", landmark: "#b97a0c", exotic: "#c4513a" }; // concrete grey, blueprint blue, deep marigold, brick red; 3:1 on paper and dark
-export const RESIDENT_SOURCES = ["daily", "infinite", "sandbox"]; // sources the browser may set; events and codes are granted
 export const DEFAULT_RESIDENT_SOURCE = "daily"; // source of residents saved before the field
 export const DEFAULT_RESIDENT_COLLECTED = Date.UTC(2026, 10, 30, 6, 41); // collected time before the field: Nov 30 2026 01:41 Eastern
 export const DEFAULT_RESIDENT_RARITY = "common"; // rarity when none is stored
@@ -531,7 +519,7 @@ export const PUZZLE_TRAY_PIECES = [4, 7]; // tray pieces, decoys included
 export const PUZZLE_DECOYS = [1, 2]; // extra tray pieces beside the answer
 export const PUZZLE_DECOY_TRIES = 6; // stand-ins tried per decoy before one fits the caps
 export const PUZZLE_AMENITY_TYPES = 2; // amenity types a puzzle's wants may name
-// Per-kind caps over site and tray: families, a record flag that also counts, and the most; water also at most residents plus perResident
+// Per-kind caps over site and tray
 export const PUZZLE_CAPS = {
   water: {
     families: ["tank", "raincatcher", "spring", "well"],

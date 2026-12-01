@@ -55,7 +55,7 @@ export function parsePuzzle(text) {
 // Daily for a date, same for everyone
 export const makeDaily = (date) => generatePuzzle(dailyId(date), { id: dailyId(date), date });
 
-// Today's puzzle; readText(path) resolves to file text or throws. A missing file is reported, never made live
+// Today's puzzle; a missing file is reported
 export async function loadDaily(readText, now = new Date()) {
   const date = easternDate(now);
   let puzzle = null;
@@ -68,7 +68,7 @@ export async function loadDaily(readText, now = new Date()) {
   return { date, puzzle: null, ranked: false, missing: true };
 }
 
-// Infinite: a live puzzle from a seed, never ranked; week is a weekday row (Monday 0) or null for one the seed picks
+// Infinite puzzle from a seed, never ranked
 export function infinitePuzzle(seed = randomSeedText(), onTry = null, week = null) {
   return { seed, puzzle: generatePuzzle(INFINITE_PREFIX + seed, { onTry, week }), ranked: false };
 }

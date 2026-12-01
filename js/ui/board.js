@@ -31,8 +31,8 @@ export function boardName(row) {
   return link;
 }
 
-// Today's board in the results sheet: posts a Daily result, then lists the top and your rank
-// openProfile(tab): the account panel on sign in or sign up; onPosted(game): a signed in post is done
+// Today's board in the results sheet
+// hooks: openProfile(tab), onPosted(game)
 export function setupBoard(api, { section, openProfile, onPosted = () => {} }) {
   let pending = null;
   let shown = null;
