@@ -380,7 +380,8 @@ test('every new family is reachable from Build and saves as a part', () => {
     { family: 'flared', fp: '2x2', h: 3, seed: 2, mask: 15, roof: false },
     { family: 'strut', fp: '1x1', h: 2, seed: 2, mask: 15, roof: false },
   ];
-  const spots = [[-4, -2], [-4, 1], [-1, -4], [-1, 2], [3, 2]];
+  // The strut leans on the flared housing beside it
+  const spots = [[-4, -2], [-4, 1], [-1, -4], [-1, 2], [1, 2]];
   specs.forEach((variant, index) => {
     const result = place({ ...variant, x: spots[index][0], y: spots[index][1], z: 0, rot: 0 });
     assert.ok(result.ok, `${variant.family}: ${result.reason}`);

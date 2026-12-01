@@ -3,6 +3,7 @@ import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
 import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, moduleAt, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
+import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 
 // Platform masks redone only beside the changed modules
 function reopenNear(modules, changed, keepIds = []) {
@@ -25,6 +26,22 @@ const RESTS_REASON = 'Something rests on this part'; // draft UI copy
 const DISABLED_REASON = 'This part is switched off for now'; // draft UI copy
 const LOCKED_REASON = 'This part anchors the site and stays put'; // draft UI copy
 const SITE_PLINTH_REASON = 'A moved site piece has to sit on another module'; // draft UI copy
+const BLOCKS_REASON = 'That would block steps or a strut beside it'; // draft UI copy
+const FACING_FAMILIES = [...CLIMB_FAMILIES, ...LEAN_FAMILIES];
+
+// Placement rules plus the facing of steps, ramps, struts and buttresses
+function allowed(world, instance, options) {
+  const result = checkPlacement(world, instance, options);
+  if (!result.ok) return result;
+  const reason = facingProblem(world, instance);
+  return reason ? { ok: false, reason } : result;
+}
+
+// Ids of facing pieces that face wrong in a list
+function badFacing(list) {
+  const world = worldFromModules(list);
+  return new Set(list.filter((instance) => FACING_FAMILIES.includes(instance.family) && facingProblem(world, instance)).map((instance) => instance.id));
+}
 
 // Footprint origin cell that centers it on a point
 export function snapOrigin(xMm, yMm, footprintId, rot) {
@@ -180,7 +197,16 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   }
 
   function check(instance) {
-    return checkPlacement(worldFromModules(modules), instance, { cap: placeCap, stream: placeStream });
+    return allowed(worldFromModules(modules), instance, { cap: placeCap, stream: placeStream });
+  }
+
+  // True when a change turns a facing piece that was fine into a bad one
+  function blocksFacing(next, skipId) {
+    const before = badFacing(modules);
+    for (const id of badFacing(next)) {
+      if (id !== skipId && !before.has(id)) return true;
+    }
+    return false;
   }
 
   return {
@@ -237,7 +263,16 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
       if (FAMILIES[instance.family].disabled) return { instance, ok: false, reason: DISABLED_REASON };
       if (lifted !== null && isSite(lifted) && instance.z === 0 && !onOwnSpot(lifted, instance)) return { instance, ok: false, reason: SITE_PLINTH_REASON };
-      const result = checkPlacement(world, instance, { cap: placeCap, stream: placeStream });
+      let result = allowed(world, instance, { cap: placeCap, stream: placeStream });
+      // Steps and struts turn to face what they climb to or lean on
+      if (!result.ok && FACING_FAMILIES.includes(instance.family) && checkPlacement(world, instance, { cap: placeCap, stream: placeStream }).ok) {
+        for (let step = 1; step < 4; step++) {
+          const turned = { ...instance, rot: (turn + step) & 3 };
+          turned.z = level === null && shift === 0 ? restLevel(world, variant.fp, turned.rot, originX, originY) : instance.z;
+          if (allowed(world, turned, { cap: placeCap, stream: placeStream }).ok) return { instance: turned, ok: true, reason: '' };
+        }
+      }
+      if (result.ok && blocksFacing([...standing(), { ...instance, id: -1 }], -1)) result = { ok: false, reason: BLOCKS_REASON };
       return { instance, ok: result.ok, reason: result.reason };
     },
     // Candidate along a pointer ray {origin, direction} in mm: the highest level the ray crosses
@@ -263,6 +298,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       const result = check(instance);
       if (!result.ok) return { ok: false, reason: result.reason };
       instance.id = Math.max(0, rules.idBase - 1, ...modules.map((placed) => placed.id)) + 1;
+      if (blocksFacing([...modules, instance], instance.id)) return { ok: false, reason: BLOCKS_REASON };
       // The placed module keeps its saved mask; neighbours adapt
       commit(near([...modules, instance], [instance], [instance.id]));
       return { ok: true, reason: '', id: instance.id };
@@ -300,10 +336,11 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
         moved.siteMoved = 1;
       }
       const rest = modules.filter((instance) => instance.id !== id);
-      const result = checkPlacement(worldFromModules(rest), { ...moved, id: 0 }, { ignoreCap: true, stream: placeStream });
+      const result = allowed(worldFromModules(rest), { ...moved, id: 0 }, { ignoreCap: true, stream: placeStream });
       if (!result.ok) return { ok: false, reason: result.reason };
       const next = [...rest, moved];
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
+      if (blocksFacing(next, id)) return { ok: false, reason: BLOCKS_REASON };
       lifted = null;
       commit(near(next, [current, moved], [id]), cutFor([id]));
       return { ok: true, reason: '', id };
@@ -326,10 +363,11 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (isSite(id)) turned.siteMoved = 1;
       const rest = modules.filter((instance) => instance.id !== id);
       // Turning keeps the count, so the cap never refuses it
-      const result = checkPlacement(worldFromModules(rest), { ...turned, id: 0 }, { ignoreCap: true, stream: placeStream });
+      const result = allowed(worldFromModules(rest), { ...turned, id: 0 }, { ignoreCap: true, stream: placeStream });
       if (!result.ok) return { ok: false, reason: result.reason };
       const next = modules.map((instance) => (instance.id === id ? turned : instance));
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
+      if (blocksFacing(next, id)) return { ok: false, reason: BLOCKS_REASON };
       commit(near(next, [current, turned]), cutFor([id]));
       return { ok: true, reason: '' };
     },

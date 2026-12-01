@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { facingProblem, CLIMB_REASON, FOOT_REASON, LEAN_REASON } from '../js/core/climbs.js';
+import { worldFromModules } from '../js/core/grid.js';
+import { BUTT_SIDES, FAMILIES, normalizeVariant } from '../js/core/catalog.js';
+import { createBuild } from '../js/core/build.js';
+import { generate } from '../js/core/generator.js';
+import { generatePuzzle } from '../js/core/puzzle.js';
+import { checkPrintability } from '../js/core/printability.js';
+import { STORY_MM } from '../js/config.js';
+import { getSolids } from './helpers.js';
+
+const piece = (family, fp, h, x, y, z, rot, id) => ({ ...normalizeVariant({ family, fp, h, seed: 1, mask: 15, roof: false }), x, y, z, rot, id });
+const SEEDS = ['arco', 'habitat', 'barbican', 'nakagin', 'golden', 'lumen', 'quarry', 'robin', 'trellick', 'beton'];
+const SCALES = ['block', 'mega'];
+
+test('steps climb to a walkable roof and start on clear ground', () => {
+  const low = piece('housing', '1x1', 1, 1, 0, 0, 0, 1);
+  const tall = piece('housing', '1x1', 3, 1, 0, 0, 0, 1);
+  // Contact side of steps is local +x, so rot 0 climbs toward x + 1
+  const steps = piece('steps', '1x1', 1, 0, 0, 0, 0, 2);
+  assert.equal(facingProblem(worldFromModules([low]), steps), '');
+  assert.equal(facingProblem(worldFromModules([tall]), steps), CLIMB_REASON, 'into a wall');
+  assert.equal(facingProblem(worldFromModules([]), steps), CLIMB_REASON, 'into the air');
+  assert.equal(facingProblem(worldFromModules([low]), { ...steps, rot: 2 }), CLIMB_REASON, 'facing away');
+  const blocked = piece('planter', '1x1', 1, -1, 0, 0, 0, 3);
+  assert.equal(facingProblem(worldFromModules([low, blocked]), steps), FOOT_REASON, 'foot blocked');
+  // A terrace one story up is a landing; two stories up it is not
+  const base = piece('core', '1x1', 1, 1, 0, 0, 0, 4);
+  const terrace = piece('terrace', '1x1', 1, 1, 0, 1, 0, 5);
+  assert.equal(facingProblem(worldFromModules([base, terrace]), steps), '');
+  const high = piece('core', '1x1', 2, 1, 0, 0, 0, 4);
+  assert.equal(facingProblem(worldFromModules([high, { ...terrace, z: 2 }]), steps), CLIMB_REASON, 'terrace a story too high');
+  const ramp = piece('ramp', '1x2', 1, -1, 0, 0, 0, 6);
+  assert.equal(facingProblem(worldFromModules([low]), ramp), '');
+});
+
+test('struts and buttresses lean against the building they hold', () => {
+  const wall = piece('housing', '1x1', 3, 0, 0, 0, 0, 1);
+  // Contact side of struts and buttresses is local -x, so rot 0 leans toward x - 1
+  const buttress = piece('buttress', '1x1', 2, 1, 0, 0, 0, 2);
+  assert.equal(facingProblem(worldFromModules([wall]), buttress), '');
+  assert.equal(facingProblem(worldFromModules([wall]), { ...buttress, rot: 2 }), LEAN_REASON, 'leaning out');
+  assert.equal(facingProblem(worldFromModules([wall]), { ...buttress, h: 4 }), LEAN_REASON, 'taller than its wall');
+  const strut = piece('strut', '1x1', 2, 1, 0, 0, 0, 3);
+  assert.equal(facingProblem(worldFromModules([wall]), strut), '');
+  assert.equal(facingProblem(worldFromModules([]), strut), LEAN_REASON, 'alone');
+  // Under an overhang: the head meets the module it props
+  const over = piece('housing', '1x1', 1, 0, 0, 2, 0, 4);
+  const post = piece('core', '1x1', 2, 0, -1, 0, 0, 5);
+  assert.equal(facingProblem(worldFromModules([over, post]), strut), '');
+});
+
+test('Build refuses bad facings, turns the ghost to a good one and keeps landings clear', () => {
+  const build = createBuild();
+  assert.ok(build.place({ family: 'housing', fp: '1x1', h: 1, seed: 1, mask: 15, roof: false, x: 1, y: 0, z: 0, rot: 0 }).ok);
+  const steps = { family: 'steps', fp: '1x1', h: 1, seed: 1, mask: 0, roof: false };
+  assert.equal(build.place({ ...steps, x: 0, y: 0, z: 0, rot: 2 }).reason, CLIMB_REASON);
+  const ghost = build.ghostCell(steps, 0, 0, 2);
+  assert.ok(ghost.ok, ghost.reason);
+  assert.equal(ghost.instance.rot, 0, 'turned to climb toward the housing');
+  const placed = build.place(ghost.instance);
+  assert.ok(placed.ok);
+  // A cap on the landing roof would leave the steps leading into it
+  const cap = build.place({ family: 'vent', fp: '1x1', h: 1, seed: 1, mask: 0, roof: false, x: 1, y: 0, z: 1, rot: 0 });
+  assert.equal(cap.ok, false);
+  assert.equal(build.rotate(placed.id).ok, false, 'turning away is refused');
+  assert.equal(build.place({ family: 'strut', fp: '1x1', h: 1, seed: 1, mask: 0, roof: false, x: -4, y: -4, z: 0, rot: 0 }).ok, false, 'lone strut');
+});
+
+test('generated structures and puzzles have no bad steps, ramps, struts or buttresses', () => {
+  let checked = 0;
+  for (const seed of SEEDS) {
+    for (const scale of SCALES) {
+      const { modules } = generate({ seed, scale });
+      const world = worldFromModules(modules);
+      for (const instance of modules) {
+        if (BUTT_SIDES[instance.family] === undefined) continue;
+        checked++;
+        assert.equal(facingProblem(world, instance), '', `${seed} ${scale} ${instance.family} ${instance.id}`);
+      }
+    }
+  }
+  assert.ok(checked >= 10, `facing pieces checked: ${checked}`);
+  for (const date of ['2027-03-03', '2027-03-04']) {
+    const puzzle = generatePuzzle('daily-' + date, { date });
+    const world = worldFromModules(puzzle.site);
+    for (const instance of puzzle.site.filter((entry) => BUTT_SIDES[entry.family] !== undefined)) assert.equal(facingProblem(world, instance), '', `${date} site ${instance.family}`);
+  }
+});
+
+test('steps and ramps rise a full story and print', async () => {
+  const solids = await getSolids();
+  for (const family of ['steps', 'ramp']) {
+    for (const fp of FAMILIES[family].footprints) {
+      for (const connectors of [false, true]) {
+        const built = solids.buildVariant(normalizeVariant({ family, fp, h: 1, seed: 2, mask: 0, roof: false }), { connectors, render: false, edges: false });
+        assert.equal(checkPrintability(built.solid, { pieces: built.parts }).status, 'pass', `${family} ${fp} connectors ${connectors}`);
+        const top = Math.max(...built.solid.positions.filter((value, index) => index % 3 === 2));
+        assert.ok(Math.abs(top - STORY_MM) < 0.01, `${family} ${fp} top ${top}`);
+      }
+    }
+  }
+});

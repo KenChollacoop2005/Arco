@@ -6,6 +6,7 @@ import {
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
 import { checkPlacement, supportsUnder, validateStructure } from './placement.js';
+import { facingProblem } from './climbs.js';
 import { capKinds, isUtility, overCaps, weekIndex, weekRow, UTILITY_KIND } from './puzzlecaps.js';
 import { checkStability } from './stability.js';
 import { streamFrom } from './stream.js';
@@ -391,7 +392,7 @@ function mutate(rng, puzzle, layout) {
     const rot = rng.int(0, 3);
     const z = restLevel(world, variant.fp, rot, x, y);
     const instance = { ...variant, id: PIECE_ID_BASE + next.pieces.length, x, y, z, rot };
-    if (!checkPlacement(world, instance, { stream, ignoreCap: true }).ok) continue;
+    if (!checkPlacement(world, instance, { stream, ignoreCap: true }).ok || facingProblem(world, instance)) continue;
     next.pieces.push({ key, cell: [x, y, z], rot });
     return next;
   }

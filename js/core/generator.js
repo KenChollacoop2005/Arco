@@ -19,6 +19,7 @@ import {
   structureHash,
   instanceInZone,
 } from './grid.js';
+import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, facadeLike, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
 import { streamOf, onStream, streamRecord } from './stream.js';
@@ -86,6 +87,10 @@ const JETTY_SEED = 0x1e77e; // keeps jetty rolls apart from other profile rolls
 const PROP_KINDS = [BULGE, BULGE_BALCONY]; // profiles a strut may stand under
 const PROP_CHANCE = 0.6; // chance a bulge gets a strut
 const PROP_SEED = 0x57a17; // keeps strut rolls apart from layout rolls
+const LANDING_SEED = 0x1a9d5; // keeps landing step rolls apart from layout rolls
+const LANDING_TABLE = [['steps', 2], ['ramp', 1]]; // climbs placed where they land
+const LANDING_CHANCE = 0.35; // chance a free ground cell tries a climb
+const LANDING_MAX = 3; // most climbs added by that pass
 const SPAN_TRIES = [1, 2, 3]; // gap bridges by density
 const PENTHOUSE_CHANCE = 0.7; // chance a tower top gets a penthouse
 const PENTHOUSE_CAP_CHANCE = 0.5; // share of those that end the tower
@@ -686,6 +691,48 @@ function climbTo(ctx, cell, familyId) {
     }
   }
   return null;
+}
+
+// Steps, ramps, struts and buttresses that lost what they meet turn or go
+function settleFacing(ctx) {
+  const { world, locked } = ctx;
+  for (const instance of [...world.modules.values()]) {
+    if (locked.has(instance.id) || (!CLIMB_FAMILIES.includes(instance.family) && !LEAN_FAMILIES.includes(instance.family))) continue;
+    if (!facingProblem(world, instance)) continue;
+    const square = instanceCells(instance).length === 1 || instance.fp === '2x2';
+    const turn = square ? [1, 2, 3].map((step) => (instance.rot + step) & 3).find((rot) => !facingProblem(world, { ...instance, rot })) : undefined;
+    if (turn !== undefined) {
+      instance.rot = turn;
+      continue;
+    }
+    const carries = instanceCells(instance).some(([x, y]) => moduleAt(world, x, y, instance.z + instance.h));
+    if (!carries) removeModule(world, instance.id);
+  }
+}
+
+// Steps and ramps up to one-story roofs, on their own rolls
+function landSteps(ctx) {
+  const { world, opts } = ctx;
+  const rng = makeRng(mixSeed(hashString(opts.seed), LANDING_SEED));
+  const table = allowedIn(ctx, LANDING_TABLE);
+  if (table.length === 0) return;
+  let added = 0;
+  for (const [cellX, cellY] of rng.shuffle(ctx.site)) {
+    if (added >= LANDING_MAX) return;
+    if (!emptyAt(world, cellX, cellY, 0) || !rng.chance(LANDING_CHANCE)) continue;
+    const family = rng.weighted(table);
+    const fp = rng.pick(FAMILIES[family].footprints);
+    const seed = rng.int(1, CAP_SEEDS);
+    for (const rot of rng.shuffle([0, 1, 2, 3])) {
+      const spec = { family, fp, h: FAMILIES[family].minStories, seed, x: cellX, y: cellY, z: 0, rot };
+      if (!instanceCells(spec).every(([x, y]) => ctx.inSite.has(cellKey(x, y)) && ctx.groundOk(x, y))) continue;
+      if (facingProblem(world, spec)) continue;
+      if (place(ctx, spec)) {
+        added++;
+        break;
+      }
+    }
+  }
 }
 
 // Bridge ends: open at walls, steps to roofs, else capped
@@ -1494,6 +1541,11 @@ export function generate(options) {
   if (opts.scale !== 'unit') services(ctx);
   setBridgeEnds(world, ctx.locked);
   connectPower(ctx);
+  // A unit shows one piece alone, so it has nothing to climb to or lean on
+  if (opts.scale !== 'unit') {
+    settleFacing(ctx);
+    landSteps(ctx);
+  }
   // Platforms open toward walls, railed where they face out, locked ones too
   const modules = reopenSides([...world.modules.values()].sort(
     (first, second) => first.z - second.z || first.y - second.y || first.x - second.x || first.id - second.id

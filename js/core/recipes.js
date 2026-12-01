@@ -43,10 +43,8 @@ const GALLERY_FLOOR_MM = 2.5; // gallery floor above story line
 const GALLERY_HEAD_MM = 4.5; // gallery beam depth
 const GALLERY_RAIL_MM = 4; // gallery parapet height
 const POST_HALF_MM = 1.2; // gallery post half width
-const RAMP_TOP_MM = 13; // ramp high end
 const RAMP_LIP_MM = 1.5; // ramp low end
 const RAMP_CURB_MM = 2.5; // ramp curb above the slope
-const STEP_RISE_MM = 3; // stair riser
 const STEP_COUNT_PER_CELL = 5; // steps across one cell
 const BENCH_MM = [10, 2.8, 2.5]; // bench length, depth, height
 const BUSH_MM = [2, 3.6]; // bush radius range
@@ -673,12 +671,14 @@ const RECIPES = {
   ramp(kit) {
     const { alongX, length, width } = axes(kit);
     const clear = kit.clear;
-    // The high end reaches its cell face, against the building it climbs to
+    // The high end meets the roof it climbs to, a full story up
     const top = length - kit.inset;
-    const slope = (lift) => [[clear, 0], [top, 0], [top, RAMP_TOP_MM + lift], [clear, RAMP_LIP_MM + lift]];
-    kit.add('concrete', cross(alongX, slope(0), clear, width - clear));
-    kit.add('concrete', cross(alongX, slope(RAMP_CURB_MM), clear, clear + THIN_MM));
-    kit.add('concrete', cross(alongX, slope(RAMP_CURB_MM), width - clear - THIN_MM, width - clear));
+    kit.add('concrete', cross(alongX, [[clear, 0], [top, 0], [top, kit.H], [clear, RAMP_LIP_MM]], clear, width - clear));
+    // Curbs follow the slope and stop at the roof line
+    const level = clear + ((top - clear) * (kit.H - RAMP_LIP_MM - RAMP_CURB_MM)) / (kit.H - RAMP_LIP_MM);
+    const curb = [[clear, 0], [top, 0], [top, kit.H], [level, kit.H], [clear, RAMP_LIP_MM + RAMP_CURB_MM]];
+    kit.add('concrete', cross(alongX, curb, clear, clear + THIN_MM));
+    kit.add('concrete', cross(alongX, curb, width - clear - THIN_MM, width - clear));
   },
 
   deck(kit) {
@@ -876,13 +876,14 @@ const RECIPES = {
     const clear = kit.clear;
     const count = Math.round((kit.W / CELL_MM) * STEP_COUNT_PER_CELL);
     const tread = (kit.W - clear * 2) / count;
-    const rise = Math.min(STEP_RISE_MM, (kit.H - RAMP_CURB_MM - 1) / count);
-    // The top step reaches its cell face, against the building it climbs to
+    // Risers share a full story, so the top step meets the roof beside it
+    const rise = kit.H / count;
     const top = kit.W - kit.inset;
     for (let step = 0; step < count; step++) {
       kit.add('concrete', box(clear + step * tread, clear, 0, top, kit.D - clear, (step + 1) * rise));
     }
-    kit.add('concrete', box(clear, clear, 0, top, clear + THIN_MM, count * rise + RAMP_CURB_MM));
+    // Stringer along one side, sloped with the treads
+    kit.add('concrete', prismY([[clear, 0], [top, 0], [top, kit.H], [clear, Math.min(kit.H, rise + RAMP_CURB_MM)]], clear, clear + THIN_MM));
   },
 
   planter(kit) {
