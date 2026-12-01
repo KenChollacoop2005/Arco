@@ -207,7 +207,7 @@ export function createSolids(wasm) {
   // Options: clearance, connectors, render, edges
   function buildVariant(variant, options = {}) {
     const clearance = options.clearance === undefined ? CONNECTOR_CLEARANCE_MM : options.clearance;
-    const recipe = buildRecipe(variant, clearance);
+    const recipe = buildRecipe(variant, clearance, { dress: options.render !== false });
     const bin = new Set();
     try {
       const solids = groupSolids(recipe.ops, bin);

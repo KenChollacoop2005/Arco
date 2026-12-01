@@ -5,7 +5,7 @@ import { makeStyle, applyFacade, applyFacades, recess, railRecess, glassPane, gr
 import { addBalconies } from './balcony.js';
 import { addJetties } from './jetty.js';
 import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
-import { AMENITY_RECIPES } from './amenities.js';
+import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -1211,11 +1211,13 @@ Object.assign(RECIPES, PIECE_RECIPES, AMENITY_RECIPES, LAMP_RECIPES);
 
 export const RECIPE_IDS = Object.keys(RECIPES);
 
-export function buildRecipe(variant, clearance) {
+// Options: dress adds render-only accents
+export function buildRecipe(variant, clearance, options = {}) {
   const kit = createKit(variant, clearance);
   RECIPES[variant.family](kit);
   addBalconies(kit);
   addJetties(kit);
+  if (options.dress) dressAmenity(kit);
   if (isDocked(variant)) lift(kit.ops, DOCK_LIP_MM);
   return { ops: kit.ops, anchors: kit.anchors, kit };
 }

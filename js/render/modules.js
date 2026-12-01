@@ -18,7 +18,7 @@ const MM_PER_CELL = CELL_MM; // physics poses arrive in cells
 const LIGHT_SIZE = 2; // floats per instance: lit share, flicker
 const GOLDEN = 0.618034; // spreads window ids over 0 to 1
 // Glow marks per vertex: sign, lamp, beacon; windows get 0 to 1
-const GLOW_MARKS = new Map([[GROUPS.signSocial[0], -1], [GROUPS.lamp[0], -2], [GROUPS.beacon[0], -3]]);
+const GLOW_MARKS = new Map([[GROUPS.signSocial[0], -1], [GROUPS.glow[0], -1], [GROUPS.lamp[0], -2], [GROUPS.beacon[0], -3]]);
 
 // One id per glass pane, signs, lamps and beacons marked below zero
 function glowMarks(render) {

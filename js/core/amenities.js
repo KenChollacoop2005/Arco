@@ -313,5 +313,288 @@ const CAPS = {
   },
 };
 
+// Render-only accents, built only for the render mesh
+const AWNING_MM = [3.5, 2.2, 0.5, 2, 0.9]; // awning reach, drop, cloth, stripe width, valance
+const BLADE_MM = [1, 4.2]; // blade sign thickness, reach
+const STRIPE_MM = [1.6, 0.4]; // gym colour band height, out
+const PANEL_MM = [5.5, 4, 0.4]; // clinic panel half width, half height, out
+const FLAG_MM = [4.6, 0.6, 4.2]; // wall flag pole reach, pole thickness, flag drop
+const FLUE_MM = [1.6, 2, 1.6, 5]; // bath flue radius, cap radius, cap height, ring spacing
+const CURTAIN_MM = [3.5, 0.4]; // door curtain drop, gap
+const COUNTER_MM = [7, 0.7, 2.5]; // counter height, thickness, reach
+const LINE_MM = [3.4, 0.6, 3.2]; // laundry line below the top, arm thickness, garment pitch
+const COLUMN_MM = [3.2, 1]; // library column offset, width
+const BANNER_MM = [3, 12, 0.5, 2.5]; // library banner width, longest drop, share of height, gap past the porch
+const BULB_MM = [0.6, 1.6]; // arcade bulb size, spacing
+const HOIST_MM = [1, 4.5, 4]; // workshop hoist beam height, reach, rope length
+const JAMB_MM = [1.3, 0.9]; // hazard jamb width, stripe pitch
+const PARCEL_MM = [3, 2.6, 2]; // courier parcel width, height, top parcel height
+const GATE_MM = [6.6, 1.1, 13, 8.4]; // shrine gate post offset, post size, height, lintel half
+const STONE_LANTERN_MM = [7.25, 0.8, 2.6, 1.3]; // shrine lantern offset, post, post height, light
+const HANG_LANTERN_MM = [1.4, 2.5]; // teahouse lantern size, string length
+const SEESAW_MM = [6, 1.4, 2.8]; // playground seesaw half length, width, tilt rise
+const SCOPE_MM = [2.6, 1.2, 10, 4]; // lookout tripod height, tube thickness, flag pole height, flag length
+const GARMENTS = ['trim', 'clothTeal', 'clothOchre', 'accentRed']; // laundry colours, by turn
+
+// Sloped cloth awning with a valance, in stripes of the given groups
+function awning(kit, run, from, to, high, groups, reach = AWNING_MM[0]) {
+  const [, drop, cloth, stripe, valance] = AWNING_MM;
+  const slope = [[SINK_MM, high], [-reach, high - drop], [-reach, high - drop - cloth], [SINK_MM, high - cloth]];
+  const count = groups.length > 1 ? Math.max(1, Math.round((to - from) / stripe)) : 1;
+  for (let piece = 0; piece < count; piece++) {
+    const start = from + (piece * (to - from)) / count;
+    const end = from + ((piece + 1) * (to - from)) / count;
+    const group = groups[piece % groups.length];
+    kit.add(group, run.prismU(slope, start, end));
+    kit.add(group, run.box(start, end, high - drop - valance, high - drop, -reach, -reach + cloth));
+  }
+}
+
+// Sign plate standing out from the wall
+const blade = (kit, run, at, low, high, group, reach = BLADE_MM[1]) =>
+  kit.add(group, run.box(at - BLADE_MM[0] / 2, at + BLADE_MM[0] / 2, low, high, -reach, SINK_MM));
+
+// Cross outline in (depth, height)
+function crossOutline(depth, level, long, half) {
+  return [
+    [depth - half, level + long], [depth + half, level + long], [depth + half, level + half], [depth + long, level + half],
+    [depth + long, level - half], [depth + half, level - half], [depth + half, level - long], [depth - half, level - long],
+    [depth - half, level - half], [depth - long, level - half], [depth - long, level + half], [depth - half, level + half],
+  ];
+}
+
+// Shopfront awning height, just under the sign band
+const shopHigh = () => STORY_MM - SHOP_HEAD_MM + 0.3;
+
+// One look per building kind; main is the wall that carries its detail
+const FACE_DRESS = {
+  gym(kit, run, top) {
+    const [tall, out] = STRIPE_MM;
+    const low = top - TOP_BAND_MM;
+    kit.add('clothOchre', run.box(1, run.length - 1, low, low + tall, -out, SINK_MM));
+    const at = run.length - 2;
+    blade(kit, run, at, low + tall + 0.5, top - 1, 'clothOchre');
+    const middle = (low + top) / 2;
+    kit.add('darkStub', run.box(at - 0.6, at + 0.6, middle - 0.3, middle + 0.3, -3.4, -0.8));
+    for (const [near, far] of [[-3.7, -3], [-1.2, -0.5]]) kit.add('darkStub', run.box(at - 0.7, at + 0.7, middle - 1.4, middle + 1.4, near, far));
+  },
+  clinic(kit, run, top, main) {
+    const [long, half, depth] = CROSS_MM;
+    const [wide, tall, out] = PANEL_MM;
+    const middle = run.length / 2;
+    const level = top - TOP_BAND_MM / 2 - BAND_DROP_MM;
+    kit.add('trim', run.box(middle - wide, middle + wide, level - tall, level + tall, -out, SINK_MM));
+    for (const [across, up] of [[long, half], [half, long]]) {
+      if (main) kit.cut(run.box(middle - across, middle + across, level - up, level + up, -1, 1), 'trim');
+      kit.add('signSocial', run.box(middle - across, middle + across, level - up, level + up, main ? -out : -out - 0.2, main ? depth + SINK_MM : 0));
+    }
+  },
+  school(kit, run, top, main) {
+    const [apothem, recessDepth] = CLOCK_MM;
+    const depth = main ? recessDepth : -0.4;
+    const middle = run.length / 2;
+    const level = top - TOP_BAND_MM / 2 - BAND_DROP_MM;
+    kit.add('trim', run.prismW(octagon(middle, level, apothem - 0.3), depth - 0.6, main ? depth + SINK_MM : SINK_MM));
+    kit.add('darkStub', run.box(middle - 0.25, middle + 0.25, level, level + apothem * 0.7, depth - 0.9, depth - 0.5));
+    kit.add('darkStub', run.box(middle, middle + apothem * 0.55, level - 0.25, level + 0.25, depth - 0.9, depth - 0.5));
+    const [reach, thick, drop] = FLAG_MM;
+    const at = 2.5;
+    const foot = top - TOP_BAND_MM + 0.5;
+    kit.add('steelStub', run.prismU([[SINK_MM, foot], [-reach, foot + reach], [-reach, foot + reach + thick], [SINK_MM, foot + thick]], at - 0.3, at + 0.3));
+    kit.add('accentRed', run.prismU([[-reach * 0.2, foot + reach * 0.2], [-reach, foot + reach], [-reach, foot + reach - drop], [-reach * 0.2, foot + reach * 0.2 - drop]], at - 0.15, at + 0.15));
+  },
+  bathhouse(kit, run, top, main) {
+    const [half, spring] = ARCH_DOOR_MM;
+    const [drop, gap] = CURTAIN_MM;
+    const middle = run.length / 2;
+    const curtains = main ? [[middle - half + 0.2, middle - gap / 2], [middle + gap / 2, middle + half - 0.2]] : [];
+    for (const [from, to] of curtains) kit.add('clothTeal', run.box(from, to, spring - drop, spring + 0.5, 0.2, 0.6));
+    const [radius, capRadius, capTall, rings] = FLUE_MM;
+    const at = run.point(run.length - radius - 1.3, 0, -radius + SINK_MM);
+    kit.add('steelStub', cyl(at[0], at[1], 1, top - capTall, radius, radius, 8));
+    kit.add('darkStub', cyl(at[0], at[1], top - capTall, top - 0.3, capRadius, capRadius * 0.7, 8));
+    for (let level = rings; level < top - capTall - 1; level += rings) kit.add('clothTeal', cyl(at[0], at[1], level, level + 0.8, radius + 0.25, radius + 0.25, 8));
+  },
+  foodstall(kit, run) {
+    const [half] = LANTERN_SIGN_MM;
+    const from = 3 + half + 0.8;
+    awning(kit, run, from, run.length - from, shopHigh(), ['accentRed']);
+    const [high, thick, reach] = COUNTER_MM;
+    kit.add('woodStub', run.box(from, run.length - from, high, high + thick, -reach, SINK_MM));
+  },
+  laundromat(kit, run, top) {
+    const [below, arm, pitch] = LINE_MM;
+    const level = top - below;
+    const reach = AWNING_MM[0];
+    for (const at of [1.5, run.length - 1.5]) kit.add('steelStub', run.box(at - arm / 2, at + arm / 2, level - 0.2, level + 0.4, -reach - 0.3, SINK_MM));
+    kit.add('darkStub', run.box(1.5, run.length - 1.5, level - 0.1, level + 0.1, -reach, -reach + 0.2));
+    let turn = Math.floor(kit.styleRng.next() * GARMENTS.length);
+    for (let at = 3; at + pitch * 0.7 <= run.length - 3; at += pitch) {
+      const tall = turn % 2 ? 3.4 : 2.6;
+      kit.add(GARMENTS[turn % GARMENTS.length], run.box(at, at + pitch * 0.7, level - tall, level - 0.05, -reach - 0.15, -reach + 0.25));
+      turn++;
+    }
+    kit.add('steelStub', run.box(1.5, 4.5, level - 6.5, level - 6, -reach, SINK_MM));
+    kit.add('woodStub', run.box(1.8, 4.2, level - 6, level - 4.4, -reach + 0.3, -0.3));
+  },
+  library(kit, run, top, main) {
+    const [, tall, depth] = PORCH_MM;
+    const [offset, wide] = COLUMN_MM;
+    const middle = run.length / 2;
+    for (const side of main ? [-1, 1] : []) kit.add('trim', run.box(middle + side * offset - wide / 2, middle + side * offset + wide / 2, 0, tall, 0.3, depth + SINK_MM));
+    const [bannerWide, longest, share, gap] = BANNER_MM;
+    const drop = Math.min(longest, top * share);
+    const half = PORCH_MM[0];
+    for (const at of [middle - half - gap, middle + half + gap]) {
+      kit.add('clothTeal', run.box(at - bannerWide / 2, at + bannerWide / 2, top - 1.5 - drop, top - 1.5, -0.45, SINK_MM));
+      kit.add('steelStub', run.box(at - bannerWide / 2 - 0.4, at + bannerWide / 2 + 0.4, top - 1.6, top - 1.1, -0.8, SINK_MM));
+    }
+  },
+  arcade(kit, run, top, main) {
+    const [wide, tall, out] = MARQUEE_MM;
+    const [bulb, pitch] = BULB_MM;
+    const middle = run.length / 2;
+    for (let at = middle - wide / 2 + 0.8; main && at <= middle + wide / 2 - 0.8; at += pitch) {
+      for (const level of [4.4, 4 + tall - 0.4 - bulb]) kit.add('glow', run.box(at - bulb / 2, at + bulb / 2, level, level + bulb, -out - 0.4, -out + SINK_MM));
+    }
+    const at = Math.min(run.length - 2, middle + wide / 2 + 1.5);
+    blade(kit, run, at, 4 + tall + 1, Math.min(top - 1.5, 4 + tall + 1 + 18), 'clothOchre');
+  },
+  barber(kit, run) {
+    awning(kit, run, 2, run.length - 5.5, shopHigh(), ['accentRed', 'trim'], 2.6);
+  },
+  pharmacy(kit, run, top, main) {
+    const [long, half, depth] = CROSS_MM;
+    const middle = run.length - long * 0.6 - 3;
+    const level = top - TOP_BAND_MM / 2 - BAND_DROP_MM;
+    for (const [across, up] of main ? [[long * 0.6, half], [half, long * 0.6]] : []) {
+      kit.add('signGreen', run.box(middle - across, middle + across, level - up, level + up, -0.2, depth + SINK_MM));
+    }
+    const at = 2.2;
+    kit.add('signGreen', run.prismU(crossOutline(-2.7, level, 2.1, 0.7), at - BLADE_MM[0] / 2, at + BLADE_MM[0] / 2));
+    kit.add('steelStub', run.box(at - 0.2, at + 0.2, level + 2.1, level + 2.5, -3.6, SINK_MM));
+  },
+  workshop(kit, run, top, main) {
+    const [half, tall] = DOOR_MM;
+    const middle = run.length / 2;
+    const door = Math.min(tall, STORY_MM - 3);
+    const [jamb, pitch] = JAMB_MM;
+    for (const from of main ? [middle - half - jamb, middle + half] : []) {
+      kit.add('hazardStub', run.box(from, from + jamb, 0, door + 0.6, -0.4, SINK_MM));
+      for (let level = 0; level + pitch * 2 <= door + 0.6; level += pitch * 2) {
+        kit.add('darkStub', run.prismW([[from, level], [from + jamb, level + pitch], [from + jamb, level + pitch * 2], [from, level + pitch]], -0.55, -0.3));
+      }
+    }
+    const [beam, reach, rope] = HOIST_MM;
+    const low = Math.min(top - 1.5 - beam, door + DOOR_CLEAR_MM + 7);
+    kit.add('steelStub', run.box(middle - 0.5, middle + 0.5, low, low + beam, -reach, SINK_MM));
+    kit.add('darkStub', run.box(middle - 0.15, middle + 0.15, low - rope, low, -reach + 0.5, -reach + 0.8));
+    kit.add('hazardStub', run.box(middle - 0.6, middle + 0.6, low - rope - 1, low - rope, -reach + 0.2, -reach + 1.1));
+  },
+  courier(kit, run, top, main) {
+    const [half, tall] = DOOR_MM;
+    const middle = run.length / 2;
+    const door = Math.min(tall, STORY_MM - 3);
+    const reach = AWNING_MM[0] + 0.5;
+    kit.add('clothTeal', run.box(middle - half - 1, middle + half + 1, door + 0.6, door + 1.4, -reach, SINK_MM));
+    for (const at of [middle - half - 0.5, middle + half + 0.5]) {
+      kit.add('darkStub', run.prismU([[SINK_MM, door + 5], [-reach + 0.2, door + 1.1], [-reach + 0.2, door + 1.5], [SINK_MM, door + 5.4]], at - 0.15, at + 0.15));
+    }
+    for (const at of main ? [middle - half + 0.4, middle + half - 1.6] : []) kit.add('darkStub', run.box(at, at + 1.2, 0.8, 2.4, -1.2, SINK_MM));
+    const [wide, high, topTall] = PARCEL_MM;
+    const from = Math.max(0.5, middle - half - 1.4 - wide);
+    kit.add('woodStub', run.box(from, from + wide, 0, high, -3, SINK_MM));
+    kit.add('woodStub', run.box(from + 0.4, from + wide - 0.4, high, high + topTall, -2.6, -0.4));
+  },
+  canteen(kit, run, top, main) {
+    const [low, high] = HATCH_MM;
+    awning(kit, run, 2, run.length - 2, top - high + 0.8, ['clothOchre']);
+    if (!main) return;
+    const [, thick, reach] = COUNTER_MM;
+    kit.add('trim', run.box(3, run.length - 3, top - low - thick, top - low, -reach, SINK_MM));
+    for (const share of [1 / 3, 2 / 3]) {
+      const at = run.length * share;
+      kit.add('darkStub', run.box(at - 0.1, at + 0.1, top - high - 1.2, top - high + 0.6, -1.9, -1.7));
+      kit.add('glow', run.box(at - 0.6, at + 0.6, top - high - 2.2, top - high - 1.2, -2.4, -1.2));
+    }
+  },
+};
+
+// Lanterns, gates, tables and scopes on the caps
+const CAP_DRESS = {
+  shrine(kit) {
+    const [x, y] = kit.cellCenters()[0];
+    const [, baseTall] = PAGODA_MM;
+    const [offset, post, tall, lintel] = GATE_MM;
+    const front = kit.clear + 0.2;
+    for (const side of [-1, 1]) kit.add('accentRed', box(x + side * offset - post / 2, front, 0, x + side * offset + post / 2, front + post, tall));
+    kit.add('accentRed', box(x - lintel, front - 0.3, tall - 1.2, x + lintel, front + post + 0.3, tall));
+    kit.add('accentRed', box(x - offset - post, front + 0.1, tall - 3.4, x + offset + post, front + post - 0.1, tall - 2.6));
+    const [spot, stem, high, light] = STONE_LANTERN_MM;
+    for (const side of [-1, 1]) {
+      const [cx, cy] = [x + side * spot, y - spot];
+      kit.add('trim', box(cx - stem / 2, cy - stem / 2, baseTall - SINK_MM, cx + stem / 2, cy + stem / 2, baseTall + high));
+      kit.add('glow', box(cx - light / 2, cy - light / 2, baseTall + high, cx + light / 2, cy + light / 2, baseTall + high + light));
+      kit.add('darkStub', pyramid(cx, cy, baseTall + high + light, baseTall + high + light + 0.8, light / 2 + 0.3, 0.2));
+    }
+  },
+  playground(kit) {
+    const [x] = kit.cellCenters()[0];
+    const [half, wide, rise] = SEESAW_MM;
+    const from = kit.clear + 1.8;
+    kit.add('clothOchre', prismY([[x - half, 1.4 + 0.6], [x + half, 1.4 + 0.6 + rise], [x + half, 1.4 + 1.2 + rise], [x - half, 1.4 + 1.2]], from, from + wide));
+    kit.add('darkStub', box(x - 0.6, from + 0.2, 1.4 - SINK_MM, x + 0.6, from + wide - 0.2, 1.4 + 0.6 + rise / 2));
+    if (kit.cells.length < 2) return;
+    const [sx, sy] = kit.cellCenters()[1];
+    for (const side of [-1, 1]) kit.add('steelStub', box(sx + side * 6 - 0.4, sy - 0.4, 1.4 - SINK_MM, sx + side * 6 + 0.4, sy + 0.4, 12));
+    kit.add('steelStub', box(sx - 6.4, sy - 0.4, 11.4, sx + 6.4, sy + 0.4, 12.2));
+    for (const side of [-1, 1]) {
+      const at = sx + side * 2.6;
+      kit.add('darkStub', box(at - 0.1, sy - 0.1, 5, at + 0.1, sy + 0.1, 11.5));
+      kit.add('accentRed', box(at - 1.2, sy - 0.9, 4.4, at + 1.2, sy + 0.9, 5));
+    }
+  },
+  teahouse(kit) {
+    const [post, eave] = TEA_MM;
+    const low = kit.clear + TEA_MM[2];
+    const highX = kit.W - kit.clear - TEA_MM[2];
+    const [size, string] = HANG_LANTERN_MM;
+    for (const cornerX of [low, highX - post * 2]) {
+      const x = cornerX + post;
+      const y = low - size / 2 - 0.3;
+      kit.add('darkStub', box(x - 0.1, y - 0.1, eave - string + size / 2, x + 0.1, y + 0.1, eave + 0.8));
+      kit.add('glow', box(x - size / 2, y - size / 2, eave - string - size, x + size / 2, y + size / 2, eave - string + size / 2));
+    }
+    const [x, y] = [kit.W / 2, kit.D / 2];
+    kit.add('woodStub', box(x - 2.5, y - 1.8, 1.6 - SINK_MM, x + 2.5, y + 1.8, 3.2));
+    for (const side of [-1, 1]) kit.add('clothTeal', box(x + side * 4.1 - 1, y - 1, 1.6 - SINK_MM, x + side * 4.1 + 1, y + 1, 2.2));
+  },
+  lookout(kit) {
+    const [x, y] = kit.cellCenters()[0];
+    const [, , rail, railTall] = LOOKOUT_MM;
+    const top = kit.H - railTall;
+    const [stand, tube, pole, flag] = SCOPE_MM;
+    kit.add('darkStub', box(x - 0.3, y - 0.3, top - SINK_MM, x + 0.3, y + 0.3, top + stand));
+    kit.add('darkStub', prismX([[y + 1.8, top + stand - 0.7], [y - 3.2, top + stand + 1.6], [y - 3.2, top + stand + 1.6 + tube], [y + 1.8, top + stand - 0.7 + tube]], x - tube / 2, x + tube / 2));
+    const open = openSides(kit.variant);
+    const edge = (side) => (((open >> side) & 1) === 1 ? kit.inset : kit.clear);
+    const [poleX, poleY] = [kit.W - edge(0) - rail / 2, kit.D - edge(1) - rail / 2];
+    kit.add('steelStub', box(poleX - 0.3, poleY - 0.3, top - SINK_MM, poleX + 0.3, poleY + 0.3, top + pole));
+    kit.add('accentRed', box(poleX - 0.3 - flag, poleY - 0.15, top + pole - 2.6, poleX - 0.3, poleY + 0.15, top + pole - 0.2));
+  },
+};
+
+// Adds a kind's render-only accents; printed parts and ports never see them
+export function dressAmenity(kit) {
+  const kind = kit.variant.family;
+  if (CAP_DRESS[kind]) return CAP_DRESS[kind](kit);
+  const run = kit.facades[0];
+  if (!run || !FACE_DRESS[kind]) return;
+  FACE_DRESS[kind](kit, run, kit.H, true);
+  // The far wall too, so every turn shows one to the default camera
+  const far = kit.facades.find((other) => other.side === (run.side + 2) % 4);
+  if (far) FACE_DRESS[kind](kit, far, kit.H, false);
+}
+
 export const AMENITY_KINDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];
 export const AMENITY_RECIPES = Object.fromEntries(AMENITY_KINDS.map((kind) => [kind, CAPS[kind] || building(kind)]));

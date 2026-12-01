@@ -40,4 +40,13 @@ export const GROUPS = {
   wheel: [0x7a5a3c, KIND_SPIN_Y, true],
   lamp: [0xf1dcae, KIND_DETAIL, false],
   beacon: [0xc23a2c, KIND_DETAIL, false],
+  trim: [0xe4dfd3, KIND_DETAIL, false],
+  clothOchre: [0xc8982c, KIND_DETAIL, false],
+  clothTeal: [0x4b8985, KIND_DETAIL, false],
+  accentRed: [0xa84a35, KIND_DETAIL, false],
+  signGreen: [0x4f8a5c, KIND_DETAIL, false],
+  glow: [0xf0cf8c, KIND_DETAIL, false],
+  woodStub: [0x8c6c4a, KIND_DETAIL, false],
+  hazardStub: [0xe0ae1a, KIND_DETAIL, false],
+  darkStub: [0x3a3734, KIND_DETAIL, false],
 };

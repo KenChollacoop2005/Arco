@@ -153,3 +153,40 @@ test('categories switch families off in Generate and Grow, never in Build, and o
   const build = createBuild();
   assert.ok(build.place({ family: 'smokestack', fp: '1x1', h: 2, seed: 1, mask: 15, roof: false, x: 0, y: 0, z: 0, rot: 0 }).ok);
 });
+
+// Furthest a render-only accent may reach past the cell outline
+const DRESS_REACH_MM = 5;
+
+test('amenity accents are render only, added after the printed recipe, and stay by the module', () => {
+  for (const kind of AMENITY_KINDS) {
+    const family = FAMILIES[kind];
+    for (const fp of family.footprints) {
+      for (const mask of [15, 1, 8, 0]) {
+        const variant = normalizeVariant({ family: kind, fp, h: family.maxStories, seed: 5, mask, roof: false });
+        const plain = buildRecipe(variant).ops;
+        const dressed = buildRecipe(variant, undefined, { dress: true });
+        assert.deepEqual(dressed.ops.slice(0, plain.length), plain, `${kind} base ops unchanged`);
+        const extra = dressed.ops.slice(plain.length);
+        if (mask !== 0 || !family.rails) assert.ok(extra.length > 0, `${kind} ${fp} mask ${mask} has accents`);
+        for (const op of extra) {
+          assert.equal(GROUPS[op.group][2], false, `${kind} accent ${op.group} never prints`);
+          if (op.cut || op.shape.kind !== 'box') continue;
+          assert.ok(op.shape.min[0] > -DRESS_REACH_MM && op.shape.max[0] < dressed.kit.W + DRESS_REACH_MM, `${kind} accent within x reach`);
+          assert.ok(op.shape.min[1] > -DRESS_REACH_MM && op.shape.max[1] < dressed.kit.D + DRESS_REACH_MM, `${kind} accent within y reach`);
+        }
+      }
+    }
+  }
+});
+
+test('amenity accents leave the printed mesh unchanged', async () => {
+  const solids = await getSolids();
+  for (const kind of AMENITY_KINDS) {
+    const family = FAMILIES[kind];
+    const variant = normalizeVariant({ family: kind, fp: family.footprints[0], h: family.minStories, seed: 2, mask: 15, roof: false });
+    const rendered = solids.buildVariant(variant, { connectors: true, edges: false });
+    const bare = solids.buildVariant(variant, { connectors: true, render: false, edges: false });
+    assert.deepEqual(Array.from(rendered.solid.positions), Array.from(bare.solid.positions), `${kind} printed mesh`);
+    assert.deepEqual(rendered.sockets, bare.sockets, `${kind} sockets`);
+  }
+});
