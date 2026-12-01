@@ -945,6 +945,7 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .account-panel { position: fixed; top: calc(var(--bar-height) + 6px); right: var(--gap); z-index: 8; display: grid; gap: 10px; width: 248px; padding: 12px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
 .account-panel[hidden] { display: none; }
 .topbar:has(.account-panel:not([hidden])) { z-index: 12; }
+.account-signin { display: grid; gap: 10px; }
 .account-tabs { display: grid; grid-template-columns: 1fr 1fr; }
 .account-tabs button { padding: 6px 8px; border: 1px solid var(--hairline); background: none; font: 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .account-tabs button + button { margin-left: -1px; }

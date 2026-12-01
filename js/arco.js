@@ -75,7 +75,7 @@ import { setupSettingsPage } from './ui/settingspage.js';
 import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
-import { parseRoute } from './core/route.js';
+import { parseRoute, playerHash } from './core/route.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -1010,9 +1010,13 @@ const titleScreen = setupTitleScreen(api, {
       titleScreen.hide();
       setMode('collection');
     },
-    openAccount(tab, then = null) {
+    // Signed in, the player button opens the profile sheet over the title
+    profile() {
+      const user = api.user();
+      if (user) location.hash = playerHash(user.playerId);
+    },
+    afterSignIn(then) {
       afterSignIn = then;
-      account.open(tab);
     },
   },
 });

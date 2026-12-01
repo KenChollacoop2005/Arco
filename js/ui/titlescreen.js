@@ -4,6 +4,7 @@ import { capsDate } from './puzzleintro.js';
 import { cardPortraitOf } from './portrait.js';
 import { avatarFigure } from '../core/avatar.js';
 import { applyFrame } from './residentview.js';
+import { createSignInForm } from './account.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LOCK_PATH = 'M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v7h-9z'; // small padlock, 16 unit box
@@ -50,7 +51,7 @@ const lockIcon = () => {
 };
 
 // Title screen: drawn ARCO, the tagline and the main menu
-// hooks: today(), daily(), sandbox(), collection(), openAccount(tab), accountDailies()
+// hooks: today(), daily(), sandbox(), collection(), profile(), afterSignIn(then), accountDailies()
 export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   let shown = false;
   const art = node('div', 'title-art-wrap');
@@ -75,24 +76,45 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const collection = button('title-collection', COPY.titleCollection);
   const account = node('div', 'title-account');
   menu.append(daily, sandbox, collection, account);
+  // Sign in and sign up open here, under their pair, as wide as the menu
+  const signInForm = createSignInForm(api, { withTabs: false, className: 'title-signin-form' });
+  let formTab = null;
 
   daily.addEventListener('click', () => hooks.daily());
   sandbox.addEventListener('click', () => hooks.sandbox());
   collection.addEventListener('click', () => {
     if (api.user()) hooks.collection();
-    else hooks.openAccount('signin', 'collection');
+    else openForm('signin', 'collection');
   });
+
+  // The same button again folds the form away
+  function openForm(tab, then = null) {
+    hooks.afterSignIn(then);
+    if (formTab === tab && !then) formTab = null;
+    else {
+      formTab = tab;
+      signInForm.setTab(tab);
+    }
+    renderAccount(api.user());
+    if (formTab) signInForm.focus();
+  }
 
   function renderAccount(user) {
     if (!user) {
       const signIn = button('title-signin', COPY.titleSignIn);
       const signUp = button('title-signup', COPY.titleSignUp);
-      signIn.addEventListener('click', () => hooks.openAccount('signin'));
-      signUp.addEventListener('click', () => hooks.openAccount('signup'));
+      for (const [element, tab] of [[signIn, 'signin'], [signUp, 'signup']]) {
+        element.setAttribute('aria-expanded', String(formTab === tab));
+        element.classList.toggle('is-on', formTab === tab);
+        element.addEventListener('click', () => openForm(tab));
+      }
       account.replaceChildren(signIn, signUp);
+      if (formTab) account.append(signInForm.element);
       account.classList.remove('is-signed-in');
       return;
     }
+    if (formTab) signInForm.setTab('signin');
+    formTab = null;
     const me = node('button', 'title-button title-me');
     me.type = 'button';
     me.setAttribute('aria-label', fill(COPY.titleProfileLabel, user));
@@ -104,7 +126,7 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
     const who = node('span', 'title-who');
     who.append(node('span', 'title-name', user.username), node('span', 'title-id', user.playerId));
     me.append(image, who);
-    me.addEventListener('click', () => hooks.openAccount(null));
+    me.addEventListener('click', () => hooks.profile());
     account.replaceChildren(me);
     account.classList.add('is-signed-in');
   }
@@ -138,6 +160,7 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
 
   function hide() {
     shown = false;
+    formTab = null;
     screen.hidden = true;
     document.body.classList.remove('has-title');
     drawing.classList.remove('is-drawing');

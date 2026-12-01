@@ -33,9 +33,10 @@ function textInput(type, autocomplete, extra = {}) {
   return input;
 }
 
-// Profile button and its panel: sign in and sign up, or who you are
-export function setupAccount(api, { button, panel }) {
-  let tab = 'signin';
+// Sign in or sign up form with its own status line; withTabs adds the switch between them
+export function createSignInForm(api, { tab: first = 'signin', withTabs = true, className = '' } = {}) {
+  let tab = first;
+  const element = node('div', `account-signin${className ? ` ${className}` : ''}`);
   const status = node('p', 'account-status');
   status.setAttribute('role', 'status');
 
@@ -55,18 +56,18 @@ export function setupAccount(api, { button, panel }) {
     return result;
   }
 
-  function signedOutView() {
-    const tabs = node('div', 'account-tabs');
-    for (const [key, label] of [['signin', COPY.accountSignIn], ['signup', COPY.accountSignUp]]) {
-      const choice = node('button', tab === key ? 'is-on' : '', label);
-      choice.type = 'button';
-      choice.setAttribute('aria-pressed', String(tab === key));
-      choice.addEventListener('click', () => {
-        tab = key;
-        status.textContent = '';
-        render();
-      });
-      tabs.append(choice);
+  function render() {
+    const parts = [];
+    if (withTabs) {
+      const tabs = node('div', 'account-tabs');
+      for (const [key, label] of [['signin', COPY.accountSignIn], ['signup', COPY.accountSignUp]]) {
+        const choice = node('button', tab === key ? 'is-on' : '', label);
+        choice.type = 'button';
+        choice.setAttribute('aria-pressed', String(tab === key));
+        choice.addEventListener('click', () => setTab(key));
+        tabs.append(choice);
+      }
+      parts.push(tabs);
     }
     const form = node('form', 'account-form');
     const username = textInput('text', 'username', { minLength: USERNAME_MIN, maxLength: USERNAME_MAX });
@@ -84,8 +85,30 @@ export function setupAccount(api, { button, panel }) {
       const result = await busy(form, () => (tab === 'signup' ? api.signUp(name, password.value) : api.signIn(name, password.value)), tab === 'signup' ? name : null);
       if (!result.ok) password.select();
     });
-    return [tabs, form, node('p', 'account-hint', COPY.accountOptional)];
+    parts.push(form, node('p', 'account-hint', COPY.accountOptional), status);
+    element.replaceChildren(...parts);
   }
+
+  function setTab(next) {
+    tab = next;
+    status.textContent = '';
+    render();
+  }
+
+  function focus() {
+    const first = element.querySelector('input');
+    if (first) first.focus();
+  }
+
+  render();
+  return { element, setTab, focus, tab: () => tab, clear: () => { status.textContent = ''; } };
+}
+
+// Profile button and its panel: sign in and sign up, or who you are
+export function setupAccount(api, { button, panel }) {
+  const signIn = createSignInForm(api);
+  const status = node('p', 'account-status');
+  status.setAttribute('role', 'status');
 
   // Menu links: each opens a pop-up page and closes this menu
   const MENU = [
@@ -121,11 +144,14 @@ export function setupAccount(api, { button, panel }) {
   function render() {
     const user = api.user();
     button.textContent = user ? user.username : COPY.profile;
-    panel.replaceChildren(...(user ? signedInView(user) : signedOutView()), status);
+    // Signed in, the form is redrawn empty for the next sign in
+    if (user) signIn.setTab(signIn.tab());
+    if (user) panel.replaceChildren(...signedInView(user), status);
+    else panel.replaceChildren(signIn.element);
   }
 
   function open(which = null) {
-    if (which) tab = which;
+    if (which) signIn.setTab(which);
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     render();
@@ -137,6 +163,7 @@ export function setupAccount(api, { button, panel }) {
     panel.hidden = true;
     button.setAttribute('aria-expanded', 'false');
     status.textContent = '';
+    signIn.clear();
   }
 
   panel.setAttribute('aria-label', COPY.profile);

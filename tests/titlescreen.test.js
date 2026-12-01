@@ -26,7 +26,7 @@ test('the drawn title is seeded: the same strokes every load, inside its view bo
 
 function fakeApi(user = null) {
   const listeners = [];
-  return { user: () => user, onChange: (listener) => listeners.push(listener), set(next) {
+  return { user: () => user, onChange: (listener) => listeners.push(listener), signIn: async () => ({ ok: true }), signUp: async () => ({ ok: true }), set(next) {
     user = next;
     for (const listener of listeners) listener(user);
   } };
@@ -44,14 +44,15 @@ function screenWith(api, overrides = {}) {
       daily: () => calls.push('daily'),
       sandbox: () => calls.push('sandbox'),
       collection: () => calls.push('collection'),
-      openAccount: (tab, then) => calls.push(`account:${tab}:${then || ''}`),
+      profile: () => calls.push('profile'),
+      afterSignIn: (then) => calls.push(`after:${then || ''}`),
       ...overrides,
     },
   });
   return { screen, title, calls };
 }
 
-test('signed out: date on the Daily, Collection locked and opening sign in, sign in and sign up side by side', () => {
+test('signed out: date on the Daily, Collection locked, sign in and sign up side by side', () => {
   const { screen, title, calls } = screenWith(fakeApi());
   title.show({ animate: true });
   assert.equal(screen.hidden, false);
@@ -60,16 +61,39 @@ test('signed out: date on the Daily, Collection locked and opening sign in, sign
   assert.equal(screen.querySelector('.title-daily .title-button-note').textContent, 'NOV 30 2026');
   assert.equal(screen.querySelector('.title-daily .title-button-status').hidden, true);
   assert.deepEqual(['.title-daily', '.title-sandbox', '.title-collection'].map((name) => screen.querySelector(name).querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.titleSandbox, COPY.titleCollection]);
-  const collection = screen.querySelector('.title-collection');
-  assert.ok(collection.classList.contains('is-locked'));
-  collection.click();
-  screen.querySelector('.title-signup').click();
+  assert.ok(screen.querySelector('.title-collection').classList.contains('is-locked'));
   screen.querySelector('.title-daily').click();
   screen.querySelector('.title-sandbox').click();
-  assert.deepEqual(calls, ['account:signin:collection', 'account:signup:', 'daily', 'sandbox']);
+  assert.deepEqual(calls, ['daily', 'sandbox']);
   title.hide();
   assert.equal(screen.hidden, true);
   assert.ok(!document.body.classList.contains('has-title'));
+});
+
+// Ken, Run D1: the form opens inline under the pair, not in the top right panel
+test('signed out: Sign in and Sign up open the form inline under their pair; the same button folds it away', () => {
+  const { screen, title, calls } = screenWith(fakeApi());
+  title.show();
+  const account = screen.querySelector('.title-account');
+  assert.equal(screen.querySelector('.title-signin-form'), null, 'closed at first');
+  screen.querySelector('.title-signin').click();
+  const form = account.querySelector('.title-signin-form');
+  assert.ok(form, 'inline in the account pair');
+  assert.equal(account.children.at(-1), form, 'below the two buttons');
+  assert.equal(form.querySelector('.account-tabs'), null, 'the pair is the switch');
+  assert.equal(form.querySelector('.account-form .primary').textContent, COPY.accountSignIn);
+  assert.equal(screen.querySelector('.title-signin').getAttribute('aria-expanded'), 'true');
+  assert.ok(document.activeElement && document.activeElement.tagName === 'INPUT', 'username focused');
+  screen.querySelector('.title-signup').click();
+  assert.equal(screen.querySelector('.title-signin-form .primary').textContent, COPY.accountSignUp);
+  screen.querySelector('.title-signup').click();
+  assert.equal(screen.querySelector('.title-signin-form'), null, 'the same button again folds it');
+  screen.querySelector('.title-collection').click();
+  assert.ok(screen.querySelector('.title-signin-form'), 'the locked Collection opens sign in here too');
+  assert.deepEqual(calls, ['after:', 'after:', 'after:', 'after:collection']);
+  title.hide();
+  title.show();
+  assert.equal(screen.querySelector('.title-signin-form'), null, 'closed on the next visit');
 });
 
 test('signed in: Played or the streak from the account, the Collection opens', () => {
@@ -87,8 +111,9 @@ test('signed in: Played or the streak from the account, the Collection opens', (
   screen.querySelector('.title-collection').click();
   assert.equal(screen.querySelector('.title-name').textContent, 'Ken');
   assert.equal(screen.querySelector('.title-id').textContent, '#000-002');
+  assert.equal(screen.querySelector('.title-signin-form'), null);
   screen.querySelector('.title-me').click();
-  assert.deepEqual(calls, ['collection', 'account:null:']);
+  assert.deepEqual(calls, ['collection', 'profile'], 'the player button opens the profile sheet');
 });
 
 test('the page: title section, wordmark button, Sandbox tab, no placeholder x, styles linked', () => {
