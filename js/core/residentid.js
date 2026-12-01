@@ -30,7 +30,7 @@ export function residentNumber(looks) {
 }
 
 // Name as machine words: A to Z, a hyphen or apostrophe read as the filler
-const machineWords = (name) => String(name).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/\s+/)
+const machineWords = (name) => String(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().split(/\s+/)
   .map((word) => word.replace(/[^A-Z]+/g, ID_MRZ_FILL).replace(/^<+|<+$/g, '')).filter(Boolean);
 
 // ICAO 9303 check digit: weights 7, 3, 1; letters A=10 to Z=35, filler 0

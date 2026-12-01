@@ -36,3 +36,4 @@ One line per source or library, with its license.
 - SHA-256 test value for "abc". NIST FIPS 180-2, "Secure Hash Standard" (2002), appendix B.1.
 - Workers limits (10 ms CPU per request on the free plan) and D1 limits. Cloudflare developer docs, "Limits", https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/d1/platform/limits/
 - Never reused row ids. SQLite documentation, "SQLite Autoincrement", https://www.sqlite.org/autoinc.html
+- Machine readable line check digit (weights 7, 3, 1; specimen L898902C3 gives 6). ICAO Doc 9303, "Machine Readable Travel Documents", eighth edition (2021), part 3, section 4.9.
