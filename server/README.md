@@ -17,7 +17,8 @@ On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 - `GET /profile?id=000-002` (dash and # optional): username, id, joined date, avatar, badges (showcase first), stats and the last 7 dailies
 - `GET /boards?kind=streak|wins|average&offset=0`: all-time boards 10 rows at a time and your own row; average needs 10 or more dailies. Boards and profiles read `user_stats`, one row per player that each submit updates in the same batch, so a view reads about 2 rows per player instead of every result.
 - `GET /friends`, `POST /friends/add`, `POST /friends/remove` (`{id}`): one-way friends. Adding puts the player on your list at once with no request to accept; 100 at most (`friends-full`), never yourself (`friend-self`). The list carries each friend's avatar, name, id and today's percent.
-- Badges carry `style`, `stamp` or `sticker` (migration 0005); an unknown style reads as stamp.
+- Badges carry `style`, `stamp`, `sticker` (migration 0005) or `seal` (migration 0006); an unknown style reads as stamp.
+- Sign up grants the Groundbreaker badge while the release window is open: `RELEASE_BADGE_UNTIL` in `src/config.js` is the window's last Eastern date (`YYYY-MM-DD`); empty means open. Accounts made before this update get it with the badge tool.
 - `GET /health`
 
 Usernames are 2 to 20 printable ASCII characters (letters, digits and marks like `:D` or `<3`), with at least one letter or digit, no spaces, and none of `#`, `@`, `/`, `\`, the backtick or `"`. They are unique ignoring case. The blocklist reads a name with its punctuation removed and part by part.
@@ -41,7 +42,20 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (friends, board paging, badge styles)
+## Deploy this update (Groundbreaker badge)
+
+One new migration, `0006_groundbreaker.sql` (the Groundbreaker badge row, style `seal`). From PowerShell, in this order:
+
+1. `cd server`
+2. `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes). It lists only `0006_groundbreaker.sql`.
+3. `npx.cmd wrangler deploy`. New accounts get Groundbreaker at sign up while `RELEASE_BADGE_UNTIL` is empty or not yet past.
+4. `cd ..`, then grant it to the accounts that already exist: `node tools/grant-badge.js --player 000-001 --badge groundbreaker` and `node tools/grant-badge.js --player 000-002 --badge groundbreaker`.
+5. Push main. The site gets the letter by letter title, the inline sign in form, the grid paper while loading, the Friends link on your sheet, the drag and zoom badge viewer and the wax seal art.
+6. Check it: `https://arco-api.kencho.workers.dev/profile?id=000-002` lists `groundbreaker` with style `seal`.
+
+To close the window later, set `RELEASE_BADGE_UNTIL` to the last day and deploy again.
+
+## Earlier update (friends, board paging, badge styles; deployed)
 
 One new migration, `0005_friends.sql` (the `friends` table and `badges.style`). Apply it before deploying, because the new Worker reads both. From PowerShell, in this order:
 
