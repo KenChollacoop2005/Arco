@@ -167,6 +167,8 @@ test('badge viewer: a drag turns the scrap and it stays there, a drag never clos
   assert.equal(scrap.style['--scrap-zoom'], String(SCRAP_ZOOM[1]));
   for (let step = 0; step < 50; step++) stage.dispatch('wheel', { deltaY: 200 });
   assert.equal(scrap.style['--scrap-zoom'], String(SCRAP_ZOOM[0]));
+  stage.dispatch('pointerdown', { pointerId: 3, clientX: 10, clientY: 10 });
+  stage.dispatch('pointerup', { pointerId: 3 });
   stage.click();
   assert.equal(viewer.isOpen(), false, 'a plain click on the dark closes it');
 });
