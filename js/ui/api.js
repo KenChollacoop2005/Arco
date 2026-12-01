@@ -133,6 +133,12 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
     readSync: () => request('GET', '/sync'),
     // Bug report or idea; the session goes along when there is one
     sendFeedback: (entry) => request('POST', '/feedback', entry),
+    // How to play seen; the account keeps it for every device
+    async markTutorial() {
+      const result = await request('POST', '/account/tutorial', {});
+      if (result.ok && session) write({ ...session, user: result.data.user });
+      return result;
+    },
     writeSync: (lists) => request('POST', '/sync', lists),
   };
 }

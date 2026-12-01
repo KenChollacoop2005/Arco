@@ -61,7 +61,7 @@ function pepperOf(env) {
 }
 
 // Public view of a user row
-const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash });
+const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen });
 
 // An account with no recovery code gets a short ticket to make one in a second request
 const recoveryOffer = async (row, pepper) => (row.recovery_hash ? {} : { recoveryTicket: await passwordTicket(row, Date.now() + PASSWORD_TICKET_MS, pepper) });
@@ -261,6 +261,13 @@ async function deleteAccount(request, env) {
     env.DB.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?1').bind(user.id),
   ]);
   return { status: 200, body: { ok: true } };
+}
+
+// How to play was finished or skipped; it never opens by itself again on any device
+async function tutorialSeen(request, env) {
+  const user = await needUser(request, env);
+  const row = await env.DB.prepare('UPDATE users SET tutorial_seen = 1 WHERE id = ?1 RETURNING *').bind(user.id).first();
+  return { status: 200, body: { user: userView(row) } };
 }
 
 // A bug report or idea; signed in or not, rate limited per address
@@ -524,6 +531,7 @@ const ROUTES = {
   'POST /recover/check': checkRecovery,
   'POST /recover': recoverAccount,
   'POST /feedback': sendFeedback,
+  'POST /account/tutorial': tutorialSeen,
   'POST /account/showcase': setShowcase,
   'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,

@@ -360,3 +360,71 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .feedback-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .feedback-count { font: 11px var(--font-mono); color: var(--ink-soft); }
 .feedback-send { min-width: 110px; }
+
+/* How to play: guided cards with a small scene each */
+.tutorial-sheet { --sheet-width: 600px; --tutorial-stage-height: 300px; --tutorial-gain: #2f7d4a; }
+.tutorial-stage { position: relative; height: var(--tutorial-stage-height); overflow: hidden; border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.55); }
+.tutorial-canvas { display: block; width: 100%; height: 100%; }
+.tutorial-stage.is-flat .tutorial-canvas { visibility: hidden; }
+.tutorial-overlay { position: absolute; inset: 0; pointer-events: none; font-family: var(--font-ui); }
+.tutorial-cursor { position: absolute; left: 0; top: 0; z-index: 2; overflow: visible; pointer-events: none; }
+.tutorial-cursor path { fill: var(--sheet-paper); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.tutorial-press { fill: none; stroke: var(--blue); stroke-width: 1.4; opacity: 0; }
+.tutorial-cursor.is-pressed .tutorial-press { opacity: 0.8; }
+.tutorial-title { font-size: 24px; }
+.tutorial-text { min-height: 3em; }
+.tutorial-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.tutorial-dots { display: flex; justify-content: center; gap: 6px; }
+.tutorial-dot { width: 10px; height: 10px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: none; }
+.tutorial-dot.is-on { background: var(--ink); }
+.tutorial-buttons { display: flex; gap: 8px; }
+.tutorial-next { min-width: 96px; }
+.tutorial-tag { position: absolute; left: 0; top: 0; margin: -22px 0 0 -16px; padding: 1px 6px; border: 1.5px solid var(--tutorial-gain); background: var(--sheet-paper); color: var(--tutorial-gain); font: 600 12px var(--font-mono); white-space: nowrap; }
+.tutorial-tag.is-cost { border-color: var(--fail); color: var(--fail); }
+.tutorial-tag.is-struck { text-decoration: line-through; opacity: 0.55; }
+.tutorial-tag[hidden] { display: none; }
+.tutorial-score { position: absolute; top: 12px; right: 12px; display: grid; gap: 4px; width: 132px; padding: 8px 10px; border: 1.5px solid var(--ink); background: var(--sheet-paper); }
+.tutorial-score-label { font: 9px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.tutorial-score-value { font: 700 22px/1 var(--font-mono); }
+.tutorial-score-bar { position: relative; height: 6px; border: 1px solid var(--ink); }
+.tutorial-score-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ink); }
+.tutorial-score-par { position: absolute; top: -3px; bottom: -14px; width: 0; border-left: 1.5px dashed var(--blue); font: 8px var(--font-mono); color: var(--blue); text-indent: 3px; line-height: 30px; }
+.tutorial-tray { position: absolute; left: 10px; bottom: 10px; display: grid; gap: 4px; padding: 6px 8px; border: 1.5px solid var(--ink); background: var(--sheet-paper); }
+.tutorial-tray-card { padding: 6px 10px; border: 1px solid var(--ink); font-size: 12px; }
+.tutorial-tray.is-lifted .tutorial-tray-card { border-style: dashed; color: var(--ink-soft); }
+.tutorial-undo { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1.5px solid var(--ink); background: var(--sheet-paper); font-size: 12px; opacity: 0.25; }
+.tutorial-undo.is-on { opacity: 1; box-shadow: inset 0 -3px 0 var(--ink); }
+.tutorial-undo kbd { font: 600 11px var(--font-mono); }
+.tutorial-resident { position: absolute; top: 12px; right: 12px; width: 206px; gap: 6px; padding: 10px 12px; opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.2s; }
+.tutorial-resident.is-on { opacity: 1; transform: none; }
+.tutorial-resident-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.tutorial-resident-label { width: 48px; font: 9px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+.tutorial-need, .tutorial-trait { display: inline-flex; align-items: center; gap: 4px; opacity: 0.3; transition: opacity 0.2s; }
+.tutorial-need { padding: 1px 6px; border: 1.5px solid currentColor; font: 600 10px var(--font-mono); }
+.tutorial-need.is-power { color: #a37d0b; }
+.tutorial-need.is-water { color: #2f7fc4; }
+.tutorial-trait .trait-icon { width: 14px; height: 14px; }
+.tutorial-need.is-lit, .tutorial-trait.is-lit { opacity: 1; }
+.tutorial-results { position: absolute; inset: 18px 22%; display: grid; align-content: start; gap: 6px; padding: 16px 20px; border: 2px solid var(--ink); background: var(--sheet-paper); box-shadow: 0 8px 20px var(--sheet-shadow); }
+.tutorial-results-row { display: flex; justify-content: space-between; font-size: 13px; opacity: 0.25; }
+.tutorial-results-row.is-on { opacity: 1; }
+.tutorial-results-row.is-total { margin-top: 4px; padding-top: 6px; border-top: 1.5px solid var(--ink); font-weight: 700; opacity: 1; }
+.tutorial-results-value { font-family: var(--font-mono); }
+.tutorial-results-share { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+.tutorial-results-share strong { font: 700 26px/1 var(--font-mono); }
+.tutorial-calendar { position: absolute; left: 50%; top: 32px; display: grid; width: 150px; margin-left: -150px; border: 2px solid var(--ink); background: var(--sheet-paper); box-shadow: 0 8px 20px var(--sheet-shadow); perspective: 500px; }
+.tutorial-calendar-head { padding: 6px; background: var(--ink); color: var(--paper); font: 600 11px var(--font-mono); letter-spacing: 0.18em; text-align: center; text-transform: uppercase; }
+.tutorial-calendar-pad { position: relative; height: 140px; }
+.tutorial-calendar-day { position: absolute; inset: 0; display: grid; place-items: center; font: 800 72px/1 var(--font-wordmark); }
+.tutorial-calendar-page { position: absolute; inset: 0; background: var(--sheet-paper); border-bottom: 1px solid var(--hairline); transform-origin: 50% 0; backface-visibility: hidden; }
+.tutorial-streak { position: absolute; left: 50%; top: 80px; display: grid; gap: 6px; margin-left: 24px; }
+.tutorial-streak strong { font: 700 22px/1 var(--font-mono); transition: color 0.2s; }
+.tutorial-streak strong.is-up { color: var(--blue); }
+.tutorial-midnight { max-width: 150px; font-size: 12px; color: var(--ink-soft); }
+.puzzle-howto { justify-self: start; }
+@media (max-width: 560px) {
+  .tutorial-sheet { --tutorial-stage-height: 220px; padding: 20px 16px 22px; }
+  .tutorial-nav { grid-template-columns: 1fr auto; }
+  .tutorial-dots { grid-column: 1 / -1; grid-row: 1; }
+  .tutorial-results { inset: 12px 8%; }
+}

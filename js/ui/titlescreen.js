@@ -100,15 +100,17 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const dailyStatus = node('span', 'title-button-status');
   daily.append(dailyDate, dailyStatus);
   const sandbox = button('title-sandbox', COPY.titleSandbox);
+  const howTo = button('title-howto', COPY.tutorialOpen);
   const collection = button('title-collection', COPY.titleCollection);
   const account = node('div', 'title-account');
-  menu.append(daily, sandbox, collection, account);
+  menu.append(daily, sandbox, howTo, collection, account);
   // Sign in and sign up open here, under their pair, as wide as the menu
   const signInForm = createSignInForm(api, { withTabs: false, className: 'title-signin-form' });
   let formTab = null;
 
   daily.addEventListener('click', () => hooks.daily());
   sandbox.addEventListener('click', () => hooks.sandbox());
+  howTo.addEventListener('click', () => hooks.howToPlay && hooks.howToPlay());
   collection.addEventListener('click', () => {
     if (api.user()) hooks.collection();
     else openForm('signin', 'collection');

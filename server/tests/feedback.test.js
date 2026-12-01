@@ -55,3 +55,14 @@ test('feedback is rate limited per address, and a deleted account leaves its rep
   assert.equal((await call(env, 'POST', '/account/delete', { password: PASSWORD }, { token: made.body.token })).status, 200);
   assert.equal(rows(env).at(-1).user_id, null);
 });
+
+// Ken, Run E1: the tutorial is remembered on the account when signed in
+test('the account remembers that How to play was seen', async () => {
+  const env = freshEnv();
+  const made = await call(env, 'POST', '/signup', { username: 'tut_one', password: PASSWORD });
+  assert.equal(made.body.user.tutorialSeen, false);
+  assert.equal((await call(env, 'POST', '/account/tutorial', {})).status, 401);
+  const seen = await call(env, 'POST', '/account/tutorial', {}, { token: made.body.token });
+  assert.equal(seen.body.user.tutorialSeen, true);
+  assert.equal((await call(env, 'GET', '/me', undefined, { token: made.body.token })).body.user.tutorialSeen, true);
+});

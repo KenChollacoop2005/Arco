@@ -69,6 +69,8 @@ import { createApi } from './ui/api.js';
 import { setupRecoveryCodes } from './ui/recoverycode.js';
 import { openFeedback } from './ui/feedback.js';
 import { setupPhoneCard, isSmallTouch } from './ui/phonecard.js';
+import { setupTutorial } from './ui/tutorial.js';
+import { createTutorView } from './render/tutorview.js';
 import { setupAccount } from './ui/account.js';
 import { setupBoard } from './ui/board.js';
 import { setupProfilePage } from './ui/profilepage.js';
@@ -1014,6 +1016,7 @@ const titleScreen = setupTitleScreen(api, {
       titleScreen.hide();
       setMode('generate');
     },
+    howToPlay: () => tutorial.show(),
     collection() {
       titleScreen.hide();
       setMode('collection');
@@ -1046,6 +1049,19 @@ const phoneCard = setupPhoneCard({
   },
 });
 app.modeListeners.push(() => phoneCard.update());
+
+// How to play: title, Puzzle panel, and by itself the first time a Daily starts
+const tutorial = setupTutorial(api, {
+  createView: (canvas) => createTutorView(canvas, { prepare: (records) => modules.prepare(records), partOf: (key) => modules.partOf(key) }),
+  reducedMotion: () => reducedMotion,
+});
+const dailyChosen = () => query('input[name="puzzleKind"][value="daily"]').checked;
+const offerTutorial = () => {
+  if (app.mode === 'puzzle' && !titleScreen.isOpen() && !phoneCard.isShown()) tutorial.maybeShow({ daily: dailyChosen() });
+};
+app.modeListeners.push(offerTutorial);
+for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', offerTutorial);
+query('#puzzleHowTo').addEventListener('click', () => tutorial.show({ inDaily: dailyChosen() }));
 api.onChange(() => phoneCard.update());
 window.addEventListener('resize', () => phoneCard.update());
 api.onChange((user) => {
