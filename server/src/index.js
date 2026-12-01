@@ -2,9 +2,10 @@ import {
   SITE_ORIGIN, LOCAL_ORIGIN, MAX_BODY_BYTES, MAX_LAYOUT_BYTES, PASSWORD_MIN, PASSWORD_MAX,
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
-  FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL,
+  FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
 } from './config.js';
-import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk } from './auth.js';
+import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
+import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
@@ -59,7 +60,10 @@ function pepperOf(env) {
 }
 
 // Public view of a user row
-const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0 });
+const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash });
+
+// An account with no recovery code gets a short ticket to make one in a second request
+const recoveryOffer = async (row, pepper) => (row.recovery_hash ? {} : { recoveryTicket: await passwordTicket(row, Date.now() + PASSWORD_TICKET_MS, pepper) });
 
 function bearer(request) {
   const header = request.headers.get('Authorization') || '';
@@ -129,7 +133,7 @@ async function signUp(request, env) {
   // Players who join in the release window get the Groundbreaker badge
   if (releaseOpen(env.TEST_RELEASE_UNTIL ?? RELEASE_BADGE_UNTIL, today(env))) await env.DB.prepare(GRANT_BADGE_SQL).bind(row.id, nowOf(env).getTime(), RELEASE_BADGE).run();
   await pruneLimits(env.DB);
-  return { status: 201, body: { ...(await startSession(env, row.id)), user: userView(row) } };
+  return { status: 201, body: { ...(await startSession(env, row.id)), user: userView(row), ...(await recoveryOffer(row, pepper)) } };
 }
 
 async function signIn(request, env) {
@@ -140,7 +144,53 @@ async function signIn(request, env) {
   const row = usernameProblem(username) ? null : await env.DB.prepare('SELECT * FROM users WHERE username_key = ?1').bind(usernameKey(username)).first();
   const ok = await checkPassword(password.slice(0, PASSWORD_MAX), row ? row.salt : DUMMY_SALT, row ? row.password_hash : DUMMY_HASH, pepper);
   if (!row || !ok) throw new Refusal(401, 'wrong-login');
-  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(row) } };
+  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(row), ...(await recoveryOffer(row, pepper)) } };
+}
+
+// A new recovery code for a live password ticket; the old code stops working. Shown once, stored hashed
+async function newRecovery(request, env) {
+  const user = await needUser(request, env);
+  const body = await readBody(request);
+  const pepper = pepperOf(env);
+  if (!(await ticketOk(user, body.ticket, pepper))) throw new Refusal(401, 'bad-ticket');
+  const code = newRecoveryCode();
+  const salt = newSalt();
+  const hash = await hashPassword(code, salt, pepper);
+  await env.DB.prepare('UPDATE users SET recovery_salt = ?1, recovery_hash = ?2 WHERE id = ?3').bind(salt, hash, user.id).run();
+  return { status: 200, body: { code: groupRecovery(code) } };
+}
+
+// Forgot password, step one: username and recovery code buy a short ticket (one hash per request)
+async function checkRecovery(request, env) {
+  const body = await readBody(request);
+  const pepper = pepperOf(env);
+  if (!(await allowAttempt(env.DB, 'recover', addressOf(request)))) throw new Refusal(429, 'too-many');
+  const { username } = credentials(body);
+  const code = normalizeRecovery(body.code);
+  const row = usernameProblem(username) ? null : await env.DB.prepare('SELECT * FROM users WHERE username_key = ?1').bind(usernameKey(username)).first();
+  const known = row && row.recovery_hash;
+  const ok = await checkPassword(code, known ? row.recovery_salt : DUMMY_SALT, known ? row.recovery_hash : DUMMY_HASH, pepper);
+  if (!known || !code || !ok) throw new Refusal(401, 'wrong-recovery');
+  return { status: 200, body: { ticket: await recoverTicket(row, Date.now() + RECOVER_TICKET_MS, pepper) } };
+}
+
+// Step two: the ticket and a new password; the code is burned, every session ends, this device signs in
+async function recoverAccount(request, env) {
+  const body = await readBody(request);
+  const pepper = pepperOf(env);
+  const { username } = credentials(body);
+  const next = typeof body.password === 'string' ? body.password : '';
+  const row = usernameProblem(username) ? null : await env.DB.prepare('SELECT * FROM users WHERE username_key = ?1').bind(usernameKey(username)).first();
+  if (!row || !(await recoverTicketOk(row, body.ticket, pepper))) throw new Refusal(401, 'bad-ticket');
+  checkNewPassword(next);
+  const salt = newSalt();
+  const hash = await hashPassword(next, salt, pepper);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET salt = ?1, password_hash = ?2, recovery_salt = NULL, recovery_hash = NULL WHERE id = ?3').bind(salt, hash, row.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(row.id),
+  ]);
+  const fresh = { ...row, salt, password_hash: hash, recovery_salt: null, recovery_hash: null };
+  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(fresh), ...(await recoveryOffer(fresh, pepper)) } };
 }
 
 async function signOut(request, env) {
@@ -453,6 +503,9 @@ const ROUTES = {
   'POST /account/username': changeUsername,
   'POST /account/password/check': checkCurrentPassword,
   'POST /account/password': changePassword,
+  'POST /account/recovery': newRecovery,
+  'POST /recover/check': checkRecovery,
+  'POST /recover': recoverAccount,
   'POST /account/showcase': setShowcase,
   'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,

@@ -16,7 +16,8 @@ export const TOKEN_BYTES = 32; // random session token length
 export const SESSION_DAYS = 60; // session lifetime
 export const DAY_MS = 86400000; // one day in milliseconds
 
-export const RATE_LIMITS = { signup: { count: 5, windowMs: 3600000 }, signin: { count: 10, windowMs: 600000 } }; // attempts per window per address
+export const RATE_LIMITS = { signup: { count: 5, windowMs: 3600000 }, signin: { count: 10, windowMs: 600000 }, recover: { count: 10, windowMs: 600000 } }; // attempts per window per address
+export const RECOVER_TICKET_MS = 300000; // a checked recovery code stays good this long
 
 export const LEADERBOARD_TOP = 10; // rows shown above your own rank
 export const VERIFIED = { unchecked: 0, match: 1, mismatch: -1 }; // results verified flag values

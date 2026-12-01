@@ -1,4 +1,5 @@
 import { PBKDF2_ITERATIONS, PBKDF2_HASH, HASH_BITS, SALT_BYTES, TOKEN_BYTES } from './config.js';
+import { recoveryFromBytes, RECOVERY_LENGTH } from '../../js/core/recovery.js';
 
 const HASH_SCHEME = 'pbkdf2-sha256'; // stored hash prefix
 const encoder = new TextEncoder();
@@ -8,6 +9,7 @@ export const fromHex = (text) => new Uint8Array(text.match(/../g).map((pair) => 
 export const randomHex = (length) => toHex(crypto.getRandomValues(new Uint8Array(length)));
 export const newSalt = () => randomHex(SALT_BYTES);
 export const newToken = () => randomHex(TOKEN_BYTES);
+export const newRecoveryCode = () => recoveryFromBytes(crypto.getRandomValues(new Uint8Array(RECOVERY_LENGTH)));
 
 // Plain PBKDF2 bits, for the published test vectors
 export async function pbkdf2(password, salt, iterations, bits = HASH_BITS) {
@@ -58,10 +60,20 @@ export async function passwordTicket(user, expires, pepper) {
   return `${expires}.${await signed(`${user.id}:${expires}:${user.password_hash}`, pepper)}`;
 }
 
-export async function ticketOk(user, ticket, pepper, now = Date.now()) {
+// A ticket's expiry and mac checked against the text it should sign
+async function ticketMatches(ticket, textOf, pepper, now) {
   if (typeof ticket !== 'string') return false;
   const [expiresText, mac] = ticket.split('.');
   const expires = Number(expiresText);
   if (!Number.isInteger(expires) || expires < now || !mac) return false;
-  return sameText(await signed(`${user.id}:${expires}:${user.password_hash}`, pepper), mac);
+  return sameText(await signed(textOf(expires), pepper), mac);
 }
+
+export const ticketOk = (user, ticket, pepper, now = Date.now()) => ticketMatches(ticket, (expires) => `${user.id}:${expires}:${user.password_hash}`, pepper, now);
+
+// Recovery ticket: signed over the current code's hash, so using the code voids it
+export async function recoverTicket(user, expires, pepper) {
+  return `${expires}.${await signed(`recover:${user.id}:${expires}:${user.recovery_hash}`, pepper)}`;
+}
+
+export const recoverTicketOk = (user, ticket, pepper, now = Date.now()) => !!user.recovery_hash && ticketMatches(ticket, (expires) => `recover:${user.id}:${expires}:${user.recovery_hash}`, pepper, now);
