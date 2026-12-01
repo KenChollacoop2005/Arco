@@ -123,7 +123,7 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
   z-index: 5;
 }
 .topbar-left { display: flex; align-items: center; gap: 28px; min-width: 0; }
-.topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.topbar-right { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .profile-button:disabled { cursor: not-allowed; }
 .wordmark {
   margin: 0;
