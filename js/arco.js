@@ -1031,3 +1031,5 @@ query('#wordmarkButton').addEventListener('click', () => {
   titleScreen.show();
 });
 if (!parseRoute(location.hash)) titleScreen.show({ animate: true });
+// Start up done: the paper cover lifts
+document.body.classList.remove('is-booting');

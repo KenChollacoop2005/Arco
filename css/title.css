@@ -9,7 +9,21 @@
   --title-draw-step: 40ms; /* pause between strokes */
   --title-ink-wash: #1d1e20; /* solid letter ink */
   --title-form-fill: rgba(29, 30, 32, 0.08); /* formwork boards, a pale wash */
+  --boot-cover-max: 15s; /* paper lifts by itself if start up never ends */
 }
+
+/* While the site loads: only the grid paper, never a half-built app */
+body.is-booting::before, .title-screen {
+  background-color: var(--sheet-paper);
+  background-image:
+    linear-gradient(var(--sheet-grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-major) 1px, transparent 1px),
+    linear-gradient(var(--sheet-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-minor) 1px, transparent 1px);
+  background-size: calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), var(--sheet-grid) var(--sheet-grid), var(--sheet-grid) var(--sheet-grid);
+}
+body.is-booting::before { content: ''; position: fixed; inset: 0; z-index: 100; animation: boot-cover-off 0s var(--boot-cover-max) forwards; }
+@keyframes boot-cover-off { to { visibility: hidden; } }
 
 .title-screen {
   position: fixed;
@@ -22,13 +36,6 @@
   padding: var(--title-room) var(--gap) 32px;
   color: var(--ink);
   font-family: var(--font-ui);
-  background-color: var(--sheet-paper);
-  background-image:
-    linear-gradient(var(--sheet-grid-major) 1px, transparent 1px),
-    linear-gradient(90deg, var(--sheet-grid-major) 1px, transparent 1px),
-    linear-gradient(var(--sheet-grid-minor) 1px, transparent 1px),
-    linear-gradient(90deg, var(--sheet-grid-minor) 1px, transparent 1px);
-  background-size: calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), var(--sheet-grid) var(--sheet-grid), var(--sheet-grid) var(--sheet-grid);
 }
 .title-screen[hidden] { display: none; }
 

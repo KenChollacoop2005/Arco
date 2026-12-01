@@ -101,3 +101,12 @@ test('the page: title section, wordmark button, Sandbox tab, no placeholder x, s
   const css = readFileSync(new URL('../css/title.css', import.meta.url), 'utf8');
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
+
+test('start up shows only the grid paper: the body starts covered and the cover lifts at the end of boot', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<body[^>]*class="is-booting"/);
+  const css = readFileSync(new URL('../css/title.css', import.meta.url), 'utf8');
+  assert.match(css, /body\.is-booting::before[^{]*\{[^}]*position: fixed; inset: 0; z-index: 100;/);
+  const entry = readFileSync(new URL('../js/arco.js', import.meta.url), 'utf8').trimEnd();
+  assert.ok(entry.endsWith("document.body.classList.remove('is-booting');"), 'lifted as the last step');
+});
