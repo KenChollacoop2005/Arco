@@ -569,3 +569,6 @@ export const PAR_PLACE_TRIES = 16; // spots tried when placing a piece
 export const PAR_POINTS = [60, 700]; // healthy par range
 export const PAR_START_SHARE = 0.5; // the empty tray scores at most this share of par
 export const PIECE_ID_BASE = 1000; // ids of placed tray pieces start here
+
+// Release
+export const VERSION = "0.1.1"; // shown on the title stamp and the profile menu
