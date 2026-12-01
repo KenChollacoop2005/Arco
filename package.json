@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test --test-reporter=dot tests/*.test.js",
-    "serve": "node tools/serve.js"
+    "serve": "node tools/serve.js",
+    "test:slow": "node --test --test-reporter=dot tests/slow/*.test.js"
   }
 }

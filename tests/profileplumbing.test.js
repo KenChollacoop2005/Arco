@@ -63,6 +63,8 @@ test('gen-dailies writes only days after today (Eastern) through the given date'
   assert.deepEqual(datesToWrite('2027-01-01', '2026-12-31'), ['2027-01-01']);
   assert.throws(() => datesToWrite('2026-13-40', '2026-11-29'), /bad --through/);
   const files = readdirSync(new URL('../puzzles/', import.meta.url)).filter((name) => name.endsWith('.json')).sort();
-  assert.equal(files.at(-1), '2027-01-31.json');
-  assert.equal(files.length, 74, 'Nov 19 2026 through Jan 31 2027, no gaps');
+  // Ken, Run E1: dailies extended through Feb 28, 2027
+  assert.equal(files.at(-1), '2027-02-28.json');
+  assert.equal(files.length, 102, 'Nov 19 2026 through Feb 28 2027, no gaps');
+  files.forEach((name, index) => assert.equal(name, `${new Date(Date.parse('2026-11-19T00:00:00Z') + index * 86400000).toISOString().slice(0, 10)}.json`));
 });
