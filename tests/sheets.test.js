@@ -115,6 +115,16 @@ test('own profile: Change avatar and Choose showcase open their tools in view, f
   assert.equal(page.querySelectorAll('.showcase-tool input').length, 1);
 });
 
+test('own profile: a Friends link sits in the bottom left group, before Account settings', async () => {
+  const page = document.createElement('section');
+  const sheet = setupProfilePage(profileApi(), { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });
+  sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
+  await settle();
+  const links = page.querySelectorAll('.sheet-own-left a');
+  assert.deepEqual(links.map((link) => link.textContent), [COPY.profileFriends, COPY.profileAccount]);
+  assert.equal(links[0].href, '#friends');
+});
+
 test('a badge viewer left open closes when the sheet moves to another player', async () => {
   const page = document.createElement('section');
   const sheet = setupProfilePage(profileApi(), { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });

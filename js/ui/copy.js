@@ -641,6 +641,7 @@ export const COPY = {
   profileChangeAvatar: 'Change avatar',
   profileChooseShowcase: 'Choose showcase',
   profileAccount: 'Account settings',
+  profileFriends: 'Friends',
   profileShare: 'Copy link',
   profileShared: 'Link copied.',
   profileAvatarHint: 'Pick a saved resident. Save residents from a puzzle or the sandbox first.',

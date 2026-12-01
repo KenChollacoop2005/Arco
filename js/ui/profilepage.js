@@ -3,7 +3,7 @@ import { cardPortraitOf } from './portrait.js';
 import { avatarFigure } from '../core/avatar.js';
 import { frameFor } from '../core/frames.js';
 import { applyFrame } from './residentview.js';
-import { playerHash, settingsHash } from '../core/route.js';
+import { playerHash, settingsHash, friendsHash } from '../core/route.js';
 import { badgeSvg, emptySlotSvg } from './badgeart.js';
 import { ruledBox, ruledRule, tickSvg, portraitFrame } from './paper.js';
 import { showToast } from './toast.js';
@@ -277,7 +277,9 @@ export function setupProfilePage(api, { page, residentStore, close, reducedMotio
       }
       const settings = node('a', 'plain sheet-settings-link', COPY.profileAccount);
       settings.href = settingsHash();
-      left.append(settings);
+      const friends = node('a', 'plain sheet-friends-link', COPY.profileFriends);
+      friends.href = friendsHash();
+      left.append(friends, settings);
     } else if (signedIn) {
       const friend = makeButton(`plain sheet-friend${profile.following ? ' is-on' : ''}`, profile.following ? COPY.profileRemoveFriend : COPY.profileAddFriend);
       friend.setAttribute('aria-pressed', String(!!profile.following));

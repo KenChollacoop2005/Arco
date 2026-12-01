@@ -144,8 +144,8 @@ body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer) { filter: blur
 .sheet-own { display: grid; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--hairline); }
 .sheet-own-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .sheet-own-left { display: flex; flex-wrap: wrap; gap: 8px; }
-.sheet-own-row button, .sheet-settings-link { padding: 6px 12px; }
-.sheet-settings-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
+.sheet-own-row button, .sheet-settings-link, .sheet-friends-link { padding: 6px 12px; }
+.sheet-settings-link, .sheet-friends-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 .sheet-own-row .is-on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .sheet-tool { display: grid; gap: 10px; }
 .avatar-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; }
