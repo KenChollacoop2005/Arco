@@ -623,6 +623,15 @@ export const COPY = {
   recoverySettingsHint: 'Your recovery code gets you back in if you forget your password. A new one replaces the old one.',
   recoverySettingsNone: 'You do not have a recovery code yet. Make one now.',
   recoveryMake: 'Make a new recovery code',
+  // Phone card (draft for Ken)
+  phoneKicker: 'Arco beta',
+  phoneTitle: 'Arco plays best on a computer for now.',
+  phoneText: 'The puzzles and the sandbox need a mouse and a bigger screen. Your profile, the boards and friends work here.',
+  phoneBoards: 'Leaderboards',
+  phoneProfile: 'My profile',
+  phoneSignIn: 'Sign in',
+  phoneFeedback: 'Report a bug',
+  phoneTryAnyway: 'Try anyway',
   // Feedback (draft for Ken)
   feedbackOpen: 'Report a bug or idea',
   feedbackKicker: 'Feedback',

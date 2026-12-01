@@ -68,6 +68,7 @@ import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
 import { setupRecoveryCodes } from './ui/recoverycode.js';
 import { openFeedback } from './ui/feedback.js';
+import { setupPhoneCard, isSmallTouch } from './ui/phonecard.js';
 import { setupAccount } from './ui/account.js';
 import { setupBoard } from './ui/board.js';
 import { setupProfilePage } from './ui/profilepage.js';
@@ -77,7 +78,7 @@ import { setupSettingsPage } from './ui/settingspage.js';
 import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
-import { parseRoute, playerHash } from './core/route.js';
+import { parseRoute, playerHash, boardsHash } from './core/route.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -1028,6 +1029,25 @@ const titleScreen = setupTitleScreen(api, {
   },
 });
 accountListeners.push(() => titleScreen.render());
+
+// Phones get a paper card instead of the game, with the pages that work there
+const coarsePointer = window.matchMedia('(pointer: coarse)');
+const phoneCard = setupPhoneCard({
+  host: query('#phoneCard'),
+  hooks: {
+    small: () => isSmallTouch({ coarse: coarsePointer.matches, width: window.innerWidth, height: window.innerHeight }),
+    mode: () => app.mode,
+    titleOpen: () => titleScreen.isOpen(),
+    user: () => api.user(),
+    boards: () => { location.hash = boardsHash(); },
+    profile: () => { location.hash = playerHash(api.user().playerId); },
+    signIn: () => account.open('signin'),
+    feedback: reportFeedback,
+  },
+});
+app.modeListeners.push(() => phoneCard.update());
+api.onChange(() => phoneCard.update());
+window.addEventListener('resize', () => phoneCard.update());
 api.onChange((user) => {
   if (!user) afterSignIn = null;
   if (user && afterSignIn === 'collection' && titleScreen.isOpen()) {
@@ -1040,7 +1060,9 @@ api.onChange((user) => {
 query('#wordmarkButton').addEventListener('click', () => {
   account.close();
   titleScreen.show();
+  phoneCard.update();
 });
 if (!parseRoute(location.hash)) titleScreen.show({ animate: true });
+phoneCard.update();
 // Start up done: the paper cover lifts
 document.body.classList.remove('is-booting');

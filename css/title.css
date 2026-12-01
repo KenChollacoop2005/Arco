@@ -10,6 +10,7 @@
   --boot-cover-max: 15s; /* paper lifts by itself if start up never ends */
   --title-stamp-ink: #b3322d; /* beta stamp, red rubber stamp ink */
   --beta-press-ms: 260ms; /* beta stamp press after the title build */
+  --phone-card-z: 20; /* phone card over the game, under the title and sheets */
 }
 
 /* While the site loads: only the grid paper, never a half-built app */
@@ -174,3 +175,32 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
 @media (prefers-reduced-motion: reduce) {
   .title-art-wrap.is-drawing .beta-stamp { animation: none; }
 }
+
+/* Phone card: stands in for the game on phones, under the top bar */
+.phone-card-page {
+  position: fixed;
+  inset: var(--bar-height) 0 0 0;
+  z-index: var(--phone-card-z);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px var(--gap);
+  overflow-y: auto;
+  background-color: var(--sheet-paper);
+  background-image:
+    linear-gradient(var(--sheet-grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-major) 1px, transparent 1px),
+    linear-gradient(var(--sheet-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-minor) 1px, transparent 1px);
+  background-size: calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), calc(var(--sheet-grid) * 5) calc(var(--sheet-grid) * 5), var(--sheet-grid) var(--sheet-grid), var(--sheet-grid) var(--sheet-grid);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+.phone-card-page[hidden] { display: none; }
+.phone-card { display: grid; gap: 14px; width: min(400px, 100%); padding: 24px 22px 20px; border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -7px; background: var(--sheet-paper); box-shadow: 0 14px 36px var(--sheet-shadow); }
+.phone-card-title { margin: 0; font: 800 28px/1.05 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
+.phone-card-text { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-soft); }
+.phone-card-actions { display: grid; gap: 8px; }
+.phone-card-actions button { min-height: 46px; font-size: 15px; }
+.phone-anyway { justify-self: center; padding: 6px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+body.has-phone-card .topbar { z-index: calc(var(--phone-card-z) + 1); }
