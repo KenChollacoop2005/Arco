@@ -3,6 +3,7 @@ import {
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
+  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION,
 } from './config.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
@@ -257,8 +258,24 @@ async function deleteAccount(request, env) {
     ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'users'].map((table) =>
       env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)),
     env.DB.prepare('DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1').bind(user.id),
+    env.DB.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?1').bind(user.id),
   ]);
   return { status: 200, body: { ok: true } };
+}
+
+// A bug report or idea; signed in or not, rate limited per address
+async function sendFeedback(request, env) {
+  const body = await readBody(request);
+  if (!(await allowAttempt(env.DB, 'feedback', addressOf(request)))) throw new Refusal(429, 'too-many');
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text || text.length > FEEDBACK_MAX) throw new Refusal(400, 'bad-feedback');
+  if (!FEEDBACK_KINDS.includes(body.kind)) throw new Refusal(400, 'bad-feedback');
+  const tab = typeof body.tab === 'string' && FEEDBACK_TAB.test(body.tab) ? body.tab : 'unknown';
+  const version = typeof body.version === 'string' && FEEDBACK_VERSION.test(body.version) ? body.version : 'unknown';
+  const user = await sessionUser(request, env);
+  await env.DB.prepare('INSERT INTO feedback (user_id, kind, body, tab, version, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+    .bind(user ? user.id : null, body.kind, text, tab, version, Date.now()).run();
+  return { status: 201, body: { ok: true } };
 }
 
 // Dev only: a local page's own daily folder, so any local server and port works
@@ -506,6 +523,7 @@ const ROUTES = {
   'POST /account/recovery': newRecovery,
   'POST /recover/check': checkRecovery,
   'POST /recover': recoverAccount,
+  'POST /feedback': sendFeedback,
   'POST /account/showcase': setShowcase,
   'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,
