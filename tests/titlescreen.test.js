@@ -216,3 +216,14 @@ test('start up shows only the grid paper: the body starts covered and the cover 
   const entry = readFileSync(new URL('../js/arco.js', import.meta.url), 'utf8').trimEnd();
   assert.ok(entry.endsWith("document.body.classList.remove('is-booting');"), 'lifted as the last step');
 });
+
+// Ken, Run E1: a BETA stamp near the title with the version from config
+test('the title carries a beta stamp that reads the version from config', async () => {
+  const { VERSION } = await import('../js/config.js');
+  const { screen } = screenWith(fakeApi());
+  const stamp = screen.querySelector('.beta-stamp');
+  assert.ok(stamp, 'stamp drawn');
+  assert.equal(stamp.getAttribute('aria-label'), COPY.titleBetaLabel.replace('{version}', VERSION));
+  assert.ok(stamp.textContent.includes(COPY.titleBeta));
+  assert.ok(stamp.textContent.includes(`v${VERSION}`));
+});

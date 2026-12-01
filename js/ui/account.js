@@ -4,6 +4,7 @@ import { avatarFigure } from '../core/avatar.js';
 import { usernameProblem, USERNAME_MIN, USERNAME_MAX } from '../core/username.js';
 import { applyFrame } from './residentview.js';
 import { playerHash, boardsHash, friendsHash, settingsHash } from '../core/route.js';
+import { VERSION } from '../config.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -141,13 +142,20 @@ export function setupAccount(api, { button, panel }) {
     return [head, menu];
   }
 
+  // Menu foot: the version, small
+  const foot = () => {
+    const element = node('div', 'account-foot');
+    element.append(node('span', 'account-version', COPY.versionLine.replace('{version}', VERSION)));
+    return element;
+  };
+
   function render() {
     const user = api.user();
     button.textContent = user ? user.username : COPY.profile;
     // Signed in, the form is redrawn empty for the next sign in
     if (user) signIn.setTab(signIn.tab());
-    if (user) panel.replaceChildren(...signedInView(user), status);
-    else panel.replaceChildren(signIn.element);
+    if (user) panel.replaceChildren(...signedInView(user), status, foot());
+    else panel.replaceChildren(signIn.element, foot());
   }
 
   function open(which = null) {

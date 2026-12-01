@@ -206,3 +206,27 @@ export function emptySlotSvg(key, size = 96) {
   );
   return svg;
 }
+
+const BETA_VIEW = [150, 84]; // beta stamp drawing box
+const BETA_TILT_DEG = -7; // beta stamp pressed at this angle
+const BETA_SEED = 412; // fixed ink grain, the same every load
+
+// Title stamp: a boxed BETA with the version under it, in rubber stamp ink
+export function betaStampSvg(version, label = 'BETA') {
+  const [w, h] = BETA_VIEW;
+  const svg = svgNode('svg', { class: 'beta-stamp-art', viewBox: `0 0 ${w} ${h}`, 'aria-hidden': 'true' });
+  const defs = svgNode('defs');
+  const filterId = nextId('beta');
+  defs.append(stampFilter(filterId, BETA_SEED));
+  svg.append(defs);
+  const group = svgNode('g', { stroke: 'currentColor', fill: 'currentColor', filter: `url(#${filterId})`, transform: `rotate(${BETA_TILT_DEG} ${w / 2} ${h / 2})` });
+  group.append(
+    svgNode('rect', { x: 6, y: 8, width: w - 12, height: h - 16, rx: 6, fill: 'none', 'stroke-width': 4 }),
+    svgNode('rect', { x: 12, y: 14, width: w - 24, height: h - 28, rx: 3, fill: 'none', 'stroke-width': 1.3 }),
+    svgNode('rect', { x: 6 + MISPRINT[0], y: 8 + MISPRINT[1], width: w - 12, height: h - 16, rx: 6, fill: 'none', 'stroke-width': 2, opacity: MISPRINT_OPACITY }),
+    svgNode('text', { x: w / 2, y: 46, class: 'beta-stamp-word', 'font-size': 30, 'text-anchor': 'middle', stroke: 'none', textLength: w - 50, lengthAdjust: 'spacingAndGlyphs' }, label),
+    svgNode('text', { x: w / 2, y: 62, class: 'beta-stamp-version', 'font-size': 11, 'text-anchor': 'middle', stroke: 'none' }, `v${version}`),
+  );
+  svg.append(group);
+  return svg;
+}

@@ -5,6 +5,8 @@ import { cardPortraitOf } from './portrait.js';
 import { avatarFigure } from '../core/avatar.js';
 import { applyFrame } from './residentview.js';
 import { createSignInForm } from './account.js';
+import { betaStampSvg } from './badgeart.js';
+import { VERSION } from '../config.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LOCK_PATH = 'M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v7h-9z'; // small padlock, 16 unit box
@@ -40,6 +42,7 @@ export function titleArtSvg() {
   const { strokes, labels, total } = titleStrokes();
   const svg = svgNode('svg', { class: 'title-art', viewBox: `0 0 ${TITLE_VIEW[0]} ${TITLE_VIEW[1]}`, role: 'img', 'aria-label': COPY.wordmark });
   svg.style.setProperty('--title-total', `${total}ms`);
+  svg.setAttribute('data-total', String(total));
   for (const stroke of strokes) {
     const path = svgNode('path', { d: stroke.d, class: `title-${stroke.kind}${stroke.fill ? ' is-filled' : ''}`, 'stroke-width': stroke.width, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': stroke.fill ? 'miter' : 'round', pathLength: 1 });
     if (stroke.fill) path.setAttribute('fill-rule', 'evenodd');
@@ -69,8 +72,18 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const art = node('div', 'title-art-wrap');
   const drawing = titleArtSvg();
   // A click or a key skips the build to the finished title
-  const skip = () => drawing.classList.remove('is-drawing');
+  const skip = () => {
+    drawing.classList.remove('is-drawing');
+    art.classList.remove('is-drawing');
+  };
   art.append(drawing);
+  // Beta stamp pressed beside the title once it is drawn
+  const stamp = node('div', 'beta-stamp');
+  stamp.setAttribute('role', 'img');
+  stamp.setAttribute('aria-label', fill(COPY.titleBetaLabel, { version: VERSION }));
+  stamp.append(betaStampSvg(VERSION, COPY.titleBeta));
+  art.style.setProperty('--title-total', `${drawing.getAttribute('data-total')}ms`);
+  art.append(stamp);
   const tagline = node('p', 'title-tagline', COPY.titleTagline);
   const menu = node('nav', 'title-menu');
   menu.setAttribute('aria-label', COPY.titleMenu);
@@ -172,6 +185,7 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
     const play = animate && !played && !reducedMotion();
     played = played || animate;
     drawing.classList.toggle('is-drawing', play);
+    art.classList.toggle('is-drawing', play);
     daily.focus();
   }
 

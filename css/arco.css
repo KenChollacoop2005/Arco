@@ -1059,6 +1059,8 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 .account-menu-link { display: block; padding: 8px 4px; border-bottom: 1px dashed var(--hairline); color: var(--ink); font-size: 13px; text-decoration: none; }
 .account-menu-link:hover, .account-menu-link:focus-visible { background: var(--paper-deep); }
 .account-signout { margin-top: 10px; }
+.account-foot { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.account-version { font: 10px var(--font-mono); letter-spacing: 0.08em; color: var(--ink-soft); text-align: right; }
 .account-who { display: grid; gap: 2px; min-width: 0; }
 .account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
 .account-id { font: 11px var(--font-mono); color: var(--ink-soft); }
