@@ -383,7 +383,7 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .tutorial-tag.is-cost { border-color: var(--fail); color: var(--fail); }
 .tutorial-tag.is-struck { text-decoration: line-through; opacity: 0.55; }
 .tutorial-tag[hidden] { display: none; }
-.tutorial-score { position: absolute; top: 12px; right: 12px; display: grid; gap: 4px; width: 132px; padding: 8px 10px; border: 1.5px solid var(--ink); background: var(--sheet-paper); }
+.tutorial-score { position: absolute; top: 12px; right: 12px; display: grid; gap: 4px; width: 132px; padding: 8px 10px 18px; border: 1.5px solid var(--ink); background: var(--sheet-paper); }
 .tutorial-score-label { font: 9px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
 .tutorial-score-value { font: 700 22px/1 var(--font-mono); }
 .tutorial-score-bar { position: relative; height: 6px; border: 1px solid var(--ink); }

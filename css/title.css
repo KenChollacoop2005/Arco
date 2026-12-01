@@ -163,7 +163,7 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
 
 /* Beta stamp pressed over the title's top right corner */
 .title-art-wrap { position: relative; }
-.beta-stamp { position: absolute; right: -2%; top: -4%; width: clamp(84px, 17%, 132px); color: var(--title-stamp-ink); pointer-events: none; }
+.beta-stamp { position: absolute; right: -9%; bottom: -6%; width: clamp(88px, 19%, 144px); color: var(--title-stamp-ink); pointer-events: none; }
 .beta-stamp-art { display: block; width: 100%; height: auto; overflow: visible; }
 .beta-stamp-word { font-family: var(--font-wordmark); font-weight: 800; letter-spacing: 0.06em; }
 .beta-stamp-version { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.1em; }
@@ -204,3 +204,7 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
 .phone-card-actions button { min-height: 46px; font-size: 15px; }
 .phone-anyway { justify-self: center; padding: 6px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
 body.has-phone-card .topbar { z-index: calc(var(--phone-card-z) + 1); }
+body.has-phone-card #scoreTab { display: none; }
+@media (max-width: 520px) {
+  .beta-stamp { right: 0; bottom: -14%; width: 78px; }
+}

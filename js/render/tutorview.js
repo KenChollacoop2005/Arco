@@ -34,6 +34,9 @@ const TUBE_SIDES = 8; // facets on lines
 const WATER_COLOR = 0x3f8fd6; // water in the farm
 const WATER_OPACITY = 0.8; // water see-through
 const LIFT_DROP_MM = 14; // a placed piece falls this far as it settles
+const WATER_INSET_MM = 9; // water stays this far inside the farm's edge
+const WATER_SINK_MM = 3; // water starts this far under the farm's top
+const WATER_DEPTH_MM = 2.5; // water depth once full
 const FIGURE_LOOKS = [0x5a17, 0x91c3, 0x2e64]; // seeded residents in the scenes
 
 const cell = (value) => value * CELL_MM; // cells to mm
@@ -46,7 +49,7 @@ const SCENES = {
   place: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -1, -1, 1, 2019894483)] },
   move: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x1', 2, 0, -1, 1, 2019894483), piece(3, 'shop', '1x1', 1, -1, 0, 1, 1957903787)] },
   residents: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -0.5, -1, 1, 2019894483)] },
-  power: { modules: [piece(1, 'turbine', '1x1', 2, -2, -0.5, 0, 731), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483)] },
+  power: { modules: [piece(1, 'generator', '1x1', 1, -2, -0.5, 0, 731), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483)] },
   water: { modules: [piece(1, 'well', '1x1', 1, -2, -0.5, 0, 412), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483), piece(3, 'farm', '1x1', 1, 1, -0.5, 2, 88)] },
 };
 export const TUTOR_SCENE_IDS = Object.keys(SCENES); // cards that use the 3D view
@@ -129,6 +132,7 @@ export function createTutorView(canvas, { prepare, partOf }) {
       const geometry = new THREE.BufferGeometry();
       for (const name of ['position', 'color', 'aMeta', 'aWin']) if (part.geometry.getAttribute(name)) geometry.setAttribute(name, part.geometry.getAttribute(name));
       geometry.setIndex(part.geometry.getIndex());
+      geometry.boundingBox = part.geometry.boundingBox;
       geometry.setAttribute('aAnim', new THREE.InstancedBufferAttribute(new Float32Array([DONE_START, state, story(record.h), NEUTRAL_TONE]), 4));
       geometry.setAttribute('aLight', new THREE.InstancedBufferAttribute(new Float32Array([lit, 0]), 2));
       mesh = new THREE.InstancedMesh(geometry, materials.lit, 1);
@@ -163,7 +167,8 @@ export function createTutorView(canvas, { prepare, partOf }) {
           mesh.geometry.getAttribute('aLight').needsUpdate = true;
         }
       },
-      top: () => story(record.z + record.h),
+      // Highest point of the mesh, or the stories when it has not arrived
+      top: () => (mesh && mesh.geometry.boundingBox ? story(record.z) + mesh.geometry.boundingBox.max.z : story(record.z + record.h)),
       dispose() {
         if (mesh) mesh.geometry.dispose();
       },
@@ -286,9 +291,9 @@ export function createTutorView(canvas, { prepare, partOf }) {
     },
     power(parts) {
       const [, home] = parts.modules;
-      const from = [cell(-1.5), cell(-0.5), story(1.4)];
+      const from = [cell(-1.5), cell(-0.5), story(0.55)];
       const to = [cell(1.5), cell(-0.5), story(1.4)];
-      const pivot = [0, cell(-0.5) - 8, story(1.9)];
+      const pivot = [0, cell(-0.5) - 8, story(1.6)];
       for (const point of [from, to]) parts.group.add(portNode(point, 'power'));
       const route = [[from[0], from[1] - STEM_LENGTH_MM, from[2]], pivot, [to[0], to[1] - STEM_LENGTH_MM, to[2]]];
       const wire = lineNode(route, lineMaterials.wire, WIRE_MM);
@@ -312,8 +317,9 @@ export function createTutorView(canvas, { prepare, partOf }) {
       const up = lineNode([corner, [to[0], to[1] + lip - 2, to[2]], [to[0], to[1] + lip, to[2]]], lineMaterials.up, PIPE_RADIUS_MM);
       parts.group.add(side.mesh, up.mesh);
       parts.lines.push(side, up);
-      const water = new THREE.Mesh(new THREE.BoxGeometry(cell(1) - 6, cell(1) - 6, 1), lineMaterials.fill);
-      water.position.set(cell(1.5), cell(0), story(3) + 0.5);
+      const farm = parts.modules[2];
+      const water = new THREE.Mesh(new THREE.BoxGeometry(cell(1) - WATER_INSET_MM, cell(1) - WATER_INSET_MM, 1), lineMaterials.fill);
+      water.geometry.translate(0, 0, 0.5);
       parts.group.add(water);
       return (t) => {
         const run = span(t, 600, 1800, false);
@@ -322,7 +328,8 @@ export function createTutorView(canvas, { prepare, partOf }) {
         up.draw(climb);
         const fill = span(t, 3000, 3800);
         water.visible = fill > 0;
-        water.scale.z = Math.max(0.01, fill * 3);
+        water.position.set(cell(1.5), cell(0), farm.top() - WATER_SINK_MM);
+        water.scale.z = Math.max(0.01, fill * WATER_DEPTH_MM);
         const tip = climb > 0 ? alongPath([corner, [to[0], to[1] + lip, to[2]]], climb) : run > 0 ? alongPath([[from[0], from[1] + lip, from[2]], corner], run) : alongPath([[-70, -80, 40], [from[0], from[1] + lip, from[2]]], span(t, 0, 550));
         return { cursor: { point: tip, pressed: t > 550 && t < 2950 }, climbing: climb > 0 && climb < 1 };
       };

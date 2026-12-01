@@ -224,8 +224,9 @@ export function betaStampSvg(version, label = 'BETA') {
     svgNode('rect', { x: 6, y: 8, width: w - 12, height: h - 16, rx: 6, fill: 'none', 'stroke-width': 4 }),
     svgNode('rect', { x: 12, y: 14, width: w - 24, height: h - 28, rx: 3, fill: 'none', 'stroke-width': 1.3 }),
     svgNode('rect', { x: 6 + MISPRINT[0], y: 8 + MISPRINT[1], width: w - 12, height: h - 16, rx: 6, fill: 'none', 'stroke-width': 2, opacity: MISPRINT_OPACITY }),
-    svgNode('text', { x: w / 2, y: 46, class: 'beta-stamp-word', 'font-size': 30, 'text-anchor': 'middle', stroke: 'none', textLength: w - 50, lengthAdjust: 'spacingAndGlyphs' }, label),
-    svgNode('text', { x: w / 2, y: 62, class: 'beta-stamp-version', 'font-size': 11, 'text-anchor': 'middle', stroke: 'none' }, `v${version}`),
+    svgNode('text', { x: w / 2, y: 45, class: 'beta-stamp-word', 'font-size': 30, 'text-anchor': 'middle', stroke: 'none', textLength: w - 50, lengthAdjust: 'spacingAndGlyphs' }, label),
+    svgNode('line', { x1: 24, y1: 51, x2: w - 24, y2: 51, 'stroke-width': 1.3 }),
+    svgNode('text', { x: w / 2, y: 66, class: 'beta-stamp-version', 'font-size': 14, 'text-anchor': 'middle', stroke: 'none' }, `v${version}`),
   );
   svg.append(group);
   return svg;
