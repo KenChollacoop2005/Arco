@@ -817,6 +817,8 @@ archive.render();
 const puzzleWorker = createWorkerClient(new URL('./workers/puzzle.worker.js', import.meta.url));
 // Loading card: generation, the site's build and shader warm-up fill its bar
 const loadingCard = setupLoadingCard({ warm: () => warmLayers() });
+loadingCard.setTab(app.mode === 'puzzle');
+app.modeListeners.push((mode) => loadingCard.setTab(mode === 'puzzle'));
 app.analysisListeners.push(() => {
   if (app.puzzle && app.mode === 'puzzle') loadingCard.built(app.puzzle);
 });

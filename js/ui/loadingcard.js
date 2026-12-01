@@ -20,6 +20,7 @@ export function setupLoadingCard(hooks) {
   const start = query('#loadingStart');
   let state = emptyLoad();
   let open = false;
+  let onPuzzleTab = true;
   let puzzle = null;
   let token = 0;
 
@@ -38,9 +39,14 @@ export function setupLoadingCard(hooks) {
     render();
   }
 
+  // Shown only while a puzzle waits for Start and the Puzzle tab is up
+  const place = () => {
+    card.hidden = !(open && onPuzzleTab);
+  };
+
   function close() {
     open = false;
-    card.hidden = true;
+    place();
   }
 
   start.addEventListener('click', close);
@@ -56,9 +62,9 @@ export function setupLoadingCard(hooks) {
       when.textContent = kind === 'infinite' ? COPY.puzzleInfinite : '';
       par.textContent = '';
       residents.textContent = '';
-      card.hidden = false;
+      place();
       render();
-      start.focus({ preventScroll: true });
+      if (onPuzzleTab) start.focus({ preventScroll: true });
       hooks.warm().then(() => {
         if (mine === token) update('shaders', 1);
       });
@@ -90,6 +96,11 @@ export function setupLoadingCard(hooks) {
       close();
     },
     close,
+    // Other tabs hide the card; back on Puzzle it shows again until Start
+    setTab(isPuzzle) {
+      onPuzzleTab = isPuzzle;
+      place();
+    },
     isOpen: () => open,
   };
 }
