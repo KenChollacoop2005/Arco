@@ -131,6 +131,8 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
       return result;
     },
     readSync: () => request('GET', '/sync'),
+    // Bug report or idea; the session goes along when there is one
+    sendFeedback: (entry) => request('POST', '/feedback', entry),
     writeSync: (lists) => request('POST', '/sync', lists),
   };
 }

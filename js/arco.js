@@ -67,6 +67,7 @@ import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
 import { setupRecoveryCodes } from './ui/recoverycode.js';
+import { openFeedback } from './ui/feedback.js';
 import { setupAccount } from './ui/account.js';
 import { setupBoard } from './ui/board.js';
 import { setupProfilePage } from './ui/profilepage.js';
@@ -884,7 +885,10 @@ function puzzleStats(game) {
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
 setupRecoveryCodes(api);
-const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel') });
+// Feedback names the part of the site the player was on
+const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);
+const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
+const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies() });
 // The account's Daily stats; device days it never stored are dropped
 async function loadAccountDailies() {

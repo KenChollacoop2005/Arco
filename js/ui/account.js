@@ -144,7 +144,7 @@ export function createSignInForm(api, { tab: first = 'signin', withTabs = true, 
 }
 
 // Profile button and its panel: sign in and sign up, or who you are
-export function setupAccount(api, { button, panel }) {
+export function setupAccount(api, { button, panel, feedback = null }) {
   const signIn = createSignInForm(api);
   const status = node('p', 'account-status');
   status.setAttribute('role', 'status');
@@ -183,6 +183,14 @@ export function setupAccount(api, { button, panel }) {
   // Menu foot: the version, small
   const foot = () => {
     const element = node('div', 'account-foot');
+    if (feedback) {
+      const report = makeButton('account-link account-feedback', COPY.feedbackOpen);
+      report.addEventListener('click', () => {
+        close();
+        feedback();
+      });
+      element.append(report);
+    }
     element.append(node('span', 'account-version', COPY.versionLine.replace('{version}', VERSION)));
     return element;
   };
