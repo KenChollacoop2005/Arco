@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { unstable_dev } from 'wrangler';
 import { verifyRow, updateSql } from '../../tools/verify-scores.js';
 import { badgeSql } from '../../tools/grant-badge.js';
+const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests start empty
 
 const SERVER = fileURLToPath(new URL('..', import.meta.url)); // wrangler project
 const PUZZLES = fileURLToPath(new URL('../../puzzles/', import.meta.url)); // committed daily files
@@ -30,7 +31,7 @@ async function startWorker(name, vars) {
   workers[name] = await unstable_dev(join(SERVER, 'src/index.js'), {
     config: join(SERVER, 'wrangler.toml'),
     persistTo: dir,
-    vars: { PASSWORD_PEPPER: PEPPER, TEST_DATE, PUZZLE_BASE: `http://127.0.0.1:${puzzleServer.address().port}/`, ...vars },
+    vars: { PASSWORD_PEPPER: PEPPER, TEST_DATE, TEST_RELEASE_UNTIL: RELEASE_SHUT, PUZZLE_BASE: `http://127.0.0.1:${puzzleServer.address().port}/`, ...vars },
     logLevel: 'none',
     experimental: { disableExperimentalWarning: true },
   });

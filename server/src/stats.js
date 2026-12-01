@@ -93,6 +93,10 @@ export function orderBadges(badges, pinned) {
 
 const newestFirst = (first, second) => second.granted - first.granted || (first.id < second.id ? -1 : first.id > second.id ? 1 : 0);
 
+// Release window: open while empty or until its last Eastern date
+export const releaseOpen = (until, today) => !until || today <= until;
+export const GRANT_BADGE_SQL = 'INSERT OR IGNORE INTO user_badges (user_id, badge_id, granted) SELECT ?1, badges.id, ?2 FROM badges WHERE badges.id = ?3';
+
 export const badgeStyle = (style) => (BADGE_STYLES.includes(style) ? style : BADGE_STYLES[0]);
 
 // Showcase badges from a board row's badge JSON and pins, up to three

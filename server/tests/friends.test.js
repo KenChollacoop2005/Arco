@@ -4,12 +4,13 @@ import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
 import { rebuildStatsSql } from '../src/stats.js';
 import { FRIENDS_MAX } from '../src/config.js';
+const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests start empty
 
 const TEST_DATE = '2026-11-30'; // pinned Eastern today
 const PEPPER = 'local test pepper'; // never the production secret
 const PASSWORD = 'concrete slab 9'; // shared test password
 
-const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE, PUZZLE_BASE: 'http://127.0.0.1:1/' });
+const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE, TEST_RELEASE_UNTIL: RELEASE_SHUT, PUZZLE_BASE: 'http://127.0.0.1:1/' });
 
 let addressCount = 0;
 async function call(env, method, path, { body, token } = {}) {

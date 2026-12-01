@@ -5,12 +5,13 @@ import worker from '../src/index.js';
 import { createD1, applyMigration } from './d1shim.js';
 import { rebuildStatsSql } from '../src/stats.js';
 import { updateSql } from '../../tools/verify-scores.js';
+const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests start empty
 
 const PEPPER = 'local test pepper'; // never the production secret
 const PASSWORD = 'concrete slab 9'; // shared test password
 const PUZZLE_DIR = new URL('../../puzzles/', import.meta.url); // committed daily files
 
-const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: '2026-11-29', PUZZLE_BASE: 'http://puzzles/' });
+const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: '2026-11-29', TEST_RELEASE_UNTIL: RELEASE_SHUT, PUZZLE_BASE: 'http://puzzles/' });
 
 let addressCount = 0;
 async function call(env, method, path, { body, token } = {}) {
