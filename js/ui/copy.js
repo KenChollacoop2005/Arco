@@ -623,6 +623,10 @@ export const COPY = {
   recoverySettingsHint: 'Your recovery code gets you back in if you forget your password. A new one replaces the old one.',
   recoverySettingsNone: 'You do not have a recovery code yet. Make one now.',
   recoveryMake: 'Make a new recovery code',
+  recoveryAskTitle: 'Make your recovery code',
+  recoveryAskText: 'Your account has no recovery code yet. It is the only way back in if you forget your password. Enter your password to make one.',
+  recoveryAskMake: 'Make my code',
+  recoveryAskLater: 'Later',
   // How to play (draft for Ken); {name} is filled from config
   tutorialOpen: 'How to play',
   tutorialKicker: 'How to play',

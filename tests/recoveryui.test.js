@@ -38,7 +38,7 @@ test('the recovery code screen cannot be closed until I saved it is ticked', asy
 
 test('a recovery ticket from any sign in makes a code and shows it', async () => {
   let listener = null;
-  const api = { onRecoveryTicket: (handler) => { listener = handler; }, makeRecovery: async (ticket) => ({ ok: ticket === 't1', data: { code: CODE } }) };
+  const api = { onChange: () => {}, onRecoveryTicket: (handler) => { listener = handler; }, makeRecovery: async (ticket) => ({ ok: ticket === 't1', data: { code: CODE } }) };
   setupRecoveryCodes(api);
   listener('t1');
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -67,4 +67,81 @@ test('Forgot password? opens username, recovery code and new password, and sends
   assert.equal(form.tab(), 'signin', 'back to sign in once done');
   form.setTab('signup');
   assert.equal(form.element.querySelectorAll('.account-link').length, 0, 'no forgot link on sign up');
+});
+
+// Fake api with a saved session and change listeners
+function sessionApi(user, newRecovery) {
+  const listeners = [];
+  let current = user;
+  return {
+    user: () => current,
+    onChange: (handler) => listeners.push(handler),
+    onRecoveryTicket: () => {},
+    makeRecovery: async () => ({ ok: false, error: 'server' }),
+    newRecovery,
+    set(next) {
+      current = next;
+      for (const handler of listeners) handler(next);
+    },
+  };
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function finishCode() {
+  const box = document.body.querySelector('.recovery-saved input');
+  box.checked = true;
+  box.dispatch('change');
+  document.body.querySelector('.recovery-continue').click();
+}
+
+// Ken, Run E2: a saved session with no code is asked once
+test('a saved session with no recovery code asks for the password, then shows the code once', async () => {
+  const sent = [];
+  const api = sessionApi(null, async (password) => {
+    sent.push(password);
+    return { ok: true, data: { code: CODE } };
+  });
+  setupRecoveryCodes(api);
+  api.set({ id: 2, hasRecovery: false });
+  await tick();
+  const ask = document.body.querySelector('.recovery-ask');
+  assert.ok(ask, 'password prompt open');
+  ask.querySelector('.recovery-password').value = 'secret words';
+  ask.querySelector('.recovery-ask-form').dispatch('submit', { preventDefault() {} });
+  await tick();
+  assert.deepEqual(sent, ['secret words']);
+  assert.equal(document.body.querySelector('.recovery-ask'), null);
+  assert.equal(document.body.querySelector('.recovery-code').textContent, CODE);
+  finishCode();
+  api.set({ id: 2, hasRecovery: false });
+  await tick();
+  assert.equal(document.body.querySelector('.recovery-sheet'), null, 'not asked twice in one load');
+});
+
+test('an account that has a code, or an old session without the field, is not asked', async () => {
+  const api = sessionApi(null, async () => ({ ok: true, data: { code: CODE } }));
+  setupRecoveryCodes(api);
+  api.set({ id: 2, hasRecovery: true });
+  api.set({ id: 2 });
+  await tick();
+  assert.equal(document.body.querySelector('.recovery-sheet'), null);
+});
+
+test('a sign in ticket goes first, and a failed code request falls back to the password prompt with the error', async () => {
+  let ticketHandler = null;
+  const api = sessionApi(null, async () => ({ ok: true, data: { code: CODE } }));
+  api.onRecoveryTicket = (handler) => {
+    ticketHandler = handler;
+  };
+  setupRecoveryCodes(api);
+  api.set({ id: 3, hasRecovery: false });
+  ticketHandler('t9');
+  await tick();
+  const asks = document.body.querySelectorAll('.recovery-ask');
+  assert.equal(asks.length, 1, 'one prompt, not two');
+  assert.equal(asks[0].querySelector('.recovery-status').textContent, COPY.accountErrors.server);
+  asks[0].querySelector('.recovery-later').click();
+  await tick();
+  assert.equal(document.body.querySelector('.recovery-sheet'), null, 'Later closes it');
 });

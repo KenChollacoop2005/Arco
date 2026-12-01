@@ -350,6 +350,10 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .recovery-saved { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .recovery-saved input { width: 18px; height: 18px; accent-color: var(--ink); }
 .recovery-continue { justify-self: start; min-width: 140px; }
+.recovery-ask-form { display: grid; gap: 10px; }
+.recovery-field { display: grid; gap: 4px; font: 600 12px var(--font-ui); }
+.recovery-password { padding: 8px 10px; border: 1px solid var(--ink); background: var(--paper); font: 14px var(--font-ui); }
+.recovery-password:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .feedback-form { display: grid; gap: 10px; }
 .feedback-types { display: inline-flex; justify-self: start; border: 1.5px solid var(--ink); }
 .feedback-type { padding: 6px 16px; border: 0; background: var(--paper); font: 600 13px var(--font-ui); }
