@@ -13,6 +13,7 @@ const STAMP_RINGS = [47, 41]; // stamp outer and inner ring radii, units
 const STAMP_RING_WIDTHS = [3, 1.4]; // stamp ring line weights, units
 const STAMP_TEXT_RADIUS = 33; // ring lettering path radius, units
 const SIGN_PX = 1.25; // signature px per unit at hand size 1
+const two = (value) => Math.round(value * 100) / 100;
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -147,6 +148,8 @@ function signatureEl(signature) {
   const svg = svgNode('svg', { class: 'rid-signature', viewBox: box.join(' '), width: Math.round(box[2] * scale), height: Math.round(box[3] * scale), 'aria-hidden': 'true' });
   svg.dataset.ink = hand.ink;
   svg.append(svgNode('path', { d: signature.d, fill: 'none', stroke: SIGN_INKS[hand.ink], 'stroke-width': hand.pen, 'stroke-linecap': 'round', 'stroke-linejoin': hand.angular ? 'miter' : 'round' }));
+  // Downstrokes press harder
+  if (signature.press) svg.append(svgNode('path', { class: 'rid-signature-press', d: signature.press, fill: 'none', stroke: SIGN_INKS[hand.ink], 'stroke-width': two(hand.pen * (1 + hand.pressure)), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
   const line = node('div', 'rid-sign-line');
   line.append(svg);
   wrap.append(line, node('span', 'rid-label', COPY.idSignature));
@@ -159,7 +162,7 @@ function field(list, label, value, className = '') {
   list.append(holder);
 }
 
-// Resident ID: photo under the stamp, number, name, issue date, source, signature, machine line
+// Resident ID: photo, number, name, issue date, source, signature, machine line
 function residentIdCard(record, origin, id) {
   const card = node('article', 'resident-id');
   card.dataset.rarity = origin.rarity;
@@ -172,7 +175,7 @@ function residentIdCard(record, origin, id) {
   band.setAttribute('aria-hidden', 'true');
   band.append(node('span', 'rid-band-holo'));
   const photo = node('div', 'rid-photo');
-  photo.append(avatarFigureEl({ looks: record.looks, name: record.name, rarity: origin.rarity }, `id:${record.looks}`, ID_PHOTO_SIZE), stampSvg(id.stamp, record.looks));
+  photo.append(avatarFigureEl({ looks: record.looks, name: record.name, rarity: origin.rarity }, `id:${record.looks}`, ID_PHOTO_SIZE));
   const fields = node('dl', 'rid-fields');
   field(fields, COPY.idName, record.name, 'rid-name');
   field(fields, COPY.idIssued, collectedText(origin.collected));
@@ -185,7 +188,7 @@ function residentIdCard(record, origin, id) {
   body.append(photo, side);
   const machine = node('p', 'rid-mrz', id.machine);
   machine.setAttribute('aria-hidden', 'true');
-  card.append(head, band, body, machine);
+  card.append(head, band, body, machine, stampSvg(id.stamp, record.looks));
   return card;
 }
 

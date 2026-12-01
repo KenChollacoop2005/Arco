@@ -1,0 +1,263 @@
+import { hashString, makeRng } from './rng.js';
+import SCRIPT_GLYPHS from '../../vendor/hershey/scripts.js';
+import CURSIVE_GLYPHS from '../../vendor/hershey/cursive.js';
+import PRINT_GLYPHS from '../../vendor/hershey/futural.js';
+
+export const SIGN_FONTS = { neat: 0.45, quick: 0.35, print: 0.2 }; // neat cursive, quick scrawl, print
+export const SIGN_FORMS = { full: 1, initialSurname: 1, firstInitial: 1, initials: 1, first: 1 }; // name form per hand, equal odds
+export const SIGN_LEGIBILITY = { legible: 0.25, partial: 0.5, scrawl: 0.25 }; // per word, weighted to partial
+export const SIGN_CAPITALS = { plain: 0.5, big: 0.3, loop: 0.2 }; // first capital style
+export const SIGN_ENDINGS = { none: 0.3, underline: 0.28, swing: 0.24, dots: 0.18 }; // flourish after the name
+export const SIGN_INKS = { blueBlack: '#1c2647', black: '#161616', fadedBlue: '#5a78b4' }; // pen colours
+export const SIGN_JOINED_CHANCE = 0.5; // share of hands with one stroke through both names
+export const SIGN_ANGULAR_CHANCE = 0.3; // share of hands with sharp scrawl turns
+export const SIGN_SLANT = [-0.08, 0.42]; // lean, x per unit of height; below 0 leans back
+export const SIGN_SIZE = [0.8, 1.25]; // hand size, times the base
+export const SIGN_SPACING = [0.85, 1.2]; // letter advance, times the font's
+export const SIGN_PEN = [0.75, 1.4]; // pen width, units
+export const SIGN_WANDER = [0, 2.2]; // baseline wander, font units
+export const SIGN_WOBBLE = [0.1, 0.7]; // pen wobble, font units
+export const SIGN_PRESSURE = [0.3, 0.8]; // downstroke extra width, share of the pen
+export const SIGN_PAD = 3; // room round the signature in its view box
+const FONT_SCALE = 0.62; // font units to signature units
+const BASELINE = 9; // font row of the baseline
+const JOIN_GAP = 1.6; // glyph ends this close join into one stroke
+const CAPITAL_BIG = [1.3, 1.6]; // oversized first capital, times
+const LOOP_RADIUS = [2.5, 4]; // loop on the first capital, font units
+const LOOP_STEPS = 10; // points round the capital's loop
+const LEGIBLE_PARTIAL = [1, 3]; // letters written before a word trails off
+const SCRAWL_KEEP = [0.5, 0.85]; // share of trailed letters still drawn as humps
+const SCRAWL_STEP = [7, 11]; // one hump's width, font units
+const SCRAWL_HIGH = [4, 8]; // small letter hump height, font units
+const SCRAWL_TALL = [11, 16]; // tall letter hump height, font units
+const SCRAWL_LOW = [5, 9]; // descender dip, font units
+const SCRAWL_FADE = 0.6; // humps shrink this much by the end
+const SCRAWL_TAIL = [6, 14]; // trailing line after the humps, font units
+const WORD_GAP = [6, 11]; // space between words, font units
+const WANDER_WAVE = 0.045; // baseline wander waves per font unit
+const WOBBLE_WAVES = [0.31, 0.17]; // pen wobble waves per font unit
+const SMOOTH_STEPS = 3; // curve points per segment on round hands
+const PRESS_SLOPE = 0.45; // segment counts as a downstroke past this slope
+const TALL = 'bdfhklt'; // letters that rise to the capline
+const LOW = 'gjpqy'; // letters that drop below the line
+const FONTS = { neat: SCRIPT_GLYPHS, quick: CURSIVE_GLYPHS, print: PRINT_GLYPHS }; // glyph table per hand
+const JOINS = { neat: true, quick: true, print: false }; // fonts whose letters join
+
+const rngFor = (key) => makeRng(hashString(key));
+const two = (value) => Math.round(value * 100) / 100;
+const round = (value) => Math.round(value * 10) / 10;
+const weighted = (rng, table) => {
+  let roll = rng.next() * Object.values(table).reduce((sum, value) => sum + value, 0);
+  for (const [key, weight] of Object.entries(table)) if ((roll -= weight) < 0) return key;
+  return Object.keys(table)[0];
+};
+
+// One glyph: margins and strokes, baseline at 0, up negative
+const glyphCache = new Map();
+function glyph(font, char) {
+  const key = `${font}:${char}`;
+  if (glyphCache.has(key)) return glyphCache.get(key);
+  const code = char.charCodeAt(0);
+  const text = FONTS[font][code >= 32 && code < 128 ? code - 32 : 0];
+  const left = text.charCodeAt(0) - 82;
+  const right = text.charCodeAt(1) - 82;
+  const strokes = [];
+  let stroke = [];
+  for (let index = 2; index < text.length; index += 2) {
+    if (text[index] === ' ' && text[index + 1] === 'R') {
+      if (stroke.length) strokes.push(stroke);
+      stroke = [];
+      continue;
+    }
+    stroke.push([text.charCodeAt(index) - 82 - left, text.charCodeAt(index + 1) - 82 - BASELINE]);
+  }
+  if (stroke.length) strokes.push(stroke);
+  const made = { width: right - left, strokes };
+  glyphCache.set(key, made);
+  return made;
+}
+
+// Plain letters only; accents dropped, other marks skipped
+const plain = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^ -~]/g, '');
+
+// The words a hand signs for a name form
+export function signedWords(name, form) {
+  const words = plain(name).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return ['X'];
+  const first = words[0];
+  const last = words[words.length - 1];
+  if (words.length === 1) return form === 'initials' ? [`${first[0]}.`] : [first];
+  if (form === 'initialSurname') return [`${first[0]}.`, last];
+  if (form === 'firstInitial') return [first, `${last[0]}.`];
+  if (form === 'initials') return [`${first[0]}.${last[0]}.`];
+  if (form === 'first') return [first];
+  return words;
+}
+
+// One resident's hand, seeded from name and looks
+export function signatureHand(name, looks) {
+  const rng = rngFor(`hand:${name}|${looks}`);
+  return {
+    font: weighted(rng, SIGN_FONTS),
+    form: weighted(rng, SIGN_FORMS),
+    joined: rng.chance(SIGN_JOINED_CHANCE),
+    angular: rng.chance(SIGN_ANGULAR_CHANCE),
+    capital: weighted(rng, SIGN_CAPITALS),
+    ending: weighted(rng, SIGN_ENDINGS),
+    ink: weighted(rng, { blueBlack: 1, black: 1, fadedBlue: 1 }),
+    slant: two(rng.range(...SIGN_SLANT)),
+    size: two(rng.range(...SIGN_SIZE)),
+    spacing: two(rng.range(...SIGN_SPACING)),
+    pen: two(rng.range(...SIGN_PEN)),
+    wander: two(rng.range(...SIGN_WANDER)),
+    wobble: two(rng.range(...SIGN_WOBBLE)),
+    pressure: two(rng.range(...SIGN_PRESSURE)),
+  };
+}
+
+// Letters written before a word trails off
+function legibleCount(rng, word) {
+  if (word.includes('.')) return word.length;
+  const style = weighted(rng, SIGN_LEGIBILITY);
+  if (style === 'legible') return word.length;
+  if (style === 'scrawl') return 1;
+  return Math.min(word.length, rng.int(...LEGIBLE_PARTIAL) + 1);
+}
+
+// Quick humps for the trailed letters, from the pen's spot
+function scrawl(rng, letters, from, angular) {
+  const points = [];
+  let x = from[0];
+  const share = rng.range(...SCRAWL_KEEP);
+  const picked = [...letters].filter(() => rng.next() < share);
+  const kept = picked.length ? picked : [letters[0]];
+  kept.forEach((letter, index) => {
+    const step = rng.range(...SCRAWL_STEP) * (angular ? 0.8 : 1);
+    const fade = 1 - (index / Math.max(1, kept.length)) * SCRAWL_FADE;
+    if (LOW.includes(letter)) {
+      points.push([x + step * 0.3, -rng.range(1, 3)], [x + step * 0.55, rng.range(...SCRAWL_LOW) * fade], [x + step, -rng.range(2, 4)]);
+    } else {
+      const high = TALL.includes(letter) ? rng.range(...SCRAWL_TALL) : rng.range(...SCRAWL_HIGH);
+      points.push([x + step * 0.45, -high * fade], [x + step, rng.range(-1.2, 0.6)]);
+    }
+    x += step;
+  });
+  points.push([x + rng.range(...SCRAWL_TAIL), -rng.range(0, 3)]);
+  return points;
+}
+
+// Catmull-Rom points between the given ones
+function smooth(points) {
+  if (points.length < 3) return points;
+  const out = [points[0]];
+  for (let index = 0; index < points.length - 1; index++) {
+    const [p0, p1, p2, p3] = [points[Math.max(0, index - 1)], points[index], points[index + 1], points[Math.min(points.length - 1, index + 2)]];
+    for (let step = 1; step <= SMOOTH_STEPS; step++) {
+      const t = step / SMOOTH_STEPS;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      out.push([0, 1].map((axis) => 0.5 * (2 * p1[axis] + (p2[axis] - p0[axis]) * t + (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * t2 + (3 * p1[axis] - p0[axis] - 3 * p2[axis] + p3[axis]) * t3)));
+    }
+  }
+  return out;
+}
+
+// Small loop drawn into a stroke's first point
+function loopInto(stroke, radius) {
+  const [x, y] = stroke[0];
+  const loop = [];
+  for (let step = 0; step < LOOP_STEPS; step++) {
+    const turn = Math.PI / 2 - (step / LOOP_STEPS) * Math.PI * 2;
+    loop.push([x + Math.cos(turn) * radius * 0.8, y - radius + Math.sin(turn) * radius]);
+  }
+  return [...loop, ...stroke];
+}
+
+// Strokes of the whole signature in font units, before the hand's wobble
+function layout(rng, hand, words) {
+  const strokes = [];
+  const join = JOINS[hand.font];
+  let x = 0;
+  words.forEach((word, wordIndex) => {
+    const keep = legibleCount(rng, word);
+    const before = strokes.length;
+    [...word.slice(0, keep)].forEach((char, charIndex) => {
+      const shape = glyph(hand.font, char);
+      const first = wordIndex === 0 && charIndex === 0;
+      const scale = first && hand.capital === 'big' ? rng.range(...CAPITAL_BIG) : 1;
+      shape.strokes.forEach((points, strokeIndex) => {
+        let placed = points.map(([px, py]) => [x + px * scale, py * scale]);
+        if (first && strokeIndex === 0 && hand.capital === 'loop') placed = loopInto(placed, rng.range(...LOOP_RADIUS));
+        const last = strokes.length > before ? strokes[strokes.length - 1] : null;
+        const end = last && last[last.length - 1];
+        if (join && end && Math.hypot(end[0] - placed[0][0], end[1] - placed[0][1]) < JOIN_GAP) last.push(...placed.slice(1));
+        else strokes.push(placed);
+      });
+      x += shape.width * scale * hand.spacing;
+    });
+    if (keep < word.length) {
+      const last = strokes[strokes.length - 1];
+      const end = last ? last[last.length - 1] : [x, 0];
+      const tail = scrawl(rng, word.slice(keep).toLowerCase(), [Math.max(end[0], x - 4), end[1]], hand.angular);
+      if (join && last) last.push(...tail);
+      else strokes.push([[x - 2, -rng.range(2, 5)], ...tail]);
+      x = tail[tail.length - 1][0];
+    }
+    // One stroke through both names when the hand joins them
+    if (hand.joined && wordIndex > 0 && strokes.length > before && before > 0) {
+      const joined = strokes[before - 1];
+      joined.push(...strokes[before]);
+      strokes.splice(before, 1);
+    }
+    x += rng.range(...WORD_GAP) * hand.spacing;
+  });
+  const end = x - WORD_GAP[0] * hand.spacing;
+  const last = strokes[strokes.length - 1];
+  const exit = last[last.length - 1];
+  if (hand.ending === 'underline') strokes.push([[rng.range(-4, 6), rng.range(4, 7)], [end * rng.range(0.45, 0.6), rng.range(6, 9)], [end + rng.range(4, 12), rng.range(2, 6)]]);
+  if (hand.ending === 'swing') last.push([exit[0] + rng.range(4, 8), rng.range(5, 8)], [end * rng.range(0.45, 0.6), rng.range(9, 12)], [rng.range(0, end * 0.2), rng.range(7, 10)]);
+  if (hand.ending === 'dots') {
+    const dots = rng.chance(0.5) ? 2 : 1;
+    for (let dot = 0; dot < dots; dot++) {
+      const at = [end + 4 + dot * 4, -rng.range(1, 3)];
+      strokes.push([at, [at[0] + 0.7, at[1] + 0.4]]);
+    }
+  }
+  return strokes;
+}
+
+// Hand scrawled signature: {d, press, box, hand}; press holds the thicker downstrokes
+export function signaturePath(name, looks) {
+  const hand = signatureHand(name, looks);
+  const rng = rngFor(`signature:${name}|${looks}`);
+  const words = signedWords(name, hand.form);
+  const phases = [rng.range(0, Math.PI * 2), rng.range(0, Math.PI * 2), rng.range(0, Math.PI * 2)];
+  const shaped = layout(rng, hand, words).map((stroke) => {
+    const moved = stroke.map(([x, y]) => {
+      const wobble = hand.wobble * 0.5 * (Math.sin(x * WOBBLE_WAVES[0] + phases[1]) + Math.sin(y * WOBBLE_WAVES[1] + x * 0.05 + phases[2]));
+      const lifted = y + hand.wander * Math.sin(x * WANDER_WAVE + phases[0]) + wobble;
+      return [(x - lifted * hand.slant) * FONT_SCALE, lifted * FONT_SCALE];
+    });
+    return hand.angular ? moved : smooth(moved);
+  });
+  const all = shaped.flat();
+  const line = (points) => points.map(([x, y], index) => `${index ? 'L' : 'M'}${round(x)} ${round(y)}`).join('');
+  const press = [];
+  for (const stroke of shaped) {
+    let run = [];
+    for (let index = 1; index < stroke.length; index++) {
+      const [a, b] = [stroke[index - 1], stroke[index]];
+      const down = b[1] - a[1] > PRESS_SLOPE * Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (down) run.push(...(run.length ? [b] : [a, b]));
+      else if (run.length) {
+        press.push(line(run));
+        run = [];
+      }
+    }
+    if (run.length) press.push(line(run));
+  }
+  const xs = all.map((point) => point[0]);
+  const ys = all.map((point) => point[1]);
+  const box = [Math.min(...xs) - SIGN_PAD, Math.min(...ys) - SIGN_PAD, Math.max(...xs) - Math.min(...xs) + SIGN_PAD * 2, Math.max(...ys) - Math.min(...ys) + SIGN_PAD * 2].map(round);
+  return { d: shaped.map(line).join(''), press: press.join(''), box, hand, words };
+}

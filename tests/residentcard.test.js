@@ -5,6 +5,7 @@ import { COPY } from '../js/ui/copy.js';
 import { residentSpec, collectedText } from '../js/core/residentcard.js';
 import { figureParams, HEAD_SIZES } from '../js/core/figure.js';
 import { FIGURE_HEIGHT_M } from '../js/config.js';
+import { signedWords, SIGN_FONTS, SIGN_FORMS, SIGN_ENDINGS } from '../js/core/signature.js';
 import { residentId, residentNumber, signaturePath, signatureHand, stampSpot, machineLine, ID_MRZ_LENGTH, STAMP_TURN_DEG, STAMP_SPOT_X, STAMP_SPOT_Y, SIGN_INKS } from '../js/core/residentid.js';
 import { sexOfName } from '../js/core/names.js';
 import { parseResident, residentRecord } from '../js/core/roster.js';
@@ -51,7 +52,8 @@ test('the ID card shows number, name, issue date, source, class, photo, stamp, s
   assert.equal(card.querySelector('.rid-sex .rid-label').textContent, COPY.idSex);
   assert.equal(card.querySelector('.rid-sex dd').textContent, 'F');
   assert.ok(card.querySelector('.rid-photo .sheet-portrait img'), 'photo framed as the profile avatar');
-  assert.ok(card.querySelector('.rid-photo [class="rid-stamp"]'), 'stamp sits on the photo');
+  assert.equal(card.querySelector('.rid-photo [class="rid-stamp"]'), null, 'Ken, Run E2: the stamp left the photo');
+  assert.equal([...card.children].at(-1).getAttribute('class'), 'rid-stamp', 'stamp sits in the card corner');
   assert.ok(card.querySelector('.rid-band .rid-band-holo'), 'band with the shimmer hook');
   assert.equal(card.dataset.holo, undefined, 'no shimmer on Common');
   assert.equal(card.querySelector('[class="rid-signature"] path').getAttribute('d'), signaturePath('Ada Vance', 77).d);
@@ -90,7 +92,7 @@ test('a resident ID is seeded: the same number, signature, stamp and machine lin
     const spot = stampSpot(looks);
     assert.ok(spot.turn >= STAMP_TURN_DEG[0] && spot.turn <= STAMP_TURN_DEG[1]);
     assert.ok(spot.x >= STAMP_SPOT_X[0] && spot.x <= STAMP_SPOT_X[1], `x ${spot.x}`);
-    assert.ok(spot.y > 1 && spot.y >= STAMP_SPOT_Y[0] && spot.y <= STAMP_SPOT_Y[1], `centre below the photo, y ${spot.y}`);
+    assert.ok(spot.y >= STAMP_SPOT_Y[0] && spot.y <= STAMP_SPOT_Y[1], `inside the corner, y ${spot.y}`);
   }
   for (let looks = 1; looks < 300; looks += 11) {
     const { d, box } = signaturePath('Mia Svoboda', looks);
@@ -145,4 +147,29 @@ test('the ID card sex comes from the name pools and back-fills older records', (
   delete old.sex;
   assert.equal(parseResident(old).sex, sexOfName(saved.name));
   assert.equal(parseResident({ ...saved, sex: 'X' }).sex, 'X', 'a stored sex is kept');
+});
+
+// Ken, Run E2: real names in a seeded hand, the same every time
+test('signatures write the name in a seeded form, trail off, and press harder on downstrokes', () => {
+  assert.deepEqual(signedWords('Ken Chollacoop', 'full'), ['Ken', 'Chollacoop']);
+  assert.deepEqual(signedWords('Ken Chollacoop', 'initialSurname'), ['K.', 'Chollacoop']);
+  assert.deepEqual(signedWords('Ken Chollacoop', 'firstInitial'), ['Ken', 'C.']);
+  assert.deepEqual(signedWords('Ken Chollacoop', 'initials'), ['K.C.']);
+  assert.deepEqual(signedWords('Ken Chollacoop', 'first'), ['Ken']);
+  assert.deepEqual(signedWords('Zoë Dahl', 'full'), ['Zoe', 'Dahl'], 'accents dropped for the pen');
+  const names = ['Kate Harris', 'Ada Vance', 'Chen Mei', 'Omar Haddad', 'Lucy Brooks', 'Erik Dahl', 'Mia Svoboda', 'Sato Yui'];
+  const all = [];
+  for (const name of names) for (let looks = 1; looks <= 25; looks++) all.push(signaturePath(name, looks));
+  assert.deepEqual(signaturePath('Kate Harris', 2612), signaturePath('Kate Harris', 2612));
+  const seen = (key) => new Set(all.map((entry) => entry.hand[key]));
+  for (const key of ['font', 'form', 'capital', 'ending', 'joined']) assert.ok(seen(key).size > 1, `${key} varies`);
+  assert.deepEqual([...seen('font')].sort(), Object.keys(SIGN_FONTS).sort());
+  assert.deepEqual([...seen('form')].sort(), Object.keys(SIGN_FORMS).sort());
+  assert.deepEqual([...seen('ending')].sort(), Object.keys(SIGN_ENDINGS).sort());
+  for (const entry of all) {
+    assert.ok(entry.press.length > 0, 'some downstrokes press harder');
+    assert.ok(entry.box[2] > 0 && entry.box[3] > 0);
+  }
+  const hand = signaturePath('Ada Vance', 77).hand;
+  assert.ok(hand.pressure > 0 && hand.wobble > 0);
 });
