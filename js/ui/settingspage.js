@@ -2,6 +2,7 @@ import { COPY } from './copy.js';
 import { usernameProblem, USERNAME_MIN, USERNAME_MAX } from '../core/username.js';
 import { playerHash } from '../core/route.js';
 import { sketchRng, inkLine, inkRect, smoothPath } from '../core/sketch.js';
+import { showRecoveryCode } from './recoverycode.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const RENAME_DATE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; // when a rename opens again
@@ -171,6 +172,24 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     return form;
   }
 
+  // New recovery code: the password, then the code shown once; the old one stops working
+  function recoveryForm(user) {
+    const form = node('form', 'blueprint-form settings-recovery');
+    const password = textInput('password', 'current-password');
+    const status = node('p', 'blueprint-status');
+    status.setAttribute('role', 'status');
+    form.append(node('p', 'blueprint-note', user.hasRecovery === false ? COPY.recoverySettingsNone : COPY.recoverySettingsHint), field(COPY.accountPassword, password), makeButton('blueprint-button', COPY.recoveryMake, 'submit'), status);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const result = await busy(form, status, () => api.newRecovery(password.value));
+      if (result.ok) {
+        form.reset();
+        await showRecoveryCode(result.data.code);
+      } else password.select();
+    });
+    return form;
+  }
+
   function dangerZone() {
     const zone = node('section', 'blueprint-danger');
     zone.append(dangerSketch(), node('p', 'blueprint-danger-label', COPY.settingsDanger));
@@ -218,7 +237,7 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     const view = node('a', 'blueprint-link settings-view-profile', COPY.accountViewProfile);
     view.href = playerHash(user.playerId);
     who.append(view);
-    sheet.append(who, section(COPY.accountChangeName, renameForm(user)), section(COPY.accountChangePassword, passwordForm()), dangerZone());
+    sheet.append(who, section(COPY.accountChangeName, renameForm(user)), section(COPY.accountChangePassword, passwordForm()), section(COPY.recoverySection, recoveryForm(user)), dangerZone());
     page.replaceChildren(sheet);
   }
 

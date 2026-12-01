@@ -6,6 +6,8 @@ import { applyFrame } from './residentview.js';
 import { playerHash, boardsHash, friendsHash, settingsHash } from '../core/route.js';
 import { VERSION } from '../config.js';
 
+const RECOVERY_INPUT_MAX = 40; // typed recovery code with spaces or dashes
+
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -70,6 +72,11 @@ export function createSignInForm(api, { tab: first = 'signin', withTabs = true, 
       }
       parts.push(tabs);
     }
+    if (tab === 'recover') {
+      parts.push(recoverForm(), status);
+      element.replaceChildren(...parts);
+      return;
+    }
     const form = node('form', 'account-form');
     const username = textInput('text', 'username', { minLength: USERNAME_MIN, maxLength: USERNAME_MAX });
     const password = textInput('password', tab === 'signup' ? 'new-password' : 'current-password', { minLength: tab === 'signup' ? 8 : 1 });
@@ -86,8 +93,39 @@ export function createSignInForm(api, { tab: first = 'signin', withTabs = true, 
       const result = await busy(form, () => (tab === 'signup' ? api.signUp(name, password.value) : api.signIn(name, password.value)), tab === 'signup' ? name : null);
       if (!result.ok) password.select();
     });
-    parts.push(form, node('p', 'account-hint', COPY.accountOptional), status);
+    parts.push(form);
+    if (tab === 'signin') parts.push(linkButton(COPY.recoveryForgot, 'recover'));
+    parts.push(node('p', 'account-hint', COPY.accountOptional), status);
     element.replaceChildren(...parts);
+  }
+
+  // Small text button that switches the form
+  function linkButton(label, next) {
+    const link = makeButton('account-link', label);
+    link.addEventListener('click', () => {
+      setTab(next);
+      focus();
+    });
+    return link;
+  }
+
+  // Forgot password: username, recovery code and a new password
+  function recoverForm() {
+    const form = node('form', 'account-form account-recover');
+    const username = textInput('text', 'username', { minLength: USERNAME_MIN, maxLength: USERNAME_MAX });
+    const code = textInput('text', 'off', { maxLength: RECOVERY_INPUT_MAX, className: 'account-code' });
+    const password = textInput('password', 'new-password', { minLength: 8 });
+    const go = makeButton('primary', COPY.recoverySubmit, 'submit');
+    form.append(node('p', 'account-hint', COPY.recoveryFormHint), field(COPY.accountUsername, username), field(COPY.recoveryCodeLabel, code), field(COPY.accountNewPassword, password), node('p', 'account-hint', COPY.accountPasswordHint), go);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const result = await busy(form, () => api.recover(username.value.trim(), code.value, password.value));
+      if (result.ok) setTab('signin');
+      else code.select();
+    });
+    const wrap = node('div', 'account-recover-wrap');
+    wrap.append(form, linkButton(COPY.recoveryBack, 'signin'));
+    return wrap;
   }
 
   function setTab(next) {

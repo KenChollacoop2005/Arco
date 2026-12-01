@@ -335,3 +335,18 @@ body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer) { filter: blur
   .boards-find { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; }
   .boards-find input { font-size: 16px; }
 }
+
+/* Paper pop-ups: recovery code, feedback, tutorial */
+body.has-pop { overflow: hidden; }
+body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); }
+.paper-pop-page { z-index: 60; }
+.paper-pop { --sheet-width: 480px; gap: 14px; }
+.paper-pop-body { display: grid; gap: 12px; }
+.paper-pop-title { margin: 0; font: 800 26px/1.05 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }
+.paper-pop-text { margin: 0; font-size: 14px; line-height: 1.45; }
+.recovery-warning { font-weight: 600; }
+.recovery-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.recovery-code { flex: 1 1 auto; margin: 0; padding: 12px 14px; border: 1.5px dashed var(--ink); background: var(--paper); font: 600 clamp(15px, 4.2vw, 20px)/1.2 var(--font-mono); letter-spacing: 0.06em; white-space: nowrap; text-align: center; user-select: all; }
+.recovery-saved { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.recovery-saved input { width: 18px; height: 18px; accent-color: var(--ink); }
+.recovery-continue { justify-self: start; min-width: 140px; }

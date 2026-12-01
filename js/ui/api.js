@@ -9,6 +9,7 @@ export const localPuzzleBase = (href = location.href) => new URL('puzzles/', hre
 // Accounts server client; the session token stays in this browser only
 export function createApi(storage, base = apiBase(), puzzleBase = base === API_BASE.dev ? localPuzzleBase() : null) {
   const listeners = [];
+  const recoveryListeners = [];
   const read = () => {
     try {
       const stored = JSON.parse(storage.getItem(SESSION_STORE_KEY));
@@ -49,15 +50,40 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
     }
   }
 
-  const enter = async (path, username, password) => {
-    const result = await request('POST', path, { username, password });
-    if (result.ok) write({ token: result.data.token, expires: result.data.expires, user: result.data.user });
+  // Signed in; an account with no recovery code hands its ticket to the listeners
+  const signedIn = (result) => {
+    if (!result.ok) return result;
+    write({ token: result.data.token, expires: result.data.expires, user: result.data.user });
+    if (result.data.recoveryTicket) for (const listener of recoveryListeners) listener(result.data.recoveryTicket);
+    return result;
+  };
+
+  const enter = async (path, username, password) => signedIn(await request('POST', path, { username, password }));
+
+  // A new recovery code for a ticket; the session copy learns the account has one
+  const makeRecovery = async (ticket) => {
+    const result = await request('POST', '/account/recovery', { ticket });
+    if (result.ok && session) write({ ...session, user: { ...session.user, hasRecovery: true } });
     return result;
   };
 
   return {
     user: () => (session ? session.user : null),
     onChange: (listener) => listeners.push(listener),
+    onRecoveryTicket: (listener) => recoveryListeners.push(listener),
+    makeRecovery,
+    // Settings: the password buys a ticket, then a new code replaces the old one
+    async newRecovery(password) {
+      const checked = await request('POST', '/account/password/check', { password });
+      if (!checked.ok) return checked;
+      return makeRecovery(checked.data.ticket);
+    },
+    // Forgot password: the code buys a ticket, then the new password signs this device in
+    async recover(username, code, password) {
+      const checked = await request('POST', '/recover/check', { username, code });
+      if (!checked.ok) return checked;
+      return signedIn(await request('POST', '/recover', { username, ticket: checked.data.ticket, password }));
+    },
     signUp: (username, password) => enter('/signup', username, password),
     signIn: (username, password) => enter('/signin', username, password),
     async signOut() {
