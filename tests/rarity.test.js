@@ -48,6 +48,19 @@ test('saving a resident stamps where they came from and when', () => {
   assert.deepEqual([saved.source, saved.collected], ['infinite', 1700000000000]);
 });
 
+// Ken, Run D2: Infinite saves read "Infinite", Daily saves "Daily puzzle"; older records keep theirs
+test('the place of saving wins over any source the record carried, and reads as Ken named it', () => {
+  const storage = new Map();
+  const store = createResidentStore({ getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) });
+  store.add({ ...base, source: 'daily' }, 1700000000000, 'infinite');
+  store.add({ ...base, id: 'p2', name: 'Kate Harris', looks: 78 }, 1700000000001, 'daily');
+  const [fromInfinite, fromDaily] = store.load();
+  assert.equal(COPY.residentSources[fromInfinite.source], 'Infinite');
+  assert.equal(COPY.residentSources[fromDaily.source], 'Daily puzzle');
+  const older = createResidentStore({ getItem: () => JSON.stringify({ kind: 'arco-residents', residents: [{ ...base, source: 'sandbox', collected: 5 }] }), setItem() {} }).load();
+  assert.deepEqual([older[0].source, older[0].collected], ['sandbox', 5], 'existing residents unchanged');
+});
+
 test('the server keeps browser sources and a past collected time, and drops granted ones', () => {
   const now = 1800000000000;
   assert.deepEqual(serverData('residents', { name: 'Bo', source: 'sandbox', collected: now - 5 }, now), { name: 'Bo', source: 'sandbox', collected: now - 5, rarity: 'common', event: null, heldItem: null });

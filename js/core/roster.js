@@ -169,7 +169,7 @@ export function createResidentStore(storage, hooks = {}, cap = SYNC_CAPS.residen
     // Saved by name and looks, so one person is kept once; source is where they were met
     add(record, now = Date.now(), source = null) {
       const origin = source ? { source, collected: now } : {};
-      const clean = parseResident({ ...origin, ...record, home: null, start: null, updated: now });
+      const clean = parseResident({ ...record, ...origin, home: null, start: null, updated: now });
       if (!clean) return { added: false, stored: true };
       if (records.some((other) => other.looks === clean.looks && other.name === clean.name)) return { added: false, stored: true };
       if (records.length >= cap) return { added: false, full: true, stored: true };

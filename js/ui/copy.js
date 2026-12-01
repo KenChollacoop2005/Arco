@@ -810,7 +810,7 @@ export const COPY = {
     'no-market': 'No market in it.',
   },
   rarityNames: { common: 'Common', rare: 'Rare', landmark: 'Landmark', exotic: 'Exotic' },
-  residentSources: { daily: 'Daily puzzle', infinite: 'Infinite puzzle', sandbox: 'Sandbox' },
+  residentSources: { daily: 'Daily puzzle', infinite: 'Infinite', sandbox: 'Sandbox' },
   cardSource: 'Source',
   cardCollected: 'Collected',
   cardPersonality: 'Personality',
