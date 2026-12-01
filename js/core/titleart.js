@@ -22,13 +22,16 @@ export const TITLE_DIM = 1.6; // dimension lines
 export const TITLE_GUIDE_RUN = [10, 40]; // construction lines run past
 export const TITLE_TICK = 9; // dimension end slash half length
 export const TITLE_SEED = 'arco-title'; // strokes draw the same every load
-export const TITLE_START = { A: 200, R: 900, C: 1700, O: 2500 }; // each letter's start, ms
+export const TITLE_FIRST_MS = 150; // the A starts after the guides, ms
+export const TITLE_NEXT_AT = 0.4; // next letter starts this far into the last
+export const TITLE_LETTERS = ['A', 'R', 'C', 'O']; // build order
 export const TITLE_SEAM = 5; // pieces overlap so no seam shows
 export const TITLE_R_FOLD_DEG = 55; // R leg starts tucked under the bowl
 export const TITLE_C_SWING_DEG = 100; // C's curved side starts this far round
 export const TITLE_C_RADIUS = 85; // compass radius from the C's centre
 export const TITLE_CRANE = { jibY: 70, mastTop: 44, tip: 790, back: 976, drop: 55, hook: 10 }; // crane over the O, units
 export const TITLE_SCRIBBLE = 9; // points in the R's pencil scribble
+export const TITLE_SCRIBBLE_MARGIN = 7; // scribble keeps off the counter's edges
 export const TITLE_MEASURE_STEP = 17; // spacing of measure ticks over the R
 
 const W = TITLE_LETTER_W;
@@ -39,6 +42,28 @@ const CH = TITLE_CHAMFER;
 const INNER_CH = Math.max(0, CH - S * (2 - Math.SQRT2)); // chamfer left on the inside edge
 const letterX = (index) => TITLE_LEFT + index * (W + TITLE_LETTER_GAP);
 const round = (value) => Math.round(value * 10) / 10;
+
+// Smooth line that never leaves the hull of its points
+function hullPath(points) {
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  let path = `M${round(points[0][0])} ${round(points[0][1])}`;
+  for (let index = 1; index < points.length - 1; index++) {
+    const [x, y] = mid(points[index], points[index + 1]);
+    path += `Q${round(points[index][0])} ${round(points[index][1])} ${round(x)} ${round(y)}`;
+  }
+  const last = points[points.length - 1];
+  return `${path}L${round(last[0])} ${round(last[1])}`;
+}
+
+// Point moved inside the R's counter, kept margin off every edge
+function insideCounter([x, y], [left, top, right, bottom], margin) {
+  const lean = margin * Math.SQRT2;
+  const px = Math.min(Math.max(x, left + margin), right - margin);
+  const py = Math.min(Math.max(y, top + margin), bottom - margin);
+  const topCut = right - top - INNER_CH - lean;
+  const bottomCut = right + bottom - INNER_CH - lean;
+  return [Math.min(px, py + topCut, bottomCut - py), py];
+}
 
 // Closed polygon outlines as one path; holes fill even-odd
 const polygonPath = (rings) => rings.map((ring) => `M${ring.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}Z`).join('');
@@ -99,6 +124,9 @@ function letterR(r) {
   return { body: [body, hole], leg: [leg], hinge, bowl, hole };
 }
 
+// The R's counter ring, for checks
+export const titleCounter = () => letterR(letterX(1)).hole;
+
 // C as its two arms and the curved side that swings into place
 function letterC(c) {
   const split = c + S + INNER_CH;
@@ -137,8 +165,9 @@ function letterO(o) {
 export function titleStrokes(seed = TITLE_SEED) {
   const rng = sketchRng(seed);
   const strokes = [];
+  let building = null;
   const add = (kind, d, width, at, dur, motion = 'draw', extra = {}) => {
-    strokes.push({ kind, d, width: sketchWeight(rng, width), at: Math.round(at), dur: Math.round(dur), motion, ...extra });
+    strokes.push({ kind, d, width: sketchWeight(rng, width), at: Math.round(at), dur: Math.round(dur), motion, ...extra, ...(building ? { letter: building } : {}) });
   };
   const crisp = (points) => polygonPath([points]).replace(/Z$/, '');
   const pencil = (x1, y1, x2, y2, options) => inkLine(rng, x1, y1, x2, y2, options);
@@ -158,7 +187,8 @@ export function titleStrokes(seed = TITLE_SEED) {
   add('pencil', pencil(70, (T + B) / 2, viewW - 70, (T + B) / 2, { overshoot: TITLE_GUIDE_RUN, bow: 0.002 }), TITLE_PENCIL * 0.8, 120, 500);
 
   // A: edges, apex lines and the height dimension, pencil outline, then the fill pours in
-  const a = TITLE_START.A;
+  building = 'A';
+  const a = 0;
   edges(0, a);
   const apex = letterX(0) + W / 2;
   add('pencil', pencil(apex - TITLE_A_APEX, T, apex - TITLE_A_APEX * 3.2, T - 54, { overshoot: [0, 6] }), TITLE_PENCIL, a + 150, 300);
@@ -172,17 +202,19 @@ export function titleStrokes(seed = TITLE_SEED) {
   letter(letterA(letterX(0)), a + 200, 450, a + 600, 380);
 
   // R: scribble and measure marks, body outline and fill, then the leg folds out
-  const r = TITLE_START.R;
+  building = 'R';
+  const r = 0;
   const rx = letterX(1);
   const rLetter = letterR(rx);
   edges(1, r);
   const [holeLeft, holeTop] = rLetter.hole[0];
   const [holeRight, holeBottom] = [rLetter.hole[2][0], rLetter.hole[4][1]];
-  const scribble = Array.from({ length: TITLE_SCRIBBLE }, (unused, index) => [
+  const counterBox = [holeLeft, holeTop, holeRight, holeBottom];
+  const scribble = Array.from({ length: TITLE_SCRIBBLE }, (unused, index) => insideCounter([
     holeLeft + 8 + ((holeRight - holeLeft - 16) * index) / (TITLE_SCRIBBLE - 1) + rng.range(-4, 4),
     index % 2 ? holeBottom - 8 + rng.range(-3, 2) : holeTop + 8 + rng.range(-2, 3),
-  ]);
-  add('pencil', smoothPath(scribble), TITLE_PENCIL * 0.75, r + 60, 260);
+  ], counterBox, TITLE_SCRIBBLE_MARGIN));
+  add('pencil', hullPath(scribble), TITLE_PENCIL * 0.75, r + 60, 260, 'draw', { scribble: true });
   for (let x = rx; x <= rx + W + 0.5; x += TITLE_MEASURE_STEP) {
     const tall = Math.round((x - rx) / TITLE_MEASURE_STEP) % 5 === 0;
     add('dim', pencil(x, T - 6, x, T - (tall ? 18 : 12), { overshoot: [0, 1] }), TITLE_DIM * 0.6, r + 80 + ((x - rx) / W) * 220, 90);
@@ -194,7 +226,8 @@ export function titleStrokes(seed = TITLE_SEED) {
   letter(rLetter.leg, r + 640, 360, r + 640, 360, 'turn', { turn: TITLE_R_FOLD_DEG, origin: rLetter.hinge.map(round) });
 
   // C: arms cast, then the compass radius swings round and the curved side follows it into place
-  const c = TITLE_START.C;
+  building = 'C';
+  const c = 0;
   const cx = letterX(2);
   const cLetter = letterC(cx);
   edges(2, c);
@@ -207,12 +240,13 @@ export function titleStrokes(seed = TITLE_SEED) {
     arc.push([px + Math.cos(angle) * TITLE_C_RADIUS * (1 + rng.range(-0.006, 0.006)), py + Math.sin(angle) * TITLE_C_RADIUS]);
   }
   add('pencil', crisp([[px - 6, py - 6], [px + 6, py + 6]]) + crisp([[px - 6, py + 6], [px + 6, py - 6]]), TITLE_PENCIL, c + 300, 150);
-  add('pencil', smoothPath(arc), TITLE_PENCIL * 0.8, c + 360, 560);
+  add('pencil', smoothPath(arc), TITLE_PENCIL * 0.8, c + 360, 560, 'erase');
   add('pencil', crisp([[px, py], [cx - 10, py]]), TITLE_PENCIL * 0.8, c + 360, 560, 'turn', swing);
   letter(cLetter.side, c + 360, 560, c + 360, 560, 'turn', swing);
 
   // O: cast below, the formwork corner, the scaffold
-  const o = TITLE_START.O;
+  building = 'O';
+  const o = 0;
   const ox = letterX(3);
   const oLetter = letterO(ox);
   edges(3, o);
@@ -271,9 +305,20 @@ export function titleStrokes(seed = TITLE_SEED) {
   add('dim', pencil(TITLE_LEFT, dimY, dimRight, dimY, { overshoot: [8, 16], bow: 0.002 }), TITLE_DIM, o + 550, 500);
 
   const labels = [
-    { key: 'height', x: dimX - 8, y: (T + B) / 2, rotate: -90, at: a + 500, dur: 300 },
-    { key: 'width', x: (TITLE_LEFT + dimRight) / 2, y: dimY - 8, rotate: 0, at: o + 900, dur: 300 },
+    { key: 'height', x: dimX - 8, y: (T + B) / 2, rotate: -90, at: a + 500, dur: 300, letter: 'A' },
+    { key: 'width', x: (TITLE_LEFT + dimRight) / 2, y: dimY - 8, rotate: 0, at: o + 900, dur: 300, letter: 'O' },
   ];
-  const total = Math.max(...[...strokes, ...labels].map((item) => item.at + item.dur));
-  return { strokes, labels, total };
+
+  // Each letter starts part way into the one before it
+  const items = [...strokes, ...labels];
+  const span = (key) => Math.max(...items.filter((item) => item.letter === key).map((item) => item.at + item.dur));
+  const starts = {};
+  TITLE_LETTERS.forEach((key, index) => {
+    const before = TITLE_LETTERS[index - 1];
+    starts[key] = before ? Math.round(starts[before] + span(before) * TITLE_NEXT_AT) : TITLE_FIRST_MS;
+  });
+  const spans = Object.fromEntries(TITLE_LETTERS.map((key) => [key, span(key)]));
+  for (const item of items) if (item.letter) item.at += starts[item.letter];
+  const total = Math.max(...items.map((item) => item.at + item.dur));
+  return { strokes, labels, total, starts, spans };
 }

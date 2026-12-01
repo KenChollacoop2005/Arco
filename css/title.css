@@ -66,6 +66,9 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
 .title-art.is-drawing [data-motion='lower'] { animation-name: title-lower; animation-timing-function: ease-in-out; }
 .title-art.is-drawing [data-motion='reel'] { animation-name: title-reel; animation-timing-function: ease-in-out; }
 .title-art.is-drawing [data-motion='fade'] { animation-name: title-fade; }
+/* Compass arc: drawn with the swing, rubbed out as it lands; gone when finished or skipped */
+.title-art [data-motion='erase'] { opacity: 0; }
+.title-art.is-drawing [data-motion='erase'] { animation-name: title-erase; stroke-dasharray: 1 2; }
 @keyframes title-draw {
   from { stroke-dashoffset: 1; opacity: 0; }
   2% { opacity: 1; }
@@ -96,6 +99,12 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
   from { transform: scaleY(var(--reel)); opacity: 0; }
   10% { opacity: 1; }
   to { transform: none; opacity: 1; }
+}
+@keyframes title-erase {
+  from { stroke-dashoffset: 1; opacity: 0; }
+  2% { opacity: 1; }
+  75% { stroke-dashoffset: 0; opacity: 1; }
+  to { stroke-dashoffset: 0; opacity: 0; }
 }
 @keyframes title-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {

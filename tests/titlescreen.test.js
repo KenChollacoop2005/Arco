@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFakeDom } from './fakedom.js';
 import { COPY } from '../js/ui/copy.js';
-import { titleStrokes, TITLE_VIEW, TITLE_START } from '../js/core/titleart.js';
+import { titleStrokes, titleCounter, TITLE_VIEW, TITLE_LETTERS, TITLE_SCRIBBLE_MARGIN } from '../js/core/titleart.js';
 
 installFakeDom();
 const { setupTitleScreen } = await import('../js/ui/titlescreen.js');
@@ -24,13 +24,18 @@ test('the drawn title is seeded: the same strokes every load, inside its view bo
   }
 });
 
-// Ken, Run D1: A, then R, then C, then O, each with its own moment, 3 to 4 seconds in all
-test('the title builds letter by letter in 3 to 4 seconds, each letter with its own motion', () => {
-  const { strokes, total } = titleStrokes();
-  assert.ok(total >= 3000 && total <= 4000, `total ${total} ms`);
-  assert.ok(TITLE_START.A < TITLE_START.R && TITLE_START.R < TITLE_START.C && TITLE_START.C < TITLE_START.O);
+// Ken, Run D1: A, then R, then C, then O, each with its own moment
+// Ken, Run D2: letters overlap, about 2.5 seconds in all, no letter faster than in D1
+test('the title builds letter by letter, overlapping, in about 2.5 seconds, each letter with its own motion', () => {
+  const { strokes, total, starts, spans } = titleStrokes();
+  assert.ok(total >= 2300 && total <= 2700, `total ${total} ms`);
+  assert.deepEqual(spans, { A: 980, R: 1000, C: 920, O: 1220 }, 'each letter as long as in D1');
+  TITLE_LETTERS.slice(1).forEach((key, index) => {
+    const before = TITLE_LETTERS[index];
+    assert.ok(starts[key] > starts[before] && starts[key] < starts[before] + spans[before], `${key} starts before ${before} finishes`);
+  });
   const inks = strokes.filter((stroke) => stroke.kind === 'ink');
-  const letterOf = (stroke) => ['A', 'R', 'C', 'O'].findLast((key) => stroke.at >= TITLE_START[key]);
+  const letterOf = (stroke) => stroke.letter;
   const motions = (key) => new Set(inks.filter((stroke) => letterOf(stroke) === key).map((stroke) => stroke.motion));
   assert.deepEqual([...motions('A')], ['pour'], 'A: outline then the fill pours in');
   assert.deepEqual([...motions('R')], ['pour', 'turn'], 'R: fill, then the leg folds out');
@@ -45,6 +50,33 @@ test('the title builds letter by letter in 3 to 4 seconds, each letter with its 
   assert.ok(strokes.some((stroke) => stroke.kind === 'wire' && stroke.fill && stroke.motion === 'drawfill'), 'the formwork corner stays');
   for (const key of ['A', 'R', 'C', 'O']) {
     assert.ok(strokes.some((stroke) => (stroke.kind === 'pencil' || stroke.kind === 'dim') && letterOf(stroke) === key), `${key}: construction lines alongside`);
+  }
+});
+
+// Ken, Run D2: no grey arc left in the C; the R's scribble stays in its counter
+test('the compass arc is rubbed out by the end and the scribble keeps off the R counter edges', () => {
+  const { strokes } = titleStrokes();
+  const erased = strokes.filter((stroke) => stroke.motion === 'erase');
+  assert.equal(erased.length, 1);
+  assert.equal(erased[0].letter, 'C');
+  assert.equal(erased[0].kind, 'pencil');
+  const css = readFileSync(new URL('../css/title.css', import.meta.url), 'utf8');
+  assert.match(css, /\.title-art \[data-motion='erase'\] \{ opacity: 0; \}/, 'hidden when finished or skipped');
+  assert.match(css, /@keyframes title-erase \{[^}]*\}[^}]*\}[^}]*\}\s*to \{[^}]*opacity: 0;/, 'animation ends rubbed out');
+  const scribble = strokes.find((stroke) => stroke.scribble);
+  const ring = titleCounter();
+  const centre = ring.reduce((sum, [x, y]) => [sum[0] + x / ring.length, sum[1] + y / ring.length], [0, 0]);
+  const numbers = scribble.d.match(/-?\d+(\.\d+)?/g).map(Number);
+  const room = TITLE_SCRIBBLE_MARGIN - scribble.width / 2 - 0.1;
+  for (let index = 0; index < numbers.length; index += 2) {
+    const point = [numbers[index], numbers[index + 1]];
+    ring.forEach((from, edge) => {
+      const to = ring[(edge + 1) % ring.length];
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const side = (p) => ((to[0] - from[0]) * (p[1] - from[1]) - (to[1] - from[1]) * (p[0] - from[0])) / length;
+      const inward = Math.sign(side(centre));
+      assert.ok(side(point) * inward >= room, `point ${point} within ${room} of counter edge ${edge}`);
+    });
   }
 });
 
