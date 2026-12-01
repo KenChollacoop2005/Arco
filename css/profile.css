@@ -425,7 +425,7 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .tutorial-streak strong { font: 700 22px/1 var(--font-mono); transition: color 0.2s; }
 .tutorial-streak strong.is-up { color: var(--blue); }
 .tutorial-midnight { max-width: 150px; font-size: 12px; color: var(--ink-soft); }
-.puzzle-howto { justify-self: start; }
+.puzzle-howto { justify-self: stretch; width: 100%; padding: 6px var(--seg-pad); font-weight: 600; }
 @media (max-width: 560px) {
   .tutorial-sheet { --tutorial-stage-height: 220px; padding: 20px 16px 22px; }
   .tutorial-nav { grid-template-columns: 1fr auto; }
