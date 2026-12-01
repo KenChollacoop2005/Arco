@@ -78,7 +78,7 @@ function glyph(font, char) {
 }
 
 // Plain letters only; accents dropped, other marks skipped
-const plain = (text) => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^ -~]/g, '');
+const plain = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^ -~]/g, '');
 
 // The words a hand signs for a name form
 export function signedWords(name, form) {

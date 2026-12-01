@@ -31,6 +31,7 @@ One line per source or library, with its license.
 - CRC-32 for zip entries, checked against the standard value 0xCBF43926 for "123456789". Williams, "A Painless Guide to CRC Error Detection Algorithms" (1993).
 - Simplex method, phase one feasibility with Bland's rule against cycling. Chvatal, "Linear Programming" (1983), chapters 2 and 3.
 - Catenary through two points with a given cable length (sinh relation and low point offset). Irvine, "Cable Structures" (1981), chapter 1.
+- Signature lettering: the Hershey fonts (Script simplex `scripts`, Cursive `cursive`, Simplex Roman `futural`) by Dr. A. V. Hershey, U. S. National Bureau of Standards, in the James Hurt (Cognition, Inc.) format, from https://github.com/kamalmostafa/hershey-fonts. License: free for any use if the acknowledgement travels with the data and the data is not put in the NTIS format; the notice is in `vendor/hershey/NOTICE.txt` and at the top of each font file.
 - PBKDF2 password stretching. Moriarty, Kaliski and Rusch, RFC 8018, "PKCS #5: Password-Based Cryptography Specification Version 2.1" (2017), section 5.2. Test vectors for PBKDF2-HMAC-SHA256 from Percival and Josefsson, RFC 7914, "The scrypt Password-Based Key Derivation Function" (2016), section 11.
 - HMAC for the server pepper. Krawczyk, Bellare and Canetti, RFC 2104, "HMAC: Keyed-Hashing for Message Authentication" (1997).
 - SHA-256 test value for "abc". NIST FIPS 180-2, "Secure Hash Standard" (2002), appendix B.1.
