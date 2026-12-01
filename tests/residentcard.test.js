@@ -5,7 +5,10 @@ import { COPY } from '../js/ui/copy.js';
 import { residentSpec, collectedText } from '../js/core/residentcard.js';
 import { figureParams, HEAD_SIZES } from '../js/core/figure.js';
 import { FIGURE_HEIGHT_M } from '../js/config.js';
-import { residentId, residentNumber, signaturePath, stampSpot, machineLine, checkDigit, ID_MRZ_LENGTH, STAMP_TURN_DEG } from '../js/core/residentid.js';
+import { residentId, residentNumber, signaturePath, signatureHand, stampSpot, machineLine, ID_MRZ_LENGTH, STAMP_TURN_DEG, STAMP_SPOT_X, STAMP_SPOT_Y, SIGN_INKS } from '../js/core/residentid.js';
+import { sexOfName } from '../js/core/names.js';
+import { parseResident, residentRecord } from '../js/core/roster.js';
+import { rollResident } from '../js/core/residents.js';
 
 installFakeDom();
 const { renderResidentCard } = await import('../js/ui/residentcard.js');
@@ -25,7 +28,7 @@ test('build bars sit inside the generator range for many looks', () => {
   assert.equal(collectedText(Date.UTC(2026, 10, 30, 6, 41)), 'NOV 30 2026');
 });
 
-const record = { v: 1, id: 'p1', name: 'Ada Vance', looks: 77, needs: ['water'], wants: [{ id: 'view' }], hates: [], dream: null, start: null, home: null };
+const record = { v: 1, id: 'p1', name: 'Ada Vance', sex: 'F', looks: 77, needs: ['water'], wants: [{ id: 'view' }], hates: [], dream: null, start: null, home: null };
 
 // Ken, Run D2: the ID card holds who they are; the File holds traits, build and details
 test('the ID card shows number, name, issue date, source, class, photo, stamp, signature and machine line; the File the rest', async () => {
@@ -45,12 +48,16 @@ test('the ID card shows number, name, issue date, source, class, photo, stamp, s
   assert.match(card.querySelector('.rid-fields').textContent, /NOV 30 2026/);
   assert.match(card.querySelector('.rid-fields').textContent, /Infinite/);
   assert.match(card.querySelector('.rid-fields').textContent, /Common/);
+  assert.equal(card.querySelector('.rid-sex .rid-label').textContent, COPY.idSex);
+  assert.equal(card.querySelector('.rid-sex dd').textContent, 'F');
   assert.ok(card.querySelector('.rid-photo .sheet-portrait img'), 'photo framed as the profile avatar');
   assert.ok(card.querySelector('.rid-photo [class="rid-stamp"]'), 'stamp sits on the photo');
   assert.ok(card.querySelector('.rid-band .rid-band-holo'), 'band with the shimmer hook');
   assert.equal(card.dataset.holo, undefined, 'no shimmer on Common');
   assert.equal(card.querySelector('[class="rid-signature"] path').getAttribute('d'), signaturePath('Ada Vance', 77).d);
   assert.equal(card.querySelector('.rid-mrz').textContent, machineLine('Ada Vance', residentNumber(77)));
+  const hand = signaturePath('Ada Vance', 77).hand;
+  assert.equal(card.querySelector('[class="rid-signature"] path').getAttribute('stroke'), SIGN_INKS[hand.ink]);
   assert.equal(card.querySelector('.id-card-bar'), null, 'the ID stays clean');
   assert.equal(file.querySelectorAll('.id-card-bar').length, 3);
   const trait = file.querySelector('.id-card-trait');
@@ -79,8 +86,12 @@ test('a resident ID is seeded: the same number, signature, stamp and machine lin
   assert.notEqual(signaturePath('Kate Harris', 2612).d, signaturePath('Kate Harris', 2613).d);
   assert.notEqual(signaturePath('Kate Harris', 2612).d, signaturePath('Kate Harrison', 2612).d);
   assert.deepEqual(stampSpot(2612), stampSpot(2612));
-  const spot = stampSpot(2612);
-  assert.ok(spot.turn >= STAMP_TURN_DEG[0] && spot.turn <= STAMP_TURN_DEG[1]);
+  for (let looks = 1; looks < 400; looks += 3) {
+    const spot = stampSpot(looks);
+    assert.ok(spot.turn >= STAMP_TURN_DEG[0] && spot.turn <= STAMP_TURN_DEG[1]);
+    assert.ok(spot.x >= STAMP_SPOT_X[0] && spot.x <= STAMP_SPOT_X[1], `x ${spot.x}`);
+    assert.ok(spot.y > 1 && spot.y >= STAMP_SPOT_Y[0] && spot.y <= STAMP_SPOT_Y[1], `centre below the photo, y ${spot.y}`);
+  }
   for (let looks = 1; looks < 300; looks += 11) {
     const { d, box } = signaturePath('Mia Svoboda', looks);
     const numbers = d.match(/-?\d+(\.\d+)?/g).map(Number);
@@ -91,16 +102,47 @@ test('a resident ID is seeded: the same number, signature, stamp and machine lin
   }
 });
 
-test('the machine line reads like a passport line, with an ICAO 9303 check digit', () => {
-  // ICAO 9303 part 3 worked example: document number L898902C3 has check digit 6
-  assert.equal(checkDigit('L898902C3'), '6');
-  assert.equal(checkDigit('740812'), '2', 'birth date in the same specimen');
+// Ken, Dec 1: the machine line carries the same number as the card head, nothing after it
+test('the machine line reads like a passport line and ends on the card number', () => {
   const line = machineLine('Kate Harris', 'RES-2612-04K7');
-  assert.equal(line, '<<HARRIS<<KATE<<<<RES261204K7' + checkDigit('RES261204K7') + '<<<<<<');
+  assert.equal(line, '<<HARRIS<<KATE<<<<RES261204K7<<<<<<<');
   assert.equal(line.length, ID_MRZ_LENGTH);
   assert.equal(machineLine('Zoë Vanderwaal-Okonkwo', 'RES-0001-AAAA').slice(0, 21), '<<VANDERWAAL<OKONKWO<');
   const long = machineLine('Bartholomew Alexander Vanderwaal-Okonkwo', 'RES-0001-AAAA');
   assert.equal(long.length, ID_MRZ_LENGTH);
-  assert.ok(long.endsWith('RES0001AAAA' + checkDigit('RES0001AAAA')), 'the number is never cut');
+  assert.ok(long.endsWith('RES0001AAAA'), 'the number is never cut and nothing follows it');
   assert.match(long, /^[A-Z0-9<]+$/);
+  for (let looks = 1; looks < 200; looks += 7) {
+    const id = residentId({ name: 'Ada Vance', looks }, 'common');
+    const code = id.number.replace(/-/g, '');
+    assert.equal(id.machine.replace(/<+$/, '').slice(-code.length), code);
+    assert.equal(code.slice(3).length, 8, 'the same 8 character id');
+  }
+});
+
+// Ken, Dec 1: two residents never sign in the same hand
+test('signatures vary per resident in lean, size, spacing, joins, form, ending and ink', () => {
+  const names = ['Kate Harris', 'Ada Vance', 'Chen Mei', 'Omar Haddad', 'Lucy Brooks', 'Erik Dahl', 'Mia Svoboda', 'Ken', 'Sato Yui', 'John Smith'];
+  const hands = [];
+  for (const [index, name] of names.entries()) for (let looks = 1; looks <= 6; looks++) hands.push(signatureHand(name, looks * 97 + index));
+  const seen = (key) => new Set(hands.map((hand) => hand[key]));
+  for (const key of ['joined', 'angular', 'form', 'ending', 'ink']) assert.ok(seen(key).size > 1, `${key} varies`);
+  assert.deepEqual([...seen('ink')].sort(), Object.keys(SIGN_INKS).sort());
+  assert.ok(hands.some((hand) => hand.slant < 0) && hands.some((hand) => hand.slant > 0.3), 'back and forward leans');
+  const discrete = ['joined', 'angular', 'form', 'ending', 'ink'];
+  const near = (a, b) => discrete.every((key) => a[key] === b[key]) && Math.abs(a.slant - b.slant) < 0.05 && Math.abs(a.size - b.size) < 0.05 && Math.abs(a.spacing - b.spacing) < 0.05;
+  for (let a = 0; a < hands.length; a++) for (let b = a + 1; b < hands.length; b++) assert.ok(!near(hands[a], hands[b]), `hands ${a} and ${b}`);
+  const initials = names.map((name, index) => signaturePath(name, index)).find((signature) => signature.hand.form === 'initials');
+  assert.ok(initials, 'some hands sign with initials');
+});
+
+// Ken, Dec 1: sex as the name was picked; older records back-fill from the first name
+test('the ID card sex comes from the name pools and back-fills older records', () => {
+  assert.deepEqual(['Kate Harris', 'John Smith', 'Chen Mei', 'Sato Haruto', 'Ken', 'Martin Lopez'].map(sexOfName), ['F', 'M', 'F', 'M', 'X', 'M']);
+  const saved = residentRecord(rollResident(5, 'r1'));
+  assert.equal(saved.sex, sexOfName(saved.name), 'set from the picked name');
+  const old = { ...saved };
+  delete old.sex;
+  assert.equal(parseResident(old).sex, sexOfName(saved.name));
+  assert.equal(parseResident({ ...saved, sex: 'X' }).sex, 'X', 'a stored sex is kept');
 });

@@ -839,6 +839,7 @@ export const COPY = {
   idIssued: 'Issued',
   idSource: 'Source',
   idClass: 'Class',
+  idSex: 'Sex',
   idSignature: 'Signature',
   idStampRing: 'Arco resident registry',
   idStampCentre: 'Admitted',

@@ -714,7 +714,6 @@ body[data-mode='collection'] .section-controls { display: none; }
   --rid-edge: var(--resident-common);
   --rid-pad: 14px;
   --rid-photo: 112px;
-  --signature-ink: #1f2f78;
   --stamp-ink: #2346c7;
   container-type: inline-size;
   position: relative;
@@ -744,18 +743,19 @@ body[data-mode='collection'] .section-controls { display: none; }
 .rid-body { display: grid; grid-template-columns: var(--rid-photo) minmax(0, 1fr); gap: 4px 28px; align-items: start; }
 .rid-photo { position: relative; width: var(--rid-photo); height: var(--rid-photo); }
 .rid-photo .sheet-portrait { width: 100%; height: 100%; }
-/* Office stamp over the photo's lower right corner */
+/* Office stamp below or beside the photo, clipping only its bottom edge */
 .rid-stamp {
+  --stamp-size: 62px;
   position: absolute;
-  right: -18px;
-  bottom: -14px;
-  width: 62px;
-  height: 62px;
+  left: calc(var(--stamp-x) * 100% - var(--stamp-size) / 2);
+  top: calc(var(--stamp-y) * 100% - var(--stamp-size) / 2);
+  width: var(--stamp-size);
+  height: var(--stamp-size);
   overflow: visible;
   color: var(--stamp-ink);
   opacity: 0.72;
   mix-blend-mode: multiply;
-  transform: translate(calc(var(--stamp-dx) * 100%), calc(var(--stamp-dy) * 100%)) rotate(var(--stamp-turn));
+  transform: rotate(var(--stamp-turn));
   pointer-events: none;
 }
 .rid-stamp circle, .rid-stamp path { stroke: currentColor; }
@@ -769,16 +769,17 @@ body[data-mode='collection'] .section-controls { display: none; }
 .rid-name dd { font: 800 21px/1 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
 .rid-label { display: block; font: 9px/1.4 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
 .rid-sign { display: grid; gap: 2px; }
-.rid-signature { display: block; width: min(100%, 170px); height: 34px; padding-bottom: 2px; border-bottom: 1px solid var(--ink-soft); overflow: visible; }
-.rid-signature path { stroke: var(--signature-ink); }
-/* Machine line fills the card width: 36 characters, mono advance 0.6em */
+.rid-sign-line { display: flex; align-items: flex-end; width: min(100%, 170px); min-height: 34px; padding-bottom: 2px; border-bottom: 1px solid var(--ink-soft); }
+.rid-signature { display: block; max-width: 100%; height: auto; overflow: visible; }
+/* Machine line as fine print in an OCR face; 36 characters always fit one line */
 .rid-mrz {
   margin: 0 calc(var(--rid-pad) * -1);
-  padding: 7px var(--rid-pad) 9px;
+  padding: 6px var(--rid-pad) 7px;
   border-top: 1px solid var(--hairline);
   background: rgba(255, 255, 255, 0.55);
-  font: 500 calc((100cqi - var(--rid-pad) * 2) / 36 / 0.62)/1 var(--font-mono);
-  letter-spacing: 0;
+  font: 400 min(9.5px, (100cqi - var(--rid-pad) * 2) / 36 / 0.8)/1 'OCR-B', 'OCRB', 'OCR B Std', Consolas, 'Lucida Console', var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
   white-space: nowrap;
   overflow: hidden;
 }

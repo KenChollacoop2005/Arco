@@ -53,6 +53,37 @@ export const WORLD_POOLS = [
   { given: ['Hamid', 'Fatima', 'Bilal', 'Ayesha', 'Imran', 'Sana', 'Faisal', 'Zainab'], family: ['Qureshi', 'Malik', 'Chaudhry', 'Siddiqui', 'Butt', 'Rana'] },
 ];
 
+// Given names read as female; every other pool name reads as male
+export const FEMALE_GIVEN = new Set([
+  'Emily', 'Sarah', 'Laura', 'Emma', 'Olivia', 'Sophie', 'Hannah', 'Grace', 'Alice', 'Charlotte', 'Lucy', 'Amy', 'Rachel', 'Claire', 'Helen', 'Kate',
+  'Anna', 'Ellen', 'Ruby', 'Chloe', 'Megan', 'Holly', 'Isla', 'Rose', 'Jessica', 'Eleanor', 'Martha', 'Freya', 'Molly', 'Abigail', 'Natalie',
+  'Victoria', 'Fiona', 'Leah', 'Bethany', 'Harriet', 'Imogen', 'Phoebe', 'Daisy', 'Lily', 'Amelia', 'Isabel', 'Margaret', 'Clara', 'Ines', 'Camille',
+  'Margot', 'Elise', 'Manon', 'Lena', 'Mia', 'Carmen', 'Elena', 'Chiara', 'Giulia', 'Ingrid', 'Astrid', 'Sigrid', 'Zofia', 'Agnieszka', 'Eva',
+  'Femke', 'Aoife', 'Niamh', 'Maeve', 'Ida', 'Klara', 'Lucia', 'Petra', 'Alma',
+  'Amara', 'Ngozi', 'Ifeoma', 'Folake', 'Wanjiru', 'Achieng', 'Njeri', 'Zawadi', 'Mei', 'Lan', 'Xiu', 'Ying', 'Yui', 'Aoi', 'Hina', 'Mio',
+  'Seoyeon', 'Haeun', 'Jiwoo', 'Sua', 'Linh', 'Thao', 'Hoa', 'Mai', 'Priya', 'Ananya', 'Kavya', 'Meera', 'Layla', 'Nour', 'Rania', 'Huda',
+  'Shirin', 'Parisa', 'Mina', 'Leila', 'Elif', 'Zeynep', 'Ayse', 'Defne', 'Sofia', 'Valentina', 'Camila', 'Beatriz', 'Larissa', 'Mariana', 'Luana',
+  'Malia', 'Leilani', 'Mele', 'Ana', 'Losa', 'Aiyana', 'Winona', 'Kimimela', 'Nita', 'Rudo', 'Chipo', 'Nyasha', 'Tsitsi', 'Nino', 'Tamar',
+  'Salome', 'Mariam', 'Kalani', 'Noelani', 'Iolana', 'Pualani', 'Fatima', 'Ayesha', 'Sana', 'Zainab',
+]);
+export const SEXES = ['F', 'M', 'X']; // ID card sex field; X when the name does not say
+const ALL_GIVEN = new Set([...COMMON_FIRST, ...WORLD_POOLS.flatMap((pool) => pool.given)]);
+const FAMILY_FIRST = new Set(WORLD_POOLS.filter((pool) => pool.familyFirst).flatMap((pool) => pool.family));
+
+// Given name of a pool name: last word where the family name comes first
+export function givenOf(name) {
+  const parts = String(name).split(/\s+/).filter(Boolean);
+  if (parts.length > 1 && FAMILY_FIRST.has(parts[0])) return parts[parts.length - 1];
+  return parts[0] || '';
+}
+
+// Sex the name was picked with: F or M from the pools, X for easter eggs and typed names
+export function sexOfName(name) {
+  const given = givenOf(name);
+  if (!ALL_GIVEN.has(given)) return 'X';
+  return FEMALE_GIVEN.has(given) ? 'F' : 'M';
+}
+
 const ALL_LAST = new Set([...COMMON_LAST, ...WORLD_POOLS.flatMap((pool) => pool.family)]);
 
 // Surname of a name from these pools, or null for an easter egg

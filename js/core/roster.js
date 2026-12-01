@@ -1,5 +1,6 @@
 import { SYNC_CAPS, RESIDENT_RECORD_VERSION, RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY, DEFAULT_RESIDENT_SOURCE, DEFAULT_RESIDENT_COLLECTED, RESIDENT_TAG_MAX, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
 import { WANTS, HATES, DREAMS, rollResident, migrateTrait, liveTraits } from './residents.js';
+import { SEXES, sexOfName } from './names.js';
 import { residentCapacity } from './catalog.js';
 import { hashString, mixSeed } from './rng.js';
 import { SIDES, instanceCells } from './grid.js';
@@ -49,6 +50,9 @@ export function residentOrigin(record) {
 // Changed time for sync, when one is known
 const updatedOf = (value) => (Number.isInteger(value.updated) && value.updated > 0 ? { updated: value.updated } : {});
 
+// Stored sex, or the one the first name was picked with for older records
+const sexFor = (value) => (SEXES.includes(value.sex) ? value.sex : sexOfName(value.name));
+
 // One record for layouts, the Collection and the server
 export function residentRecord(resident, home = null) {
   return {
@@ -56,6 +60,7 @@ export function residentRecord(resident, home = null) {
     v: RESIDENT_RECORD_VERSION,
     id: resident.id,
     name: resident.name,
+    sex: sexFor(resident),
     looks: resident.looks,
     needs: [...resident.needs],
     wants: resident.wants.map((trait) => ({ ...trait })),
@@ -76,7 +81,7 @@ export function parseResident(value) {
   const dream = value.dream === null ? null : cleanTrait(value.dream, DREAMS);
   if (!wants || !hates || dream === null && value.dream !== null) return null;
   if (!isHomeId(value.start) || !isHomeId(value.home)) return null;
-  return { v: RESIDENT_RECORD_VERSION, id: value.id, name: value.name, looks: value.looks, needs: [...value.needs], wants, hates, dream, start: value.start, home: value.home, ...extrasOf(value), ...updatedOf(value) };
+  return { v: RESIDENT_RECORD_VERSION, id: value.id, name: value.name, sex: sexFor(value), looks: value.looks, needs: [...value.needs], wants, hates, dream, start: value.start, home: value.home, ...extrasOf(value), ...updatedOf(value) };
 }
 
 export const serializeResidents = (records) => JSON.stringify({ kind: FILE_KIND, residents: records });
