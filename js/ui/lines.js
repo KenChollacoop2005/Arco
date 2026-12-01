@@ -37,7 +37,9 @@ export function setupLines(app, hooks) {
   let refusedUntil = 0;
   let lastEvent = null;
 
-  const enabled = () => !!app.structure && (app.mode === 'generate' || app.mode === 'puzzle');
+  // Carrying a resident: ports and lines take no hover or click
+  const blocked = () => !!(hooks.blocked && hooks.blocked());
+  const enabled = () => !!app.structure && (app.mode === 'generate' || app.mode === 'puzzle') && !blocked();
   const portsNow = () => {
     const flows = hooks.flows();
     return flows ? flows.ports.filter(playablePort) : [];
@@ -274,7 +276,10 @@ export function setupLines(app, hooks) {
 
   function move(event) {
     lastEvent = event;
-    if (!enabled()) return;
+    if (!enabled()) {
+      if (blocked() && !drawing) quiet();
+      return;
+    }
     if (!drawing) {
       hoverModule(hooks.picker.idAt(event));
       const port = nearestPort(event, shownPorts());
@@ -446,6 +451,21 @@ export function setupLines(app, hooks) {
     hooks.marks.setSelected(string.string.points);
     hint();
     return true;
+  }
+
+  // No port hovered, no card, no line selected
+  function quiet() {
+    peek.hidden = true;
+    showCard(null);
+    hoverModule(null);
+    if (selected) {
+      clearSelection();
+      hint();
+    }
+    if (hoveredPort) {
+      hoveredPort = null;
+      render();
+    }
   }
 
   window.addEventListener('pointerdown', press, true);
