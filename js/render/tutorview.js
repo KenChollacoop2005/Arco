@@ -2,12 +2,12 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, STORY_MM, PORT_STEM_MM, PIPE_RADIUS_MM, POINTS } from '../config.js';
 import { instancePose, variantKey } from '../core/grid.js';
 import { makeFigure } from '../core/figure.js';
-import { span, alongPath, pathUpTo } from '../core/tutorial.js';
+import { span, alongPath, pathUpTo, screenBetween, TUTORIAL_CURSOR_START, TUTORIAL_PORTS } from '../core/tutorial.js';
 import { createModuleMaterials, createPlinthMaterial, STATE_NORMAL, STATE_GHOST } from './materials.js';
 import { figureMesh } from './figure.js';
 import { pathTube } from './tubes.js';
 import { withCaution } from './caution.js';
-import { PORT_COLORS } from './portmarks.js';
+import { PORT_COLORS, portModel } from './portmarks.js';
 
 const PLINTH_RADIUS_MM = 72; // mini plinth radius
 const PLINTH_DEPTH_MM = 8; // mini plinth thickness
@@ -38,6 +38,18 @@ const WATER_INSET_MM = 9; // water stays this far inside the farm's edge
 const WATER_SINK_MM = 3; // water starts this far under the farm's top
 const WATER_DEPTH_MM = 2.5; // water depth once full
 const FIGURE_LOOKS = [0x5a17, 0x91c3, 0x2e64]; // seeded residents in the scenes
+const CARRY_SCALE = 1.9; // carried resident drawn this much larger
+const PICK_LIFT_MM = 16; // drag path bows up this far midway
+const PICK_GROW_MS = 300; // picked piece grows to full size
+const PICK_FROM_SCALE = 0.35; // picked piece starts this small
+const TRAY_PICK = [0.16, 0.86]; // tray card spot until the overlay is measured
+const RESIDENT_PICK = [0.12, 0.5]; // resident card spot until measured
+const PORT_SCALE = 5; // port models drawn this much larger
+const PORT_STEM_SHOW_MM = 1.3; // port stem length, as in play
+const PORT_CHIP_MM = [12, 12, 3]; // wall chip behind each port
+const PORT_CHIP_COLOR = 0xc9c5bc; // wall chip concrete
+const PORT_POP_MS = [250, 380]; // first port appears, then one per step
+const PORT_GROW_MS = 260; // port grows in over this long
 
 const cell = (value) => value * CELL_MM; // cells to mm
 const story = (value) => value * STORY_MM; // stories to mm
@@ -45,12 +57,13 @@ const story = (value) => value * STORY_MM; // stories to mm
 // Mini pieces as puzzle records: family, footprint, stories, seed, mask, place
 const piece = (id, family, fp, h, x, y, z, seed) => ({ id, family, fp, h, seed, mask: 15, roof: false, x, y, z, rot: 0 });
 const SCENES = {
-  goal: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -0.5, -1, 1, 2019894483)] },
+  goal: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -1, -1, 1, 2019894483)] },
   place: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -1, -1, 1, 2019894483)] },
   move: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x1', 2, 0, -1, 1, 2019894483), piece(3, 'shop', '1x1', 1, -1, 0, 1, 1957903787)] },
-  residents: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -0.5, -1, 1, 2019894483)] },
-  power: { modules: [piece(1, 'generator', '1x1', 1, -2, -0.5, 0, 731), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483)] },
-  water: { modules: [piece(1, 'well', '1x1', 1, -2, -0.5, 0, 412), piece(2, 'housing', '1x1', 2, 1, -0.5, 0, 2019894483), piece(3, 'farm', '1x1', 1, 1, -0.5, 2, 88)] },
+  residents: { modules: [piece(1, 'podium', '2x2', 1, -1, -1, 0, 1527722567), piece(2, 'housing', '1x2', 2, -1, -1, 1, 2019894483)] },
+  ports: { modules: [], bare: true },
+  power: { modules: [piece(1, 'generator', '1x1', 1, -2, -1, 0, 731), piece(2, 'housing', '1x1', 2, 1, -1, 0, 2019894483)] },
+  water: { modules: [piece(1, 'well', '1x1', 1, -2, -1, 0, 412), piece(2, 'housing', '1x1', 2, 1, -1, 0, 2019894483), piece(3, 'farm', '1x1', 1, 1, -1, 2, 88)] },
 };
 
 // Rest matrix of a module record, as the main view places it
@@ -75,7 +88,8 @@ export function createTutorView(canvas, { prepare, partOf }) {
   const plinthShape = new THREE.CylinderGeometry(PLINTH_RADIUS_MM, PLINTH_RADIUS_MM, PLINTH_DEPTH_MM, PLINTH_SEGMENTS);
   plinthShape.rotateX(Math.PI / 2);
   plinthShape.translate(0, 0, -PLINTH_DEPTH_MM / 2);
-  scene.add(new THREE.Mesh(plinthShape, createPlinthMaterial(PLINTH_RADIUS_MM - RIM_INSET_MM, CELL_MM)));
+  const plinth = new THREE.Mesh(plinthShape, createPlinthMaterial(PLINTH_RADIUS_MM - RIM_INSET_MM, CELL_MM));
+  scene.add(plinth);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, VIEW_DISTANCE_MM * 3);
   camera.up.set(0, 0, 1);
   const target = new THREE.Vector3(0, 0, VIEW_LIFT_MM);
@@ -113,6 +127,28 @@ export function createTutorView(canvas, { prepare, partOf }) {
   function project(point) {
     projected.set(...point).project(camera);
     return [((projected.x + 1) / 2) * width, ((1 - projected.y) / 2) * height];
+  }
+
+  // Stage share point on a plane: normal and offset
+  const ray = new THREE.Vector3();
+  const look = new THREE.Vector3();
+  function onPlane([shareX, shareY], normal, offset) {
+    ray.set(shareX * 2 - 1, 1 - shareY * 2, -1).unproject(camera);
+    camera.getWorldDirection(look);
+    const along = (offset - ray.dot(normal)) / look.dot(normal);
+    return [ray.x + look.x * along, ray.y + look.y * along, ray.z + look.z * along];
+  }
+  const UP = new THREE.Vector3(0, 0, 1);
+  const facing = new THREE.Vector3(Math.cos(VIEW_AZIMUTH), Math.sin(VIEW_AZIMUTH), 0);
+  const across = new THREE.Vector3(-Math.sin(VIEW_AZIMUTH), Math.cos(VIEW_AZIMUTH), 0);
+  const level = (share, z) => onPlane(share, UP, z);
+  const upright = (share) => onPlane(share, facing, 0);
+
+  // Picked at a stage spot, carried along a bowed path to a point
+  function carryPath(spot, to) {
+    const from = level(spot, to[2]);
+    const mid = from.map((value, axis) => (value + to[axis]) / 2 + (axis === 2 ? PICK_LIFT_MM : 0));
+    return [from, mid, to];
   }
 
   // One module as a single instance with the game's material; geometry may arrive later
@@ -213,7 +249,7 @@ export function createTutorView(canvas, { prepare, partOf }) {
       const [, home] = parts.modules;
       const people = FIGURE_LOOKS.map((looks, index) => ({ ...figureNode(looks), from: [-30 + index * 16, -56, 0], at: 500 + index * 900 }));
       for (const person of people) parts.group.add(person.mesh);
-      const door = [cell(0), -cell(1) - 1, story(1) + 4];
+      const door = [cell(-0.5), -cell(1) - 1, story(1) + 4];
       const per = 2 * POINTS.needMet + POINTS.wantMet + POINTS.happy;
       return (t) => {
         let inside = 0;
@@ -232,17 +268,21 @@ export function createTutorView(canvas, { prepare, partOf }) {
     },
     place(parts) {
       const [, moving] = parts.modules;
-      const route = [[-70, -96, 60], [-40, -60, 52], [-12, -8, story(1) + LIFT_DROP_MM]];
       const rest = [-12.5, 0, story(1)];
-      return (t) => {
-        const drag = span(t, 600, 2300);
+      const hold = [0, -cell(1), story(2)];
+      const grip = (at) => at.map((value, axis) => value + hold[axis]);
+      const landing = grip([rest[0], rest[1], rest[2] + LIFT_DROP_MM]);
+      return (t, anchors = {}) => {
+        const spot = anchors.pick || TRAY_PICK;
         const fall = span(t, 2400, 2800, false);
         const settle = fall * fall;
-        const at = t < 2400 ? alongPath(route, drag) : [rest[0], rest[1], rest[2] + LIFT_DROP_MM * (1 - settle)];
-        moving.place([at[0] - rest[0], at[1] - rest[1], at[2] - rest[2]], t < 500 ? 0 : 1);
+        const held = t < 2400 ? alongPath(carryPath(spot, landing), span(t, 600, 2300)) : grip([rest[0], rest[1], rest[2] + LIFT_DROP_MM * (1 - settle)]);
+        const at = held.map((value, axis) => value - hold[axis]);
+        const grow = PICK_FROM_SCALE + (1 - PICK_FROM_SCALE) * span(t, 500, 500 + PICK_GROW_MS);
+        moving.place([at[0] - rest[0], at[1] - rest[1], at[2] - rest[2]], t < 500 ? 0 : grow);
         moving.setState(t < 2400 ? STATE_GHOST : STATE_NORMAL);
-        const grip = [at[0], at[1] - cell(1), at[2] + story(2)];
-        return { cursor: t < 600 ? { screen: 'tray', share: span(t, 0, 500), pressed: t > 450 } : { point: grip, pressed: t < 2400 }, tray: t < 600 ? 1 : 0 };
+        const cursor = t < 500 ? { screen: screenBetween(TUTORIAL_CURSOR_START, spot, span(t, 0, 450)), pressed: t > 420 } : { point: held, pressed: t < 2400 };
+        return { cursor, tray: t < 500 ? 1 : 0 };
       };
     },
     move(parts) {
@@ -273,23 +313,57 @@ export function createTutorView(canvas, { prepare, partOf }) {
       const [, home] = parts.modules;
       const person = figureNode(FIGURE_LOOKS[1]);
       parts.group.add(person.mesh);
-      const route = [[-76, -70, 50], [-40, -50, 56], [0, -cell(1) - 4, story(2) + 6]];
-      return (t) => {
-        const carry = span(t, 300, 1900);
+      const door = [cell(-0.5), -cell(1) - 4, story(2) + 6 + person.height * CARRY_SCALE];
+      return (t, anchors = {}) => {
+        const spot = anchors.pick || RESIDENT_PICK;
         const drop = span(t, 2000, 2300);
-        const at = alongPath(route, carry);
-        person.mesh.position.set(at[0], at[1], at[2] - person.height - drop * 6);
+        const at = alongPath(carryPath(spot, door), span(t, 600, 1900));
+        const size = CARRY_SCALE * span(t, 450, 650) * (1 - drop * 0.99);
+        person.mesh.visible = t > 450;
+        person.mesh.position.set(at[0], at[1], at[2] - person.height * size - drop * 6);
         person.mesh.rotation.y = Math.sin(t / 220) * 0.12 * (1 - drop);
-        person.mesh.scale.setScalar(t < 2000 ? 1 : 1 - drop * 0.99);
+        person.mesh.scale.setScalar(Math.max(0.01, size));
         home.setLit(t > 2300 ? 0.6 : 0);
-        return { cursor: { point: [at[0], at[1], at[2] + 2], pressed: t < 2000 }, card: t > 2300 ? Math.floor(span(t, 2400, 3600, false) * 5) : -1 };
+        const cursor = t < 500 ? { screen: screenBetween(TUTORIAL_CURSOR_START, spot, span(t, 0, 450)), pressed: t > 420 } : { point: [at[0], at[1], at[2] + 2], pressed: t < 2000 };
+        return { cursor, picked: t > 450, card: t > 2300 ? Math.floor(span(t, 2400, 3600, false) * 5) : -1 };
+      };
+    },
+    ports(parts) {
+      const basis = new THREE.Matrix4().makeBasis(across, UP, facing);
+      const grown = new THREE.Matrix4();
+      const models = TUTORIAL_PORTS.map((skin) => {
+        const holder = new THREE.Group();
+        const chipShape = new THREE.BoxGeometry(...PORT_CHIP_MM).translate(0, 0, -PORT_CHIP_MM[2] / 2);
+        const chip = new THREE.Mesh(chipShape, new THREE.MeshStandardMaterial({ color: PORT_CHIP_COLOR, roughness: 0.95 }));
+        chip.userData.dispose = () => {
+          chipShape.dispose();
+          chip.material.dispose();
+        };
+        const model = portModel(skin, PORT_STEM_SHOW_MM);
+        model.scale.setScalar(PORT_SCALE);
+        holder.add(chip, model);
+        holder.matrixAutoUpdate = false;
+        parts.group.add(holder);
+        return holder;
+      });
+      return (t, anchors = {}) => {
+        const spots = anchors.ports || [];
+        models.forEach((holder, index) => {
+          const from = PORT_POP_MS[0] + index * PORT_POP_MS[1];
+          const grow = span(t, from, from + PORT_GROW_MS);
+          holder.visible = grow > 0 && !!spots[index];
+          if (!holder.visible) return;
+          holder.matrix.copy(basis).setPosition(...upright(spots[index]));
+          holder.matrix.multiply(grown.makeScale(grow, grow, grow));
+        });
+        return { shown: models.filter((holder) => holder.visible).length };
       };
     },
     power(parts) {
       const [, home] = parts.modules;
-      const from = [cell(-1.5), cell(-0.5), story(0.55)];
-      const to = [cell(1.5), cell(-0.5), story(1.4)];
-      const pivot = [0, cell(-0.5) - 8, story(1.6)];
+      const from = [cell(-1.5), cell(-1), story(0.55)];
+      const to = [cell(1.5), cell(-1), story(1.4)];
+      const pivot = [0, cell(-1) - 8, story(1.6)];
       for (const point of [from, to]) parts.group.add(portNode(point, 'power'));
       const route = [[from[0], from[1] - STEM_LENGTH_MM, from[2]], pivot, [to[0], to[1] - STEM_LENGTH_MM, to[2]]];
       const wire = lineNode(route, lineMaterials.wire, WIRE_MM);
@@ -304,11 +378,11 @@ export function createTutorView(canvas, { prepare, partOf }) {
       };
     },
     water(parts) {
-      const from = [cell(-1.5), cell(-0.5), story(0.5)];
-      const to = [cell(1.5), cell(-0.5), story(2.5)];
+      const from = [cell(-1.5), cell(-1), story(0.5)];
+      const to = [cell(1.5), cell(-1), story(2.5)];
       parts.group.add(portNode(from, 'water'), portNode(to, 'water'));
       const lip = -STEM_LENGTH_MM - 1;
-      const corner = [cell(1.5), cell(-0.5) + lip - 2, story(0.5)];
+      const corner = [cell(1.5), cell(-1) + lip - 2, story(0.5)];
       const side = lineNode([[from[0], from[1] + lip, from[2]], corner], lineMaterials.side, PIPE_RADIUS_MM);
       const up = lineNode([corner, [to[0], to[1] + lip - 2, to[2]], [to[0], to[1] + lip, to[2]]], lineMaterials.up, PIPE_RADIUS_MM);
       parts.group.add(side.mesh, up.mesh);
@@ -324,7 +398,7 @@ export function createTutorView(canvas, { prepare, partOf }) {
         up.draw(climb);
         const fill = span(t, 3000, 3800);
         water.visible = fill > 0;
-        water.position.set(cell(1.5), cell(0), farm.top() - WATER_SINK_MM);
+        water.position.set(cell(1.5), cell(-0.5), farm.top() - WATER_SINK_MM);
         water.scale.z = Math.max(0.01, fill * WATER_DEPTH_MM);
         const tip = climb > 0 ? alongPath([corner, [to[0], to[1] + lip, to[2]]], climb) : run > 0 ? alongPath([[from[0], from[1] + lip, from[2]], corner], run) : alongPath([[-70, -80, 40], [from[0], from[1] + lip, from[2]]], span(t, 0, 550));
         return { cursor: { point: tip, pressed: t > 550 && t < 2950 }, climbing: climb > 0 && climb < 1 };
@@ -350,6 +424,7 @@ export function createTutorView(canvas, { prepare, partOf }) {
       if (!SCENES[id]) return false;
       fit();
       const group = new THREE.Group();
+      plinth.visible = !SCENES[id].bare;
       const modules = SCENES[id].modules.map(moduleNode);
       for (const node of modules) group.add(node.holder);
       stage = { id, group, modules, lines: [] };
@@ -362,11 +437,11 @@ export function createTutorView(canvas, { prepare, partOf }) {
       for (const node of modules) node.attach();
       return true;
     },
-    // Draws loop time t; returns overlay data
-    frame(t) {
+    // Draws loop time t; anchors are overlay spots as stage shares
+    frame(t, anchors = {}) {
       if (!stage) return null;
       if (canvas.clientWidth !== width || canvas.clientHeight !== height) fit();
-      const out = stage.update(t) || {};
+      const out = stage.update(t, anchors) || {};
       renderer.render(scene, camera);
       return out;
     },

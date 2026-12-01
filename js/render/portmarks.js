@@ -162,6 +162,31 @@ function hintParts() {
   };
 }
 
+// One port as the game draws it: stem, then its full skin; +z leaves the wall
+export function portModel(skin, stemMm) {
+  const group = new THREE.Group();
+  const geometries = [];
+  const materials = [];
+  const stemGeometry = new THREE.CylinderGeometry(STEM_MM, STEM_MM, stemMm, STEM_SIDES).rotateX(Math.PI / 2).translate(0, 0, stemMm / 2);
+  const stemMaterial = new THREE.MeshStandardMaterial({ color: STEM_COLOR, roughness: STEM_ROUGHNESS, metalness: 0 });
+  group.add(new THREE.Mesh(stemGeometry, stemMaterial));
+  geometries.push(stemGeometry);
+  materials.push(stemMaterial);
+  for (const part of glyphParts()[skin]) {
+    const material = new THREE.MeshBasicMaterial({ color: part.color, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(part.geometry, material);
+    mesh.position.z = stemMm + LIFT_MM;
+    mesh.scale.setScalar(SCALES.shown);
+    group.add(mesh);
+    geometries.push(part.geometry);
+    materials.push(material);
+  }
+  group.userData.dispose = () => {
+    for (const item of [...geometries, ...materials]) item.dispose();
+  };
+  return group;
+}
+
 // Port glyphs, depth tested like strings, plus the line drawing overlay
 // still() true skips the segment build (reduced motion, Skip animation)
 export function createPortMarks(view, still = () => false) {

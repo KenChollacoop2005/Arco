@@ -12,9 +12,9 @@ const store = new Map();
 globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)) };
 const { setupTutorial, sampleResults } = await import('../js/ui/tutorial.js');
 
-// Ken, Run E1: eight cards in this order, each looping every 3 to 5 seconds
-test('eight cards in order, each loop 3 to 5 s, the still frame inside the loop', () => {
-  assert.deepEqual(TUTORIAL_CARDS.map((card) => card.id), ['goal', 'place', 'move', 'residents', 'power', 'water', 'scoring', 'daily']);
+// Ken, Run E2: nine cards, Ports before Power, each looping every 3 to 5 seconds
+test('nine cards in order, each loop 3 to 5 s, the still frame inside the loop', () => {
+  assert.deepEqual(TUTORIAL_CARDS.map((card) => card.id), ['goal', 'place', 'move', 'residents', 'ports', 'power', 'water', 'scoring', 'daily']);
   for (const card of TUTORIAL_CARDS) {
     assert.ok(card.loopMs >= TUTORIAL_LOOP_RANGE[0] && card.loopMs <= TUTORIAL_LOOP_RANGE[1], card.id);
     assert.ok(card.stillMs > 0 && card.stillMs < card.loopMs, card.id);
@@ -91,7 +91,7 @@ test('the pop-up walks the cards with Next, Back and the keys, and the last card
   assert.equal(tutorial.maybeShow({ daily: true }), true);
   const sheet = document.body.querySelector('.tutorial-sheet');
   assert.equal(sheet.querySelector('.tutorial-title').textContent, COPY.tutorialCards.goal.title);
-  assert.equal(sheet.querySelectorAll('.tutorial-dot').length, 8);
+  assert.equal(sheet.querySelectorAll('.tutorial-dot').length, 9);
   assert.equal(sheet.querySelector('.tutorial-back').disabled, true);
   sheet.querySelector('.tutorial-next').click();
   assert.equal(sheet.querySelector('.tutorial-title').textContent, COPY.tutorialCards.place.title);

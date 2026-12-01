@@ -366,7 +366,7 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .feedback-send { min-width: 110px; }
 
 /* How to play: guided cards with a small scene each */
-.tutorial-sheet { --sheet-width: 600px; --tutorial-stage-height: 300px; --tutorial-gain: #2f7d4a; }
+.tutorial-sheet { --sheet-width: 600px; --tutorial-stage-height: 300px; --tutorial-gain: #2f7d4a; --tutorial-text-lines: 3; --tutorial-port-spot: 64px; }
 .tutorial-stage { position: relative; height: var(--tutorial-stage-height); overflow: hidden; border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.55); }
 .tutorial-canvas { display: block; width: 100%; height: 100%; }
 .tutorial-stage.is-flat .tutorial-canvas { visibility: hidden; }
@@ -376,7 +376,7 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .tutorial-press { fill: none; stroke: var(--blue); stroke-width: 1.4; opacity: 0; }
 .tutorial-cursor.is-pressed .tutorial-press { opacity: 0.8; }
 .tutorial-title { font-size: 24px; }
-.tutorial-text { min-height: 3em; }
+.tutorial-text { height: calc(var(--tutorial-text-lines) * 1.45em); overflow: hidden; }
 .tutorial-nav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
 .tutorial-dots { display: flex; justify-content: center; gap: 6px; }
 .tutorial-dot { width: 10px; height: 10px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: none; }
@@ -396,6 +396,20 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .tutorial-tray { position: absolute; left: 10px; bottom: 10px; display: grid; gap: 4px; padding: 6px 8px; border: 1.5px solid var(--ink); background: var(--sheet-paper); }
 .tutorial-tray-card { padding: 6px 10px; border: 1px solid var(--ink); font-size: 12px; }
 .tutorial-tray.is-lifted .tutorial-tray-card { border-style: dashed; color: var(--ink-soft); }
+.tutorial-resident-tray { top: 50%; bottom: auto; transform: translateY(-50%); }
+.tutorial-mini-card { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 6px; border: 1px solid var(--ink); font-size: 11px; white-space: nowrap; }
+.tutorial-mini-face { fill: var(--ink-soft); }
+.tutorial-mini-card.is-taken { border-style: dashed; color: var(--ink-soft); }
+.tutorial-mini-card.is-taken .tutorial-mini-face { opacity: 0.25; }
+.tutorial-ports { position: absolute; inset: 14px 10px; display: grid; grid-template-columns: repeat(6, 1fr); align-content: center; gap: 8px 6px; }
+.tutorial-port { display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; opacity: 0; transition: opacity 0.2s; }
+.tutorial-port.is-on { opacity: 1; }
+.tutorial-port:nth-child(4) { border-left: 1px solid var(--hairline); }
+.tutorial-port-spot { display: block; width: 100%; height: var(--tutorial-port-spot); }
+.tutorial-port-name { font: 600 11px var(--font-mono); letter-spacing: 0.04em; }
+.tutorial-port.is-power .tutorial-port-name { color: #a37d0b; }
+.tutorial-port.is-water .tutorial-port-name { color: #2f7fc4; }
+.tutorial-port-line { font-size: 11px; line-height: 1.3; color: var(--ink-soft); }
 .tutorial-undo { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1.5px solid var(--ink); background: var(--sheet-paper); font-size: 12px; opacity: 0.25; }
 .tutorial-undo.is-on { opacity: 1; box-shadow: inset 0 -3px 0 var(--ink); }
 .tutorial-undo kbd { font: 600 11px var(--font-mono); }
@@ -431,4 +445,8 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
   .tutorial-nav { grid-template-columns: 1fr auto; }
   .tutorial-dots { grid-column: 1 / -1; grid-row: 1; }
   .tutorial-results { inset: 12px 8%; }
+  .tutorial-sheet { --tutorial-text-lines: 5; --tutorial-port-spot: 40px; }
+  .tutorial-ports { grid-template-columns: repeat(3, 1fr); inset: 6px; }
+  .tutorial-port:nth-child(4) { border-left: 0; }
+  .tutorial-port-line { font-size: 10px; }
 }

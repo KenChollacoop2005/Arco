@@ -5,12 +5,15 @@ export const TUTORIAL_CARDS = [
   { id: 'place', loopMs: 4000, stillMs: 2600 },
   { id: 'move', loopMs: 4800, stillMs: 3400 },
   { id: 'residents', loopMs: 4600, stillMs: 3600 },
+  { id: 'ports', loopMs: 4000, stillMs: 3800 },
   { id: 'power', loopMs: 4400, stillMs: 3600 },
   { id: 'water', loopMs: 4600, stillMs: 3800 },
   { id: 'scoring', loopMs: 4800, stillMs: 4000 },
   { id: 'daily', loopMs: 4000, stillMs: 3000 },
 ]; // card order, loop length and the still frame for reduced motion
 export const TUTORIAL_LOOP_RANGE = [3000, 5000]; // every loop lasts this long, ms
+export const TUTORIAL_CURSOR_START = [0.02, 1.08]; // cursor enters from here, share of the stage
+export const TUTORIAL_PORTS = ['power-source', 'power-relay', 'power', 'water-source', 'water-out', 'water-in']; // port models on the Ports card, in order
 export const TUTORIAL_SEEN_KEY = 'arco.tutorial.seen'; // set once finished or skipped on this device
 
 const pointsWord = (value) => `${Math.abs(value)} ${Math.abs(value) === 1 ? 'point' : 'points'}`;
@@ -39,6 +42,9 @@ export function fillTutorial(template, numbers = tutorialNumbers()) {
     return numbers[name];
   });
 }
+
+// Screen point between two, by share
+export const screenBetween = (from, to, share) => from.map((value, axis) => value + (to[axis] - value) * share);
 
 // Loop time, or the still frame under reduced motion
 export function loopTime(card, elapsedMs, reduced) {

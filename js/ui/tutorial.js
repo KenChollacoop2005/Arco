@@ -2,15 +2,14 @@ import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
 import { traitIcon } from './residentview.js';
 import { POINTS } from '../config.js';
-import { TUTORIAL_CARDS, TUTORIAL_SEEN_KEY, fillTutorial, loopTime, span, stepFor, tutorialDue } from '../core/tutorial.js';
+import { TUTORIAL_CARDS, TUTORIAL_SEEN_KEY, TUTORIAL_PORTS, fillTutorial, loopTime, span, stepFor, tutorialDue } from '../core/tutorial.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CURSOR_PATH = 'M1 1L1 17L5.5 12.8L8.6 19.6L11.4 18.3L8.4 11.7L14.4 11.4Z'; // drawn arrow, 16 unit box
 const CURSOR_HOT = [1, 1]; // arrow tip in its box
 const STILL_REDRAW_MS = 400; // still frame redraw while meshes arrive
 const STILL_REDRAWS = 15; // still frame redraws before it rests
-const TRAY_SPOT = [0.16, 0.86]; // tray card centre, share of the stage
-const CURSOR_START = [0.02, 1.08]; // cursor enters from here, share of the stage
+const RESIDENT_PICKED = 1; // tray resident the cursor picks up
 const SAMPLE_RESULTS = { needs: 6, wants: 4, hates: 1, happy: 2, unused: 3 }; // counts on the sample results sheet
 const SAMPLE_SHARE = 1.08; // sample result over par
 const STREAK_FROM = 4; // sample streak before the page turns
@@ -172,9 +171,10 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
       }
       if (card.id === 'place') {
         const tray = node('div', 'tutorial-tray');
-        tray.append(node('span', 'sheet-kicker', COPY.tutorialTray), node('span', 'tutorial-tray-card', COPY.tutorialTrayPiece));
+        const pick = node('span', 'tutorial-tray-card', COPY.tutorialTrayPiece);
+        tray.append(node('span', 'sheet-kicker', COPY.tutorialTray), pick);
         overlay.append(tray);
-        parts = { tray };
+        parts = { tray, pick };
       }
       if (card.id === 'move') {
         const undo = node('div', 'tutorial-undo');
@@ -204,8 +204,32 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
         row(COPY.tutorialCardRows.wants, trait('want'));
         row(COPY.tutorialCardRows.hates, trait('hate'));
         row(COPY.tutorialCardRows.dream, trait('dream'));
-        overlay.append(sheet);
-        parts = { sheet, items };
+        const tray = node('div', 'tutorial-tray tutorial-resident-tray');
+        tray.append(node('span', 'sheet-kicker', COPY.tutorialResidentTray));
+        const cards = COPY.tutorialResidentNames.map((name) => {
+          const mini = node('span', 'tutorial-mini-card');
+          const face = svgNode('svg', { class: 'tutorial-mini-face', viewBox: '0 0 12 16', width: 12, height: 16 });
+          face.append(svgNode('circle', { cx: 6, cy: 4, r: 3 }), svgNode('rect', { x: 2.5, y: 8, width: 7, height: 8, rx: 3 }));
+          mini.append(face, node('span', '', name));
+          tray.append(mini);
+          return mini;
+        });
+        overlay.append(tray, sheet);
+        parts = { sheet, items, cards, pick: cards[RESIDENT_PICKED] };
+      }
+      if (card.id === 'ports') {
+        const board = node('div', 'tutorial-ports');
+        const spots = [];
+        const labels = TUTORIAL_PORTS.map((skin) => {
+          const entry = node('div', `tutorial-port is-${skin.startsWith('power') ? 'power' : 'water'}`);
+          const spot = node('span', 'tutorial-port-spot');
+          entry.append(spot, node('strong', 'tutorial-port-name', COPY.tutorialPorts[skin].name), node('span', 'tutorial-port-line', COPY.tutorialPorts[skin].line));
+          board.append(entry);
+          spots.push(spot);
+          return entry;
+        });
+        overlay.append(board);
+        parts = { labels, spots };
       }
       if (card.id === 'scoring') {
         const { rows, total, par } = sampleResults();
@@ -266,12 +290,7 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
         cursor.style.visibility = 'hidden';
         return;
       }
-      let point;
-      if (state.screen === 'tray') {
-        const from = [CURSOR_START[0] * size[0], CURSOR_START[1] * size[1]];
-        const to = [TRAY_SPOT[0] * size[0], TRAY_SPOT[1] * size[1]];
-        point = from.map((value, axis) => value + (to[axis] - value) * state.share);
-      } else point = view.project(state.point);
+      const point = state.screen ? [state.screen[0] * size[0], state.screen[1] * size[1]] : view.project(state.point);
       cursor.style.visibility = 'visible';
       cursor.classList.toggle('is-pressed', !!state.pressed);
       place(cursor, [point[0] - CURSOR_HOT[0], point[1] - CURSOR_HOT[1]]);
@@ -309,17 +328,34 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
       }
       if (card.id === 'place') parts.tray.classList.toggle('is-lifted', out.tray === 0);
       if (card.id === 'move') parts.undo.classList.toggle('is-on', !!out.undo);
+      if (card.id === 'ports') parts.labels.forEach((label, at) => label.classList.toggle('is-on', at < out.shown));
       if (card.id === 'residents') {
+        parts.pick.classList.toggle('is-taken', !!out.picked);
         parts.sheet.classList.toggle('is-on', out.card >= 0);
         parts.items.forEach((item, at) => item.classList.toggle('is-lit', out.card > at));
       }
+    }
+
+    // Centre of an overlay element, as shares of the stage
+    function shareOf(element) {
+      if (!element || !element.getBoundingClientRect) return null;
+      const box = stage.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
+      if (!box.width || !box.height) return null;
+      return [(rect.left + rect.width / 2 - box.left) / box.width, (rect.top + rect.height / 2 - box.top) / box.height];
+    }
+
+    function anchors() {
+      const pick = shareOf(parts.pick);
+      const ports = parts.spots ? parts.spots.map(shareOf) : null;
+      return { ...(pick ? { pick } : {}), ...(ports && ports.every(Boolean) ? { ports } : {}) };
     }
 
     function frame(now) {
       const card = TUTORIAL_CARDS[index];
       const t = loopTime(card, now - started, reducedMotion());
       if (hasScene) {
-        const out = view.frame(t);
+        const out = view.frame(t, anchors());
         if (out) drawScene(out, card);
       } else drawFlat(card, t);
     }
