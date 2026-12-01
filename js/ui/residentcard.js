@@ -2,11 +2,27 @@ import { COPY } from './copy.js';
 import { traitText, traitIcon } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
+import { residentId } from '../core/residentid.js';
+import { avatarFigureEl } from './profilepage.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ID_PHOTO_SIZE = 112; // ID photo frame, px, framed as the profile avatar
+const STAMP_VIEW = 100; // stamp view box, units
+const STAMP_RINGS = [47, 41]; // stamp outer and inner ring radii, units
+const STAMP_RING_WIDTHS = [3, 1.4]; // stamp ring line weights, units
+const STAMP_TEXT_RADIUS = 33; // ring lettering path radius, units
+const SIGN_STROKE = 1.1; // signature pen width, units
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function svgNode(tag, attributes = {}) {
+  const element = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
   return element;
 }
 
@@ -101,21 +117,73 @@ function detailsDrawer(spec) {
   return drawer;
 }
 
-// Paper ID card of a saved resident; hooks: nameOf(id), equipped(record), equip(record) resolves {ok, error}
-export function renderResidentCard(body, record, { nameOf, equipped, equip }) {
-  const origin = residentOrigin(record);
-  const spec = residentSpec(record.looks);
-  const card = node('article', 'id-card');
+// Office stamp: two rings, lettering round the edge, a word in the middle
+function stampSvg(spot, key) {
+  const half = STAMP_VIEW / 2;
+  const svg = svgNode('svg', { class: 'rid-stamp', viewBox: `0 0 ${STAMP_VIEW} ${STAMP_VIEW}`, 'aria-hidden': 'true' });
+  svg.style.setProperty('--stamp-turn', `${spot.turn}deg`);
+  svg.style.setProperty('--stamp-dx', String(spot.dx));
+  svg.style.setProperty('--stamp-dy', String(spot.dy));
+  STAMP_RINGS.forEach((radius, index) => svg.append(svgNode('circle', { cx: half, cy: half, r: radius, fill: 'none', 'stroke-width': STAMP_RING_WIDTHS[index] })));
+  const pathId = `rid-stamp-ring-${key}`;
+  const r = STAMP_TEXT_RADIUS;
+  svg.append(svgNode('path', { id: pathId, d: `M${half - r} ${half}a${r} ${r} 0 1 1 ${r * 2} 0a${r} ${r} 0 1 1 ${-r * 2} 0`, fill: 'none', stroke: 'none' }));
+  const ring = svgNode('text', { class: 'rid-stamp-ring' });
+  const along = svgNode('textPath', { href: `#${pathId}`, textLength: Math.round(2 * Math.PI * r - 8), lengthAdjust: 'spacing' });
+  along.textContent = `${COPY.idStampRing} ·`;
+  ring.append(along);
+  const centre = svgNode('text', { class: 'rid-stamp-centre', x: half, y: half + 4, 'text-anchor': 'middle' });
+  centre.textContent = COPY.idStampCentre;
+  svg.append(ring, centre, svgNode('path', { d: `M${half - 20} ${half - 10}h40M${half - 20} ${half + 10}h40`, fill: 'none', 'stroke-width': 1.2 }));
+  return svg;
+}
+
+// Signature in pen over a line, its small label below
+function signatureEl(signature) {
+  const wrap = node('div', 'rid-sign');
+  const svg = svgNode('svg', { class: 'rid-signature', viewBox: signature.box.join(' '), preserveAspectRatio: 'xMinYMax meet', 'aria-hidden': 'true' });
+  svg.append(svgNode('path', { d: signature.d, fill: 'none', 'stroke-width': SIGN_STROKE, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  wrap.append(svg, node('span', 'rid-label', COPY.idSignature));
+  return wrap;
+}
+
+function field(list, label, value, className = '') {
+  const holder = node('div', `rid-field ${className}`.trim());
+  holder.append(node('dt', 'rid-label', label), node('dd', '', value));
+  list.append(holder);
+}
+
+// Resident ID: photo under the stamp, number, name, issue date, source, signature, machine line
+function residentIdCard(record, origin, id) {
+  const card = node('article', 'resident-id');
   card.dataset.rarity = origin.rarity;
-  const head = node('header', 'id-card-head');
-  const title = node('div', 'id-card-title');
-  title.append(node('h3', 'id-card-name', record.name), rarityTag(origin.rarity));
-  const meta = node('dl', 'id-card-meta');
-  metaRow(meta, COPY.cardSource, nameIn(COPY.residentSources, origin.source));
-  metaRow(meta, COPY.cardCollected, collectedText(origin.collected));
-  head.append(title, meta);
-  const columns = node('div', 'id-card-cols');
-  columns.append(personality(record, nameOf), buildColumn(spec));
+  if (id.holo) card.dataset.holo = 'true';
+  card.setAttribute('aria-label', fill(COPY.idLabel, { name: record.name }));
+  const head = node('header', 'rid-head');
+  head.append(node('span', 'rid-heading', COPY.idHeading), node('span', 'rid-number', id.number));
+  // Rarity band; .rid-band-holo is the hook for a later shimmer
+  const band = node('div', 'rid-band');
+  band.setAttribute('aria-hidden', 'true');
+  band.append(node('span', 'rid-band-holo'));
+  const photo = node('div', 'rid-photo');
+  photo.append(avatarFigureEl({ looks: record.looks, name: record.name, rarity: origin.rarity }, `id:${record.looks}`, ID_PHOTO_SIZE), stampSvg(id.stamp, record.looks));
+  const fields = node('dl', 'rid-fields');
+  field(fields, COPY.idName, record.name, 'rid-name');
+  field(fields, COPY.idIssued, collectedText(origin.collected));
+  field(fields, COPY.idSource, nameIn(COPY.residentSources, origin.source));
+  field(fields, COPY.idClass, COPY.rarityNames[origin.rarity] || origin.rarity);
+  const side = node('div', 'rid-side');
+  side.append(fields, signatureEl(id.signature));
+  const body = node('div', 'rid-body');
+  body.append(photo, side);
+  const machine = node('p', 'rid-mrz', id.machine);
+  machine.setAttribute('aria-hidden', 'true');
+  card.append(head, band, body, machine);
+  return card;
+}
+
+// Equip to profile under the ID; reads Equipped while it is the avatar
+function equipRow(record, equipped, equip) {
   const actions = node('div', 'id-card-actions');
   const button = node('button', 'primary id-card-equip');
   button.type = 'button';
@@ -124,6 +192,7 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip }) {
   const setEquipped = (on) => {
     button.textContent = on ? COPY.cardEquipped : COPY.cardEquip;
     button.disabled = on;
+    button.classList.toggle('is-equipped', on);
   };
   setEquipped(equipped(record));
   button.addEventListener('click', async () => {
@@ -134,7 +203,27 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip }) {
     setEquipped(result.ok || equipped(record));
   });
   actions.append(button, status);
-  card.append(head, columns, detailsDrawer(spec), actions);
-  body.replaceChildren(card);
-  return card;
+  return actions;
+}
+
+// A saved resident's ID card and File, side by side; hooks: nameOf(id), equipped(record), equip(record) resolves {ok, error}
+export function renderResidentCard(body, record, { nameOf, equipped, equip }) {
+  const origin = residentOrigin(record);
+  const spec = residentSpec(record.looks);
+  const id = residentId(record, origin.rarity);
+  const idColumn = node('div', 'resident-id-col');
+  idColumn.append(residentIdCard(record, origin, id), equipRow(record, equipped, equip));
+  const file = node('article', 'id-card resident-file');
+  file.dataset.rarity = origin.rarity;
+  const head = node('header', 'id-card-head');
+  const title = node('div', 'id-card-title');
+  title.append(node('h3', 'id-card-name', COPY.fileHeading), rarityTag(origin.rarity));
+  head.append(title, node('span', 'rid-number', id.number));
+  const columns = node('div', 'id-card-cols');
+  columns.append(personality(record, nameOf), buildColumn(spec));
+  file.append(head, columns, detailsDrawer(spec));
+  const pair = node('div', 'resident-pair');
+  pair.append(idColumn, file);
+  body.replaceChildren(pair);
+  return pair;
 }

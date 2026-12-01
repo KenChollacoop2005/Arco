@@ -660,9 +660,8 @@ body[data-mode='collection'] .section-controls { display: none; }
 .id-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1.5px solid var(--ink); }
 .id-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .id-card-name { margin: 0; font: 800 26px/1 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
-.id-card-meta { display: grid; grid-template-columns: auto auto; gap: 1px 10px; margin: 0; font: 11px/1.4 var(--font-mono); }
-.id-card-meta dt, .id-card-facts dt, .id-card-numbers dt { color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; font: 10px/1.6 var(--font-mono); }
-.id-card-meta dd, .id-card-facts dd, .id-card-numbers dd { margin: 0; }
+.id-card-facts dt, .id-card-numbers dt { color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; font: 10px/1.6 var(--font-mono); }
+.id-card-facts dd, .id-card-numbers dd { margin: 0; }
 .id-card-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
 .id-card-col { display: grid; align-content: start; gap: 8px; }
 .id-card-heading { margin: 0; font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; border-bottom: 1px solid var(--hairline); padding-bottom: 4px; }
@@ -692,6 +691,101 @@ body[data-mode='collection'] .section-controls { display: none; }
 .id-card-status { font-size: 12px; color: var(--ink-soft); }
 @media (max-width: 520px) {
   .id-card-cols { grid-template-columns: 1fr; }
+}
+
+/* ID card and File side by side, stacked when the column is narrow */
+.archive-resident { container-type: inline-size; }
+.resident-pair { display: grid; gap: 18px; align-items: start; }
+.resident-id-col { display: grid; gap: 10px; }
+@container (min-width: 620px) {
+  .resident-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .resident-file .id-card-cols { grid-template-columns: 1fr; }
+}
+.resident-file .id-card-name { font-size: 22px; }
+.resident-file .rid-number { font: 11px var(--font-mono); letter-spacing: 0.08em; color: var(--ink-soft); }
+.id-card-equip.is-equipped:disabled { opacity: 1; background: transparent; color: var(--ink); border: 1px solid var(--ink-soft); }
+
+/* Resident ID: a citizen card in paper and ink */
+.resident-id {
+  --ink: #1d1e20;
+  --ink-soft: #5f5d58;
+  --hairline: rgba(29, 30, 32, 0.18);
+  --paper-deep: #ebe7dc;
+  --rid-edge: var(--resident-common);
+  --rid-pad: 14px;
+  --rid-photo: 112px;
+  --signature-ink: #1f2f78;
+  --stamp-ink: #2346c7;
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 12px var(--rid-pad) 0;
+  overflow: hidden;
+  border: 1px solid rgba(29, 30, 32, 0.45);
+  border-radius: 10px;
+  background-color: var(--sheet-paper);
+  background-image:
+    linear-gradient(var(--sheet-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sheet-grid-minor) 1px, transparent 1px);
+  background-size: var(--sheet-grid) var(--sheet-grid);
+  color: var(--ink);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.resident-id[data-rarity='rare'] { --rid-edge: var(--resident-rare); }
+.resident-id[data-rarity='landmark'] { --rid-edge: var(--resident-landmark); }
+.resident-id[data-rarity='exotic'] { --rid-edge: var(--resident-exotic); }
+.rid-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rid-heading { font: 800 15px/1 var(--font-wordmark); letter-spacing: 0.16em; text-transform: uppercase; }
+.rid-number { font: 600 12px/1 var(--font-mono); letter-spacing: 0.08em; }
+/* Rarity band; Landmark and Exotic get a shimmer in .rid-band-holo later */
+.rid-band { position: relative; height: 9px; margin: 0 calc(var(--rid-pad) * -1); background: var(--rid-edge); }
+.rid-band-holo { position: absolute; inset: 0; display: none; }
+.rid-body { display: grid; grid-template-columns: var(--rid-photo) minmax(0, 1fr); gap: 4px 28px; align-items: start; }
+.rid-photo { position: relative; width: var(--rid-photo); height: var(--rid-photo); }
+.rid-photo .sheet-portrait { width: 100%; height: 100%; }
+/* Office stamp over the photo's lower right corner */
+.rid-stamp {
+  position: absolute;
+  right: -18px;
+  bottom: -14px;
+  width: 62px;
+  height: 62px;
+  overflow: visible;
+  color: var(--stamp-ink);
+  opacity: 0.72;
+  mix-blend-mode: multiply;
+  transform: translate(calc(var(--stamp-dx) * 100%), calc(var(--stamp-dy) * 100%)) rotate(var(--stamp-turn));
+  pointer-events: none;
+}
+.rid-stamp circle, .rid-stamp path { stroke: currentColor; }
+.rid-stamp-ring { fill: currentColor; font: 600 10px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.rid-stamp-centre { fill: currentColor; font: 800 15px var(--font-wordmark); letter-spacing: 0.1em; text-transform: uppercase; }
+.rid-side { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.rid-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.rid-field { min-width: 0; }
+.rid-field dd { margin: 0; font: 12px/1.3 var(--font-mono); overflow-wrap: anywhere; }
+.rid-name { grid-column: 1 / -1; }
+.rid-name dd { font: 800 21px/1 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
+.rid-label { display: block; font: 9px/1.4 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+.rid-sign { display: grid; gap: 2px; }
+.rid-signature { display: block; width: min(100%, 170px); height: 34px; padding-bottom: 2px; border-bottom: 1px solid var(--ink-soft); overflow: visible; }
+.rid-signature path { stroke: var(--signature-ink); }
+/* Machine line fills the card width: 36 characters, mono advance 0.6em */
+.rid-mrz {
+  margin: 0 calc(var(--rid-pad) * -1);
+  padding: 7px var(--rid-pad) 9px;
+  border-top: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.55);
+  font: 500 calc((100cqi - var(--rid-pad) * 2) / 36 / 0.62)/1 var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+@container (max-width: 330px) {
+  .resident-id { --rid-photo: 92px; --rid-pad: 12px; }
+  .rid-body { column-gap: 24px; }
+  .rid-name dd { font-size: 18px; }
 }
 
 /* Placing and moving residents */
