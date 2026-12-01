@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFakeDom } from './fakedom.js';
 import { COPY } from '../js/ui/copy.js';
-import { titleStrokes, TITLE_VIEW } from '../js/core/titleart.js';
+import { titleStrokes, TITLE_VIEW, TITLE_START } from '../js/core/titleart.js';
 
 installFakeDom();
 const { setupTitleScreen } = await import('../js/ui/titlescreen.js');
@@ -20,7 +20,31 @@ test('the drawn title is seeded: the same strokes every load, inside its view bo
       assert.ok(numbers[index] >= 0 && numbers[index] <= TITLE_VIEW[0], `x ${numbers[index]}`);
       assert.ok(numbers[index + 1] >= 0 && numbers[index + 1] <= TITLE_VIEW[1], `y ${numbers[index + 1]}`);
     }
-    assert.ok(stroke.order >= 0 && stroke.order <= first.steps);
+    assert.ok(stroke.at >= 0 && stroke.dur > 0 && stroke.at + stroke.dur <= first.total);
+  }
+});
+
+// Ken, Run D1: A, then R, then C, then O, each with its own moment, 3 to 4 seconds in all
+test('the title builds letter by letter in 3 to 4 seconds, each letter with its own motion', () => {
+  const { strokes, total } = titleStrokes();
+  assert.ok(total >= 3000 && total <= 4000, `total ${total} ms`);
+  assert.ok(TITLE_START.A < TITLE_START.R && TITLE_START.R < TITLE_START.C && TITLE_START.C < TITLE_START.O);
+  const inks = strokes.filter((stroke) => stroke.kind === 'ink');
+  const letterOf = (stroke) => ['A', 'R', 'C', 'O'].findLast((key) => stroke.at >= TITLE_START[key]);
+  const motions = (key) => new Set(inks.filter((stroke) => letterOf(stroke) === key).map((stroke) => stroke.motion));
+  assert.deepEqual([...motions('A')], ['pour'], 'A: outline then the fill pours in');
+  assert.deepEqual([...motions('R')], ['pour', 'turn'], 'R: fill, then the leg folds out');
+  assert.deepEqual([...motions('C')], ['pour', 'turn'], 'C: arms, then the curved side swings round');
+  assert.deepEqual([...motions('O')], ['pour', 'lower'], 'O: cast, then the crane lowers the top');
+  const leg = inks.find((stroke) => stroke.motion === 'turn' && letterOf(stroke) === 'R');
+  assert.ok(inks.filter((stroke) => letterOf(stroke) === 'R').every((stroke) => stroke.at <= leg.at), 'the leg comes last');
+  const swing = inks.find((stroke) => stroke.motion === 'turn' && letterOf(stroke) === 'C');
+  assert.ok(strokes.some((stroke) => stroke.kind === 'pencil' && stroke.motion === 'turn' && stroke.at === swing.at && stroke.dur === swing.dur), 'the compass radius swings with it');
+  const top = inks.find((stroke) => stroke.motion === 'lower');
+  assert.ok(strokes.some((stroke) => stroke.motion === 'reel' && stroke.at === top.at && stroke.dur === top.dur), 'the crane cable pays out as the top lowers');
+  assert.ok(strokes.some((stroke) => stroke.kind === 'wire' && stroke.fill && stroke.motion === 'drawfill'), 'the formwork corner stays');
+  for (const key of ['A', 'R', 'C', 'O']) {
+    assert.ok(strokes.some((stroke) => (stroke.kind === 'pencil' || stroke.kind === 'dim') && letterOf(stroke) === key), `${key}: construction lines alongside`);
   }
 });
 
@@ -94,6 +118,31 @@ test('signed out: Sign in and Sign up open the form inline under their pair; the
   title.hide();
   title.show();
   assert.equal(screen.querySelector('.title-signin-form'), null, 'closed on the next visit');
+});
+
+test('the build plays once per page load; a click or a key skips it; reduced motion shows the finished title', () => {
+  let reduced = false;
+  const screen = document.createElement('section');
+  const title = setupTitleScreen(fakeApi(), { screen, reducedMotion: () => reduced, hooks: { today: () => '2026-12-01', accountDailies: () => null, afterSignIn: () => {} } });
+  const artOf = (host) => host.children[0].children[0];
+  const drawing = () => artOf(screen).classList.contains('is-drawing');
+  title.show({ animate: true });
+  assert.equal(drawing(), true);
+  screen.dispatch('pointerdown');
+  assert.equal(drawing(), false, 'a click skips to the end');
+  title.hide();
+  title.show({ animate: true });
+  assert.equal(drawing(), false, 'once per load');
+  const again = document.createElement('section');
+  const second = setupTitleScreen(fakeApi(), { screen: again, reducedMotion: () => reduced, hooks: { today: () => '2026-12-01', accountDailies: () => null, afterSignIn: () => {} } });
+  second.show({ animate: true });
+  for (const handler of window.listeners.keydown) handler({ key: 'a', target: again, stopPropagation() {} });
+  assert.equal(artOf(again).classList.contains('is-drawing'), false, 'a key skips');
+  second.hide();
+  reduced = true;
+  const third = document.createElement('section');
+  setupTitleScreen(fakeApi(), { screen: third, reducedMotion: () => reduced, hooks: { today: () => '2026-12-01', accountDailies: () => null, afterSignIn: () => {} } }).show({ animate: true });
+  assert.equal(artOf(third).classList.contains('is-drawing'), false, 'reduced motion: finished title');
 });
 
 test('signed in: Played or the streak from the account, the Collection opens', () => {

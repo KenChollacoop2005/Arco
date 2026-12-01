@@ -5,8 +5,6 @@
   --title-room: clamp(32px, 9vh, 110px); /* paper above the title */
   --title-button-width: 340px; /* menu column width */
   --title-button-height: 56px; /* menu buttons, easy to hit */
-  --title-draw-ms: 520ms; /* one stroke drawing in */
-  --title-draw-step: 40ms; /* pause between strokes */
   --title-ink-wash: #1d1e20; /* solid letter ink */
   --title-form-fill: rgba(29, 30, 32, 0.08); /* formwork boards, a pale wash */
   --boot-cover-max: 15s; /* paper lifts by itself if start up never ends */
@@ -58,23 +56,50 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
 .title-art .title-dim { stroke: var(--check-ink); }
 .title-dim-label { fill: var(--check-ink); font: 15px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; paint-order: stroke; stroke: var(--sheet-paper); stroke-width: 6px; }
 
-/* Draw-in on load, stroke by stroke */
-.title-art.is-drawing path { animation: title-draw var(--title-draw-ms) ease-out both; animation-delay: calc(var(--order) * var(--title-draw-step)); stroke-dasharray: 1 2; }
-.title-art.is-drawing .is-filled { animation-name: title-fill; }
-.title-art.is-drawing text { animation: title-fade var(--title-draw-ms) ease-out both; animation-delay: calc(var(--order) * var(--title-draw-step)); }
+/* Build on load, letter by letter: each piece waits --at, then runs --dur */
+.title-art [data-motion] { transform-box: view-box; transform-origin: var(--origin, 0 0); }
+.title-art.is-drawing [data-motion] { animation: var(--dur) ease-out var(--at) both; }
+.title-art.is-drawing [data-motion='draw'] { animation-name: title-draw; stroke-dasharray: 1 2; }
+.title-art.is-drawing [data-motion='drawfill'] { animation-name: title-drawfill; stroke-dasharray: 1 2; }
+.title-art.is-drawing [data-motion='pour'] { animation-name: title-pour; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+.title-art.is-drawing [data-motion='turn'] { animation-name: title-turn; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+.title-art.is-drawing [data-motion='lower'] { animation-name: title-lower; animation-timing-function: ease-in-out; }
+.title-art.is-drawing [data-motion='reel'] { animation-name: title-reel; animation-timing-function: ease-in-out; }
+.title-art.is-drawing [data-motion='fade'] { animation-name: title-fade; }
 @keyframes title-draw {
   from { stroke-dashoffset: 1; opacity: 0; }
   2% { opacity: 1; }
   to { stroke-dashoffset: 0; opacity: 1; }
 }
-@keyframes title-fill {
-  from { stroke-dashoffset: 1; fill-opacity: 0; }
+@keyframes title-drawfill {
+  from { stroke-dashoffset: 1; fill-opacity: 0; opacity: 0; }
+  2% { opacity: 1; }
   60% { stroke-dashoffset: 0; fill-opacity: 0; }
-  to { stroke-dashoffset: 0; fill-opacity: 1; }
+  to { stroke-dashoffset: 0; fill-opacity: 1; opacity: 1; }
+}
+/* Concrete fills from the base up */
+@keyframes title-pour {
+  from { clip-path: inset(100% -2px -2px -2px); }
+  to { clip-path: inset(-2px); }
+}
+@keyframes title-turn {
+  from { transform: rotate(var(--turn)); opacity: 0; }
+  12% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes title-lower {
+  from { transform: translateY(var(--drop)); opacity: 0; }
+  10% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes title-reel {
+  from { transform: scaleY(var(--reel)); opacity: 0; }
+  10% { opacity: 1; }
+  to { transform: none; opacity: 1; }
 }
 @keyframes title-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .title-art.is-drawing path, .title-art.is-drawing text { animation: none; stroke-dasharray: none; }
+  .title-art.is-drawing [data-motion] { animation: none; stroke-dasharray: none; }
 }
 
 .title-tagline { margin: 6px 0 28px; font-size: 17px; color: var(--ink-soft); text-align: center; }

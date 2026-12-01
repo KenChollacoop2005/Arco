@@ -24,21 +24,32 @@ function svgNode(tag, attributes = {}) {
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
-// The drawn ARCO title as an SVG; each stroke has its draw-in order
+// Timing and motion of one piece as CSS variables
+function timed(element, { at, dur, motion = 'fade', turn, origin, drop, reel }) {
+  element.setAttribute('data-motion', motion);
+  element.style.setProperty('--at', `${at}ms`);
+  element.style.setProperty('--dur', `${dur}ms`);
+  if (turn !== undefined) element.style.setProperty('--turn', `${turn}deg`);
+  if (drop !== undefined) element.style.setProperty('--drop', `${-drop}px`);
+  if (reel !== undefined) element.style.setProperty('--reel', String(reel));
+  if (origin) element.style.setProperty('--origin', `${origin[0]}px ${origin[1]}px`);
+}
+
+// The drawn ARCO title as an SVG; each piece carries its start, length and motion
 export function titleArtSvg() {
-  const { strokes, steps, labels } = titleStrokes();
+  const { strokes, labels, total } = titleStrokes();
   const svg = svgNode('svg', { class: 'title-art', viewBox: `0 0 ${TITLE_VIEW[0]} ${TITLE_VIEW[1]}`, role: 'img', 'aria-label': COPY.wordmark });
-  svg.style.setProperty('--title-steps', String(steps));
+  svg.style.setProperty('--title-total', `${total}ms`);
   for (const stroke of strokes) {
     const path = svgNode('path', { d: stroke.d, class: `title-${stroke.kind}${stroke.fill ? ' is-filled' : ''}`, 'stroke-width': stroke.width, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': stroke.fill ? 'miter' : 'round', pathLength: 1 });
     if (stroke.fill) path.setAttribute('fill-rule', 'evenodd');
-    path.style.setProperty('--order', String(stroke.order));
+    timed(path, stroke);
     svg.append(path);
   }
   for (const label of labels) {
     const text = svgNode('text', { class: 'title-dim-label', x: label.x, y: label.y, 'text-anchor': 'middle', transform: label.rotate ? `rotate(${label.rotate} ${label.x} ${label.y})` : '' });
     text.textContent = label.key === 'width' ? COPY.titleDimWidth : COPY.titleDimHeight;
-    text.style.setProperty('--order', String(steps));
+    timed(text, label);
     svg.append(text);
   }
   return svg;
@@ -54,8 +65,11 @@ const lockIcon = () => {
 // hooks: today(), daily(), sandbox(), collection(), profile(), afterSignIn(then), accountDailies()
 export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   let shown = false;
+  let played = false;
   const art = node('div', 'title-art-wrap');
   const drawing = titleArtSvg();
+  // A click or a key skips the build to the finished title
+  const skip = () => drawing.classList.remove('is-drawing');
   art.append(drawing);
   const tagline = node('p', 'title-tagline', COPY.titleTagline);
   const menu = node('nav', 'title-menu');
@@ -154,7 +168,10 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
     render();
     screen.hidden = false;
     document.body.classList.add('has-title');
-    drawing.classList.toggle('is-drawing', animate && !reducedMotion());
+    // The build plays once per page load
+    const play = animate && !played && !reducedMotion();
+    played = played || animate;
+    drawing.classList.toggle('is-drawing', play);
     daily.focus();
   }
 
@@ -163,11 +180,13 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
     formTab = null;
     screen.hidden = true;
     document.body.classList.remove('has-title');
-    drawing.classList.remove('is-drawing');
+    skip();
   }
 
+  screen.addEventListener('pointerdown', skip);
   // The app's keys stay off behind the title screen
   window.addEventListener('keydown', (event) => {
+    if (shown) skip();
     if (shown && !(event.target.closest && event.target.closest('.account-panel'))) event.stopPropagation();
   }, true);
   api.onChange(() => {
