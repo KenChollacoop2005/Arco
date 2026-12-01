@@ -136,3 +136,37 @@ test('a badge viewer left open closes when the sheet moves to another player', a
   sheet.show({ view: 'player', id: 3, playerId: '#000-003' });
   assert.equal(viewers().length, 0, 'closed for the next player');
 });
+
+const { setupBadgeViewer } = await import('../js/ui/badgeviewer.js');
+const { SCRAP_TURN_DEG, SCRAP_ZOOM } = await import('../js/core/scrap.js');
+
+// Ken, Run D1: no pointer following; drag turns it and it stays, wheel zooms
+test('badge viewer: a drag turns the scrap and it stays there, a drag never closes it, the wheel zooms within limits', () => {
+  const host = document.createElement('div');
+  const viewer = setupBadgeViewer({ host });
+  viewer.open(ownProfile.badges[0], '#000-002');
+  const stage = host.querySelector('.badge-viewer-stage');
+  const scrap = host.querySelector('.badge-scrap');
+  const before = scrap.style.transform;
+  stage.dispatch('pointermove', { pointerId: 1, clientX: 400, clientY: 50 });
+  assert.equal(scrap.style.transform, before, 'hovering does nothing');
+  stage.dispatch('pointerdown', { pointerId: 1, clientX: 100, clientY: 100 });
+  stage.dispatch('pointermove', { pointerId: 1, clientX: 140, clientY: 100 });
+  stage.dispatch('pointerup', { pointerId: 1 });
+  const turned = scrap.style.transform;
+  assert.match(turned, /rotateY\(12deg\)/);
+  stage.click();
+  assert.equal(viewer.isOpen(), true, 'the click that ends a drag keeps it open');
+  stage.dispatch('pointermove', { pointerId: 1, clientX: 900, clientY: 900 });
+  assert.equal(scrap.style.transform, turned, 'let go, it stays where it was left');
+  stage.dispatch('pointerdown', { pointerId: 2, clientX: 0, clientY: 0 });
+  stage.dispatch('pointermove', { pointerId: 2, clientX: 5000, clientY: 0 });
+  stage.dispatch('pointerup', { pointerId: 2 });
+  assert.ok(scrap.style.transform.includes(`rotateY(${SCRAP_TURN_DEG}deg)`), scrap.style.transform);
+  for (let step = 0; step < 50; step++) stage.dispatch('wheel', { deltaY: -200 });
+  assert.equal(scrap.style['--scrap-zoom'], String(SCRAP_ZOOM[1]));
+  for (let step = 0; step < 50; step++) stage.dispatch('wheel', { deltaY: 200 });
+  assert.equal(scrap.style['--scrap-zoom'], String(SCRAP_ZOOM[0]));
+  stage.click();
+  assert.equal(viewer.isOpen(), false, 'a plain click on the dark closes it');
+});

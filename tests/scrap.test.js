@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scrapKey, scrapShape, scrapPath, scrapTilt, SCRAP_VIEW, SCRAP_TILT_DEG, SCRAP_PINHOLES, SCRAP_STAINS } from '../js/core/scrap.js';
+import { scrapKey, scrapShape, scrapPath, scrapDrag, scrapZoom, SCRAP_VIEW, SCRAP_TILT_DEG, SCRAP_TURN_DEG, SCRAP_DRAG_DEG_PER_PX, SCRAP_ZOOM, SCRAP_PINHOLES, SCRAP_STAINS } from '../js/core/scrap.js';
 
 const grant = { id: 'creator', granted: '2026-11-15T03:00:00Z' };
 
@@ -24,10 +24,23 @@ test('the scrap stays inside its box with worn marks in their ranges and a small
   }
 });
 
-test('pointer tilt is clamped to the limit, so the back never shows', () => {
-  assert.deepEqual(scrapTilt(0.5, 0.5, 12), { rotateY: 0, rotateX: 0 });
-  assert.deepEqual(scrapTilt(1, 0, 12), { rotateY: 12, rotateX: 12 });
-  const far = scrapTilt(-3, 5, 12);
-  assert.equal(far.rotateY, -12);
-  assert.equal(far.rotateX, -12);
+// Ken, Run D1: drag turns it and it stays put; twice the old 14 degree limit, still short of edge on
+test('a drag turns the scrap from where it was, clamped so the back never shows', () => {
+  assert.equal(SCRAP_TURN_DEG, 28);
+  assert.ok(SCRAP_TURN_DEG < 90);
+  const start = { rotateX: 0, rotateY: 0 };
+  assert.deepEqual(scrapDrag(start, 0, 0), start);
+  const moved = scrapDrag(start, 20, -10);
+  assert.equal(moved.rotateY, 20 * SCRAP_DRAG_DEG_PER_PX);
+  assert.equal(moved.rotateX, 10 * SCRAP_DRAG_DEG_PER_PX);
+  assert.deepEqual(scrapDrag(moved, 0, 0), moved, 'letting go keeps the turn');
+  assert.deepEqual(scrapDrag(start, 5000, -5000), { rotateY: SCRAP_TURN_DEG, rotateX: SCRAP_TURN_DEG });
+  assert.deepEqual(scrapDrag(start, -5000, 5000), { rotateY: -SCRAP_TURN_DEG, rotateX: -SCRAP_TURN_DEG });
+});
+
+test('zoom multiplies and stops at its limits', () => {
+  assert.equal(scrapZoom(1, 1.5), 1.5);
+  assert.equal(scrapZoom(1, 100), SCRAP_ZOOM[1]);
+  assert.equal(scrapZoom(1, 0.01), SCRAP_ZOOM[0]);
+  assert.ok(SCRAP_ZOOM[0] < 1 && SCRAP_ZOOM[1] > 1);
 });

@@ -13,6 +13,10 @@ export const SCRAP_STAIN_R = [10, 30]; // stain radius
 export const SCRAP_SPOTS = [4, 9]; // small dark spots
 export const SCRAP_PINHOLES = [1, 3]; // pin holes near the top
 export const SCRAP_TILT_DEG = 4; // resting tilt either way
+export const SCRAP_TURN_DEG = 28; // most a drag turns the scrap, never edge on
+export const SCRAP_DRAG_DEG_PER_PX = 0.3; // turn per pixel dragged
+export const SCRAP_ZOOM = [0.6, 2]; // smallest and largest zoom
+export const SCRAP_WHEEL_RATE = 0.0015; // zoom change per wheel pixel
 
 const round = (value) => Math.round(value * 10) / 10;
 const between = (rng, [low, high]) => Math.round(rng.range(low, high + 0.999) - 0.5);
@@ -102,8 +106,13 @@ export function scrapShape(key) {
 // Outline as one closed path
 export const scrapPath = (outline) => `M${outline.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
 
-// Pointer share across the card (0 to 1 each way) to a tilt that never shows the back
-export function scrapTilt(shareX, shareY, limit) {
-  const clamp = (value) => Math.max(-1, Math.min(1, value));
-  return { rotateY: round(clamp(shareX * 2 - 1) * limit) + 0, rotateX: round(-clamp(shareY * 2 - 1) * limit) + 0 };
+// A drag from a starting turn, clamped so the back never shows
+export function scrapDrag(from, dx, dy, limit = SCRAP_TURN_DEG, rate = SCRAP_DRAG_DEG_PER_PX) {
+  const clamp = (value) => Math.max(-limit, Math.min(limit, value));
+  return { rotateY: round(clamp(from.rotateY + dx * rate)) + 0, rotateX: round(clamp(from.rotateX - dy * rate)) + 0 };
+}
+
+// Zoom times a factor, kept inside the limits
+export function scrapZoom(zoom, factor, [low, high] = SCRAP_ZOOM) {
+  return Math.round(Math.max(low, Math.min(high, zoom * factor)) * 1000) / 1000;
 }

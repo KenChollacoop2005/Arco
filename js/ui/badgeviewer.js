@@ -1,9 +1,9 @@
 import { COPY } from './copy.js';
 import { badgeSvg } from './badgeart.js';
-import { scrapShape, scrapPath, scrapKey, scrapTilt, SCRAP_VIEW } from '../core/scrap.js';
+import { scrapShape, scrapPath, scrapKey, scrapDrag, scrapZoom, SCRAP_VIEW, SCRAP_WHEEL_RATE } from '../core/scrap.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const VIEWER_TILT_DEG = 14; // most the scrap leans toward the pointer, never past edge on
+const DRAG_SLOP_PX = 4; // movement before a press counts as a drag
 const VIEWER_BADGE_SIZE = 200; // badge on the scrap, px
 const PAPER = '#ecdfbd'; // map paper
 const PAPER_EDGE = '#5a4530'; // scrap outline ink
@@ -62,7 +62,8 @@ function scrapSvg(shape) {
 }
 
 // Badge viewer: the badge on a seeded scrap of paper under one soft light; returns {open(badge, playerId, from), close, isOpen}
-export function setupBadgeViewer({ host = document.body, reducedMotion = () => false } = {}) {
+// Drag turns the scrap and it stays put; wheel or pinch zooms
+export function setupBadgeViewer({ host = document.body } = {}) {
   const viewer = node('div', 'badge-viewer');
   viewer.hidden = true;
   viewer.setAttribute('role', 'dialog');
@@ -72,9 +73,15 @@ export function setupBadgeViewer({ host = document.body, reducedMotion = () => f
   let scrap = null;
   let gradient = null;
   let rest = 0;
+  let turn = { rotateX: 0, rotateY: 0 };
+  let zoom = 1;
+  const pointers = new Map();
+  let grab = null;
+  let dragged = false;
 
   function lean(rotateX, rotateY) {
     if (!scrap) return;
+    turn = { rotateX, rotateY };
     scrap.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) rotate(${rest}deg)`;
     if (gradient) {
       gradient.setAttribute('x1', String(0.5 - rotateY / 60));
@@ -106,6 +113,8 @@ export function setupBadgeViewer({ host = document.body, reducedMotion = () => f
     shut.addEventListener('click', close);
     viewer.replaceChildren(node('div', 'badge-viewer-light'), shut, stage, words);
     viewer.hidden = false;
+    zoom = 1;
+    setZoom(1);
     lean(0, 0);
     shut.focus();
   }
@@ -116,18 +125,72 @@ export function setupBadgeViewer({ host = document.body, reducedMotion = () => f
     viewer.replaceChildren();
     scrap = null;
     gradient = null;
+    pointers.clear();
+    grab = null;
     if (returnTo && returnTo.focus) returnTo.focus();
     returnTo = null;
   }
 
-  viewer.addEventListener('pointermove', (event) => {
-    if (!scrap || reducedMotion()) return;
-    const box = scrap.parentNode.getBoundingClientRect();
-    const tilt = scrapTilt((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, VIEWER_TILT_DEG);
-    lean(tilt.rotateX, tilt.rotateY);
+  // Zoom resizes the scrap instead of scaling it, so the art stays sharp
+  function setZoom(factor) {
+    zoom = scrapZoom(zoom, factor);
+    if (scrap) scrap.style.setProperty('--scrap-zoom', String(zoom));
+  }
+
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  // One pointer turns from where the press began; two pinch
+  function startGrab() {
+    const [first] = pointers.values();
+    grab = pointers.size === 2 ? { pinch: spread(), zoom } : { x: first.x, y: first.y, turn };
+  }
+
+  viewer.addEventListener('pointerdown', (event) => {
+    if (!scrap || event.target.closest('.badge-viewer-close, .badge-viewer-words')) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (viewer.setPointerCapture) viewer.setPointerCapture(event.pointerId);
+    dragged = false;
+    startGrab();
+    scrap.classList.add('is-turning');
   });
-  viewer.addEventListener('pointerleave', () => lean(0, 0));
+  viewer.addEventListener('pointermove', (event) => {
+    if (!scrap || !pointers.has(event.pointerId) || !grab) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (grab.pinch) {
+      zoom = grab.zoom;
+      setZoom(spread() / grab.pinch);
+      dragged = true;
+      return;
+    }
+    const dx = event.clientX - grab.x;
+    const dy = event.clientY - grab.y;
+    if (Math.hypot(dx, dy) > DRAG_SLOP_PX) dragged = true;
+    const next = scrapDrag(grab.turn, dx, dy);
+    lean(next.rotateX, next.rotateY);
+  });
+  const release = (event) => {
+    if (!pointers.delete(event.pointerId)) return;
+    if (pointers.size) startGrab();
+    else {
+      grab = null;
+      if (scrap) scrap.classList.remove('is-turning');
+    }
+  };
+  viewer.addEventListener('pointerup', release);
+  viewer.addEventListener('pointercancel', release);
+  viewer.addEventListener('wheel', (event) => {
+    if (!scrap) return;
+    event.preventDefault();
+    setZoom(Math.exp(-event.deltaY * SCRAP_WHEEL_RATE));
+  }, { passive: false });
+  // A click on the dark closes it, unless it ended a drag
   viewer.addEventListener('click', (event) => {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
     if (event.target === viewer || event.target.classList.contains('badge-viewer-stage')) close();
   });
   // Esc closes the viewer before the sheet under it

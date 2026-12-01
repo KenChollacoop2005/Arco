@@ -149,12 +149,12 @@ function badgeCase(profile, onOpen) {
 }
 
 // Profile page: one drawing sheet per player, opened from #player=000-002
-export function setupProfilePage(api, { page, residentStore, close, reducedMotion = () => false }) {
+export function setupProfilePage(api, { page, residentStore, close }) {
   let shown = null;
   let tool = null;
   let loadCount = 0;
   let current = null;
-  const viewer = setupBadgeViewer({ reducedMotion });
+  const viewer = setupBadgeViewer();
   const openBadge = (badge, from) => viewer.open(badge, current.playerId, from);
 
   function header() {
