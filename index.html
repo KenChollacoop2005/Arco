@@ -45,17 +45,14 @@
       </div>
     </div>
     <div class="topbar-right">
-      <label class="toggle"><input type="checkbox" id="physicsToggle"><span data-copy="physics"></span></label>
-      <label class="toggle"><input type="checkbox" id="sectionToggle"><span data-copy="section"></span></label>
+      <!-- Time of day: one saved setting for every tab -->
+      <label class="topbar-time">
+        <span class="topbar-time-label" data-copy="timeOfDay"></span>
+        <input type="range" id="timeOfDay" min="0" max="2" step="1" value="0">
+        <span class="topbar-time-value" id="timeOfDayText" aria-hidden="true"></span>
+      </label>
       <button type="button" class="plain profile-button" id="profileButton" data-copy="profile"></button>
       <div class="account-panel" id="accountPanel" role="dialog" hidden></div>
-    </div>
-    <div class="section-controls" id="sectionControls">
-      <fieldset class="seg tight">
-        <label><input type="radio" name="sectionAxis" value="h" checked><span data-copy="sectionHorizontal"></span></label>
-        <label><input type="radio" name="sectionAxis" value="v"><span data-copy="sectionVertical"></span></label>
-      </fieldset>
-      <input type="range" id="sectionPosition" min="0" max="1000" value="500" aria-label="Section position">
     </div>
   </header>
 
@@ -84,6 +81,10 @@
           <div class="puzzle-intro" id="puzzleIntro" aria-live="polite"></div>
           <button type="button" class="plain puzzle-howto" id="puzzleHowTo" data-copy="tutorialOpen"></button>
           <button type="button" class="plain" id="puzzleNew" data-copy="puzzleNew" hidden></button>
+          <details class="sub" id="puzzleAdvanced" data-drawer-key="arco.puzzleAdvanced">
+            <summary data-copy="advanced"></summary>
+            <div class="sub-body section-slot" data-section-slot="puzzle"></div>
+          </details>
         </div>
       </section>
 
@@ -134,6 +135,20 @@
                 <input id="budgetCap" name="budgetCap" type="number" step="1" inputmode="numeric">
               </div>
               <label class="check"><input type="checkbox" id="allowUnstable" name="unstable"><span data-copy="allowUnstable"></span></label>
+              <label class="check"><input type="checkbox" id="physicsToggle"><span data-copy="physics"></span></label>
+              <!-- Section tools sit here in the Sandbox; arco.js moves them to the open tab -->
+              <div class="section-slot" data-section-slot="generate">
+                <div class="section-tools" id="sectionTools">
+                  <label class="check"><input type="checkbox" id="sectionToggle"><span data-copy="section"></span></label>
+                  <div class="section-controls" id="sectionControls">
+                    <fieldset class="seg tight">
+                      <label><input type="radio" name="sectionAxis" value="h" checked><span data-copy="sectionHorizontal"></span></label>
+                      <label><input type="radio" name="sectionAxis" value="v"><span data-copy="sectionVertical"></span></label>
+                    </fieldset>
+                    <input type="range" id="sectionPosition" min="0" max="1000" value="500" aria-label="Section position">
+                  </div>
+                </div>
+              </div>
             </div>
           </details>
           <details class="sub" id="buildWithSection" data-drawer-key="arco.buildWith">
@@ -159,13 +174,6 @@
                 <label class="check"><input type="checkbox" id="effectsToggle"><span data-copy="effects"></span></label>
                 <label class="check"><input type="checkbox" id="skipAnimation"><span data-copy="viewSkip"></span></label>
               </fieldset>
-              <div class="field">
-                <label for="timeOfDay" data-copy="timeOfDay"></label>
-                <div class="stops">
-                  <input type="range" id="timeOfDay" min="0" max="2" step="1" value="0">
-                  <div class="stop-labels" aria-hidden="true"><span data-copy="timeDay"></span><span data-copy="timeDusk"></span><span data-copy="timeNight"></span></div>
-                </div>
-              </div>
             </div>
           </details>
           <input type="hidden" name="theme" value="1">
@@ -246,6 +254,7 @@
           <label class="check"><input type="checkbox" id="showConnectors" checked><span data-copy="showConnectors"></span></label>
           <label class="check"><input type="checkbox" id="showServices" checked><span data-copy="showServices"></span></label>
           <label class="check"><input type="checkbox" id="showWalking"><span data-copy="showWalking"></span></label>
+          <div class="section-slot" data-section-slot="drawing"></div>
           <ul class="key">
             <li class="key-pass" data-copy="keyPass"></li>
             <li class="key-warn" data-copy="keyWarn"></li>

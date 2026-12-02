@@ -3,6 +3,7 @@ import { OrbitControls } from '../../vendor/three/OrbitControls.js';
 import { CELL_MM, STORY_MM, MAX_MODULE_STORIES, SHOWROOM_IDLE_MS, SHOWROOM_EASE_MS, SHOWROOM_SPIN } from '../config.js';
 import { FOOTPRINTS, footprintSize } from '../core/grid.js';
 import { createModuleMaterials, createPlinthMaterial, STATE_NORMAL } from './materials.js';
+import { timeLights } from './scene.js';
 
 const LIP_MM = 6; // showroom plinth past the largest footprint
 const PLINTH_DEPTH_MM = 10; // showroom plinth thickness
@@ -18,6 +19,9 @@ const DONE_START = -1000; // build animation already finished
 const KEY_INTENSITY = 2.4; // key light strength
 const FILL_INTENSITY = 1.4; // sky fill strength
 const KEY_DIRECTION = [-0.45, -0.62, 0.92]; // key light direction, same as the main view
+const SHOW_KEY = 0xfffaf2; // key light colour by day
+const SHOW_SKY = 0xffffff; // sky fill colour by day
+const SHOW_GROUND = 0xbdbab3; // ground fill colour by day
 const ANIM_SIZE = 4; // floats per instance: start, state, height, tone
 const NEUTRAL_TONE = 0.5; // concrete tone of the showroom piece
 const MAX_PIXEL_RATIO = 2; // render scale cap
@@ -37,10 +41,10 @@ export function createShowroom(canvas, reducedMotion) {
   // The main view's section cut never reaches here
   renderer.localClippingEnabled = false;
   const scene = new THREE.Scene();
-  const fill = new THREE.HemisphereLight(0xffffff, 0xbdbab3, FILL_INTENSITY);
+  const fill = new THREE.HemisphereLight(SHOW_SKY, SHOW_GROUND, FILL_INTENSITY);
   fill.position.set(0, 0, 1);
   scene.add(fill);
-  const key = new THREE.DirectionalLight(0xfffaf2, KEY_INTENSITY);
+  const key = new THREE.DirectionalLight(SHOW_KEY, KEY_INTENSITY);
   key.position.set(...KEY_DIRECTION);
   scene.add(key);
 
@@ -178,6 +182,17 @@ export function createShowroom(canvas, reducedMotion) {
       ease = null;
       controls.autoRotate = !reducedMotion;
       settle();
+    },
+    // Time of day lights, scaled to this stage's own day strengths
+    setTime(time) {
+      const day = timeLights('day');
+      const [keyColor, keyStrength, direction, sky, ground, fillStrength] = time === 'day' ? [SHOW_KEY, day[1], KEY_DIRECTION, SHOW_SKY, SHOW_GROUND, day[5]] : timeLights(time);
+      key.color.setHex(keyColor);
+      key.intensity = KEY_INTENSITY * (keyStrength / day[1]);
+      key.position.set(...direction);
+      fill.color.setHex(sky);
+      fill.groundColor.setHex(ground);
+      fill.intensity = FILL_INTENSITY * (fillStrength / day[5]);
     },
     setActive(on) {
       if (on === active) return;

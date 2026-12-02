@@ -66,6 +66,14 @@ function buildPlinth() {
   return mesh;
 }
 
+// Per time: key colour, strength, direction, sky, ground, fill strength
+const TIME_LIGHTS = {
+  day: [KEY_COLOR, KEY_INTENSITY, KEY_DIRECTION, SKY_COLOR, GROUND_COLOR, FILL_INTENSITY],
+  dusk: DUSK_LIGHT,
+  night: NIGHT_LIGHT,
+};
+export const timeLights = (time) => TIME_LIGHTS[time] || TIME_LIGHTS.day;
+
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -86,12 +94,6 @@ export function createScene(canvas) {
   scene.add(fill);
 
   const key = new THREE.DirectionalLight(KEY_COLOR, KEY_INTENSITY);
-  // Per time: key colour, strength, direction, sky, ground, fill strength
-  const TIME_LIGHTS = {
-    day: [KEY_COLOR, KEY_INTENSITY, KEY_DIRECTION, SKY_COLOR, GROUND_COLOR, FILL_INTENSITY],
-    dusk: DUSK_LIGHT,
-    night: NIGHT_LIGHT,
-  };
   let keyDirection = KEY_DIRECTION;
   let lastHeight = START_HEIGHT_MM;
   key.castShadow = true;

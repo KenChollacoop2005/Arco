@@ -117,6 +117,7 @@ setupLegend(query('#legend'));
 
 const MODES = ['generate', 'puzzle', 'collection', 'drawing']; // top bar tabs
 const MODE_SETTING = 'arco.mode'; // tab open at the last visit
+const TIME_SETTING = 'arco.timeOfDay'; // time of day stop, one for every tab
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const PIN_HIT_PX = 12; // right-click reach around a resident pin
 const RIGHT_CLICK_SLOP_PX = 5; // a right press that moves further is a pan
@@ -430,7 +431,22 @@ for (const input of [query('#sectionToggle'), sectionPosition, ...document.query
   input.addEventListener('input', () => section.set(readSection()));
 }
 section.set(readSection());
+// Section tools follow the open tab's panel; Collection has none
+const sectionTools = query('#sectionTools');
+function placeSection(mode) {
+  const slot = document.querySelector(`[data-section-slot="${mode}"]`);
+  if (slot && sectionTools.parentElement !== slot) slot.append(sectionTools);
+}
+app.modeListeners.push(placeSection);
+placeSection(app.mode);
 setupPhysics(app, modules, query('#physicsToggle'));
+// Physics lives in the Sandbox only; leaving it stops the run
+app.modeListeners.push((mode) => {
+  const physics = query('#physicsToggle');
+  if (mode === 'generate' || !physics.checked) return;
+  physics.checked = false;
+  physics.dispatchEvent(new Event('change'));
+});
 
 const toggles = setupToggles();
 app.toggles = toggles;
@@ -514,14 +530,24 @@ query('#physicsToggle').addEventListener('change', refreshFlows);
 const nightLights = createNightLights(view, toggles.light);
 let timeOfDay = TIMES[0];
 let lightMotion = false;
+const TIME_COPY = { day: COPY.timeDay, dusk: COPY.timeDusk, night: COPY.timeNight };
+const timeSlider = query('#timeOfDay');
+const savedTime = TIMES.indexOf(readSetting(TIME_SETTING, TIMES[0]));
+timeSlider.value = String(Math.max(0, savedTime));
 function applyTime() {
-  timeOfDay = TIMES[Number(query('#timeOfDay').value)] || TIMES[0];
+  timeOfDay = TIMES[Number(timeSlider.value)] || TIMES[0];
   document.body.dataset.time = timeOfDay;
   view.setTime(timeOfDay);
   sharedUniforms.uGlow.value = WINDOW_GLOW[timeOfDay];
   nightLights.setTime(timeOfDay);
+  if (app.showroom) app.showroom.setTime(timeOfDay);
+  query('#timeOfDayText').textContent = TIME_COPY[timeOfDay];
+  timeSlider.setAttribute('aria-valuetext', TIME_COPY[timeOfDay]);
 }
-query('#timeOfDay').addEventListener('input', applyTime);
+timeSlider.addEventListener('input', () => {
+  applyTime();
+  writeSetting(TIME_SETTING, timeOfDay);
+});
 applyTime();
 
 // Windows, lamps and beacons follow each module's power
@@ -800,6 +826,9 @@ builder.onDuplicate(refreshDuplicate);
 
 // Collection page; Place in Build picks the module up on the main screen
 const showroom = createShowroom(query('#showroom'), reducedMotion);
+// Collection previews take the same time of day
+app.showroom = showroom;
+showroom.setTime(timeOfDay);
 const residentStore = createResidentStore(browserStore, { removed: (record) => tombstones.add('residents', residentSyncId(record)), changed: syncChanged });
 residentStore.load();
 const archive = setupArchive(app, {
