@@ -176,3 +176,31 @@ test('signatures write the name in a seeded form, trail off, and press harder on
   const hand = signaturePath('Ada Vance', 77).hand;
   assert.ok(hand.pressure > 0 && hand.wobble > 0);
 });
+
+// Ken, Run E5: Infinite residents get a green Visitor stamp; Daily keeps Admitted
+test('the stamp reads Visitor for Infinite residents and Admitted for Daily ones', () => {
+  const stampOf = (source) => {
+    const body = document.createElement('div');
+    renderResidentCard(body, { ...record, source }, { nameOf: (id) => id, equipped: () => false, equip: () => Promise.resolve({ ok: true }) });
+    return body.querySelector('[class="rid-stamp"]');
+  };
+  const visitor = stampOf('infinite');
+  assert.equal(visitor.getAttribute('data-stamp'), 'visitor');
+  assert.equal(visitor.querySelector('[class="rid-stamp-centre"]').textContent, COPY.idStampVisitor);
+  const admitted = stampOf('daily');
+  assert.equal(admitted.getAttribute('data-stamp'), 'admitted');
+  assert.equal(admitted.querySelector('[class="rid-stamp-centre"]').textContent, COPY.idStampCentre);
+});
+
+// Ken, Run E5: the signature area is fixed, so no signature changes the card height
+test('every signature fits the fixed signature area', () => {
+  for (let index = 0; index < 400; index++) {
+    const resident = rollResident(index * 7919 + 13, `r${index}`);
+    const body = document.createElement('div');
+    renderResidentCard(body, residentRecord(resident), { nameOf: (id) => id, equipped: () => false, equip: () => Promise.resolve({ ok: true }) });
+    const sign = body.querySelector('.rid-sign');
+    const area = parseFloat(sign.style['--rid-sign-height']);
+    const svg = body.querySelector('[class="rid-signature"]');
+    assert.ok(Number(svg.getAttribute('height')) <= area, `${resident.name} ${svg.getAttribute('height')} > ${area}`);
+  }
+});

@@ -715,6 +715,7 @@ body[data-mode='collection'] .section-controls { display: none; }
   --rid-pad: 14px;
   --rid-photo: 112px;
   --stamp-ink: #2346c7;
+  --stamp-ink-visitor: #1f7a43; /* green stamp for Infinite residents */
   --stamp-size: 78px; /* office stamp, 25% over the old 62 px */
   --stamp-slack: 10px; /* stamp wanders this far inside its corner */
   --rid-mrz-height: 24px; /* machine line strip under the body */
@@ -760,6 +761,7 @@ body[data-mode='collection'] .section-controls { display: none; }
   transform: rotate(var(--stamp-turn));
   pointer-events: none;
 }
+.rid-stamp[data-stamp='visitor'] { color: var(--stamp-ink-visitor); }
 .rid-stamp circle, .rid-stamp path { stroke: currentColor; }
 .rid-stamp-ring { fill: currentColor; font: 600 10px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .rid-stamp-centre { fill: currentColor; font: 800 15px var(--font-wordmark); letter-spacing: 0.1em; text-transform: uppercase; }
@@ -768,11 +770,12 @@ body[data-mode='collection'] .section-controls { display: none; }
 .rid-field { min-width: 0; }
 .rid-field dd { margin: 0; font: 12px/1.3 var(--font-mono); overflow-wrap: anywhere; }
 .rid-name { grid-column: 1 / -1; }
-.rid-name dd { font: 800 21px/1 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
+/* Long names shrink to one line so the card keeps its height */
+.rid-name dd { --rid-name-max: 21px; font: 800 min(var(--rid-name-max), (100cqi - var(--rid-pad) * 2 - var(--rid-photo) - 28px) / (var(--rid-name-chars, 12) * 0.68))/1 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
 .rid-label { display: block; font: 9px/1.4 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
 .rid-sign { display: grid; gap: 2px; }
-.rid-sign-line { display: flex; align-items: flex-end; width: min(100% - var(--stamp-size) - var(--stamp-slack), 170px); min-height: 34px; padding-bottom: 2px; border-bottom: 1px solid var(--ink-soft); }
-.rid-signature { display: block; max-width: 100%; height: auto; overflow: visible; }
+.rid-sign-line { display: flex; align-items: flex-end; box-sizing: content-box; width: min(100% - var(--stamp-size) - var(--stamp-slack), 170px); height: var(--rid-sign-height, 58px); padding-bottom: 2px; overflow: hidden; border-bottom: 1px solid var(--ink-soft); }
+.rid-signature { display: block; max-width: 100%; max-height: 100%; height: auto; overflow: visible; }
 /* Machine line as fine print in an OCR face; 36 characters always fit one line */
 .rid-mrz {
   margin: 0 calc(var(--rid-pad) * -1);
@@ -788,7 +791,7 @@ body[data-mode='collection'] .section-controls { display: none; }
 @container (max-width: 330px) {
   .resident-id { --rid-photo: 92px; --rid-pad: 12px; --stamp-size: 66px; }
   .rid-body { column-gap: 24px; }
-  .rid-name dd { font-size: 18px; }
+  .rid-name dd { --rid-name-max: 18px; }
 }
 
 /* Placing and moving residents */

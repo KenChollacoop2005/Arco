@@ -932,6 +932,7 @@ export const COPY = {
   idSignature: 'Signature',
   idStampRing: 'Arco resident registry',
   idStampCentre: 'Admitted',
+  idStampVisitor: 'Visitor',
   idLabel: 'Resident ID of {name}',
   fileHeading: 'File',
   cardEquipDone: 'Now your profile picture.',

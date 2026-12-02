@@ -13,6 +13,8 @@ const STAMP_RINGS = [47, 41]; // stamp outer and inner ring radii, units
 const STAMP_RING_WIDTHS = [3, 1.4]; // stamp ring line weights, units
 const STAMP_TEXT_RADIUS = 33; // ring lettering path radius, units
 const SIGN_PX = 1.25; // signature px per unit at hand size 1
+const SIGN_AREA_PX = 58; // signature area height, fits the tallest hand
+const VISITOR_SOURCES = ['infinite']; // sources stamped Visitor in green
 const two = (value) => Math.round(value * 100) / 100;
 
 function node(tag, className, text) {
@@ -120,9 +122,10 @@ function detailsDrawer(spec) {
 }
 
 // Office stamp: two rings, lettering round the edge, a word in the middle
-function stampSvg(spot, key) {
+function stampSvg(spot, key, visitor) {
   const half = STAMP_VIEW / 2;
   const svg = svgNode('svg', { class: 'rid-stamp', viewBox: `0 0 ${STAMP_VIEW} ${STAMP_VIEW}`, 'aria-hidden': 'true' });
+  svg.setAttribute('data-stamp', visitor ? 'visitor' : 'admitted');
   svg.style.setProperty('--stamp-turn', `${spot.turn}deg`);
   svg.style.setProperty('--stamp-x', String(spot.x));
   svg.style.setProperty('--stamp-y', String(spot.y));
@@ -135,7 +138,7 @@ function stampSvg(spot, key) {
   along.textContent = `${COPY.idStampRing} ·`;
   ring.append(along);
   const centre = svgNode('text', { class: 'rid-stamp-centre', x: half, y: half + 4, 'text-anchor': 'middle' });
-  centre.textContent = COPY.idStampCentre;
+  centre.textContent = visitor ? COPY.idStampVisitor : COPY.idStampCentre;
   svg.append(ring, centre, svgNode('path', { d: `M${half - 20} ${half - 10}h40M${half - 20} ${half + 10}h40`, fill: 'none', 'stroke-width': 1.2 }));
   return svg;
 }
@@ -144,7 +147,9 @@ function stampSvg(spot, key) {
 function signatureEl(signature) {
   const { box, hand } = signature;
   const wrap = node('div', 'rid-sign');
-  const scale = SIGN_PX * hand.size;
+  wrap.style.setProperty('--rid-sign-height', `${SIGN_AREA_PX}px`);
+  // Never taller than the fixed area
+  const scale = Math.min(SIGN_PX * hand.size, SIGN_AREA_PX / box[3]);
   const svg = svgNode('svg', { class: 'rid-signature', viewBox: box.join(' '), width: Math.round(box[2] * scale), height: Math.round(box[3] * scale), 'aria-hidden': 'true' });
   svg.dataset.ink = hand.ink;
   svg.append(svgNode('path', { d: signature.d, fill: 'none', stroke: SIGN_INKS[hand.ink], 'stroke-width': hand.pen, 'stroke-linecap': 'round', 'stroke-linejoin': hand.angular ? 'miter' : 'round' }));
@@ -160,6 +165,7 @@ function field(list, label, value, className = '') {
   const holder = node('div', `rid-field ${className}`.trim());
   holder.append(node('dt', 'rid-label', label), node('dd', '', value));
   list.append(holder);
+  return holder;
 }
 
 // Resident ID: photo, number, name, issue date, source, signature, machine line
@@ -177,7 +183,8 @@ function residentIdCard(record, origin, id) {
   const photo = node('div', 'rid-photo');
   photo.append(avatarFigureEl({ looks: record.looks, name: record.name, rarity: origin.rarity }, `id:${record.looks}`, ID_PHOTO_SIZE));
   const fields = node('dl', 'rid-fields');
-  field(fields, COPY.idName, record.name, 'rid-name');
+  const nameField = field(fields, COPY.idName, record.name, 'rid-name');
+  nameField.style.setProperty('--rid-name-chars', String(Math.max(1, String(record.name).length)));
   field(fields, COPY.idIssued, collectedText(origin.collected));
   field(fields, COPY.idSource, nameIn(COPY.residentSources, origin.source));
   field(fields, COPY.idClass, COPY.rarityNames[origin.rarity] || origin.rarity);
@@ -188,7 +195,7 @@ function residentIdCard(record, origin, id) {
   body.append(photo, side);
   const machine = node('p', 'rid-mrz', id.machine);
   machine.setAttribute('aria-hidden', 'true');
-  card.append(head, band, body, machine, stampSvg(id.stamp, record.looks));
+  card.append(head, band, body, machine, stampSvg(id.stamp, record.looks, VISITOR_SOURCES.includes(origin.source)));
   return card;
 }
 
