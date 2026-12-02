@@ -39,7 +39,7 @@ test('drawing mode builds every line layer, load paths included', async () => {
   const view = { scene, requestRender() {}, onResize() {} };
   const rig = { camera: new THREE.OrthographicCamera(-200, 200, 200, -200, 1, 2000), onChange() {} };
   const edges = new Float32Array([0, 0, 0, 10, 0, 0]);
-  const moduleView = { partOf: () => ({ edges }) };
+  const moduleView = { partOf: () => ({ edges }), partFor: () => ({ edges }) };
   const drawing = createDrawing(view, rig, moduleView, node(), node());
   const structure = generate({ seed: 'habitat', scale: 'block' });
   const checks = runChecks(structure.modules);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CELL_MM, STORY_MM, CONNECTOR_CLEARANCE_MM, SIDE_CLEAR_MM, AMENITY_REACH_MM } from '../js/config.js';
-import { BUTT_SIDES, FAMILIES, FAMILY_IDS } from '../js/core/catalog.js';
+import { AMENITY_IDS, BUTT_SIDES, FAMILIES, FAMILY_IDS } from '../js/core/catalog.js';
 import { footprintSize, variantKey } from '../js/core/grid.js';
 import { GROUPS } from '../js/core/palette.js';
 import { RECIPE_IDS, buildRecipe } from '../js/core/recipes.js';
@@ -41,7 +41,7 @@ test('railed bodies equal the grid minus clearance within 0.01 mm', async () => 
   for (const sample of sampleVariants()) {
     if (!FAMILIES[sample.family].rails) continue;
     // Ken, Run E4: amenities hold the exact grid when fully surrounded
-    const variant = FAMILIES[sample.family].amenity ? { ...sample, trim: 15, crown: 0 } : sample;
+    const variant = AMENITY_IDS.includes(sample.family) ? { ...sample, trim: 15, crown: 0 } : sample;
     if (variant !== sample) {
       const alone = meshStats(solids.buildVariant(sample, { render: false, edges: false }).solid);
       const [sizeX, sizeY] = footprintSize(sample.fp);

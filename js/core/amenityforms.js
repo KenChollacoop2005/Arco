@@ -87,6 +87,13 @@ function fill(kit, run, from, to, low, high) {
   kit.add('concrete', run.box(from, to, low, high, 0, FILL_MM));
 }
 
+// Chimney spot: the wall end away from a docked side
+function flueAlong(kit, run) {
+  const docked = (side) => ((kit.variant.dock || 0) >> side) & 1;
+  if (!docked((run.side + 1) % 4)) return run.length - FLUE_EDGE_MM;
+  return docked((run.side + 3) % 4) ? run.length / 2 : FLUE_EDGE_MM;
+}
+
 // Footprint box allowed: past the cells only on sides without a neighbour
 function keepBox(kit) {
   const reach = AMENITY_REACH_MM;
@@ -143,11 +150,12 @@ const FORMS = {
   },
   bathhouse(kit) {
     const [radius, rise, flare, band] = FLUE_MM;
-    const along = (run) => run.length - FLUE_EDGE_MM;
+    const along = (run) => flueAlong(kit, run);
     const run = pickFace(kit, (each) => [along(each) - radius, along(each) + radius, 0, kit.H]);
     if (run) {
       const [x, y] = run.point(along(run), 0, 0);
       const top = kit.crown ? kit.H + rise : kit.H;
+      fill(kit, run, along(run) - radius - 1, along(run) + radius + 1, 0, kit.H);
       kit.add('concrete', cyl(x, y, 0, top, radius, radius, 16));
       if (kit.crown) {
         // Cap widens at 45 degrees, then a band
@@ -453,7 +461,7 @@ const LIFE = {
     const run = kit.formRun;
     if (run) {
       const [radius] = FLUE_MM;
-      const [x, y] = run.point(run.length - FLUE_EDGE_MM, 0, 0);
+      const [x, y] = run.point(flueAlong(kit, run), 0, 0);
       const top = kit.crown ? kit.H + FLUE_MM[1] : kit.H;
       for (let level = 5; level < top - 3; level += 7) kit.add('careTeal', cyl(x, y, level, level + 1.2, radius + 0.3, radius + 0.3, 16));
     }

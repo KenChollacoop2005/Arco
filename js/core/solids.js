@@ -2,7 +2,7 @@ import { CONNECTOR_CLEARANCE_MM } from '../config.js';
 import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SWAY } from './palette.js';
 import { buildRecipe } from './recipes.js';
 import { variantMounts } from './mounts.js';
-import { FAMILIES } from './catalog.js';
+import { AMENITY_IDS } from './catalog.js';
 import { creaseEdges, meshStats, weldMesh } from './meshtools.js';
 import { connectorPlan, connectorOps, socketProbe } from './connectors.js';
 
@@ -210,7 +210,7 @@ export function createSolids(wasm) {
   function buildVariant(variant, options = {}) {
     const clearance = options.clearance === undefined ? CONNECTOR_CLEARANCE_MM : options.clearance;
     // Amenity forms keep clear of the variant's port spots
-    const ports = FAMILIES[variant.family].amenity ? variantMounts(variant) : [];
+    const ports = AMENITY_IDS.includes(variant.family) ? variantMounts(variant) : [];
     const recipe = buildRecipe(variant, clearance, { dress: options.render !== false, forms: true, ports });
     const bin = new Set();
     try {

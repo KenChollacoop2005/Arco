@@ -99,7 +99,7 @@ const TABLE = [
 // Categories the Generate panel can switch off; everything else is always on
 export const CATEGORIES = ['social', 'nature', 'industrial', 'walled', 'utilities'];
 export const UTILITIES = 'utilities'; // services category, its own URL field
-const AMENITY_IDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];
+export const AMENITY_IDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];
 const CATEGORY_LISTS = {
   social: ['market', 'shop', 'hall', ...AMENITY_IDS],
   nature: ['farm', 'garden', 'greenhouse', 'planted'],

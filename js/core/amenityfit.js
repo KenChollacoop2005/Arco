@@ -1,8 +1,8 @@
 import { SIDES, instanceCells, moduleAt, variantKey, worldFromModules } from './grid.js';
-import { FAMILIES, CROWN_FAMILIES } from './catalog.js';
+import { AMENITY_IDS, CROWN_FAMILIES } from './catalog.js';
 
 // Amenities fitted to where they stand: trimmed sides and roof feature
-const FIT_FAMILIES = Object.keys(FAMILIES).filter((id) => FAMILIES[id].amenity);
+const FIT_FAMILIES = AMENITY_IDS;
 
 // Another module at a cell and level, never this one
 const otherAt = (world, x, y, level, id) => {
