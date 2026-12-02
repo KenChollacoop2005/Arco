@@ -364,10 +364,27 @@ const MAST_MM = [0.5, 16, 3]; // antenna mast half, height, dish radius
 const SIGN_FRAME_MM = [8, 6, 9, 0.5]; // rooftop sign half width, height, post height, frame bar
 const FLAG_MM = [9, 0.3, 4.5, 3]; // flag pole height, half, flag length, flag drop
 const HOOP_MM = [2.4, 0.3, 1.2, 7]; // hoop board half, board thickness, ring radius, height
+const SIGN_EDGE_MM = 1; // rooftop sign kept this far inside the roof edge
+
+// Seeded life style, or the plain one outside a dressing pass
+const PLAIN_STYLE = { face: 0, swap: false, reach: 1, shift: 0, cell: 0, keep: () => true };
+const styleOf = (kit) => kit.style || PLAIN_STYLE;
+
+// Face for life details with no form to follow: the seed picks front or back
+const lifeFace = (kit) => {
+  const faces = faceOrder(kit);
+  return faces[styleOf(kit).face] || faces[0];
+};
+
+// Roof point over a seeded cell
+const seededCell = (kit) => kit.cellCenters()[styleOf(kit).cell % kit.cells.length];
 
 // Sloped cloth awning in stripes of the given groups
-function awning(kit, run, from, to, high, groups, reach = AWNING_MM[0]) {
+function awning(kit, run, from, to, high, stripes, fullReach = AWNING_MM[0]) {
   const [, drop, cloth, stripe, valance] = AWNING_MM;
+  const style = styleOf(kit);
+  const groups = style.swap ? [...stripes].reverse() : stripes;
+  const reach = fullReach * style.reach;
   const slope = [[SINK_MM, high], [-reach, high - drop], [-reach, high - drop - cloth], [SINK_MM, high - cloth]];
   const count = groups.length > 1 ? Math.max(1, Math.round((to - from) / stripe)) : 1;
   for (let piece = 0; piece < count; piece++) {
@@ -446,13 +463,13 @@ const LIFE = {
     }
     band(kit, kit.H - 3.5, 'careTeal');
     if (!kit.crown) return;
-    const [x, y] = kit.cellCenters()[0];
+    const [x, y] = seededCell(kit);
     kit.add('steelStub', box(x - 0.3, y - 0.3, kit.H - SINK_MM, x + 0.3, y + 0.3, kit.H + 8));
     kit.add('careCross', box(x - 4, y - 0.5, kit.H + 9, x + 4, y + 0.5, kit.H + 11.6));
     kit.add('careCross', box(x - 1.3, y - 0.5, kit.H + 6, x + 1.3, y + 0.5, kit.H + 14.6));
   },
   bathhouse(kit) {
-    for (const run of faceOrder(kit).slice(0, 2)) {
+    for (const run of styleOf(kit).keep('curtains') ? faceOrder(kit).slice(0, 2) : []) {
       // Teal curtains in the arched door, white tile band above
       const middle = run.length / 2;
       for (const [from, to] of [[middle - 3.8, middle - 0.3], [middle + 0.3, middle + 3.8]]) kit.add('careTeal', run.box(from, to, 5.5, 9.5, 0.2, 0.7));
@@ -476,18 +493,18 @@ const LIFE = {
       awning(kit, run, margin - 0.5, run.length - margin + 0.5, high + 3.5, ['foodRed', 'careWhite'], 4.5);
       // Stools at the counter
       const [half, tall, out] = STOOL_MM;
-      const count = Math.max(2, Math.floor((run.length - 2 * margin) / 6));
+      const count = styleOf(kit).keep('stools') ? Math.max(2, Math.floor((run.length - 2 * margin) / 6)) : 0;
       for (let index = 0; index < count; index++) {
         const along = margin + 2 + (index * (run.length - 2 * margin - 4)) / Math.max(1, count - 1);
         const [x, y] = run.point(along, 0, -out - reach + 1);
         kit.add('darkStub', box(x - 0.2, y - 0.2, 0, x + 0.2, y + 0.2, tall));
         kit.add('foodRed', cyl(x, y, tall, tall + 0.7, half, half, 8));
       }
-      for (const along of [margin + 1.5, run.length - margin - 1.5]) lantern(kit, run.point(along, high + 0.5, -reach - 1), 'foodRed');
+      if (styleOf(kit).keep('lanterns')) for (const along of [margin + 1.5, run.length - margin - 1.5]) lantern(kit, run.point(along, high + 0.5, -reach - 1), 'foodRed');
     }
     band(kit, kit.H - 3.5, 'foodRed');
     if (kit.crown) {
-      const [x, y] = kit.cellCenters()[0];
+      const [x, y] = seededCell(kit);
       kit.add('steelStub', box(x - 0.3, y - 0.3, kit.H - SINK_MM, x + 0.3, y + 0.3, kit.H + 5));
       kit.add('foodOchre', box(x - 5, y - 0.4, kit.H + 5, x + 5, y + 0.4, kit.H + 10));
       kit.add('foodRed', box(x - 4.2, y - 0.55, kit.H + 5.8, x + 4.2, y + 0.55, kit.H + 9.2));
@@ -503,7 +520,7 @@ const LIFE = {
         const from = 1 + (piece * (run.length - 2)) / stripes;
         kit.add(piece % 2 ? 'foodOchre' : 'foodRed', run.box(from, from + (run.length - 2) / stripes, high - thick - 1.4, high + 0.2, -reach - 0.4, -reach + 0.2));
       }
-      const tables = Math.max(1, Math.floor((run.length - 4) / 10));
+      const tables = styleOf(kit).keep('tables') ? Math.max(1, Math.floor((run.length - 4) / 10)) : 0;
       for (let index = 0; index < tables; index++) {
         const along = (run.length * (index + 0.5)) / tables;
         const [x, y] = run.point(along, 0, -3.5);
@@ -526,7 +543,7 @@ const LIFE = {
     }
     // Blueprint blue window heads and a flag
     band(kit, topStory(kit) + 19, 'learnBlue');
-    const run = (kit.formRuns || [])[0];
+    const run = styleOf(kit).keep('flag') ? (kit.formRuns || [])[0] : null;
     if (run && kit.crown) flag(kit, [...run.point(run.length / 2, 0, (TOWER_MM[4] - TOWER_MM[1]) / 2).slice(0, 2), kit.H + TOWER_MM[2] + TOWER_MM[3] - 1], ['learnBlue', 'learnPale']);
     else if (run) flag(kit, [...run.point(Math.min(run.length - 2, run.length / 2 + TOWER_MM[0] + 2), 0, 1.5).slice(0, 2), kit.H], ['learnBlue', 'learnPale']);
   },
@@ -538,10 +555,10 @@ const LIFE = {
       // Pale parapet with a blue rail, and a reading lamp
       kit.add('learnPale', run.box(margin, run.length - margin, top - SINK_MM, top + 3, -reach, -reach + 0.4));
       kit.add('learnBlue', run.box(margin, run.length - margin, top + 3, top + 3.6, -reach - 0.1, -reach + 0.5));
-      kit.add('glow', run.box(run.length / 2 + 3.5, run.length / 2 + 4.5, top + 3.5, top + 4.5, -0.8, SINK_MM));
+      if (styleOf(kit).keep('lamp')) kit.add('glow', run.box(run.length / 2 + 3.5, run.length / 2 + 4.5, top + 3.5, top + 4.5, -0.8, SINK_MM));
     }
-    // Long blue banners on the first face
-    const face = faceOrder(kit)[0];
+    // Long blue banners on a seeded face
+    const face = styleOf(kit).keep('banners') ? lifeFace(kit) : null;
     if (face) {
       const drop = Math.min(13, kit.H * 0.45);
       for (const along of [3.5, face.length - 3.5]) {
@@ -562,17 +579,19 @@ const LIFE = {
       for (const along of [from + 2.5, to - 2.5]) kit.add('leisureCyan', run.box(along - 1.2, along + 1.2, 4, 7, depth - 0.8, depth - 0.3));
       // Machines out on the patio
       const [half, deep, high, out] = MACHINE_MM;
-      for (const [along, group] of [[from + half, 'leisurePink'], [to - half, 'leisureCyan']]) {
+      for (const [along, group] of styleOf(kit).keep('machines') ? [[from + half, 'leisurePink'], [to - half, 'leisureCyan']] : []) {
         const [x, y] = run.point(along, 0, -out);
         kit.add(group, box(x - half, y - deep, 0, x + half, y + deep, high));
         kit.add('glow', run.box(along - half + 0.4, along + half - 0.4, high - 3, high - 1, -out - deep - 0.1, -out - deep + 0.3));
       }
-      kit.add('leisurePink', run.box(to + 1.5, to + 2.3, tall + 1.5, Math.min(kit.H - 1, tall + 11), -3.5, SINK_MM));
+      if (styleOf(kit).keep('tube')) kit.add('leisurePink', run.box(to + 1.5, to + 2.3, tall + 1.5, Math.min(kit.H - 1, tall + 11), -3.5, SINK_MM));
     }
     band(kit, kit.H - 3.5, 'leisurePink');
     if (!kit.crown) return;
     const [half, tall, posts, bar] = SIGN_FRAME_MM;
-    const [x, y] = [kit.W / 2, kit.D / 2];
+    // Sign slides along the roof by seed, kept inside it
+    const slack = Math.max(0, kit.W / 2 - half - bar - SIGN_EDGE_MM);
+    const [x, y] = [kit.W / 2 + styleOf(kit).shift * slack, kit.D / 2];
     for (const side of [-1, 1]) kit.add('steelStub', box(x + side * (half - 1) - 0.3, y - 0.3, kit.H - SINK_MM, x + side * (half - 1) + 0.3, y + 0.3, kit.H + posts));
     kit.add('leisurePink', box(x - half, y - 0.3, kit.H + posts, x + half, y + 0.3, kit.H + posts + tall));
     kit.add('leisureNeon', box(x - half - bar, y - 0.5, kit.H + posts - bar, x + half + bar, y + 0.5, kit.H + posts));
@@ -580,7 +599,7 @@ const LIFE = {
   },
   gym(kit) {
     band(kit, topStory(kit) + 2, 'leisureLime');
-    const face = faceOrder(kit)[0];
+    const face = lifeFace(kit);
     if (face) kit.add('leisurePink', face.box(face.length - 3, face.length - 2.2, topStory(kit) + 11, kit.H - 2, -3.6, SINK_MM));
     if (!kit.crown) return;
     // Fenced roof court with a hoop
@@ -601,7 +620,7 @@ const LIFE = {
       kit.add('darkStub', box(Math.min(fromX, toX) - 0.1, Math.min(fromY, toY) - 0.1, kit.H + tall - 0.4, Math.max(fromX, toX) + 0.1, Math.max(fromY, toY) + 0.1, kit.H + tall));
     }
     const [board, thick, ring, high] = HOOP_MM;
-    const hoopX = lowX + 1.5;
+    const hoopX = styleOf(kit).swap ? highX - 1.5 - HOOP_MM[1] - 2 * HOOP_MM[2] : lowX + 1.5;
     const hoopY = (lowY + highY) / 2;
     kit.add('steelStub', box(hoopX - 0.3, hoopY - 0.3, kit.H, hoopX + 0.3, hoopY + 0.3, kit.H + high));
     kit.add('careWhite', box(hoopX, hoopY - board, kit.H + high - 1, hoopX + thick, hoopY + board, kit.H + high + 2));
@@ -624,7 +643,7 @@ const LIFE = {
       const y = lowY + ((highY - lowY) * row) / rows;
       for (const x of [lowX, highX]) kit.add('steelStub', box(x - post, y - post, kit.H - SINK_MM, x + post, y + post, kit.H + tall));
       kit.add('darkStub', box(lowX, y - 0.08, kit.H + tall - 0.6, highX, y + 0.08, kit.H + tall - 0.4));
-      let turn = row;
+      let turn = row + styleOf(kit).cell;
       for (let x = lowX + 1.5; x + 2 <= highX - 1; x += 3) {
         kit.add(garments[turn % garments.length], box(x, y - 0.15, kit.H + tall - 3.2 - (turn % 2), x + 2, y + 0.15, kit.H + tall - 0.6));
         turn++;
@@ -636,7 +655,7 @@ const LIFE = {
       kit.add('serviceYellow', run.box(from, to, tall, tall + 0.2, -reach, -reach + 0.8));
       // Parcels on the dock, a grey canopy over the door
       const [half, high] = PARCEL_MM;
-      for (const [along, stack] of [[from + 2.2, 2], [to - 2.4, 1]]) {
+      for (const [along, stack] of styleOf(kit).keep('dockParcels') ? [[from + 2.2, 2], [to - 2.4, 1]] : []) {
         for (let level = 0; level < stack; level++) {
           const [x, y] = run.point(along + level * 0.4, 0, -reach + 2.2);
           kit.add(level % 2 ? 'foodOchre' : 'serviceYellow', box(x - half, y - half, tall + level * high, x + half, y + half, tall + (level + 1) * high));
@@ -651,14 +670,15 @@ const LIFE = {
     // Parcels waiting on the roof by the mast
     const [half, high] = PARCEL_MM;
     const [parcelX, parcelY] = kit.cellCenters()[0];
-    for (let level = 0; level < 3; level++) kit.add(level % 2 ? 'foodOchre' : 'serviceYellow', box(parcelX - 4 - half + level * 0.6, parcelY - half, kit.H - SINK_MM + level * high, parcelX - 4 + half + level * 0.6, parcelY + half, kit.H + (level + 1) * high));
+    const parcels = styleOf(kit).keep('parcels') ? 3 : 0;
+    for (let level = 0; level < parcels; level++) kit.add(level % 2 ? 'foodOchre' : 'serviceYellow', box(parcelX - 4 - half + level * 0.6, parcelY - half, kit.H - SINK_MM + level * high, parcelX - 4 + half + level * 0.6, parcelY + half, kit.H + (level + 1) * high));
     kit.add('serviceYellow', box(parcelX + 1 - half, parcelY - 3 - half, kit.H - SINK_MM, parcelX + 1 + half, parcelY - 3 + half, kit.H + high));
     kit.add('steelStub', box(x - mast, y - mast, kit.H - SINK_MM, x + mast, y + mast, kit.H + tall));
     kit.add('serviceGrey', cyl(x + 1.2, y, kit.H + tall * 0.6, kit.H + tall * 0.6 + 0.6, dish, dish * 0.4, 10));
     kit.add('serviceYellow', box(x - 0.6, y - 0.6, kit.H + tall, x + 0.6, y + 0.6, kit.H + tall + 1));
   },
   workshop(kit) {
-    const run = faceOrder(kit)[0];
+    const run = styleOf(kit).keep('bollards') ? lifeFace(kit) : null;
     if (run) {
       // Hazard posts either side of the roller door
       const [half, tall, stripe] = BOLLARD_MM;
@@ -686,11 +706,13 @@ const LIFE = {
     band(kit, kit.H - 2.6, 'serviceYellow');
   },
   barber(kit) {
-    const run = faceOrder(kit)[0];
+    const run = lifeFace(kit);
     if (!run) return;
-    awning(kit, run, 2, run.length - 5.5, STORY_MM - 6.2, ['serviceGrey', 'careWhite'], 3);
+    // Awning and pole swap ends by seed
+    const flip = styleOf(kit).swap;
+    awning(kit, run, flip ? 5.5 : 2, flip ? run.length - 2 : run.length - 5.5, STORY_MM - 6.2, ['serviceGrey', 'careWhite'], 3);
     // Striped pole by the door
-    const [x, y] = run.point(run.length - 3, 0, -1.1);
+    const [x, y] = run.point(flip ? 3 : run.length - 3, 0, -1.1);
     for (let level = 3; level + 1.2 <= 10.2; level += 2.4) {
       kit.add('spiritRed', cyl(x, y, level, level + 1.2, 0.9, 0.9, 8));
       kit.add('careWhite', cyl(x, y, level + 1.2, level + 2.4, 0.9, 0.9, 8));

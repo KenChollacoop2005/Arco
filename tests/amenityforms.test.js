@@ -144,3 +144,19 @@ test('a crowned bathhouse steams; built on it does not; amenities never count as
   assert.equal(particleEmitters([bath, roof]).steam.length, 0, 'flat, no steam');
   assert.ok(AMENITY_KINDS.every((kind) => !EMITTER_FAMILIES.includes(kind)));
 });
+
+// Ken, Run E5: seeded variation inside each amenity's identity
+test('one seed always dresses an amenity the same; seeds vary its life layer, never its plain recipe', () => {
+  const dressedOps = (variant) => buildRecipe(variant, CONNECTOR_CLEARANCE_MM, { forms: true, dress: true }).ops.map((op) => op.group).join(',');
+  for (const kind of AMENITY_KINDS) {
+    const looks = new Set();
+    for (let seed = 1; seed <= 8; seed++) {
+      const variant = variantOf(kind, { seed });
+      assert.equal(dressedOps(variant), dressedOps({ ...variant }), `${kind} ${seed} repeats`);
+      looks.add(dressedOps(variant));
+    }
+    assert.ok(looks.size > 1, `${kind} varies by seed`);
+  }
+  const capped = AMENITY_KINDS.filter((kind) => CROWN_FAMILIES.includes(kind)).flatMap((kind) => [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => fitAmenity(worldFromModules([placed(kind, 0, 0, 0, 0, 1, { seed })]), placed(kind, 0, 0, 0, 0, 1, { seed }))));
+  assert.ok(capped.every((instance) => instance.crown === 1), 'nothing on top still fits as crowned');
+});

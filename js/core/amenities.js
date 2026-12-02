@@ -3,6 +3,7 @@ import { box, prismX, prismY, cyl, pyramid, octagon, groupAt } from './kit.js';
 import { openSides } from './catalog.js';
 import { makeStyle, applyFacades } from './facade.js';
 import { lifeAmenity } from './amenityforms.js';
+import { amenityStyle, toneGroup } from './amenitystyle.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const SHOP_SILL_MM = 3; // shopfront sill
@@ -332,7 +333,9 @@ const CAP_DRESS = {
     kit.add('spiritRed', box(x - lintel, front - 0.3, tall - 1.2, x + lintel, front + post + 0.3, tall));
     kit.add('spiritRed', box(x - offset - post, front + 0.1, tall - 3.4, x + offset + post, front + post - 0.1, tall - 2.6));
     const [spot, stem, high, light] = STONE_LANTERN_MM;
-    for (const side of [-1, 1]) {
+    // Stone lanterns by seed: a pair, or one on a seeded side
+    const sides = kit.style && !kit.style.keep('lanterns') ? [kit.style.swap ? 1 : -1] : [-1, 1];
+    for (const side of sides) {
       const [cx, cy] = [x + side * spot, y - spot];
       kit.add('trim', box(cx - stem / 2, cy - stem / 2, baseTall - SINK_MM, cx + stem / 2, cy + stem / 2, baseTall + high));
       kit.add('glow', box(cx - light / 2, cy - light / 2, baseTall + high, cx + light / 2, cy + light / 2, baseTall + high + light));
@@ -375,8 +378,9 @@ const CAP_DRESS = {
     const [, , rail, railTall] = LOOKOUT_MM;
     const top = kit.H - railTall;
     const [stand, tube, pole, flag] = SCOPE_MM;
-    kit.add('darkStub', box(x - 0.3, y - 0.3, top - SINK_MM, x + 0.3, y + 0.3, top + stand));
-    kit.add('darkStub', prismX([[y + 1.8, top + stand - 0.7], [y - 3.2, top + stand + 1.6], [y - 3.2, top + stand + 1.6 + tube], [y + 1.8, top + stand - 0.7 + tube]], x - tube / 2, x + tube / 2));
+    // Telescope by seed
+    if (!kit.style || kit.style.keep('scope')) kit.add('darkStub', box(x - 0.3, y - 0.3, top - SINK_MM, x + 0.3, y + 0.3, top + stand));
+    if (!kit.style || kit.style.keep('scope')) kit.add('darkStub', prismX([[y + 1.8, top + stand - 0.7], [y - 3.2, top + stand + 1.6], [y - 3.2, top + stand + 1.6 + tube], [y + 1.8, top + stand - 0.7 + tube]], x - tube / 2, x + tube / 2));
     const open = openSides(kit.variant);
     const edge = (side) => (((open >> side) & 1) === 1 ? kit.inset : kit.clear);
     const [poleX, poleY] = [kit.W - edge(0) - rail / 2, kit.D - edge(1) - rail / 2];
@@ -388,8 +392,17 @@ const CAP_DRESS = {
 // Adds a kind's render-only life layer
 export function dressAmenity(kit) {
   const kind = kit.variant.family;
-  if (CAP_DRESS[kind]) return CAP_DRESS[kind](kit);
-  lifeAmenity(kit);
+  const style = amenityStyle(kit.variant);
+  // Seeded tones of the category colours
+  const add = kit.add;
+  kit.style = style;
+  kit.add = (group, solid) => add(toneGroup(group, style.tone(group)), solid);
+  try {
+    if (CAP_DRESS[kind]) CAP_DRESS[kind](kit);
+    else lifeAmenity(kit);
+  } finally {
+    kit.add = add;
+  }
 }
 
 export const AMENITY_KINDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];

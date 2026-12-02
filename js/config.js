@@ -580,3 +580,8 @@ export const AMENITY_COLOURS = {
   leisureNeon: 0xff7aa8, // Leisure: lit sign tubes, glow at night
 };
 export const AMENITY_REACH_MM = 6; // farthest an amenity part reaches past its cells
+export const AMENITY_CAP_SHARE = 0.75; // share of lone amenities showing their roof feature
+export const AMENITY_DETAIL_CHANCE = 0.7; // chance each optional life detail appears
+export const AMENITY_TONE_STEPS = [0, 0.12, -0.12]; // accent tone shifts, share toward white or black
+export const AMENITY_FIXED_TONES = ['leisureNeon', 'careCross']; // colours that never shift
+export const AMENITY_AWNING_REACH = [0.75, 1]; // awning reach share range

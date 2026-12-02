@@ -1,5 +1,6 @@
 import { cleanProfiles } from './profiles.js';
 import { makeRng, mixSeed } from './rng.js';
+import { amenityCapped } from './amenitystyle.js';
 import {
   EXTRA_PORT_SHARES, EXTRA_POWER_SHARE, PASS_THROUGH_SHARE, PASS_POWER_SHARE, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND,
   SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE,
@@ -141,8 +142,8 @@ export const BEACON_FAMILIES = ['antenna'];
 
 // Amenities with a roof feature when nothing rests on them
 export const CROWN_FAMILIES = ['clinic', 'pharmacy', 'bathhouse', 'foodstall', 'canteen', 'school', 'library', 'arcade', 'gym', 'laundromat', 'courier', 'workshop'];
-// True when a variant shows its roof feature; unplaced variants do
-export const isCrowned = (variant) => CROWN_FAMILIES.includes(variant.family) && variant.crown !== 0;
+// True when a variant shows its roof feature: nothing on top and its seed picks the cap
+export const isCrowned = (variant) => CROWN_FAMILIES.includes(variant.family) && variant.crown !== 0 && amenityCapped(variant);
 
 // Families kept in code but never generated or placed
 export const DISABLED_FAMILIES = ['wheelup'];
