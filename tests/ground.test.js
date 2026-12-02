@@ -7,6 +7,7 @@ import { checkPrintability } from '../js/core/printability.js';
 import { variantOf } from '../js/core/collection.js';
 import { generate } from '../js/core/generator.js';
 import { getSolids } from './helpers.js';
+import { walkableAt } from '../js/core/climbs.js';
 
 const SEEDS = ['arco', 'habitat', 'barbican', 'nakagin', 'x9', 'blacksburg', 'golden', 'lumen', 'trellick', 'brunswick', 'pruitt', 'kowloon', 'byker'];
 let built = null;
@@ -26,7 +27,12 @@ test('buttresses, steps and ramps meet a building all along their contact side',
       const edge = cells.filter(([x, y]) => !own.has(key(x + stepX, y + stepY)));
       assert.ok(edge.length > 0);
       for (const [x, y] of edge) {
-        const other = moduleAt(world, x + stepX, y + stepY, 0);
+        // Run E4: steps and ramps may start on a lower floor and land on a roof, deck or walkway
+        if (instance.family !== 'buttress') {
+          assert.ok(walkableAt(world, x + stepX, y + stepY, instance.z + instance.h, instance.id), `${seed} ${instance.family} ${instance.id} lands on nothing at ${x + stepX}, ${y + stepY}`);
+          continue;
+        }
+        const other = moduleAt(world, x + stepX, y + stepY, instance.z);
         assert.ok(other && FAMILIES[other.family].stack, `${seed} ${instance.family} ${instance.id} faces nothing at ${x + stepX}, ${y + stepY}`);
       }
     }

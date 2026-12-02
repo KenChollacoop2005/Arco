@@ -19,7 +19,7 @@ import {
   structureHash,
   instanceInZone,
 } from './grid.js';
-import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
+import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES, LANDING_FAMILIES } from './climbs.js';
 import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, facadeLike, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
 import { streamOf, onStream, streamRecord } from './stream.js';
@@ -89,8 +89,9 @@ const PROP_CHANCE = 0.6; // chance a bulge gets a strut
 const PROP_SEED = 0x57a17; // keeps strut rolls apart from layout rolls
 const LANDING_SEED = 0x1a9d5; // keeps landing step rolls apart from layout rolls
 const LANDING_TABLE = [['steps', 2], ['ramp', 1]]; // climbs placed where they land
-const LANDING_CHANCE = 0.35; // chance a free ground cell tries a climb
-const LANDING_MAX = 3; // most climbs added by that pass
+const LANDING_TARGET = { block: [1, 2], mega: [3, 6] }; // climbs wanted per scale, least and most
+const LANDING_GAP = 2; // cells kept between two climbs
+const STOOP_FAMILIES = { ground: 'podium', raised: 'deck' }; // one-story landing built for steps at a wall foot
 const SPAN_TRIES = [1, 2, 3]; // gap bridges by density
 const PENTHOUSE_CHANCE = 0.7; // chance a tower top gets a penthouse
 const PENTHOUSE_CAP_CHANCE = 0.5; // share of those that end the tower
@@ -213,6 +214,7 @@ function place(ctx, spec) {
     return null;
   }
   if (PLINTH_CAPS[spec.family] && plinthFull(ctx, spec.family)) return null;
+  if (ctx.keepClear && ctx.keepClear.size > 0 && keeps(ctx, spec)) return null;
   // Extra ports per module, seeded by where it stands
   const placeSeed = mixSeed(spec.seed >>> 0, hashString(`${spec.family}:${spec.x},${spec.y},${spec.z}`));
   const xp = spec.xp !== undefined ? spec.xp : rollExtraPorts(spec.family, placeSeed);
@@ -229,6 +231,27 @@ function place(ctx, spec) {
   if (ctx.opts.zone && !instanceInZone(instance, ctx.opts.zone)) return null;
   if (!checkPlacement(ctx.world, instance, { cap: Math.max(MAX_MODULES, ctx.limit), stream: ctx.stream, strictCaps: true }).ok) return null;
   return addModule(ctx.world, instance);
+}
+
+// True when a spec covers a cell kept clear for a climb; a landing may take a walkable platform
+function keeps(ctx, spec) {
+  const levels = Array.from({ length: spec.h || 1 }, (_, step) => spec.z + step);
+  const deck = LANDING_FAMILIES.includes(spec.family);
+  return instanceCells(spec).some(([x, y]) => levels.some((level) => {
+    const kept = ctx.keepClear.get(`${x},${y},${level}`);
+    return kept === 'foot' || (kept === 'landing' && !(deck && level === spec.z));
+  }));
+}
+
+// Keeps a placed climb's foot and landing clear from later passes
+function keepClimb(ctx, spec) {
+  const cells = instanceCells(spec);
+  const own = new Set(cells.map(([x, y]) => cellKey(x, y)));
+  const toward = (BUTT_SIDES[spec.family] + spec.rot) & 3;
+  for (const [side, level, kind] of [[toward, spec.z + spec.h, 'landing'], [(toward + 2) & 3, spec.z, 'foot']]) {
+    const [stepX, stepY] = SIDES[side];
+    for (const [x, y] of cells) if (!own.has(cellKey(x + stepX, y + stepY))) ctx.keepClear.set(`${x + stepX},${y + stepY},${level}`, kind);
+  }
 }
 
 // Repeating plinth pieces stop at their cap
@@ -710,27 +733,98 @@ function settleFacing(ctx) {
   }
 }
 
-// Steps and ramps up to one-story roofs, on their own rolls
+// Steps and ramps where they land: a walkable top, a clear foot, facing the climb
 function landSteps(ctx) {
   const { world, opts } = ctx;
   const rng = makeRng(mixSeed(hashString(opts.seed), LANDING_SEED));
   const table = allowedIn(ctx, LANDING_TABLE);
-  if (table.length === 0) return;
-  let added = 0;
-  for (const [cellX, cellY] of rng.shuffle(ctx.site)) {
-    if (added >= LANDING_MAX) return;
-    if (!emptyAt(world, cellX, cellY, 0) || !rng.chance(LANDING_CHANCE)) continue;
-    const family = rng.weighted(table);
-    const fp = rng.pick(FAMILIES[family].footprints);
-    const seed = rng.int(1, CAP_SEEDS);
-    for (const rot of rng.shuffle([0, 1, 2, 3])) {
-      const spec = { family, fp, h: FAMILIES[family].minStories, seed, x: cellX, y: cellY, z: 0, rot };
-      if (!instanceCells(spec).every(([x, y]) => ctx.inSite.has(cellKey(x, y)) && ctx.groundOk(x, y))) continue;
-      if (facingProblem(world, spec)) continue;
-      if (place(ctx, spec)) {
-        added++;
+  if (table.length === 0 || !LANDING_TARGET[opts.scale]) return;
+  const climbs = () => [...world.modules.values()].filter((instance) => CLIMB_FAMILIES.includes(instance.family));
+  let wanted = rng.int(...LANDING_TARGET[opts.scale]) - climbs().length;
+  const top = worldHeight(world);
+  // A cell a climb may stand on: in the site, empty, held, and kept out of the gate
+  const footing = (cellX, cellY, level) => ctx.inSite.has(cellKey(cellX, cellY)) && emptyAt(world, cellX, cellY, level)
+    && supportedAt(world, cellX, cellY, level) && (level > 0 || ctx.groundOk(cellX, cellY));
+  const spots = [];
+  for (const [cellX, cellY] of ctx.site) for (let level = 0; level < top; level++) if (footing(cellX, cellY, level)) spots.push([cellX, cellY, level]);
+  const apart = (cells, level) => climbs().every((other) => Math.abs(other.z - level) > 1
+    || instanceCells(other).every(([x, y]) => cells.every(([cellX, cellY]) => Math.max(Math.abs(x - cellX), Math.abs(y - cellY)) > LANDING_GAP)));
+  for (const [cellX, cellY, level] of rng.shuffle(spots)) {
+    if (wanted <= 0) return;
+    const first = rng.weighted(table);
+    for (const family of [first, ...table.map(([id]) => id).filter((id) => id !== first)]) {
+      const seed = rng.int(1, CAP_SEEDS);
+      const spec = rng.shuffle(FAMILIES[family].footprints).flatMap((fp) => rng.shuffle([0, 1, 2, 3]).map((rot) => (
+        { family, fp, h: FAMILIES[family].minStories, seed, x: cellX, y: cellY, z: level, rot }
+      ))).find((candidate) => {
+        const cells = instanceCells(candidate);
+        return cells.every(([x, y]) => footing(x, y, level)) && apart(cells, level) && !facingProblem(world, candidate);
+      });
+      if (spec && place(ctx, spec)) {
+        keepClimb(ctx, spec);
+        wanted--;
         break;
       }
+    }
+  }
+  // Still short: land on a sunken roof one story up, made flat
+  for (const [cellX, cellY, level] of rng.shuffle(spots)) {
+    if (wanted <= 0) return;
+    if (!footing(cellX, cellY, level)) continue;
+    for (const [family] of table) {
+      const seed = rng.int(1, CAP_SEEDS);
+      const fp = rng.pick(FAMILIES[family].footprints);
+      const placed = rng.shuffle([0, 1, 2, 3]).some((rot) => {
+        const spec = { family, fp, h: FAMILIES[family].minStories, seed, x: cellX, y: cellY, z: level, rot };
+        const cells = instanceCells(spec);
+        if (!cells.every(([x, y]) => footing(x, y, level)) || !apart(cells, level)) return false;
+        const [stepX, stepY] = SIDES[(BUTT_SIDES[family] + rot) & 3];
+        const sunk = [...new Set(cells.map(([x, y]) => moduleAt(world, x + stepX, y + stepY, level)))]
+          .filter((other) => other && other.roof && other.z + other.h === level + 1 && freeAbove(world, other));
+        if (sunk.length === 0 || ctx.locked.has(sunk[0].id)) return false;
+        for (const other of sunk) other.roof = false;
+        if (!facingProblem(world, spec) && place(ctx, spec)) {
+          keepClimb(ctx, spec);
+          return true;
+        }
+        for (const other of sunk) other.roof = true;
+        return false;
+      });
+      if (placed) {
+        wanted--;
+        break;
+      }
+    }
+  }
+  // Still short: a one-story stoop against a taller wall, steps up to it
+  if (!allowedIn(ctx, LANDING_TABLE).some(([id]) => id === 'steps')) return;
+  const stoops = allowedIn(ctx, Object.values(STOOP_FAMILIES).map((id) => [id, 1])).map(([id]) => id);
+  for (const [cellX, cellY, level] of rng.shuffle(spots)) {
+    if (wanted <= 0) return;
+    const stoopFamily = STOOP_FAMILIES[level === 0 ? 'ground' : 'raised'];
+    if (!stoops.includes(stoopFamily)) continue;
+    const walled = [0, 1, 2, 3].some((side) => {
+      const wall = moduleAt(world, cellX + SIDES[side][0], cellY + SIDES[side][1], level);
+      return wall && FAMILIES[wall.family].stack && wall.z + wall.h >= level + 2;
+    });
+    if (!walled || !footing(cellX, cellY, level)) continue;
+    // Steps run straight out from the stoop or along the wall
+    for (const side of rng.shuffle([0, 1, 2, 3])) {
+      const [stepX, stepY] = SIDES[side];
+      const stepCell = [cellX - stepX, cellY - stepY];
+      const footCell = [cellX - 2 * stepX, cellY - 2 * stepY];
+      if (![stepCell, footCell].every(([x, y]) => footing(x, y, level)) || !apart([[cellX, cellY], stepCell], level)) continue;
+      // Masks are set later; either side type may meet the wall now
+      const stoopSpec = { family: stoopFamily, fp: '1x1', h: 1, seed: rng.int(1, CAP_SEEDS), x: cellX, y: cellY, z: level, rot: 0 };
+      const stoop = place(ctx, { ...stoopSpec, mask: 0 }) || place(ctx, { ...stoopSpec, mask: 15 });
+      if (!stoop) continue;
+      const steps = { family: 'steps', fp: '1x1', h: 1, seed: rng.int(1, CAP_SEEDS), x: stepCell[0], y: stepCell[1], z: level, rot: side };
+      if (!facingProblem(world, steps) && place(ctx, steps)) {
+        keepClimb(ctx, steps);
+        wanted--;
+        break;
+      }
+      removeModule(world, stoop.id);
     }
   }
 }
@@ -1503,7 +1597,11 @@ export function generate(options) {
     // A unit stands alone; larger scales share the seed's stream
     stream: opts.scale === 'unit' ? null : streamOf(opts.seed),
     supportRng: makeRng(mixSeed(hashString(opts.seed), SUPPORT_SEED)),
+    // Cells kept clear for a climb, x,y,level to foot or landing
+    keepClear: new Map(),
   };
+  // Kept climbs keep their foot and landing clear
+  for (const instance of world.modules.values()) if (CLIMB_FAMILIES.includes(instance.family)) keepClimb(ctx, instance);
   const angle = rng.range(0, Math.PI * 2);
   ctx.themeAxis = [Math.cos(angle), Math.sin(angle)];
   const lockedCells = [...world.modules.values()].flatMap(instanceCells);
@@ -1521,6 +1619,8 @@ export function generate(options) {
     spans(ctx);
     dockBridges(ctx);
     roofs(ctx);
+    // Climbs claim their spots before services and dressing fill roofs and ground
+    landSteps(ctx);
     // The planner goes before dressing, while roofs and ground are still free
     fillServices(ctx);
     dressTops(ctx, ROOF_FILL[opts.scale][opts.density]);
@@ -1542,10 +1642,7 @@ export function generate(options) {
   setBridgeEnds(world, ctx.locked);
   connectPower(ctx);
   // A unit shows one piece alone, so it has nothing to climb to or lean on
-  if (opts.scale !== 'unit') {
-    settleFacing(ctx);
-    landSteps(ctx);
-  }
+  if (opts.scale !== 'unit') settleFacing(ctx);
   // Platforms open toward walls, railed where they face out, locked ones too
   const modules = reopenSides([...world.modules.values()].sort(
     (first, second) => first.z - second.z || first.y - second.y || first.x - second.x || first.id - second.id

@@ -203,7 +203,7 @@ export function connectorPlan(variant, railBase = 0) {
     edges: railEdges(variant),
     top: family.stack && !variant.roof ? centers.map((center, cell) => ({ cell, center })) : [],
     // A docked bridge hangs on its rails, no pegs
-    bottom: family.ground || isDocked(variant) ? [] : centers.map((center, cell) => ({ cell, center })),
+    bottom: (family.ground && !family.raises) || isDocked(variant) ? [] : centers.map((center, cell) => ({ cell, center })),
   };
 }
 

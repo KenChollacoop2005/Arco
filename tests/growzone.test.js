@@ -10,7 +10,8 @@ import { toBody } from '../js/core/grid.js';
 import { CELL_MM, STORY_MM, GROW_ZONE_CELLS } from '../js/config.js';
 
 const CHOICES = { density: 1, height: 1, daring: 1, theme: 1 };
-const BASE_SEEDS = ['habitat', 'nakagin', 'trellick', 'arco'];
+// Run E4: golden and beton added, since climbs now take the first four seeds' top roofs
+const BASE_SEEDS = ['habitat', 'nakagin', 'trellick', 'arco', 'golden', 'beton'];
 
 // Zone centred on the roof of the highest module, as the tool points at it
 function roofZone(modules, cells) {

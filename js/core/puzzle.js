@@ -6,7 +6,7 @@ import {
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
 import { checkPlacement, supportsUnder, validateStructure } from './placement.js';
-import { facingProblem } from './climbs.js';
+import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 import { capKinds, isUtility, overCaps, weekIndex, weekRow, UTILITY_KIND } from './puzzlecaps.js';
 import { checkStability } from './stability.js';
 import { streamFrom } from './stream.js';
@@ -219,6 +219,11 @@ function splitSite(rng, modules) {
       site = site.filter((instance) => instance !== taken);
       rest.push(taken);
     }
+    // A climb or lean piece left facing nothing goes to the tray too
+    const world = worldFromModules(site);
+    const stranded = site.filter((instance) => [...CLIMB_FAMILIES, ...LEAN_FAMILIES].includes(instance.family) && facingProblem(world, instance));
+    site = site.filter((instance) => !stranded.includes(instance));
+    rest.push(...stranded);
     if (checkStability(site.map(toBody)).status === 'pass') return { site: site.sort(byOrder), rest: rest.sort(byOrder) };
   }
   return null;

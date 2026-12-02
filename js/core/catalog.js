@@ -119,6 +119,8 @@ export const forcedOpen = (familyId) => OPEN_SIDES[familyId] || 0;
 export const JUNCTION_FAMILIES = ['housing', 'studio', 'hall', 'penthouse', 'shacks', 'flared', 'shop', 'pumproom'];
 // Local side that meets the building a ground piece leans on or climbs to
 export const BUTT_SIDES = { buttress: 2, steps: 0, ramp: 0, strut: 2 };
+// Ground pieces that may also stand on a walkable top
+export const RAISED_FAMILIES = ['steps', 'ramp'];
 // Bridge families whose ends get a cap, steps or nothing, by what they meet
 export const END_FAMILIES = ['walkway', 'gantry'];
 export const END_OPEN = 0; // meets a wall or a dock
@@ -165,6 +167,7 @@ for (const row of TABLE) {
     maxStories: heights[1],
     stack: !!stack,
     ground: !!ground,
+    raises: RAISED_FAMILIES.includes(id),
     spanning: !!spanning,
     rails: !!rails,
     roofable: !!roofable,

@@ -101,7 +101,14 @@ test('placement rules hold in every generated structure', () => {
         }
       }
       if (placementOf(instance) === 'Spanning') assert.ok(hasTwoSupports(world, instance), `${seed} ${instance.family} span`);
-      if (FAMILIES[instance.family].ground) assert.equal(instance.z, 0, `${seed} ${instance.family} off the ground`);
+      // Ken, Run E4: steps and ramps may start on a lower floor, fully on its top
+      if (FAMILIES[instance.family].ground && !FAMILIES[instance.family].raises) assert.equal(instance.z, 0, `${seed} ${instance.family} off the ground`);
+      if (FAMILIES[instance.family].raises && instance.z > 0) {
+        for (const [cellX, cellY] of instanceCells(instance)) {
+          const under = moduleAt(world, cellX, cellY, instance.z - 1);
+          assert.ok(under && under.z + under.h === instance.z && FAMILIES[under.family].stack && !under.roof, `${seed} raised ${instance.family} on a top`);
+        }
+      }
     }
   }
 });

@@ -241,7 +241,7 @@ export function checkPlacement(world, instance, options = {}) {
   }
   const reserve = reserveConflict(world, instance, cells);
   if (reserve) return { ok: false, reason: reserve };
-  if (family.ground && instance.z !== 0) return { ok: false, reason: 'Ground level only' };
+  if (family.ground && instance.z !== 0 && !family.raises) return { ok: false, reason: 'Ground level only' };
   const docked = isDocked(instance);
   const supports = supportsUnder(world, instance);
   if (docked && !overGap(world, instance)) return { ok: false, reason: GAP_REASON };
@@ -250,6 +250,8 @@ export function checkPlacement(world, instance, options = {}) {
   if (!docked && !supports.some(Boolean) && !hangs) return { ok: false, reason: 'No support below' };
   // Roof pieces (never stackable) sit fully on tops; roofed buildings may still cantilever
   if (!docked && !family.stack && placementOf(instance) === 'Cap' && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
+  // Raised steps and ramps sit fully on a top
+  if (family.raises && instance.z > 0 && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
   for (const support of supports) {
     if (!docked && support && support !== 'plinth' && !canSupport(support)) {
       return { ok: false, reason: 'Nothing can sit on that part' };
