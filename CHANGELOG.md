@@ -2,6 +2,16 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.3.2 (Dec 2, 2026)
+
+- Resident IDs keep one height: the signature has a fixed space and long names shrink to fit one line.
+- Residents from Infinite get a green Visitor stamp. Daily residents keep the blue Admitted one.
+- Collection pictures turn each module to its busiest side, so you see its signs and details instead of a plain back wall. Old pictures are redrawn once.
+- The same amenity no longer looks identical everywhere. Its seed picks a roof feature or a flat top, small shifts in its accent colours, which extras appear (stools, lanterns, banners, parcels and so on) and where its signs and awnings sit. Its main form and colour stay the same.
+- Steps and ramps have a railing on their open side that follows the steps at one height from the bottom to the top landing. It moves to the other side when one side is against a wall, and goes away when both are.
+- Show lines only shows lines. Ports show with the Ports box, and their coloured rings only on the module you point at or select.
+- Physics moved into Sandbox, Advanced. Section moved there too, and into Puzzle and Drawing, where it also works. Time of day is now a small slider in the top bar. It is saved and used on every tab, Collection previews included.
+
 ## 0.3.1 (Dec 1, 2026)
 
 - Amenities are built in two layers. Each has one printed concrete form that says what it does: rounded corners on the clinic, a bay window on the pharmacy, a chimney and stepped pool deck on the bathhouse, a deep counter on the noodle bar, a serving canopy on the canteen, a clock tower on the school, a reading balcony and sawtooth roof lights on the library, an entrance cavern on the arcade, a long glazed slot on the gym, portholes on the laundromat, a loading dock on the courier depot and a hoist or roof gantry on the repair workshop. On top of that sits what the people there added (awnings, signs, lanterns, stools, washing, parcels), coloured by kind: care in pale teal and white, food in red and ochre, learning in blueprint blue, leisure in bright colours, services in yellow and grey, the shrine in vermilion.
