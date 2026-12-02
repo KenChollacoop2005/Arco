@@ -172,21 +172,23 @@ const collectionPanel = setupCollection(collection);
 collectionPanel.useParts(modules);
 
 const printOf = (instance) => {
-  const part = modules.partOf(variantKey(instance));
+  const part = modules.partFor(instance);
   return part ? part.print : null;
 };
 const socketsOf = (instance) => {
-  const part = modules.partOf(variantKey(instance));
+  const part = modules.partFor(instance);
   return part ? part.sockets : null;
 };
 
 // The Collection needs an account; signed out, saving opens sign in
-const saveModule = (instance) => {
+const saveModule = async (instance) => {
   if (!api.user()) {
     account.open('signin');
     showToast(COPY.saveNeedsAccount);
     return;
   }
+  // Saved thumbnail shows the module alone, unfitted
+  await modules.prepare([instance]);
   collectionPanel.save(instance, modules.partOf(variantKey(instance)));
 };
 

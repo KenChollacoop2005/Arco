@@ -13,7 +13,7 @@ import {
   COUPON_SOCKET_BACK_MM,
 } from '../js/config.js';
 import { instancePose, variantKey } from '../js/core/grid.js';
-import { FAMILIES } from '../js/core/catalog.js';
+import { FAMILIES, isCrowned } from '../js/core/catalog.js';
 import { meshStats, meshGap, moveMesh } from '../js/core/meshtools.js';
 import { checkPrintability } from '../js/core/printability.js';
 import { maleProfile, femaleProfile, railEdges, pegOps, couponOps, couponMate } from '../js/core/connectors.js';
@@ -116,9 +116,17 @@ test('every catalog variant with connectors is one printable watertight solid', 
     const print = checkPrintability(built.solid, { pieces: built.parts });
     assert.equal(print.status, 'pass', `${key} printability ${JSON.stringify(print.rules)}`);
     const family = FAMILIES[variant.family];
-    if (family.rails && !variant.roof) assert.ok(built.sockets.top.length > 0, `${key} top sockets`);
+    // Run E4: a crowned top has no pegs, a flat one does
+    if (family.rails && !variant.roof && !isCrowned(variant)) assert.ok(built.sockets.top.length > 0, `${key} top sockets`);
+    if (isCrowned(variant)) {
+      assert.equal(built.sockets.top.length, 0, `${key} no sockets under a roof feature`);
+      const flat = solids.buildVariant({ ...variant, crown: 0 }, { connectors: true, render: false, edges: false });
+      assert.ok(flat.sockets.top.length > 0, `${key} flat top sockets`);
+    }
     if (!family.stack || variant.roof) assert.equal(built.sockets.top.length, 0, `${key} no sockets on a cap top`);
-    if (family.ground) assert.equal(built.sockets.bottom.length, 0, `${key} no sockets on a base bottom`);
+    // Run E4: raised steps and ramps seat on roof pegs
+    if (family.ground && !family.raises) assert.equal(built.sockets.bottom.length, 0, `${key} no sockets on a base bottom`);
+    if (family.raises) assert.ok(built.sockets.bottom.length > 0, `${key} bottom sockets on a raised climb`);
     topSockets += built.sockets.top.length;
     bottomSockets += built.sockets.bottom.length;
   }

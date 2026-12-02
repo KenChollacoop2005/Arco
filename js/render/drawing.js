@@ -1,6 +1,5 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, STORY_MM } from '../config.js';
-import { variantKey } from '../core/grid.js';
 import { centerMarks, loadPaths, connectorMarks, edgeLines, serviceLines } from '../core/drafting.js';
 import { COPY } from '../ui/copy.js';
 import { sharedUniforms, sectionPlanes } from './materials.js';
@@ -105,7 +104,7 @@ export function createDrawing(view, rig, moduleView, overlay, titleBlock) {
     const { structure, checks } = current;
     if (!structure) return;
     const edgesOf = (instance) => {
-      const part = moduleView.partOf(variantKey(instance));
+      const part = moduleView.partFor(instance);
       return part ? part.edges : null;
     };
     setLayerLines('edges', edgeLines(structure.modules, edgesOf), null, false);

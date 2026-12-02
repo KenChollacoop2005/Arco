@@ -18,7 +18,7 @@ import {
   COUPON_SOCKET_BACK_MM,
 } from '../config.js';
 import { FOOTPRINTS, SIDES } from './grid.js';
-import { FAMILIES, isDocked } from './catalog.js';
+import { FAMILIES, isDocked, isCrowned } from './catalog.js';
 import { box, pyramid } from './kit.js';
 
 const BURY_MM = 0.3; // rail root sunk into the body
@@ -201,7 +201,8 @@ export function connectorPlan(variant, railBase = 0) {
     height,
     railBase,
     edges: railEdges(variant),
-    top: family.stack && !variant.roof ? centers.map((center, cell) => ({ cell, center })) : [],
+    // A crowned amenity's roof feature takes the top: no pegs there
+    top: family.stack && !variant.roof && !isCrowned(variant) ? centers.map((center, cell) => ({ cell, center })) : [],
     // A docked bridge hangs on its rails, no pegs
     bottom: (family.ground && !family.raises) || isDocked(variant) ? [] : centers.map((center, cell) => ({ cell, center })),
   };

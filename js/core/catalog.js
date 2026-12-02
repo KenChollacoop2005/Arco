@@ -139,6 +139,11 @@ export const STANDING_FAMILIES = ['lookout'];
 // Families that may carry a blinking beacon
 export const BEACON_FAMILIES = ['antenna'];
 
+// Amenities with a roof feature when nothing rests on them
+export const CROWN_FAMILIES = ['clinic', 'pharmacy', 'bathhouse', 'foodstall', 'canteen', 'school', 'library', 'arcade', 'gym', 'laundromat', 'courier', 'workshop'];
+// True when a variant shows its roof feature; unplaced variants do
+export const isCrowned = (variant) => CROWN_FAMILIES.includes(variant.family) && variant.crown !== 0;
+
 // Families kept in code but never generated or placed
 export const DISABLED_FAMILIES = ['wheelup'];
 

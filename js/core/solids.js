@@ -1,6 +1,8 @@
 import { CONNECTOR_CLEARANCE_MM } from '../config.js';
 import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SWAY } from './palette.js';
 import { buildRecipe } from './recipes.js';
+import { variantMounts } from './mounts.js';
+import { FAMILIES } from './catalog.js';
 import { creaseEdges, meshStats, weldMesh } from './meshtools.js';
 import { connectorPlan, connectorOps, socketProbe } from './connectors.js';
 
@@ -207,10 +209,22 @@ export function createSolids(wasm) {
   // Options: clearance, connectors, render, edges
   function buildVariant(variant, options = {}) {
     const clearance = options.clearance === undefined ? CONNECTOR_CLEARANCE_MM : options.clearance;
-    const recipe = buildRecipe(variant, clearance, { dress: options.render !== false });
+    // Amenity forms keep clear of the variant's port spots
+    const ports = FAMILIES[variant.family].amenity ? variantMounts(variant) : [];
+    const recipe = buildRecipe(variant, clearance, { dress: options.render !== false, forms: true, ports });
     const bin = new Set();
     try {
       const solids = groupSolids(recipe.ops, bin);
+      // Parts past a neighbouring face are trimmed away
+      if (recipe.kit.keep) {
+        const keep = shapeSolid(recipe.kit.keep, bin);
+        for (const [group, solid] of solids) {
+          const kept = Manifold.intersection(solid, keep);
+          bin.add(kept);
+          if (kept.isEmpty()) solids.delete(group);
+          else solids.set(group, kept);
+        }
+      }
       const result = { anchors: recipe.anchors };
       if (options.render !== false) result.render = mergeRender(solids, recipe.anchors);
       let body = printedUnion(solids, bin);

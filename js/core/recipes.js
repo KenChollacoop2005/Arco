@@ -1,11 +1,12 @@
 import { CELL_MM, STORY_MM, DOCK_LIP_MM, DOCK_HEAD_MM } from '../config.js';
-import { isDocked, hasPump, endCode, END_CAP, END_STEP, openSides } from './catalog.js';
+import { FAMILIES, isDocked, hasPump, endCode, END_CAP, END_STEP, openSides } from './catalog.js';
 import { box, prismX, prismY, prismZ, cyl, pyramid, octagon, createKit } from './kit.js';
 import { makeStyle, applyFacade, applyFacades, recess, railRecess, glassPane, groove, roofTray } from './facade.js';
 import { addBalconies } from './balcony.js';
 import { addJetties } from './jetty.js';
 import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
 import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
+import { formAmenity } from './amenityforms.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -1216,6 +1217,8 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 export function buildRecipe(variant, clearance, options = {}) {
   const kit = createKit(variant, clearance);
   RECIPES[variant.family](kit);
+  // Amenity forms only in meshes; ports read the plain body
+  if (options.forms && FAMILIES[variant.family].amenity) formAmenity(kit, options.ports);
   addBalconies(kit);
   addJetties(kit);
   if (options.dress) dressAmenity(kit);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CELL_MM, STORY_MM, CONNECTOR_CLEARANCE_MM, SIDE_CLEAR_MM } from '../js/config.js';
+import { CELL_MM, STORY_MM, CONNECTOR_CLEARANCE_MM, SIDE_CLEAR_MM, AMENITY_REACH_MM } from '../js/config.js';
 import { BUTT_SIDES, FAMILIES, FAMILY_IDS } from '../js/core/catalog.js';
 import { footprintSize, variantKey } from '../js/core/grid.js';
 import { GROUPS } from '../js/core/palette.js';
@@ -38,8 +38,17 @@ test('module solids are watertight, one piece, positive volume', async () => {
 
 test('railed bodies equal the grid minus clearance within 0.01 mm', async () => {
   const solids = await getSolids();
-  for (const variant of sampleVariants()) {
-    if (!FAMILIES[variant.family].rails) continue;
+  for (const sample of sampleVariants()) {
+    if (!FAMILIES[sample.family].rails) continue;
+    // Ken, Run E4: amenities hold the exact grid when fully surrounded
+    const variant = FAMILIES[sample.family].amenity ? { ...sample, trim: 15, crown: 0 } : sample;
+    if (variant !== sample) {
+      const alone = meshStats(solids.buildVariant(sample, { render: false, edges: false }).solid);
+      const [sizeX, sizeY] = footprintSize(sample.fp);
+      assert.ok(alone.min[0] >= -AMENITY_REACH_MM - 0.01 && alone.min[1] >= -AMENITY_REACH_MM - 0.01, `${variantKey(sample)} reach low`);
+      assert.ok(alone.max[0] <= sizeX * CELL_MM + AMENITY_REACH_MM + 0.01 && alone.max[1] <= sizeY * CELL_MM + AMENITY_REACH_MM + 0.01, `${variantKey(sample)} reach high`);
+      near(alone.min[2], 0, variantKey(sample) + ' alone base');
+    }
     const stats = meshStats(solids.buildVariant(variant, { render: false, edges: false }).solid);
     const [cellsX, cellsY] = footprintSize(variant.fp);
     const key = variantKey(variant);

@@ -1,6 +1,6 @@
 import { CELL_MM, STORY_MM, CONNECTOR_CLEARANCE_MM, SIDE_CLEAR_MM } from '../config.js';
 import { FOOTPRINTS, SIDES } from './grid.js';
-import { FAMILIES } from './catalog.js';
+import { FAMILIES, isCrowned } from './catalog.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { profilePlan, PROFILE_FOOTPRINTS } from './profiles.js';
 
@@ -237,6 +237,11 @@ export function createKit(variant, clearance = CONNECTOR_CLEARANCE_MM) {
     H: height,
     stories: variant.h,
     roof: !!variant.roof,
+    // Placement fit: local sides that meet a neighbour, roof feature shown
+    trim: variant.trim || 0,
+    crown: isCrowned(variant),
+    // Every solid is clipped to this box when set
+    keep: null,
     ops,
     anchors: { smoke: [], steam: [], lamps: [], outlet: [], spin: null },
     rng: makeRng(mixSeed(variant.seed >>> 0, hashString(variant.family))),

@@ -1,9 +1,10 @@
 import { CONNECTOR_CLEARANCE_MM, PLATE_GAP_MM, RAIL_DEPTH_MM } from '../config.js';
-import { instanceCells, variantKey } from './grid.js';
+import { instanceCells } from './grid.js';
 import { meshStats, moveMesh, mergeMeshes, weldMesh } from './meshtools.js';
 import { packPlates } from './packing.js';
 import { FAMILIES } from './catalog.js';
 import { pegOps, couponOps } from './connectors.js';
+import { fitModules, meshKey } from './amenityfit.js';
 
 // Pegs needed: a top socket under a bottom socket
 export function pegJoints(modules, socketsOf) {
@@ -50,18 +51,21 @@ function layPlates(shapes, parts) {
 // Modules and their pegs laid out on print plates
 export function buildExport(solids, modules, clearance = CONNECTOR_CLEARANCE_MM) {
   const built = new Map();
+  // Amenities print as fitted where they stand
+  const fitted = new Map(fitModules(modules).map((shown) => [shown.id, shown]));
+  const keyOf = (instance) => meshKey(fitted.get(instance.id) || instance);
   for (const instance of modules) {
-    const key = variantKey(instance);
+    const key = keyOf(instance);
     if (built.has(key)) continue;
-    const result = solids.buildVariant(instance, { clearance, connectors: true, render: false, edges: false });
+    const result = solids.buildVariant(fitted.get(instance.id) || instance, { clearance, connectors: true, render: false, edges: false });
     built.set(key, { ...seated(result.solid), sockets: result.sockets });
   }
-  const pegs = pegJoints(modules, (instance) => built.get(variantKey(instance)).sockets);
+  const pegs = pegJoints(modules, (instance) => built.get(keyOf(instance)).sockets);
   const peg = pegs > 0 ? seated(solids.buildOps(pegOps(clearance))) : null;
   const shapes = new Map();
   const parts = [];
   for (const instance of modules) {
-    const shape = built.get(variantKey(instance));
+    const shape = built.get(keyOf(instance));
     shapes.set('module ' + instance.id, shape);
     parts.push({ id: 'module ' + instance.id, width: shape.width, depth: shape.depth });
   }

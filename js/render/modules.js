@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, STORY_MM, BUILD_MS_PER_MODULE, BUILD_TOTAL_MS, BUILD_STAGGER_MAX_MS } from '../config.js';
-import { instanceCells, instancePose, variantKey } from '../core/grid.js';
+import { instanceCells, instancePose } from '../core/grid.js';
+import { fitModules, meshKey } from '../core/amenityfit.js';
 import { hashString } from '../core/rng.js';
 import { planeDistance } from '../core/section.js';
 import { POSE_SIZE } from '../core/physics.js';
@@ -18,7 +19,7 @@ const MM_PER_CELL = CELL_MM; // physics poses arrive in cells
 const LIGHT_SIZE = 2; // floats per instance: lit share, flicker
 const GOLDEN = 0.618034; // spreads window ids over 0 to 1
 // Glow marks per vertex: sign, lamp, beacon; windows get 0 to 1
-const GLOW_MARKS = new Map([[GROUPS.signSocial[0], -1], [GROUPS.glow[0], -1], [GROUPS.lamp[0], -2], [GROUPS.beacon[0], -3]]);
+const GLOW_MARKS = new Map([[GROUPS.signSocial[0], -1], [GROUPS.glow[0], -1], [GROUPS.leisureNeon[0], -1], [GROUPS.lamp[0], -2], [GROUPS.beacon[0], -3]]);
 
 // One id per glass pane, signs, lamps and beacons marked below zero
 function glowMarks(render) {
@@ -189,16 +190,20 @@ export function createModuleView(view, requestGeometry) {
     const stagger = Math.min(BUILD_STAGGER_MAX_MS, BUILD_TOTAL_MS / Math.max(1, moving.size)) / 1000;
     const begin = view.now() + BUILD_LEAD_S;
     const byKey = new Map();
+    const fitted = new Map();
     let order = 0;
-    for (const instance of modules) {
+    // Amenities fitted to their neighbours and what rests on them
+    fitModules(modules).forEach((shown, index) => {
+      const instance = modules[index];
       const animate = moving.has(instance.id);
-      const record = { instance, start: begin + order * stagger, state: STATE_NORMAL, key: '', index: 0, animate };
+      const key = meshKey(shown);
+      const record = { instance, start: begin + order * stagger, state: STATE_NORMAL, key: '', mesh: key, index: 0, animate };
       if (animate) order++;
       records.set(instance.id, record);
-      const key = variantKey(instance);
       if (!byKey.has(key)) byKey.set(key, []);
       byKey.get(key).push(record);
-    }
+      if (!fitted.has(key)) fitted.set(key, shown);
+    });
     if (moving.size > 0) {
       sketch.set(modules.filter((instance) => moving.has(instance.id)).map((instance) => ({ instance, start: records.get(instance.id).start })));
       view.keepBusy(moving.size * stagger * 1000 + BUILD_MS_PER_MODULE + SETTLE_MS);
@@ -206,7 +211,7 @@ export function createModuleView(view, requestGeometry) {
     const missing = [];
     for (const [key, entries] of byKey) {
       if (cache.has(key)) addBatch(key, entries);
-      else missing.push(entries[0].instance);
+      else missing.push(fitted.get(key));
     }
     if (missing.length === 0) return;
     await requestGeometry(missing, (part) => {
@@ -217,7 +222,7 @@ export function createModuleView(view, requestGeometry) {
 
   // Builds geometry ahead of a placement
   async function prepare(variants) {
-    const missing = variants.filter((variant) => !cache.has(variantKey(variant)));
+    const missing = variants.filter((variant) => !cache.has(meshKey(variant)));
     if (missing.length > 0) await requestGeometry(missing, storePart);
   }
 
@@ -231,7 +236,7 @@ export function createModuleView(view, requestGeometry) {
 
   // Stippled preview of a part, red when invalid
   function setGhost(instance, invalid) {
-    const key = instance ? variantKey(instance) : '';
+    const key = instance ? meshKey(instance) : '';
     const part = cache.get(key);
     if (!part) {
       if (ghost) ghost.mesh.visible = false;
@@ -359,6 +364,11 @@ export function createModuleView(view, requestGeometry) {
     // Materials to compile ahead of the first structure
     warm: [{ material: materials.lit, kind: 'instanced', shadows: true }, { material: materials.cutBack, kind: 'instanced' }, { material: materials.cutFront, kind: 'instanced' }, ...sketch.warm],
     partOf: (key) => cache.get(key),
+    // Part as shown for a placed module, fitted where it stands
+    partFor(instance) {
+      const record = records.get(instance.id);
+      return cache.get(record && record.instance === instance ? record.mesh : meshKey(instance));
+    },
     get group() {
       return group;
     },

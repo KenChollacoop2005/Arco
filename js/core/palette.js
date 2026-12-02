@@ -1,3 +1,5 @@
+import { AMENITY_COLOURS } from '../config.js';
+
 // Vertex kinds
 export const KIND_CONCRETE = 0;
 export const KIND_DETAIL = 1;
@@ -49,4 +51,6 @@ export const GROUPS = {
   woodStub: [0x8c6c4a, KIND_DETAIL, false],
   hazardStub: [0xe0ae1a, KIND_DETAIL, false],
   darkStub: [0x3a3734, KIND_DETAIL, false],
+  // Amenity life layer by category, render only
+  ...Object.fromEntries(Object.entries(AMENITY_COLOURS).map(([name, colour]) => [name, [colour, KIND_DETAIL, false]])),
 };

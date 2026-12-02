@@ -561,3 +561,22 @@ export const PIECE_ID_BASE = 1000; // ids of placed tray pieces start here
 // Release
 export const VERSION = "0.2.3"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card
+
+// Amenity colours by category, life layer only (render, never printed)
+export const AMENITY_COLOURS = {
+  careTeal: 0x8fc4b8, // Care: pale teal
+  careWhite: 0xf3f1ea, // Care: white
+  foodRed: 0xb63a2a, // Food: warm red
+  foodOchre: 0xd49a2c, // Food: ochre
+  learnBlue: 0x2c5b8f, // Learning: blueprint blue
+  learnPale: 0xd6e2ee, // Learning: pale blue paper
+  leisurePink: 0xe0457b, // Leisure: bright pink
+  leisureLime: 0x9ccc3c, // Leisure: lime
+  leisureCyan: 0x34b3d0, // Leisure: cyan
+  serviceYellow: 0xe8b923, // Services: utility yellow
+  serviceGrey: 0x5f6469, // Services: grey
+  spiritRed: 0xd8432a, // Spirit: vermilion
+  careCross: 0x3f9a62, // Pharmacy: green cross
+  leisureNeon: 0xff7aa8, // Leisure: lit sign tubes, glow at night
+};
+export const AMENITY_REACH_MM = 6; // farthest an amenity part reaches past its cells
