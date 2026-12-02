@@ -134,8 +134,11 @@ test('signatures vary per resident in lean, size, spacing, joins, form, ending a
   const discrete = ['joined', 'angular', 'form', 'ending', 'ink'];
   const near = (a, b) => discrete.every((key) => a[key] === b[key]) && Math.abs(a.slant - b.slant) < 0.05 && Math.abs(a.size - b.size) < 0.05 && Math.abs(a.spacing - b.spacing) < 0.05;
   for (let a = 0; a < hands.length; a++) for (let b = a + 1; b < hands.length; b++) assert.ok(!near(hands[a], hands[b]), `hands ${a} and ${b}`);
-  const initials = names.map((name, index) => signaturePath(name, index)).find((signature) => signature.hand.form === 'initials');
-  assert.ok(initials, 'some hands sign with initials');
+  // 200 residents show every name form, initials included
+  const forms = new Set();
+  for (let looks = 1; looks <= 200; looks++) forms.add(signaturePath(names[looks % names.length], looks * 31).hand.form);
+  assert.deepEqual([...forms].sort(), Object.keys(SIGN_FORMS).sort(), 'every name form appears');
+  assert.ok(forms.has('initials'), 'some hands sign with initials');
 });
 
 // Ken, Dec 1: sex as the name was picked; older records back-fill from the first name

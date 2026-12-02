@@ -159,7 +159,9 @@ test('saved modules carry a rarity, common by default, and a save time; both sur
 
 // Placed copy of a saved record, alone on the plinth or by a small core
 function placeAlone(variant) {
-  for (const base of [[], [{ family: 'core', fp: '2x2', h: 2, seed: 1, mask: 15, roof: false, x: 0, y: 0, z: 0, rot: 0, id: 1 }]]) {
+  const core = (h) => [{ family: 'core', fp: '2x2', h, seed: 1, mask: 15, roof: false, x: 0, y: 0, z: 0, rot: 0, id: 1 }];
+  // A climb needs a roof exactly its height beside it
+  for (const base of [[], core(2), core(variant.h || 1)]) {
     const build = createBuild(base);
     for (const [cellX, cellY] of [[3, 3], [0, 0], [2, 0], [-1, 0], [0, 2], [0, -1], [1, 0], [0, 1]]) {
       for (let rot = 0; rot < 4; rot++) {

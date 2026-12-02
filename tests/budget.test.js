@@ -10,12 +10,12 @@ import { runChecks } from '../js/core/checks.js';
 import { assemblySteps } from '../js/core/assembly.js';
 import { makeBudget, budgetCap, withinBudget, growRoll, generateLimits, growLimits, placeCap, budgetParams, budgetFromParams } from '../js/core/budget.js';
 
-// Generate and Grow results, re-recorded after pass-throughs (pt) and the port changes
+// Generate and Grow results, re-recorded after pass-throughs (pt), port changes and the E3 stairs
 const BEFORE = {
   'barbican mega 2': [213, '82860c0adf10a4d2', 205, 'c6e0ef065a45a45b'],
   'habitat block 1': [32, '9948fc1606faef75', 36, '230cb51d252bc2e8'],
   'arco unit 1': [1, '534042fd6d38fa24', 46, 'c56a2ff0a0fd1ee4'],
-  'beton block 0': [25, 'eab31127dceeb86e', 34, 'd754640f27757f18'],
+  'beton block 0': [26, '32034f0528db79fd', 36, 'b4c90de394a87dea'], // E3 stairs pass added a landing step
   'golden mega 1': [200, '15f6c55d05bc225d', 122, '0a326d30314ceb51'],
 };
 const OPENING_BEFORE = [20, '985f38ceb3266de4'];
