@@ -14,6 +14,7 @@ export const KIND_SPIN_Y = 6; // turns about a local y axle
 export const GROUPS = {
   concrete: [0xb7b3aa, KIND_CONCRETE, true],
   dark: [0x8d8982, KIND_CONCRETE, true],
+  concreteStub: [0xb7b3aa, KIND_CONCRETE, false], // concrete drawn but not printed
   glass: [0x2a3038, KIND_GLASS, false],
   steel: [0x7b8087, KIND_DETAIL, true],
   rust: [0x9c4b2a, KIND_DETAIL, true],

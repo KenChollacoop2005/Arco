@@ -7,7 +7,10 @@ import { createBuild } from '../js/core/build.js';
 import { generate } from '../js/core/generator.js';
 import { generatePuzzle } from '../js/core/puzzle.js';
 import { checkPrintability } from '../js/core/printability.js';
-import { STORY_MM } from '../js/config.js';
+import { STORY_MM, CONNECTOR_CLEARANCE_MM } from '../js/config.js';
+import { buildRecipe } from '../js/core/recipes.js';
+import { groupAt } from '../js/core/kit.js';
+import { fitAmenity } from '../js/core/amenityfit.js';
 import { getSolids } from './helpers.js';
 
 const piece = (family, fp, h, x, y, z, rot, id) => ({ ...normalizeVariant({ family, fp, h, seed: 1, mask: 15, roof: false }), x, y, z, rot, id });
@@ -125,4 +128,35 @@ test('steps and ramps rise a full story and print', async () => {
       }
     }
   }
+});
+
+// Ken, Run E5: the railing follows the nosings on the open side, foot to top landing
+test('the steps railing runs a constant height over the nosings on the open side only', () => {
+  const RAIL_MM = 6; // railing top over the nosings, as in recipes.js
+  const steps = piece('steps', '1x1', 1, 0, 1, 0, 0, 1);
+  const railAt = (instance) => {
+    const { ops, kit } = buildRecipe(instance, CONNECTOR_CLEARANCE_MM);
+    const count = 5;
+    const tread = (kit.W - kit.clear * 2) / count;
+    const rise = kit.H / count;
+    const sides = [];
+    for (const [side, y] of [[3, kit.clear + 0.8], [1, kit.D - kit.clear - 0.8]]) {
+      // Over every nosing the rail stands exactly its height, then stops
+      const along = [...Array(count).keys()].map((step) => [kit.clear + step * tread + 0.05, (step + 1) * rise]);
+      if (along.every(([x, z]) => groupAt(ops, [x, y, z + RAIL_MM - 0.2]) && !groupAt(ops, [x, y, z + RAIL_MM + 0.2]))) sides.push(side);
+    }
+    // Starts at the foot and reaches the top landing
+    for (const side of sides) {
+      const y = side === 3 ? kit.clear + 0.8 : kit.D - kit.clear - 0.8;
+      assert.ok(groupAt(ops, [kit.clear + 0.05, y, 0.5]), 'starts at the foot');
+      assert.ok(groupAt(ops, [kit.W - kit.inset - 0.05, y, kit.H + RAIL_MM - 0.2]), 'reaches the top landing');
+    }
+    return sides;
+  };
+  assert.deepEqual(railAt(fitAmenity(worldFromModules([steps]), steps)), [3], 'free standing: one railing');
+  // A wall on local -y moves it to +y; walls on both sides leave none
+  const below = piece('housing', '1x1', 1, 0, 0, 0, 0, 2);
+  const above = piece('housing', '1x1', 1, 0, 2, 0, 0, 3);
+  assert.deepEqual(railAt(fitAmenity(worldFromModules([steps, below]), steps)), [1], 'off the wall');
+  assert.deepEqual(railAt(fitAmenity(worldFromModules([steps, below, above]), steps)), [], 'walls both sides');
 });

@@ -45,8 +45,8 @@ const GALLERY_HEAD_MM = 4.5; // gallery beam depth
 const GALLERY_RAIL_MM = 4; // gallery parapet height
 const POST_HALF_MM = 1.2; // gallery post half width
 const RAMP_LIP_MM = 1.5; // ramp low end
-const RAMP_CURB_MM = 2.5; // ramp curb above the slope
 const STEP_COUNT_PER_CELL = 5; // steps across one cell
+const CLIMB_RAIL_MM = 6; // railing top over the nosings or the slope
 const BENCH_MM = [10, 2.8, 2.5]; // bench length, depth, height
 const BUSH_MM = [2, 3.6]; // bush radius range
 const BUSH_NECK = 0.4; // bush base as share of radius
@@ -194,6 +194,32 @@ const sweep = (alongX, poly, from, to) => (alongX ? prismX(poly, from, to) : pri
 // Profile along the long axis, swept across it
 const cross = (alongX, poly, from, to) => (alongX ? prismY(poly, from, to) : prismX(poly, from, to));
 const span = (alongX, a0, a1, b0, b1, z0, z1) => (alongX ? box(a0, b0, z0, a1, b1, z1) : box(b0, a0, z0, b1, a1, z1));
+
+// Part of an outline on one side of a level: below, or above when upper
+function clipAt(profile, level, upper) {
+  const inside = ([, z]) => (upper ? z >= level : z <= level);
+  const out = [];
+  profile.forEach((point, index) => {
+    const next = profile[(index + 1) % profile.length];
+    if (inside(point)) out.push(point);
+    if (inside(point) !== inside(next)) {
+      const share = (level - point[1]) / (next[1] - point[1]);
+      out.push([point[0] + (next[0] - point[0]) * share, level]);
+    }
+  });
+  return out;
+}
+
+// Railing on the flight's open side, never against a wall; prints up to the top, drawn past it
+function climbRail(kit, alongX, width, profile) {
+  const [low, high] = alongX ? [3, 1] : [2, 0];
+  const open = (side) => ((kit.trim >> side) & 1) === 0;
+  const across = open(low) ? [kit.clear, kit.clear + THIN_MM] : open(high) ? [width - kit.clear - THIN_MM, width - kit.clear] : null;
+  if (!across) return;
+  kit.add('concrete', cross(alongX, clipAt(profile, kit.H, false), ...across));
+  const above = clipAt(profile, kit.H, true);
+  if (above.length >= 3) kit.add('concreteStub', cross(alongX, above, ...across));
+}
 
 function axes(kit) {
   const alongX = kit.W >= kit.D;
@@ -675,11 +701,8 @@ const RECIPES = {
     // The high end meets the roof it climbs to, a full story up
     const top = length - kit.inset;
     kit.add('concrete', cross(alongX, [[clear, 0], [top, 0], [top, kit.H], [clear, RAMP_LIP_MM]], clear, width - clear));
-    // Curbs follow the slope and stop at the roof line
-    const level = clear + ((top - clear) * (kit.H - RAMP_LIP_MM - RAMP_CURB_MM)) / (kit.H - RAMP_LIP_MM);
-    const curb = [[clear, 0], [top, 0], [top, kit.H], [level, kit.H], [clear, RAMP_LIP_MM + RAMP_CURB_MM]];
-    kit.add('concrete', cross(alongX, curb, clear, clear + THIN_MM));
-    kit.add('concrete', cross(alongX, curb, width - clear - THIN_MM, width - clear));
+    // Railing a constant height over the slope, foot to top landing
+    climbRail(kit, alongX, width, [[clear, 0], [top, 0], [top, kit.H + CLIMB_RAIL_MM], [clear, RAMP_LIP_MM + CLIMB_RAIL_MM]]);
   },
 
   deck(kit) {
@@ -883,8 +906,9 @@ const RECIPES = {
     for (let step = 0; step < count; step++) {
       kit.add('concrete', box(clear + step * tread, clear, 0, top, kit.D - clear, (step + 1) * rise));
     }
-    // Stringer along one side, sloped with the treads
-    kit.add('concrete', prismY([[clear, 0], [top, 0], [top, kit.H], [clear, Math.min(kit.H, rise + RAMP_CURB_MM)]], clear, clear + THIN_MM));
+    // Railing a constant height over the nosings, foot to top landing
+    const last = clear + (count - 1) * tread;
+    climbRail(kit, true, kit.D, [[clear, 0], [top, 0], [top, kit.H + CLIMB_RAIL_MM], [last, kit.H + CLIMB_RAIL_MM], [clear, rise + CLIMB_RAIL_MM]]);
   },
 
   planter(kit) {
