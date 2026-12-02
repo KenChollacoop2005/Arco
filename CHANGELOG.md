@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.3.1 (Dec 1, 2026)
+
+- Amenities are built in two layers. Each has one printed concrete form that says what it does: rounded corners on the clinic, a bay window on the pharmacy, a chimney and stepped pool deck on the bathhouse, a deep counter on the noodle bar, a serving canopy on the canteen, a clock tower on the school, a reading balcony and sawtooth roof lights on the library, an entrance cavern on the arcade, a long glazed slot on the gym, portholes on the laundromat, a loading dock on the courier depot and a hoist or roof gantry on the repair workshop. On top of that sits what the people there added (awnings, signs, lanterns, stools, washing, parcels), coloured by kind: care in pale teal and white, food in red and ochre, learning in blueprint blue, leisure in bright colours, services in yellow and grey, the shrine in vermilion.
+- An amenity with nothing on it shows its roof feature (a cross, a court, a chimney, a sign). Build on it and it gets a flat top with pegs instead. Parts that would run into a neighbouring module are trimmed off, on screen and in the printed file.
+- Struts and buttresses are removed together with the building they lean on, and come back together with Undo.
+- The generator looks for real places for steps and ramps, from the ground or from a lower roof, and builds a small landing for them when it needs to. A Block usually has one or two, a Megastructure three to six.
+- Dailies from Dec 2 on are made with the new rules.
+
 ## 0.2.3 (Dec 1, 2026)
 
 - Every amenity has its own look from the default view: a red cross panel on the clinic, a green cross sign on the pharmacy, awnings on the noodle bar, barber and canteen, a laundry line, a clock and flag on the school, banners and porch columns on the library, a flue and door curtain on the bathhouse, a hoist and hazard posts on the repair workshop, parcels and a canopy at the courier depot, bulbs and a tall sign on the arcade, a gate and lanterns at the shrine, lanterns at the teahouse, a telescope and pennant on the lookout, a seesaw on the playground. These are display only; printed parts are unchanged.
