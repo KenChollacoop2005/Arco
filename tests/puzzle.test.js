@@ -14,7 +14,8 @@ import * as CONFIG from '../js/config.js';
 const PUZZLES = new URL('../puzzles/', import.meta.url);
 const files = readdirSync(PUZZLES).filter((name) => name.endsWith('.json')).sort();
 const readPuzzle = (name) => parsePuzzle(readFileSync(new URL(name, PUZZLES), 'utf8'));
-const FAST_DAY = '2026-12-18'; // a daily that needed no reroll
+// Run E4: Dec 18 needed a reroll after the climb rules, so the fast day moved to Dec 31
+const FAST_DAY = '2026-12-31'; // a daily that needed no reroll
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 // Evaluated resident by hand
@@ -220,8 +221,8 @@ test('Daily test mode is gone: no switch, Infinite plays a chosen or seed-picked
 });
 
 test('the loader reads today\'s file by the New York date, and reports a missing file instead of making one', async () => {
-  // 03:00 UTC on Dec 19 is still Dec 18 in New York
-  const now = new Date('2026-12-19T03:00:00Z');
+  // 03:00 UTC on Jan 1 is still Dec 31 in New York
+  const now = new Date('2027-01-01T03:00:00Z');
   assert.equal(easternDate(now), FAST_DAY);
   assert.deepEqual(datesFrom('2026-12-31', 2), ['2026-12-31', '2027-01-01']);
   const fromFile = await loadDaily(async (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8'), now);

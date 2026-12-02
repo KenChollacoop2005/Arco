@@ -10,15 +10,15 @@ import { runChecks } from '../js/core/checks.js';
 import { assemblySteps } from '../js/core/assembly.js';
 import { makeBudget, budgetCap, withinBudget, growRoll, generateLimits, growLimits, placeCap, budgetParams, budgetFromParams } from '../js/core/budget.js';
 
-// Generate and Grow results, re-recorded after pass-throughs (pt), port changes and the E3 stairs
+// Generate and Grow results, re-recorded after Run E4: climbs claim their spots before services and dressing
 const BEFORE = {
-  'barbican mega 2': [213, '82860c0adf10a4d2', 205, 'c6e0ef065a45a45b'],
-  'habitat block 1': [32, '9948fc1606faef75', 36, '230cb51d252bc2e8'],
-  'arco unit 1': [1, '534042fd6d38fa24', 46, 'c56a2ff0a0fd1ee4'],
-  'beton block 0': [26, '32034f0528db79fd', 36, 'b4c90de394a87dea'], // E3 stairs pass added a landing step
-  'golden mega 1': [200, '15f6c55d05bc225d', 122, '0a326d30314ceb51'],
+  'barbican mega 2': [205, '17d5da81a8cc74b6', 200, '25361e11dbf66ac5'],
+  'habitat block 1': [34, 'e77667d080312d53', 35, '4830789a5d42922a'],
+  'arco unit 1': [1, '534042fd6d38fa24', 46, '247df09d3509ad3b'],
+  'beton block 0': [25, 'ee4328f2cee7dcaf', 32, '1ddc2d5be2453d1e'],
+  'golden mega 1': [204, '797cd2700bde3e30', 117, 'c0855e8ccb80f441'],
 };
-const OPENING_BEFORE = [20, '985f38ceb3266de4'];
+const OPENING_BEFORE = [23, 'e3ffcc070affb0a4'];
 
 const choicesOf = (name) => {
   const [seed, scale, level] = name.split(' ');
