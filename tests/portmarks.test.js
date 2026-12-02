@@ -30,3 +30,16 @@ test('every skin has its own full glyph and idle hint', () => {
   const firstColors = new Set(glyphs.map((mesh) => mesh.material.color.getHex()));
   assert.ok(firstColors.size >= 3, 'power, water and sign colours');
 });
+
+// Ken, Run E5: in the sandbox idle ports show stems only; rings come with hover or selection
+test('without idle rings an idle port is a bare stem, a shown one gets its ring', () => {
+  const view = fakeView();
+  const marks = createPortMarks(view);
+  const meshes = counted(view.scene);
+  marks.setPorts(PORT_SKINS.map((skin, index) => port(index, skin, 'idle')), { idleRings: false });
+  assert.equal(meshes.filter((mesh) => mesh.count > 0).length, 1, 'stems only');
+  marks.setPorts([port(0, PORT_SKINS[0], 'shown'), port(1, PORT_SKINS[1], 'idle')], { idleRings: false });
+  const drawn = meshes.filter((mesh) => mesh.count > 0);
+  assert.ok(drawn.length > 2, 'stems, one ring and its glyph');
+  assert.ok(drawn.every((mesh) => mesh.count === 1 || mesh.count === 2), 'only the shown port has a ring');
+});

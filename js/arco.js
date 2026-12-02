@@ -698,9 +698,8 @@ const lineTool = setupLines(app, {
   context: contextNow,
   stemOf,
   autoLines,
-  showLines: () => !!toggles.get('flows'),
   // Puzzles always show ports; the sandbox only with Ports or Show lines on
-  portsShown: () => app.mode === 'puzzle' || !!toggles.get('ports') || !!toggles.get('flows'),
+  portsShown: () => app.mode === 'puzzle' || !!toggles.get('ports'),
   linesShown,
   blocked: () => residentPanel.placing() !== null,
   // Refused lines light their blocker; null puts every module back

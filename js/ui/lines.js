@@ -94,7 +94,8 @@ export function setupLines(app, hooks) {
     return portsNow().filter((port) => port.module !== drawing.start.module && orient(drawing.start, port).ok && (load.get(endKey(port)) || 0) < port.capacity);
   }
 
-  const viewNow = () => ({ showLines: hooks.showLines(), hovered: hover.current(), selection: app.selection, hoverPort: hoveredPort });
+  // Show lines shows lines only; ports follow hover and selection
+  const viewNow = () => ({ hovered: hover.current(), selection: app.selection, hoverPort: hoveredPort });
 
   // Hover changes wait a moment, so ports never blink
   function hoverModule(id) {
@@ -109,7 +110,9 @@ export function setupLines(app, hooks) {
 
   function render() {
     const byId = new Map(hooks.modules().map((instance) => [instance.id, instance]));
-    hooks.marks.setPorts(portStates(shownPorts(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) })));
+    const ports = portStates(shownPorts(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) }));
+    // Sandbox rings only on hovered or selected modules; puzzles keep every ring
+    hooks.marks.setPorts(ports, { idleRings: app.mode === 'puzzle' });
   }
 
   function say(message) {

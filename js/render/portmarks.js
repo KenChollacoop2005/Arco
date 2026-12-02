@@ -338,7 +338,7 @@ export function createPortMarks(view, still = () => false) {
 
   return {
     // ports: [{position, normal, type, skin, state, stem}], state one of idle, shown, dim, lit, start, hover
-    setPorts(ports) {
+    setPorts(ports, { idleRings = true } = {}) {
       const counts = {};
       for (const skin of Object.keys(meshes)) counts[skin] = 0;
       const hinted = {};
@@ -362,7 +362,7 @@ export function createPortMarks(view, still = () => false) {
         stems.setMatrixAt(stemCount, matrix.compose(spot, turn, size));
         spot.set(port.position[0] + out.x * (length + RING_LIFT_MM), port.position[1] + out.y * (length + RING_LIFT_MM), port.position[2] + out.z * (length + RING_LIFT_MM));
         size.set(1, 1, 1);
-        hints[skin].setMatrixAt(hinted[skin]++, matrix.compose(spot, turn, size));
+        if (idleRings || port.state !== 'idle') hints[skin].setMatrixAt(hinted[skin]++, matrix.compose(spot, turn, size));
         stemCount++;
         if (port.state === 'idle') continue;
         // Full icon on the stem end
