@@ -159,7 +159,11 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   }
 
   // Asks first when a removal would demolish a site piece
-  const removeOk = (ids, anchor) => (hooks.confirmRemove && !ids.some((id) => build.isLocked(id)) ? hooks.confirmRemove(ids, anchor) : Promise.resolve(true));
+  const removeOk = (chosen, anchor) => {
+    // Struts and buttresses leaning on it go too
+    const ids = build.removalOf(chosen);
+    return hooks.confirmRemove && !ids.some((id) => build.isLocked(id)) ? hooks.confirmRemove(ids, anchor) : Promise.resolve(true);
+  };
 
   async function remove(event) {
     if (app.selection.length === 0) {

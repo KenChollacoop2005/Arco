@@ -43,6 +43,24 @@ function badFacing(list) {
   return new Set(list.filter((instance) => FACING_FAMILIES.includes(instance.family) && facingProblem(world, instance)).map((instance) => instance.id));
 }
 
+// Removal ids plus struts and buttresses left leaning on nothing
+export function withLeaners(list, ids) {
+  const gone = new Set(ids);
+  const leaners = list.filter((instance) => LEAN_FAMILIES.includes(instance.family));
+  if (leaners.length === 0) return [...gone];
+  const fine = new Set(leaners.filter((instance) => !facingProblem(worldFromModules(list), instance)).map((instance) => instance.id));
+  for (let grew = true; grew; ) {
+    grew = false;
+    const world = worldFromModules(list.filter((instance) => !gone.has(instance.id)));
+    for (const instance of leaners) {
+      if (gone.has(instance.id) || !fine.has(instance.id) || !facingProblem(world, instance)) continue;
+      gone.add(instance.id);
+      grew = true;
+    }
+  }
+  return list.filter((instance) => gone.has(instance.id)).map((instance) => instance.id);
+}
+
 // Footprint origin cell that centers it on a point
 export function snapOrigin(xMm, yMm, footprintId, rot) {
   const [sizeX, sizeY] = footprintSize(footprintId, rot);
@@ -345,14 +363,15 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       commit(near(next, [current, moved], [id]), cutFor([id]));
       return { ok: true, reason: '', id };
     },
-    remove(ids) {
+    remove(chosen) {
+      const ids = withLeaners(modules, chosen);
       const next = modules.filter((instance) => !ids.includes(instance.id));
       if (next.length === modules.length) return { ok: false, reason: '' };
       if (lockedIn(ids)) return { ok: false, reason: LOCKED_REASON };
       if (breaksOthers(next, 0)) return { ok: false, reason: RESTS_REASON };
       if (ids.includes(lifted)) lifted = null;
       commit(near(next, modules.filter((instance) => ids.includes(instance.id))), cutFor(ids));
-      return { ok: true, reason: '' };
+      return { ok: true, reason: '', removed: ids };
     },
     // Quarter turn of a placed module, in place
     rotate(id) {
@@ -396,6 +415,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       rules = { locked: new Set(locked), keepMasks, idBase, cutLines };
     },
     isLocked: (id) => rules.locked.has(id),
+    // What a removal takes with it: struts and buttresses that lean on it
+    removalOf: (ids) => withLeaners(modules, ids),
     undo() {
       unlift();
       if (undoStack.length === 0) return false;

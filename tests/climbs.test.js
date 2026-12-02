@@ -68,6 +68,30 @@ test('Build refuses bad facings, turns the ghost to a good one and keeps landing
   assert.equal(build.place({ family: 'strut', fp: '1x1', h: 1, seed: 1, mask: 0, roof: false, x: -4, y: -4, z: 0, rot: 0 }).ok, false, 'lone strut');
 });
 
+// Ken, Run E4: struts and buttresses go with what they lean on
+test('removing a building takes its struts and buttresses, as one undo step', () => {
+  const wall = { family: 'housing', fp: '1x1', h: 3, seed: 1, mask: 15, roof: false, x: 0, y: 0, z: 0, rot: 0 };
+  const lean = (family, x, h) => ({ family, fp: '1x1', h, seed: 1, mask: 0, roof: false, x, y: 0, z: 0, rot: x > 0 ? 0 : 2 });
+  const build = createBuild();
+  const wallId = build.place(wall).id;
+  const strutId = build.place(lean('strut', 1, 2)).id;
+  const buttressId = build.place(lean('buttress', -1, 2)).id;
+  const other = build.place({ ...wall, x: 4 }).id;
+  assert.ok(strutId && buttressId && other, 'all placed');
+  assert.deepEqual(build.removalOf([wallId]).sort(), [wallId, strutId, buttressId].sort());
+  assert.deepEqual(build.removalOf([other]), [other], 'nothing leans on the other one');
+  const result = build.remove([wallId]);
+  assert.ok(result.ok);
+  assert.deepEqual(result.removed.sort(), [wallId, strutId, buttressId].sort());
+  assert.deepEqual(build.modules.map((instance) => instance.id), [other]);
+  assert.ok(build.undo());
+  assert.deepEqual(build.modules.map((instance) => instance.id).sort(), [wallId, strutId, buttressId, other].sort(), 'one undo brings all three back');
+  // Puzzle: a locked strut keeps its building
+  build.setRules({ locked: [strutId] });
+  assert.equal(build.remove([wallId]).ok, false, 'an anchor strut refuses');
+  assert.equal(build.modules.length, 4);
+});
+
 test('generated structures and puzzles have no bad steps, ramps, struts or buttresses', () => {
   let checked = 0;
   for (const seed of SEEDS) {
