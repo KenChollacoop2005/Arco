@@ -8,6 +8,10 @@ const SHADE_LIT = 0.5; // extra brightness facing the light
 const GAMMA = 1 / 2.2; // linear to display
 const GLOSS_STRENGTH = 0.45; // highlight strength on glossy parts
 const GLOSS_POWER = 28; // highlight tightness
+const DETAIL_TURNS = 4; // quarter turns tried for the detail view
+const DETAIL_FACING_MIN = 0.1; // a face counts once it turns this far to the camera
+const DETAIL_CHROMA_MIN = 0.04; // colour spread marking an accent face, linear
+const DETAIL_KEEP_BONUS = 0.03; // the usual view wins near ties
 const LIGHT_UNIT = (() => {
   const length = Math.hypot(...LIGHT);
   return LIGHT.map((value) => value / length);
@@ -25,6 +29,34 @@ export function viewBasis({ azimuth = CAMERA_AZIMUTH_DEG, elevation = CAMERA_ELE
 }
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// Quarter turn showing the most detail: busy faces plus coloured accent area
+export function detailAzimuth(positions, index, colors, azimuth = CAMERA_AZIMUTH_DEG) {
+  const turns = Array.from({ length: DETAIL_TURNS }, (unused, turn) => {
+    const { toward } = viewBasis({ azimuth: azimuth + (360 / DETAIL_TURNS) * turn, elevation: 0 });
+    return { toward, count: 0, accent: 0 };
+  });
+  for (let face = 0; face < index.length; face += 3) {
+    const [cornerA, cornerB, cornerC] = [index[face], index[face + 1], index[face + 2]];
+    const edgeU = [0, 1, 2].map((axis) => positions[cornerB * 3 + axis] - positions[cornerA * 3 + axis]);
+    const edgeV = [0, 1, 2].map((axis) => positions[cornerC * 3 + axis] - positions[cornerA * 3 + axis]);
+    const normal = [edgeU[1] * edgeV[2] - edgeU[2] * edgeV[1], edgeU[2] * edgeV[0] - edgeU[0] * edgeV[2], edgeU[0] * edgeV[1] - edgeU[1] * edgeV[0]];
+    const length = Math.hypot(...normal);
+    if (length === 0) continue;
+    const tone = [0, 1, 2].map((channel) => colors[cornerA * 3 + channel]);
+    const accent = Math.max(...tone) - Math.min(...tone) > DETAIL_CHROMA_MIN ? length / 2 : 0;
+    for (const turn of turns) {
+      const facing = (normal[0] * turn.toward[0] + normal[1] * turn.toward[1]) / length;
+      if (facing <= DETAIL_FACING_MIN) continue;
+      turn.count += facing;
+      turn.accent += facing * accent;
+    }
+  }
+  const most = (field) => Math.max(...turns.map((turn) => turn[field])) || 1;
+  const [topCount, topAccent] = [most('count'), most('accent')];
+  const scores = turns.map((turn, at) => turn.count / topCount + turn.accent / topAccent + (at === 0 ? DETAIL_KEEP_BONUS : 0));
+  return azimuth + (360 / DETAIL_TURNS) * scores.indexOf(Math.max(...scores));
+}
 
 // Small shaded picture of a mesh, RGBA bytes
 // options: height (px), view {azimuth, elevation}, bounds {minX, maxX, minY, maxY} in view units,

@@ -1,17 +1,22 @@
-import { rasterThumb } from '../core/thumb.js';
+import { rasterThumb, detailAzimuth } from '../core/thumb.js';
 import { variantKey } from '../core/grid.js';
 import { COPY } from './copy.js';
 import { showToast } from './toast.js';
 import { download } from './exportpanel.js';
+import { readSetting, writeSetting } from './legend.js';
 
 const THUMB_PX = 96; // thumbnail edge in pixels
 const FILE_NAME = 'arco-collection.json'; // export file name
+const THUMB_VIEW_KEY = 'arco.thumbView'; // which thumbnail view saved pictures use
+const THUMB_VIEW_VERSION = '2'; // 2: turned to the most detailed faces
 
 // Picture of a cached part as a PNG data URL
 export function makeThumb(part) {
   try {
     const { position, color } = part.geometry.attributes;
-    const pixels = rasterThumb(position.array, part.geometry.index.array, color.array, THUMB_PX);
+    const index = part.geometry.index.array;
+    const view = { azimuth: detailAzimuth(position.array, index, color.array) };
+    const pixels = rasterThumb(position.array, index, color.array, THUMB_PX, { view });
     const canvas = document.createElement('canvas');
     canvas.width = THUMB_PX;
     canvas.height = THUMB_PX;
@@ -70,19 +75,25 @@ export function setupCollection(collection) {
   // Cards saved without a picture get one once their part is built
   let moduleView = null;
   const asked = new Set();
+  // Pictures from the old fixed view are redrawn once
+  let stale = readSetting(THUMB_VIEW_KEY, '') !== THUMB_VIEW_VERSION;
   function fillThumbs() {
     if (!moduleView) return;
+    const pending = [];
     for (const entry of collection.list()) {
-      if (entry.thumb || asked.has(entry.key)) continue;
+      if ((entry.thumb && !stale) || asked.has(entry.key)) continue;
       asked.add(entry.key);
-      moduleView.prepare([entry.variant]).then(() => {
+      pending.push(moduleView.prepare([entry.variant]).then(() => {
         const part = moduleView.partOf(variantKey(entry.variant));
         const thumb = part ? makeThumb(part) : '';
         if (!thumb) return;
         collection.setThumb(entry.key, thumb);
         render();
-      }, () => {});
+      }, () => {}));
     }
+    if (!stale) return;
+    stale = false;
+    Promise.all(pending).then(() => writeSetting(THUMB_VIEW_KEY, THUMB_VIEW_VERSION));
   }
 
   collection.load();

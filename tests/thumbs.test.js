@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rasterThumb } from '../js/core/thumb.js';
+import { rasterThumb, detailAzimuth, viewBasis } from '../js/core/thumb.js';
+import { CAMERA_AZIMUTH_DEG } from '../js/config.js';
 import { variantKey } from '../js/core/grid.js';
 import { FAMILY_IDS } from '../js/core/catalog.js';
 import { generatePuzzle, layoutModules, anchorIds } from '../js/core/puzzle.js';
@@ -59,4 +60,29 @@ test('a saved module without a picture gets one filled in and kept', () => {
   const again = createCollection(storage);
   again.load();
   assert.equal(again.list()[0].thumb, 'data:image/png;base64,AAAA');
+});
+
+// Ken, Run E5: thumbnails turn to the most detailed faces
+test('the thumbnail view turns to the side with the coloured details', () => {
+  const positions = [];
+  const colors = [];
+  const index = [];
+  const grey = [0.4, 0.4, 0.4];
+  // One square wall facing a direction, its colour given
+  const wall = (normal, colour) => {
+    const side = [-normal[1], normal[0], 0];
+    const start = positions.length / 3;
+    for (const [across, up] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+      positions.push(normal[0] + side[0] * across, normal[1] + side[1] * across, up);
+      colors.push(...colour);
+    }
+    index.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  };
+  for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) wall([x, y], x === -1 ? [0.8, 0.1, 0.05] : grey);
+  const azimuth = detailAzimuth(positions, index, colors);
+  const { toward } = viewBasis({ azimuth, elevation: 0 });
+  assert.ok(toward[0] < 0, `turned to ${azimuth}`);
+  const plain = [];
+  for (let at = 0; at < colors.length; at++) plain.push(0.4);
+  assert.equal(detailAzimuth(positions, index, plain), CAMERA_AZIMUTH_DEG, 'a plain box keeps the usual view');
 });
