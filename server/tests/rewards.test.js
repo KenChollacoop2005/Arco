@@ -5,7 +5,9 @@ import worker from '../src/index.js';
 import { createD1, applyMigration } from './d1shim.js';
 import { parsePuzzle, easternMidnightAfter, easternDate } from '../../js/core/daily.js';
 import { rollRewards, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
-import { DEFAULT_RESIDENT_COLLECTED, OWNED_CAPS } from '../../js/config.js';
+import { DEFAULT_RESIDENT_COLLECTED, OWNED_CAPS, PERKS, PIECE_ID_BASE } from '../../js/config.js';
+import { rollPerks } from '../../js/core/perks.js';
+import { basicById, residentKey } from '../../js/core/arcology.js';
 import * as WORKER_CONFIG from '../src/config.js';
 import * as SITE_CONFIG from '../../js/config.js';
 
@@ -169,15 +171,40 @@ test('exactly one pick: an offered resident becomes owned with rarity, perk and 
   const source = puzzle.residents.find((resident) => resident.id === offered);
   assert.deepEqual([picked.body.resident.record.name, picked.body.resident.source, picked.body.resident.status], [source.name, 'daily', 'collection']);
   assert.ok(picked.body.resident.perk && Number.isInteger(picked.body.resident.perk.size));
-  assert.equal('temperament' in picked.body.resident, false);
-  const stored = env.DB.db.prepare('SELECT temperament, rarity FROM owned_residents').get();
+  const stored = env.DB.db.prepare('SELECT temperament, rarity, seed, perks FROM owned_residents').get();
   const rolled = reward.residents.find((row) => row.id === offered);
   assert.equal(stored.rarity, rolled.rarity);
+  assert.equal('temperament' in picked.body.resident, stored.rarity !== 'common', 'hidden for Commons');
+  assert.deepEqual(JSON.parse(stored.perks), rollPerks(stored.seed, stored.rarity), 'perks rolled on the server from the seed');
+  assert.deepEqual(picked.body.resident.perks, rollPerks(stored.seed, stored.rarity));
   assert.ok(['threshold', 'all-needs', 'perfectly-happy', 'no-hates', 'half-met'].includes(stored.temperament));
   assert.equal((await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: DELIVERY_CHOICE } })).body.error, 'already-picked', 'the Delivery expired with the pick');
   assert.equal(ownedCount(env, 'deliveries'), 0);
   const read = (await call(env, 'GET', '/rewards', { token: player.token })).body.reward;
   assert.equal(read.picked, offered);
+});
+
+test('a Lucky resident under filed plans raises the offer chances; the score and rolls stay the same', async () => {
+  const plain = makeEnv({ TEST_REWARD_SEED: String(BOTH_SEED) });
+  const lucky = makeEnv({ TEST_REWARD_SEED: String(BOTH_SEED) });
+  const before = await servePuzzles(async () => (await call(plain, 'POST', '/submit', { token: (await signUp(plain, 'plain')).token, body: submitBody() })).body);
+  const { token, user } = await signUp(lucky, 'lucky');
+  await call(lucky, 'GET', '/arcology', { token });
+  const values = Object.fromEntries(Object.entries(PERKS.lucky.up).map(([stat, [low]]) => [stat, low]));
+  const record = { v: 1, id: 'r1', name: 'Ada Moss', sex: 'F', looks: 1234, needs: ['water', 'power'], wants: [], hates: [], dream: null, start: null, home: null };
+  const id = lucky.DB.db.prepare("INSERT INTO owned_residents (user_id, data, seed, rarity, source, temperament, status, acquired, origin, perks) VALUES (?, ?, 1234, 'common', 'daily', 'threshold', 'collection', 1, 'test', ?) RETURNING id")
+    .get(user.id, JSON.stringify(record), JSON.stringify({ v: 1, perks: [{ id: 'lucky', values }], prefers: null })).id;
+  const plan = { pieces: [{ key: basicById('home').key, cell: [0, 0, 0], rot: 0 }], residents: { [residentKey(id)]: PIECE_ID_BASE }, wires: { connections: [], cuts: [] }, skins: {} };
+  const facts = { [residentKey(id)]: { asked: 0, met: 0, hates: 0, happy: true, segments: 5 } };
+  assert.equal((await call(lucky, 'POST', '/arcology/file', { token, body: { plan, facts } })).status, 200);
+  const after = await servePuzzles(async () => (await call(lucky, 'POST', '/submit', { token, body: submitBody() })).body);
+  assert.equal(after.ranked, true);
+  const rolls = (env) => JSON.parse(env.DB.db.prepare('SELECT rolls FROM daily_rewards').get().rolls);
+  assert.equal(rolls(plain).luck, undefined);
+  assert.deepEqual(rolls(lucky).luck, { offer: values.offer / 100, delivery: 0, odds: 0 });
+  assert.deepEqual(rolls(lucky).residents.map((row) => row.roll), rolls(plain).residents.map((row) => row.roll));
+  assert.ok(rolls(lucky).residents.every((row, index) => row.chance > rolls(plain).residents[index].chance));
+  assert.equal(before.ranked, true);
 });
 
 test('an unpicked choice expires at midnight Eastern', async () => {

@@ -7,7 +7,7 @@ import { easternMidnightAfter } from '../../js/core/daily.js';
 import { variantKey } from '../../js/core/grid.js';
 import { pieceVariant, designOf } from '../../js/core/owned.js';
 import { normalizeVariant } from '../../js/core/catalog.js';
-import { ARCOLOGY_BASE_BRICKS, ARCOLOGY_RENT, PIECE_ID_BASE } from '../../js/config.js';
+import { ARCOLOGY_BASE_BRICKS, ARCOLOGY_RENT, PIECE_ID_BASE, PERKS } from '../../js/config.js';
 import * as WORKER_CONFIG from '../src/config.js';
 import * as SITE_CONFIG from '../../js/config.js';
 
@@ -28,11 +28,13 @@ async function call(env, method, path, { body, token } = {}) {
 const signUp = async (env, username) => (await call(env, 'POST', '/signup', { body: { username, password: PASSWORD } })).body;
 
 // An owned resident row straight in the table, as a Daily pick would make it
-function addResident(env, userId, { rarity = 'common', temperament = 'threshold', status = 'collection', name = 'Ada Moss' } = {}) {
+function addResident(env, userId, { rarity = 'common', temperament = 'threshold', status = 'collection', name = 'Ada Moss', perks = null } = {}) {
   const record = { v: 1, id: 'r1', name, sex: 'F', looks: 1234, needs: ['water', 'power'], wants: [], hates: [], dream: null, start: null, home: null };
-  return env.DB.db.prepare("INSERT INTO owned_residents (user_id, data, seed, rarity, source, perk, temperament, status, acquired, origin) VALUES (?, ?, 1234, ?, 'daily', NULL, ?, ?, ?, ?) RETURNING id")
-    .get(userId, JSON.stringify(record), rarity, temperament, status, NOON, `test:${name}`).id;
+  return env.DB.db.prepare("INSERT INTO owned_residents (user_id, data, seed, rarity, source, perk, temperament, status, acquired, origin, perks) VALUES (?, ?, 1234, ?, 'daily', NULL, ?, ?, ?, ?, ?) RETURNING id")
+    .get(userId, JSON.stringify(record), rarity, temperament, status, NOON, `test:${name}`, perks ? JSON.stringify(perks) : null).id;
 }
+// Stored perks holding one perk at its lowest values
+const onePerk = (id) => ({ v: 1, perks: [{ id, values: Object.fromEntries(Object.entries(PERKS[id].up).map(([stat, [low]]) => [stat, low])) }], prefers: null });
 const addPiece = (env, userId, piece) => env.DB.db.prepare('INSERT INTO owned_pieces (user_id, family, fp, rarity, seed, acquired) VALUES (?, ?, ?, ?, ?, ?) RETURNING id').get(userId, piece.family, piece.fp, piece.rarity || 'common', piece.seed, NOON).id;
 
 const at = (entry, index) => ({ key: entry.key, cell: [index, 0, 0], rot: 0 });
@@ -40,7 +42,7 @@ const goodFacts = { asked: 2, met: 2, hates: 0, happy: true, segments: 5 };
 const badFacts = { asked: 2, met: 0, hates: 0, happy: false, segments: 0 };
 
 test('the Worker mirror reads the same Arcology draft numbers as the site', () => {
-  const names = ['ARCOLOGY_RENT', 'ARCOLOGY_HALF_RENT', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN'];
+  const names = ['ARCOLOGY_RENT', 'ARCOLOGY_HALF_RENT', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN', 'ARCOLOGY_WIRE_BUDGET', 'ARCOLOGY_PUMP_HEAD', 'PERKS', 'PERK_DRAW', 'PERK_SCALE', 'PERK_LUCK_REPEAT', 'AMENITY_FUNCTIONS', 'SPECIAL_MODULES', 'SPECIAL_CHANCE'];
   for (const name of names) assert.deepEqual(WORKER_CONFIG[name], SITE_CONFIG[name], name);
 });
 
@@ -160,6 +162,27 @@ test('notices: given on filing, permanent, and the resident leaves at the next m
   assert.deepEqual(former.map((entry) => [entry.record.name, entry.left, entry.notice]), [['Bo Grey', midnight, NOON], ['Cy Fenn', midnight, NOON]]);
   // Former residents can never be deployed again
   assert.equal((await file({ [residentKey(fussy)]: goodFacts }, { ...plan, residents: { [residentKey(fussy)]: PIECE_ID_BASE } })).body.error, 'not-owned');
+});
+
+test('a Superintendent turns one notice a filing into a warning, never twice in a row; the columns from 0012 hold it', async () => {
+  const env = makeEnv();
+  const { token, user } = await signUp(env, 'super');
+  await call(env, 'GET', '/arcology', { token });
+  const boss = addResident(env, user.id, { rarity: 'landmark', temperament: 'no-hates', name: 'Al Boss', perks: onePerk('superintendent') });
+  const first = addResident(env, user.id, { name: 'Bo Grey' });
+  const second = addResident(env, user.id, { name: 'Cy Fenn' });
+  const plan = { pieces: [at(basicById('home'), 0), at(basicById('home'), 1)], residents: { [residentKey(boss)]: PIECE_ID_BASE + 1, [residentKey(first)]: PIECE_ID_BASE, [residentKey(second)]: PIECE_ID_BASE }, wires: { connections: [], cuts: [] }, skins: {} };
+  const facts = { [residentKey(boss)]: goodFacts, [residentKey(first)]: badFacts, [residentKey(second)]: badFacts };
+  const filed = await call(env, 'POST', '/arcology/file', { token, body: { plan, facts } });
+  assert.equal(filed.status, 200, JSON.stringify(filed.body));
+  assert.deepEqual(filed.body.warned, [residentKey(first)]);
+  assert.deepEqual(filed.body.notices.map((entry) => entry.key), [residentKey(second)], 'one save per filing');
+  assert.equal(env.DB.db.prepare('SELECT warned FROM owned_residents WHERE id = ?').get(first).warned, 1);
+  const again = await call(env, 'POST', '/arcology/file', { token, body: { plan: { ...plan, residents: { [residentKey(boss)]: PIECE_ID_BASE + 1, [residentKey(first)]: PIECE_ID_BASE } }, facts: { [residentKey(boss)]: goodFacts, [residentKey(first)]: badFacts } } });
+  assert.deepEqual(again.body.notices.map((entry) => entry.key), [residentKey(first)], 'never twice in a row');
+  const owned = (await call(env, 'GET', '/owned', { token })).body.residents;
+  assert.deepEqual(owned.find((entry) => entry.record.name === 'Al Boss').perks, onePerk('superintendent'));
+  assert.equal(owned.find((entry) => entry.record.name === 'Al Boss').temperament, 'no-hates', 'shown for Rare and up');
 });
 
 test('deleting the account removes its Arcology', async () => {
