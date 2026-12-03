@@ -541,13 +541,20 @@ function applyTime() {
   sharedUniforms.uGlow.value = WINDOW_GLOW[timeOfDay];
   nightLights.setTime(timeOfDay);
   if (app.showroom) app.showroom.setTime(timeOfDay);
-  query('#timeOfDayText').textContent = TIME_COPY[timeOfDay];
+  for (const stop of document.querySelectorAll('.time-stop')) stop.classList.toggle('is-current', stop.dataset.stop === timeSlider.value);
   timeSlider.setAttribute('aria-valuetext', TIME_COPY[timeOfDay]);
 }
 timeSlider.addEventListener('input', () => {
   applyTime();
   writeSetting(TIME_SETTING, timeOfDay);
 });
+// A stop's label sets the slider there
+for (const stop of document.querySelectorAll('.time-stop')) {
+  stop.addEventListener('click', () => {
+    timeSlider.value = stop.dataset.stop;
+    timeSlider.dispatchEvent(new Event('input'));
+  });
+}
 applyTime();
 
 // Windows, lamps and beacons follow each module's power

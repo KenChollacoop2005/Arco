@@ -46,11 +46,18 @@
     </div>
     <div class="topbar-right">
       <!-- Time of day: one saved setting for every tab -->
-      <label class="topbar-time">
-        <span class="topbar-time-label" data-copy="timeOfDay"></span>
-        <input type="range" id="timeOfDay" min="0" max="2" step="1" value="0">
-        <span class="topbar-time-value" id="timeOfDayText" aria-hidden="true"></span>
-      </label>
+      <div class="topbar-time">
+        <label class="topbar-time-label" for="timeOfDay" data-copy="timeOfDay"></label>
+        <span class="time-scale">
+          <input type="range" id="timeOfDay" min="0" max="2" step="1" value="0" list="timeStops">
+          <datalist id="timeStops"><option value="0"></option><option value="1"></option><option value="2"></option></datalist>
+          <span class="time-stops">
+            <button type="button" class="time-stop" data-stop="0" tabindex="-1" data-copy="timeDay"></button>
+            <button type="button" class="time-stop" data-stop="1" tabindex="-1" data-copy="timeDusk"></button>
+            <button type="button" class="time-stop" data-stop="2" tabindex="-1" data-copy="timeNight"></button>
+          </span>
+        </span>
+      </div>
       <button type="button" class="plain profile-button" id="profileButton" data-copy="profile"></button>
       <div class="account-panel" id="accountPanel" role="dialog" hidden></div>
     </div>

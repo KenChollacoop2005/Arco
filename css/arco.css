@@ -426,8 +426,12 @@ body.grow-here #scene { cursor: crosshair; }
 .section-controls input[type='range'] { width: 100%; margin: 0; accent-color: var(--ink); }
 /* Time of day: compact slider beside the profile button */
 .topbar-time { display: flex; align-items: center; gap: 8px; padding: 0 6px; font: 11px var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
-.topbar-time input[type='range'] { width: 64px; margin: 0; accent-color: var(--ink); }
-.topbar-time-value { min-width: 4ch; color: var(--ink); }
+.time-scale { display: grid; gap: 1px; width: 150px; }
+.time-scale input[type='range'] { width: 100%; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.time-stops { display: flex; justify-content: space-between; }
+.time-stop { padding: 0 1px; border: 0; background: none; font: 10px/1.2 var(--font-mono); color: var(--ink-soft); cursor: pointer; }
+.time-stop:hover, .time-stop.is-current { color: var(--ink); }
+.time-stop.is-current { font-weight: 600; }
 
 /* Assembly bar */
 .assembly {
@@ -528,9 +532,10 @@ body[data-mode='drawing'] .title-block { display: grid; }
 /* Collection page: a dark archive, like a drawer of blueprints */
 .archive { display: none; }
 body[data-mode='collection'] .archive { display: grid; }
+/* Controls and the 3D stage only on tabs with a scene to control */
 body[data-mode='collection'] .stage,
 body[data-mode='collection'] .column,
-body[data-mode='collection'] .legend,
+body[data-mode='collection'] .legend { display: none; }
 .archive {
   --paper: #202224;
   --paper-deep: #17191a;
@@ -1090,6 +1095,7 @@ body[data-mode='puzzle'] .sandbox-only { display: none; }
 /* Profile on phones: a short button, the panel across the window */
 @media (max-width: 760px) {
   .topbar-time-label { display: none; }
+  .time-scale { width: 112px; }
   .profile-button { flex: none; min-width: 44px; max-width: 84px; overflow: hidden; padding: 6px 8px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   .account-panel { left: var(--gap); right: var(--gap); width: auto; max-height: calc(100dvh - var(--bar-height) - 2 * var(--gap)); overflow-y: auto; }
   .account-field input { padding: 8px; font-size: 16px; }
