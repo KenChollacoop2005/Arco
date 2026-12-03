@@ -1,7 +1,7 @@
 import { COPY } from './copy.js';
 import { PHONE_SHORT_SIDE_MAX } from '../config.js';
 
-export const PHONE_BLOCKED_MODES = ['generate', 'puzzle', 'drawing']; // game views a phone gets the card for
+export const PHONE_BLOCKED_MODES = ['generate', 'puzzle', 'drawing', 'arcology']; // 3D build views a phone gets the card for
 
 function node(tag, className, text) {
   const element = document.createElement(tag);

@@ -15,10 +15,11 @@ test('phones and small touch screens count, in either orientation; mice and big 
   assert.equal(isSmallTouch({ coarse: false, width: 390, height: 700 }), false, 'a narrow desktop window plays');
 });
 
-// Ken, Run E1: Daily, Infinite and Sandbox show the card; profiles, boards, settings and the title keep working
-test('the card stands in for the Daily, Infinite and Sandbox only', () => {
-  assert.deepEqual(PHONE_BLOCKED_MODES, ['generate', 'puzzle', 'drawing']);
+// Ken, Run E1 and Run F3-fix: Daily, Infinite, Sandbox and the Arcology show the card; profiles, boards, settings and the title keep working
+test('the card stands in for the Daily, Infinite, Sandbox and the Arcology only', () => {
+  assert.deepEqual(PHONE_BLOCKED_MODES, ['generate', 'puzzle', 'drawing', 'arcology']);
   const base = { small: true, titleOpen: false, tried: false };
+  assert.equal(phoneCardShown({ ...base, mode: 'arcology' }), true, 'the Arcology is a 3D build screen');
   assert.equal(phoneCardShown({ ...base, mode: 'puzzle' }), true);
   assert.equal(phoneCardShown({ ...base, mode: 'generate' }), true);
   assert.equal(phoneCardShown({ ...base, mode: 'collection' }), false);
