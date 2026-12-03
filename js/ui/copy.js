@@ -78,6 +78,8 @@ export const COPY = {
   archiveEmptyText: 'Click a module on the plinth and press Save. It lands here, ready to place again or print.',
   placeInBuild: 'Place in Build',
   placeRefused: 'This module cannot be placed right now.',
+  placeRefusedWhy: "Can't place: {reason}",
+  placeNothingUnder: 'nothing underneath',
   collectionExport: 'Export file',
   collectionImport: 'Import file',
   collectionRemove: 'Remove',

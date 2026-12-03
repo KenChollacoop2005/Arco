@@ -1,5 +1,6 @@
 import { createBuild, nextRot, growBase } from '../core/build.js';
 import { COPY } from './copy.js';
+import { showNote } from './toast.js';
 import { renderBuildCards, CATEGORY_COPY } from './cards.js';
 import { confirmAt } from './confirm.js';
 import { FAMILIES } from '../core/catalog.js';
@@ -314,7 +315,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       pick(null);
       return true;
     }
-    if (!ghost) return true;
+    if (!ghost) {
+      refusedNote(COPY.placeNothingUnder);
+      return true;
+    }
     if (moving() !== null) {
       placeMoved(ghost);
       return true;
@@ -325,8 +329,17 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     }
     const result = ghost.ok ? build.place(ghost.instance) : ghost;
     if (result.ok) apply(new Set([result.id]));
-    else status.textContent = result.reason;
+    else {
+      status.textContent = result.reason;
+      refusedNote(result.reason);
+    }
     return true;
+  }
+
+  // Why a placement was refused, at the bottom of the screen
+  function refusedNote(reason) {
+    if (!reason) return;
+    showNote(COPY.placeRefusedWhy.replace('{reason}', reason.charAt(0).toLowerCase() + reason.slice(1)));
   }
 
   // Dropping a moved module on the tray returns it in a puzzle, else puts it back
@@ -380,6 +393,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     onGrowing(listener) {
       growListeners.push(listener);
       listener(growing);
+    },
+    // True while a module is carried
+    carrying() {
+      return active() && !!picked;
     },
     // Picks up a saved module by key, ready to place
     pickKey(key) {

@@ -727,7 +727,8 @@ const lineTool = setupLines(app, {
   // Puzzles always show ports; the sandbox only with Ports or Show lines on
   portsShown: () => app.mode === 'puzzle' || !!toggles.get('ports'),
   linesShown,
-  blocked: () => residentPanel.placing() !== null,
+  // Carrying a resident or a module: lines and ports stand aside
+  blocked: () => residentPanel.placing() !== null || builder.carrying(),
   // Refused lines light their blocker; null puts every module back
   setStates: (map) => {
     for (const instance of app.structure ? app.structure.modules : []) modules.setState(instance.id, map && map.has(instance.id) ? map.get(instance.id) : app.selection.includes(instance.id) ? STATE_SELECTED : STATE_NORMAL);

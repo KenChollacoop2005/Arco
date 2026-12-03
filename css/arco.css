@@ -69,7 +69,7 @@
 }
 
 /* Every floating box scales together with the window height */
-.topbar, .edge-tab, .column, .assembly, .title-block, .results, .legend, .toast, .score-tab, .loading-card { zoom: var(--ui); }
+.topbar, .edge-tab, .column, .assembly, .title-block, .results, .legend, .toast, .bottom-note, .score-tab, .loading-card { zoom: var(--ui); }
 
 * { box-sizing: border-box; }
 
@@ -507,6 +507,23 @@ body[data-mode='drawing'] .title-block { display: grid; }
   color: var(--paper);
   z-index: 8;
 }
+
+.bottom-note {
+  position: fixed;
+  bottom: calc(var(--gap) * 5);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 2 * var(--gap)));
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  font: 13px var(--font-ui);
+  pointer-events: none;
+  z-index: 8;
+  transition: opacity 0.6s ease;
+}
+.bottom-note.is-fading { opacity: 0; }
 
 /* Collection page: a dark archive, like a drawer of blueprints */
 .archive { display: none; }

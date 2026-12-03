@@ -67,15 +67,17 @@ export function setupLines(app, hooks) {
     return hooks.picker.surfacesAt(event).find(real) || null;
   }
 
-  // A port the camera can see: nothing nearer sits on the ray to it
-  function seen(port, event) {
-    const surface = wallSurface(event);
+  // A point the camera can see under the pointer: nothing solid sits nearer
+  function inView(point, event, surface = wallSurface(event)) {
     if (!surface) return true;
     const eye = hooks.eye();
-    const toPort = Math.hypot(...tipOf(port).map((value, axis) => value - eye[axis]));
+    const toPoint = Math.hypot(...point.map((value, axis) => value - eye[axis]));
     const toSurface = Math.hypot(...surface.point.map((value, axis) => value - eye[axis]));
-    return toPort <= toSurface + DEPTH_SLACK_MM;
+    return toPoint <= toSurface + DEPTH_SLACK_MM;
   }
+
+  // A port the camera can see: nothing nearer sits on the ray to it
+  const seen = (port, event) => inView(tipOf(port), event);
 
   function nearestPort(event, list) {
     let best = null;
@@ -402,13 +404,20 @@ export function setupLines(app, hooks) {
     return out;
   }
 
+  // Nearest line on screen that is not hidden behind solid geometry
   function nearestString(event) {
     let best = null;
+    const surface = wallSurface(event);
+    const cursor = [event.clientX, event.clientY];
     for (const entry of stringsNow()) {
-      const spots = entry.string.points.map(screen);
+      const points = entry.string.points;
+      const spots = points.map(screen);
       for (let index = 1; index < spots.length; index++) {
-        const gap = segmentGap([event.clientX, event.clientY], spots[index - 1], spots[index]);
-        if (gap <= STRING_HIT_PX && (!best || gap < best.gap)) best = { entry, gap };
+        const gap = segmentGap(cursor, spots[index - 1], spots[index]);
+        if (gap > STRING_HIT_PX || (best && gap >= best.gap)) continue;
+        const share = segmentShare(cursor, spots[index - 1], spots[index]);
+        const point = points[index - 1].map((value, axis) => value + (points[index][axis] - value) * share);
+        if (inView(point, event, surface)) best = { entry, gap };
       }
     }
     return best ? best.entry : null;
@@ -583,9 +592,14 @@ export function setupLines(app, hooks) {
 }
 
 // Pixel distance from a point to a segment
-function segmentGap(point, from, to) {
+// Share along a screen segment nearest a point
+function segmentShare(point, from, to) {
   const along = [to[0] - from[0], to[1] - from[1]];
   const length = along[0] * along[0] + along[1] * along[1];
-  const share = length === 0 ? 0 : Math.max(0, Math.min(1, ((point[0] - from[0]) * along[0] + (point[1] - from[1]) * along[1]) / length));
-  return Math.hypot(point[0] - (from[0] + along[0] * share), point[1] - (from[1] + along[1] * share));
+  return length === 0 ? 0 : Math.max(0, Math.min(1, ((point[0] - from[0]) * along[0] + (point[1] - from[1]) * along[1]) / length));
+}
+
+function segmentGap(point, from, to) {
+  const share = segmentShare(point, from, to);
+  return Math.hypot(point[0] - (from[0] + (to[0] - from[0]) * share), point[1] - (from[1] + (to[1] - from[1]) * share));
 }
