@@ -5,6 +5,7 @@ import { confirmAt } from './confirm.js';
 import { makeFigure } from '../core/figure.js';
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
+import { temperamentLines } from './perktext.js';
 import { SYNC_CAPS, DEFAULT_RESIDENT_SOURCE } from '../config.js';
 import { residentOrigin } from '../core/roster.js';
 
@@ -65,6 +66,8 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
       renderResidentCard(detail, record, {
         nameOf,
         perk: shownPerk(),
+        perks: shown && shown.group !== 'visitor' ? (shownEntry() || {}).perks || null : null,
+        temperament: shown && shown.group !== 'visitor' ? temperamentLines((shownEntry() || {}).temperament, (shownEntry() || {}).revealed) : null,
         notice: !!(shownEntry() || {}).notice || (!!shown && shown.group === 'former'),
         equipped: (entry) => account.user()?.avatar?.looks === entry.looks,
         equip: (entry) => account.setAvatar({ looks: entry.looks, name: entry.name }),

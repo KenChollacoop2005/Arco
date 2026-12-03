@@ -78,7 +78,13 @@ export function setupResidentPanel(app, residents, hooks) {
   }
 
   const modulesNow = () => (app.structure ? app.structure.modules : []);
-  const roomy = (instance, id) => isHome(instance) && roomIn(instance, records(), id) > 0;
+  // The open world's room rule when it has one (wards, packed rooms), else plain capacity
+  const roomy = (instance, id) => {
+    if (!isHome(instance)) return false;
+    const moving = records().find((record) => record.id === id);
+    const ruled = hooks.fits && moving ? hooks.fits(instance, [...occupantsOf(records(), instance.id).filter((record) => record.id !== id), moving]) : null;
+    return ruled === null ? roomIn(instance, records(), id) > 0 : ruled;
+  };
 
   // Homes with room glow green, everything else greys out
   function glow(id) {

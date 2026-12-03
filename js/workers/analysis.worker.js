@@ -7,6 +7,8 @@ import { particleEmitters } from '../core/emitters.js';
 import { residentExtras, structureResults, evaluateResidents } from '../core/residents.js';
 import { scoreLayout } from '../core/scoring.js';
 import { playScore } from '../core/puzzleplay.js';
+import { attachFx } from '../core/fx.js';
+import { mergeExtra } from '../core/perkeffects.js';
 import { serviceBase } from '../core/wiring.js';
 import { structureHash } from '../core/grid.js';
 
@@ -51,11 +53,16 @@ function residentReport({ modules, seed, residents, assignments, preview, wiring
 }
 
 // Water, power and lines again after a wiring change, with the lights they feed
-function flowsReport({ modules, seed, wiring, auto = true, decor = true }) {
+// effects: the Arcology's perk effects by module id, or none
+function flowsReport({ modules, seed, wiring, auto = true, decor = true, effects = null }) {
   const started = performance.now();
   const reused = lastBase.hash === structureHash(modules);
   const base = baseOf(modules);
-  const services = planServices(modules, seed, { base, wiring, auto, decor });
+  if (effects) {
+    attachFx(modules, effects);
+    attachFx(base.modules, effects);
+  }
+  const services = planServices(modules, seed, { base, wiring, auto, decor, extra: effects ? mergeExtra({}, effects) : {} });
   return { services, lights: lightPlan(modules, services), solveMs: Math.round(performance.now() - started), reused };
 }
 

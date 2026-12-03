@@ -132,7 +132,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     // Moves one resident into a home with room, or out with null
     assign(id, home) {
       if (refuse(id, home)) return false;
-      const next = assignResident(records, modulesNow(), id, home);
+      const next = assignResident(records, modulesNow(), id, home, hooks.fits || null);
       if (!next) return false;
       setRecords(next);
       return true;

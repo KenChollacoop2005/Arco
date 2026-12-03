@@ -109,9 +109,12 @@ export function roomIn(instance, records, except = null) {
 }
 
 // Records with one resident moved, or null when the home has no room
-export function assignResident(records, modules, id, home) {
+// fits(instance, occupants): the open world's own room rule (wards, packed rooms), or null for capacity
+export function assignResident(records, modules, id, home, fits = null) {
   const instance = home === null ? null : modules.find((candidate) => candidate.id === home);
-  if (home !== null && roomIn(instance, records, id) <= 0) return null;
+  const moving = records.find((record) => record.id === id);
+  const ruled = home !== null && fits && instance && moving ? fits(instance, [...occupantsOf(records, home).filter((record) => record.id !== id), moving]) : null;
+  if (home !== null && (ruled === null ? roomIn(instance, records, id) <= 0 : !ruled)) return null;
   return records.map((record) => (record.id === id ? { ...record, home } : record));
 }
 

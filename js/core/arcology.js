@@ -13,6 +13,7 @@ import { serviceBase, emptyWiring, parseWiring } from './wiring.js';
 import { structureResults } from './residents.js';
 import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
+import { specialOf } from './specials.js';
 
 const PERCENT = 100; // perk rent shares are in percent
 
@@ -169,7 +170,7 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
       const skin = skins[base] && designs[skins[base]] ? skinVariant(plain, designs[skins[base]]) : null;
       const variant = skin || plain;
       const rarity = piece.rarity || DEFAULT_RESIDENT_RARITY;
-      groups.set(base, { base, key: variantKey(variant), variant, plain, skin: skin ? skins[base] : null, copies: 0, ids: [], rarity, bricks: ownedBrickCost(plain, rarity) });
+      groups.set(base, { base, key: variantKey(variant), variant, plain, skin: skin ? skins[base] : null, copies: 0, ids: [], rarity, bricks: ownedBrickCost(plain, rarity), special: specialOf({ family: piece.family, rarity, seed: piece.seed || 0 }) });
     }
     const group = groups.get(base);
     group.copies += 1;
@@ -178,9 +179,21 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
   return [...groups.values()];
 }
 
-// Scoring stand-in for the shared puzzle rules: no site, the owned and basic pieces as the tray, drawn lines only
-export function arcologyPuzzle({ seed, groups, residents }) {
+// Effects spec for the scorer: residents' perks and notices, owned pieces' rarity and special, last filing's wants
+// owned: residents by plan key {rarity, perks, notice}; wantsMet: keys whose last filing met every want
+export function effectsSpec(groups, owned = {}, wantsMet = []) {
   return {
+    arcology: true,
+    residents: Object.fromEntries(Object.entries(owned).map(([key, entry]) => [key, { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice }])),
+    owned: Object.fromEntries(groups.map((group) => [group.key, { rarity: group.rarity, seed: group.plain.seed, special: group.special }])),
+    previous: Object.fromEntries(wantsMet.map((key) => [key, { wants: true }])),
+  };
+}
+
+// Scoring stand-in for the shared puzzle rules: no site, the owned and basic pieces as the tray, drawn lines only
+export function arcologyPuzzle({ seed, groups, residents, effects = null }) {
+  return {
+    ...(effects ? { effects } : {}),
     id: 'arcology',
     seed: arcologySeedText(seed),
     site: [],

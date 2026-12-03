@@ -628,10 +628,13 @@ async function scoreResidents(payload) {
   return { ...report, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
 }
 // The Arcology refuses taking out a resident whose rent the build needs
-const residents = setupResidents(app, { marks: residentMarks, scorer: scoreResidents, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home) });
+// The Arcology's homes take wards and packed rooms
+const fitsHome = (instance, occupants) => (arcology ? arcology.fits(instance, occupants) : null);
+const residents = setupResidents(app, { marks: residentMarks, scorer: scoreResidents, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home), fits: fitsHome });
 app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
+  fits: fitsHome,
   select: (id) => select(id, false),
   face: (id) => {
     const box = modules.boxOf(id);
@@ -728,7 +731,8 @@ async function rewire() {
   if (!structure || !app.analysis) return;
   const token = ++rewireToken;
   const started = performance.now();
-  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing() }).catch(() => null);
+  const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
+  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), effects }).catch(() => null);
   if (token !== rewireToken || app.structure !== structure || !report || !app.analysis) return;
   app.rewireWorkerMs = Math.round(performance.now() - started);
   app.rewireSolve = { ms: report.solveMs, reused: report.reused };
@@ -754,6 +758,8 @@ const lineTool = setupLines(app, {
   marks: portMarks,
   flows: () => app.analysis && app.analysis.flows,
   modules: () => (app.structure ? app.structure.modules : []),
+  // The Arcology's perks change wire reach, head and bends
+  effects: () => (arcology && app.mode === 'arcology' ? arcology.buildEffects() : null),
   wiring: () => builder.wiring(),
   setWiring: (next) => (builder.setWiring(next) ? rewire() : Promise.resolve()),
   holdWiring: (next) => builder.holdWiring(next) && (rewire(), true),

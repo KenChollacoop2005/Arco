@@ -16,11 +16,11 @@ export const percentText = (share) => `${Math.round(share * 1000) / 10}%`;
 export const timesText = (value) => `x${value.toFixed(2)}`;
 
 // The maths line for one resident: base, happiness bonus, multiplier, final chance
-export const offerMaths = (row) => fill(COPY.rewardMaths, { base: percentText(row.base), bonus: percentText(row.bonus), multiplier: timesText(row.multiplier), chance: percentText(row.chance) });
+export const offerMaths = (row) => fill(row.luck ? COPY.rewardMathsLuck : COPY.rewardMaths, { base: percentText(row.base), bonus: percentText(row.bonus), luck: percentText(row.luck || 0), multiplier: timesText(row.multiplier), chance: percentText(row.chance) });
 export const deliveryMaths = (delivery) => fill(COPY.rewardDeliveryMaths, { base: percentText(delivery.base), multiplier: timesText(delivery.multiplier), chance: percentText(delivery.chance) });
 
 // One row: name, maths, then the roll and its result, revealed in turn
-function rollRow(label, maths, roll, won, wonText, lostText, index, rarity = null) {
+function rollRow(label, maths, roll, won, wonText, lostText, index, rarity = null, extra = '') {
   const item = node('li', `reward-row ${won ? 'is-won' : 'is-lost'}`);
   item.style.setProperty('--reveal-delay', `${index * REVEAL_STEP_MS}ms`);
   const head = node('div', 'reward-head');
@@ -28,7 +28,7 @@ function rollRow(label, maths, roll, won, wonText, lostText, index, rarity = nul
   if (rarity) head.append(rarityTag(rarity));
   const result = node('p', 'reward-result');
   result.append(node('span', 'reward-roll', fill(COPY.rewardRoll, { roll: percentText(roll) })), node('span', 'reward-verdict', won ? wonText : lostText));
-  item.append(head, node('p', 'reward-maths', maths), result);
+  item.append(head, node('p', 'reward-maths', maths), ...(extra ? [node('p', 'reward-perks', extra)] : []), result);
   return item;
 }
 
@@ -40,7 +40,8 @@ export function renderReward(section, reward, { onPick, nameOf }) {
   if (!reward) return;
   section.append(node('h3', 'reward-title', COPY.rewardTitle));
   const rows = node('ol', 'reward-rows');
-  reward.residents.forEach((row, index) => rows.append(rollRow(row.name, offerMaths(row), row.roll, row.offered, COPY.rewardOffer, COPY.rewardNoOffer, index, row.rarity)));
+  // Arcology luck shows as its own line under each resident's maths
+  reward.residents.forEach((row, index) => rows.append(rollRow(row.name, offerMaths(row), row.roll, row.offered, COPY.rewardOffer, COPY.rewardNoOffer, index, row.rarity, row.luck ? fill(COPY.rewardPerkLine, { luck: percentText(row.luck) }) : '')));
   const delivery = reward.delivery;
   rows.append(rollRow(COPY.deliveryName, deliveryMaths(delivery), delivery.roll, delivery.won, COPY.rewardWon, COPY.rewardMissed, reward.residents.length));
   section.append(rows);

@@ -242,6 +242,7 @@ export function setupPuzzle(app, hooks) {
   // A stored game and its layout, back as that world's build
   function install(record) {
     const { game, modules, homes } = restoreProgress(record, layoutModules);
+    if (game.kind === 'infinite' && !game.puzzle.effects) game.puzzle = { ...game.puzzle, effects: { arcology: false } };
     games.set(game.kind, game);
     const records = puzzleStart(game.puzzle).records.map((entry) => ({ ...entry, home: homes[entry.id] === undefined ? null : homes[entry.id] }));
     parked.set(game.kind, { build: startBuild(game.puzzle, modules, parseWiring(record.layout.wires) || emptyWiring()), records, stream: game.puzzle.stream });
@@ -285,7 +286,8 @@ export function setupPuzzle(app, hooks) {
         return;
       }
       missing.delete(kind);
-      const puzzle = result.puzzle;
+      // Infinite amenities work (library, clinic, shrine and so on); the Daily never has effects
+      const puzzle = kind === 'infinite' ? { ...result.puzzle, effects: { arcology: false } } : result.puzzle;
       games.set(kind, { kind, puzzle, ranked: result.ranked, date: result.date || null, seed: result.seed || null });
       told('arrived', games.get(kind));
       const start = puzzleStart(puzzle);

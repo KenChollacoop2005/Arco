@@ -1,8 +1,10 @@
 import { COPY } from './copy.js';
+import { PERKS } from '../config.js';
 import { traitText, traitIcon } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
 import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_VIEW } from '../core/residentid.js';
+import { perkName, perkLine, perkDownside, perkRangeLines, preferenceLine } from './perktext.js';
 import { sexOfName } from '../core/names.js';
 import { avatarFigureEl } from './profilepage.js';
 
@@ -258,14 +260,41 @@ function equipRow(record, equipped, equip) {
   return actions;
 }
 
+// Perks, temperament and housing preference in the File, for owned residents
+function perkSection(perks, rarity, temperament) {
+  const section = node('section', 'id-card-perks');
+  if (temperament) {
+    section.append(node('h4', 'id-card-heading', COPY.temperamentTitle));
+    const facts = node('dl', 'id-card-facts');
+    metaRow(facts, temperament.word, temperament.rule);
+    section.append(facts);
+  }
+  if (perks) {
+    section.append(node('h4', 'id-card-heading', COPY.perkTitle));
+    const list = node('ul', 'id-card-perk-list');
+    for (const perk of perks.perks) {
+      const item = node('li', 'id-card-perk-item');
+      item.dataset.kind = PERKS[perk.id] ? PERKS[perk.id].kind : '';
+      item.append(node('strong', 'id-card-perk-name', perkName(perk.id)), node('p', 'id-card-perk-up', perkLine(perk.id, perk.values)));
+      if (perkDownside(perk.id)) item.append(node('p', 'id-card-perk-down', perkDownside(perk.id)));
+      for (const line of perkRangeLines(perk, rarity)) item.append(node('p', 'id-card-perk-range', line));
+      list.append(item);
+    }
+    section.append(list);
+    if (perks.prefers) section.append(node('p', 'id-card-perk-prefers', preferenceLine(perks.prefers)));
+  }
+  return section;
+}
+
 // A saved resident's ID card and File; perk {type, size} shows under the card, notice stamps the card
-export function renderResidentCard(body, record, { nameOf, equipped, equip, perk = null, notice = false }) {
+// perks: rolled perks {perks, prefers}; temperament: {word, rule} for Rare and up
+export function renderResidentCard(body, record, { nameOf, equipped, equip, perk = null, notice = false, perks = null, temperament = null }) {
   const origin = residentOrigin(record);
   const spec = residentSpec(record.looks);
   const id = residentId(record, origin.rarity);
   const idColumn = node('div', 'resident-id-col');
   idColumn.append(residentIdCard(record, origin, id, notice), equipRow(record, equipped, equip));
-  if (perk) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
+  if (perk && !perks) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
   const file = node('article', 'id-card resident-file');
   file.dataset.rarity = origin.rarity;
   const head = node('header', 'id-card-head');
@@ -274,7 +303,7 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   head.append(title, node('span', 'rid-number', id.number));
   const columns = node('div', 'id-card-cols');
   columns.append(personality(record, nameOf), buildColumn(spec));
-  file.append(head, columns, detailsDrawer(spec));
+  file.append(head, columns, ...(perks || temperament ? [perkSection(perks, origin.rarity, temperament)] : []), detailsDrawer(spec));
   const pair = node('div', 'resident-pair');
   pair.append(idColumn, file);
   body.replaceChildren(pair);

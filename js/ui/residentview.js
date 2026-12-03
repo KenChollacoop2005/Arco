@@ -31,6 +31,8 @@ function node(tag, className, text) {
 // Trait label with its parameters filled in
 export function traitText(kind, trait, nameOf = (id) => id) {
   const id = trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id;
+  // Wants and hates a perk adds
+  if (trait.perk && COPY.perkTraits[`${kind}:${trait.perk}`]) return COPY.perkTraits[`${kind}:${trait.perk}`];
   const template = COPY.traits[`${kind}:${id}`] || trait.id;
   return template.replace(/\{(\w+)\}/g, (match, field) => {
     if (field === 'resident') return nameOf(trait.resident);

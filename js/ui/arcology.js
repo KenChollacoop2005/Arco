@@ -6,7 +6,10 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
+  planEffects, bricksBreakdown, effectsSpec,
 } from '../core/arcology.js';
+import { homeFits } from '../core/perkeffects.js';
+import { renderActivePerks } from './perkpanel.js';
 import { trayLeft, layoutOf } from '../core/puzzleplay.js';
 import { layoutModules } from '../core/puzzle.js';
 import { assignmentsOf, happiness } from '../core/roster.js';
@@ -80,16 +83,33 @@ export function setupArcology(app, hooks) {
   const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, designOf(entry.variant)]));
   const modulesNow = () => (here() && app.structure ? app.structure.modules : []);
   const housed = (records = hooks.residents.list()) => records.filter((record) => record.home !== null);
-  // Rent terms: rarity, half while unhappy at the last filing, perk
-  const payerOf = (record) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null });
-  const capacity = (records) => capacityOf(housed(records).map(payerOf));
-  const rentText = (record) => {
-    const payer = payerOf(record);
+  // Owned residents as the effects read them: rarity, perks, notice, wants
+  const ownedSpec = () => Object.fromEntries(liveResidents().map((entry) => [residentKey(entry.id), { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice, status: entry.status, wants: entry.record.wants || [] }]));
+  const previousFacts = () => Object.fromEntries(((data && data.arcology.wantsMet) || []).map((key) => [key, { wants: true }]));
+  // Perk effects of the plan on show (or with records moved), keyed by plan ids, with the id maps
+  function effectsFor(records = hooks.residents.list()) {
+    const { layout, toLayout, fromLayout } = layoutOf(modulesNow(), assignmentsOf(records), [], null);
+    const plan = { pieces: layout.pieces, residents: Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null)) };
+    return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts()) };
+  }
+  // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects
+  const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null });
+  const capacity = (records = hooks.residents.list()) => {
+    const { effects } = effectsFor(records);
+    return capacityOf(housed(records).map((record) => payerOf(record, effects)));
+  };
+  const rentText = (record, effects) => {
+    const payer = payerOf(record, effects);
     const text = `+${bricksText(rentOf(payer.rarity, payer))}`;
     return payer.half ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
   };
   const costOf = (variant) => bricksOfKey(variantKey(variant), groups);
-  const usedOf = (modules) => modules.reduce((sum, instance) => sum + costOf(instance), 0);
+  // Bricks with perk discounts, from the plan on show
+  const bricksNow = (records = hooks.residents.list()) => {
+    const { plan, effects } = effectsFor(records);
+    return bricksBreakdown(plan.pieces, groups, effects);
+  };
+  const usedOf = () => bricksNow().used;
 
   // Residents as records with plan keys; homes from the plan
   function recordsFor(plan) {
@@ -101,14 +121,14 @@ export function setupArcology(app, hooks) {
 
   function makePuzzle(records) {
     groups = ownedGroups(data.pieces, skins, designs());
-    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })) });
+    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects: effectsSpec(groups, ownedSpec(), data.arcology.wantsMet || []) });
     return puzzle;
   }
 
   // Tray: owned pieces with their copies and Bricks, basic pieces with their Bricks; a piece that will not fit says so
   function trayEntries(modules) {
     if (!puzzle) return [];
-    const spare = capacity().total - usedOf(modules);
+    const spare = capacity().total - usedOf();
     return trayLeft(puzzle, modules).map((entry) => {
       const basic = basicByKey(entry.key);
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
@@ -196,7 +216,7 @@ export function setupArcology(app, hooks) {
   function renderStatus() {
     const records = hooks.residents.list();
     const cap = capacity(records);
-    const used = usedOf(modulesNow());
+    const used = usedOf();
     query('#arcologyBricks').textContent = `${used} / ${cap.total}`;
     query('#arcologyBarFill').style.width = `${Math.min(100, (used / Math.max(1, cap.total)) * 100).toFixed(1)}%`;
     statusWrap.classList.toggle('is-over', used > cap.total);
@@ -204,12 +224,30 @@ export function setupArcology(app, hooks) {
     const pending = liveResidents().filter((entry) => entry.notice).length;
     query('#arcologyPending').textContent = pending > 0 ? fill(COPY.arcologyPending, { count: pending }) : '';
     if (!breakdown.hidden) renderBreakdown();
+    renderPerks();
+  }
+
+  // Active perks: every perk at work, grouped by kind, with its source; off ones greyed with the reason
+  function renderPerks() {
+    const panel = query('#arcologyPerks');
+    if (!panel) return;
+    if (!here() || !data) {
+      panel.replaceChildren();
+      return;
+    }
+    const { effects, fromLayout } = effectsFor();
+    const filed = new Set(Object.keys((data.arcology.filed && data.arcology.filed.residents) || {}));
+    const nameOfKey = (key) => (residentByKey(key) || { record: { name: key } }).record.name;
+    const moduleOf = (id) => modulesNow().find((instance) => instance.id === (fromLayout.get(id) ?? id)) || null;
+    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed });
   }
 
   // Breakdown: base allowance, rent per housed resident, used, and the basic piece prices
   function renderBreakdown() {
     const records = housed();
     const cap = capacity();
+    const { effects } = effectsFor();
+    const bricks = bricksNow();
     const rows = node('dl');
     const row = (label, value, total = false) => {
       const term = node('dt', total ? 'is-total' : '', label);
@@ -218,11 +256,15 @@ export function setupArcology(app, hooks) {
     };
     row(COPY.arcologyBase, bricksText(cap.base));
     for (const record of records) {
-      row(fill(COPY.arcologyRentLine, { name: record.name }), rentText(record));
+      row(fill(COPY.arcologyRentLine, { name: record.name }), rentText(record, effects));
       if (payerOf(record).half) rows.lastChild.title = COPY.arcologyHalfRentNote;
     }
     row(COPY.arcologyCapacity, bricksText(cap.total), true);
-    row(COPY.arcologyUsed, bricksText(usedOf(modulesNow())));
+    // Perk discounts per piece, extra Bricks, then the Foreman's share off the basic total
+    if (bricks.saved > 0) row(COPY.arcologyDiscounts, `-${bricksText(bricks.saved)}`);
+    if (bricks.added > 0) row(COPY.arcologyExtraBricks, `+${bricksText(bricks.added)}`);
+    if (bricks.foreman > 0) row(COPY.arcologyForeman, `-${bricksText(bricks.foreman)}`);
+    row(COPY.arcologyUsed, bricksText(bricks.used));
     const costs = node('dl');
     for (const entry of basicPieces()) costs.append(node('dt', '', COPY.arcologyBasicNames[entry.id] || entry.id), node('dd', '', bricksText(entry.bricks)));
     const rent = node('dl');
@@ -261,10 +303,11 @@ export function setupArcology(app, hooks) {
     const records = hooks.residents.list();
     const record = records.find((entry) => entry.id === id);
     if (!record || record.home === null) return false;
-    const after = capacity(records.map((entry) => (entry.id === id ? { ...entry, home: null } : entry)));
-    const used = usedOf(modulesNow());
+    const moved = records.map((entry) => (entry.id === id ? { ...entry, home: null } : entry));
+    const after = capacity(moved);
+    const used = bricksNow(moved).used;
     if (used <= after.total) return false;
-    const payer = payerOf(record);
+    const payer = payerOf(record, effectsFor().effects);
     showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(payer.rarity, payer)), used: bricksText(used), total: bricksText(after.total) }));
     return true;
   }
@@ -284,11 +327,12 @@ export function setupArcology(app, hooks) {
       say(COPY.puzzleProblems[report.problems[0]] || report.problems[0]);
       return;
     }
+    const spec = ownedSpec();
     const people = Object.fromEntries(liveResidents().map((entry) => {
       const key = residentKey(entry.id);
-      return [key, { ...payerOf({ ...entry.record, rarity: entry.rarity, id: key }), status: entry.status }];
+      return [key, { ...payerOf({ ...entry.record, rarity: entry.rarity, id: key }), ...spec[key] }];
     }));
-    const local = planProblems(plan, { groups, residents: people });
+    const local = planProblems(plan, { groups, residents: people, previous: previousFacts() });
     if (local.problems.length > 0) {
       say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
       return;
@@ -304,8 +348,11 @@ export function setupArcology(app, hooks) {
     }
     lastSaved = JSON.stringify(plan);
     await load({ show: false });
-    const names = result.data.notices.map((notice) => (residentByKey(notice.key) || { record: { name: notice.key } }).record.name);
-    say(names.length > 0 ? fill(COPY.arcologyFiledNotices, { names: names.join(', ') }) : COPY.arcologyFiled);
+    const nameOf = (key) => (residentByKey(key) || { record: { name: key } }).record.name;
+    const names = result.data.notices.map((notice) => nameOf(notice.key));
+    // A clinic's grace or a warning reads after the filing line
+    const saved = [...(result.data.graced || []).map((key) => fill(COPY.arcologyGraced, { name: nameOf(key) })), ...(result.data.warned || []).map((key) => fill(COPY.arcologyWarned, { name: nameOf(key) }))];
+    say([names.length > 0 ? fill(COPY.arcologyFiledNotices, { names: names.join(', ') }) : COPY.arcologyFiled, ...saved].join(' '));
   }
 
   function say(text) {
@@ -428,5 +475,23 @@ export function setupArcology(app, hooks) {
   // Bricks a placed piece uses, for the inspector; null outside the Arcology
   const bricksOf = (variant) => (here() && variant ? costOf(variant) : null);
 
-  return { refuseMove, load, bricksOf, state: () => data };
+  // Effects keyed by the build's module ids, for the line tool and the flow display
+  function buildEffects() {
+    if (!here() || !data) return null;
+    const { effects, fromLayout } = effectsFor();
+    const back = (table) => Object.fromEntries(Object.entries(table).map(([id, value]) => [fromLayout.get(Number(id)) ?? Number(id), value]));
+    return { rules: effects.rules, fx: back(effects.fx), extra: { water: back(effects.extra.water), power: back(effects.extra.power) } };
+  }
+
+  // A home's room with wards and packed rooms; null outside the Arcology (plain capacity)
+  function fits(instance, occupants) {
+    if (!here() || !data) return null;
+    const ids = new Set(occupants.map((record) => record.id));
+    const moved = hooks.residents.list().map((record) => (ids.has(record.id) ? { ...record, home: instance.id } : record));
+    const { effects, toLayout } = effectsFor(moved);
+    const layoutId = toLayout.get(instance.id) ?? instance.id;
+    return homeFits({ ...instance, id: layoutId }, occupants.map((record) => rarityOf(record)), effects.homes);
+  }
+
+  return { refuseMove, load, bricksOf, buildEffects, fits, state: () => data };
 }

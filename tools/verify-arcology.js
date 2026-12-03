@@ -1,7 +1,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn } from '../js/core/arcology.js';
+import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec } from '../js/core/arcology.js';
+import { perksOfRow } from '../js/core/perks.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { happiness } from '../js/core/roster.js';
 import { designOf } from '../js/core/owned.js';
@@ -41,13 +42,18 @@ export function verifyFiling(row, residentRows, pieceRows, designs = {}) {
   const byKey = new Map(residentRows.map((entry) => [residentKey(entry.id), entry]));
   const keys = Object.keys(plan.residents).filter((key) => byKey.has(key));
   const residents = keys.map((key) => ({ ...parsed(byKey.get(key).data), id: key }));
-  const puzzle = arcologyPuzzle({ seed: row.seed, groups: ownedGroups(pieceRows, plan.skins, designs), residents });
+  const groups = ownedGroups(pieceRows, plan.skins, designs);
+  // Perks as filed; the Landlord reads this filing's wants, since the one before is not kept
+  const owned = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, perks: perksOfRow(byKey.get(key)), notice: !!byKey.get(key).notice_at }]));
+  const wantsMet = Object.entries(claims).filter(([, entry]) => entry && entry.wants === true).map(([key]) => key);
+  const puzzle = arcologyPuzzle({ seed: row.seed, groups, residents, effects: effectsSpec(groups, owned, wantsMet) });
   const scored = scorePuzzleLayout(puzzle, planLayout(plan), { par: 0 });
   if (!scored.valid) return { userId: row.user_id, verified: MISMATCH, reason: scored.problems[0], residents: [] };
   const report = scored.evaluations.map((evaluation) => {
     const scoredFacts = residentFacts(evaluation, happiness(evaluation).segments);
     const claimed = claims[evaluation.id] || null;
-    const same = !!claimed && FACT_FIELDS.every((field) => claimed[field] === scoredFacts[field]);
+    const fields = claimed && claimed.boost !== undefined ? [...FACT_FIELDS, 'boost'] : FACT_FIELDS;
+    const same = !!claimed && fields.every((field) => claimed[field] === scoredFacts[field]);
     // Would the true facts have given a notice the claim avoided
     const owed = !staysOn(byKey.get(evaluation.id).temperament, scoredFacts) && !!claimed && staysOn(byKey.get(evaluation.id).temperament, claimed);
     return { key: evaluation.id, claimed, scored: scoredFacts, same, owed };
@@ -75,7 +81,7 @@ function run() {
   const filter = flags.has('--all') ? 'filed IS NOT NULL' : 'filed IS NOT NULL AND verified = 0';
   const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
   const select = `SELECT user_id, seed, filed, facts FROM arcologies WHERE ${filter} ORDER BY user_id;
-SELECT id, user_id, data, rarity, temperament FROM owned_residents WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
+SELECT id, user_id, data, rarity, temperament, perks, notice_at FROM owned_residents WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
 SELECT id, user_id, family, fp, rarity, seed FROM owned_pieces WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
 SELECT user_id, item_id, data FROM sync_items WHERE kind = 'collection' AND deleted = 0 AND user_id IN (SELECT user_id FROM arcologies WHERE ${filter});`;
   const [filings, residents, pieces, designs] = d1('verify-arcology-select.sql', select, where, persistTo).map((part) => part.results);
