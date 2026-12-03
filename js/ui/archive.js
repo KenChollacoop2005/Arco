@@ -1,5 +1,6 @@
 import { FAMILIES } from '../core/catalog.js';
-import { footprintSize } from '../core/grid.js';
+import { footprintSize, variantKey } from '../core/grid.js';
+import { SYNC_CAPS } from '../config.js';
 import { COPY } from './copy.js';
 import { renderCollectionCards, categoryLabel } from './cards.js';
 import { confirmAt } from './confirm.js';
@@ -9,6 +10,7 @@ import { showToast } from './toast.js';
 const SORT_KEY = 'arco.collectionSort'; // remembered sort order
 const EXPORT_SPACING_CELLS = 8; // gap between exported parts, so no pegs join them
 
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 const area = (variant) => footprintSize(variant.fp, 0).reduce((product, side) => product * side, 1);
 const byText = (first, second) => (first < second ? -1 : first > second ? 1 : 0);
 
@@ -77,7 +79,7 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
     const shown = visible();
     query('#archiveEmpty').hidden = entries.length > 0 || residentCount() > 0;
     query('.archive-showroom').hidden = entries.length === 0 && residentCount() === 0;
-    query('#archiveCount').textContent = entries.length > 0 ? String(entries.length) : '';
+    query('#designCount').textContent = fill(COPY.sectionCount, { count: entries.length, cap: SYNC_CAPS.collection });
     query('#archiveExport').disabled = selected.size === 0;
     query('#archiveExport').textContent = selected.size > 0 ? `${COPY.exportSelectedStl} (${selected.size})` : COPY.exportSelectedStl;
     renderCollectionCards(list, shown, { onSelect: choose, onRemove: (entry) => collectionPanel.remove(entry.key), selectedKeys: selected, shownKey });
@@ -131,8 +133,21 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
     showroom.setActive(mode === 'collection');
     if (mode === 'collection' && query('#archive').dataset.shown !== 'resident') show(shownEntry());
   });
+  // An owned piece on the showroom plinth; saved design actions stay off
+  async function showPiece(variant) {
+    shownKey = '';
+    for (const id of ['#archivePlace', '#archiveStl', '#archiveDelete']) query(id).disabled = true;
+    inspector.render({ printOf: () => null, socketsOf: () => null, fit: app.fit }, variant);
+    render();
+    if (app.mode !== 'collection') return;
+    await moduleView.prepare([variant]);
+    if (shownKey !== '') return;
+    showroom.show(moduleView.partOf(variantKey(variant)), variant);
+  }
+
   return {
     render,
+    showPiece,
     // Back to the shown module, after a resident was shown
     reshow: () => show(shownEntry()),
   };

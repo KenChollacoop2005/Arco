@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notice card test</title>
+  <link rel="stylesheet" href="../../css/arco.css">
+  <link rel="stylesheet" href="../../css/profile.css">
+  <style>body { padding: 24px; background: #1d1e20; } .test-card { max-width: 860px; }</style>
+</head>
+<body>
+  <div class="resident-detail archive-resident test-card" id="card"></div>
+  <script type="module">
+    import { RARITY_COLOURS } from '../../js/config.js';
+    import { renderResidentCard } from '../../js/ui/residentcard.js';
+    import { rollResident } from '../../js/core/residents.js';
+    import { residentRecord } from '../../js/core/roster.js';
+    // Test card only: nothing in the game gives notice yet
+    for (const [rarity, colour] of Object.entries(RARITY_COLOURS)) document.documentElement.style.setProperty(`--resident-${rarity}`, colour);
+    const record = { ...residentRecord(rollResident(41, 'r1', { amenities: ['clinic'], others: [], names: [], start: null }), null), source: 'daily', rarity: 'rare', collected: Date.UTC(2026, 11, 3, 17) };
+    renderResidentCard(document.querySelector('#card'), record, { nameOf: (id) => id, equipped: () => false, equip: async () => ({ ok: true }), perk: { type: 'rent', size: 2 }, notice: true });
+  </script>
+</body>
+</html>

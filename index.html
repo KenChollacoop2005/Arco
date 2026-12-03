@@ -334,6 +334,34 @@
         <h2 class="archive-title" data-copy="collectionTitle"></h2>
         <span class="archive-count" id="archiveCount"></span>
       </div>
+      <p class="hint" id="ownedNote" hidden></p>
+      <section class="archive-offers results-reward" id="ownedOffers" aria-live="polite" hidden></section>
+      <div class="archive-section" id="ownedResidents">
+        <div class="archive-head">
+          <h3 class="archive-subtitle" data-copy="sectionResidents"></h3>
+          <span class="archive-count" id="ownedResidentCount"></span>
+        </div>
+        <ul class="cards resident-cards archive-resident-cards" id="ownedResidentList"></ul>
+      </div>
+      <div class="archive-section" id="ownedDeliveries">
+        <div class="archive-head">
+          <h3 class="archive-subtitle" data-copy="sectionDeliveries"></h3>
+          <span class="archive-count" id="deliveryCount"></span>
+        </div>
+        <ul class="cards archive-cards" id="deliveryList"></ul>
+      </div>
+      <div class="archive-section" id="ownedPieces">
+        <div class="archive-head">
+          <h3 class="archive-subtitle" data-copy="sectionPieces"></h3>
+          <span class="archive-count" id="pieceCount"></span>
+        </div>
+        <ul class="cards archive-cards" id="pieceList"></ul>
+      </div>
+      <div class="archive-section" id="savedDesigns">
+        <div class="archive-head">
+          <h3 class="archive-subtitle" data-copy="sectionDesigns"></h3>
+          <span class="archive-count" id="designCount"></span>
+        </div>
       <div class="archive-tools">
         <input type="search" id="archiveSearch" class="search" data-copy-placeholder="searchModules" aria-label="Search the collection" autocomplete="off" spellcheck="false">
         <select id="archiveSort" class="select" aria-label="Sort">
@@ -355,16 +383,24 @@
         <p data-copy="archiveEmptyText"></p>
       </div>
       <ul class="cards archive-cards" id="collectionList"></ul>
+      </div>
       <div class="archive-residents" id="archiveResidents" hidden>
         <div class="archive-head">
-          <h3 class="archive-subtitle" data-copy="residentsCollection"></h3>
+          <h3 class="archive-subtitle" data-copy="sectionVisitors"></h3>
           <span class="archive-count" id="archiveResidentCount"></span>
         </div>
         <ul class="cards resident-cards archive-resident-cards" id="residentList"></ul>
       </div>
+      <div class="archive-section" id="formerResidents">
+        <div class="archive-head">
+          <h3 class="archive-subtitle" data-copy="sectionFormer"></h3>
+          <span class="archive-count" id="formerCount"></span>
+        </div>
+        <ul class="cards resident-cards archive-resident-cards" id="formerList"></ul>
+      </div>
     </section>
     <section class="archive-showroom">
-      <div class="showroom-stage"><canvas id="showroom" aria-label="Selected module"></canvas></div>
+      <div class="showroom-stage" id="showroomStage"><canvas id="showroom" aria-label="Selected module"></canvas><span class="reveal-stamp" id="revealStamp" hidden></span></div>
       <div class="archive-actions">
         <button type="button" class="primary" id="archivePlace" data-copy="placeInBuild"></button>
         <button type="button" class="plain" id="archiveStl" data-copy="exportStl"></button>
@@ -397,6 +433,7 @@
     </div>
     <dl class="results-stats" id="resultsStats" hidden></dl>
     <section class="results-board" id="resultsBoard" aria-live="polite" hidden></section>
+    <section class="results-reward" id="resultsReward" aria-live="polite" hidden></section>
     <ul class="results-residents" id="resultsResidents"></ul>
     <pre class="results-share" id="resultsShare"></pre>
     <div class="button-grid">

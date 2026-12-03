@@ -5,16 +5,30 @@ import { confirmAt } from './confirm.js';
 import { makeFigure } from '../core/figure.js';
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
+import { SYNC_CAPS, DEFAULT_RESIDENT_SOURCE } from '../config.js';
+import { residentOrigin } from '../core/roster.js';
 
-// Residents section of the Collection page: cards, the turning figure and their traits
-// account: user() and setAvatar(avatar), read only while a resident is shown
-export function setupResidentArchive(app, { store, showroom, archive, account }) {
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+
+// Saved residents that are visitors; Daily ones are owned on the server now
+export const visitorsOf = (records) => records.filter((record) => residentOrigin(record).source !== DEFAULT_RESIDENT_SOURCE);
+
+// Residents sections of the Collection page: owned residents and visitors, the turning figure and their traits
+// account: user() and setAvatar(avatar), read only while a resident is shown; owned(): {residents, caps} from the server
+export function setupResidentArchive(app, { store, showroom, archive, account, owned = () => ({ residents: [], caps: null }) }) {
   const query = (selector) => document.querySelector(selector);
   const page = query('#archive');
   const section = query('#archiveResidents');
   const list = query('#residentList');
+  const ownedList = query('#ownedResidentList');
   const detail = query('#archiveResident');
+  // Shown resident as group and looks, so an owned and a visitor copy never mix
   let shown = null;
+  // Owned records get their row id, since puzzle ids like r1 repeat across days
+  const ownedRecords = () => owned().residents.map((entry) => ({ ...entry.record, id: `owned-${entry.id}` }));
+  const groupOf = (group) => (group === 'owned' ? ownedRecords() : visitorsOf(store.list()));
+  const shownRecord = () => (shown ? groupOf(shown.group).find((entry) => entry.looks === shown.looks) || null : null);
+  const shownPerk = () => (shown && shown.group === 'owned' ? (owned().residents.find((entry) => entry.record.looks === shown.looks) || {}).perk || null : null);
   const figures = new Map();
   const figureOf = (record) => {
     if (!figures.has(record.looks)) figures.set(record.looks, makeFigure(record.looks));
@@ -22,33 +36,38 @@ export function setupResidentArchive(app, { store, showroom, archive, account })
   };
   const cardPortrait = (record) => cardPortraitOf(record.looks, figureOf(record));
   const nameOf = (id) => {
-    const record = store.list().find((entry) => entry.id === id);
+    const record = (shown ? groupOf(shown.group) : store.list()).find((entry) => entry.id === id);
     return record ? record.name : COPY.residentTitle;
   };
 
   function showFigure() {
-    const record = store.list().find((entry) => entry.looks === shown);
+    const record = shownRecord();
     if (!record || app.mode !== 'collection') return;
     const figure = figureOf(record);
     showroom.showFigure(figureMesh(figure), figure.heightMm);
   }
 
   function render() {
-    const records = store.list();
-    section.hidden = records.length === 0;
-    query('#archiveResidentCount').textContent = records.length > 0 ? String(records.length) : '';
-    const record = records.find((entry) => entry.looks === shown) || null;
+    const records = visitorsOf(store.list());
+    const mine = ownedRecords();
+    const caps = owned().caps;
+    section.hidden = false;
+    query('#archiveResidentCount').textContent = fill(COPY.sectionCount, { count: records.length, cap: SYNC_CAPS.residents });
+    query('#ownedResidentCount').textContent = caps ? fill(COPY.sectionCount, { count: mine.length, cap: caps.residents }) : '';
+    const record = shownRecord();
     page.dataset.shown = record ? 'resident' : 'module';
     detail.hidden = !record;
     if (record) {
       renderResidentCard(detail, record, {
         nameOf,
+        perk: shownPerk(),
         equipped: (entry) => account.user()?.avatar?.looks === entry.looks,
         equip: (entry) => account.setAvatar({ looks: entry.looks, name: entry.name }),
       });
     }
-    const selectedId = record ? record.id : null;
-    renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: choose, pressedId: selectedId, shownId: selectedId });
+    const pressed = (group) => (record && shown.group === group ? record.id : null);
+    renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned') });
+    renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'visitor'), pressedId: pressed('visitor'), shownId: pressed('visitor') });
     // Each card gets a remove button, like module cards
     [...list.children].forEach((card, index) => {
       const entry = records[index];
@@ -62,7 +81,7 @@ export function setupResidentArchive(app, { store, showroom, archive, account })
         event.stopPropagation();
         if (!(await confirmAt(remove, COPY.confirmDeleteResident))) return;
         store.remove(entry.looks);
-        if (shown === entry.looks) leave();
+        if (shown && shown.group === 'visitor' && shown.looks === entry.looks) leave();
         refresh();
       });
       remove.addEventListener('keydown', (event) => event.stopPropagation());
@@ -75,8 +94,8 @@ export function setupResidentArchive(app, { store, showroom, archive, account })
     archive.render();
   }
 
-  function choose(record) {
-    shown = record.looks;
+  function choose(record, group) {
+    shown = { group, looks: record.looks };
     render();
     showFigure();
   }
@@ -93,5 +112,5 @@ export function setupResidentArchive(app, { store, showroom, archive, account })
     if (mode === 'collection') showFigure();
   });
   render();
-  return { refresh, render, leave, count: () => store.list().length };
+  return { refresh, render, leave, count: () => visitorsOf(store.list()).length + ownedRecords().length };
 }

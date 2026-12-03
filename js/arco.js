@@ -56,7 +56,8 @@ import { setupResidents } from './ui/residents.js';
 import { setupResidentPanel } from './ui/residentpanel.js';
 import { createRagdoll } from './ui/ragdoll.js';
 import { createResidentStore } from './core/roster.js';
-import { setupResidentArchive } from './ui/residentarchive.js';
+import { setupResidentArchive, visitorsOf } from './ui/residentarchive.js';
+import { setupOwnedArchive } from './ui/ownedarchive.js';
 import { setupPuzzle } from './ui/puzzle.js';
 import { setupScoreTab } from './ui/scoretab.js';
 import { setupResults } from './ui/results.js';
@@ -648,6 +649,7 @@ const residentPanel = setupResidentPanel(app, residents, {
   },
   // Save resident: kept in the Collection's Residents section
   save: (record) => {
+    if (app.mode === 'puzzle' && app.world === 'daily') return '';
     if (!api.user()) {
       account.open('signin');
       return COPY.saveNeedsAccount;
@@ -859,11 +861,14 @@ app.showroom = showroom;
 showroom.setTime(timeOfDay);
 const residentStore = createResidentStore(browserStore, { removed: (record) => tombstones.add('residents', residentSyncId(record)), changed: syncChanged });
 residentStore.load();
+// Owned items live on the server; set up once the accounts client exists
+let ownedArchive = null;
+const ownedState = () => (ownedArchive ? ownedArchive.state() : { residents: [], caps: null });
 const archive = setupArchive(app, {
   collectionPanel,
   moduleView: modules,
   showroom,
-  residentCount: () => residentStore.list().length,
+  residentCount: () => visitorsOf(residentStore.list()).length + (ownedArchive ? ownedArchive.count() : 0),
   onModule: () => residentArchive.leave(),
   exporter,
   readSetting,
@@ -874,7 +879,7 @@ const archive = setupArchive(app, {
     return builder.pickKey(entry.key);
   },
 });
-const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
+const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, owned: ownedState, account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
 archive.render();
 
 // Puzzle tab: daily files and live puzzles come from their own worker
@@ -952,7 +957,8 @@ setupRecoveryCodes(api);
 const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);
 const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
-const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies() });
+const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => results.showReward(reward, game) });
+ownedArchive = setupOwnedArchive(app, { api, archive, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh() } });
 // The account's Daily stats; device days it never stored are dropped
 async function loadAccountDailies() {
   const user = api.user();
@@ -1001,6 +1007,12 @@ const results = setupResults(app, {
   parReport: (shownPuzzle) => scorer.call({ kind: 'puzzle', puzzle: shownPuzzle, layout: shownPuzzle.par.layout, preview: null }),
   hidePar: puzzle.hidePar,
   stats: puzzleStats,
+  // The one pick from today's offers; the Collection reloads what is owned
+  async pick(date, choice) {
+    const result = await api.pickReward(date, choice);
+    if (result.ok) ownedArchive.load();
+    return result;
+  },
 });
 loadAccountDailies();
 puzzle.submit.addEventListener('click', () => {

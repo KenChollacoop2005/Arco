@@ -2,6 +2,7 @@ import { COPY } from './copy.js';
 import { causeText } from './scoretab.js';
 import { shareText, shortShareText, dailyNumber } from '../core/puzzleplay.js';
 import { applyFrame } from './residentview.js';
+import { renderReward } from './rewardsheet.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -28,7 +29,7 @@ export function shortShareTitle(game) {
 const siteLink = () => `${location.origin}${location.pathname}`;
 
 // Results sheet after Submit: score, breakdown, share grid, Show par
-// hooks: recordOf(id), nameOf(id), portrait(record), showPar(), hidePar(), stats(game) as [label, value] pairs
+// hooks: recordOf(id), nameOf(id), portrait(record), showPar(), hidePar(), stats(game) as [label, value] pairs, pick(date, choice)
 export function setupResults(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const sheet = query('#results');
@@ -96,8 +97,15 @@ export function setupResults(app, hooks) {
     share.textContent = shareText({ title: shareTitle(game), residents: game.puzzle.residents, evaluations: report.evaluations, score, par: game.puzzle.par.points, link: siteLink() });
   }
 
+  // Offers from the server for this Daily, with the one pick
+  function showReward(reward, game) {
+    if (!shown || shown.game !== game) return;
+    renderReward(query('#resultsReward'), reward, { nameOf: (id) => hooks.nameOf(id), onPick: (choice) => hooks.pick(reward.date, choice) });
+  }
+
   function open(report, game, note = '') {
     leavePar();
+    renderReward(query('#resultsReward'), null, {});
     shown = { report, game, par: null };
     status.textContent = note;
     render();
@@ -181,6 +189,7 @@ export function setupResults(app, hooks) {
     open,
     close,
     refreshStats,
+    showReward,
     isOpen: () => !sheet.hidden || !parBar.hidden,
   };
 }

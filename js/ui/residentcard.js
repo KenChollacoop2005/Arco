@@ -2,7 +2,7 @@ import { COPY } from './copy.js';
 import { traitText, traitIcon } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
-import { residentId, SIGN_INKS } from '../core/residentid.js';
+import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_VIEW } from '../core/residentid.js';
 import { sexOfName } from '../core/names.js';
 import { avatarFigureEl } from './profilepage.js';
 
@@ -15,6 +15,8 @@ const STAMP_TEXT_RADIUS = 33; // ring lettering path radius, units
 const SIGN_PX = 1.25; // signature px per unit at hand size 1
 const SIGN_AREA_PX = 58; // signature area height, fits the tallest hand
 const VISITOR_SOURCES = ['infinite']; // sources stamped Visitor in green
+const NOTICE_FRAMES = [[4, 4.5], [10, 1.4]]; // notice frame inset and line weight, units
+const NOTICE_INK_SCALE = 3.2; // ragged ink edge strength, units
 const two = (value) => Math.round(value * 100) / 100;
 
 function node(tag, className, text) {
@@ -143,6 +145,35 @@ function stampSvg(spot, key, visitor) {
   return svg;
 }
 
+// Notice to vacate: a rectangular stamp slammed on beside the office stamp, ragged with excess ink
+function noticeSvg(stamp, looks) {
+  const spot = noticeSpot(looks);
+  const [width, height] = NOTICE_VIEW;
+  const svg = svgNode('svg', { class: 'rid-notice', viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' });
+  svg.style.setProperty('--stamp-x', String(stamp.x));
+  svg.style.setProperty('--stamp-y', String(stamp.y));
+  svg.style.setProperty('--notice-turn', `${spot.turn}deg`);
+  svg.style.setProperty('--notice-rise', String(spot.rise));
+  svg.style.setProperty('--notice-overlap', String(NOTICE_OVERLAP));
+  svg.style.setProperty('--notice-width', String(NOTICE_SIZE[0]));
+  svg.style.setProperty('--notice-height', String(NOTICE_SIZE[1]));
+  const filterId = `rid-notice-ink-${looks}`;
+  const filter = svgNode('filter', { id: filterId, x: '-10%', y: '-20%', width: '120%', height: '140%' });
+  filter.append(svgNode('feTurbulence', { type: 'fractalNoise', baseFrequency: 0.85, numOctaves: 2, seed: looks % 1000, result: 'grain' }));
+  filter.append(svgNode('feDisplacementMap', { in: 'SourceGraphic', in2: 'grain', scale: NOTICE_INK_SCALE }));
+  const defs = svgNode('defs');
+  defs.append(filter);
+  const ink = svgNode('g', { filter: `url(#${filterId})` });
+  for (const [inset, weight] of NOTICE_FRAMES) ink.append(svgNode('rect', { x: inset, y: inset, width: width - inset * 2, height: height - inset * 2, fill: 'none', 'stroke-width': weight }));
+  const words = svgNode('text', { class: 'rid-notice-text', x: width / 2, y: height / 2 + 6, 'text-anchor': 'middle', textLength: width - 34, lengthAdjust: 'spacingAndGlyphs' });
+  words.textContent = COPY.noticeStamp;
+  ink.append(words);
+  for (const blot of spot.blots) ink.append(svgNode('ellipse', { cx: blot.x, cy: blot.y, rx: blot.rx, ry: blot.ry }));
+  svg.append(defs, ink);
+  for (const splat of spot.splats) svg.append(svgNode('circle', { class: 'rid-notice-splat', cx: splat.x, cy: splat.y, r: splat.r }));
+  return svg;
+}
+
 // Signature in the resident's own hand over a line, its small label below
 function signatureEl(signature) {
   const { box, hand } = signature;
@@ -169,7 +200,7 @@ function field(list, label, value, className = '') {
 }
 
 // Resident ID: photo, number, name, issue date, source, signature, machine line
-function residentIdCard(record, origin, id) {
+function residentIdCard(record, origin, id, notice = false) {
   const card = node('article', 'resident-id');
   card.dataset.rarity = origin.rarity;
   if (id.holo) card.dataset.holo = 'true';
@@ -196,6 +227,10 @@ function residentIdCard(record, origin, id) {
   const machine = node('p', 'rid-mrz', id.machine);
   machine.setAttribute('aria-hidden', 'true');
   card.append(head, band, body, machine, stampSvg(id.stamp, record.looks, VISITOR_SOURCES.includes(origin.source)));
+  if (notice) {
+    card.dataset.notice = 'true';
+    card.append(noticeSvg(id.stamp, record.looks));
+  }
   return card;
 }
 
@@ -223,13 +258,14 @@ function equipRow(record, equipped, equip) {
   return actions;
 }
 
-// A saved resident's ID card and File
-export function renderResidentCard(body, record, { nameOf, equipped, equip }) {
+// A saved resident's ID card and File; perk {type, size} shows under the card, notice stamps the card
+export function renderResidentCard(body, record, { nameOf, equipped, equip, perk = null, notice = false }) {
   const origin = residentOrigin(record);
   const spec = residentSpec(record.looks);
   const id = residentId(record, origin.rarity);
   const idColumn = node('div', 'resident-id-col');
-  idColumn.append(residentIdCard(record, origin, id), equipRow(record, equipped, equip));
+  idColumn.append(residentIdCard(record, origin, id, notice), equipRow(record, equipped, equip));
+  if (perk) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
   const file = node('article', 'id-card resident-file');
   file.dataset.rarity = origin.rarity;
   const head = node('header', 'id-card-head');

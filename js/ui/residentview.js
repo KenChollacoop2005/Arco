@@ -3,6 +3,8 @@ import { HAPPY_SEGMENTS } from '../config.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
+import { rarityOf } from '../core/rarity.js';
+import { DEFAULT_RESIDENT_RARITY } from '../config.js';
 
 // Frame data on an avatar image; the common frame looks as before
 export function applyFrame(image, resident) {
@@ -105,7 +107,16 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     image.alt = '';
     image.src = portrait(record);
     applyFrame(image, record);
-    card.append(image, node('strong', 'card-name resident-name', record.name), iconRow(record, record.home === null ? null : evaluation, nameOf), meter(record.home === null ? null : evaluation));
+    // Rarity: the card edge in its colour, and a tag above Common
+    const rarity = rarityOf(record);
+    card.dataset.rarity = rarity;
+    card.append(image, node('strong', 'card-name resident-name', record.name));
+    if (rarity !== DEFAULT_RESIDENT_RARITY) {
+      const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
+      tag.dataset.rarity = rarity;
+      card.append(tag);
+    }
+    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf), meter(record.home === null ? null : evaluation));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;

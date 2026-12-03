@@ -5,7 +5,7 @@ import { COPY } from '../js/ui/copy.js';
 import { dailyId, easternDate } from '../js/core/daily.js';
 
 installFakeDom();
-const { setupBoard } = await import('../js/ui/board.js');
+const { setupBoard, happinessOf } = await import('../js/ui/board.js');
 
 const today = dailyId(easternDate());
 const report = { layout: { pieces: [], residents: {} }, score: { points: 40, percent: 80 } };
@@ -45,7 +45,8 @@ test('a signed out Daily offers sign in or sign up, then posts that same layout 
   await settle();
   await settle();
   assert.equal(api.sent.length, 1);
-  assert.deepEqual(api.sent[0], { puzzleId: today, layout: report.layout, points: 40, percent: 80 });
+  // Run F1: the submit also carries each resident's meter, for the server's offer rolls
+  assert.deepEqual(api.sent[0], { puzzleId: today, layout: report.layout, points: 40, percent: 80, happiness: happinessOf(report) });
   assert.deepEqual(posted, [today]);
 });
 

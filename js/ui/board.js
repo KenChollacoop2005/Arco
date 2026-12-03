@@ -2,6 +2,10 @@ import { COPY } from './copy.js';
 import { boardsHash, playerHash } from '../core/route.js';
 import { badgeSvg } from './badgeart.js';
 import { rankedDailyDate } from '../core/daily.js';
+import { happiness } from '../core/roster.js';
+
+// Meter segments per resident, sent so the server can roll offers
+export const happinessOf = (report) => Object.fromEntries((report.evaluations || []).map((evaluation) => [evaluation.id, happiness(evaluation).segments]));
 
 export const NAME_BADGE_SIZE = 18; // small badge beside a board name, px
 
@@ -33,7 +37,7 @@ export function boardName(row) {
 
 // Today's board in the results sheet
 // hooks: openProfile(tab), onPosted(game)
-export function setupBoard(api, { section, openProfile, onPosted = () => {} }) {
+export function setupBoard(api, { section, openProfile, onPosted = () => {}, onReward = () => {} }) {
   let pending = null;
   let shown = null;
   const title = node('h3', 'results-board-title', COPY.boardTitle);
@@ -93,8 +97,9 @@ export function setupBoard(api, { section, openProfile, onPosted = () => {} }) {
       return;
     }
     note.textContent = COPY.boardLoading;
-    const sent = await api.submit({ puzzleId, layout: report.layout, points: report.score.points, percent: report.score.percent });
+    const sent = await api.submit({ puzzleId, layout: report.layout, points: report.score.points, percent: report.score.percent, happiness: happinessOf(report) });
     if (shown !== puzzleId) return;
+    if (sent.ok && sent.data.reward) onReward(sent.data.reward, game);
     const message = sent.ok ? '' : sent.error === 'already-submitted' ? COPY.boardAlready : sent.error === 'not-today' ? COPY.boardClosed : sent.error === 'offline' ? COPY.boardOffline : COPY.boardRefused;
     await refreshBoard(puzzleId, message);
     onPosted(game);

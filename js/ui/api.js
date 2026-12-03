@@ -140,5 +140,10 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
       return result;
     },
     writeSync: (lists) => request('POST', '/sync', lists),
+    // Owned items, rewards and Deliveries: the server rolls and stores; this only asks and shows
+    owned: () => request('GET', '/owned'),
+    reward: (date = null) => request('GET', `/rewards${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+    pickReward: (date, choice) => request('POST', '/rewards/pick', { date, choice }),
+    openDelivery: (id) => request('POST', '/deliveries/open', { id }),
   };
 }
