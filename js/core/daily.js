@@ -16,6 +16,18 @@ export function easternDate(now = new Date()) {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+const EASTERN_OFFSETS_H = [4, 5]; // New York is 4 hours behind UTC in summer, 5 in winter
+
+// First instant of the next Eastern day after now, as ms
+export function easternMidnightAfter(now = new Date()) {
+  const next = new Date(Date.parse(easternDate(now) + 'T00:00:00Z') + DAY_MS).toISOString().slice(0, 10);
+  for (const hours of EASTERN_OFFSETS_H) {
+    const at = Date.parse(`${next}T0${hours}:00:00Z`);
+    if (easternDate(new Date(at)) === next && easternDate(new Date(at - 1)) !== next) return at;
+  }
+  throw new Error(`no Eastern midnight after ${now.toISOString()}`);
+}
+
 export const dailyId = (date) => DAILY_PREFIX + date;
 export const dailyPath = (date) => `${PUZZLE_DIR}${date}.json`;
 

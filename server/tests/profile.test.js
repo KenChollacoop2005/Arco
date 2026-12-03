@@ -168,10 +168,10 @@ test('sync: newest wins per item, deletions carry, caps and sizes hold, resident
   assert.equal((await call(env, 'POST', '/sync', { token, body: { collection: [module('a', 5, { h: 9 }), { id: 'b', updated: base + 20, deleted: true }] } })).status, 200);
   const read = (await call(env, 'GET', '/sync', { token })).body;
   assert.deepEqual(read.collection.sort((first, second) => first.id.localeCompare(second.id)), [module('a', 10), { id: 'b', updated: base + 20, deleted: true }]);
-  // A resident's rarity, event and held item are the server's to grant
-  await call(env, 'POST', '/sync', { token, body: { residents: [{ id: '7:Ada', updated: base + 3, data: { name: 'Ada', looks: 7, rarity: 'legendary', event: 'launch', heldItem: 'crown' } }] } });
-  assert.deepEqual((await call(env, 'GET', '/sync', { token })).body.residents[0].data, { name: 'Ada', looks: 7, rarity: 'common', event: null, heldItem: null });
-  const many = Array.from({ length: SYNC_KINDS.residents.cap }, (unused, index) => ({ id: `r${index}`, updated: base + 1, data: { n: index } }));
+  // A visitor's rarity, event and held item are the server's to grant (Daily residents are owned, never synced)
+  await call(env, 'POST', '/sync', { token, body: { residents: [{ id: '7:Ada', updated: base + 3, data: { name: 'Ada', looks: 7, source: 'infinite', rarity: 'legendary', event: 'launch', heldItem: 'crown' } }] } });
+  assert.deepEqual((await call(env, 'GET', '/sync', { token })).body.residents[0].data, { name: 'Ada', looks: 7, source: 'infinite', rarity: 'common', event: null, heldItem: null });
+  const many = Array.from({ length: SYNC_KINDS.residents.cap }, (unused, index) => ({ id: `r${index}`, updated: base + 1, data: { n: index, source: 'infinite' } }));
   assert.equal((await call(env, 'POST', '/sync', { token, body: { residents: many } })).body.error, 'over-cap', '100 new plus Ada');
   assert.equal((await call(env, 'POST', '/sync', { token, body: { residents: [...many.slice(1), { id: '7:Ada', updated: base + 4, deleted: true }] } })).status, 200, 'room after a deletion');
   assert.equal((await call(env, 'POST', '/sync', { token, body: { collection: [module('big', 30, { pad: 'x'.repeat(SYNC_KINDS.collection.itemBytes) })] } })).body.error, 'item-too-large');

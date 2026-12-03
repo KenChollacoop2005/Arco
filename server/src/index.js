@@ -3,19 +3,21 @@ import {
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
-  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND,
+  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS,
 } from './config.js';
+import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
+import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, INSERT_DELIVERY_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
-import { planSync, itemView } from './sync.js';
+import { planSync, itemView, SYNCED_ROW_SQL } from './sync.js';
 import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, showcaseBadges, avatarOf, badgeStyle, boardView, releaseOpen, GRANT_BADGE_SQL } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
 import { PUZZLE_BASE_HEADER } from '../../js/config.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
-import { easternDate, dailyId, parsePuzzle, rankedDailyDate } from '../../js/core/daily.js';
+import { easternDate, dailyId, parsePuzzle, rankedDailyDate, easternMidnightAfter } from '../../js/core/daily.js';
 
 const DUMMY_SALT = '00000000000000000000000000000000'; // hashed for unknown names, keeps timing even
 const DUMMY_HASH = 'pbkdf2-sha256$10000$00'; // never matches
@@ -255,7 +257,7 @@ async function deleteAccount(request, env) {
   if (!(await checkPassword(password, user.salt, user.password_hash, pepperOf(env)))) throw new Refusal(401, 'wrong-password');
   // One batch, so a failure leaves nothing half deleted
   await env.DB.batch([
-    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'users'].map((table) =>
+    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'owned_residents', 'owned_pieces', 'deliveries', 'daily_rewards', 'reward_picks', 'users'].map((table) =>
       env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)),
     env.DB.prepare('DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1').bind(user.id),
     env.DB.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?1').bind(user.id),
@@ -309,7 +311,7 @@ async function loadPuzzle(env, date, request) {
 async function submit(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
-  const { puzzleId, layout, points, percent } = body;
+  const { puzzleId, layout, points, percent, happiness } = body;
   const layoutText = JSON.stringify(layout ?? null);
   if (layoutText.length > MAX_LAYOUT_BYTES) throw new Refusal(413, 'too-large');
   if (!Number.isInteger(points) || !Number.isInteger(percent)) throw new Refusal(400, 'bad-score');
@@ -320,15 +322,23 @@ async function submit(request, env) {
   if (!puzzle || puzzle.id !== puzzleId) throw new Refusal(404, 'no-puzzle');
   const problems = lightProblems(puzzle, layout, { points, percent });
   if (problems.length > 0) throw new Refusal(400, problems[0]);
-  // Result and stats row in one batch, so both land or neither
+  // Rewards roll here, once, from a stored seed; the browser only reports happiness
+  const now = nowOf(env);
+  const seed = env.TEST_REWARD_SEED ? Number(env.TEST_REWARD_SEED) : crypto.getRandomValues(new Uint32Array(1))[0];
+  const cleanHappy = cleanHappiness(happiness, puzzle, layout);
+  const rolls = rollRewards({ residents: puzzle.residents, happiness: cleanHappy, percent, seed });
+  const expires = easternMidnightAfter(now);
+  // Result, stats row and reward in one batch, so all land or none
   try {
     const [stored] = await env.DB.batch([
       env.DB.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) RETURNING id')
         .bind(user.id, puzzleId, date, points, percent, layoutText, Date.now(), VERIFIED.unchecked),
       // A late result for yesterday rebuilds the row, so the streak stays in date order
       ...(date === today(env) ? [env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, percent, dayBefore(date))] : rebuildStatsSql([user.id]).split(';\n').map((sql) => env.DB.prepare(sql))),
+      env.DB.prepare('INSERT INTO daily_rewards (user_id, puzzle_date, puzzle_id, seed, percent, happiness, rolls, offers, granted, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)')
+        .bind(user.id, date, puzzleId, seed, percent, JSON.stringify(cleanHappy), JSON.stringify(rolls), JSON.stringify(offerRecords(puzzle, rolls)), now.getTime(), expires),
     ]);
-    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false } };
+    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false, reward: rewardView(rolls, { date, expires, now: now.getTime() }) } };
   } catch {
     throw new Refusal(409, 'already-submitted');
   }
@@ -425,7 +435,7 @@ async function friendsList(request, env) {
 // Account copy of both synced lists, deletions included
 async function syncRead(request, env) {
   const user = await needUser(request, env);
-  const { results } = await env.DB.prepare('SELECT kind, item_id, updated, deleted, data FROM sync_items WHERE user_id = ?1').bind(user.id).all();
+  const { results } = await env.DB.prepare(`SELECT kind, item_id, updated, deleted, data FROM sync_items WHERE user_id = ?1 AND ${SYNCED_ROW_SQL}`).bind(user.id).all();
   const body = Object.fromEntries(Object.keys(SYNC_KINDS).map((kind) => [kind, []]));
   for (const row of results) if (body[row.kind]) body[row.kind].push(itemView(row));
   return { status: 200, body };
@@ -437,7 +447,7 @@ async function syncWrite(request, env) {
   const body = await readBody(request, SYNC_BODY_BYTES);
   const now = Date.now();
   const kinds = Object.keys(SYNC_KINDS).filter((kind) => body[kind] !== undefined);
-  const { results } = await env.DB.prepare('SELECT kind, item_id, updated, deleted FROM sync_items WHERE user_id = ?1').bind(user.id).all();
+  const { results } = await env.DB.prepare(`SELECT kind, item_id, updated, deleted, NOT ${SYNCED_ROW_SQL} AS owned FROM sync_items WHERE user_id = ?1`).bind(user.id).all();
   const plans = kinds.map((kind) => [kind, planSync(kind, results.filter((row) => row.kind === kind), body[kind], now)]);
   const refused = plans.find(([, plan]) => plan.problem);
   if (refused) throw new Refusal(refused[1].problem === 'over-cap' ? 409 : 400, refused[1].problem);
@@ -521,6 +531,93 @@ async function allTimeBoard(request, env) {
   return { status: 200, body: boardView(kind, top.results, mine.results[0] || null, count.results[0].total, user ? user.id : 0, offset) };
 }
 
+// Newest reward with its pick, or null; a date asks for that day
+async function readReward(request, env) {
+  const user = await needUser(request, env);
+  const date = new URL(request.url).searchParams.get('date');
+  const row = await env.DB.prepare(`SELECT daily_rewards.*, reward_picks.choice FROM daily_rewards LEFT JOIN reward_picks USING (user_id, puzzle_date)
+    WHERE daily_rewards.user_id = ?1 ${date ? 'AND daily_rewards.puzzle_date = ?2' : ''} ORDER BY daily_rewards.puzzle_date DESC LIMIT 1`).bind(...(date ? [user.id, date] : [user.id])).first();
+  return { status: 200, body: { reward: row ? rewardView(JSON.parse(row.rolls), { date: row.puzzle_date, expires: row.expires, picked: row.choice || null, now: nowOf(env).getTime() }) : null } };
+}
+
+// The one pick from a reward: an offered resident or the Delivery; the rest expire
+async function pickReward(request, env) {
+  const user = await needUser(request, env);
+  const body = await readBody(request);
+  const date = typeof body.date === 'string' ? body.date : '';
+  const choice = typeof body.choice === 'string' ? body.choice : '';
+  const now = nowOf(env).getTime();
+  const [rewards, picks, counts] = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM daily_rewards WHERE user_id = ?1 AND puzzle_date = ?2').bind(user.id, date),
+    env.DB.prepare('SELECT choice FROM reward_picks WHERE user_id = ?1 AND puzzle_date = ?2').bind(user.id, date),
+    env.DB.prepare(OWNED_COUNTS_SQL).bind(user.id),
+  ]);
+  const row = rewards.results[0];
+  if (!row) throw new Refusal(404, 'no-reward');
+  if (picks.results[0]) throw new Refusal(409, 'already-picked');
+  if (now >= row.expires) throw new Refusal(410, 'reward-expired');
+  const rolls = JSON.parse(row.rolls);
+  if (!rolls.choices.includes(choice)) throw new Refusal(400, 'bad-choice');
+  const count = counts.results[0];
+  const delivery = choice === DELIVERY_CHOICE;
+  if (delivery ? count.deliveries >= OWNED_CAPS.deliveries : count.residents >= OWNED_CAPS.residents) throw new Refusal(409, 'collection-full');
+  const origin = rewardOrigin(date);
+  const grant = delivery
+    ? env.DB.prepare(INSERT_DELIVERY_SQL).bind(user.id, JSON.stringify(rolls.delivery.contents), now, origin)
+    : env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, JSON.parse(row.offers), choice, now, origin));
+  try {
+    const [, granted] = await env.DB.batch([
+      env.DB.prepare('INSERT INTO reward_picks (user_id, puzzle_date, choice, picked) VALUES (?1, ?2, ?3, ?4)').bind(user.id, date, choice, now),
+      grant,
+    ]);
+    const item = granted.results[0];
+    return { status: 201, body: delivery ? { delivery: deliveryView(item) } : { resident: ownedResidentView(item) } };
+  } catch {
+    throw new Refusal(409, 'already-picked');
+  }
+}
+
+// Everything the player owns, with the caps; never temperaments or Delivery contents
+async function ownedList(request, env) {
+  const user = await needUser(request, env);
+  const [residents, pieces, deliveries] = await env.DB.batch([
+    env.DB.prepare(OWNED_RESIDENTS_SQL).bind(user.id),
+    env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+    env.DB.prepare(OPEN_DELIVERIES_SQL).bind(user.id),
+  ]);
+  const all = residents.results.map(ownedResidentView);
+  return {
+    status: 200,
+    body: { residents: all.filter((entry) => entry.status !== 'former'), former: all.filter((entry) => entry.status === 'former'), pieces: pieces.results.map(pieceView), deliveries: deliveries.results.map(deliveryView), caps: OWNED_CAPS },
+  };
+}
+
+// Opens a Delivery: the contents rolled at grant become an owned piece
+async function openDelivery(request, env) {
+  const user = await needUser(request, env);
+  const body = await readBody(request);
+  if (!Number.isInteger(body.id)) throw new Refusal(400, 'bad-delivery');
+  const [found, counts] = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM deliveries WHERE id = ?1 AND user_id = ?2').bind(body.id, user.id),
+    env.DB.prepare(OWNED_COUNTS_SQL).bind(user.id),
+  ]);
+  const row = found.results[0];
+  if (!row) throw new Refusal(404, 'no-delivery');
+  if (row.opened) throw new Refusal(409, 'already-opened');
+  if (counts.results[0].pieces >= OWNED_CAPS.pieces) throw new Refusal(409, 'collection-full');
+  const contents = JSON.parse(row.contents);
+  const now = nowOf(env).getTime();
+  try {
+    const [made] = await env.DB.batch([
+      env.DB.prepare(INSERT_PIECE_SQL).bind(user.id, contents.family, contents.fp, contents.rarity, contents.seed, contents.quirk || null, now, row.id),
+      env.DB.prepare('UPDATE deliveries SET opened = ?1 WHERE id = ?2 AND opened IS NULL').bind(now, row.id),
+    ]);
+    return { status: 200, body: { piece: pieceView(made.results[0]) } };
+  } catch {
+    throw new Refusal(409, 'already-opened');
+  }
+}
+
 const ROUTES = {
   'POST /signup': signUp,
   'POST /signin': signIn,
@@ -537,6 +634,10 @@ const ROUTES = {
   'POST /account/showcase': setShowcase,
   'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,
+  'GET /owned': ownedList,
+  'GET /rewards': readReward,
+  'POST /rewards/pick': pickReward,
+  'POST /deliveries/open': openDelivery,
   'POST /sync': syncWrite,
   'GET /profile': profile,
   'GET /boards': allTimeBoard,

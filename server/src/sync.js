@@ -1,12 +1,18 @@
-import { SYNC_KINDS, SYNC_ID_MAX, SERVER_RESIDENT_FIELDS, BROWSER_RESIDENT_SOURCES } from './config.js';
+import { SYNC_KINDS, SYNC_ID_MAX, SERVER_RESIDENT_FIELDS, VISITOR_SOURCES } from './config.js';
 
 const plainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 
-// Stored item data; residents lose any rarity, event, held item or granted source the browser sent
+// Synced residents are visitors only; a Daily one (or one from before sources) is owned and never synced
+export const isVisitorData = (data) => !!data && VISITOR_SOURCES.includes(data.source);
+
+// SQL test for stored rows the sync still carries
+export const SYNCED_ROW_SQL = `(kind <> 'residents' OR deleted = 1 OR COALESCE(json_extract(data, '$.source'), '') IN (${VISITOR_SOURCES.map((source) => `'${source}'`).join(', ')}))`;
+
+// Stored item data, or null for a resident the sync does not carry; visitors lose any rarity, event or held item
 export function serverData(kind, data, now = Date.now()) {
   if (kind !== 'residents') return data;
+  if (!isVisitorData(data)) return null;
   const out = { ...data, ...SERVER_RESIDENT_FIELDS };
-  if (!BROWSER_RESIDENT_SOURCES.includes(out.source)) delete out.source;
   if (!Number.isInteger(out.collected) || out.collected <= 0) delete out.collected;
   else out.collected = Math.min(out.collected, now);
   return out;
@@ -20,19 +26,24 @@ export function cleanItem(kind, item, now) {
   const updated = Math.min(item.updated, now);
   if (item.deleted === true) return { id: item.id, updated, deleted: 1, text: null };
   if (!plainObject(item.data)) return { problem: 'bad-item' };
-  const text = JSON.stringify(serverData(kind, item.data, now));
+  const data = serverData(kind, item.data, now);
+  if (!data) return { skip: true };
+  const text = JSON.stringify(data);
   if (text.length > SYNC_KINDS[kind].itemBytes) return { problem: 'item-too-large' };
   return { id: item.id, updated, deleted: 0, text };
 }
 
-// Writes that win (newer than stored), or the problem; existing rows are {item_id, updated, deleted}
+// Writes that win (newer than stored), or the problem; existing rows are {item_id, updated, deleted, owned}
+// Owned rows (legacy Daily residents) are never written, deleted or counted
 export function planSync(kind, existing, incoming, now) {
   if (!Array.isArray(incoming)) return { problem: 'bad-item' };
-  const stored = new Map(existing.map((row) => [row.item_id, row]));
+  const owned = new Set(existing.filter((row) => row.owned).map((row) => row.item_id));
+  const stored = new Map(existing.filter((row) => !row.owned).map((row) => [row.item_id, row]));
   const writes = new Map();
   for (const raw of incoming) {
     const item = cleanItem(kind, raw, now);
     if (item.problem) return { problem: item.problem };
+    if (item.skip || owned.has(item.id)) continue;
     const current = writes.get(item.id) || stored.get(item.id);
     if (current && current.updated >= item.updated) continue;
     writes.set(item.id, item);

@@ -33,7 +33,6 @@ export const SYNC_ID_MAX = 120; // longest synced item id
 export const SYNC_BODY_BYTES = 393216; // largest sync request body
 export const SYNC_TOMBSTONE_DAYS = 180; // deletions kept this long for other devices
 export const SERVER_RESIDENT_FIELDS = { rarity: 'common', event: null, heldItem: null }; // stored until the server grants others
-export const BROWSER_RESIDENT_SOURCES = ['daily', 'infinite', 'sandbox']; // sources a browser may send; others are granted
 
 export const SHOWCASE_MAX = 3; // pinned badges per player
 export const RECENT_DAILIES = 7; // dailies listed on a profile
@@ -47,3 +46,11 @@ export const BOARD_OFFSET_MAX = 100000; // deepest board page start
 export const BADGE_STYLES = ['stamp', 'sticker', 'seal']; // badge looks; unknown ones read as stamp
 export const RELEASE_BADGE = 'groundbreaker'; // granted at sign up while the release window is open
 export const RELEASE_BADGE_UNTIL = ''; // last Eastern date of the window, YYYY-MM-DD; empty means open
+
+// Collection and Arcology (0.4): the Worker's mirror of the site's draft numbers, one source
+export {
+  DAILY_RARITY_ODDS, DAILY_RARITY_HARD_FACTOR, RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, OFFER_BASE, OFFER_HAPPY_BONUS, OVER_PAR_MULTIPLIER,
+  DELIVERY_CHANCE, PERK_TYPES, PERK_MAGNITUDE, TEMPERAMENTS, COMMON_TEMPERAMENT, COMMON_DEPART_SHARE, DELIVERY_RARITY_ODDS,
+  DELIVERY_FAMILIES, PIECE_QUIRKS, PIECE_QUIRK_CHANCE, OWNED_CAPS, OWNED_SOURCE_DAILY,
+} from '../../js/config.js';
+export const VISITOR_SOURCES = ['infinite', 'sandbox']; // synced residents that stay visitors; Daily ones are owned

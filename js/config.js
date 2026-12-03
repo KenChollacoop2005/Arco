@@ -485,7 +485,7 @@ export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
 export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
-export const PUZZLE_GENERATOR_VERSION = 5; // puzzle generator rules
+export const PUZZLE_GENERATOR_VERSION = 6; // puzzle generator rules; 6 adds Daily rarity
 export const DAILY_GRACE_MS = 3600000; // yesterday's Daily is still ranked this long after midnight
 
 // Accounts server: local wrangler dev, or the deployed Worker
@@ -557,6 +557,40 @@ export const PAR_PLACE_TRIES = 16; // spots tried when placing a piece
 export const PAR_POINTS = [60, 700]; // healthy par range
 export const PAR_START_SHARE = 0.5; // the empty tray scores at most this share of par
 export const PIECE_ID_BASE = 1000; // ids of placed tray pieces start here
+
+// Collection and Arcology (0.4): every value below is a draft for Ken to tune
+export const DAILY_RARITY_ODDS = { rare: 0.15, landmark: 0.04, exotic: 0.004 }; // draft: Daily resident odds on the easiest day
+export const DAILY_RARITY_HARD_FACTOR = 1.5; // draft: odds times this on the hardest day, smooth between
+export const RARITY_EXTRAS = {
+  common: { wants: 0, hates: 0, dream: false },
+  rare: { wants: 1, hates: 0, dream: false },
+  landmark: { wants: 1, hates: 1, dream: false },
+  exotic: { wants: 2, hates: 1, dream: true },
+}; // draft: traits a rarity adds to the base roll
+export const DEMANDING_DREAM_FLOORS = [6, 7]; // draft: an Exotic dreams of a building this many floors tall
+export const OFFER_BASE = { common: 0.1, rare: 0.07, landmark: 0.05, exotic: 0.03 }; // draft: offer chance by rarity
+export const OFFER_HAPPY_BONUS = [0, 0, 0.02, 0.04, 0.07, 0.1]; // draft: added offer chance per happiness segment count, 0 to 5
+export const OVER_PAR_MULTIPLIER = [[0, 0.25], [50, 0.5], [75, 0.75], [100, 1], [110, 1.25], [125, 1.5]]; // draft: [lowest percent of par, multiplier]
+export const DELIVERY_CHANCE = 0.2; // draft: Delivery chance before the multiplier
+export const PERK_TYPES = ['rent', 'upkeep', 'morale']; // draft placeholders: perk kinds
+export const PERK_MAGNITUDE = { common: [1, 1], rare: [1, 2], landmark: [2, 3], exotic: [3, 4] }; // draft placeholders: perk size range by rarity
+export const TEMPERAMENTS = ['all-needs', 'perfectly-happy', 'no-hates', 'half-met']; // hidden departure rules for Rare, Landmark and Exotic
+export const COMMON_TEMPERAMENT = 'threshold'; // Commons leave below a share of needs met
+export const COMMON_DEPART_SHARE = 0.5; // draft: share of needs a Common must have met
+export const DELIVERY_RARITY_ODDS = { rare: 0.2, landmark: 0.06, exotic: 0.01 }; // draft: rarity of the module in a Delivery
+export const DELIVERY_FAMILIES = [
+  'core', 'pilotis', 'transfer', 'strut', 'pier', 'buttress', 'housing', 'studio', 'hall', 'penthouse', 'shacks', 'flared', 'shop',
+  'walkway', 'bridge', 'stair', 'ramp', 'deck', 'balcony', 'terrace', 'patio', 'garden', 'tank', 'plant', 'vent', 'skylight', 'antenna',
+  'brise', 'fins', 'spout', 'panel', 'steps', 'planter', 'podium', 'smokestack', 'pipes', 'tankfarm', 'gantry', 'chimney', 'cooling',
+  'solar', 'turbine', 'farm', 'greenhouse', 'market', 'planted', 'pumproom', 'smallpump', 'pumptank', 'watermain', 'powerroom', 'generator',
+  'spring', 'raincatcher', 'well', 'disposal', 'arch', 'gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat',
+  'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout', 'lamppost', 'floodlight',
+]; // draft: families a Delivery may hold, equal odds; stream parts and supports left out
+export const PIECE_QUIRKS = ['weathered', 'patched', 'stained']; // placeholders: piece quirks, none rolled yet
+export const PIECE_QUIRK_CHANCE = 0; // draft: share of Delivery pieces with a quirk
+export const OWNED_CAPS = { residents: 100, pieces: 200, deliveries: 30, former: 100 }; // draft: Collection caps; saved designs and visitors use SYNC_CAPS
+export const OWNED_SOURCE_DAILY = 'daily'; // owned resident source for a Daily offer
+export const REWARD_SEED_MAX = 4294967295; // reward seeds are 32 bit
 
 // Release
 export const VERSION = "0.3.3"; // shown on the title stamp and the profile menu

@@ -210,7 +210,7 @@ test('names like <img> come back as plain text; rename, sync, profile and boards
   for (const kind of ['streak', 'wins', 'average']) assert.equal((await call('ranked', 'GET', `/boards?kind=${kind}`, { token })).status, 200, kind);
   assert.equal((await call('ranked', 'GET', '/boards?kind=streak', { token })).body.you.value, 1);
   const now = Date.now();
-  assert.equal((await call('ranked', 'POST', '/sync', { token, body: { collection: [{ id: 'k1', updated: now, data: { family: 'tower' } }], residents: [{ id: '5:Bo', updated: now, data: { name: 'Bo', rarity: 'rare' } }] } })).status, 200);
+  assert.equal((await call('ranked', 'POST', '/sync', { token, body: { collection: [{ id: 'k1', updated: now, data: { family: 'tower' } }], residents: [{ id: '5:Bo', updated: now, data: { name: 'Bo', source: 'infinite', rarity: 'rare' } }] } })).status, 200);
   const synced = (await call('ranked', 'GET', '/sync', { token })).body;
   assert.deepEqual([synced.collection.length, synced.residents[0].data.rarity], [1, 'common']);
   // The badge tool's SQL on the real local engine
