@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_SPARE_BRICKS, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_BRICKS, COMMON_DEPART_SHARE, PIECE_ID_BASE } from '../js/config.js';
+import {
+  basicPieces, basicById, brickCost, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
+  cleanPlan, cleanFacts, residentFacts, staysOn, newNotices, skinVariant, residentKey, ownedIdOf,
+} from '../js/core/arcology.js';
+import { scorePuzzleLayout, layoutModules } from '../js/core/puzzle.js';
+import { residentCapacity, normalizeVariant, sideType } from '../js/core/catalog.js';
+import { variantKey } from '../js/core/grid.js';
+import { variantMounts } from '../js/core/mounts.js';
+import { buildRecipe } from '../js/core/recipes.js';
+import { powerRole } from '../js/core/power.js';
+import { serviceOutput } from '../js/core/output.js';
+import { pieceVariant, designOf } from '../js/core/owned.js';
+import { rollResident } from '../js/core/residents.js';
+import { residentRecord, happiness } from '../js/core/roster.js';
+
+const STARTER_SEEDS = [starterSeed(1, '2026-12-03'), starterSeed(2, '2026-12-03'), starterSeed(1, '2026-12-04')]; // three players or days
+
+test('capacity: the base allowance plus rent by rarity; basic pieces cost per cell, utilities by table', () => {
+  assert.equal(ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT + ARCOLOGY_SPARE_BRICKS);
+  assert.deepEqual(capacityOf([]), { base: ARCOLOGY_BASE_BRICKS, rent: 0, total: ARCOLOGY_BASE_BRICKS });
+  const mixed = capacityOf(['common', 'rare', 'landmark', 'exotic']);
+  assert.equal(mixed.rent, ARCOLOGY_RENT.common + ARCOLOGY_RENT.rare + ARCOLOGY_RENT.landmark + ARCOLOGY_RENT.exotic);
+  assert.equal(mixed.total, ARCOLOGY_BASE_BRICKS + mixed.rent);
+  for (const entry of basicPieces()) {
+    const expected = ARCOLOGY_UTILITY_BRICKS[entry.variant.family] ?? ARCOLOGY_BRICKS_PER_CELL;
+    assert.equal(entry.bricks, expected, entry.id);
+  }
+  assert.equal(brickCost({ family: 'core', fp: '2x2' }), 4 * ARCOLOGY_BRICKS_PER_CELL, 'four cells');
+  const pieces = [basicById('home'), basicById('power'), { key: 'owned:piece' }].map((entry) => ({ key: entry.key, cell: [0, 0, 0], rot: 0 }));
+  assert.equal(bricksUsed(pieces), basicById('home').bricks + basicById('power').bricks, 'owned pieces use none');
+  // The basic set holds a pump, a relay, a power source and a water source
+  for (const id of ['pump', 'relay', 'power', 'water']) assert.ok(basicById(id), id);
+});
+
+test('capacity: a plan over its Bricks is refused, rent from deployed residents makes room, former residents give none', () => {
+  const home = basicById('home');
+  const block = basicById('block');
+  const pieces = [{ key: home.key, cell: [0, 0, 0], rot: 0 }, ...Array.from({ length: ARCOLOGY_BASE_BRICKS }, (unused, index) => ({ key: block.key, cell: [index, 1, 0], rot: 0 }))];
+  const used = bricksUsed(pieces);
+  assert.ok(used > ARCOLOGY_BASE_BRICKS);
+  const empty = planProblems({ pieces, residents: {} }, { groups: [], residents: {} });
+  assert.deepEqual(empty.problems, ['over-bricks']);
+  const housed = planProblems({ pieces, residents: { o1: PIECE_ID_BASE } }, { groups: [], residents: { o1: { rarity: 'common', status: 'collection' } } });
+  assert.deepEqual(housed.problems, [], `${housed.used} of ${housed.capacity.total}`);
+  const left = planProblems({ pieces, residents: { o1: PIECE_ID_BASE } }, { groups: [], residents: { o1: { rarity: 'common', status: 'former' } } });
+  assert.deepEqual(left.problems.sort(), ['not-owned', 'over-bricks']);
+});
+
+test('owned pieces: copies are counted per piece, never more placed than owned; homes need room', () => {
+  const owned = [{ id: 7, family: 'clinic', fp: '1x1', seed: 5, rarity: 'rare' }, { id: 8, family: 'clinic', fp: '1x1', seed: 5, rarity: 'rare' }];
+  const [group] = ownedGroups(owned);
+  assert.equal(group.copies, 2);
+  const at = (index) => ({ key: group.key, cell: [index, 0, 0], rot: 0 });
+  assert.deepEqual(planProblems({ pieces: [at(0), at(1)], residents: {} }, { groups: [group], residents: {} }).problems, []);
+  assert.deepEqual(planProblems({ pieces: [at(0), at(1), at(2)], residents: {} }, { groups: [group], residents: {} }).problems, ['over-copies']);
+  assert.deepEqual(planProblems({ pieces: [{ key: 'nope', cell: [0, 0, 0], rot: 0 }], residents: {} }, { groups: [group], residents: {} }).problems, ['unknown-piece']);
+  const studio = basicById('studio');
+  const two = { pieces: [{ key: studio.key, cell: [0, 0, 0], rot: 0 }], residents: { o1: PIECE_ID_BASE, o2: PIECE_ID_BASE } };
+  const people = { o1: { rarity: 'common', status: 'collection' }, o2: { rarity: 'common', status: 'collection' } };
+  assert.deepEqual(planProblems(two, { groups: [], residents: people }).problems, ['home-full']);
+  assert.deepEqual(planProblems({ pieces: two.pieces, residents: { o1: PIECE_ID_BASE + 3 } }, { groups: [], residents: people }).problems, ['not-a-home']);
+  assert.equal(ownedIdOf(residentKey(42)), 42);
+  assert.equal(ownedIdOf('r1'), null);
+});
+
+test('plans: bad shapes are refused, unplaced residents dropped', () => {
+  assert.equal(cleanPlan(null), null);
+  assert.equal(cleanPlan({ pieces: [{ key: 'a', cell: [0, 0], rot: 0 }] }), null);
+  assert.equal(cleanPlan({ pieces: [], residents: { r1: 1000 } }), null, 'only owned ids');
+  const plan = cleanPlan({ pieces: [{ key: 'a', cell: [0, 0, 0], rot: 5 }], residents: { o1: 1000, o2: null } });
+  assert.deepEqual(plan.residents, { o1: 1000 });
+  assert.equal(plan.pieces[0].rot, 1);
+  assert.equal(cleanFacts({ asked: 2, met: 3, hates: 0, happy: false, segments: 1 }), null, 'met over asked');
+});
+
+test('starter: the same seed gives the same starter; it fits its allowance, has room for exactly 2, and serves them', () => {
+  const again = starterPlan(STARTER_SEEDS[0]);
+  for (const seed of STARTER_SEEDS) {
+    const plan = starterPlan(seed);
+    assert.ok(plan, `starter for ${seed}`);
+    const used = bricksUsed(plan.pieces);
+    assert.ok(used <= ARCOLOGY_STARTER_LIMIT && used <= ARCOLOGY_BASE_BRICKS, `${used} Bricks`);
+    const puzzle = arcologyPuzzle({ seed, groups: [], residents: [] });
+    const modules = layoutModules(puzzle, planLayout(plan));
+    assert.equal(modules.reduce((sum, instance) => sum + residentCapacity(instance), 0), 2);
+    const families = modules.map((instance) => instance.family);
+    for (const family of ['generator', 'tank', 'farm']) assert.equal(families.filter((entry) => entry === family).length, 1, family);
+    // Two residents housed: both needs met on the drawn lines alone
+    const residents = ['o1', 'o2'].map((id, index) => residentRecord(rollResident(seed + index, id, { amenities: [], others: [], names: [] }), null));
+    const homes = modules.filter((instance) => residentCapacity(instance) > 0).flatMap((instance) => Array(residentCapacity(instance)).fill(instance.id));
+    const scored = scorePuzzleLayout({ ...puzzle, residents }, planLayout({ ...plan, residents: { o1: homes[0], o2: homes[1] } }));
+    assert.ok(scored.valid, String(scored.problems));
+    for (const evaluation of scored.evaluations) assert.ok(evaluation.needs.every((need) => need.met), JSON.stringify(evaluation.needs));
+  }
+  assert.deepEqual(starterPlan(STARTER_SEEDS[0]), again);
+  assert.notEqual(starterSeed(1, '2026-12-03'), starterSeed(1, '2026-12-04'));
+});
+
+test('departure: Commons use the share, the others their temperament; notices only for new failures', () => {
+  const facts = (met, asked, extra = {}) => ({ asked, met, hates: 0, happy: false, segments: 0, ...extra });
+  assert.equal(staysOn('threshold', facts(Math.ceil(4 * COMMON_DEPART_SHARE), 4)), true);
+  assert.equal(staysOn('threshold', facts(Math.ceil(4 * COMMON_DEPART_SHARE) - 1, 4)), false);
+  assert.equal(staysOn('all-needs', facts(3, 3)), true);
+  assert.equal(staysOn('all-needs', facts(2, 3)), false);
+  assert.equal(staysOn('perfectly-happy', facts(3, 3)), false);
+  assert.equal(staysOn('perfectly-happy', facts(3, 3, { happy: true })), true);
+  assert.equal(staysOn('no-hates', facts(0, 3)), true);
+  assert.equal(staysOn('no-hates', facts(3, 3, { hates: 1 })), false);
+  assert.equal(staysOn('half-met', facts(1, 2)), true);
+  assert.equal(staysOn('half-met', facts(1, 3)), false);
+  const deployed = [{ key: 'o1', temperament: 'threshold', notice: false }, { key: 'o2', temperament: 'no-hates', notice: true }, { key: 'o3', temperament: 'all-needs', notice: false }];
+  const byKey = { o1: facts(0, 4), o2: facts(4, 4), o3: facts(4, 4) };
+  assert.deepEqual(newNotices(deployed, byKey), ['o1'], 'o2 already has one, o3 stays');
+  assert.deepEqual(newNotices(deployed, byKey), newNotices(deployed, byKey), 'deterministic');
+  // Facts count needs and wants; the meter comes from the same happiness as the Daily
+  const evaluation = { needs: [{ met: true }, { met: false }], wants: [{ met: true }], hates: [{ triggered: true }], happy: false };
+  assert.deepEqual(residentFacts(evaluation, 7), { asked: 3, met: 2, hates: 1, happy: false, segments: 5 });
+  assert.equal(happiness(null).segments, 0);
+});
+
+test('skins: the same family and footprint only; ports and function stay, the look and accepting faces change', () => {
+  const plain = pieceVariant({ family: 'housing', fp: '1x2', seed: 31 });
+  const design = designOf(normalizeVariant({ family: 'housing', fp: '1x2', h: 1, seed: 77, mask: 0b0011, roof: false }));
+  const worn = skinVariant(plain, design);
+  assert.equal(worn.seed, plain.seed, 'the piece keeps its own seed');
+  assert.equal(worn.sk, 77, 'the look comes from the design');
+  assert.notEqual(variantKey(worn), variantKey(plain));
+  assert.deepEqual(variantMounts(worn), variantMounts(plain), 'same ports');
+  assert.deepEqual(powerRole(worn), powerRole(plain));
+  assert.deepEqual(serviceOutput(worn), serviceOutput(plain));
+  assert.equal(residentCapacity(worn), residentCapacity(plain));
+  for (let side = 0; side < 4; side++) assert.equal(((design.faces >> side) & 1) === 1, sideType({ ...worn, rot: 0 }, side) === 'connector', `side ${side}`);
+  assert.notDeepEqual(buildRecipe(worn).ops, buildRecipe(plain).ops, 'the body looks different');
+  assert.equal(skinVariant(plain, { ...design, fp: '2x2' }), null);
+  assert.equal(skinVariant(plain, { ...design, family: 'studio' }), null);
+  // A group wears its skin on every copy; the tray offers the worn key
+  const [group] = ownedGroups([{ id: 1, family: 'housing', fp: '1x2', seed: 31 }], { [variantKey(plain)]: 'd1' }, { d1: design });
+  assert.equal(group.key, variantKey(worn));
+  assert.equal(group.skin, 'd1');
+});

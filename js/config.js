@@ -592,6 +592,33 @@ export const OWNED_CAPS = { residents: 100, pieces: 200, deliveries: 30, former:
 export const OWNED_SOURCE_DAILY = 'daily'; // owned resident source for a Daily offer
 export const REWARD_SEED_MAX = 4294967295; // reward seeds are 32 bit
 
+// Arcology (0.4, Run F3): every value below is a draft for Ken to tune
+export const ARCOLOGY_RENT = { common: 4, rare: 6, landmark: 9, exotic: 14 }; // draft: Bricks of capacity a deployed resident adds
+export const ARCOLOGY_BRICKS_PER_CELL = 1; // draft: Bricks a basic piece uses per footprint cell
+export const ARCOLOGY_UTILITY_BRICKS = { smallpump: 3, powerroom: 3, generator: 4, tank: 3 }; // draft: Bricks of the basic utilities, in place of the cell price
+export const ARCOLOGY_STARTER_LIMIT = 14; // draft: most Bricks the starter may use
+export const ARCOLOGY_SPARE_BRICKS = 4; // draft: spare Bricks on top of the starter limit
+export const ARCOLOGY_BASE_BRICKS = ARCOLOGY_STARTER_LIMIT + ARCOLOGY_SPARE_BRICKS; // base allowance: the starter plus a small spare
+export const ARCOLOGY_BASIC = [
+  { id: 'home', family: 'housing', fp: '1x1', h: 1, seed: 4101 },
+  { id: 'studio', family: 'studio', fp: '1x1', h: 1, seed: 4102 },
+  { id: 'farm', family: 'farm', fp: '1x1', h: 1, seed: 4103 },
+  { id: 'block', family: 'core', fp: '1x1', h: 1, seed: 4104 },
+  { id: 'slab', family: 'deck', fp: '1x1', h: 1, seed: 4105 },
+  { id: 'stair', family: 'stair', fp: '1x1', h: 2, seed: 4106 },
+  { id: 'pump', family: 'smallpump', fp: '1x1', h: 1, seed: 4107 },
+  { id: 'relay', family: 'powerroom', fp: '1x1', h: 1, seed: 4108 },
+  { id: 'power', family: 'generator', fp: '1x1', h: 1, seed: 4109 },
+  { id: 'water', family: 'tank', fp: '1x1', h: 1, seed: 4110 },
+]; // draft: always available pieces, no extra ports
+export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
+export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
+export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair
+export const ARCOLOGY_STARTER_TRIES = 40; // starter layouts tried before the plain fallback
+export const ARCOLOGY_HALF_SHARE = 0.5; // share of needs the half-met temperament asks for
+export const ARCOLOGY_PLAN_BYTES = 49152; // largest plan stored, JSON characters
+export const ARCOLOGY_PLAN_PIECES = 400; // most pieces in one plan
+
 // Release
 export const VERSION = "0.3.3"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card

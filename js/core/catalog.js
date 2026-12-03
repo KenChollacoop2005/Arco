@@ -301,6 +301,8 @@ export function normalizeVariant(variant) {
   if ((variant.pt === PT_POWER || variant.pt === PT_WATER) && PASS_FAMILIES.includes(variant.family)) record.pt = variant.pt;
   // Bridge ends; docked ends plug into their docks and stay open
   if (Number.isInteger(variant.ends) && variant.ends > 0 && END_FAMILIES.includes(variant.family) && !record.dock) record.ends = variant.ends & 15;
+  // A worn skin's look seed; ports and function keep the piece's own seed
+  if (Number.isInteger(variant.sk)) record.sk = variant.sk >>> 0;
   return record;
 }
 

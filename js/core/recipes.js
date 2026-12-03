@@ -1249,7 +1249,9 @@ Object.assign(RECIPES, PIECE_RECIPES, AMENITY_RECIPES, LAMP_RECIPES);
 export const RECIPE_IDS = Object.keys(RECIPES);
 
 // Options: dress adds render-only accents
-export function buildRecipe(variant, clearance, options = {}) {
+export function buildRecipe(worn, clearance, options = {}) {
+  // A skin's look seed shapes the body; the piece's own seed stays for ports
+  const variant = worn.sk === undefined ? worn : { ...worn, seed: worn.sk };
   const kit = createKit(variant, clearance);
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;
