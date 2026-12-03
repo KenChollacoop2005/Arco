@@ -33,8 +33,11 @@ export function livePlan(text, liveKeys) {
 // The Arcology as the browser sees it; facts and verification stay on the server
 export function arcologyView(row, residentRows) {
   const live = new Set(residentRows.map((entry) => residentKey(entry.id)));
-  const halfRent = [...unhappyKeys(parsed(row.facts))].filter((key) => live.has(key));
-  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, helpSeen: !!row.help_seen };
+  const facts = parsed(row.facts) || {};
+  const halfRent = [...unhappyKeys(facts)].filter((key) => live.has(key));
+  // Residents whose last filing met every want, for the Landlord's condition
+  const wantsMet = Object.entries(facts).filter(([key, entry]) => live.has(key) && entry && entry.wants === true).map(([key]) => key);
+  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, wantsMet, helpSeen: !!row.help_seen };
 }
 
 // Saved designs a plan's skins name, as {id: design}
