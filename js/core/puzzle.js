@@ -404,6 +404,12 @@ function mutate(rng, puzzle, layout) {
   return null;
 }
 
+// True when every climb and lean piece faces what it needs
+const facingSound = (modules) => {
+  const world = worldFromModules(modules);
+  return modules.every((instance) => !facingProblem(world, instance));
+};
+
 // Par: the answer improved by a short seeded hill-climb; only so many new structures are scored
 export function findPar(puzzle, start, cache = new Map()) {
   const rng = makeRng(mixSeed(hashString(puzzle.seed), PAR_SALT));
@@ -413,7 +419,7 @@ export function findPar(puzzle, start, cache = new Map()) {
     const candidate = mutate(rng, puzzle, best.layout);
     if (!candidate) continue;
     if (!cache.has(keyOf(puzzle, candidate))) {
-      if (builds >= PAR_MAX_BUILDS || !validateLayout(puzzle, candidate).ok) continue;
+      if (builds >= PAR_MAX_BUILDS || !validateLayout(puzzle, candidate).ok || !facingSound(layoutModules(puzzle, candidate))) continue;
       builds += 1;
     }
     const scored = scorePuzzleLayout(puzzle, candidate, { cache, par: 0 });
@@ -461,6 +467,7 @@ function tryPuzzle(seed, week) {
   const trimmed = trimToCaps(makeRng(mixSeed(hashString(seed), TRIM_SALT)), generated.modules, count);
   if (!trimmed) return { problems: ['caps'] };
   const answer = { ...generated, modules: trimmed };
+  if (!facingSound(answer.modules)) return { problems: ['facing'] };
   const problems = answerProblems(answer.modules, count);
   if (problems.length > 0) return { problems };
   if (answer.modules.some((instance) => instance.id >= PIECE_ID_BASE)) return { problems: ['ids'] };

@@ -140,9 +140,12 @@ export function squareLine(start, finish, pivots) {
   return points.slice(1).every((point, index) => [0, 1, 2].filter((axis) => Math.abs(point[axis] - points[index][axis]) > ALIGN_MM).length <= 1);
 }
 
+// A square option never takes a settled form that runs off axis
+const keepsSquare = (start, finish, source, form) => !squareLine(start, finish, source.pivots) || squareLine(start, finish, form.pivots);
+
 // Every form of each option, square forms of all options before any diagonal one
 function ordered(context, options, start, finish) {
-  const forms = options.flatMap((connection) => [connection, resquared(context, connection, start, finish), settled(context, connection), grounded(context, connection)]);
+  const forms = options.flatMap((connection) => [connection, resquared(context, connection, start, finish), ...[settled(context, connection), grounded(context, connection)].filter((form) => keepsSquare(start, finish, connection, form))]);
   const square = forms.filter((connection) => squareLine(start, finish, connection.pivots));
   return [...square, ...forms.filter((connection) => !square.includes(connection))];
 }
@@ -204,7 +207,7 @@ function fill(base, wiring, seedText, type) {
     for (const points of routes) {
       tries++;
       const plain = { a: endOf(source), b: endOf(target), type: type === 'water' ? 'water' : 'power', pivots: points.slice(1, -1) };
-      const connection = [plain, resquared(base.context, plain, source.position, target.position), settled(base.context, plain)].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next).ok);
+      const connection = [plain, resquared(base.context, plain, source.position, target.position)].find((option) => option.pivots.every((point) => nearWall(base.context, point)) && drawnRoute(base, option, next).ok);
       if (!connection) continue;
       next = { connections: [...next.connections, connection], cuts: [] };
       for (const end of [source, target]) load.set(endKey(end), (load.get(endKey(end)) || 0) + 1);
