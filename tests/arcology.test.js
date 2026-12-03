@@ -141,3 +141,25 @@ test('skins: the same family and footprint only; ports and function stay, the lo
   assert.equal(group.key, variantKey(worn));
   assert.equal(group.skin, 'd1');
 });
+
+test('verify tool: a stored filing re-scores to the claimed facts; an overstated claim is flagged', async () => {
+  const { verifyFiling, updateSql } = await import('../tools/verify-arcology.js');
+  const seed = STARTER_SEEDS[1];
+  const plan = starterPlan(seed);
+  const residents = [11, 12].map((id, index) => residentRecord(rollResident(seed + 9 + index, residentKey(id), { amenities: ['shop'], others: [], names: [] }), null));
+  const rows = residents.map((record, index) => ({ id: 11 + index, data: JSON.stringify({ ...record, id: 'r1' }), rarity: 'common', temperament: 'threshold' }));
+  const puzzle = arcologyPuzzle({ seed, groups: [], residents });
+  const homes = layoutModules(puzzle, planLayout(plan)).filter((instance) => residentCapacity(instance) > 0).flatMap((instance) => Array(residentCapacity(instance)).fill(instance.id));
+  const filed = { ...plan, residents: { o11: homes[0], o12: homes[1] } };
+  const scored = scorePuzzleLayout(puzzle, planLayout(filed));
+  const facts = Object.fromEntries(scored.evaluations.map((evaluation) => [evaluation.id, residentFacts(evaluation, happiness(evaluation).segments)]));
+  const row = { user_id: 5, seed, filed: JSON.stringify(filed), facts: JSON.stringify(facts) };
+  const good = verifyFiling(row, rows, []);
+  assert.equal(good.verified, 1, JSON.stringify(good));
+  const inflated = { ...facts, o11: { ...facts.o11, happy: !facts.o11.happy } };
+  const bad = verifyFiling({ ...row, facts: JSON.stringify(inflated) }, rows, []);
+  assert.equal(bad.verified, -1);
+  assert.equal(bad.reason, 'facts-differ');
+  assert.equal(verifyFiling({ ...row, facts: '{}' }, rows, []).verified, -1, 'missing claims');
+  assert.equal(updateSql([{ userId: 5, verified: -1 }]), 'UPDATE arcologies SET verified = -1 WHERE user_id = 5;');
+});

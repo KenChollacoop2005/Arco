@@ -87,6 +87,8 @@ test('migration: saved Daily residents become owned Commons with their dates, vi
   assert.equal(owned[0].seed, 3075005721, 'looks seed kept');
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM owned_residents WHERE user_id = 1').get().count, 0);
   assert.equal(ownedCount(env, 'owned_pieces'), 0, 'nobody starts with pieces');
+  // The Worker now also reads the Arcology columns
+  applyMigration(db, '0011_arcology.sql');
   // Signed in as #000-002 through a session row
   db.prepare("INSERT INTO sessions (token, user_id, expires) VALUES (?, 2, ?)").run(await sha256Hex('ken-token'), Date.now() + 3600000);
   const sync = (await call(env, 'GET', '/sync', { token: 'ken-token' })).body;

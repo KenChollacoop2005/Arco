@@ -22,6 +22,7 @@ export function ownedResidentView(row) {
   return {
     id: row.id, record: { ...JSON.parse(row.data), rarity: row.rarity, source: row.source, collected: row.acquired }, rarity: row.rarity, source: row.source,
     perk: row.perk ? JSON.parse(row.perk) : null, status: row.status, acquired: row.acquired, left: row.left_at ?? null, legacy: !!row.legacy,
+    notice: row.notice_at ?? null, leaves: row.leaves_at ?? null,
   };
 }
 

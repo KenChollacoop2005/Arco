@@ -3,12 +3,14 @@ import {
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
-  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS,
+  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES,
 } from './config.js';
 import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, INSERT_DELIVERY_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
+import { cleanPlan, cleanFacts, planProblems, newNotices, capacityOf, basicPieces } from '../../js/core/arcology.js';
+import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf } from './arcology.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
@@ -257,7 +259,7 @@ async function deleteAccount(request, env) {
   if (!(await checkPassword(password, user.salt, user.password_hash, pepperOf(env)))) throw new Refusal(401, 'wrong-password');
   // One batch, so a failure leaves nothing half deleted
   await env.DB.batch([
-    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'owned_residents', 'owned_pieces', 'deliveries', 'daily_rewards', 'reward_picks', 'users'].map((table) =>
+    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'owned_residents', 'owned_pieces', 'deliveries', 'daily_rewards', 'reward_picks', 'arcologies', 'users'].map((table) =>
       env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)),
     env.DB.prepare('DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1').bind(user.id),
     env.DB.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?1').bind(user.id),
@@ -580,7 +582,8 @@ async function pickReward(request, env) {
 // Everything the player owns, with the caps; never temperaments or Delivery contents
 async function ownedList(request, env) {
   const user = await needUser(request, env);
-  const [residents, pieces, deliveries] = await env.DB.batch([
+  const [, residents, pieces, deliveries] = await env.DB.batch([
+    env.DB.prepare(LEAVING_SQL).bind(user.id, nowOf(env).getTime()),
     env.DB.prepare(OWNED_RESIDENTS_SQL).bind(user.id),
     env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
     env.DB.prepare(OPEN_DELIVERIES_SQL).bind(user.id),
@@ -618,6 +621,81 @@ async function openDelivery(request, env) {
   }
 }
 
+// Rules the Arcology screen shows: base allowance, rent by rarity, Bricks per basic piece
+const arcologyRules = () => ({ base: capacityOf([]).base, rent: Object.fromEntries(['common', 'rare', 'landmark', 'exotic'].map((rarity) => [rarity, capacityOf([rarity]).rent])), bricks: Object.fromEntries(basicPieces().map((entry) => [entry.id, entry.bricks])) });
+
+// The player's Arcology, made on the first visit; residents whose notice ran out leave first
+async function readArcology(request, env) {
+  const user = await needUser(request, env);
+  const now = nowOf(env);
+  const [, , found, residents, pieces] = await env.DB.batch([
+    env.DB.prepare(LEAVING_SQL).bind(user.id, now.getTime()),
+    env.DB.prepare(NEW_ARCOLOGY_SQL).bind(...newArcology(user.id, today(env), now.getTime())),
+    env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
+    env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
+    env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+  ]);
+  return { status: 200, body: { arcology: arcologyView(found.results[0], residents.results), residents: residents.results.map(ownedResidentView), pieces: pieces.results.map(pieceView), rules: arcologyRules() } };
+}
+
+// A plan from a body, or a refusal
+function planOf(body) {
+  if (JSON.stringify(body.plan ?? null).length > ARCOLOGY_PLAN_BYTES) throw new Refusal(413, 'too-large');
+  const plan = cleanPlan(body.plan);
+  if (!plan) throw new Refusal(400, 'bad-plan');
+  return plan;
+}
+
+// Draft plans, kept so a reload finds them; nothing is checked against capacity until filing
+async function saveDraft(request, env) {
+  const user = await needUser(request, env);
+  const plan = planOf(await readBody(request));
+  const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(plan), nowOf(env).getTime(), user.id).first();
+  if (!row) throw new Refusal(404, 'no-arcology');
+  return { status: 200, body: { ok: true } };
+}
+
+// Filing: copies, Bricks and residents checked here; happiness is the browser's claim, stored unverified
+async function filePlans(request, env) {
+  const user = await needUser(request, env);
+  const body = await readBody(request);
+  const plan = planOf(body);
+  const now = nowOf(env).getTime();
+  const [, found, residentRows, pieceRows, designRows] = await env.DB.batch([
+    env.DB.prepare(LEAVING_SQL).bind(user.id, now),
+    env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
+    env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
+    env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(Object.values(plan.skins))),
+  ]);
+  if (!found.results[0]) throw new Refusal(404, 'no-arcology');
+  const context = filingContext(plan, pieceRows.results, residentRows.results, designsOf(designRows.results));
+  if (Object.values(plan.skins).some((id) => !context.groups.some((group) => group.skin === id))) throw new Refusal(400, 'bad-skin');
+  const checked = planProblems(plan, context);
+  if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
+  const claims = body.facts && typeof body.facts === 'object' ? body.facts : {};
+  const facts = Object.fromEntries(checked.deployed.map((key) => [key, cleanFacts(claims[key])]));
+  if (Object.values(facts).some((entry) => !entry)) throw new Refusal(400, 'bad-facts');
+  const deployed = checked.deployed.map((key) => ({ key, ...context.residents[key] }));
+  const noticed = newNotices(deployed, facts);
+  const leaves = easternMidnightAfter(new Date(now));
+  const deployedIds = idsOf(checked.deployed);
+  const statements = [
+    env.DB.prepare('UPDATE arcologies SET filed = ?1, facts = ?2, filed_at = ?3, verified = 0, draft = ?1, draft_saved = ?3 WHERE user_id = ?4').bind(JSON.stringify(plan), JSON.stringify(facts), now, user.id),
+    env.DB.prepare(`UPDATE owned_residents SET status = CASE WHEN id IN (${deployedIds.join(',') || 'NULL'}) THEN 'arcology' ELSE 'collection' END WHERE user_id = ?1 AND status <> 'former'`).bind(user.id),
+  ];
+  if (noticed.length > 0) statements.push(env.DB.prepare(`UPDATE owned_residents SET notice_at = ?2, leaves_at = ?3 WHERE user_id = ?1 AND notice_at IS NULL AND id IN (${idsOf(noticed).join(',')})`).bind(user.id, now, leaves));
+  await env.DB.batch(statements);
+  return { status: 200, body: { filedAt: now, used: checked.used, capacity: checked.capacity, notices: noticed.map((key) => ({ key, leaves })) } };
+}
+
+// How the Arcology works was shown on this account
+async function arcologySeen(request, env) {
+  const user = await needUser(request, env);
+  await env.DB.prepare('UPDATE arcologies SET help_seen = 1 WHERE user_id = ?1').bind(user.id).run();
+  return { status: 200, body: { ok: true } };
+}
+
 const ROUTES = {
   'POST /signup': signUp,
   'POST /signin': signIn,
@@ -638,6 +716,10 @@ const ROUTES = {
   'GET /rewards': readReward,
   'POST /rewards/pick': pickReward,
   'POST /deliveries/open': openDelivery,
+  'GET /arcology': readArcology,
+  'POST /arcology/draft': saveDraft,
+  'POST /arcology/file': filePlans,
+  'POST /arcology/seen': arcologySeen,
   'POST /sync': syncWrite,
   'GET /profile': profile,
   'GET /boards': allTimeBoard,
