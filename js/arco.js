@@ -82,6 +82,7 @@ import { setupSettingsPage } from './ui/settingspage.js';
 import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
+import { setupTimePopover } from './ui/timepop.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 
 // One UI scale for every box, from the window height
@@ -136,8 +137,9 @@ rig.onChange(() => view.requestRender());
 
 setupLegend(query('#legend'));
 
-const MODES = ['generate', 'puzzle', 'collection', 'drawing']; // top bar tabs
+const MODES = ['generate', 'puzzle', 'collection', 'drawing', 'arcology']; // top bar tabs
 const MODE_SETTING = 'arco.mode'; // tab open at the last visit
+const ACCOUNT_MODES = ['collection', 'arcology']; // tabs that need an account
 const TIME_SETTING = 'arco.timeOfDay'; // time of day stop, one for every tab
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const PIN_HIT_PX = 12; // right-click reach around a resident pin
@@ -427,8 +429,8 @@ export function setMode(next) {
 
 for (const tab of document.querySelectorAll('.tabs button')) {
   tab.addEventListener('click', () => {
-    // Signed out, the Collection tab opens sign in instead
-    if (tab.dataset.mode === 'collection' && !api.user()) {
+    // Signed out, the Collection and Arcology tabs open sign in instead
+    if (ACCOUNT_MODES.includes(tab.dataset.mode) && !api.user()) {
       account.open('signin');
       return;
     }
@@ -577,6 +579,7 @@ for (const stop of document.querySelectorAll('.time-stop')) {
   });
 }
 applyTime();
+setupTimePopover(query('#timeButton'), query('#timePopover'));
 
 // Windows, lamps and beacons follow each module's power
 function refreshLights() {
@@ -1053,16 +1056,18 @@ app.structureListeners.push((result, phase) => {
 
 // Back to the tab of the last visit, unless a shared link names a structure
 const lastMode = readSetting(MODE_SETTING, 'generate');
-const lockedMode = lastMode === 'collection' && !api.user();
+const lockedMode = ACCOUNT_MODES.includes(lastMode) && !api.user();
 if (!location.search && lastMode !== 'generate' && MODES.includes(lastMode) && !lockedMode) setMode(lastMode);
 
 // Collection locked while signed out; signing out there goes back to the sandbox
-const collectionTab = query('.tabs button[data-mode="collection"]');
 function lockCollection() {
   const locked = !api.user();
-  collectionTab.classList.toggle('is-locked', locked);
-  collectionTab.title = locked ? COPY.collectionLocked : '';
-  if (locked && app.mode === 'collection') setMode('generate');
+  for (const mode of ACCOUNT_MODES) {
+    const tab = query(`.tabs button[data-mode="${mode}"]`);
+    tab.classList.toggle('is-locked', locked);
+    tab.title = locked ? (mode === 'collection' ? COPY.collectionLocked : COPY.arcologyLocked) : '';
+  }
+  if (locked && ACCOUNT_MODES.includes(app.mode)) setMode('generate');
 }
 lockCollection();
 api.onChange(lockCollection);

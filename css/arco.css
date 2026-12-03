@@ -134,6 +134,7 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
 .wordmark-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .wordmark-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .tabs { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs-own { flex: none; margin-right: 6px; }
 .tabs button {
   padding: 8px 12px 6px;
   border: 0;
@@ -424,7 +425,16 @@ body.grow-here #scene { cursor: crosshair; }
 .section-controls { display: none; gap: 8px; }
 .section-tools:has(#sectionToggle:checked) .section-controls { display: grid; }
 .section-controls input[type='range'] { width: 100%; margin: 0; accent-color: var(--ink); }
-/* Time of day: compact slider beside the profile button */
+/* Time of day: sun or moon button, slider in a popover under it */
+.time-pop { position: relative; }
+.time-button { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; }
+.time-icon { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; }
+.time-icon-moon { display: none; fill: var(--ink); stroke: none; }
+body[data-time='night'] .time-icon-sun, body[data-time='dusk'] .time-icon-sun { display: none; }
+body[data-time='night'] .time-icon-moon { display: block; }
+body[data-time='dusk'] .time-icon-moon { display: block; fill: none; stroke: var(--ink); stroke-width: 1.3; }
+.time-button[aria-expanded='true'] { border-color: var(--ink); }
+.time-popover { position: absolute; top: calc(100% + 8px); right: 0; padding: 10px 8px 8px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); z-index: 8; }
 .topbar-time { display: flex; align-items: center; gap: 8px; padding: 0 6px; font: 11px var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
 .time-scale { display: grid; gap: 1px; width: 150px; }
 .time-scale input[type='range'] { width: 100%; margin: 0; accent-color: var(--ink); cursor: pointer; }
@@ -876,6 +886,7 @@ body.wiring #residentCards, body.wiring #buildPalette { pointer-events: none; op
   .topbar-right { flex: none; }
   .wordmark { font-size: 20px; }
   .tabs { gap: 0; }
+  .tabs-own { flex: none; }
   .tabs button { padding: 8px 4px 6px; font-size: 12px; }
   .toggle span { padding: 7px 4px; gap: 5px; font-size: 12px; }
   .legend { left: var(--gap); right: auto; width: 210px; z-index: 4; }
@@ -901,6 +912,12 @@ body:not([data-mode='puzzle']) .puzzle-only,
 body[data-mode='puzzle'] #generateDrawer,
 body[data-mode='puzzle'] #growDrawer,
 body[data-mode='puzzle'] .sandbox-only { display: none; }
+/* Arcology: its own command panel; the Return button is shared with puzzles */
+body:not([data-mode='arcology']) .arcology-only,
+body[data-mode='arcology'] #generateDrawer,
+body[data-mode='arcology'] #growDrawer,
+body[data-mode='arcology'] .sandbox-only { display: none; }
+body[data-mode='arcology'] #buildReturn { display: block; }
 .puzzle-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
 .puzzle-panel #puzzleSubmit, .puzzle-panel #puzzleReset { width: 100%; }
 .puzzle-panel .status:empty { display: none; }
