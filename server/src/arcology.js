@@ -1,4 +1,4 @@
-import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed } from '../../js/core/arcology.js';
+import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys } from '../../js/core/arcology.js';
 import { designOf } from '../../js/core/owned.js';
 import { variantOf } from '../../js/core/collection.js';
 
@@ -31,7 +31,8 @@ export function livePlan(text, liveKeys) {
 // The Arcology as the browser sees it; facts and verification stay on the server
 export function arcologyView(row, residentRows) {
   const live = new Set(residentRows.map((entry) => residentKey(entry.id)));
-  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, helpSeen: !!row.help_seen };
+  const halfRent = [...unhappyKeys(parsed(row.facts))].filter((key) => live.has(key));
+  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, helpSeen: !!row.help_seen };
 }
 
 // Saved designs a plan's skins name, as {id: design}
@@ -44,10 +45,11 @@ export function designsOf(rows) {
   return designs;
 }
 
-// Owned groups with the plan's skins, and residents by plan key
-export function filingContext(plan, pieceRows, residentRows, designs) {
+// Owned groups with the plan's skins, and residents by plan key; half rent from the last filing's facts
+export function filingContext(plan, pieceRows, residentRows, designs, factsText = null) {
   const groups = ownedGroups(pieceRows, plan.skins, designs);
-  const residents = Object.fromEntries(residentRows.map((row) => [residentKey(row.id), { rarity: row.rarity, status: row.status, temperament: row.temperament, notice: !!row.notice_at }]));
+  const unhappy = unhappyKeys(parsed(factsText));
+  const residents = Object.fromEntries(residentRows.map((row) => [residentKey(row.id), { rarity: row.rarity, status: row.status, temperament: row.temperament, notice: !!row.notice_at, half: unhappy.has(residentKey(row.id)), perk: parsed(row.perk) }]));
   return { groups, residents };
 }
 

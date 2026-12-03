@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
-import { basicById, starterSeed, residentKey, capacityOf } from '../../js/core/arcology.js';
+import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf } from '../../js/core/arcology.js';
 import { easternMidnightAfter } from '../../js/core/daily.js';
 import { variantKey } from '../../js/core/grid.js';
 import { pieceVariant, designOf } from '../../js/core/owned.js';
@@ -40,7 +40,8 @@ const goodFacts = { asked: 2, met: 2, hates: 0, happy: true, segments: 5 };
 const badFacts = { asked: 2, met: 0, hates: 0, happy: false, segments: 0 };
 
 test('the Worker mirror reads the same Arcology draft numbers as the site', () => {
-  for (const name of ['ARCOLOGY_RENT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_BRICKS', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE']) assert.deepEqual(WORKER_CONFIG[name], SITE_CONFIG[name], name);
+  const names = ['ARCOLOGY_RENT', 'ARCOLOGY_HALF_RENT', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN'];
+  for (const name of names) assert.deepEqual(WORKER_CONFIG[name], SITE_CONFIG[name], name);
 });
 
 test('arcology: made once on the first visit with a seed from the player and the date; the draft survives a reload', async () => {
@@ -64,7 +65,7 @@ test('arcology: made once on the first visit with a seed from the player and the
   assert.equal((await call(env, 'GET', '/arcology', { token })).body.arcology.helpSeen, true);
 });
 
-test('filing: copies owned, Bricks within capacity, residents owned and not former, all checked on the server', async () => {
+test('filing: copies owned, Bricks within capacity (owned pieces included), residents owned and not former, all checked on the server', async () => {
   const env = makeEnv();
   const { token, user } = await signUp(env, 'checker');
   await call(env, 'GET', '/arcology', { token });
@@ -83,8 +84,11 @@ test('filing: copies owned, Bricks within capacity, residents owned and not form
   assert.equal((await file({ pieces: home, residents: { [residentKey(gone)]: PIECE_ID_BASE } })).body.error, 'not-owned');
   assert.equal((await file({ pieces: home, residents: { [residentKey(theirs)]: PIECE_ID_BASE } })).body.error, 'not-owned');
   assert.equal((await file({ pieces: home, residents: { [residentKey(resident)]: PIECE_ID_BASE } })).body.error, 'bad-facts', 'happiness is claimed per deployed resident');
-  // Rent from a deployed resident makes room for more basic pieces
-  const roomy = Array.from({ length: ARCOLOGY_BASE_BRICKS + ARCOLOGY_RENT.common - basicById('home').bricks }, (unused, index) => at(basicById('block'), index + 1));
+  // Rent from a deployed resident makes room for more pieces; the owned piece uses Bricks by its rarity
+  const ownedCost = ownedBrickCost(pieceVariant(piece), 'common');
+  const roomy = Array.from({ length: ARCOLOGY_BASE_BRICKS + ARCOLOGY_RENT.common - basicById('home').bricks - ownedCost }, (unused, index) => at(basicById('block'), index + 1));
+  const over = await file({ pieces: [...home, at(owned, 9), ...roomy, at(basicById('block'), 99)], residents: { [residentKey(resident)]: PIECE_ID_BASE } }, { [residentKey(resident)]: goodFacts });
+  assert.equal(over.body.error, 'over-bricks', 'the owned piece counts');
   const ok = await file({ pieces: [...home, at(owned, 9), ...roomy], residents: { [residentKey(resident)]: PIECE_ID_BASE } }, { [residentKey(resident)]: goodFacts });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal(ok.body.used, capacityOf(['common']).total);
@@ -94,6 +98,17 @@ test('filing: copies owned, Bricks within capacity, residents owned and not form
   const stored = env.DB.db.prepare('SELECT filed, facts, verified FROM arcologies WHERE user_id = ?').get(user.id);
   assert.equal(stored.verified, 0, 'stored unverified');
   assert.deepEqual(JSON.parse(stored.facts), { [residentKey(resident)]: goodFacts });
+  // Unhappy at a filing: half rent from the next filing until one finds them happy
+  const full = { pieces: [...home, at(owned, 9), ...roomy], residents: { [residentKey(resident)]: PIECE_ID_BASE } };
+  const meh = { ...goodFacts, happy: false };
+  assert.equal((await file(full, { [residentKey(resident)]: meh })).status, 200, 'rent was full at this filing');
+  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.halfRent, [residentKey(resident)]);
+  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).body.error, 'over-bricks', 'half rent now');
+  const cut = ARCOLOGY_RENT.common - rentOf('common', { half: true });
+  const smaller = { ...full, pieces: full.pieces.slice(0, full.pieces.length - cut) };
+  assert.equal((await file(smaller, { [residentKey(resident)]: goodFacts })).status, 200);
+  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.halfRent, []);
+  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).status, 200, 'found happy, full rent again');
   // Taken out on the next filing, back in the Collection
   assert.equal((await file({ pieces: home })).status, 200);
   assert.equal(env.DB.db.prepare('SELECT status FROM owned_residents WHERE id = ?').get(resident).status, 'collection');

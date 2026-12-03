@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_SPARE_BRICKS, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_BRICKS, COMMON_DEPART_SHARE, PIECE_ID_BASE } from '../js/config.js';
 import {
-  basicPieces, basicById, brickCost, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
+  ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_STARTER_SPARE, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES, ARCOLOGY_UTILITY_PER_CELL,
+  ARCOLOGY_OWNED_PRICE, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE,
+} from '../js/config.js';
+import {
+  basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, unhappyKeys, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
   cleanPlan, cleanFacts, residentFacts, staysOn, newNotices, skinVariant, residentKey, ownedIdOf,
 } from '../js/core/arcology.js';
 import { scorePuzzleLayout, layoutModules } from '../js/core/puzzle.js';
@@ -18,19 +21,28 @@ import { residentRecord, happiness } from '../js/core/roster.js';
 
 const STARTER_SEEDS = [starterSeed(1, '2026-12-03'), starterSeed(2, '2026-12-03'), starterSeed(1, '2026-12-04')]; // three players or days
 
-test('capacity: the base allowance plus rent by rarity; basic pieces cost per cell, utilities by table', () => {
-  assert.equal(ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT + ARCOLOGY_SPARE_BRICKS);
+test('capacity: the base allowance plus rent by rarity; pieces cost per cell of volume, utilities dearer', () => {
+  assert.equal(ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SPARE);
   assert.deepEqual(capacityOf([]), { base: ARCOLOGY_BASE_BRICKS, rent: 0, total: ARCOLOGY_BASE_BRICKS });
   const mixed = capacityOf(['common', 'rare', 'landmark', 'exotic']);
   assert.equal(mixed.rent, ARCOLOGY_RENT.common + ARCOLOGY_RENT.rare + ARCOLOGY_RENT.landmark + ARCOLOGY_RENT.exotic);
   assert.equal(mixed.total, ARCOLOGY_BASE_BRICKS + mixed.rent);
   for (const entry of basicPieces()) {
-    const expected = ARCOLOGY_UTILITY_BRICKS[entry.variant.family] ?? ARCOLOGY_BRICKS_PER_CELL;
-    assert.equal(entry.bricks, expected, entry.id);
+    const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(entry.variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
+    assert.equal(entry.bricks, cellsOf(entry.variant) * perCell, entry.id);
   }
-  assert.equal(brickCost({ family: 'core', fp: '2x2' }), 4 * ARCOLOGY_BRICKS_PER_CELL, 'four cells');
-  const pieces = [basicById('home'), basicById('power'), { key: 'owned:piece' }].map((entry) => ({ key: entry.key, cell: [0, 0, 0], rot: 0 }));
-  assert.equal(bricksUsed(pieces), basicById('home').bricks + basicById('power').bricks, 'owned pieces use none');
+  // Volume, not footprint: a 2x2x2 piece is 8 cells; the two story stair is 2
+  assert.equal(cellsOf({ fp: '2x2', h: 2 }), 8);
+  assert.equal(brickCost({ family: 'core', fp: '2x2', h: 2 }), 8 * ARCOLOGY_BRICKS_PER_CELL);
+  assert.equal(brickCost({ family: 'tank', fp: '1x1', h: 1 }), ARCOLOGY_UTILITY_PER_CELL);
+  assert.equal(basicById('stair').bricks, 2 * ARCOLOGY_BRICKS_PER_CELL);
+  for (const id of ['pump', 'relay', 'power', 'water']) assert.ok(ARCOLOGY_UTILITY_FAMILIES.includes(basicById(id).variant.family), `${id} is a utility`);
+  // Owned pieces by rarity: per cell plus a base
+  for (const [rarity, price] of Object.entries(ARCOLOGY_OWNED_PRICE)) assert.equal(ownedBrickCost({ fp: '2x2', h: 2 }, rarity), price.base + 8 * price.perCell, rarity);
+  const [owned] = ownedGroups([{ id: 3, family: 'clinic', fp: '1x1', seed: 5, rarity: 'landmark' }]);
+  assert.equal(owned.bricks, ownedBrickCost(owned.plain, 'landmark'));
+  const pieces = [basicById('home'), basicById('power'), owned].map((entry) => ({ key: entry.key, cell: [0, 0, 0], rot: 0 }));
+  assert.equal(bricksUsed(pieces, [owned]), basicById('home').bricks + basicById('power').bricks + owned.bricks, 'owned pieces count too');
   // The basic set holds a pump, a relay, a power source and a water source
   for (const id of ['pump', 'relay', 'power', 'water']) assert.ok(basicById(id), id);
 });
@@ -47,6 +59,39 @@ test('capacity: a plan over its Bricks is refused, rent from deployed residents 
   assert.deepEqual(housed.problems, [], `${housed.used} of ${housed.capacity.total}`);
   const left = planProblems({ pieces, residents: { o1: PIECE_ID_BASE } }, { groups: [], residents: { o1: { rarity: 'common', status: 'former' } } });
   assert.deepEqual(left.problems.sort(), ['not-owned', 'over-bricks']);
+});
+
+test('rent: half while unhappy at the last filing; a perk moves it within its limit', () => {
+  for (const rarity of Object.keys(ARCOLOGY_RENT)) {
+    assert.equal(rentOf(rarity), ARCOLOGY_RENT[rarity]);
+    assert.equal(rentOf(rarity, { half: true }), Math.floor(ARCOLOGY_RENT[rarity] * ARCOLOGY_HALF_RENT), rarity);
+  }
+  assert.deepEqual([...unhappyKeys({ o1: { happy: false }, o2: { happy: true }, o3: null })], ['o1']);
+  assert.equal(unhappyKeys('nope').size, 0);
+  const mixed = capacityOf([{ rarity: 'rare', half: true }, 'common']);
+  assert.equal(mixed.rent, rentOf('rare', { half: true }) + ARCOLOGY_RENT.common);
+  // Half rent counts in the filing check
+  const block = basicById('block');
+  const home = basicById('home');
+  const fits = ARCOLOGY_BASE_BRICKS + ARCOLOGY_RENT.common - home.bricks;
+  const pieces = [{ key: home.key, cell: [0, 0, 0], rot: 0 }, ...Array.from({ length: fits }, (unused, index) => ({ key: block.key, cell: [index, 1, 0], rot: 0 }))];
+  const plan = { pieces, residents: { o1: PIECE_ID_BASE } };
+  assert.deepEqual(planProblems(plan, { groups: [], residents: { o1: { rarity: 'common', status: 'collection' } } }).problems, []);
+  assert.deepEqual(planProblems(plan, { groups: [], residents: { o1: { rarity: 'common', status: 'collection', half: true } } }).problems, ['over-bricks']);
+  // The perk hook: no rent perk, no change; any shift held within the limit
+  assert.equal(rentShift(null), 0);
+  assert.equal(rentShift({ type: 'morale', size: 3 }), 0);
+  assert.ok(Math.abs(rentShift({ type: 'rent', size: 99 })) <= ARCOLOGY_RENT_PERK_LIMIT);
+});
+
+test('balance: housing a Common with basic pieces costs about 5 Bricks, under its rent', () => {
+  // A home; structure under it and half a stair; a quarter of one power source, tank, pump and relay
+  const homes = 4;
+  const utilities = ['power', 'water', 'pump', 'relay'].reduce((sum, id) => sum + basicById(id).bricks, 0) / homes;
+  const structure = basicById('block').bricks + basicById('stair').bricks / 2;
+  const perCommon = basicById('home').bricks + structure + utilities;
+  assert.ok(perCommon >= 4 && perCommon <= 6, `${perCommon} Bricks`);
+  assert.ok(perCommon < ARCOLOGY_RENT.common, 'every rent leaves a surplus');
 });
 
 test('owned pieces: copies are counted per piece, never more placed than owned; homes need room', () => {
@@ -82,7 +127,7 @@ test('starter: the same seed gives the same starter; it fits its allowance, has 
     const plan = starterPlan(seed);
     assert.ok(plan, `starter for ${seed}`);
     const used = bricksUsed(plan.pieces);
-    assert.ok(used <= ARCOLOGY_STARTER_LIMIT && used <= ARCOLOGY_BASE_BRICKS, `${used} Bricks`);
+    assert.ok(used <= ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SPARE, `${used} Bricks leaves ${ARCOLOGY_BASE_BRICKS - used} spare`);
     const puzzle = arcologyPuzzle({ seed, groups: [], residents: [] });
     const modules = layoutModules(puzzle, planLayout(plan));
     assert.equal(modules.reduce((sum, instance) => sum + residentCapacity(instance), 0), 2);
@@ -99,10 +144,14 @@ test('starter: the same seed gives the same starter; it fits its allowance, has 
   assert.notEqual(starterSeed(1, '2026-12-03'), starterSeed(1, '2026-12-04'));
 });
 
-test('departure: Commons use the share, the others their temperament; notices only for new failures', () => {
+test('departure: Commons need half their needs and wants, rounded down, at least 1; the others their temperament', () => {
   const facts = (met, asked, extra = {}) => ({ asked, met, hates: 0, happy: false, segments: 0, ...extra });
-  assert.equal(staysOn('threshold', facts(Math.ceil(4 * COMMON_DEPART_SHARE), 4)), true);
-  assert.equal(staysOn('threshold', facts(Math.ceil(4 * COMMON_DEPART_SHARE) - 1, 4)), false);
+  assert.deepEqual([1, 2, 3, 4, 5].map(commonsNeed), [1, 1, 1, 2, 2]);
+  assert.equal(staysOn('threshold', facts(2, 4)), true);
+  assert.equal(staysOn('threshold', facts(1, 4)), false);
+  assert.equal(staysOn('threshold', facts(1, 3)), true, 'half of 3 rounds down to 1');
+  assert.equal(staysOn('threshold', facts(0, 3)), false);
+  assert.equal(staysOn('threshold', facts(0, 1)), false, 'at least 1');
   assert.equal(staysOn('all-needs', facts(3, 3)), true);
   assert.equal(staysOn('all-needs', facts(2, 3)), false);
   assert.equal(staysOn('perfectly-happy', facts(3, 3)), false);

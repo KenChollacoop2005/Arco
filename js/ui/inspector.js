@@ -291,7 +291,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     return inner;
   }
 
-  function header(variant, family, placement, anchored = false, site = false, flows = null) {
+  function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null) {
     const top = node('div', 'inspector-head');
     const name = node('p', 'inspector-name', family.label);
     if (site) {
@@ -306,7 +306,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       name.append(' ', lock);
     }
     top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
-    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : [])]));
+    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : []), ...(Number.isInteger(bricks) ? [[COPY.arcologyBricksLabel, String(bricks)]] : [])]));
     const output = outputBlock(variant, flows);
     if (output) top.append(output);
     body.append(top);
@@ -447,7 +447,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   // A placed module (it has an id) or a saved variant (no id)
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
-    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows);
+    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks);
     needsDrawer(state, variant, placed);
     connectionsDrawer(state, variant, placed);
     if (placed && WALKING_ENABLED) walkingDrawer(state, variant);

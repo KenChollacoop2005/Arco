@@ -158,6 +158,7 @@ const checker = createWorkerClient(new URL('./workers/checks.worker.js', import.
 const analyst = createWorkerClient(new URL('./workers/analysis.worker.js', import.meta.url));
 // In a puzzle each new selection opens with only the main section and Needs
 const inspector = createInspector(query('#inspectorBody'), undefined, { fresh: () => playing() });
+let arcology = null;
 // Module shaders compile while the first structure is still in the workers
 warmUp(view, rig.camera, modules.warm);
 const drawing = createDrawing(view, rig, modules, query('#overlay'), query('#titleBlock'));
@@ -236,7 +237,7 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null }, selected);
+  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   const anchored = !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id);
@@ -627,7 +628,6 @@ async function scoreResidents(payload) {
   return { ...report, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
 }
 // The Arcology refuses taking out a resident whose rent the build needs
-let arcology = null;
 const residents = setupResidents(app, { marks: residentMarks, scorer: scoreResidents, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home) });
 app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);

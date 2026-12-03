@@ -9,12 +9,13 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - A Delivery holds one module of any kind with its own rarity. Open it in the Collection to see what came.
 - The Collection is split into Residents, Deliveries, Owned pieces, Saved designs, Visitors and Former residents, each with its count and limit. Your saved modules are now Saved designs.
 - Daily residents can no longer be saved for free. Residents you saved before stay in your Collection.
-- New Arcology tab: your own building on its own plinth, private to you. It starts with a few basic pieces and room for two residents. Move residents from your Collection into its homes, place your owned pieces for free, and add basic pieces (homes, farms, plain blocks, a stair, a pump, a relay, a generator and a water tank).
+- New Arcology tab: your own building on its own plinth, private to you. It starts with a few basic pieces and room for two residents. Move residents from your Collection into its homes, place your owned pieces, and add basic pieces (homes, farms, plain blocks, a stair, a pump, a relay, a generator and a water tank).
 - Bricks are space to build, not money: a base allowance plus rent from each housed resident, more for rarer ones. A basic piece uses Bricks while it stands. The top of the screen shows Bricks used, residents housed and notices, and opens the full sums.
 - Everything is a draft until you file your plans. Filing checks each resident's wants and hates. Unhappy residents get a notice to vacate and leave at midnight Eastern, and their card moves to Former residents with the stamp.
 - An owned piece can wear one of your saved designs of the same kind and size. It changes the look and which faces join, not the ports or what the piece does.
 - The top bar is split: Sandbox, Puzzle and Drawing on the left; Collection, Arcology, a sun or moon button for the time of day and your profile on the right.
 - How to play has a card about the Arcology, and the Arcology has its own short guide.
+- Arcology prices: every piece now costs Bricks by its size in cells (a 2x2x2 piece is 8). Basic pieces cost 1 a cell and basic utilities 2. Owned pieces cost more the rarer they are, and each card and the inspector show the price. Everyone starts with 20 Bricks. Rent is 8 for a Common up to 28 for an Exotic, and a resident who was unhappy at the last filing pays half until a filing finds them happy. A Common leaves unless half of their needs and wants are met (rounded down, at least 1). The phone card now covers the Arcology too.
 
 ## 0.3.3 (Dec 2, 2026)
 

@@ -3,7 +3,7 @@ import {
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
-  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES,
+  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES, ARCOLOGY_OWNED_PRICE,
 } from './config.js';
 import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, INSERT_DELIVERY_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
@@ -621,8 +621,8 @@ async function openDelivery(request, env) {
   }
 }
 
-// Rules the Arcology screen shows: base allowance, rent by rarity, Bricks per basic piece
-const arcologyRules = () => ({ base: capacityOf([]).base, rent: Object.fromEntries(['common', 'rare', 'landmark', 'exotic'].map((rarity) => [rarity, capacityOf([rarity]).rent])), bricks: Object.fromEntries(basicPieces().map((entry) => [entry.id, entry.bricks])) });
+// Rules the Arcology screen shows: base allowance, rent by rarity, Bricks per basic piece, owned piece prices
+const arcologyRules = () => ({ base: capacityOf([]).base, rent: Object.fromEntries(['common', 'rare', 'landmark', 'exotic'].map((rarity) => [rarity, capacityOf([rarity]).rent])), bricks: Object.fromEntries(basicPieces().map((entry) => [entry.id, entry.bricks])), owned: ARCOLOGY_OWNED_PRICE });
 
 // The player's Arcology, made on the first visit; residents whose notice ran out leave first
 async function readArcology(request, env) {
@@ -669,7 +669,7 @@ async function filePlans(request, env) {
     env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(Object.values(plan.skins))),
   ]);
   if (!found.results[0]) throw new Refusal(404, 'no-arcology');
-  const context = filingContext(plan, pieceRows.results, residentRows.results, designsOf(designRows.results));
+  const context = filingContext(plan, pieceRows.results, residentRows.results, designsOf(designRows.results), found.results[0].facts);
   if (Object.values(plan.skins).some((id) => !context.groups.some((group) => group.skin === id))) throw new Refusal(400, 'bad-skin');
   const checked = planProblems(plan, context);
   if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);

@@ -1,11 +1,12 @@
 import {
-  ARCOLOGY_RENT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
+  ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
+  ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
-  COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE,
+  COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS } from './grid.js';
-import { pieceVariant, acceptingFaces } from './owned.js';
+import { pieceVariant, acceptingFaces, perkSize } from './owned.js';
 import { createBuild } from './build.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { serviceBase, emptyWiring, parseWiring } from './wiring.js';
@@ -30,10 +31,19 @@ export const arcologySeedText = (seed) => `arcology:${seed >>> 0}`;
 // Starter seed from the player id and the Eastern date it was made
 export const starterSeed = (playerId, date) => mixSeed(hashString(String(playerId)), hashString(String(date))) >>> 0;
 
-// Bricks a basic piece uses while built: utilities by table, else per footprint cell
+// Volume in cells: footprint cells times stories
+export const cellsOf = (variant) => (FOOTPRINTS[variant.fp] || [[0, 0]]).length * Math.max(1, variant.h | 0);
+
+// Bricks a basic piece uses while built: per cell of volume, utilities dearer
 export function brickCost(variant) {
-  if (ARCOLOGY_UTILITY_BRICKS[variant.family] !== undefined) return ARCOLOGY_UTILITY_BRICKS[variant.family];
-  return (FOOTPRINTS[variant.fp] || [[0, 0]]).length * ARCOLOGY_BRICKS_PER_CELL;
+  const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
+  return cellsOf(variant) * perCell;
+}
+
+// Bricks an owned piece uses while built: by rarity, per cell of volume plus a base
+export function ownedBrickCost(variant, rarity) {
+  const price = ARCOLOGY_OWNED_PRICE[rarity] || ARCOLOGY_OWNED_PRICE[DEFAULT_RESIDENT_RARITY];
+  return price.base + cellsOf(variant) * price.perCell;
 }
 
 let basicCache = null;
@@ -50,20 +60,38 @@ export function basicPieces() {
 export const basicById = (id) => basicPieces().find((entry) => entry.id === id) || null;
 export const basicByKey = (key) => basicPieces().find((entry) => entry.key === key) || null;
 
-export const rentOf = (rarity) => ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY];
+// Perk hook: share a resident's rent moves, held within the limit either way
+export function rentShift(perk) {
+  const shift = perkSize(perk, 'rent') * ARCOLOGY_RENT_PERK_STEP;
+  return Math.max(-ARCOLOGY_RENT_PERK_LIMIT, Math.min(ARCOLOGY_RENT_PERK_LIMIT, shift));
+}
 
-// Capacity: base allowance plus rent from each deployed resident's rarity
-export function capacityOf(rarities) {
-  const rent = rarities.reduce((sum, rarity) => sum + rentOf(rarity), 0);
+// Rent by rarity, moved by a rent perk, halved while unhappy at the last filing
+export function rentOf(rarity, { half = false, perk = null } = {}) {
+  const full = Math.round((ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY]) * (1 + rentShift(perk)));
+  return half ? Math.floor(full * ARCOLOGY_HALF_RENT) : full;
+}
+
+// Residents a filing found unhappy, by plan key; they pay half rent until a later filing finds them happy
+export const unhappyKeys = (facts) => new Set(Object.entries(facts && typeof facts === 'object' ? facts : {}).filter(([, entry]) => entry && entry.happy === false).map(([key]) => key));
+
+// Capacity: base allowance plus rent from each deployed resident (a rarity, or {rarity, half, perk})
+export function capacityOf(payers) {
+  const rent = payers.reduce((sum, payer) => sum + (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer)), 0);
   return { base: ARCOLOGY_BASE_BRICKS, rent, total: ARCOLOGY_BASE_BRICKS + rent };
 }
 
-// Bricks a plan's basic pieces use; owned pieces use none
-export function bricksUsed(pieces) {
-  return pieces.reduce((sum, piece) => {
-    const basic = basicByKey(piece.key);
-    return sum + (basic ? basic.bricks : 0);
-  }, 0);
+// Bricks a piece key uses: basic by its price, owned by its group's
+export function bricksOfKey(key, groups = []) {
+  const basic = basicByKey(key);
+  if (basic) return basic.bricks;
+  const group = groups.find((entry) => entry.key === key);
+  return group ? group.bricks : 0;
+}
+
+// Bricks a plan's pieces use, basic and owned
+export function bricksUsed(pieces, groups = []) {
+  return pieces.reduce((sum, piece) => sum + bricksOfKey(piece.key, groups), 0);
 }
 
 // A worn design: the piece keeps its seed, so ports and function stay; sk is the look, the mask the accepting faces
@@ -88,7 +116,8 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
     if (!groups.has(base)) {
       const skin = skins[base] && designs[skins[base]] ? skinVariant(plain, designs[skins[base]]) : null;
       const variant = skin || plain;
-      groups.set(base, { base, key: variantKey(variant), variant, plain, skin: skin ? skins[base] : null, copies: 0, ids: [], rarity: piece.rarity || DEFAULT_RESIDENT_RARITY });
+      const rarity = piece.rarity || DEFAULT_RESIDENT_RARITY;
+      groups.set(base, { base, key: variantKey(variant), variant, plain, skin: skin ? skins[base] : null, copies: 0, ids: [], rarity, bricks: ownedBrickCost(plain, rarity) });
     }
     const group = groups.get(base);
     group.copies += 1;
@@ -130,7 +159,7 @@ export function cleanPlan(raw) {
   };
 }
 
-// Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status}
+// Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, half, perk}
 // Returns the problems, Bricks used and capacity
 export function planProblems(plan, { groups, residents }) {
   const problems = [];
@@ -164,8 +193,8 @@ export function planProblems(plan, { groups, residents }) {
     if (room.get(home) > residentCapacity(variant)) problems.push('home-full');
     deployed.push(key);
   }
-  const used = bricksUsed(plan.pieces);
-  const capacity = capacityOf(deployed.map((key) => residents[key].rarity));
+  const used = bricksUsed(plan.pieces, groups);
+  const capacity = capacityOf(deployed.map((key) => residents[key]));
   if (used > capacity.total) problems.push('over-bricks');
   return { problems: [...new Set(problems)], used, capacity, deployed };
 }
@@ -188,11 +217,14 @@ export function cleanFacts(raw) {
   return { asked, met, hates, happy, segments };
 }
 
+// Needs and wants a Common must have met: half, rounded down, at least one
+export const commonsNeed = (asked) => Math.max(COMMON_DEPART_MIN, Math.floor(asked * COMMON_DEPART_SHARE));
+
 const shareMet = (facts) => (facts.asked === 0 ? 1 : facts.met / facts.asked);
 
 // Departure rule: true when the resident stays after this filing
 export function staysOn(temperament, facts) {
-  if (temperament === COMMON_TEMPERAMENT) return shareMet(facts) >= COMMON_DEPART_SHARE;
+  if (temperament === COMMON_TEMPERAMENT) return facts.asked === 0 || facts.met >= commonsNeed(facts.asked);
   if (temperament === 'all-needs') return facts.met === facts.asked;
   if (temperament === 'perfectly-happy') return facts.happy;
   if (temperament === 'no-hates') return facts.hates === 0;

@@ -2,10 +2,10 @@ import { PIECE_ID_BASE, RESIDENT_RARITIES } from '../config.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
 import { showNote } from './toast.js';
-import { openArcologyHelp, bricksText } from './arcologyhelp.js';
+import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js';
 import { makeThumb } from './collection.js';
 import {
-  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
+  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
 } from '../core/arcology.js';
 import { trayLeft, layoutOf } from '../core/puzzleplay.js';
 import { layoutModules } from '../core/puzzle.js';
@@ -80,8 +80,16 @@ export function setupArcology(app, hooks) {
   const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, designOf(entry.variant)]));
   const modulesNow = () => (here() && app.structure ? app.structure.modules : []);
   const housed = (records = hooks.residents.list()) => records.filter((record) => record.home !== null);
-  const capacity = (records) => capacityOf(housed(records).map(rarityOf));
-  const usedOf = (modules) => modules.reduce((sum, instance) => sum + ((basicByKey(variantKey(instance)) || {}).bricks || 0), 0);
+  // Rent terms: rarity, half while unhappy at the last filing, perk
+  const payerOf = (record) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null });
+  const capacity = (records) => capacityOf(housed(records).map(payerOf));
+  const rentText = (record) => {
+    const payer = payerOf(record);
+    const text = `+${bricksText(rentOf(payer.rarity, payer))}`;
+    return payer.half ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
+  };
+  const costOf = (variant) => bricksOfKey(variantKey(variant), groups);
+  const usedOf = (modules) => modules.reduce((sum, instance) => sum + costOf(instance), 0);
 
   // Residents as records with plan keys; homes from the plan
   function recordsFor(plan) {
@@ -97,19 +105,20 @@ export function setupArcology(app, hooks) {
     return puzzle;
   }
 
-  // Tray: owned pieces free with their copies, basic pieces with their Bricks; a basic piece that will not fit says so
+  // Tray: owned pieces with their copies and Bricks, basic pieces with their Bricks; a piece that will not fit says so
   function trayEntries(modules) {
     if (!puzzle) return [];
     const spare = capacity().total - usedOf(modules);
     return trayLeft(puzzle, modules).map((entry) => {
       const basic = basicByKey(entry.key);
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
+      const cost = costOf(entry.variant);
+      const refused = cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
-        return { ...entry, tab: 'owned', note: COPY.arcologyFree, rarity: group ? group.rarity : 'common', thumb };
+        return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
       }
-      const refused = basic.bricks > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(basic.bricks), spare: bricksText(Math.max(0, spare)) }) : '';
-      return { ...entry, tab: 'basic', countLabel: bricksText(basic.bricks), refused, thumb };
+      return { ...entry, tab: 'basic', countLabel: bricksText(cost), refused, thumb };
     });
   }
 
@@ -208,14 +217,19 @@ export function setupArcology(app, hooks) {
       rows.append(term, detail);
     };
     row(COPY.arcologyBase, bricksText(cap.base));
-    for (const record of records) row(fill(COPY.arcologyRentLine, { name: record.name }), `+${bricksText(rentOf(rarityOf(record)))}`);
+    for (const record of records) {
+      row(fill(COPY.arcologyRentLine, { name: record.name }), rentText(record));
+      if (payerOf(record).half) rows.lastChild.title = COPY.arcologyHalfRentNote;
+    }
     row(COPY.arcologyCapacity, bricksText(cap.total), true);
     row(COPY.arcologyUsed, bricksText(usedOf(modulesNow())));
     const costs = node('dl');
     for (const entry of basicPieces()) costs.append(node('dt', '', COPY.arcologyBasicNames[entry.id] || entry.id), node('dd', '', bricksText(entry.bricks)));
     const rent = node('dl');
     for (const rarity of RESIDENT_RARITIES) rent.append(node('dt', '', COPY.rarityNames[rarity] || rarity), node('dd', '', `+${bricksText(rentOf(rarity))}`));
-    breakdown.replaceChildren(node('h3', '', COPY.arcologyBreakdownTitle), rows, node('h3', '', COPY.arcologyRentTitle), rent, node('h3', '', COPY.arcologyCostsTitle), costs, node('p', '', COPY.arcologyOwnedFree));
+    const owned = node('dl');
+    for (const rarity of RESIDENT_RARITIES) owned.append(node('dt', '', COPY.rarityNames[rarity] || rarity), node('dd', '', ownedPriceText(rarity)));
+    breakdown.replaceChildren(node('h3', '', COPY.arcologyBreakdownTitle), rows, node('h3', '', COPY.arcologyRentTitle), rent, node('h3', '', COPY.arcologyCostsTitle), costs, node('h3', '', COPY.arcologyOwnedTitle), owned);
   }
 
   function renderNotices() {
@@ -250,7 +264,8 @@ export function setupArcology(app, hooks) {
     const after = capacity(records.map((entry) => (entry.id === id ? { ...entry, home: null } : entry)));
     const used = usedOf(modulesNow());
     if (used <= after.total) return false;
-    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(rarityOf(record))), used: bricksText(used), total: bricksText(after.total) }));
+    const payer = payerOf(record);
+    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(payer.rarity, payer)), used: bricksText(used), total: bricksText(after.total) }));
     return true;
   }
 
@@ -269,7 +284,10 @@ export function setupArcology(app, hooks) {
       say(COPY.puzzleProblems[report.problems[0]] || report.problems[0]);
       return;
     }
-    const people = Object.fromEntries(liveResidents().map((entry) => [residentKey(entry.id), { rarity: entry.rarity, status: entry.status }]));
+    const people = Object.fromEntries(liveResidents().map((entry) => {
+      const key = residentKey(entry.id);
+      return [key, { ...payerOf({ ...entry.record, rarity: entry.rarity, id: key }), status: entry.status }];
+    }));
     const local = planProblems(plan, { groups, residents: people });
     if (local.problems.length > 0) {
       say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
@@ -407,5 +425,8 @@ export function setupArcology(app, hooks) {
   });
   render();
 
-  return { refuseMove, load, state: () => data };
+  // Bricks a placed piece uses, for the inspector; null outside the Arcology
+  const bricksOf = (variant) => (here() && variant ? costOf(variant) : null);
+
+  return { refuseMove, load, bricksOf, state: () => data };
 }

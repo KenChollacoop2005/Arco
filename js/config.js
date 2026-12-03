@@ -576,7 +576,8 @@ export const PERK_TYPES = ['rent', 'upkeep', 'morale']; // draft placeholders: p
 export const PERK_MAGNITUDE = { common: [1, 1], rare: [1, 2], landmark: [2, 3], exotic: [3, 4] }; // draft placeholders: perk size range by rarity
 export const TEMPERAMENTS = ['all-needs', 'perfectly-happy', 'no-hates', 'half-met']; // hidden departure rules for Rare, Landmark and Exotic
 export const COMMON_TEMPERAMENT = 'threshold'; // Commons leave below a share of needs met
-export const COMMON_DEPART_SHARE = 0.5; // draft: share of needs a Common must have met
+export const COMMON_DEPART_SHARE = 0.5; // draft: share of needs and wants a Common must have met, rounded down
+export const COMMON_DEPART_MIN = 1; // fewest needs and wants a Common must have met
 export const DELIVERY_RARITY_ODDS = { rare: 0.2, landmark: 0.06, exotic: 0.01 }; // draft: rarity of the module in a Delivery
 export const DELIVERY_FAMILIES = [
   'core', 'pilotis', 'transfer', 'strut', 'pier', 'buttress', 'housing', 'studio', 'hall', 'penthouse', 'shacks', 'flared', 'shop',
@@ -593,12 +594,22 @@ export const OWNED_SOURCE_DAILY = 'daily'; // owned resident source for a Daily 
 export const REWARD_SEED_MAX = 4294967295; // reward seeds are 32 bit
 
 // Arcology (0.4, Run F3): every value below is a draft for Ken to tune
-export const ARCOLOGY_RENT = { common: 4, rare: 6, landmark: 9, exotic: 14 }; // draft: Bricks of capacity a deployed resident adds
-export const ARCOLOGY_BRICKS_PER_CELL = 1; // draft: Bricks a basic piece uses per footprint cell
-export const ARCOLOGY_UTILITY_BRICKS = { smallpump: 3, powerroom: 3, generator: 4, tank: 3 }; // draft: Bricks of the basic utilities, in place of the cell price
-export const ARCOLOGY_STARTER_LIMIT = 14; // draft: most Bricks the starter may use
-export const ARCOLOGY_SPARE_BRICKS = 4; // draft: spare Bricks on top of the starter limit
-export const ARCOLOGY_BASE_BRICKS = ARCOLOGY_STARTER_LIMIT + ARCOLOGY_SPARE_BRICKS; // base allowance: the starter plus a small spare
+export const ARCOLOGY_RENT = { common: 8, rare: 12, landmark: 18, exotic: 28 }; // draft: Bricks of capacity a deployed resident adds
+export const ARCOLOGY_HALF_RENT = 0.5; // draft: share of rent paid while unhappy at the last filing
+export const ARCOLOGY_RENT_PERK_STEP = 0; // draft: rent share moved per rent perk size; 0 until perks are tuned
+export const ARCOLOGY_RENT_PERK_LIMIT = 0.25; // most a perk moves rent, either way
+export const ARCOLOGY_BRICKS_PER_CELL = 1; // draft: Bricks a basic piece uses per cell of volume
+export const ARCOLOGY_UTILITY_FAMILIES = ['generator', 'smallpump', 'powerroom', 'tank']; // basic utilities: power source, pump, relay, tank
+export const ARCOLOGY_UTILITY_PER_CELL = 2; // draft: Bricks a basic utility uses per cell of volume
+export const ARCOLOGY_OWNED_PRICE = {
+  common: { perCell: 2, base: 0 },
+  rare: { perCell: 3, base: 0 },
+  landmark: { perCell: 4, base: 8 },
+  exotic: { perCell: 5, base: 20 },
+}; // draft: owned piece Bricks by rarity, per cell of volume plus a base
+export const ARCOLOGY_BASE_BRICKS = 20; // draft: base allowance, the same for everyone
+export const ARCOLOGY_STARTER_SPARE = 2; // fewest Bricks the starter leaves spare
+export const ARCOLOGY_STARTER_LIMIT = ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SPARE; // most Bricks the starter may use
 export const ARCOLOGY_BASIC = [
   { id: 'home', family: 'housing', fp: '1x1', h: 1, seed: 4101 },
   { id: 'studio', family: 'studio', fp: '1x1', h: 1, seed: 4102 },

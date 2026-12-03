@@ -1,7 +1,7 @@
 import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
 import { stepFor } from '../core/tutorial.js';
-import { ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, RESIDENT_RARITIES } from '../config.js';
+import { ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES } from '../config.js';
 import { basicPieces } from '../core/arcology.js';
 
 export const ARCOLOGY_HELP_CARDS = ['residents', 'bricks', 'pieces', 'filing', 'skins']; // card order
@@ -18,14 +18,22 @@ const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) 
 // 1 Brick, 4 Bricks
 export const bricksText = (count) => fill(count === 1 ? COPY.arcologyBrick : COPY.arcologyBricks, { count });
 
+// Owned piece price by rarity: 2 a cell, or 8 plus 4 a cell
+export const ownedPriceText = (rarity) => {
+  const price = ARCOLOGY_OWNED_PRICE[rarity];
+  return fill(price.base > 0 ? COPY.arcologyOwnedPriceBase : COPY.arcologyOwnedPrice, price);
+};
+
 // Numbers the cards name, read from config
 export const helpNumbers = () => ({ base: ARCOLOGY_BASE_BRICKS, common: ARCOLOGY_RENT.common, exotic: ARCOLOGY_RENT.exotic });
 
-// A small drafted table under some cards: rent by rarity, Bricks per basic piece
+// A small drafted table under some cards: rent by rarity, Bricks per basic piece, owned prices by rarity
 function tableFor(id) {
   const rows = id === 'residents'
     ? RESIDENT_RARITIES.map((rarity) => [COPY.rarityNames[rarity] || rarity, bricksText(ARCOLOGY_RENT[rarity])])
-    : id === 'pieces' ? basicPieces().map((entry) => [COPY.arcologyBasicNames[entry.id] || entry.id, bricksText(entry.bricks)]) : [];
+    : id === 'pieces'
+      ? [...basicPieces().map((entry) => [COPY.arcologyBasicNames[entry.id] || entry.id, bricksText(entry.bricks)]), ...RESIDENT_RARITIES.map((rarity) => [COPY.rarityNames[rarity] || rarity, ownedPriceText(rarity)])]
+      : [];
   if (rows.length === 0) return null;
   const table = node('dl', 'arcology-help-table');
   for (const [label, value] of rows) table.append(node('dt', '', label), node('dd', '', value));
