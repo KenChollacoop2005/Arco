@@ -16,6 +16,13 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - The top bar is split: Sandbox, Puzzle and Drawing on the left; Collection, Arcology, a sun or moon button for the time of day and your profile on the right.
 - How to play has a card about the Arcology, and the Arcology has its own short guide.
 - Arcology prices: every piece now costs Bricks by its size in cells (a 2x2x2 piece is 8). Basic pieces cost 1 a cell and basic utilities 2. Owned pieces cost more the rarer they are, and each card and the inspector show the price. Everyone starts with 20 Bricks. Rent is 8 for a Common up to 28 for an Exotic, and a resident who was unhappy at the last filing pays half until a filing finds them happy. A Common leaves unless half of their needs and wants are met (rounded down, at least 1). The phone card now covers the Arcology too.
+- Residents now have perks. Each one has one perk (an Exotic has its own special perk plus one more), with values that roll higher for rarer residents. Perks only work in your Arcology, and in Infinite for amenities, never in the Daily: its rules and scores are unchanged. A perk works while its resident lives under your filed plans.
+- Perks can lengthen wires and pipes, raise pump head, cut what a home needs, raise rent, make pieces cheaper, cheer up neighbours, stand in for an amenity, or add a little to your Daily offer and Delivery chances. Many have a downside, shown next to them.
+- The Arcology has an Active perks panel listing every perk at work, who it comes from and why one is off.
+- In the Arcology, wires reach 5 cells and small pumps push water 6 cells up.
+- Some Rare and rarer amenities work: a Library strengthens perks nearby, a Clinic gives one grace before a notice, a School adds to offers, a Shrine calms hates, a Canteen feeds, a Bathhouse cheers. Some Commons do too, weakly.
+- Some rarer owned pieces are special, for example a pump with more head or a relay that reaches further.
+- A Rare or rarer resident's File shows a temperament word, and its rule once a filing reveals it. Some residents prefer a kind of home and are happier there.
 
 ## 0.3.3 (Dec 2, 2026)
 

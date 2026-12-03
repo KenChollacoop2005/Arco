@@ -54,7 +54,19 @@ Residents with a notice leave on the player's next request after their midnight,
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (0.4, run F3: Arcology)
+## Deploy this update (0.4, run F4a: perks)
+
+One new migration, `0012_perks.sql`. It adds four columns to `owned_residents`: `perks` (stored perks), `grace_used`, `warned` and `revealed`. It changes no existing row. Remote D1 has `0011_arcology.sql` (read Dec 3, Run F4a). Older residents get their perks from `tools/roll-perks.js`, by the same rules as a new one, written only where `perks` is empty.
+
+From PowerShell:
+
+1. `cd server`
+2. `npx.cmd wrangler d1 migrations list arco --remote` (only `0012_perks.sql` should wait), then `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes).
+3. `cd ..`, then `node tools/roll-perks.js --dry` (reads only; expect Jonas Hall: Musician, Kate Harris: Pipefitter), then `node tools/roll-perks.js`.
+4. `cd server`, then `npx.cmd wrangler deploy`.
+5. `cd ..`, then push main.
+
+## Earlier update (0.4, run F3: Arcology; 0011 is on remote D1)
 
 One new migration, `0011_arcology.sql`. It adds the `arcologies` table (one row per player: starter seed and date, draft, last filed plans, the claimed facts, a verified flag, help seen) and two columns on `owned_residents`, `notice_at` and `leaves_at`. It changes no existing row. Remote D1 already has `0010_owned.sql` (read Dec 3, Run F3).
 
