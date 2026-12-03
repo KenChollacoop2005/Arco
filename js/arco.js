@@ -83,6 +83,7 @@ import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
 import { setupTimePopover } from './ui/timepop.js';
+import { setupArcology } from './ui/arcology.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 
 // One UI scale for every box, from the window height
@@ -140,6 +141,8 @@ setupLegend(query('#legend'));
 const MODES = ['generate', 'puzzle', 'collection', 'drawing', 'arcology']; // top bar tabs
 const MODE_SETTING = 'arco.mode'; // tab open at the last visit
 const ACCOUNT_MODES = ['collection', 'arcology']; // tabs that need an account
+const PLAY_MODES = ['puzzle', 'arcology']; // tabs that build by the puzzle rules
+const playing = () => PLAY_MODES.includes(app.mode);
 const TIME_SETTING = 'arco.timeOfDay'; // time of day stop, one for every tab
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const PIN_HIT_PX = 12; // right-click reach around a resident pin
@@ -154,7 +157,7 @@ const modules = createModuleView(view, (variants, onPart) =>
 const checker = createWorkerClient(new URL('./workers/checks.worker.js', import.meta.url));
 const analyst = createWorkerClient(new URL('./workers/analysis.worker.js', import.meta.url));
 // In a puzzle each new selection opens with only the main section and Needs
-const inspector = createInspector(query('#inspectorBody'), undefined, { fresh: () => app.mode === 'puzzle' });
+const inspector = createInspector(query('#inspectorBody'), undefined, { fresh: () => playing() });
 // Module shaders compile while the first structure is still in the workers
 warmUp(view, rig.camera, modules.warm);
 const drawing = createDrawing(view, rig, modules, query('#overlay'), query('#titleBlock'));
@@ -297,7 +300,7 @@ app.structureListeners.push(async (result, phase) => {
   app.analysis = null;
   drawing.setServices(null);
   for (const listener of app.analysisListeners) listener(null, result);
-  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: app.mode !== 'puzzle' }).catch(() => null);
+  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing() }).catch(() => null);
   if (app.structure !== result || !analysis) return;
   app.analysis = freezeDeep(analysis);
   const flows = app.analysis.flows;
@@ -512,10 +515,10 @@ query('#physicsToggle').addEventListener('change', refreshDecor);
 
 // Lines show with Show lines, while drawing, and always in a puzzle
 function linesShown() {
-  return !!toggles.get('flows') || app.tool === 'line' || app.mode === 'puzzle';
+  return !!toggles.get('flows') || app.tool === 'line' || playing();
 }
 // Puzzle mode never wires on its own; the sandbox does
-const autoLines = () => app.mode !== 'puzzle';
+const autoLines = () => !playing();
 
 // Collision context for drawing, made once per structure
 let drawContext = { structure: null, context: null };
@@ -623,7 +626,9 @@ async function scoreResidents(payload) {
   const evaluations = report.evaluations.map((entry) => ({ ...entry, home: back(entry.home) }));
   return { ...report, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
 }
-const residents = setupResidents(app, { marks: residentMarks, scorer: scoreResidents, wiring: () => builder.wiring() });
+// The Arcology refuses taking out a resident whose rent the build needs
+let arcology = null;
+const residents = setupResidents(app, { marks: residentMarks, scorer: scoreResidents, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home) });
 app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
@@ -652,7 +657,7 @@ const residentPanel = setupResidentPanel(app, residents, {
   },
   // Save resident: kept in the Collection's Residents section
   save: (record) => {
-    if (app.mode === 'puzzle' && app.world === 'daily') return '';
+    if ((app.mode === 'puzzle' && app.world === 'daily') || app.mode === 'arcology') return '';
     if (!api.user()) {
       account.open('signin');
       return COPY.saveNeedsAccount;
@@ -723,7 +728,7 @@ async function rewire() {
   if (!structure || !app.analysis) return;
   const token = ++rewireToken;
   const started = performance.now();
-  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: app.mode !== 'puzzle' }).catch(() => null);
+  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing() }).catch(() => null);
   if (token !== rewireToken || app.structure !== structure || !report || !app.analysis) return;
   app.rewireWorkerMs = Math.round(performance.now() - started);
   app.rewireSolve = { ms: report.solveMs, reused: report.reused };
@@ -757,7 +762,7 @@ const lineTool = setupLines(app, {
   stemOf,
   autoLines,
   // Puzzles always show ports; the sandbox only with Ports or Show lines on
-  portsShown: () => app.mode === 'puzzle' || !!toggles.get('ports'),
+  portsShown: () => playing() || !!toggles.get('ports'),
   linesShown,
   // Carrying a resident or a module: lines and ports stand aside
   blocked: () => residentPanel.placing() !== null || builder.carrying(),
@@ -795,16 +800,16 @@ const printDrawer = query('#printDrawer');
 let lastSelected = null;
 app.selectListeners.push((next) => {
   const id = next.length > 0 ? next[next.length - 1] : null;
-  if (app.mode === 'puzzle' && id !== null && id !== lastSelected) setDrawer(printDrawer, false);
+  if (playing() && id !== null && id !== lastSelected) setDrawer(printDrawer, false);
   lastSelected = id;
 });
 app.modeListeners.push((mode) => {
-  if (mode !== 'puzzle') setDrawer(printDrawer, storedOpen(printDrawer));
+  if (!PLAY_MODES.includes(mode)) setDrawer(printDrawer, storedOpen(printDrawer));
 });
 refreshShowLines();
 window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
-  if (app.mode !== 'generate' && app.mode !== 'puzzle') return;
+  if (app.mode !== 'generate' && !playing()) return;
   toggles.set('flows', !toggles.get('flows'));
   event.preventDefault();
 });
@@ -852,7 +857,7 @@ query('#duplicateModule').addEventListener('click', () => {
   }
   const selected = selectedModule();
   if (!selected) return;
-  if (app.mode !== 'generate' && app.mode !== 'puzzle') setMode(app.world === 'sandbox' ? 'generate' : 'puzzle');
+  if (app.mode !== 'generate' && !playing()) setMode(app.world === 'sandbox' ? 'generate' : app.world === 'arcology' ? 'arcology' : 'puzzle');
   builder.duplicate(selected);
 });
 builder.onDuplicate(refreshDuplicate);
@@ -962,6 +967,18 @@ const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => results.showReward(reward, game) });
 ownedArchive = setupOwnedArchive(app, { api, archive, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh() } });
+// Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
+arcology = setupArcology(app, {
+  api,
+  puzzleUi: puzzle,
+  builder,
+  residents,
+  collection,
+  moduleView: modules,
+  starter: (seed) => puzzleWorker.call({ kind: 'starter', seed }).catch(() => null),
+  select: (id) => select(id, false),
+  selected: selectedModule,
+});
 // The account's Daily stats; device days it never stored are dropped
 async function loadAccountDailies() {
   const user = api.user();

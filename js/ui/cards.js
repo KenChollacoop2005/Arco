@@ -55,16 +55,22 @@ function pressable(card, onPress) {
 }
 
 // Build drawer cards: entries carry count (Infinity in the sandbox)
-export function renderBuildCards(list, entries, { onPick, onDrag, pressedKey = '' }) {
+// Arcology entries may carry countLabel (Bricks in place of a count), note, and refused (why it cannot go now)
+export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = null, pressedKey = '' }) {
   list.replaceChildren();
   for (const entry of entries) {
     const { card, family } = cardShell(entry);
     const count = entry.count === undefined ? Infinity : entry.count;
     card.title = `${categoryLabel(family)}, ${family.group}`;
-    card.append(node('span', 'card-count', countText(count)));
+    card.append(node('span', 'card-count', entry.countLabel || countText(count)));
+    if (entry.note) card.append(node('span', 'card-note', entry.note));
     // A returned site piece still off the plinth shows its demolition cost
     if (entry.site > 0) card.append(node('span', 'card-site', COPY.siteCard));
-    if (count <= 0) {
+    if (entry.refused && count > 0) {
+      card.classList.add('is-out');
+      card.title = entry.refused;
+      pressable(card, () => onRefuse && onRefuse(entry));
+    } else if (count <= 0) {
       card.classList.add('is-out');
       card.setAttribute('aria-disabled', 'true');
     } else {

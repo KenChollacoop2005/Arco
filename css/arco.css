@@ -169,6 +169,7 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
 .mode-pane { display: none; flex-direction: column; gap: var(--panel-gap); }
 body[data-mode='generate'] [data-pane='generate'],
 body[data-mode='puzzle'] [data-pane='generate'],
+body[data-mode='arcology'] [data-pane='generate'],
 body[data-mode='collection'] [data-pane='collection'],
 body[data-mode='drawing'] [data-pane='drawing'] { display: flex; }
 
@@ -487,7 +488,8 @@ body[data-time='dusk'] .time-icon-moon { display: block; fill: none; stroke: var
 .legend dd { margin: 0; text-align: right; color: var(--ink-soft); }
 .legend .build-only { display: none; }
 body[data-mode='generate'] .legend .build-only,
-body[data-mode='puzzle'] .legend .build-only { display: block; }
+body[data-mode='puzzle'] .legend .build-only,
+body[data-mode='arcology'] .legend .build-only { display: block; }
 
 /* Drawing title block */
 .title-block {
@@ -1210,3 +1212,37 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .rid-notice ellipse, .rid-notice-splat { fill: currentColor; }
 .rid-notice ellipse { opacity: 0.55; }
 .rid-notice-text { fill: currentColor; font: 800 19px var(--font-wordmark); letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Arcology: command panel, status on the bar, breakdown, tray tabs, skins */
+.arcology-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
+.arcology-panel #arcologyFile, .arcology-panel #arcologyRevert { width: 100%; }
+.arcology-state { margin: 0; font: 11px var(--font-mono); color: var(--ink-soft); }
+.arcology-notices { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.arcology-notices .sheet-kicker { margin: 0; }
+.arcology-notice-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.arcology-notice-list li { display: flex; justify-content: space-between; gap: 8px; }
+.arcology-notice-list .is-none { color: var(--ink-soft); }
+.arcology-notice-when { font: 10px var(--font-mono); color: var(--fail); text-transform: uppercase; letter-spacing: 0.08em; }
+.arcology-status { position: absolute; top: var(--score-tab-top); left: 50%; transform: translateX(-50%); z-index: 6; }
+.arcology-status-button { display: grid; grid-template-columns: auto 120px auto; align-items: center; gap: 2px 10px; padding: 6px 16px 7px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 2px 0 var(--ink); color: var(--ink); cursor: pointer; }
+.arcology-status-button[aria-expanded='true'] { box-shadow: 0 1px 0 var(--ink); transform: translateY(1px); }
+.arcology-status-label { font: 9px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.arcology-bar { position: relative; height: 8px; border: 1px solid var(--ink); background: repeating-linear-gradient(90deg, transparent 0 9px, var(--hairline) 9px 10px); }
+.arcology-bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ink); transition: width 200ms ease-out; }
+.arcology-status.is-over .arcology-bar-fill { background: var(--fail); }
+.arcology-status.is-over .arcology-bricks { color: var(--fail); }
+.arcology-bricks { font: 600 13px var(--font-mono); white-space: nowrap; }
+.arcology-meta { grid-column: 1 / -1; justify-self: center; display: flex; gap: 10px; font: 10px var(--font-mono); color: var(--ink-soft); }
+.arcology-pending:not(:empty) { color: var(--fail); }
+.arcology-breakdown { position: absolute; top: calc(100% + 8px); left: 50%; width: 260px; transform: translateX(-50%); display: grid; gap: 8px; padding: 12px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
+.arcology-breakdown h3 { margin: 0; font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+.arcology-breakdown dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font: 12px var(--font-mono); }
+.arcology-breakdown dt { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arcology-breakdown dd { margin: 0; text-align: right; }
+.arcology-breakdown .is-total { padding-top: 3px; border-top: 1px solid var(--ink); color: var(--ink); font-weight: 600; }
+.arcology-breakdown p { margin: 0; font-size: 11px; color: var(--ink-soft); }
+.build-panel .seg.arcology-only { margin-bottom: 8px; }
+.card-note { justify-self: start; font: 10px var(--font-mono); color: var(--ink-soft); }
+.skin-cards { --card-min: 74px; }
+.skin-cards .card[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--ink); }
+.skin-cards .card-default img { visibility: hidden; }

@@ -1,0 +1,406 @@
+import { PIECE_ID_BASE, RESIDENT_RARITIES } from '../config.js';
+import { COPY } from './copy.js';
+import { confirmAt } from './confirm.js';
+import { showNote } from './toast.js';
+import { openArcologyHelp, bricksText } from './arcologyhelp.js';
+import { makeThumb } from './collection.js';
+import {
+  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
+} from '../core/arcology.js';
+import { trayLeft, layoutOf } from '../core/puzzleplay.js';
+import { layoutModules } from '../core/puzzle.js';
+import { assignmentsOf, happiness } from '../core/roster.js';
+import { rarityOf } from '../core/rarity.js';
+import { designOf } from '../core/owned.js';
+import { variantKey } from '../core/grid.js';
+import { emptyWiring, mapWiring, parseWiring } from '../core/wiring.js';
+
+const WORLD = 'arcology'; // world name beside the sandbox and puzzles
+const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
+const DATE_STYLE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; // filed time
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+
+// Build state for a plan: no locks, kept masks, pieces from 1000, drawn lines cut with their pieces
+const buildState = (modules, wiring) => ({
+  modules,
+  wiring,
+  undoStack: [],
+  redoStack: [],
+  cap: Infinity,
+  stream: null,
+  rules: { locked: new Set(), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true },
+});
+
+// A plan's pieces the tray still knows; homes and lines follow the kept ones
+function knownPart(plan, known) {
+  const remap = new Map();
+  const pieces = [];
+  plan.pieces.forEach((piece, index) => {
+    if (!known.has(piece.key)) return;
+    remap.set(PIECE_ID_BASE + index, PIECE_ID_BASE + pieces.length);
+    pieces.push(piece);
+  });
+  const residents = Object.fromEntries(Object.entries(plan.residents).filter(([, home]) => remap.has(home)).map(([key, home]) => [key, remap.get(home)]));
+  return { ...plan, pieces, residents, wires: mapWiring(plan.wires || emptyWiring(), (id) => remap.get(id) ?? null) };
+}
+
+// The Arcology tab: its own world, Bricks, filing, notices and skins
+// hooks: api, puzzleUi, builder, residents, collection (saved designs), moduleView, starter(seed), select(id), selected()
+export function setupArcology(app, hooks) {
+  const query = (selector) => document.querySelector(selector);
+  const fileButton = query('#arcologyFile');
+  const revertButton = query('#arcologyRevert');
+  const stateLine = query('#arcologyState');
+  const statusWrap = query('#arcologyStatusWrap');
+  const statusButton = query('#arcologyStatus');
+  const breakdown = query('#arcologyBreakdown');
+  const skinPanel = query('#skinPanel');
+  let data = null;
+  let loading = null;
+  let skins = {};
+  let groups = [];
+  let puzzle = null;
+  let saveTimer = 0;
+  let lastSaved = '';
+  let filing = false;
+  let message = '';
+  let entered = false;
+
+  const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
+  const liveResidents = () => (data ? data.residents : []);
+  const residentByKey = (key) => liveResidents().find((entry) => residentKey(entry.id) === key) || null;
+  const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, designOf(entry.variant)]));
+  const modulesNow = () => (here() && app.structure ? app.structure.modules : []);
+  const housed = (records = hooks.residents.list()) => records.filter((record) => record.home !== null);
+  const capacity = (records) => capacityOf(housed(records).map(rarityOf));
+  const usedOf = (modules) => modules.reduce((sum, instance) => sum + ((basicByKey(variantKey(instance)) || {}).bricks || 0), 0);
+
+  // Residents as records with plan keys; homes from the plan
+  function recordsFor(plan) {
+    return liveResidents().map((entry) => {
+      const key = residentKey(entry.id);
+      return { ...entry.record, rarity: entry.rarity, id: key, start: null, home: plan.residents[key] ?? null };
+    });
+  }
+
+  function makePuzzle(records) {
+    groups = ownedGroups(data.pieces, skins, designs());
+    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })) });
+    return puzzle;
+  }
+
+  // Tray: owned pieces free with their copies, basic pieces with their Bricks; a basic piece that will not fit says so
+  function trayEntries(modules) {
+    if (!puzzle) return [];
+    const spare = capacity().total - usedOf(modules);
+    return trayLeft(puzzle, modules).map((entry) => {
+      const basic = basicByKey(entry.key);
+      const thumb = hooks.puzzleUi.thumbOf(entry.variant);
+      if (!basic) {
+        const group = groups.find((item) => item.key === entry.key);
+        return { ...entry, tab: 'owned', note: COPY.arcologyFree, rarity: group ? group.rarity : 'common', thumb };
+      }
+      const refused = basic.bricks > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(basic.bricks), spare: bricksText(Math.max(0, spare)) }) : '';
+      return { ...entry, tab: 'basic', countLabel: bricksText(basic.bricks), refused, thumb };
+    });
+  }
+
+  // Puts a plan on the plinth as the Arcology world
+  function install(raw) {
+    const plan = cleanPlan(raw) || { pieces: [], residents: {}, wires: emptyWiring(), skins: {} };
+    skins = { ...plan.skins };
+    const records = recordsFor(plan);
+    makePuzzle(records);
+    const known = new Set(puzzle.tray.map((entry) => entry.key));
+    const kept = knownPart(plan, known);
+    const modules = layoutModules(puzzle, planLayout(kept));
+    const homes = recordsFor(kept);
+    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring()), records: homes });
+    hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
+    lastSaved = JSON.stringify(kept);
+    render();
+  }
+
+  // The plans on show now, as the server stores them
+  function currentPlan() {
+    const { layout } = layoutOf(modulesNow(), assignmentsOf(hooks.residents.list()), [], hooks.builder.wiring());
+    const residents = Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null));
+    return { pieces: layout.pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins } };
+  }
+
+  // The draft follows every change, a moment after the last one; taken now, so leaving the tab still saves it
+  function queueSave() {
+    if (!here() || !data) return;
+    const plan = currentPlan();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      const text = JSON.stringify(plan);
+      if (text === lastSaved) return;
+      const result = await hooks.api.saveArcologyDraft(plan);
+      if (result.ok) lastSaved = text;
+    }, DRAFT_SAVE_MS);
+  }
+
+  // Server copy; the first visit lays out the starter and shows how it works
+  async function load({ show = true } = {}) {
+    if (loading) return loading;
+    loading = (async () => {
+      if (show) stateLine.textContent = COPY.arcologyLoading;
+      const result = await hooks.api.arcology();
+      if (!result.ok) {
+        stateLine.textContent = COPY.arcologyLoadFailed;
+        return;
+      }
+      const first = !data;
+      data = result.data;
+      if (!show) return;
+      let plan = data.arcology.draft || data.arcology.filed;
+      if (!plan) {
+        stateLine.textContent = COPY.arcologyStarting;
+        plan = await hooks.starter(data.arcology.seed);
+        if (plan) hooks.api.saveArcologyDraft(plan);
+      }
+      if (app.mode !== WORLD) return;
+      if (first || app.world !== WORLD) install(plan);
+      if (!data.arcology.helpSeen) {
+        data.arcology.helpSeen = true;
+        openArcologyHelp({ onClose: () => hooks.api.arcologySeen() });
+      }
+    })();
+    try {
+      await loading;
+    } finally {
+      loading = null;
+      render();
+    }
+  }
+
+  // Top centre: Bricks used of capacity, residents housed, notices pending
+  function renderStatus() {
+    const records = hooks.residents.list();
+    const cap = capacity(records);
+    const used = usedOf(modulesNow());
+    query('#arcologyBricks').textContent = `${used} / ${cap.total}`;
+    query('#arcologyBarFill').style.width = `${Math.min(100, (used / Math.max(1, cap.total)) * 100).toFixed(1)}%`;
+    statusWrap.classList.toggle('is-over', used > cap.total);
+    query('#arcologyHoused').textContent = fill(COPY.arcologyHoused, { count: housed(records).length });
+    const pending = liveResidents().filter((entry) => entry.notice).length;
+    query('#arcologyPending').textContent = pending > 0 ? fill(COPY.arcologyPending, { count: pending }) : '';
+    if (!breakdown.hidden) renderBreakdown();
+  }
+
+  // Breakdown: base allowance, rent per housed resident, used, and the basic piece prices
+  function renderBreakdown() {
+    const records = housed();
+    const cap = capacity();
+    const rows = node('dl');
+    const row = (label, value, total = false) => {
+      const term = node('dt', total ? 'is-total' : '', label);
+      const detail = node('dd', total ? 'is-total' : '', value);
+      rows.append(term, detail);
+    };
+    row(COPY.arcologyBase, bricksText(cap.base));
+    for (const record of records) row(fill(COPY.arcologyRentLine, { name: record.name }), `+${bricksText(rentOf(rarityOf(record)))}`);
+    row(COPY.arcologyCapacity, bricksText(cap.total), true);
+    row(COPY.arcologyUsed, bricksText(usedOf(modulesNow())));
+    const costs = node('dl');
+    for (const entry of basicPieces()) costs.append(node('dt', '', COPY.arcologyBasicNames[entry.id] || entry.id), node('dd', '', bricksText(entry.bricks)));
+    const rent = node('dl');
+    for (const rarity of RESIDENT_RARITIES) rent.append(node('dt', '', COPY.rarityNames[rarity] || rarity), node('dd', '', `+${bricksText(rentOf(rarity))}`));
+    breakdown.replaceChildren(node('h3', '', COPY.arcologyBreakdownTitle), rows, node('h3', '', COPY.arcologyRentTitle), rent, node('h3', '', COPY.arcologyCostsTitle), costs, node('p', '', COPY.arcologyOwnedFree));
+  }
+
+  function renderNotices() {
+    const list = query('#arcologyNotices');
+    const noticed = liveResidents().filter((entry) => entry.notice);
+    if (noticed.length === 0) {
+      list.replaceChildren(node('li', 'is-none', COPY.arcologyNoNotices));
+      return;
+    }
+    list.replaceChildren(...noticed.map((entry) => {
+      const item = node('li');
+      item.append(node('span', '', entry.record.name), node('span', 'arcology-notice-when', COPY.arcologyLeaves));
+      return item;
+    }));
+  }
+
+  function render() {
+    const ready = here() && !!data;
+    fileButton.disabled = !ready || filing;
+    revertButton.disabled = !ready || !data.arcology.filed;
+    if (ready && !loading) stateLine.textContent = message || (data.arcology.filedAt ? fill(COPY.arcologyFiledAt, { date: new Date(data.arcology.filedAt).toLocaleString('en-US', DATE_STYLE) }) : COPY.arcologyDraft);
+    renderNotices();
+    renderStatus();
+  }
+
+  // Taking out a resident whose rent the build needs is refused, with the sums
+  function refuseMove(id, home) {
+    if (!here() || home !== null) return false;
+    const records = hooks.residents.list();
+    const record = records.find((entry) => entry.id === id);
+    if (!record || record.home === null) return false;
+    const after = capacity(records.map((entry) => (entry.id === id ? { ...entry, home: null } : entry)));
+    const used = usedOf(modulesNow());
+    if (used <= after.total) return false;
+    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(rarityOf(record))), used: bricksText(used), total: bricksText(after.total) }));
+    return true;
+  }
+
+  // File plans: the browser's happiness goes with them; the server checks the rest and gives notices
+  async function file() {
+    const report = hooks.residents.report();
+    const plan = currentPlan();
+    const housedText = (map) => JSON.stringify(Object.fromEntries(Object.entries(map).filter(([, home]) => home !== null)));
+    const same = (first, second) => JSON.stringify(first) === JSON.stringify(second);
+    const fresh = report && report.puzzle === app.puzzle && same(report.layout.pieces, plan.pieces) && housedText(report.layout.residents) === housedText(plan.residents) && same(report.layout.wires || emptyWiring(), plan.wires);
+    if (!fresh) {
+      say(COPY.arcologyScoring);
+      return;
+    }
+    if (!report.valid) {
+      say(COPY.puzzleProblems[report.problems[0]] || report.problems[0]);
+      return;
+    }
+    const people = Object.fromEntries(liveResidents().map((entry) => [residentKey(entry.id), { rarity: entry.rarity, status: entry.status }]));
+    const local = planProblems(plan, { groups, residents: people });
+    if (local.problems.length > 0) {
+      say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
+      return;
+    }
+    const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, residentFacts(evaluation, happiness(evaluation).segments)]));
+    filing = true;
+    render();
+    const result = await hooks.api.fileArcology(plan, facts);
+    filing = false;
+    if (!result.ok) {
+      say(COPY.arcologyErrors[result.error] || COPY.arcologyErrors.server);
+      return;
+    }
+    lastSaved = JSON.stringify(plan);
+    await load({ show: false });
+    const names = result.data.notices.map((notice) => (residentByKey(notice.key) || { record: { name: notice.key } }).record.name);
+    say(names.length > 0 ? fill(COPY.arcologyFiledNotices, { names: names.join(', ') }) : COPY.arcologyFiled);
+  }
+
+  function say(text) {
+    message = text;
+    render();
+  }
+
+  // Revert: the last filed plans back as the draft
+  async function revert() {
+    if (!data || !data.arcology.filed || !(await confirmAt(revertButton, COPY.arcologyConfirmRevert, COPY.arcologyRevert))) return;
+    message = '';
+    install(data.arcology.filed);
+    hooks.api.saveArcologyDraft(currentPlan());
+  }
+
+  // Skin drawer: saved designs of the same family and footprint, plus Default
+  function renderSkins() {
+    const selected = here() ? hooks.selected() : null;
+    const group = selected ? groups.find((item) => item.key === variantKey(selected)) : null;
+    skinPanel.hidden = !group;
+    if (!group) return;
+    const list = query('#skinCards');
+    const choices = hooks.collection.list().filter((entry) => entry.variant.family === group.plain.family && entry.variant.fp === group.plain.fp);
+    const card = (label, thumb, chosen, onPick, extra = '') => {
+      const item = node('li', `card ${extra}`);
+      const image = node('img');
+      image.alt = '';
+      if (thumb) image.src = thumb;
+      item.append(image, node('small', 'card-size', label));
+      item.tabIndex = 0;
+      item.setAttribute('role', 'button');
+      item.setAttribute('aria-pressed', String(chosen));
+      item.addEventListener('click', onPick);
+      item.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        onPick();
+      });
+      return item;
+    };
+    const plainPart = hooks.moduleView.partOf(variantKey(group.plain));
+    const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart) : '', !group.skin, () => wear(group, null), plainPart ? '' : 'card-default')];
+    choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, group.skin === entry.key, () => wear(group, entry.key))));
+    list.replaceChildren(...items);
+    if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
+  }
+
+  // Every copy of the group wears the design; ids, spots and lines stay
+  function wear(group, designKey) {
+    const selected = hooks.selected();
+    if (designKey) skins[group.base] = designKey;
+    else delete skins[group.base];
+    const oldKey = group.key;
+    makePuzzle(hooks.residents.list());
+    hooks.puzzleUi.setWorldPuzzle(WORLD, puzzle);
+    const worn = groups.find((item) => item.base === group.base);
+    const list = modulesNow().map((instance) => (variantKey(instance) === oldKey ? { ...worn.variant, id: instance.id, x: instance.x, y: instance.y, z: instance.z, rot: instance.rot } : instance));
+    hooks.moduleView.prepare([worn.variant]).then(() => {
+      if (!here()) return;
+      hooks.builder.swap(list);
+      if (selected) hooks.select(selected.id);
+      queueSave();
+    }, () => {});
+  }
+
+  fileButton.addEventListener('click', file);
+  revertButton.addEventListener('click', revert);
+  query('#arcologyHow').addEventListener('click', () => openArcologyHelp());
+  statusButton.addEventListener('click', () => {
+    breakdown.hidden = !breakdown.hidden;
+    statusButton.setAttribute('aria-expanded', String(!breakdown.hidden));
+    if (!breakdown.hidden) renderBreakdown();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!breakdown.hidden && !statusWrap.contains(event.target)) {
+      breakdown.hidden = true;
+      statusButton.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  app.modeListeners.push((mode) => {
+    if (mode !== WORLD) {
+      skinPanel.hidden = true;
+      return;
+    }
+    if (!hooks.api.user()) return;
+    // The tray is the main tool here, so Build opens on the first visit
+    if (!entered) query('#buildDrawer').open = true;
+    entered = true;
+    // A parked Arcology comes back as it was, undo included
+    if (!data) load();
+    else if (!hooks.puzzleUi.showWorld(WORLD)) install(data.arcology.draft || data.arcology.filed);
+    render();
+  });
+  app.structureListeners.push((result, phase) => {
+    if (phase !== 'start' || !here()) return;
+    message = '';
+    queueSave();
+    render();
+  });
+  hooks.residents.onChange(() => {
+    if (!here()) return;
+    queueSave();
+    render();
+    hooks.puzzleUi.refreshTray();
+  });
+  app.selectListeners.push(renderSkins);
+  hooks.api.onChange((user) => {
+    if (user) return;
+    data = null;
+    puzzle = null;
+  });
+  render();
+
+  return { refuseMove, load, state: () => data };
+}

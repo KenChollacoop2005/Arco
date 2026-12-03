@@ -42,7 +42,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   const copyListeners = [];
 
   // The wiring tool pauses placing, moving and module keys
-  const active = () => (app.mode === 'generate' || app.mode === 'puzzle') && !app.tool;
+  const active = () => (app.mode === 'generate' || app.mode === 'puzzle' || app.mode === 'arcology') && !app.tool;
+  // Arcology tray tab: Owned or Basic; entries without a tab always show
+  const trayTab = () => (document.querySelector('input[name="arcologyTray"]:checked') || { value: '' }).value;
+  let emptyText = '';
   const cards = () => tray || entries;
 
   for (const value of [ALL, ...Object.keys(CATEGORY_COPY)]) {
@@ -59,16 +62,27 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   // Saved modules that pass the search and the category filter
   function shown() {
     const text = search.value.trim().toLowerCase();
+    const tab = trayTab();
     return cards().filter((entry) => {
       const family = FAMILIES[entry.variant.family];
+      if (entry.tab && entry.tab !== tab) return false;
       if (category.value !== ALL && family.category !== category.value) return false;
       return !text || family.label.toLowerCase().includes(text) || family.id.includes(text) || family.group.toLowerCase().includes(text);
     });
   }
 
   function refreshPalette() {
-    query('#buildEmpty').hidden = cards().length > 0;
-    renderBuildCards(palette, shown(), { onPick: pick, onDrag: (entry) => pick(entry, true), pressedKey: picked ? picked.key : '' });
+    const list = shown();
+    const empty = query('#buildEmpty');
+    empty.hidden = (emptyText ? list : cards()).length > 0;
+    empty.textContent = emptyText || COPY.buildEmpty;
+    renderBuildCards(palette, list, { onPick: pick, onDrag: (entry) => pick(entry, true), onRefuse: (entry) => refuse(entry.refused), pressedKey: picked ? picked.key : '' });
+  }
+
+  // A card that cannot be placed now says why
+  function refuse(reason) {
+    status.textContent = reason;
+    refusedNote(reason);
   }
 
   const isCopy = () => !!picked && picked.key.startsWith(COPY_PREFIX);
@@ -227,6 +241,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   query('#buildDelete').addEventListener('click', remove);
   query('#buildReturn').addEventListener('click', remove);
   search.addEventListener('input', refreshPalette);
+  for (const input of document.querySelectorAll('input[name="arcologyTray"]')) input.addEventListener('change', refreshPalette);
   category.addEventListener('change', refreshPalette);
 
   canvas.addEventListener('pointermove', (event) => {
@@ -327,6 +342,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       pick(null);
       return true;
     }
+    if (picked.refused) {
+      refuse(picked.refused);
+      return true;
+    }
     const result = ghost.ok ? build.place(ghost.instance) : ghost;
     if (result.ok) apply(new Set([result.id]));
     else {
@@ -374,9 +393,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     refreshGhost();
   });
 
-  // Puzzle tray in place of the saved modules, or null for the sandbox
-  function setTray(next) {
+  // Puzzle tray in place of the saved modules, or null for the sandbox; empty: text for an empty tab
+  function setTray(next, { empty = '' } = {}) {
     tray = next;
+    emptyText = next ? empty : '';
     if (picked && !isCopy()) {
       const same = cards().find((entry) => entry.key === picked.key);
       picked = same && same.count > 0 ? same : null;
@@ -496,6 +516,11 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       build.undo();
     },
     setTray,
+    // Same modules with new variants, as one undo step, for a skin change
+    swap(list) {
+      build.replace(list);
+      step(true);
+    },
     // Parks and brings back one whole build, history included
     snapshot: () => build.snapshot(),
     restore(state) {

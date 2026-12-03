@@ -26,9 +26,13 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   let shown = null;
   // Owned records get their row id, since puzzle ids like r1 repeat across days
   const ownedRecords = () => owned().residents.map((entry) => ({ ...entry.record, id: `owned-${entry.id}` }));
-  const groupOf = (group) => (group === 'owned' ? ownedRecords() : visitorsOf(store.list()));
+  // Former residents left on a notice; their cards keep the stamp
+  const formerRecords = () => (owned().former || []).map((entry) => ({ ...entry.record, id: `former-${entry.id}` }));
+  const groupOf = (group) => (group === 'owned' ? ownedRecords() : group === 'former' ? formerRecords() : visitorsOf(store.list()));
+  const ownedEntryOf = (group) => (group === 'owned' ? owned().residents : group === 'former' ? owned().former || [] : []);
+  const shownEntry = () => (shown ? ownedEntryOf(shown.group).find((entry) => entry.record.looks === shown.looks) || null : null);
   const shownRecord = () => (shown ? groupOf(shown.group).find((entry) => entry.looks === shown.looks) || null : null);
-  const shownPerk = () => (shown && shown.group === 'owned' ? (owned().residents.find((entry) => entry.record.looks === shown.looks) || {}).perk || null : null);
+  const shownPerk = () => (shown && shown.group !== 'visitor' ? (shownEntry() || {}).perk || null : null);
   const figures = new Map();
   const figureOf = (record) => {
     if (!figures.has(record.looks)) figures.set(record.looks, makeFigure(record.looks));
@@ -61,6 +65,7 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
       renderResidentCard(detail, record, {
         nameOf,
         perk: shownPerk(),
+        notice: !!(shownEntry() || {}).notice || (!!shown && shown.group === 'former'),
         equipped: (entry) => account.user()?.avatar?.looks === entry.looks,
         equip: (entry) => account.setAvatar({ looks: entry.looks, name: entry.name }),
       });
@@ -68,6 +73,7 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
     const pressed = (group) => (record && shown.group === group ? record.id : null);
     renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned') });
     renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'visitor'), pressedId: pressed('visitor'), shownId: pressed('visitor') });
+    renderResidentCards(query('#formerList'), formerRecords(), { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'former'), pressedId: pressed('former'), shownId: pressed('former') });
     // Each card gets a remove button, like module cards
     [...list.children].forEach((card, index) => {
       const entry = records[index];

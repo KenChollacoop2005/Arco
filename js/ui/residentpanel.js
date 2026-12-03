@@ -60,7 +60,7 @@ export function setupResidentPanel(app, residents, hooks) {
     moveButton.disabled = record.home === null || !!placing;
     backButton.disabled = record.home === null || !!placing;
     // Daily residents join the Collection only through the server's offers
-    query('#residentSave').hidden = app.mode === 'puzzle' && app.world === 'daily';
+    query('#residentSave').hidden = (app.mode === 'puzzle' && app.world === 'daily') || app.mode === 'arcology';
   }
 
   function render() {

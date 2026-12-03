@@ -4,7 +4,7 @@ const OPEN = 'open'; // stored value for an open drawer
 const CLOSED = 'closed'; // stored value for a closed drawer
 
 const quiet = new WeakSet(); // drawers set by code, whose next toggle is not stored
-const inPuzzle = () => document.body.dataset.mode === 'puzzle';
+const inPuzzle = () => document.body.dataset.mode === 'puzzle' || document.body.dataset.mode === 'arcology';
 
 // One drawer: starts as stored, else its default, and remembers changes while remember() holds
 export function bindDrawer(drawer, key, fallback = CLOSED, remember = () => true) {

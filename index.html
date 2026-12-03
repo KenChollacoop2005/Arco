@@ -43,6 +43,16 @@
         <ul id="scoreRuleList"></ul>
       </div>
     </div>
+    <!-- Arcology status: Bricks used of capacity, residents housed, notices; opens the breakdown -->
+    <div class="arcology-status arcology-only" id="arcologyStatusWrap">
+      <button type="button" class="arcology-status-button" id="arcologyStatus" aria-expanded="false" aria-controls="arcologyBreakdown">
+        <span class="arcology-status-label" data-copy="arcologyBricksLabel"></span>
+        <span class="arcology-bar" aria-hidden="true"><span class="arcology-bar-fill" id="arcologyBarFill"></span></span>
+        <strong class="arcology-bricks" id="arcologyBricks"></strong>
+        <span class="arcology-meta"><span id="arcologyHoused"></span><span class="arcology-pending" id="arcologyPending"></span></span>
+      </button>
+      <div class="arcology-breakdown" id="arcologyBreakdown" hidden></div>
+    </div>
     <div class="topbar-right">
       <!-- Collection and Arcology sit with the player's own things -->
       <nav class="tabs tabs-own" role="tablist" aria-label="Yours">
@@ -85,6 +95,20 @@
   <aside class="column column-left" id="leftColumn" aria-label="Tools">
     <div class="mode-pane" data-pane="generate">
       <!-- Puzzle box: Submit and Reset first, then the intro card -->
+      <!-- Arcology commands: File plans first, then Revert, notices and help -->
+      <section class="panel arcology-panel arcology-only" id="arcologyPanel" aria-label="Arcology">
+        <div class="drawer-body">
+          <button type="button" class="primary" id="arcologyFile" data-copy="arcologyFile" disabled></button>
+          <button type="button" class="plain" id="arcologyRevert" data-copy="arcologyRevert" disabled></button>
+          <p class="status arcology-state" id="arcologyState" role="status"></p>
+          <div class="arcology-notices">
+            <p class="sheet-kicker" data-copy="arcologyNoticesTitle"></p>
+            <ul class="arcology-notice-list" id="arcologyNotices"></ul>
+          </div>
+          <button type="button" class="plain puzzle-howto" id="arcologyHow" data-copy="arcologyHow"></button>
+        </div>
+      </section>
+
       <section class="panel puzzle-panel puzzle-only" id="puzzlePanel" aria-label="Puzzle">
         <div class="drawer-body">
           <span class="tip-wrap" id="puzzleSubmitWrap">
@@ -247,6 +271,10 @@
             <button type="button" class="plain" id="showLines" data-copy="showLines" data-copy-title="showLinesTitle" aria-pressed="false"></button>
             <button type="button" class="plain sandbox-only" id="newResident" data-copy="newResident"></button>
           </div>
+          <fieldset class="seg pair arcology-only" aria-label="Pieces">
+            <label><input type="radio" name="arcologyTray" value="owned" checked><span data-copy="arcologyOwnedTab"></span></label>
+            <label><input type="radio" name="arcologyTray" value="basic"><span data-copy="arcologyBasicTab"></span></label>
+          </fieldset>
           <div class="field-row">
             <input type="search" id="buildSearch" class="search" data-copy-placeholder="searchModules" aria-label="Search saved modules" autocomplete="off" spellcheck="false">
             <select id="buildCategory" class="select" aria-label="Category"></select>
@@ -311,6 +339,14 @@
       </div>
     </details>
     </section>
+    <!-- Skin drawer: an owned piece in the Arcology wears a saved design -->
+    <details class="panel skin-panel arcology-only" id="skinPanel" data-drawer-key="arco.drawer.skin" data-drawer-default="open" hidden>
+      <summary data-copy="arcologySkin"></summary>
+      <div class="drawer-body">
+        <ul class="cards skin-cards" id="skinCards"></ul>
+        <p class="hint" data-copy="arcologySkinNote"></p>
+      </div>
+    </details>
     <!-- Action box, then the Resident drawer last on the right -->
     <section class="panel action-panel" aria-label="Module actions">
       <div class="button-grid">

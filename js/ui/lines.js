@@ -41,7 +41,7 @@ export function setupLines(app, hooks) {
 
   // Carrying a resident: ports and lines take no hover or click
   const blocked = () => !!(hooks.blocked && hooks.blocked());
-  const enabled = () => !!app.structure && (app.mode === 'generate' || app.mode === 'puzzle') && !blocked();
+  const enabled = () => !!app.structure && (app.mode === 'generate' || app.mode === 'puzzle' || app.mode === 'arcology') && !blocked();
   const portsNow = () => {
     const flows = hooks.flows();
     return flows ? flows.ports.filter(playablePort) : [];
@@ -123,7 +123,7 @@ export function setupLines(app, hooks) {
     const byId = new Map(hooks.modules().map((instance) => [instance.id, instance]));
     const ports = portStates(shownPorts(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) }));
     // Sandbox rings only on hovered or selected modules; puzzles keep every ring
-    hooks.marks.setPorts(ports, { idleRings: app.mode === 'puzzle' });
+    hooks.marks.setPorts(ports, { idleRings: app.mode === 'puzzle' || app.mode === 'arcology' });
   }
 
   function say(message) {

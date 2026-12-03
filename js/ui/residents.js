@@ -5,7 +5,8 @@ import { makeFigure } from '../core/figure.js';
 
 // Resident state for the main view: records, homes, evaluations and scene marks
 // wiring: the build's manual connections and cuts now
-export function setupResidents(app, { marks, scorer, wiring = () => null }) {
+// refuse(id, home): true when a move is not allowed here; it says why itself
+export function setupResidents(app, { marks, scorer, wiring = () => null, refuse = () => false }) {
   let records = [];
   let places = {};
   let evaluations = new Map();
@@ -130,6 +131,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null }) {
     setRecords,
     // Moves one resident into a home with room, or out with null
     assign(id, home) {
+      if (refuse(id, home)) return false;
       const next = assignResident(records, modulesNow(), id, home);
       if (!next) return false;
       setRecords(next);

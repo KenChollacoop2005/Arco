@@ -102,8 +102,16 @@ export function setupPuzzle(app, hooks) {
   const saved = hooks.readSetting(KIND_SETTING, 'daily');
   if (KINDS.includes(saved)) query(`input[name="puzzleKind"][value="${saved}"]`).checked = true;
 
+  // Worlds other screens keep here, like the Arcology: {puzzle, tray(modules)}
+  const externals = new Map();
+
   // Tray cards with counts left and thumbnails once built
   function refreshTray(modules) {
+    const external = externals.get(app.world);
+    if (external && !app.showingPar) {
+      hooks.builder.setTray(external.tray(modules));
+      return;
+    }
     if (!app.puzzle || app.showingPar) {
       hooks.builder.setTray(app.world === SANDBOX ? null : []);
       return;
@@ -184,8 +192,9 @@ export function setupPuzzle(app, hooks) {
   function apply(world) {
     const state = parked.get(world) || { build: EMPTY_BUILD, records: [], stream: null };
     app.world = world;
-    app.game = games.get(world) || null;
-    app.puzzle = app.game ? app.game.puzzle : null;
+    const external = externals.get(world);
+    app.game = external ? null : games.get(world) || null;
+    app.puzzle = external ? external.puzzle : app.game ? app.game.puzzle : null;
     hooks.builder.restore(state.build);
     app.stream = state.stream;
     refreshTray(state.build.modules);
@@ -363,6 +372,28 @@ export function setupPuzzle(app, hooks) {
     submit,
     renderSubmit,
     showPar,
+    thumbOf,
+    // Shows another screen's world: its stand-in puzzle, tray, build and residents
+    openWorld(world, { puzzle, tray, build, records }) {
+      externals.set(world, { puzzle, tray });
+      parked.set(world, { build, records, stream: null });
+      if (app.world === world) app.world = null;
+      show(world);
+    },
+    // Shows a world opened before, as it was parked; false when there is none
+    showWorld(world) {
+      if (!externals.has(world)) return false;
+      show(world);
+      return true;
+    },
+    // A new stand-in puzzle for a world on show, for a skin or resident change
+    setWorldPuzzle(world, puzzle) {
+      const external = externals.get(world);
+      if (!external) return;
+      external.puzzle = puzzle;
+      if (app.world === world) app.puzzle = puzzle;
+    },
+    refreshTray: () => refreshTray(app.structure ? app.structure.modules : []),
     // Back to the player's own layout
     hidePar() {
       if (app.showingPar) show(app.world);

@@ -132,7 +132,6 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
       card.classList.toggle('is-shown', piece.id === shownPiece);
       return card;
     }));
-    query('#formerList').replaceChildren(...state.former.map((entry) => node('li', 'card owned-card', entry.record.name)));
     renderOffers();
   }
 
