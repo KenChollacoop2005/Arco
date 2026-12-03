@@ -3,6 +3,7 @@ import {
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
+  RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -17,6 +18,7 @@ import { walkingNetwork } from './walking.js';
 import { lightPlan } from './lights.js';
 
 const LOOKS_SALT = 0x10c5; // keeps the looks seed apart from the trait rolls
+const RARITY_TRAIT_SALT = 0x7a3f; // keeps rarity trait rolls apart from the base roll
 const SIDE_DIRS = 4; // analysis face dirs below this are walls
 
 // Families counted as industry
@@ -207,10 +209,10 @@ function rollTrait(rng, kind, setup, chosen) {
 export function rollResident(seed, id, setup = {}) {
   const rng = makeRng(mixSeed(seed >>> 0, hashString(String(id))));
   const chosen = [];
-  const take = (kind, count) => {
+  const take = (kind, count, source = rng) => {
     const out = [];
     for (let slot = 0; slot < count; slot++) {
-      const trait = rollTrait(rng, kind, setup, chosen);
+      const trait = rollTrait(source, kind, setup, chosen);
       if (!trait) break;
       chosen.push(trait);
       out.push(trait);
@@ -220,9 +222,19 @@ export function rollResident(seed, id, setup = {}) {
   const wants = take('want', rng.int(...RESIDENT_WANTS));
   // Puzzles may set the hate range and dream chance (the weekly ramp)
   const hates = take('hate', rng.int(...(setup.hates || RESIDENT_HATES)));
-  const dream = rng.chance(setup.dream === undefined ? RESIDENT_DREAM_CHANCE : setup.dream) ? take('dream', 1)[0] || null : null;
+  let dream = rng.chance(setup.dream === undefined ? RESIDENT_DREAM_CHANCE : setup.dream) ? take('dream', 1)[0] || null : null;
+  // Rarity adds traits on its own stream, so a Common rolls as before
+  const rarity = RARITY_EXTRAS[setup.rarity] ? setup.rarity : null;
+  if (rarity && rarity !== DEFAULT_RESIDENT_RARITY) {
+    const extra = RARITY_EXTRAS[rarity];
+    const rare = makeRng(mixSeed(seed >>> 0, RARITY_TRAIT_SALT + hashString(String(id))));
+    wants.push(...take('want', extra.wants, rare));
+    hates.push(...take('hate', extra.hates, rare));
+    if (extra.dream) dream = { kind: 'dream', id: 'tall', floors: rare.int(...DEMANDING_DREAM_FLOORS) };
+  }
   const strip = ({ kind, ...rest }) => rest;
   return {
+    ...(rarity && rarity !== DEFAULT_RESIDENT_RARITY ? { rarity } : {}),
     id,
     name: residentName(mixSeed(seed >>> 0, hashString('name:' + id)), setup.names || []),
     looks: mixSeed(seed >>> 0, LOOKS_SALT + hashString(String(id))),

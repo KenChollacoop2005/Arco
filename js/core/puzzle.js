@@ -14,6 +14,7 @@ import { generate } from './generator.js';
 import { restLevel } from './build.js';
 import { powerRole } from './power.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
+import { residentRarity } from './rarity.js';
 import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome } from './residents.js';
 import { scoreLayout } from './scoring.js';
 import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring, mapWiring } from './wiring.js';
@@ -459,8 +460,8 @@ function trimToCaps(rng, modules, residents) {
 const needsMet = (evaluations) => evaluations.every((result) => result.home !== null && result.needs.every((need) => need.met));
 
 // One try at a puzzle from a seed: {puzzle} or {problems}
-// week: row of the weekly ramp (residents, hates, dream chance)
-function tryPuzzle(seed, week) {
+// week: row of the weekly ramp (residents, hates, dream chance); rarityWeek: weekday for Daily rarity, or null
+function tryPuzzle(seed, week, rarityWeek = null) {
   const rng = makeRng(mixSeed(hashString(seed), PUZZLE_SALT));
   const count = week.residents;
   const generated = generate({ seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES });
@@ -496,6 +497,7 @@ function tryPuzzle(seed, week) {
   const servedRoom = answer.modules.filter((instance) => servedIds.has(instance.id)).reduce((sum, instance) => sum + residentCapacity(instance), 0);
   if (servedRoom < count) return { problems: ['too-few-homes'] };
   const ids = Array.from({ length: count }, (unused, index) => `r${index + 1}`);
+  const rarities = Object.fromEntries(ids.map((id) => [id, rarityWeek === null ? null : residentRarity(seed, id, rarityWeek)]));
   // Answer homes, all with water and power
   const assignments = {};
   const siteRoom = roomyHomes(split.site, {}, servedIds);
@@ -514,7 +516,7 @@ function tryPuzzle(seed, week) {
   for (let attempt = 0; attempt < PUZZLE_TRAIT_TRIES && !chosen; attempt++) {
     const amenities = makeRng(mixSeed(hashString(seed), attempt + AMENITY_SALT)).shuffle([...AMENITY_TYPES]).slice(0, PUZZLE_AMENITY_TYPES).sort();
     const residents = [];
-    for (const [index, id] of ids.entries()) residents.push(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null }));
+    for (const [index, id] of ids.entries()) residents.push(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null, rarity: rarities[id] }));
     if (!residents.every((resident) => traitsOf(resident).length > 0)) continue;
     const added = missingPieces(makeRng(mixSeed(hashString(seed), attempt + ADDED_SALT)), residents, answer.modules);
     if (split.rest.length + added.length + PUZZLE_DECOYS[0] > PUZZLE_TRAY_PIECES[1]) continue;
@@ -564,7 +566,7 @@ export function generatePuzzle(seedText, { id = null, onTry = null, date = null,
   for (let reroll = 0; reroll < PUZZLE_REROLLS; reroll++) {
     if (onTry && reroll > 0) onTry(reroll);
     const seed = reroll === 0 ? String(seedText) : `${seedText}#${reroll}`;
-    const result = tryPuzzle(seed, weekRow(week));
+    const result = tryPuzzle(seed, weekRow(week), date ? week : null);
     if (result.puzzle) return { ...result.puzzle, id: id || seed, rerolls: reroll, week, ...(date ? { date } : {}) };
     tried.push({ seed, problems: result.problems });
   }

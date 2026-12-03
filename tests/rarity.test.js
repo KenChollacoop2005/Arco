@@ -64,8 +64,10 @@ test('the place of saving wins over any source the record carried, and reads as 
 test('the server keeps browser sources and a past collected time, and drops granted ones', () => {
   const now = 1800000000000;
   assert.deepEqual(serverData('residents', { name: 'Bo', source: 'sandbox', collected: now - 5 }, now), { name: 'Bo', source: 'sandbox', collected: now - 5, rarity: 'common', event: null, heldItem: null });
-  const granted = serverData('residents', { name: 'Bo', source: 'code:instagram', collected: now + 99, rarity: 'exotic' }, now);
-  assert.deepEqual(granted, { name: 'Bo', collected: now, rarity: 'common', event: null, heldItem: null });
+  assert.deepEqual(serverData('residents', { name: 'Bo', source: 'infinite', collected: now + 99, rarity: 'exotic' }, now), { name: 'Bo', source: 'infinite', collected: now, rarity: 'common', event: null, heldItem: null });
+  // Run F1: a granted or Daily source is never synced; only the server makes those residents
+  assert.equal(serverData('residents', { name: 'Bo', source: 'code:instagram', collected: now + 99, rarity: 'exotic' }, now), null);
+  assert.equal(serverData('residents', { name: 'Bo', source: 'daily' }, now), null);
 });
 
 test('board rows take their look from the same frame lookup as the avatar', async () => {
