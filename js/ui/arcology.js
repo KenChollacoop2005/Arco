@@ -395,10 +395,15 @@ export function setupArcology(app, hooks) {
     hooks.puzzleUi.refreshTray();
   });
   app.selectListeners.push(renderSkins);
+  // Another account, or none: the next visit loads afresh
+  let owner = hooks.api.user() ? hooks.api.user().id : null;
   hooks.api.onChange((user) => {
-    if (user) return;
+    const id = user ? user.id : null;
+    if (id === owner) return;
+    owner = id;
     data = null;
     puzzle = null;
+    entered = false;
   });
   render();
 
