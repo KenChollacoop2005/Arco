@@ -47,6 +47,7 @@ const POST_HALF_MM = 1.2; // gallery post half width
 const RAMP_LIP_MM = 1.5; // ramp low end
 const STEP_COUNT_PER_CELL = 5; // steps across one cell
 const CLIMB_RAIL_MM = 6; // railing top over the nosings or the slope
+const RAMP_CURB_MM = 2.5; // ramp curb above the slope, plain body
 const BENCH_MM = [10, 2.8, 2.5]; // bench length, depth, height
 const BUSH_MM = [2, 3.6]; // bush radius range
 const BUSH_NECK = 0.4; // bush base as share of radius
@@ -702,7 +703,15 @@ const RECIPES = {
     const top = length - kit.inset;
     kit.add('concrete', cross(alongX, [[clear, 0], [top, 0], [top, kit.H], [clear, RAMP_LIP_MM]], clear, width - clear));
     // Railing a constant height over the slope, foot to top landing
-    climbRail(kit, alongX, width, [[clear, 0], [top, 0], [top, kit.H + CLIMB_RAIL_MM], [clear, RAMP_LIP_MM + CLIMB_RAIL_MM]]);
+    if (kit.forms) {
+      climbRail(kit, alongX, width, [[clear, 0], [top, 0], [top, kit.H + CLIMB_RAIL_MM], [clear, RAMP_LIP_MM + CLIMB_RAIL_MM]]);
+      return;
+    }
+    // Plain body for lines and ports: the curbs as before
+    const level = clear + ((top - clear) * (kit.H - RAMP_LIP_MM - RAMP_CURB_MM)) / (kit.H - RAMP_LIP_MM);
+    const curb = [[clear, 0], [top, 0], [top, kit.H], [level, kit.H], [clear, RAMP_LIP_MM + RAMP_CURB_MM]];
+    kit.add('concrete', cross(alongX, curb, clear, clear + THIN_MM));
+    kit.add('concrete', cross(alongX, curb, width - clear - THIN_MM, width - clear));
   },
 
   deck(kit) {
@@ -908,7 +917,9 @@ const RECIPES = {
     }
     // Railing a constant height over the nosings, foot to top landing
     const last = clear + (count - 1) * tread;
-    climbRail(kit, true, kit.D, [[clear, 0], [top, 0], [top, kit.H + CLIMB_RAIL_MM], [last, kit.H + CLIMB_RAIL_MM], [clear, rise + CLIMB_RAIL_MM]]);
+    if (kit.forms) climbRail(kit, true, kit.D, [[clear, 0], [top, 0], [top, kit.H + CLIMB_RAIL_MM], [last, kit.H + CLIMB_RAIL_MM], [clear, rise + CLIMB_RAIL_MM]]);
+    // Plain body for lines and ports: the stringer as before
+    else kit.add('concrete', prismY([[clear, 0], [top, 0], [top, kit.H], [clear, Math.min(kit.H, rise + RAMP_CURB_MM)]], clear, clear + THIN_MM));
   },
 
   planter(kit) {
@@ -1240,6 +1251,8 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 // Options: dress adds render-only accents
 export function buildRecipe(variant, clearance, options = {}) {
   const kit = createKit(variant, clearance);
+  // Mesh builds only: climb railings; routing reads the plain body
+  kit.forms = !!options.forms;
   RECIPES[variant.family](kit);
   // Amenity forms only in meshes; ports read the plain body
   if (options.forms && AMENITY_IDS.includes(variant.family)) formAmenity(kit, options.ports);

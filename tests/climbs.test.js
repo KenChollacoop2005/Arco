@@ -135,7 +135,7 @@ test('the steps railing runs a constant height over the nosings on the open side
   const RAIL_MM = 6; // railing top over the nosings, as in recipes.js
   const steps = piece('steps', '1x1', 1, 0, 1, 0, 0, 1);
   const railAt = (instance) => {
-    const { ops, kit } = buildRecipe(instance, CONNECTOR_CLEARANCE_MM);
+    const { ops, kit } = buildRecipe(instance, CONNECTOR_CLEARANCE_MM, { forms: true });
     const count = 5;
     const tread = (kit.W - kit.clear * 2) / count;
     const rise = kit.H / count;
