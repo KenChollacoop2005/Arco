@@ -6,6 +6,8 @@ import {
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
 import { checkPlacement, supportsUnder, validateStructure } from './placement.js';
+import { computeEffects, homeFits, mergeExtra, effectsKey } from './perkeffects.js';
+import { attachFx } from './fx.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 import { capKinds, isUtility, overCaps, weekIndex, weekRow, UTILITY_KIND } from './puzzlecaps.js';
 import { checkStability } from './stability.js';
@@ -121,7 +123,8 @@ const cellOk = (entry) => Array.isArray(entry.cell) && entry.cell.length === 3 &
 
 // Validity of a submitted layout: anchors kept, tray counts, placement, stability, homes with room
 // baseOf: makes or finds the serviceBase of the layout's modules
-export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
+// effectsOf(modules): perk and amenity effects for this layout (Arcology and Infinite), or none
+export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf = null } = {}) {
   const problems = [];
   if (!layout || !Array.isArray(layout.pieces) || !layout.residents || typeof layout.residents !== 'object') return { ok: false, problems: ['bad-layout'] };
   const wiring = parseWiring(layout.wires);
@@ -144,6 +147,8 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
     if (left.get(piece.key) < 0) problems.push('over-count');
   }
   const modules = layoutModules(puzzle, layout);
+  const effects = effectsOf ? effectsOf(modules) : null;
+  if (effects) attachFx(modules, effects);
   const world = worldFromModules(modules);
   const stream = streamFrom(puzzle.stream);
   // Pieces and moved site pieces first, then site
@@ -153,7 +158,7 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
   if (broken) problems.push(moved(broken) ? 'placement' : 'site-broken');
   if (problems.length === 0 && checkStability(modules.map(toBody)).status !== 'pass') problems.push('unstable');
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
-  const known = new Set(puzzle.residents.map((resident) => resident.id));
+  const known = new Map(puzzle.residents.map((resident) => [resident.id, resident]));
   const count = new Map();
   for (const [resident, home] of Object.entries(layout.residents)) {
     if (!known.has(resident)) problems.push('unknown-resident');
@@ -163,13 +168,37 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase } = {}) {
       problems.push('not-a-home');
       continue;
     }
-    count.set(home, (count.get(home) || 0) + 1);
-    if (count.get(home) > residentCapacity(instance)) problems.push('home-full');
+    if (!count.has(home)) count.set(home, []);
+    count.get(home).push(known.has(resident) ? known.get(resident).rarity : undefined);
+    if (!effects && count.get(home).length > residentCapacity(instance)) problems.push('home-full');
   }
+  // With effects: wards and packed rooms add room, wards for Commons only
+  if (effects) for (const [home, rarities] of count) if (!homeFits(byId.get(home), rarities, effects.homes)) problems.push('home-full');
   // Lines re-checked by the drawing rules, on a structure that is itself sound
   const unsound = problems.some((problem) => STRUCTURE_PROBLEMS.includes(problem));
-  if (!unsound && !wiringEmpty(wiring) && wiringProblems(baseOf(modules), wiring).length > 0) problems.push('bad-wire');
-  return { ok: problems.length === 0, problems: [...new Set(problems)] };
+  if (!unsound && !wiringEmpty(wiring)) {
+    const base = baseOf(modules);
+    if (effects) attachFx(base.modules, effects);
+    if (wiringProblems(base, wiring).length > 0) problems.push('bad-wire');
+  }
+  return { ok: problems.length === 0, problems: [...new Set(problems)], ...(effects ? { effects } : {}) };
+}
+
+// Perk and amenity effects of a layout; puzzle.effects: {arcology, residents: {id: {rarity, perks, notice}}, owned: {pieceKey: {rarity, seed, special}}, previous}
+export function layoutEffects(puzzle, layout, modules) {
+  const spec = puzzle.effects;
+  const keyOfPiece = new Map(layout.pieces.map((piece, index) => [PIECE_ID_BASE + index, piece.key]));
+  const owned = spec.owned || {};
+  const info = (id) => {
+    const entry = owned[keyOfPiece.get(id)];
+    return entry ? { owned: true, ...entry } : { owned: false };
+  };
+  const residents = puzzle.residents.map((resident) => {
+    const extra = (spec.residents || {})[resident.id] || {};
+    const home = layout.residents[resident.id];
+    return { key: resident.id, home: home === undefined ? null : home, rarity: extra.rarity || resident.rarity, perks: extra.perks || null, notice: !!extra.notice, wants: resident.wants };
+  });
+  return computeEffects({ modules, residents, info, previous: spec.previous || {}, arcology: !!spec.arcology });
 }
 
 // Assignments with every resident listed, unplaced as null
@@ -185,21 +214,25 @@ const keyOf = (puzzle, layout) => layoutKey(layout, residentExtras(puzzle.reside
 // Scores a layout; cache maps a structure and extras key to its results
 export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.par ? puzzle.par.points : 0 } = {}) {
   const baseOf = (modules) => baseFrom(cache, structureKey(layout), modules);
-  const validity = validateLayout(puzzle, layout, { baseOf });
+  // The Daily has no effects; the Arcology and Infinite set puzzle.effects
+  const effectsOf = puzzle.effects ? (modules) => layoutEffects(puzzle, layout, modules) : null;
+  const validity = validateLayout(puzzle, layout, { baseOf, effectsOf });
   if (!validity.ok) return { valid: false, problems: validity.problems, score: null, evaluations: [] };
-  const modules = layoutModules(puzzle, layout);
+  const effects = validity.effects || null;
+  const modules = attachFx(layoutModules(puzzle, layout), effects);
   const base = layout.wires ? baseOf(modules) : null;
+  if (base && effects) attachFx(base.modules, effects);
   const assignments = assignmentsOf(puzzle, layout);
-  const extra = residentExtras(puzzle.residents, assignments);
-  const key = layoutKey(layout, extra);
+  const extra = mergeExtra(residentExtras(puzzle.residents, assignments), effects);
+  const key = layoutKey(layout, extra) + effectsKey(effects);
   let results = cache && cache.get(key);
   if (!results) {
     results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false });
     if (cache) cache.set(key, results);
   }
-  const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
+  const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments, effects);
   const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
-  return { valid: true, problems: [], score, evaluations };
+  return { valid: true, problems: [], score, evaluations, ...(effects ? { effects } : {}) };
 }
 
 // Modules nothing else rests on

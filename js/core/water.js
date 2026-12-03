@@ -6,6 +6,7 @@ import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './g
 import { FAMILIES, hasPump, PT_WATER } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
+import { fxOf, pumpHead, demandWith } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -206,6 +207,7 @@ export function consumerStatus(node, solved, inLinks, noLink) {
 // Source, pump, main and consumer roles of one module
 function rolesOf(instance, roofOpen, powered, extra = {}) {
   const roles = [];
+  const fx = fxOf(instance);
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
   const live = !powered || powered.has(instance.id);
   if (pump && !live && UNPOWERED_TANKS.includes(instance.family)) {
@@ -214,16 +216,19 @@ function rolesOf(instance, roofOpen, powered, extra = {}) {
   } else if (pump && !live) {
     roles.push({ kind: 'main', supply: 0, head: null, row: pump, pumpOff: true });
   } else if (pump) {
-    const [own, head, throughput] = WATER_SOURCES[pump];
-    roles.push({ kind: 'pump', supply: own, head, throughput, row: pump });
+    const [own, , throughput] = WATER_SOURCES[pump];
+    roles.push({ kind: 'pump', supply: own + fx.supply, head: pumpHead(instance, pump), throughput, row: pump });
   } else if (SOURCE_FAMILIES[instance.family]) {
-    roles.push({ kind: 'source', supply: WATER_SOURCES[SOURCE_FAMILIES[instance.family]][0], head: null, row: SOURCE_FAMILIES[instance.family] });
+    // A lifted source pushes like a pump at gravity head, so it may climb a story
+    roles.push({ kind: 'source', supply: WATER_SOURCES[SOURCE_FAMILIES[instance.family]][0] + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: SOURCE_FAMILIES[instance.family] });
+  } else if (fx.rain > 0) {
+    roles.push({ kind: 'source', supply: fx.rain, head: null, row: 'rain' });
   }
   if (instance.family === 'watermain') roles.push({ kind: 'main', supply: 0, head: null });
   // A raised wheel passes water on; what passes by gravity turns it
   if (WHEEL_JUNCTIONS.includes(instance.family)) roles.push({ kind: 'main', supply: 0, head: null, wheel: true });
   const cells = instanceCells(instance).length;
-  const demand = (DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0) + (extra[instance.id] || 0);
+  const demand = demandWith((DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0), extra[instance.id] || 0);
   if (demand > 0) roles.push({ kind: 'consumer', supply: 0, head: null, demand });
   // A flat roof with nothing on it sheds rain from its gutter
   if (roofOpen && FAMILIES[instance.family].stack && roles.every((role) => role.kind === 'consumer')) roles.push({ kind: 'source', supply: WATER_SOURCES.roof[0], head: null, row: 'roof', roof: true });

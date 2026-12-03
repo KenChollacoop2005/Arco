@@ -2,7 +2,7 @@ import {
   ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
-  COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE,
+  COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS } from './grid.js';
@@ -12,6 +12,9 @@ import { makeRng, mixSeed, hashString } from './rng.js';
 import { serviceBase, emptyWiring, parseWiring } from './wiring.js';
 import { structureResults } from './residents.js';
 import { prewire, keepPassing } from './prewire.js';
+import { computeEffects, homeFits } from './perkeffects.js';
+
+const PERCENT = 100; // perk rent shares are in percent
 
 const STARTER_SALT = 0xa2c0; // keeps starter rolls apart from other rolls
 const RESIDENT_PREFIX = 'o'; // resident ids in a plan: o and the owned row id
@@ -67,9 +70,12 @@ export function rentShift(perk) {
 }
 
 // Rent by rarity, moved by a rent perk, halved while unhappy at the last filing
-export function rentOf(rarity, { half = false, perk = null } = {}) {
-  const full = Math.round((ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY]) * (1 + rentShift(perk)));
-  return half ? Math.floor(full * ARCOLOGY_HALF_RENT) : full;
+// mods: perk rent from the effects, {pct, flat, share}: percent added, Bricks added, then a share kept
+export function rentOf(rarity, { half = false, perk = null, mods = null } = {}) {
+  const pct = mods ? mods.pct / PERCENT : 0;
+  const full = Math.round((ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY]) * (1 + rentShift(perk) + pct)) + (mods ? mods.flat : 0);
+  const kept = mods && mods.share !== 1 ? Math.floor(full * mods.share) : full;
+  return half ? Math.floor(kept * ARCOLOGY_HALF_RENT) : kept;
 }
 
 // Residents a filing found unhappy, by plan key; they pay half rent until a later filing finds them happy
@@ -92,6 +98,52 @@ export function bricksOfKey(key, groups = []) {
 // Bricks a plan's pieces use, basic and owned
 export function bricksUsed(pieces, groups = []) {
   return pieces.reduce((sum, piece) => sum + bricksOfKey(piece.key, groups), 0);
+}
+
+// Bricks with perk discounts: per piece at least 1, then the Foreman's share off the basic total, rounded down
+export function bricksBreakdown(pieces, groups = [], effects = null) {
+  let basic = 0;
+  let owned = 0;
+  let saved = 0;
+  let added = 0;
+  pieces.forEach((piece, index) => {
+    const id = PIECE_ID_BASE + index;
+    const price = bricksOfKey(piece.key, groups);
+    const cut = effects ? effects.bricks.cut[id] || 0 : 0;
+    const more = effects ? effects.bricks.add[id] || 0 : 0;
+    const after = price > 0 && cut > 0 ? Math.max(1, price - cut) : price;
+    saved += price - after;
+    added += more;
+    if (basicByKey(piece.key)) basic += after + more;
+    else owned += after + more;
+  });
+  const share = effects ? effects.bricks.share : 0;
+  const foreman = share > 0 ? basic - Math.floor(basic * (1 - share / PERCENT)) : 0;
+  return { used: basic + owned - foreman, gross: bricksUsed(pieces, groups), basic: basic - foreman, owned, saved, added, foreman };
+}
+
+// Plan pieces as module instances, ids from 1000
+export function planModules(plan, groups = []) {
+  const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
+  return plan.pieces.map((piece, index) => (variants.has(piece.key) ? { ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 } : null)).filter(Boolean);
+}
+
+// What the effects need to know of each placed piece: owned or basic, rarity, seed, special
+export function pieceInfo(plan, groups = []) {
+  const byKey = new Map(groups.map((group) => [group.key, group]));
+  const info = new Map();
+  plan.pieces.forEach((piece, index) => {
+    const group = byKey.get(piece.key);
+    info.set(PIECE_ID_BASE + index, group ? { owned: true, rarity: group.rarity, seed: group.plain.seed, special: group.special !== undefined ? group.special : undefined } : { owned: false });
+  });
+  return (id) => info.get(id) || { owned: false };
+}
+
+// Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
+export function planEffects(plan, groups, residents, previous = {}) {
+  const modules = planModules(plan, groups);
+  const list = Object.entries(plan.residents).filter(([key]) => residents[key] && residents[key].status !== 'former').map(([key, home]) => ({ key, home, rarity: residents[key].rarity, perks: residents[key].perks || null, notice: !!residents[key].notice, wants: residents[key].wants || [] }));
+  return computeEffects({ modules, residents: list, info: pieceInfo(plan, groups), previous, arcology: true });
 }
 
 // A worn design: the piece keeps its seed, so ports and function stay; sk is the look, the mask the accepting faces
@@ -159,9 +211,9 @@ export function cleanPlan(raw) {
   };
 }
 
-// Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, half, perk}
-// Returns the problems, Bricks used and capacity
-export function planProblems(plan, { groups, residents }) {
+// Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, half, perk, perks}, previous facts
+// Returns the problems, Bricks used and capacity, with the perk effects and the Bricks breakdown
+export function planProblems(plan, { groups, residents, previous = {} }) {
   const problems = [];
   const left = new Map(groups.map((group) => [group.key, group.copies]));
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
@@ -189,14 +241,17 @@ export function planProblems(plan, { groups, residents }) {
       problems.push('not-a-home');
       continue;
     }
-    room.set(home, (room.get(home) || 0) + 1);
-    if (room.get(home) > residentCapacity(variant)) problems.push('home-full');
+    if (!room.has(home)) room.set(home, { variant, rarities: [] });
+    room.get(home).rarities.push(owned.rarity);
     deployed.push(key);
   }
-  const used = bricksUsed(plan.pieces, groups);
-  const capacity = capacityOf(deployed.map((key) => residents[key]));
-  if (used > capacity.total) problems.push('over-bricks');
-  return { problems: [...new Set(problems)], used, capacity, deployed };
+  const effects = planEffects({ ...plan, residents: Object.fromEntries(deployed.map((key) => [key, plan.residents[key]])) }, groups, residents, previous);
+  // Wards and packed rooms add room; wards take Commons only
+  for (const [home, { variant, rarities }] of room) if (!homeFits({ ...variant, id: home }, rarities, effects.homes)) problems.push('home-full');
+  const bricks = bricksBreakdown(plan.pieces, groups, effects);
+  const capacity = capacityOf(deployed.map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null })));
+  if (bricks.used > capacity.total) problems.push('over-bricks');
+  return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks };
 }
 
 // Plan layout for the shared puzzle scorer
@@ -206,25 +261,34 @@ export const planLayout = (plan) => ({ pieces: plan.pieces, residents: { ...plan
 export function residentFacts(evaluation, segments) {
   const asked = evaluation.needs.length + evaluation.wants.length;
   const met = evaluation.needs.filter((need) => need.met).length + evaluation.wants.filter((want) => want.met).length;
-  return { asked, met, hates: evaluation.hates.filter((hate) => hate.triggered).length, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)) };
+  const facts = { asked, met, hates: evaluation.hates.filter((hate) => hate.triggered).length, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)) };
+  // With effects: the boost and whether every want was met (Landlord)
+  if (evaluation.boost === undefined) return facts;
+  return { ...facts, boost: Math.max(-HAPPY_BOOST_MAX, Math.min(HAPPY_BOOST_MAX, evaluation.boost)), wants: evaluation.wants.every((want) => want.met) };
 }
 
-// Checked facts or null
+// Checked facts or null; boost and wants are optional (filings before perks)
 export function cleanFacts(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const { asked, met, hates, happy, segments } = raw;
   if (![asked, met, hates, segments].every((value) => Number.isInteger(value) && value >= 0) || met > asked || segments > HAPPY_SEGMENTS || typeof happy !== 'boolean') return null;
-  return { asked, met, hates, happy, segments };
+  if (raw.boost === undefined && raw.wants === undefined) return { asked, met, hates, happy, segments };
+  const boost = raw.boost === undefined ? 0 : raw.boost;
+  if (!Number.isFinite(boost) || Math.abs(boost) > HAPPY_BOOST_MAX) return null;
+  if (raw.wants !== undefined && typeof raw.wants !== 'boolean') return null;
+  return { asked, met, hates, happy, segments, boost, wants: raw.wants === undefined ? happy : raw.wants };
 }
 
 // Needs and wants a Common must have met: half, rounded down, at least one
 export const commonsNeed = (asked) => Math.max(COMMON_DEPART_MIN, Math.floor(asked * COMMON_DEPART_SHARE));
 
-const shareMet = (facts) => (facts.asked === 0 ? 1 : facts.met / facts.asked);
+// Met with happiness boosts counted as wants met, never past what was asked
+const metWithBoost = (facts) => Math.max(0, Math.min(facts.asked, facts.met + (facts.boost || 0)));
+const shareMet = (facts) => (facts.asked === 0 ? 1 : metWithBoost(facts) / facts.asked);
 
 // Departure rule: true when the resident stays after this filing
 export function staysOn(temperament, facts) {
-  if (temperament === COMMON_TEMPERAMENT) return facts.asked === 0 || facts.met >= commonsNeed(facts.asked);
+  if (temperament === COMMON_TEMPERAMENT) return facts.asked === 0 || metWithBoost(facts) >= commonsNeed(facts.asked);
   if (temperament === 'all-needs') return facts.met === facts.asked;
   if (temperament === 'perfectly-happy') return facts.happy;
   if (temperament === 'no-hates') return facts.hates === 0;
@@ -235,6 +299,28 @@ export function staysOn(temperament, facts) {
 // Deployed residents who get a notice now: a failed rule and no notice yet; a notice is never taken back
 export function newNotices(deployed, factsByKey) {
   return deployed.filter((entry) => !entry.notice && !staysOn(entry.temperament, factsByKey[entry.key] || { asked: 1, met: 0, hates: 0, happy: false, segments: 0 })).map((entry) => entry.key);
+}
+
+const NO_FACTS = { asked: 1, met: 0, hates: 0, happy: false, segments: 0 }; // facts of a resident nobody reported
+
+// One filing's outcome: notices, a clinic grace or a Superintendent warning instead, and who recovers or reveals their rule
+// deployed: [{key, rarity, temperament, notice, graceUsed, warned}]; effects: the plan's perk effects
+export function filingOutcome(deployed, factsByKey, effects = null) {
+  const covered = new Set(effects ? effects.clinic : []);
+  let saves = effects ? effects.saves : 0;
+  const outcome = { notices: [], graced: [], warned: [], recovered: [], revealed: [] };
+  for (const entry of deployed) {
+    const facts = factsByKey[entry.key] || NO_FACTS;
+    if (facts.happy) outcome.recovered.push(entry.key);
+    if (entry.notice || staysOn(entry.temperament, facts)) continue;
+    if (covered.has(entry.key) && !entry.graceUsed) outcome.graced.push(entry.key);
+    else if (saves > 0 && PERK_SAVE_RARITIES.includes(entry.rarity) && !entry.warned) {
+      saves -= 1;
+      outcome.warned.push(entry.key);
+    } else outcome.notices.push(entry.key);
+  }
+  outcome.revealed = deployed.filter((entry) => (factsByKey[entry.key] || NO_FACTS).happy || outcome.notices.includes(entry.key)).map((entry) => entry.key);
+  return outcome;
 }
 
 // Starter pieces in placement order: fillers first so others may stand on them

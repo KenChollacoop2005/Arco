@@ -1,0 +1,109 @@
+import {
+  PERKS, PERK_DRAW, PERK_SCALE, PERKS_PER_RESIDENT, PERK_LUCK_REPEAT, PERK_ROUND, PERK_CAPPED_STATS, MENTOR_LIMIT, PREFERENCE_CHANCE,
+  PREFERENCE_TYPES, DEFAULT_RESIDENT_RARITY, RESIDENT_RARITIES,
+} from '../config.js';
+import { makeRng, mixSeed } from './rng.js';
+
+const PERK_SALT = 0x9e7c; // keeps perk rolls apart from other rolls
+const PREFERENCE_SALT = 0x4f1a; // keeps the housing preference roll apart
+const PERKS_VERSION = 1; // stored perks format
+const ROUND_DIGITS = 1e6; // float tidy after rounding to a step
+
+export const PERK_IDS = Object.keys(PERKS);
+export const UNIQUE_PERKS = PERK_IDS.filter((id) => PERKS[id].tier === 'exotic');
+export const LUCK_PERKS = PERK_IDS.filter((id) => PERKS[id].kind === 'luck');
+const tierIds = (tier) => PERK_IDS.filter((id) => PERKS[id].tier === tier);
+const tidy = (value) => Math.round(value * ROUND_DIGITS) / ROUND_DIGITS;
+const toStep = (value, step) => tidy(Math.round(value / step) * step);
+const rarityIn = (rarity) => (RESIDENT_RARITIES.includes(rarity) ? rarity : DEFAULT_RESIDENT_RARITY);
+
+// Upside range for a resident rarity: general perks scale, the rest keep their own
+export function perkRange(id, stat, rarity) {
+  const [low, high, step] = PERKS[id].up[stat];
+  const scale = PERKS[id].tier === 'general' ? PERK_SCALE[rarityIn(rarity)] || 1 : 1;
+  return [tidy(low * scale), tidy(high * scale), step];
+}
+
+// Where a value sits in its range, 0 to 1; a fixed value sits at the top
+export function perkPosition(id, stat, rarity, value) {
+  const [low, high] = perkRange(id, stat, rarity);
+  if (high <= low) return 1;
+  return Math.max(0, Math.min(1, (value - low) / (high - low)));
+}
+
+function rollOne(rng, id, rarity) {
+  const values = {};
+  for (const stat of Object.keys(PERKS[id].up)) {
+    const [low, high, step] = perkRange(id, stat, rarity);
+    const raw = low + rng.next() * (high - low);
+    values[stat] = Math.max(toStep(low, step), Math.min(toStep(high, step), toStep(raw, step)));
+  }
+  return { id, values };
+}
+
+// Perks for a newly acquired resident, from their seed and rarity; replays the same every time
+export function rollPerks(seed, rarity) {
+  const tier = rarityIn(rarity);
+  const rng = makeRng(mixSeed(seed >>> 0, PERK_SALT));
+  const perks = [];
+  if (tier === 'exotic') perks.push(rollOne(rng, rng.pick(UNIQUE_PERKS), tier));
+  for (let count = 0; count < PERKS_PER_RESIDENT; count++) {
+    const drawn = rng.weighted(PERK_DRAW[tier] || PERK_DRAW[DEFAULT_RESIDENT_RARITY]);
+    const open = tierIds(drawn).filter((id) => !perks.some((perk) => perk.id === id));
+    if (open.length > 0) perks.push(rollOne(rng, rng.pick(open), tier));
+  }
+  const prefer = makeRng(mixSeed(seed >>> 0, PREFERENCE_SALT));
+  const prefers = prefer.next() < PREFERENCE_CHANCE ? prefer.pick(PREFERENCE_TYPES) : null;
+  return { v: PERKS_VERSION, perks, prefers };
+}
+
+// Checked stored perks, or null
+export function cleanPerks(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.perks)) return null;
+  const perks = [];
+  for (const perk of raw.perks) {
+    if (!perk || !PERKS[perk.id] || !perk.values || typeof perk.values !== 'object') return null;
+    const values = {};
+    for (const stat of Object.keys(PERKS[perk.id].up)) {
+      if (!Number.isFinite(perk.values[stat])) return null;
+      values[stat] = perk.values[stat];
+    }
+    perks.push({ id: perk.id, values });
+  }
+  return { v: PERKS_VERSION, perks, prefers: PREFERENCE_TYPES.includes(raw.prefers) ? raw.prefers : null };
+}
+
+// Stored perks of a row; none until rolled (at acquisition, or by tools/roll-perks.js for older rows)
+export function perksOfRow(row) {
+  try {
+    return row.perks ? cleanPerks(JSON.parse(row.perks)) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Luck and the Mentor are never boosted; boosts touch upsides only
+export const boostable = (id, stat) => PERKS[id].kind !== 'luck' && id !== 'mentor' && !PERK_CAPPED_STATS.includes(stat);
+
+// Upside values after a boost share (Mentor and Library held within their limit, then a preference)
+export function boostedValues(perk, { shared = 0, own = 0 } = {}) {
+  const share = Math.min(MENTOR_LIMIT, shared) + own;
+  const values = {};
+  for (const [stat, value] of Object.entries(perk.values)) values[stat] = boostable(perk.id, stat) && share > 0 ? Math.round(value * (1 + share) * PERK_ROUND) / PERK_ROUND : value;
+  return values;
+}
+
+// Sum of luck values with repeats of one perk counted at a share each: 1, 0.5, 0.5
+export function luckTotal(entries) {
+  const seen = new Map();
+  let total = 0;
+  for (const { id, value } of entries) {
+    const count = seen.get(id) || 0;
+    total += count === 0 ? value : value * PERK_LUCK_REPEAT;
+    seen.set(id, count + 1);
+  }
+  return tidy(total);
+}
+
+// Whole number of a counted value (bends, lines, wards), never more than given
+export const wholeOf = (value) => Math.floor(value + 1e-9);

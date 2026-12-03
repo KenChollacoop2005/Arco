@@ -3,7 +3,7 @@ import {
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
-  RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY,
+  RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -338,28 +338,59 @@ function needOf(ctx, home, need) {
   return { id: need, met: report.status === 'full', reason: report.status === 'full' ? 'full' : report.status === 'partial' ? 'partial' : 'none' };
 }
 
+// A want a perk or amenity stands in for: amenity types they serve, a sun terrace for an outward wall
+function servedWant(ctx, home, own, judged) {
+  if (judged.met || !own) return judged;
+  if (judged.id === 'amenity' && own.serves.some((group) => (PERK_AMENITY_GROUPS[group] || []).includes(judged.type))) return { ...judged, met: true, reason: 'perk-served' };
+  if (judged.id === 'outward' && ctx.sunlit.size > 0 && ctx.adjacent(home.id).some((id) => ctx.sunlit.has(id))) return { ...judged, met: true, reason: 'sun-terrace' };
+  return judged;
+}
+
+// Triggered hates a Mediator or Shrine lets a resident ignore, first ones first
+function ignoreHates(hates, count) {
+  let left = count;
+  return hates.map((hate) => {
+    if (!hate.triggered || left <= 0) return hate;
+    left -= 1;
+    return { ...hate, met: false, triggered: false, ignored: true };
+  });
+}
+
 // results: {services, analysis, walking, lights} for the structure; assignments: {residentId: homeId or null}
-export function evaluateResidents(modules, results, residents, assignments) {
+// effects: perks and amenity functions (Arcology and Infinite), or null for the Daily
+export function evaluateResidents(modules, results, residents, assignments, effects = null) {
   const ctx = evaluationContext(modules, results, assignments);
+  ctx.sunlit = new Set(effects ? effects.sunlit : []);
   return residents.map((resident) => {
     const homeId = ctx.homeOf(resident.id);
     const home = homeId === null ? null : ctx.byId.get(homeId) || null;
+    const own = effects && home ? effects.residents[resident.id] || null : null;
     const judge = (kind, trait) => {
       if (!home) return { ...trait, met: false, reason: 'no-home' };
-      return { ...trait, ...TABLES[kind][trait.id].test(ctx, home, resident, trait) };
+      // A Patron lets nearby residents reach amenities from further away
+      const shown = own && own.reach > 0 && kind === 'want' && trait.id === 'amenity' ? { ...trait, cells: (trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) + own.reach } : trait;
+      return { ...trait, ...TABLES[kind][trait.id].test(ctx, home, resident, shown) };
     };
+    const perkWants = own ? own.wants.map((trait) => (trait.judge ? { ...judge('want', { id: trait.id }), perk: trait.perk } : { id: 'perk', perk: trait.perk, met: !!trait.met, reason: trait.met ? 'perk-met' : 'perk-unmet' })) : [];
+    const perkHates = own ? own.hates.map((trait) => ({ id: 'perk', perk: trait.perk, met: !!trait.triggered, triggered: !!trait.triggered, reason: trait.triggered ? 'perk-triggered' : 'perk-clear' })) : [];
     const result = {
       id: resident.id,
       home: home ? home.id : null,
       needs: resident.needs.map((need) => needOf(ctx, home, need)),
-      wants: resident.wants.map((trait) => judge('want', trait)),
-      hates: resident.hates.map((trait) => {
+      wants: [...resident.wants.map((trait) => servedWant(ctx, home, own, judge('want', trait))), ...perkWants],
+      hates: ignoreHates([...resident.hates.map((trait) => {
         const judged = judge('hate', trait);
         return { ...judged, triggered: judged.met };
-      }),
+      }), ...perkHates], own ? own.ignore : 0),
       dream: resident.dream ? judge('dream', resident.dream) : null,
     };
     result.happy = !!home && result.wants.every((trait) => trait.met) && result.hates.every((trait) => !trait.met) && (!result.dream || result.dream.met);
+    // Boosts: perks and amenities nearby; a Night Mayor's only reach powered homes
+    if (own) {
+      const powered = result.needs.some((need) => need.id === 'power' && need.met);
+      const lit = powered ? effects.lit.filter((entry) => entry.key === resident.id).reduce((sum, entry) => sum + entry.amount, 0) : 0;
+      result.boost = Math.round((own.boost + lit) * 100) / 100;
+    }
     result.points = residentPoints(result);
     return result;
   });

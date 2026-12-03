@@ -1,4 +1,5 @@
-import { OWNED_SOURCE_DAILY } from './config.js';
+import { OWNED_SOURCE_DAILY, TEMPERAMENTS, DEFAULT_RESIDENT_RARITY } from './config.js';
+import { rollPerks, perksOfRow } from '../../js/core/perks.js';
 import { residentRecord } from '../../js/core/roster.js';
 
 export const OWNED_RESIDENTS_SQL = 'SELECT * FROM owned_residents WHERE user_id = ?1 ORDER BY acquired, id';
@@ -9,20 +10,22 @@ export const OWNED_COUNTS_SQL = `SELECT
   (SELECT COUNT(*) FROM owned_residents WHERE user_id = ?1 AND status <> 'former') AS residents,
   (SELECT COUNT(*) FROM deliveries WHERE user_id = ?1 AND opened IS NULL) AS deliveries,
   (SELECT COUNT(*) FROM owned_pieces WHERE user_id = ?1) AS pieces`;
-export const INSERT_RESIDENT_SQL = `INSERT INTO owned_residents (user_id, data, seed, rarity, source, perk, temperament, status, acquired, origin)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'collection', ?8, ?9) RETURNING *`;
+export const INSERT_RESIDENT_SQL = `INSERT INTO owned_residents (user_id, data, seed, rarity, source, perk, temperament, status, acquired, origin, perks)
+  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'collection', ?8, ?9, ?10) RETURNING *`;
 export const INSERT_DELIVERY_SQL = 'INSERT INTO deliveries (user_id, contents, granted, origin) VALUES (?1, ?2, ?3, ?4) RETURNING id, granted';
 export const INSERT_PIECE_SQL = `INSERT INTO owned_pieces (user_id, family, fp, rarity, seed, quirk, acquired, delivery_id)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING *`;
 
 export const rewardOrigin = (date) => `daily:${date}`;
 
-// Owned resident as the browser sees it: no temperament
+// Owned resident as the browser sees it: a Common's rule stays hidden; a rarer one's temperament word shows, its rule once revealed
 export function ownedResidentView(row) {
+  const word = row.rarity !== DEFAULT_RESIDENT_RARITY && TEMPERAMENTS.includes(row.temperament);
   return {
     id: row.id, record: { ...JSON.parse(row.data), rarity: row.rarity, source: row.source, collected: row.acquired }, rarity: row.rarity, source: row.source,
-    perk: row.perk ? JSON.parse(row.perk) : null, status: row.status, acquired: row.acquired, left: row.left_at ?? null, legacy: !!row.legacy,
-    notice: row.notice_at ?? null, leaves: row.leaves_at ?? null,
+    perk: row.perk ? JSON.parse(row.perk) : null, perks: perksOfRow(row), status: row.status, acquired: row.acquired, left: row.left_at ?? null, legacy: !!row.legacy,
+    notice: row.notice_at ?? null, leaves: row.leaves_at ?? null, grace: !!row.grace_used, warned: !!row.warned,
+    ...(word ? { temperament: row.temperament, revealed: !!row.revealed } : {}),
   };
 }
 
@@ -41,5 +44,5 @@ export function offerRecords(puzzle, rolls) {
 export function offerRow(userId, rolls, offers, choice, now, origin) {
   const row = rolls.residents.find((entry) => entry.id === choice);
   const record = { ...offers[choice], start: null, home: null, rarity: row.rarity, source: OWNED_SOURCE_DAILY, collected: now };
-  return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin];
+  return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin, JSON.stringify(rollPerks(record.looks, row.rarity))];
 }

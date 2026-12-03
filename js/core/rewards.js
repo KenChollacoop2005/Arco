@@ -6,6 +6,9 @@ import { makeRng } from './rng.js';
 import { rollRarity, rarityOf } from './rarity.js';
 import { rollQuirk } from './owned.js';
 import { FAMILIES } from './catalog.js';
+import { specialOf } from './specials.js';
+
+const PERCENT = 100; // perk luck values are in percent
 
 export const DELIVERY_CHOICE = 'delivery'; // choice id of a won Delivery
 
@@ -18,15 +21,22 @@ export function overParMultiplier(percent) {
 
 const segmentsOf = (value) => (Number.isInteger(value) ? Math.max(0, Math.min(HAPPY_SEGMENTS, value)) : 0);
 
-// Offer maths for one resident: base by rarity, happiness bonus, multiplier, final chance
-export function offerChance(rarity, segments, percent) {
+// Offer maths for one resident: base by rarity, happiness bonus, Arcology luck, multiplier, final chance
+export function offerChance(rarity, segments, percent, luck = 0) {
   const base = OFFER_BASE[rarity] ?? OFFER_BASE[DEFAULT_RESIDENT_RARITY];
   const bonus = OFFER_HAPPY_BONUS[segmentsOf(segments)] || 0;
   const multiplier = overParMultiplier(percent);
-  return { base, bonus, multiplier, chance: Math.min(1, (base + bonus) * multiplier) };
+  return { base, bonus, ...(luck > 0 ? { luck } : {}), multiplier, chance: Math.min(1, (base + bonus + luck) * multiplier) };
 }
 
-export const deliveryChance = (percent) => ({ base: DELIVERY_CHANCE, multiplier: overParMultiplier(percent), chance: Math.min(1, DELIVERY_CHANCE * overParMultiplier(percent)) });
+// Delivery maths: luck joins the base, so the line stays one plain percentage
+export const deliveryChance = (percent, luck = 0) => ({ base: DELIVERY_CHANCE + luck, multiplier: overParMultiplier(percent), chance: Math.min(1, (DELIVERY_CHANCE + luck) * overParMultiplier(percent)) });
+
+// Delivery rarity odds made better by a share (Appraiser, Collector)
+export const betterOdds = (share) => (share > 0 ? Object.fromEntries(Object.entries(DELIVERY_RARITY_ODDS).map(([rarity, odds]) => [rarity, odds * (1 + share)])) : DELIVERY_RARITY_ODDS);
+
+// Arcology luck from perk effects, as chance shares: offers, Deliveries, rarity odds
+export const luckShares = (luck) => ({ offer: ((luck.offer || 0) + (luck.school || 0)) / PERCENT, delivery: (luck.delivery || 0) / PERCENT, odds: (luck.odds || 0) / PERCENT });
 
 // Placeholder perk: a type and a size from the rarity's range
 export function rollPerk(rng, rarity) {
@@ -38,12 +48,13 @@ export function rollPerk(rng, rarity) {
 export const rollTemperament = (rng, rarity) => (rarity === DEFAULT_RESIDENT_RARITY ? COMMON_TEMPERAMENT : rng.pick(TEMPERAMENTS));
 
 // A Delivery's module: family, footprint, rarity, look seed and quirk
-export function rollDeliveryContents(rng) {
+export function rollDeliveryContents(rng, odds = 0) {
   const family = rng.pick(DELIVERY_FAMILIES);
   const fp = rng.pick(FAMILIES[family].footprints);
-  const rarity = rollRarity(rng, DELIVERY_RARITY_ODDS);
+  const rarity = rollRarity(rng, betterOdds(odds));
   const seed = rng.int(1, 0x7fffffff);
-  return { family, fp, rarity, seed, quirk: rollQuirk(rng) };
+  const special = specialOf({ family, rarity, seed });
+  return { family, fp, rarity, seed, quirk: rollQuirk(rng), ...(special ? { special } : {}) };
 }
 
 // Happiness per resident from a submit body; unplaced residents count 0
@@ -58,21 +69,24 @@ export function cleanHappiness(raw, puzzle, layout) {
 export const newRewardSeed = (random = Math.random) => Math.floor(random() * REWARD_SEED_MAX);
 
 // Every roll for one Daily, in a fixed order so the stored seed replays it
-export function rollRewards({ residents, happiness, percent, seed }) {
+// luck: chance shares from the player's Arcology perks (luckShares); none for players without one
+export function rollRewards({ residents, happiness, percent, seed, luck = null }) {
   const rng = makeRng(seed);
+  const shares = luck || { offer: 0, delivery: 0, odds: 0 };
   const rows = residents.map((resident) => {
     const rarity = rarityOf(resident);
     const segments = segmentsOf(happiness[resident.id]);
-    const maths = offerChance(rarity, segments, percent);
+    const maths = offerChance(rarity, segments, percent, shares.offer);
     const roll = rng.next();
     return { id: resident.id, name: resident.name, looks: resident.looks, rarity, segments, ...maths, roll, offered: roll < maths.chance };
   });
-  const odds = deliveryChance(percent);
+  const odds = deliveryChance(percent, shares.delivery);
   const deliveryRoll = rng.next();
+  // Placeholder perk roll kept so stored seeds replay the same temperaments
   for (const row of rows) Object.assign(row, { perk: rollPerk(rng, row.rarity), temperament: rollTemperament(rng, row.rarity) });
-  const delivery = { ...odds, roll: deliveryRoll, won: deliveryRoll < odds.chance, contents: rollDeliveryContents(rng) };
+  const delivery = { ...odds, roll: deliveryRoll, won: deliveryRoll < odds.chance, contents: rollDeliveryContents(rng, shares.odds) };
   const choices = [...rows.filter((row) => row.offered).map((row) => row.id), ...(delivery.won ? [DELIVERY_CHOICE] : [])];
-  return { seed, percent, residents: rows, delivery, choices };
+  return { seed, percent, residents: rows, delivery, choices, ...(luck ? { luck } : {}) };
 }
 
 // What the browser may see: no temperaments, no Delivery contents

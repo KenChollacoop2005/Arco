@@ -630,6 +630,125 @@ export const ARCOLOGY_HALF_SHARE = 0.5; // share of needs the half-met temperame
 export const ARCOLOGY_PLAN_BYTES = 49152; // largest plan stored, JSON characters
 export const ARCOLOGY_PLAN_PIECES = 400; // most pieces in one plan
 
+// Arcology base stats (0.4, Run F4a): the Daily keeps its own; perks raise these
+export const ARCOLOGY_WIRE_BUDGET = 5; // draft: drawn wire reach from a source or relay, cells (Daily 8)
+export const ARCOLOGY_PUMP_HEAD = { smallpump: 6 }; // draft: pump head by family in the Arcology (Daily 9)
+export const HOME_DEMAND_FLOOR = 0.25; // least water or power a home needs after cuts
+
+// Perks (0.4, Run F4a): every value below is a draft for Ken to tune; names and lines are in ui/copy.js
+export const PERK_TIERS = ['general', 'rare', 'landmark', 'exotic']; // perk tiers, lowest first
+export const PERK_KINDS = ['utility', 'economy', 'social', 'luck', 'trade-off', 'unique']; // perk kinds, panel order
+export const PERK_SCALE = { common: 1, rare: 1.5, landmark: 2, exotic: 3 }; // draft: general perk values times this by resident rarity
+export const PERK_DRAW = {
+  common: [['general', 1]],
+  rare: [['rare', 0.6], ['general', 0.4]],
+  landmark: [['landmark', 0.5], ['rare', 0.3], ['general', 0.2]],
+  exotic: [['landmark', 0.5], ['rare', 0.3], ['general', 0.2]],
+}; // draft: tier odds by resident rarity; an Exotic also always gets its unique perk
+export const PERKS_PER_RESIDENT = 1; // perks drawn besides an Exotic's unique one
+export const PERK_LUCK_REPEAT = 0.5; // each extra copy of the same luck perk counts this much
+export const PERK_ROUND = 10; // boosted values rounded to a tenth
+// Perk catalogue at Common strength: tier, kind, upside ranges [low, high, step], downsides, reach in cells
+export const PERKS = {
+  plumber: { tier: 'general', kind: 'utility', up: { head: [0.5, 1, 0.5] }, reach: 3 },
+  electrician: { tier: 'general', kind: 'utility', up: { reach: [1, 1.5, 1] } },
+  pipefitter: { tier: 'general', kind: 'utility', up: { bends: [1, 1.5, 1] } },
+  lineworker: { tier: 'general', kind: 'utility', up: { bends: [1, 1.5, 1] } },
+  frugal: { tier: 'general', kind: 'utility', up: { power: [0.5, 0.75, 0.25] } },
+  watersaver: { tier: 'general', kind: 'utility', up: { water: [0.5, 0.75, 0.25] } },
+  tinkerer: { tier: 'general', kind: 'utility', up: { lines: [1, 1.5, 1] } },
+  steady: { tier: 'general', kind: 'economy', up: { rent: [4, 6, 1] } },
+  mason: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] }, reach: 2 },
+  gardener: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] }, reach: 3 },
+  scavenger: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] } },
+  neighbour: { tier: 'general', kind: 'social', up: { happy: [0.5, 0.75, 0.25] }, reach: 2 },
+  host: { tier: 'general', kind: 'social', up: { serves: [1, 1, 1] }, reach: 2 },
+  storyteller: { tier: 'general', kind: 'social', up: { happy: [0.5, 0.75, 0.25] }, reach: 2 },
+  lucky: { tier: 'general', kind: 'luck', up: { offer: [1, 1.5, 0.5] } },
+  courier: { tier: 'general', kind: 'luck', up: { delivery: [1, 1.5, 0.5] } },
+  appraiser: { tier: 'general', kind: 'luck', up: { odds: [10, 15, 1] } },
+  nightshift: { tier: 'general', kind: 'trade-off', up: { rent: [8, 10, 1] }, down: { happy: -0.5 }, reach: 1 },
+  recluse: { tier: 'general', kind: 'trade-off', up: { rent: [10, 12, 1] }, down: { hate: 1 }, reach: 2 },
+  greenthumb: { tier: 'general', kind: 'trade-off', up: { farms: [2, 2, 1] }, down: { water: 1 }, reach: 3 },
+  siphon: { tier: 'general', kind: 'trade-off', up: { farms: [2, 2, 1] }, down: { bricks: 1 }, reach: 3 },
+  overclocker: { tier: 'general', kind: 'trade-off', up: { head: [1, 1.5, 0.5] }, down: { power: 1 } },
+  earlyriser: { tier: 'general', kind: 'trade-off', up: { rent: [6, 8, 1] }, down: { want: 1 } },
+  nightowl: { tier: 'general', kind: 'trade-off', up: { rent: [6, 8, 1] } },
+  chatterbox: { tier: 'general', kind: 'trade-off', up: { happy: [0.75, 1, 0.25] }, down: { want: 2 }, reach: 2 },
+  musician: { tier: 'general', kind: 'trade-off', up: { serves: [1, 1, 1] }, down: { hate: 1 }, reach: 2 },
+  guardian: { tier: 'rare', kind: 'utility', up: { wards: [1, 1, 1] }, down: { power: 1, water: 1 } },
+  dogowner: { tier: 'rare', kind: 'social', up: { serves: [1, 1, 1] }, reach: 2 },
+  foreman: { tier: 'rare', kind: 'economy', up: { share: [5, 7, 1] } },
+  engineer: { tier: 'rare', kind: 'utility', up: { head: [0.5, 1, 0.5] } },
+  mediator: { tier: 'rare', kind: 'social', up: { ignore: [1, 1, 1] }, reach: 2 },
+  landlord: { tier: 'rare', kind: 'economy', up: { perResident: [1, 2, 1] }, reach: 2 },
+  hydrologist: { tier: 'rare', kind: 'utility', up: { climb: [1, 1, 1] } },
+  retired: { tier: 'rare', kind: 'utility', up: { nolimit: [1, 1, 1] } },
+  patron: { tier: 'landmark', kind: 'social', up: { amenity: [2, 3, 1] }, reach: 3 },
+  benefactor: { tier: 'landmark', kind: 'economy', up: { rentAll: [2, 3, 1] } },
+  superintendent: { tier: 'landmark', kind: 'social', up: { saves: [1, 1, 1] } },
+  chiefengineer: { tier: 'landmark', kind: 'utility', up: { reach: [1, 2, 1] } },
+  elder: { tier: 'landmark', kind: 'utility', up: { wards: [2, 2, 1] }, down: { power: 1, water: 1 } },
+  celebrity: { tier: 'landmark', kind: 'luck', up: { offerAll: [3, 4, 0.5] }, down: { crowd: 4 }, reach: 2 },
+  headliner: { tier: 'landmark', kind: 'luck', up: { offerAll: [3, 4, 0.5] } },
+  mentor: { tier: 'exotic', kind: 'unique', up: { boost: [25, 30, 1] }, reach: 3 },
+  collector: { tier: 'exotic', kind: 'unique', up: { odds: [50, 75, 5] }, down: { rentShare: 0.5 } },
+  hermit: { tier: 'exotic', kind: 'unique', up: { rent: [60, 80, 5] } },
+  alchemist: { tier: 'exotic', kind: 'unique', up: { supply: [1, 2, 0.5], farms: [2, 2, 1] }, down: { power: 1 }, reach: 3 },
+  nightmayor: { tier: 'exotic', kind: 'unique', up: { happy: [0.5, 1, 0.25] }, down: { power: 1 }, reach: 4 },
+  ratking: { tier: 'exotic', kind: 'unique', up: { bricks: [1, 1, 1] }, down: { rentShare: 0, happy: -1 }, reach: 1 },
+  cartographer: { tier: 'exotic', kind: 'unique', up: { trade: [2, 2, 1] } },
+};
+export const PERK_CAPPED_STATS = ['offer', 'delivery', 'odds', 'offerAll']; // luck values; never boosted by Library or Mentor
+export const MENTOR_LIMIT = 0.35; // most Mentor and Library add to a perk's upsides together
+export const PERK_AMENITY_GROUPS = {
+  social: ['teahouse', 'foodstall', 'canteen', 'market', 'hall'],
+  leisure: ['gym', 'arcade', 'playground', 'lookout', 'teahouse'],
+  park: ['playground'],
+}; // draft: amenity want types a perk may stand in for
+export const PERK_QUIET_WANTS = ['calm']; // wants that make a Musician a hate
+export const DOG_TERRACE_FAMILIES = ['terrace']; // terraces a Dog Owner may use
+export const STRUCTURE_FAMILIES = ['core', 'deck', 'stair']; // basic structure pieces for the Mason
+export const FARM_FAMILIES = ['farm']; // farms for the Gardener and farm perks
+export const PERK_SAVE_RARITIES = ['common', 'rare']; // residents the Superintendent may save
+export const WARD_RARITY = 'common'; // only Commons may be wards
+
+// Housing preference (0.4, Run F4a): drafts
+export const PREFERENCE_CHANCE = 0.3; // draft: share of residents with a preferred housing type
+export const PREFERENCE_TYPES = ['shacks', 'studios', 'penthouse']; // preferred housing types
+export const PREFERENCE_FAMILIES = { shacks: ['shacks'], studios: ['studio'] }; // family per type; penthouse uses the penthouse check
+export const PREFERENCE_HAPPY = 0.5; // draft: happiness boost when housed in the preferred type
+export const PREFERENCE_BOOST = 0.1; // draft: added to perk upsides when housed in the preferred type
+
+// Happiness as a number: boosts count as wants met, in wants
+export const HAPPY_BOOST_MAX = 3; // largest boost a filing may claim
+
+// Amenity functions (0.4, Run F4a): drafts; Commons only sometimes, rarer ones stronger
+export const AMENITY_FUNCTION_CHANCE = 0.15; // draft: share of Common amenities with a weak function
+export const AMENITY_STRENGTH = { weak: 0.5, rare: 1, landmark: 1.5, exotic: 2 }; // draft: function strength by rarity
+export const AMENITY_FUNCTIONS = {
+  library: { reach: 2, boost: 0.1 },
+  clinic: { reach: 3, covers: 2 },
+  school: { reach: 3, offer: 1 },
+  shrine: { reach: 2, ignore: 1 },
+  canteen: { reach: 3, farms: 1 },
+  bathhouse: { reach: 2, happy: 0.5, water: 1 },
+}; // draft: function values at strength 1; offer in percent
+
+// Special modules (0.4, Run F4a): owned pieces from Deliveries, drafts
+export const SPECIAL_MODULES = {
+  highlift: { families: ['smallpump', 'pumproom'], head: { rare: 2, landmark: 3, exotic: 5 } },
+  twinturbine: { families: ['turbine'], supply: { rare: 1, landmark: 1.5, exotic: 2 } },
+  copperrelay: { families: ['powerroom'], reach: { rare: 2, landmark: 2, exotic: 2 } },
+  plantedsupport: { families: ['pilotis', 'strut', 'pier', 'buttress'], quirk: true, farms: 0.5 },
+  rainroof: { families: ['skylight', 'vent'], supply: { rare: 0.5, landmark: 0.5, exotic: 1 } },
+  sunterrace: { families: ['terrace'] },
+  leanshacks: { families: ['shacks'], cut: 0.25 },
+  packedshacks: { families: ['shacks'], rooms: 1, more: 0.25 },
+}; // draft: what each special adds by rarity
+export const SPECIAL_CHANCE = { common: 0, rare: 0.5, landmark: 0.75, exotic: 1 }; // draft: chance a Delivery piece of a special family is special
+export const PLANTED_QUIRK_CHANCE = 0.25; // draft: chance a Delivery support is planted
+
 // Release
 export const VERSION = "0.3.3"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card

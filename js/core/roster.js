@@ -142,7 +142,10 @@ export function happiness(evaluation) {
   const wants = evaluation.wants.length;
   const met = evaluation.wants.filter((trait) => trait.met).length;
   const triggered = evaluation.hates.filter((trait) => trait.triggered).length;
-  const share = (wants > 0 ? met / wants : 1) - triggered * HAPPY_HATE_COST + (evaluation.dream && evaluation.dream.met ? HAPPY_DREAM_GAIN : 0);
+  // Boosts from perks and amenities count as wants met (Arcology and Infinite only)
+  const boost = evaluation.boost || 0;
+  const wantShare = wants > 0 ? Math.max(0, Math.min(1, (met + boost) / wants)) : Math.max(0, Math.min(1, 1 + Math.min(0, boost)));
+  const share = wantShare - triggered * HAPPY_HATE_COST + (evaluation.dream && evaluation.dream.met ? HAPPY_DREAM_GAIN : 0);
   const segments = evaluation.happy ? HAPPY_SEGMENTS : Math.max(0, Math.min(HAPPY_SEGMENTS - 1, Math.round(share * HAPPY_SEGMENTS)));
   return { segments, happy: evaluation.happy, placed: true };
 }

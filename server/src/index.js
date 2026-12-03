@@ -9,8 +9,8 @@ import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, INSERT_DELIVERY_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
-import { cleanPlan, cleanFacts, planProblems, newNotices, capacityOf, basicPieces } from '../../js/core/arcology.js';
-import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf } from './arcology.js';
+import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces } from '../../js/core/arcology.js';
+import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf } from './arcology.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
@@ -328,7 +328,16 @@ async function submit(request, env) {
   const now = nowOf(env);
   const seed = env.TEST_REWARD_SEED ? Number(env.TEST_REWARD_SEED) : crypto.getRandomValues(new Uint32Array(1))[0];
   const cleanHappy = cleanHappiness(happiness, puzzle, layout);
-  const rolls = rollRewards({ residents: puzzle.residents, happiness: cleanHappy, percent, seed });
+  // Arcology luck perks join the offer maths; the Daily's score is untouched
+  const [arcologyRow, arcologyResidents, arcologyPieces] = await env.DB.batch([
+    env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
+    env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
+    env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+  ]);
+  const skinIds = skinIdsOf(arcologyRow.results[0]);
+  const designRows = skinIds.length > 0 ? (await env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(skinIds)).all()).results : [];
+  const luck = arcologyLuck(arcologyRow.results[0], arcologyResidents.results, arcologyPieces.results, designsOf(designRows), now.getTime());
+  const rolls = rollRewards({ residents: puzzle.residents, happiness: cleanHappy, percent, seed, luck });
   const expires = easternMidnightAfter(now);
   // Result, stats row and reward in one batch, so all land or none
   try {
@@ -677,16 +686,26 @@ async function filePlans(request, env) {
   const facts = Object.fromEntries(checked.deployed.map((key) => [key, cleanFacts(claims[key])]));
   if (Object.values(facts).some((entry) => !entry)) throw new Refusal(400, 'bad-facts');
   const deployed = checked.deployed.map((key) => ({ key, ...context.residents[key] }));
-  const noticed = newNotices(deployed, facts);
+  // A clinic's grace or a Superintendent's warning may stand in for a notice
+  const outcome = filingOutcome(deployed, facts, checked.effects);
+  const noticed = outcome.notices;
   const leaves = easternMidnightAfter(new Date(now));
   const deployedIds = idsOf(checked.deployed);
+  const inList = (keys) => idsOf(keys).join(',') || 'NULL';
   const statements = [
     env.DB.prepare('UPDATE arcologies SET filed = ?1, facts = ?2, filed_at = ?3, verified = 0, draft = ?1, draft_saved = ?3 WHERE user_id = ?4').bind(JSON.stringify(plan), JSON.stringify(facts), now, user.id),
     env.DB.prepare(`UPDATE owned_residents SET status = CASE WHEN id IN (${deployedIds.join(',') || 'NULL'}) THEN 'arcology' ELSE 'collection' END WHERE user_id = ?1 AND status <> 'former'`).bind(user.id),
   ];
+  if (deployedIds.length > 0) {
+    statements.push(env.DB.prepare(`UPDATE owned_residents SET
+      grace_used = CASE WHEN id IN (${inList(outcome.graced)}) THEN 1 WHEN id IN (${inList(outcome.recovered)}) THEN 0 ELSE grace_used END,
+      warned = CASE WHEN id IN (${inList(outcome.warned)}) THEN 1 ELSE 0 END,
+      revealed = CASE WHEN id IN (${inList(outcome.revealed)}) THEN 1 ELSE revealed END
+      WHERE user_id = ?1 AND id IN (${deployedIds.join(',')})`).bind(user.id));
+  }
   if (noticed.length > 0) statements.push(env.DB.prepare(`UPDATE owned_residents SET notice_at = ?2, leaves_at = ?3 WHERE user_id = ?1 AND notice_at IS NULL AND id IN (${idsOf(noticed).join(',')})`).bind(user.id, now, leaves));
   await env.DB.batch(statements);
-  return { status: 200, body: { filedAt: now, used: checked.used, capacity: checked.capacity, notices: noticed.map((key) => ({ key, leaves })) } };
+  return { status: 200, body: { filedAt: now, used: checked.used, capacity: checked.capacity, bricks: checked.bricks, notices: noticed.map((key) => ({ key, leaves })), graced: outcome.graced, warned: outcome.warned } };
 }
 
 // How the Arcology works was shown on this account

@@ -1,0 +1,300 @@
+import {
+  PERKS, PUMP_KINDS, POWER_RELAYS, SOURCE_FAMILIES, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, AMENITY_FUNCTIONS, PERK_AMENITY_GROUPS, PERK_QUIET_WANTS,
+  DOG_TERRACE_FAMILIES, STRUCTURE_FAMILIES, FARM_FAMILIES, PERK_SAVE_RARITIES, PREFERENCE_FAMILIES, PREFERENCE_HAPPY, PREFERENCE_BOOST, DEFAULT_RESIDENT_RARITY,
+  SPECIAL_MODULES,
+} from '../config.js';
+import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
+import { instanceCells } from './grid.js';
+import { boostedValues, luckTotal, wholeOf } from './perks.js';
+import { specialOf, specialValue, amenityFunction } from './specials.js';
+
+const PERCENT = 100; // perk shares are stored in percent
+const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
+const COMPANY_WANT = 2; // residents within reach a Chatterbox wants
+const PREFERENCE_PERK = 'preference'; // panel source for a housing preference
+
+// Voxel and distance helpers on module instances
+function geometry(modules) {
+  const cache = new Map();
+  const voxels = (instance) => {
+    if (!cache.has(instance.id)) {
+      const out = [];
+      for (const [x, y] of instanceCells(instance)) for (let level = instance.z; level < instance.z + instance.h; level++) out.push([x, y, level]);
+      cache.set(instance.id, out);
+    }
+    return cache.get(instance.id);
+  };
+  // Cells between two modules, diagonals counted as one (Chebyshev)
+  const gap = (first, second) => {
+    let best = Infinity;
+    for (const [ax, ay, az] of voxels(first)) for (const [bx, by, bz] of voxels(second)) best = Math.min(best, Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz)));
+    return best;
+  };
+  // Sharing a face: some voxel pair one step apart on one axis
+  const touching = (first, second) => first.id !== second.id && voxels(first).some(([ax, ay, az]) => voxels(second).some(([bx, by, bz]) => Math.abs(ax - bx) + Math.abs(ay - by) + Math.abs(az - bz) === 1));
+  const filled = new Set(modules.flatMap((instance) => voxels(instance).map(([x, y, level]) => `${x},${y},${level}`)));
+  const top = (instance) => instance.z + instance.h - 1;
+  const nothingAbove = (instance) => !modules.some((other) => other.id !== instance.id && voxels(other).some(([x, y, level]) => level > top(instance) && instanceCells(instance).some(([cx, cy]) => cx === x && cy === y)));
+  const restsOnSomething = (instance) => instance.z > 0 && instanceCells(instance).some(([x, y]) => filled.has(`${x},${y},${instance.z - 1}`));
+  return { voxels, gap, touching, nothingAbove, penthouse: (instance) => nothingAbove(instance) && restsOnSomething(instance) };
+}
+
+const isPump = (instance) => !!PUMP_KINDS[instance.family] && hasPump(instance);
+const isRelay = (instance) => !!POWER_RELAYS[instance.family];
+const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family];
+const isIndustry = (instance) => !!FAMILIES[instance.family] && FAMILIES[instance.family].categories.includes('industrial');
+const isFarm = (instance) => FARM_FAMILIES.includes(instance.family);
+
+// Why a perk is off, or null when its condition holds
+function conditionOf(id, resident, ctx) {
+  const home = resident.at;
+  if (id === 'nightowl' && !ctx.geo.nothingAbove(home)) return 'something-above';
+  if (id === 'dogowner' && home.z !== 0 && !ctx.modules.some((other) => DOG_TERRACE_FAMILIES.includes(other.family) && ctx.geo.gap(home, other) <= PERKS.dogowner.reach)) return 'no-ground-or-terrace';
+  if (id === 'landlord' && !(ctx.previous[resident.key] && ctx.previous[resident.key].wants === true)) return 'wants-unmet';
+  if (id === 'celebrity' && !ctx.modules.some((other) => PERK_AMENITY_GROUPS.leisure.includes(other.family) && ctx.geo.touching(home, other))) return 'no-leisure';
+  if (id === 'headliner' && !ctx.geo.penthouse(home)) return 'not-penthouse';
+  if (id === 'hermit' && ctx.deployed.some((other) => other.key !== resident.key && other.at.z === home.z)) return 'floor-shared';
+  return null;
+}
+
+// Housed in the preferred type
+function preferred(resident, geo) {
+  const type = resident.perks && resident.perks.prefers;
+  if (!type) return false;
+  if (type === 'penthouse') return geo.penthouse(resident.at);
+  return (PREFERENCE_FAMILIES[type] || []).includes(resident.at.family);
+}
+
+// Every perk, amenity function and special module in one Arcology or Infinite layout
+// residents: [{key, home, rarity, perks, notice, wants}]; info(moduleId): {owned, rarity, seed, special}
+// previous: facts by key from the last filing; arcology: use the Arcology base stats
+export function computeEffects({ modules, residents = [], info = () => ({}), previous = {}, arcology = false }) {
+  const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  const geo = geometry(modules);
+  const deployed = residents.filter((resident) => resident.home !== null && resident.home !== undefined && byId.has(resident.home)).map((resident) => ({ ...resident, at: byId.get(resident.home) }));
+  const ctx = { modules, geo, deployed, previous: previous || {} };
+  const out = {
+    rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD } } : { budget: null, heads: {} },
+    perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
+    bricks: { cut: {}, add: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
+    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, amenities: {},
+  };
+  const entry = (key) => {
+    if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
+    return out.residents[key];
+  };
+  const fxOf = (id) => {
+    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0 };
+    return out.fx[id];
+  };
+  const homeOf = (id) => {
+    if (!out.homes[id]) out.homes[id] = { wards: 0, rooms: 0 };
+    return out.homes[id];
+  };
+  const add = (need, id, amount) => {
+    out.extra[need][id] = (out.extra[need][id] || 0) + amount;
+  };
+  const cut = (id, amount) => {
+    out.bricks.cut[id] = (out.bricks.cut[id] || 0) + amount;
+  };
+  const near = (resident, cells, self = false) => deployed.filter((other) => (self || other.key !== resident.key) && geo.gap(resident.at, other.at) <= cells);
+  const within = (resident, cells, test) => modules.filter((other) => test(other) && geo.gap(resident.at, other) <= cells);
+  const touchingOf = (resident, test) => modules.filter((other) => test(other) && geo.touching(resident.at, other));
+  for (const resident of deployed) entry(resident.key);
+
+  // Special modules: owned pieces only
+  for (const instance of modules) {
+    const piece = info(instance.id) || {};
+    if (!piece.owned) continue;
+    const rarity = piece.rarity || DEFAULT_RESIDENT_RARITY;
+    const special = piece.special !== undefined ? piece.special : specialOf({ family: instance.family, rarity, seed: piece.seed });
+    if (!special || !SPECIAL_MODULES[special]) continue;
+    out.specials[instance.id] = special;
+    if (special === 'highlift') fxOf(instance.id).head += specialValue(special, 'head', rarity);
+    if (special === 'twinturbine') fxOf(instance.id).power += specialValue(special, 'supply', rarity);
+    if (special === 'copperrelay') fxOf(instance.id).budget += specialValue(special, 'reach', rarity);
+    if (special === 'rainroof') fxOf(instance.id).rain += specialValue(special, 'supply', rarity);
+    if (special === 'sunterrace') out.sunlit.push(instance.id);
+    if (special === 'plantedsupport') out.farms[instance.id] = specialValue(special, 'farms', rarity);
+    if (special === 'leanshacks') for (const need of ['water', 'power']) add(need, instance.id, -specialValue(special, 'cut', rarity));
+    if (special === 'packedshacks') {
+      homeOf(instance.id).rooms += specialValue(special, 'rooms', rarity);
+      for (const need of ['water', 'power']) add(need, instance.id, specialValue(special, 'more', rarity));
+    }
+  }
+
+  // Amenity functions: Commons by a seeded chance, rarer ones always and stronger
+  const functions = [];
+  for (const instance of modules) {
+    const piece = info(instance.id) || {};
+    const fn = amenityFunction({ family: instance.family, rarity: piece.owned ? piece.rarity : DEFAULT_RESIDENT_RARITY, seed: piece.seed !== undefined ? piece.seed : instance.seed || 0 });
+    if (!fn) continue;
+    const table = AMENITY_FUNCTIONS[fn.kind];
+    const reach = Math.max(1, Math.round(table.reach * Math.min(1, fn.strength)));
+    functions.push({ instance, fn, table, reach });
+    out.amenities[instance.id] = { ...fn, reach };
+  }
+  const reachedBy = (instance, reach) => deployed.filter((resident) => geo.gap(resident.at, instance) <= reach);
+
+  // Boost shares before values: Library and Mentor shared, a preference on its own
+  for (const resident of deployed) {
+    if (preferred(resident, geo)) Object.assign(entry(resident.key), { preferred: true, own: PREFERENCE_BOOST, boost: entry(resident.key).boost + PREFERENCE_HAPPY });
+  }
+  for (const { instance, fn, table, reach } of functions) {
+    if (fn.kind === 'library') for (const resident of reachedBy(instance, reach)) entry(resident.key).shared += table.boost * fn.strength;
+  }
+  for (const resident of deployed) {
+    for (const perk of (resident.perks && resident.perks.perks) || []) {
+      if (perk.id !== 'mentor') continue;
+      for (const other of near(resident, PERKS.mentor.reach)) entry(other.key).shared += perk.values.boost / PERCENT;
+    }
+  }
+
+  const offers = [];
+  const deliveries = [];
+  const odds = [];
+  for (const resident of deployed) {
+    const own = entry(resident.key);
+    for (const perk of (resident.perks && resident.perks.perks) || []) {
+      const reason = conditionOf(perk.id, resident, ctx);
+      const values = boostedValues(perk, { shared: own.shared, own: own.own });
+      const shown = { key: resident.key, id: perk.id, kind: PERKS[perk.id].kind, tier: PERKS[perk.id].tier, values, base: perk.values, active: !reason, reason, notice: !!resident.notice };
+      out.perks.push(shown);
+      if (reason) continue;
+      applyPerk(perk.id, values, resident);
+    }
+    if (own.preferred) out.perks.push({ key: resident.key, id: PREFERENCE_PERK, kind: 'social', tier: 'general', values: { happy: PREFERENCE_HAPPY, boost: PREFERENCE_BOOST * PERCENT }, base: {}, active: true, reason: null, notice: !!resident.notice });
+  }
+
+  // One perk's effect on the layout
+  function applyPerk(id, values, resident) {
+    const own = entry(resident.key);
+    const home = resident.at;
+    const down = PERKS[id].down || {};
+    const reach = PERKS[id].reach;
+    switch (id) {
+      case 'plumber': for (const pump of within(resident, reach, isPump)) fxOf(pump.id).head += values.head; break;
+      case 'electrician': for (const relay of touchingOf(resident, isRelay)) fxOf(relay.id).budget += wholeOf(values.reach); break;
+      case 'pipefitter': fxOf(home.id).bends.water += wholeOf(values.bends); break;
+      case 'lineworker': fxOf(home.id).bends.power += wholeOf(values.bends); break;
+      case 'frugal': add('power', home.id, -values.power); break;
+      case 'watersaver': add('water', home.id, -values.water); break;
+      case 'tinkerer': for (const relay of touchingOf(resident, isRelay)) fxOf(relay.id).lines += wholeOf(values.lines); break;
+      case 'steady': case 'nightshift': case 'recluse': case 'earlyriser': case 'nightowl': case 'hermit': own.rent.pct += values.rent; break;
+      case 'mason': for (const piece of within(resident, reach, (other) => STRUCTURE_FAMILIES.includes(other.family) && !(info(other.id) || {}).owned)) cut(piece.id, wholeOf(values.bricks)); break;
+      case 'gardener': for (const farm of within(resident, reach, isFarm)) cut(farm.id, wholeOf(values.bricks)); break;
+      case 'scavenger': for (const piece of modules.filter((other) => (info(other.id) || {}).owned && ((info(other.id) || {}).rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) cut(piece.id, wholeOf(values.bricks)); break;
+      case 'neighbour': for (const other of near(resident, reach)) entry(other.key).boost += values.happy; break;
+      case 'storyteller': for (const other of near(resident, reach).filter((item) => (item.rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) entry(other.key).boost += values.happy; break;
+      case 'host': {
+        const nearest = near(resident, reach).sort((first, second) => geo.gap(home, first.at) - geo.gap(home, second.at) || (first.key < second.key ? -1 : 1)).slice(0, wholeOf(values.serves));
+        for (const other of nearest) entry(other.key).serves.push('social');
+        break;
+      }
+      case 'lucky': offers.push({ id, value: values.offer }); break;
+      case 'courier': deliveries.push({ id, value: values.delivery }); break;
+      case 'appraiser': case 'collector': odds.push({ id, value: values.odds }); break;
+      case 'celebrity': case 'headliner': offers.push({ id, value: values.offerAll }); break;
+      case 'chiefengineer': for (const relay of modules.filter(isRelay)) fxOf(relay.id).budget += wholeOf(values.reach); break;
+      case 'engineer': for (const pump of modules.filter(isPump)) fxOf(pump.id).head += values.head; break;
+      case 'overclocker': for (const pump of touchingOf(resident, isPump)) {
+        fxOf(pump.id).head += values.head;
+        add('power', pump.id, down.power);
+      } break;
+      case 'guardian': case 'elder':
+        homeOf(home.id).wards += wholeOf(values.wards);
+        add('power', home.id, down.power);
+        add('water', home.id, down.water);
+        break;
+      case 'dogowner': for (const other of near(resident, reach)) entry(other.key).serves.push('park'); break;
+      case 'foreman': out.bricks.share += values.share; break;
+      case 'mediator': for (const other of near(resident, reach, true)) entry(other.key).ignore += wholeOf(values.ignore); break;
+      case 'landlord': own.rent.flat += wholeOf(values.perResident) * near(resident, reach).length; break;
+      case 'hydrologist': for (const source of touchingOf(resident, isWaterSource)) fxOf(source.id).lift = true; break;
+      case 'retired': fxOf(home.id).nolimit = true; break;
+      case 'patron': for (const other of near(resident, reach, true)) entry(other.key).reach += wholeOf(values.amenity); break;
+      case 'benefactor': for (const other of deployed) entry(other.key).rent.pct += values.rentAll; break;
+      case 'superintendent': out.saves += wholeOf(values.saves); break;
+      case 'mentor': case 'cartographer': break;
+      default: break;
+    }
+    // Downsides and the rest of the trade-offs, kept apart from upsides
+    if (id === 'nightshift') for (const other of near(resident, reach)) entry(other.key).boost += down.happy;
+    if (id === 'recluse') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, reach).length > 0 });
+    if (id === 'greenthumb' || id === 'siphon' || id === 'alchemist') for (const farm of within(resident, reach, isFarm)) out.farms[farm.id] = Math.max(out.farms[farm.id] || 1, values.farms);
+    if (id === 'greenthumb') add('water', home.id, down.water);
+    if (id === 'siphon') for (const piece of within(resident, reach, isIndustry)) out.bricks.add[piece.id] = (out.bricks.add[piece.id] || 0) + down.bricks;
+    if (id === 'earlyriser') own.wants.push({ id: 'outward', perk: id, judge: true });
+    if (id === 'chatterbox') {
+      for (const other of near(resident, reach)) entry(other.key).boost += values.happy;
+      own.wants.push({ id: 'perk', perk: id, met: near(resident, CROWD_REACH).length >= COMPANY_WANT });
+    }
+    if (id === 'musician') {
+      for (const other of near(resident, reach)) {
+        entry(other.key).serves.push('leisure');
+        if ((other.wants || []).some((want) => PERK_QUIET_WANTS.includes(want.id))) entry(other.key).hates.push({ id: 'perk', perk: id, triggered: true });
+      }
+    }
+    if (id === 'celebrity') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, CROWD_REACH).length > down.crowd });
+    if (id === 'collector') own.rent.share *= down.rentShare;
+    if (id === 'ratking') {
+      own.rent.share *= down.rentShare;
+      for (const other of near(resident, reach)) entry(other.key).boost += down.happy;
+      for (const piece of modules.filter((other) => !(info(other.id) || {}).owned)) cut(piece.id, wholeOf(values.bricks));
+    }
+    if (id === 'alchemist') {
+      for (const source of touchingOf(resident, isWaterSource)) fxOf(source.id).supply += values.supply;
+      for (const farm of within(resident, reach, isFarm)) add('power', farm.id, down.power);
+    }
+    if (id === 'nightmayor') {
+      for (const other of near(resident, reach)) out.lit.push({ key: other.key, amount: values.happy });
+      add('power', home.id, down.power);
+    }
+  }
+
+  // Amenity functions on residents
+  const clinicTaken = new Set();
+  for (const { instance, fn, table, reach } of functions) {
+    const reached = reachedBy(instance, reach);
+    if (fn.kind === 'clinic') {
+      const covers = Math.max(1, Math.round(table.covers * fn.strength));
+      const nearest = reached.filter((resident) => !clinicTaken.has(resident.key)).sort((first, second) => geo.gap(instance, first.at) - geo.gap(instance, second.at) || (first.key < second.key ? -1 : 1)).slice(0, covers);
+      for (const resident of nearest) clinicTaken.add(resident.key);
+    }
+    if (fn.kind === 'school') for (const resident of reached.filter((item) => (item.rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) out.luck.school += table.offer * fn.strength;
+    if (fn.kind === 'shrine') for (const resident of reached) entry(resident.key).ignore += Math.max(1, wholeOf(table.ignore * Math.max(1, fn.strength)));
+    if (fn.kind === 'canteen') for (const resident of reached) entry(resident.key).serves.push('food');
+    if (fn.kind === 'bathhouse') {
+      for (const resident of reached) entry(resident.key).boost += table.happy * fn.strength;
+      add('water', instance.id, table.water);
+    }
+  }
+  out.clinic = [...clinicTaken].sort();
+  out.luck.offer = luckTotal(offers);
+  out.luck.delivery = luckTotal(deliveries);
+  out.luck.odds = luckTotal(odds);
+  out.luck.school = Math.round(out.luck.school * PERCENT) / PERCENT;
+  return out;
+}
+
+// True when the residents (by rarity) fit a home with its wards and packed rooms; wards are Commons only
+export function homeFits(instance, rarities, homes = {}) {
+  const extra = homes[instance.id] || { wards: 0, rooms: 0 };
+  const room = residentCapacity(instance) + (extra.rooms || 0);
+  const others = rarities.filter((rarity) => (rarity || DEFAULT_RESIDENT_RARITY) !== DEFAULT_RESIDENT_RARITY).length;
+  return rarities.length <= room + (extra.wards || 0) && others <= room;
+}
+
+// Short text key of the effects that change services, for result caches
+export function effectsKey(effects) {
+  if (!effects) return '';
+  return JSON.stringify([effects.rules, effects.fx, effects.extra]);
+}
+
+// Water and power extras of the effects merged into a resident extras object
+export function mergeExtra(base, effects) {
+  if (!effects) return base;
+  const merged = { water: { ...(base.water || {}) }, power: { ...(base.power || {}) } };
+  for (const need of ['water', 'power']) for (const [id, amount] of Object.entries(effects.extra[need])) merged[need][id] = (merged[need][id] || 0) + amount;
+  return merged;
+}

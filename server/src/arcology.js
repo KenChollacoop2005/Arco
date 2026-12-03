@@ -1,4 +1,6 @@
-import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys } from '../../js/core/arcology.js';
+import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, planEffects } from '../../js/core/arcology.js';
+import { perksOfRow } from '../../js/core/perks.js';
+import { luckShares } from '../../js/core/rewards.js';
 import { designOf } from '../../js/core/owned.js';
 import { variantOf } from '../../js/core/collection.js';
 
@@ -48,10 +50,29 @@ export function designsOf(rows) {
 // Owned groups with the plan's skins, and residents by plan key; half rent from the last filing's facts
 export function filingContext(plan, pieceRows, residentRows, designs, factsText = null) {
   const groups = ownedGroups(pieceRows, plan.skins, designs);
-  const unhappy = unhappyKeys(parsed(factsText));
-  const residents = Object.fromEntries(residentRows.map((row) => [residentKey(row.id), { rarity: row.rarity, status: row.status, temperament: row.temperament, notice: !!row.notice_at, half: unhappy.has(residentKey(row.id)), perk: parsed(row.perk) }]));
-  return { groups, residents };
+  const previous = parsed(factsText) || {};
+  const unhappy = unhappyKeys(previous);
+  const residents = Object.fromEntries(residentRows.map((row) => [residentKey(row.id), {
+    rarity: row.rarity, status: row.status, temperament: row.temperament, notice: !!row.notice_at, half: unhappy.has(residentKey(row.id)), perk: parsed(row.perk),
+    perks: perksOfRow(row), graceUsed: !!row.grace_used, warned: !!row.warned,
+  }]));
+  return { groups, residents, previous };
+}
+
+// Arcology luck for the Daily offers: deployed residents under the filed plans, not yet gone
+export function arcologyLuck(row, residentRows, pieceRows, designs, now) {
+  const plan = row ? livePlan(row.filed, new Set(residentRows.filter((entry) => entry.status === 'arcology' && (!entry.leaves_at || entry.leaves_at > now)).map((entry) => residentKey(entry.id)))) : null;
+  if (!plan || Object.keys(plan.residents).length === 0) return null;
+  const context = filingContext(plan, pieceRows, residentRows, designs, row.facts);
+  const luck = planEffects(plan, context.groups, context.residents, context.previous).luck;
+  return luck.offer + luck.school + luck.delivery + luck.odds > 0 ? luckShares(luck) : null;
 }
 
 // Ids of the residents in a key list, as whole numbers for SQL
 export const idsOf = (keys) => keys.map(ownedIdOf).filter(Number.isInteger);
+
+// Saved design ids a stored plan's skins name
+export function skinIdsOf(row) {
+  const plan = row ? cleanPlan(parsed(row.filed)) : null;
+  return plan ? Object.values(plan.skins) : [];
+}

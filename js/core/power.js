@@ -2,6 +2,7 @@ import {
   CELL_MM, WATER_QUARTERS, POWER_SUPPLY, TURBINE_FLOOR_SUPPLY, SOLAR_FLOOR_SUPPLY, FLOOR_SUPPLY_STEP, FIRST_FLOOR, WHEEL_PER_UNIT, WHEEL_UP_CAP, POWER_RELAYS, POWER_DEMAND,
   POWER_FANOUT, POWER_CHILD_FANOUT, MAX_CHAIN_LINKS, REJOIN_CHANCE, POWER_SHORT_REACH, POWER_JITTER, POWER_OVERBOOK, WIRE_SLACK, WIRE_CABLES, MAX_WIRES_PER_PAIR,
 } from '../config.js';
+import { fxOf, demandWith } from './fx.js';
 import { lightDemand } from './lights.js';
 import { hasPump } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
@@ -61,14 +62,16 @@ export function heightBonus(instance) {
 
 export function powerRole(instance, wheels = {}, extra = {}) {
   const family = instance.family;
-  if (FLOOR_TABLES[family]) return { kind: 'source', supply: heightBonus(instance).supply, reach: POWER_SUPPLY[family][1] };
-  if (family === 'generator') return { kind: 'source', supply: POWER_SUPPLY.generator[0], reach: POWER_SUPPLY.generator[1] };
-  if (family === 'wheel') return { kind: 'source', supply: POWER_SUPPLY.wheel[0], reach: POWER_SUPPLY.wheel[1] };
+  // Perk and special additions: more output, longer reach
+  const fx = fxOf(instance);
+  if (FLOOR_TABLES[family]) return { kind: 'source', supply: heightBonus(instance).supply + fx.power, reach: POWER_SUPPLY[family][1] + fx.budget };
+  if (family === 'generator') return { kind: 'source', supply: POWER_SUPPLY.generator[0] + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
+  if (family === 'wheel') return { kind: 'source', supply: POWER_SUPPLY.wheel[0] + fx.power, reach: POWER_SUPPLY.wheel[1] + fx.budget };
   if (family === 'wheelup') return { kind: 'source', supply: Math.min(WHEEL_UP_CAP, Math.floor((wheels[instance.id] || 0) * WHEEL_PER_UNIT * 2) / 2), reach: POWER_SUPPLY.wheelup[1] };
-  if (POWER_RELAYS[family]) return { kind: 'relay', reach: POWER_RELAYS[family][0], throughput: POWER_RELAYS[family][1] };
+  if (POWER_RELAYS[family]) return { kind: 'relay', reach: POWER_RELAYS[family][0] + fx.budget, throughput: POWER_RELAYS[family][1] };
   const base = family === 'plant' ? (hasPump(instance) ? POWER_DEMAND.plantpump : 0) : POWER_DEMAND[family] || 0;
   // Lights draw power all day, the module's own and strung from it
-  const demand = base + lightDemand(instance) + (extra[instance.id] || 0);
+  const demand = demandWith(base + lightDemand(instance), extra[instance.id] || 0);
   return demand > 0 ? { kind: 'consumer', demand } : null;
 }
 
@@ -176,7 +179,8 @@ const placeKey = (instance) => `${instance.family}:${instance.x},${instance.y},$
 // Power network of a structure: a seeded branching tree of wires, flows and diagnostics
 // Wire surface graph of a structure's power ports
 export function powerGraph(modules, ports, context, shared = {}) {
-  const live = ports.filter((port) => port.active && port.type === 'power').map((port) => ({ ...port, left: port.capacity }));
+  const byModule = new Map(modules.map((instance) => [instance.id, instance]));
+  const live = ports.filter((port) => port.active && port.type === 'power').map((port) => ({ ...port, left: port.capacity + fxOf(byModule.get(port.module)).lines }));
   if (!shared.graph) shared.graph = wireGraph(modules, live, context);
   live.forEach((port, index) => {
     port.node = shared.graph.portNodes[index];

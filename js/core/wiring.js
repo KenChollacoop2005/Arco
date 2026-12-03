@@ -6,7 +6,8 @@ import { layCable, cablePoints } from './wires.js';
 import { waterGraph, linkCost } from './water.js';
 import { powerGraph, wireBetween, powerRole } from './power.js';
 import { lineBetween } from './lines.js';
-import { checkLine, headAt, wireUsedAt, linePoints, stemLine } from './drawn.js';
+import { checkLine, headAt, wireStartAt, linePoints, stemLine } from './drawn.js';
+import { fxOf } from './fx.js';
 
 export const WIRE_TYPES = ['power', 'water', 'line']; // string types a player can connect
 export const PAIR_CAPS = { power: MAX_WIRES_PER_PAIR, water: MAX_PIPES_PER_PAIR, line: MAX_LINES_PER_PAIR }; // most strings per port pair
@@ -232,12 +233,17 @@ function plainHead(base, wiring, connection, first, result) {
 
 // Where a drawn line starts its budget: head at its outlet, or wire already spent upstream
 export function drawnStart(base, wiring, connection, first, second) {
-  if (connection.type === 'water') return headAt(base.modules, drawnLines(base, wiring, 'water', connection), first);
+  const ended = [...new Set([first, second].filter(Boolean).map((port) => port.module))].map((id) => base.modules.find((instance) => instance.id === id));
+  // Perks at either end: more bends, or none counted for wires
+  const bends = ended.reduce((sum, instance) => sum + (fxOf(instance).bends[connection.type] || 0), 0);
+  const extra = { ...(bends > 0 ? { bends } : {}), ...(connection.type === 'power' && ended.some((instance) => fxOf(instance).nolimit) ? { nolimit: true } : {}) };
+  if (connection.type === 'water') return { ...headAt(base.modules, drawnLines(base, wiring, 'water', connection), first), ...extra };
   if (connection.type === 'line') return { used: 0 };
   const lines = drawnLines(base, wiring, 'power', connection);
   const roleOf = (instance) => (instance ? powerRole(instance) : null);
-  const ends = [first, second].filter(Boolean).map((port) => wireUsedAt(base.modules, lines, port.module, roleOf));
-  return { used: Math.min(...ends) };
+  const ends = [first, second].filter(Boolean).map((port) => wireStartAt(base.modules, lines, port.module, roleOf));
+  const best = ends.reduce((top, end) => (end.budget - end.used > top.budget - top.used ? end : top));
+  return { used: best.used, budget: best.budget, ...extra };
 }
 
 // Points of a drawn line as it hangs: hops and spans sag a little
@@ -289,7 +295,7 @@ export function checkWiring(base, wiring) {
     const first = portIn(base, connection.a);
     const second = portIn(base, connection.b);
     let result = !first || !second ? { ok: false, reason: 'missing-port', points: [], blocker: null } : null;
-    if (!result && [first, second].some((port) => (used.get(endKey(port)) || 0) >= port.capacity)) result = { ok: false, reason: 'port-full', points: [first.position, second.position], blocker: null };
+    if (!result && [first, second].some((port) => (used.get(endKey(port)) || 0) >= port.capacity + (port.type === 'power' ? fxOf(base.modules.find((instance) => instance.id === port.module)).lines : 0))) result = { ok: false, reason: 'port-full', points: [first.position, second.position], blocker: null };
     if (!result && (pairs.get(pairKey(first, second)) || 0) >= PAIR_CAPS[connection.type]) result = { ok: false, reason: 'pair-cap', points: [first.position, second.position], blocker: null };
     if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring) : plainRoute(base, connection);
     if (result.ok && result.type === 'water' && !isDrawn(connection)) result = plainHead(base, wiring, connection, first, result);

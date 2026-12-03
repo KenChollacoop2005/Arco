@@ -1,5 +1,5 @@
 import {
-  CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, WATER_SOURCES, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
+  CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
   PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
   PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM, PASS_PROTRUDE_MM, PORT_TIP_NEAR_MM,
@@ -8,6 +8,7 @@ import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
 import { groupAt, instanceMounts } from './mounts.js';
 import { shapeBounds } from './wires.js';
+import { fxOf, pumpHead, wireBudget } from './fx.js';
 
 // Budgets per string type: length in cells, pivots, how deep a graze may go
 export const DRAW_RULES = {
@@ -279,14 +280,14 @@ export function measureLine(points) {
 export function lineTotals(type, points, start = {}) {
   const totals = measureLine(points);
   const rule = DRAW_RULES[type];
-  if (totals.bends > rule.bends) return { ok: false, reason: 'too-many-bends', totals };
+  if (!start.nolimit && totals.bends > rule.bends + (start.bends || 0)) return { ok: false, reason: 'too-many-bends', totals };
   if (type === 'water') {
     if (totals.cells > rule.length + EPS_MM) return { ok: false, reason: 'too-long', totals };
     if (start.gravity && totals.up > AXIS_TOL_MM) return { ok: false, reason: 'gravity-climb', totals };
     if (totals.head > (start.head === undefined ? Infinity : start.head) + EPS_MM) return { ok: false, reason: 'out-of-head', totals };
     return { ok: true, totals };
   }
-  if (totals.cells + (start.used || 0) > rule.budget + EPS_MM) return { ok: false, reason: 'over-budget', totals };
+  if (totals.cells + (start.used || 0) > (type === 'power' && start.budget !== undefined ? start.budget : rule.budget) + EPS_MM) return { ok: false, reason: 'over-budget', totals };
   return { ok: true, totals };
 }
 
@@ -311,8 +312,9 @@ export function checkLine(context, type, points, start = {}, stems = []) {
 export function readout(type, points, start = {}) {
   const totals = measureLine(points);
   const rule = DRAW_RULES[type];
-  if (type === 'water') return { kind: 'head', used: round(totals.head), limit: start.head === undefined ? null : round(start.head), bends: totals.bends, bendLimit: rule.bends };
-  return { kind: 'length', used: round(totals.cells + (start.used || 0)), limit: rule.budget, bends: totals.bends, bendLimit: rule.bends };
+  const bendLimit = start.nolimit ? null : rule.bends + (start.bends || 0);
+  if (type === 'water') return { kind: 'head', used: round(totals.head), limit: start.head === undefined ? null : round(start.head), bends: totals.bends, bendLimit };
+  return { kind: 'length', used: round(totals.cells + (start.used || 0)), limit: type === 'power' && start.budget !== undefined ? start.budget : rule.budget, bends: totals.bends, bendLimit };
 }
 
 const sameEnd = (first, second) => first.module === second.module && first.index === second.index;
@@ -323,8 +325,8 @@ export function headAt(modules, lines, port, seen = new Set()) {
   const instance = modules.find((entry) => entry.id === port.module);
   if (!instance || port.roof) return { head: GRAVITY_HEAD, gravity: true };
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
-  if (pump) return { head: WATER_SOURCES[pump][1], gravity: false };
-  if (SOURCE_FAMILIES[instance.family]) return { head: GRAVITY_HEAD, gravity: true };
+  if (pump) return { head: pumpHead(instance, pump), gravity: false };
+  if (SOURCE_FAMILIES[instance.family]) return { head: GRAVITY_HEAD, gravity: !fxOf(instance).lift };
   let best = null;
   const next = new Set([...seen, instance.id]);
   const inner = passInner(instance);
@@ -358,12 +360,16 @@ export function freshPower(instance, role) {
 
 // Wire cells already spent between a module and the nearest source or relay over drawn wires
 // lines: drawn power lines {a, b, points}; roleOf(instance) gives its power role
-export function wireUsedAt(modules, lines, moduleId, roleOf) {
+export const wireUsedAt = (modules, lines, moduleId, roleOf) => wireStartAt(modules, lines, moduleId, roleOf).used;
+
+// Wire spent upstream and the budget of the source or relay it counts from
+export function wireStartAt(modules, lines, moduleId, roleOf) {
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
-  if (freshPower(byId.get(moduleId), roleOf(byId.get(moduleId)))) return 0;
+  if (freshPower(byId.get(moduleId), roleOf(byId.get(moduleId)))) return { used: 0, budget: wireBudget(byId.get(moduleId)) };
   const best = new Map([[moduleId, 0]]);
   const queue = [moduleId];
   let found = Infinity;
+  let budget = wireBudget(null);
   while (queue.length > 0) {
     queue.sort((first, second) => best.get(first) - best.get(second));
     const id = queue.shift();
@@ -375,11 +381,13 @@ export function wireUsedAt(modules, lines, moduleId, roleOf) {
       const total = spent + measureLine(line.points).cells;
       if (best.has(other) && best.get(other) <= total) continue;
       best.set(other, total);
-      if (freshPower(byId.get(other), roleOf(byId.get(other)))) found = Math.min(found, total);
-      else queue.push(other);
+      if (freshPower(byId.get(other), roleOf(byId.get(other)))) {
+        if (total < found) budget = wireBudget(byId.get(other));
+        found = Math.min(found, total);
+      } else queue.push(other);
     }
   }
-  return found === Infinity ? 0 : found;
+  return { used: found === Infinity ? 0 : found, budget: found === Infinity ? wireBudget(byId.get(moduleId)) : budget };
 }
 
 // Full point list of a drawn connection from its two ports and pivots

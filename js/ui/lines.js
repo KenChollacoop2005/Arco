@@ -2,6 +2,7 @@ import { COPY } from './copy.js';
 import { PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd } from '../core/wiring.js';
+import { attachFx } from '../core/fx.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine, pivotOnWall, solidAt } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
@@ -49,7 +50,12 @@ export function setupLines(app, hooks) {
   // Ports to see and press: always while drawing, else when the mode shows them
   const shownPorts = () => (drawing || hooks.portsShown() ? portsNow() : []);
   // The worker sends active ports only, without the flag
-  const baseNow = () => ({ modules: hooks.modules(), mounts: portsNow().map((port) => ({ ...port, active: true })), context: hooks.context() });
+  // Modules with the open world's perk effects on copies, so budgets match the checks
+  const modulesNow = () => {
+    const effects = hooks.effects ? hooks.effects() : null;
+    return effects ? attachFx(hooks.modules().map((instance) => ({ ...instance })), effects) : hooks.modules();
+  };
+  const baseNow = () => ({ modules: modulesNow(), mounts: portsNow().map((port) => ({ ...port, active: true })), context: hooks.context() });
 
   function screen(point) {
     const rect = hooks.canvas.getBoundingClientRect();
@@ -150,8 +156,8 @@ export function setupLines(app, hooks) {
   function startOf(start) {
     const base = baseNow();
     if (drawing.type === 'water' && start.type === 'water-in') {
-      const heads = drawing.finish.map((port) => drawnStart(base, hooks.wiring(), { type: 'water' }, port, start).head);
-      return { head: heads.length > 0 ? Math.max(...heads) : 0, reversed: true };
+      const starts = drawing.finish.map((port) => drawnStart(base, hooks.wiring(), { type: 'water' }, port, start));
+      return { head: starts.length > 0 ? Math.max(...starts.map((entry) => entry.head)) : 0, bends: Math.max(0, ...starts.map((entry) => entry.bends || 0)), reversed: true };
     }
     return drawnStart(base, hooks.wiring(), { type: drawing.type }, start, start);
   }
