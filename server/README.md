@@ -21,7 +21,7 @@ On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 - Sign up grants the Groundbreaker badge while the release window is open: `RELEASE_BADGE_UNTIL` in `src/config.js` is the window's last Eastern date (`YYYY-MM-DD`); empty means open. Accounts made before this update get it with the badge tool.
 - `POST /account/recovery` (`{ticket}`): a new recovery code, shown once and stored hashed like a password; the old one stops working. The ticket comes from sign up or sign in (while the account has no code yet) or from `/account/password/check` (Make a new recovery code in settings).
 - `POST /recover/check` (`{username, code}`) then `POST /recover` (`{username, ticket, password}`): forgot password. The code buys a 5 minute ticket; the ticket and a new password set it, burn the code, end every session and sign this device in, with a ticket for a fresh code. Two requests, one hash each. Rate limited like sign in (10 tries in 10 minutes per address).
-- `POST /feedback` (`{text, kind, tab, version}`): a bug report or idea of up to 2000 characters, signed in or not, 6 an hour per address. `node tools/read-feedback.js` lists the newest (`--limit`, `--kind bug|idea`, `--local`). Deleting an account keeps its reports but drops the player id from them.
+- `POST /feedback` (`{text, kind, tab, version}`): a bug report or idea of up to 2000 characters, signed in or not, 6 an hour per address. The site also sends its own uncaught errors as kind `error` (message, short stack, version, tab and browser, at most 5 per page load); these are never linked to an account and have their own limit of 20 an hour per address. `node tools/read-feedback.js` lists the newest (`--limit`, `--type bug|idea|error`, `--local`). Deleting an account keeps its reports but drops the player id from them.
 - `POST /account/tutorial`: How to play was finished or skipped; `user.tutorialSeen` stays true on every device.
 - `GET /health`
 
@@ -46,9 +46,9 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (beta: recovery codes, feedback, How to play)
+## Deploy this update (beta: recovery codes, feedback, How to play, error reports)
 
-Three new migrations: `0007_recovery.sql` (recovery code columns on `users`), `0008_feedback.sql` (the `feedback` table) and `0009_tutorial.sql` (`users.tutorial_seen`). The apply command runs every waiting migration in order. From PowerShell:
+The 0.3.3 Worker also accepts error reports (kind `error`); that needs no migration, only the deploy in step 3. Three migrations still wait from 0.2.1: `0007_recovery.sql` (recovery code columns on `users`), `0008_feedback.sql` (the `feedback` table) and `0009_tutorial.sql` (`users.tutorial_seen`). The apply command runs every waiting migration in order. From PowerShell:
 
 1. `cd server`
 2. `npx.cmd wrangler d1 migrations list arco --remote` to see what waits, then `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes).

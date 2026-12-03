@@ -2,6 +2,17 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.3.3 (Dec 2, 2026)
+
+- Drawing a pipe: a bend that would hang in the air now shows red before you click, with the reason, instead of looking fine and then being refused. Pointing through signs and awnings reaches the wall behind them.
+- Every refused line says why next to the cursor, for example "Blocked by the clinic's wall", "Too many bends" or "Not enough head".
+- While you carry a module, lines and ports no longer catch the click, so wires behind or below the building can't stop a placement. A refused placement says why at the bottom of the screen for a few seconds.
+- Lines hidden behind a building can no longer be selected by clicking near them.
+- The Controls box no longer shows on the Collection page.
+- The time of day slider is longer, with marked stops and Day, Dusk and Night labels you can click.
+- Generated lines no longer take a slanted shortcut that looked messy. Future daily puzzles were made again with this rule; today's and earlier puzzles are unchanged.
+- If something breaks on the page, a short error report (message, where in the code, version, tab and browser) is sent so I can fix it. At most five per visit.
+
 ## 0.3.2 (Dec 2, 2026)
 
 - Resident IDs keep one height: the signature has a fixed space and long names shrink to fit one line.
