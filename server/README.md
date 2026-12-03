@@ -46,7 +46,21 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (beta: recovery codes, feedback, How to play, error reports)
+## Deploy this update (0.4, run F1: owned items, Daily offers, Deliveries)
+
+One new migration, `0010_owned.sql`. It adds `owned_residents`, `owned_pieces`, `deliveries`, `daily_rewards` and `reward_picks`, and copies every saved Daily resident (including ones saved before sources, which read as Daily) into `owned_residents` as a Common, source `daily`, temperament `threshold`, `legacy = 1`, with its saved date (or Nov 30 2026 01:41 Eastern when it had none). It deletes nothing: the old synced rows stay in `sync_items`, the Worker just stops sending them and ignores writes to them. Saved modules stay where they are and are the saved designs. Visitors (Infinite and Sandbox residents) keep syncing as before.
+
+The Worker must not run before the migration, since every Daily submit now writes `daily_rewards`. From PowerShell:
+
+1. `cd server`
+2. `npx.cmd wrangler d1 migrations list arco --remote` (only `0010_owned.sql` should wait), then `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes).
+3. Check the copy: `npx.cmd wrangler d1 execute arco --remote --command "SELECT id, user_id, json_extract(data, '$.name') AS name, rarity, source, acquired, legacy FROM owned_residents"` (on Dec 3 this should list Jonas Hall and Kate Harris for player 2).
+4. `npx.cmd wrangler deploy`.
+5. `cd ..`, then push main.
+
+New routes: `GET /owned` (owned residents without temperament, pieces, unopened Deliveries without contents, caps), `GET /rewards[?date=]` (the newest reward with its maths and rolls), `POST /rewards/pick` `{date, choice}` (one pick per reward, until midnight Eastern), `POST /deliveries/open` `{id}`. `POST /submit` now takes `happiness` (meter segments per resident) and returns `reward`. Rolls use a random 32 bit seed stored with the reward; `rollRewards` in `js/core/rewards.js` replays it from the stored seed, happiness and percent.
+
+## Earlier update (beta: recovery codes, feedback, How to play, error reports)
 
 The 0.3.3 Worker also accepts error reports (kind `error`); that needs no migration, only the deploy in step 3. Three migrations still wait from 0.2.1: `0007_recovery.sql` (recovery code columns on `users`), `0008_feedback.sql` (the `feedback` table) and `0009_tutorial.sql` (`users.tutorial_seen`). The apply command runs every waiting migration in order. From PowerShell:
 

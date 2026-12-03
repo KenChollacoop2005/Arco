@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4 (in progress)
+
+- Daily residents can now be Rare, Landmark or Exotic. Rarer residents bring extra wants and hates, and an Exotic dreams of a very tall building. They show up more often later in the week. Par counts them. Today's and earlier puzzles are unchanged.
+- After a ranked Daily, each resident may offer to move into your Collection, and you may win a Delivery. The results sheet shows the maths for each roll: base chance, happiness bonus and your score against par. You pick one of what you won by midnight Eastern, and the rest expire.
+- A Delivery holds one module of any kind with its own rarity. Open it in the Collection to see what came.
+- The Collection is split into Residents, Deliveries, Owned pieces, Saved designs, Visitors and Former residents, each with its count and limit. Your saved modules are now Saved designs.
+- Daily residents can no longer be saved for free. Residents you saved before stay in your Collection.
+
 ## 0.3.3 (Dec 2, 2026)
 
 - Drawing a pipe: a bend that would hang in the air now shows red before you click, with the reason, instead of looking fine and then being refused. Pointing through signs and awnings reaches the wall behind them.
