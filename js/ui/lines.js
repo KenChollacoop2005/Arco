@@ -2,7 +2,7 @@ import { COPY } from './copy.js';
 import { PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd } from '../core/wiring.js';
-import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine } from '../core/drawn.js';
+import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine, pivotOnWall, solidAt } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
 import { portCard } from '../core/portcard.js';
@@ -17,6 +17,7 @@ const REFUSED_MS = 1600; // a refused click's reason stays this long
 const HOVER_SHOW_MS = 220; // hover settles this long before ports change
 const CARD_OFFSET_PX = [18, -14]; // port card offset from the port on screen
 const CARD_TAP_MS = 2400; // a tapped port's card stays this long on touch
+const REAL_PROBE_MM = 0.6; // depth under a hit checked for real geometry
 
 // Drawing lines by hand: press a port, click pivots, click a lit port to finish
 // hooks: canvas, project(point), picker, marks, flows(), modules(), wiring(), setWiring(next) -> Promise,
@@ -35,6 +36,7 @@ export function setupLines(app, hooks) {
   let hoveredPort = null;
   let selected = null;
   let refusedUntil = 0;
+  let refusedText = '';
   let lastEvent = null;
 
   // Carrying a resident: ports and lines take no hover or click
@@ -58,9 +60,16 @@ export function setupLines(app, hooks) {
   // Where a port's line meets it: the end of its stem
   const tipOf = (port) => hooks.stemOf(port).tip;
 
+  // First surface under the pointer that is real geometry; decor is looked through
+  function wallSurface(event) {
+    const context = hooks.context();
+    const real = (surface) => surface.module === null || solidAt(context, surface.point.map((value, axis) => value - surface.normal[axis] * REAL_PROBE_MM));
+    return hooks.picker.surfacesAt(event).find(real) || null;
+  }
+
   // A port the camera can see: nothing nearer sits on the ray to it
   function seen(port, event) {
-    const surface = hooks.picker.surfaceAt(event);
+    const surface = wallSurface(event);
     if (!surface) return true;
     const eye = hooks.eye();
     const toPort = Math.hypot(...tipOf(port).map((value, axis) => value - eye[axis]));
@@ -129,8 +138,9 @@ export function setupLines(app, hooks) {
   }
 
   function reasonText(result) {
-    const reason = COPY.wireReasons[result.reason] || result.reason;
     const blocker = result.blocker !== null && result.blocker !== undefined ? hooks.modules().find((instance) => instance.id === result.blocker) : null;
+    if (blocker && result.reason === 'blocked') return COPY.lineBlockedBy.replace('{name}', FAMILIES[blocker.family].label.toLowerCase());
+    const reason = COPY.wireReasons[result.reason] || result.reason;
     return blocker ? `${reason}: ${FAMILIES[blocker.family].label}` : reason;
   }
 
@@ -181,12 +191,13 @@ export function setupLines(app, hooks) {
   function ghostAt(event) {
     const target = nearestPort(event, drawing.finish);
     if (target) return { point: target.position, port: target };
-    const surface = hooks.picker.surfaceAt(event);
+    const surface = wallSurface(event);
     if (!surface) return null;
     const context = hooks.context();
     const last = drawing.points[drawing.points.length - 1];
     const ends = startEnds();
-    const pipeOk = (point) => checkSegment(context, 'water', last, point, ends).ok;
+    // A pipe pivot must pass the segment rule and sit on a wall
+    const pipeOk = (point) => checkSegment(context, 'water', last, point, ends).ok && pivotOnWall(context, point, [stemLine(drawing.start)]);
     // Near a wall edge the pivot wraps it as a corner bend
     const corner = cornerPivot(context, surface.point, surface.normal);
     if (corner && (drawing.type !== 'water' || pipeOk(corner.point))) {
@@ -210,7 +221,10 @@ export function setupLines(app, hooks) {
   // Whether the segment to the ghost may be placed, with the readout numbers
   function judge(ghost) {
     const last = drawing.points[drawing.points.length - 1];
-    const segment = checkSegment(hooks.context(), drawing.type, last, ghost.point, [...startEnds(), ...(ghost.port ? [stemLine(ghost.port)] : [])]);
+    const stems = [...startEnds(), ...(ghost.port ? [stemLine(ghost.port)] : [])];
+    const checked = checkSegment(hooks.context(), drawing.type, last, ghost.point, stems);
+    // The finish check refuses a pivot off the wall, so the preview does too
+    const segment = checked.ok && !ghost.port && !pivotOnWall(hooks.context(), ghost.point, [stemLine(drawing.start)]) ? { ok: false, reason: 'off-surface', blocker: null } : checked;
     // A pivot adds a bend before the line can end; a port ends it here
     const points = ghost.port ? [...drawing.points, ghost.point] : [...drawing.points, ghost.point, ghost.point];
     const totals = lineTotals(drawing.type, counted(points), drawing.budget);
@@ -309,13 +323,17 @@ export function setupLines(app, hooks) {
     drawing.verdict = verdict;
     const last = drawing.points[drawing.points.length - 1];
     hooks.marks.setPreview({ from: drawing.points.length === 1 ? tipOf(drawing.start) : last, to: ghost.port ? tipOf(ghost.port) : ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port, wrap: ghost.wrap || null });
-    showPeek(event, verdict.ok ? readoutText(verdict.numbers) : `${readoutText(verdict.numbers)} · ${reasonText(verdict.result)}`);
+    const refusal = performance.now() < refusedUntil ? refusedText : verdict.ok ? '' : reasonText(verdict.result);
+    showPeek(event, refusal ? `${readoutText(verdict.numbers)} · ${refusal}` : readoutText(verdict.numbers));
   }
 
   function refuse(result) {
     hooks.marks.shake();
     refusedUntil = performance.now() + REFUSED_MS;
-    say(`${COPY.lineRefused} ${reasonText(result)}.`);
+    refusedText = reasonText(result);
+    say(`${COPY.lineRefused} ${refusedText}.`);
+    // The reason also stands by the cursor
+    if (lastEvent) showPeek(lastEvent, refusedText);
     if (result.blocker !== null && result.blocker !== undefined) hooks.setStates(new Map([[result.blocker, STATE_HIGHLIGHT]]));
   }
 
@@ -336,7 +354,16 @@ export function setupLines(app, hooks) {
     await hooks.setWiring(wiring);
     const manual = (hooks.flows() && hooks.flows().services.manual) || [];
     const status = manual[manual.length - 1];
-    say(status && !status.ok ? `${COPY.lineRefused} ${reasonText(status)}.` : COPY.lineDone);
+    if (!status || status.ok) {
+      say(COPY.lineDone);
+      return;
+    }
+    say(`${COPY.lineRefused} ${reasonText(status)}.`);
+    // Refused after landing: the reason stands by the cursor a moment
+    if (lastEvent) showPeek(lastEvent, reasonText(status));
+    setTimeout(() => {
+      if (!drawing) peek.hidden = true;
+    }, REFUSED_MS);
   }
 
   function addPivot() {

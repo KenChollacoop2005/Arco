@@ -211,6 +211,9 @@ function segmentGap(point, from, to) {
 const stemsNear = (point, stems) => stems.filter((stem) => segmentGap(point, stem.from, stem.to) <= PORT_TIP_NEAR_MM);
 const nearStem = (point, stems) => stemsNear(point, stems).length > 0;
 
+// A pivot sits on a real wall, the plinth, or by a port stem
+export const pivotOnWall = (context, point, stems = []) => nearStem(point, stems) || nearWall(context, point);
+
 // Shape of a pipe segment, or why not
 // stems: may leave the wall by their length
 function pipeShape(context, from, to, stems = []) {
@@ -291,7 +294,7 @@ export function lineTotals(type, points, start = {}) {
 // stems: [first, last] port stems (stemLine), or none
 export function checkLine(context, type, points, start = {}, stems = []) {
   const kinds = [];
-  const floating = points.slice(1, -1).findIndex((point) => !nearStem(point, stems) && !nearWall(context, point));
+  const floating = points.slice(1, -1).findIndex((point) => !pivotOnWall(context, point, stems));
   if (floating >= 0) return { ok: false, reason: 'off-surface', blocker: null, at: floating, kinds };
   for (let index = 1; index < points.length; index++) {
     // Into a port: from or to the port itself, or a pivot by its stem

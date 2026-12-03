@@ -29,7 +29,7 @@ function setup() {
     canvas,
     project: (point) => [point[0] / 100, point[1] / 100],
     eye: () => [0, 0, 1000],
-    picker: { surfaceAt: () => null, idAt: () => 7 },
+    picker: { surfaceAt: () => null, surfacesAt: () => [], idAt: () => 7 },
     marks,
     flows: () => flows,
     modules: () => app.structure.modules,

@@ -305,6 +305,15 @@ export function createModuleView(view, requestGeometry) {
     return { id: hit.object.userData.ids[hit.instanceId], point: hit.point, normal };
   }
 
+  // Every visible hit along a ray, nearest first
+  function pickPoints(raycaster) {
+    return raycaster.intersectObjects(group.children, false).filter((hit) => !clip || planeDistance(clip, [hit.point.x, hit.point.y, hit.point.z]) >= 0).map((hit) => {
+      hit.object.getMatrixAt(hit.instanceId, hitMatrix);
+      hitMatrix.premultiply(hit.object.matrixWorld);
+      return { id: hit.object.userData.ids[hit.instanceId], point: hit.point, normal: hit.face ? hit.face.normal.clone().transformDirection(hitMatrix).toArray() : null };
+    });
+  }
+
   function touchBatches(settled) {
     for (const batch of batches.values()) {
       batch.mesh.instanceMatrix.needsUpdate = true;
@@ -360,6 +369,7 @@ export function createModuleView(view, requestGeometry) {
     prepare,
     pick,
     pickPoint,
+    pickPoints,
     boxOf,
     // Materials to compile ahead of the first structure
     warm: [{ material: materials.lit, kind: 'instanced', shadows: true }, { material: materials.cutBack, kind: 'instanced' }, { material: materials.cutFront, kind: 'instanced' }, ...sketch.warm],
