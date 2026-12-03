@@ -9,6 +9,7 @@ export const TUTORIAL_CARDS = [
   { id: 'power', loopMs: 4400, stillMs: 3600 },
   { id: 'water', loopMs: 4600, stillMs: 3800 },
   { id: 'scoring', loopMs: 4800, stillMs: 4000 },
+  { id: 'arcology', loopMs: 3600, stillMs: 3000 },
   { id: 'daily', loopMs: 4000, stillMs: 3000 },
 ]; // card order, loop length and the still frame for reduced motion
 export const TUTORIAL_LOOP_RANGE = [3000, 5000]; // every loop lasts this long, ms

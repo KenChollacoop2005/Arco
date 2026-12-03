@@ -14,6 +14,7 @@ const SAMPLE_RESULTS = { needs: 6, wants: 4, hates: 1, happy: 2, unused: 3 }; //
 const SAMPLE_SHARE = 1.08; // sample result over par
 const STREAK_FROM = 4; // sample streak before the page turns
 const CALENDAR_DAY = 14; // sample calendar day before the page turns
+const ARCOLOGY_STEP_MS = 900; // Arcology card: each step lights this long after the one before
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -169,6 +170,14 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
         overlay.append(box);
         parts = { value, fillBar };
       }
+      // Daily, then residents and Deliveries, then your own Arcology
+      if (card.id === 'arcology') {
+        const chain = node('div', 'tutorial-arcology');
+        const steps = COPY.tutorialArcologySteps.map((label) => node('span', 'tutorial-arcology-step', label));
+        chain.append(...steps);
+        overlay.append(chain);
+        parts = { steps };
+      }
       if (card.id === 'place') {
         const tray = node('div', 'tutorial-tray');
         const pick = node('span', 'tutorial-tray-card', COPY.tutorialTrayPiece);
@@ -309,6 +318,7 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
         const shareShare = span(t, 3300, 4000);
         parts.shareValue.textContent = shareShare > 0 ? `${Math.round((parts.total / parts.par) * 100 * shareShare)}%` : '';
       }
+      if (card.id === 'arcology') parts.steps.forEach((step, at) => step.classList.toggle('is-on', t >= ARCOLOGY_STEP_MS * at));
       if (card.id === 'daily') {
         const turn = span(t, 1000, 1900);
         parts.page.style.transform = `rotateX(${(turn * 100).toFixed(1)}deg)`;

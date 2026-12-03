@@ -145,5 +145,10 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
     reward: (date = null) => request('GET', `/rewards${date ? `?date=${encodeURIComponent(date)}` : ''}`),
     pickReward: (date, choice) => request('POST', '/rewards/pick', { date, choice }),
     openDelivery: (id) => request('POST', '/deliveries/open', { id }),
+    // The Arcology: read (made on the first visit), save the draft, file plans, help seen
+    arcology: () => request('GET', '/arcology'),
+    saveArcologyDraft: (plan) => request('POST', '/arcology/draft', { plan }),
+    fileArcology: (plan, facts) => request('POST', '/arcology/file', { plan, facts }),
+    arcologySeen: () => request('POST', '/arcology/seen', {}),
   };
 }
