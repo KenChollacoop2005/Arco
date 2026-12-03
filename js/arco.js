@@ -1,4 +1,4 @@
-import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS } from './config.js';
+import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION } from './config.js';
 import { COPY } from './ui/copy.js';
 import { setupLegend } from './ui/legend.js';
 import { setupGenerate } from './ui/generate.js';
@@ -66,6 +66,7 @@ import { layoutOf } from './core/puzzleplay.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
+import { createErrorReporter, browserOf } from './core/errorreport.js';
 import { setupRecoveryCodes } from './ui/recoverycode.js';
 import { openFeedback } from './ui/feedback.js';
 import { setupPhoneCard, isSmallTouch } from './ui/phonecard.js';
@@ -92,6 +93,25 @@ window.addEventListener('resize', applyUiScale);
 for (const [rarity, colour] of Object.entries(RARITY_COLOURS)) document.documentElement.style.setProperty(`--resident-${rarity}`, colour);
 
 const query = (selector) => document.querySelector(selector);
+
+// Page errors go to the feedback table; queued until the accounts client exists
+const pendingErrors = [];
+let sendError = (entry) => {
+  pendingErrors.push(entry);
+  return Promise.resolve();
+};
+const reportError = createErrorReporter({
+  send: (entry) => sendError(entry),
+  tab: () => (document.body.dataset.mode || 'unknown').replace(/[^a-z-]/g, '') || 'unknown',
+  version: VERSION,
+  browser: browserOf(navigator.userAgent),
+  origin: location.origin,
+});
+window.addEventListener('error', (event) => {
+  // Cross-origin scripts give no detail worth sending
+  if (event.error || (event.message && event.message !== 'Script error.')) reportError(event.error || event.message);
+});
+window.addEventListener('unhandledrejection', (event) => reportError(event.reason));
 
 for (const element of document.querySelectorAll('[data-copy]')) {
   element.textContent = COPY[element.dataset.copy];
@@ -925,6 +945,8 @@ function puzzleStats(game) {
 
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
+sendError = (entry) => api.sendFeedback(entry);
+for (const entry of pendingErrors.splice(0)) sendError(entry).catch(() => {});
 setupRecoveryCodes(api);
 // Feedback names the part of the site the player was on
 const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);

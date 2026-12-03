@@ -56,6 +56,20 @@ test('feedback is rate limited per address, and a deleted account leaves its rep
   assert.equal(rows(env).at(-1).user_id, null);
 });
 
+// Ken, Run E6: page errors arrive as their own type, without the account, on a limit of their own
+test('error reports are stored as type error, never linked to an account, and do not use up bug reports', async () => {
+  const env = freshEnv();
+  const address = '10.98.0.2';
+  const made = await call(env, 'POST', '/signup', { username: 'fb_err', password: PASSWORD });
+  const report = { text: 'TypeError: x is undefined\nat lines.js:12\nBrowser: Chrome 131', kind: 'error', tab: 'puzzle', version: '0.3.3' };
+  assert.equal((await call(env, 'POST', '/feedback', report, { token: made.body.token, address })).status, 201);
+  const stored = rows(env).at(-1);
+  assert.deepEqual([stored.user_id, stored.kind, stored.tab, stored.version], [null, 'error', 'puzzle', '0.3.3']);
+  for (let attempt = 1; attempt <= RATE_LIMITS.error.count; attempt++) await call(env, 'POST', '/feedback', report, { address });
+  assert.equal((await call(env, 'POST', '/feedback', report, { address })).status, 429, 'error limit reached');
+  assert.equal((await call(env, 'POST', '/feedback', { text: 'still works', kind: 'bug' }, { address })).status, 201, 'bug reports keep their own limit');
+});
+
 // Ken, Run E1: the tutorial is remembered on the account when signed in
 test('the account remembers that How to play was seen', async () => {
   const env = freshEnv();

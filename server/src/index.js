@@ -3,7 +3,7 @@ import {
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
-  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION,
+  FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND,
 } from './config.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
@@ -270,16 +270,18 @@ async function tutorialSeen(request, env) {
   return { status: 200, body: { user: userView(row) } };
 }
 
-// A bug report or idea; signed in or not, rate limited per address
+// A bug report, idea or error report; signed in or not, rate limited per address
 async function sendFeedback(request, env) {
   const body = await readBody(request);
-  if (!(await allowAttempt(env.DB, 'feedback', addressOf(request)))) throw new Refusal(429, 'too-many');
+  const automatic = body.kind === ERROR_KIND;
+  // Error reports count apart, so they never use up a player's reports
+  if (!(await allowAttempt(env.DB, automatic ? ERROR_KIND : 'feedback', addressOf(request)))) throw new Refusal(429, 'too-many');
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (!text || text.length > FEEDBACK_MAX) throw new Refusal(400, 'bad-feedback');
   if (!FEEDBACK_KINDS.includes(body.kind)) throw new Refusal(400, 'bad-feedback');
   const tab = typeof body.tab === 'string' && FEEDBACK_TAB.test(body.tab) ? body.tab : 'unknown';
   const version = typeof body.version === 'string' && FEEDBACK_VERSION.test(body.version) ? body.version : 'unknown';
-  const user = await sessionUser(request, env);
+  const user = automatic ? null : await sessionUser(request, env);
   await env.DB.prepare('INSERT INTO feedback (user_id, kind, body, tab, version, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
     .bind(user ? user.id : null, body.kind, text, tab, version, Date.now()).run();
   return { status: 201, body: { ok: true } };
