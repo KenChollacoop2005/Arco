@@ -23,6 +23,10 @@ On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 - `POST /recover/check` (`{username, code}`) then `POST /recover` (`{username, ticket, password}`): forgot password. The code buys a 5 minute ticket; the ticket and a new password set it, burn the code, end every session and sign this device in, with a ticket for a fresh code. Two requests, one hash each. Rate limited like sign in (10 tries in 10 minutes per address).
 - `POST /feedback` (`{text, kind, tab, version}`): a bug report or idea of up to 2000 characters, signed in or not, 6 an hour per address. The site also sends its own uncaught errors as kind `error` (message, short stack, version, tab and browser, at most 5 per page load); these are never linked to an account and have their own limit of 20 an hour per address. `node tools/read-feedback.js` lists the newest (`--limit`, `--type bug|idea|error`, `--local`). Deleting an account keeps its reports but drops the player id from them.
 - `POST /account/tutorial`: How to play was finished or skipped; `user.tutorialSeen` stays true on every device.
+- `GET /arcology`: your Arcology, made on your first visit with a starter seed from your player id and that Eastern date (stored, so it never changes). It returns the draft and the last filed plans, your residents who have not left (with any notice and the time they leave), your owned pieces, and the rules (base allowance, rent by rarity, Bricks per basic piece).
+- `POST /arcology/draft` `{plan}`: saves the draft so a reload finds it. Only its shape and size are checked.
+- `POST /arcology/file` `{plan, facts}`: files the plans. The server checks that owned pieces placed don't exceed the copies you own, that the Bricks used fit your capacity (base allowance plus rent from housed residents), that every housed resident is yours and has not left, that homes have room, and that a skin is one of your saved designs of the same family and size. `facts` is the browser's happiness claim per housed resident (needs and wants asked and met, hates triggered, perfectly happy, meter); the server applies each resident's hidden departure rule to it and gives notices. A notice is permanent and the resident leaves at the next midnight Eastern.
+- `POST /arcology/seen`: How the Arcology works was shown on this account.
 - `GET /health`
 
 Usernames are 2 to 20 printable ASCII characters (letters, digits and marks like `:D` or `<3`), with at least one letter or digit, no spaces, and none of `#`, `@`, `/`, `\`, the backtick or `"`. They are unique ignoring case. The blocklist reads a name with its punctuation removed and part by part.
@@ -31,7 +35,11 @@ The server never takes a resident's rarity, event or held item from the browser:
 
 Passwords are hashed with PBKDF2-SHA256 (10,000 iterations, random salt per user) after an HMAC with a server secret, `PASSWORD_PEPPER`. The iteration count is low because the free plan allows about 10 ms of CPU per request, and 10,000 iterations already take about 6 ms. Session tokens last 60 days; the database keeps only their SHA-256.
 
-Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does not re-score. It checks the cheap things (the puzzle exists, tray counts, anchors untouched, the percent matches the points, one ranked result per player per day) and stores the result as unverified. `tools/verify-scores.js` re-scores stored layouts later.
+Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does not re-score.
+
+Arcology happiness has the same problem: on the smallest Arcology (a 5 to 8 piece starter) the happiness check alone takes 32 to 61 ms in Node (`node bench/arcology.js`), against about 10 ms. So the browser computes happiness and sends it with the filing, the Worker stores it as unverified (`arcologies.verified` 0) and decides notices from it, and `tools/verify-arcology.js` re-scores stored filings later.
+
+Residents with a notice leave on the player's next request after their midnight, not on a schedule: `GET /arcology`, `GET /owned` and `POST /arcology/file` first run one `UPDATE` that turns notices past their time into former residents. That costs nothing for players who don't come back, needs no cron trigger, and the status is never out of date when it is read. A cron trigger would cost one run a day and still leave a gap between midnight and the run. It checks the cheap things (the puzzle exists, tray counts, anchors untouched, the percent matches the points, one ranked result per player per day) and stores the result as unverified. `tools/verify-scores.js` re-scores stored layouts later.
 
 ## Deploy (first time)
 
@@ -46,7 +54,27 @@ Scoring a layout takes 140 to 480 ms, far over that budget, so the Worker does n
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (0.4, run F1: owned items, Daily offers, Deliveries)
+## Deploy this update (0.4, run F3: Arcology)
+
+One new migration, `0011_arcology.sql`. It adds the `arcologies` table (one row per player: starter seed and date, draft, last filed plans, the claimed facts, a verified flag, help seen) and two columns on `owned_residents`, `notice_at` and `leaves_at`. It changes no existing row. Remote D1 already has `0010_owned.sql` (read Dec 3, Run F3).
+
+The new Worker reads the new columns on `GET /owned`, so the migration goes first. From PowerShell:
+
+1. `cd server`
+2. `npx.cmd wrangler d1 migrations list arco --remote` (only `0011_arcology.sql` should wait), then `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes).
+3. Check it: `npx.cmd wrangler d1 execute arco --remote --command "SELECT COUNT(*) AS arcologies FROM arcologies; SELECT COUNT(*) AS residents, COUNT(notice_at) AS notices FROM owned_residents"` (0 Arcologies, no notices).
+4. `npx.cmd wrangler deploy`.
+5. `cd ..`, then push main.
+
+## Checking Arcology filings
+
+From the repo root:
+
+- `node tools/verify-arcology.js --dry`: re-scores every unverified filing in the live database (the filed plans with the player's residents, owned pieces and saved designs) and prints, per resident, the claimed and the scored facts. A claim that avoided a notice the true facts would have given is marked.
+- `node tools/verify-arcology.js`: the same, then writes `verified` (1 match, -1 mismatch). Nothing else changes; a wrong notice is for you to judge.
+- `--all` re-checks filings already verified; `--local` uses the local dev database.
+
+## Earlier update (0.4, run F1: owned items, Daily offers, Deliveries; applied, 0010 is on remote D1)
 
 One new migration, `0010_owned.sql`. It adds `owned_residents`, `owned_pieces`, `deliveries`, `daily_rewards` and `reward_picks`, and copies every saved Daily resident (including ones saved before sources, which read as Daily) into `owned_residents` as a Common, source `daily`, temperament `threshold`, `legacy = 1`, with its saved date (or Nov 30 2026 01:41 Eastern when it had none). It deletes nothing: the old synced rows stay in `sync_items`, the Worker just stops sending them and ignores writes to them. Saved modules stay where they are and are the saved designs. Visitors (Infinite and Sandbox residents) keep syncing as before.
 
@@ -144,6 +172,8 @@ From the repo root:
 ## Measuring
 
 `server/bench/` is a separate Worker that scores three daily par layouts and times PBKDF2. Run it with `npx.cmd wrangler dev` from that folder and open `/score?day=24` or `/pbkdf2?it=10000`. It is never deployed.
+
+`node bench/arcology.js` (from `server/`) times the Arcology happiness check (services on the drawn lines, then the resident evaluation) on five starters, three runs each after a warm-up.
 
 `node bench/cpu.js` (from `server/`) seeds 500 players with 90 days of results and times the Worker's own JavaScript for each new endpoint, leaving out the time spent in SQLite (D1 runs queries outside the Worker).
 
