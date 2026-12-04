@@ -6,7 +6,8 @@ const WALK_END_MS = 1050; // both have arrived
 const TURN_END_MS = 1350; // turned to face each other
 const REACH_END_MS = 1650; // hands meet
 const BUMP_MS = 1750; // the dap lands
-const PULL_END_MS = 2050; // hands back home
+const PULL_END_MS = 2050; // hands settle after the bump
+const SETTLE_SHARE = 0.12; // how far hands ease back after the bump
 const STEP_MS = 260; // one stride of the walk
 const BOB_MM_SHARE = 0.035; // walk bounce, share of height
 const START_SHARE = 2.6; // walkers start this many heights out
@@ -71,7 +72,8 @@ export function createMoveInView(canvas, { left, right }) {
     fit();
     const walk = ease(span(t, 0, WALK_END_MS));
     const turn = ease(span(t, WALK_END_MS, TURN_END_MS));
-    const reach = ease(span(t, TURN_END_MS, REACH_END_MS)) * (1 - ease(span(t, BUMP_MS, PULL_END_MS)));
+    // Hands meet, bump, ease back a little and stay together for the last frame
+    const reach = ease(span(t, TURN_END_MS, REACH_END_MS)) * (1 - SETTLE_SHARE * ease(span(t, BUMP_MS, PULL_END_MS)));
     const bump = Math.sin(Math.PI * span(t, REACH_END_MS, BUMP_MS));
     const meet = new THREE.Vector3(0, -height * 0.05, 0);
     people.forEach((person, index) => {

@@ -142,8 +142,10 @@ export function openApplication(reward, { points = null, hooks }) {
     const { terms, result } = lineParts(row, at);
     line.append(who, terms, result, actions(row, at.done));
     if (!row.approved) {
-      const strike = svg('svg', { class: 'app-strike', viewBox: '0 0 100 10', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-      strike.append(svg('path', { d: 'M1 6 C30 3 60 7 99 4', pathLength: 1, style: `--at: ${at.result}ms` }));
+      // Red pen across the line, drawn left to right
+      const strike = node('span', 'app-strike');
+      strike.setAttribute('aria-hidden', 'true');
+      strike.style.setProperty('--at', `${at.result}ms`);
       line.append(strike);
     }
     list.append(line);

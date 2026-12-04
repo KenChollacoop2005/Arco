@@ -6,6 +6,7 @@ const BURST_OUTER = 100; // spike tip radius, viewBox units
 const BURST_INNER = 74; // spike root radius
 const BURST_JITTER = 0.14; // uneven spikes, share of the outer radius
 const HOLD_MS = 1100; // the finished frame stays this long before closing
+const STILL_HOLD_MS = 2600; // with reduced motion the one frame stays longer
 
 // Comic burst outline: alternating tips and roots, a little uneven
 export function burstPoints(points = BURST_POINTS) {
@@ -65,7 +66,7 @@ export function playMoveIn({ name, view, duration, burstAt, reducedMotion }) {
     cancelAnimationFrame(frame);
     page.classList.add('is-burst');
     scene.draw(duration);
-    timer = setTimeout(close, HOLD_MS);
+    timer = setTimeout(close, reducedMotion ? STILL_HOLD_MS : HOLD_MS);
   }
   function tick(now) {
     if (!start) start = now;
