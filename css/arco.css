@@ -1304,3 +1304,9 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 /* Board rows and small avatars: a Rare and up avatar wears its rarity colour; Common rows stay plain */
 .board-row:not([data-frame='common']) .board-avatar { box-shadow: 0 0 0 2px var(--row-accent); }
 .board-row:not([data-frame='common']) { box-shadow: inset 3px 0 0 var(--row-accent); }
+/* Collection filter bar over the owned residents */
+.collection-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 0 0 8px; }
+.collection-filters[hidden] { display: none; }
+.collection-filter { display: grid; gap: 2px; font: 600 9px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
+.collection-filter select, .collection-search { font: 12px/1.2 var(--font-ui); color: var(--ink); }
+.collection-search { flex: 1 1 120px; min-width: 0; padding: 4px 6px; border: 1px solid var(--hairline); background: var(--paper); }

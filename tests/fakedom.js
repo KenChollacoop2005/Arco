@@ -84,6 +84,14 @@ export class FakeElement {
     this.ownText = '';
     this.append(...nodes);
   }
+  // Like the browser: a node goes in just before this one
+  before(node) {
+    const parent = this.parentNode;
+    if (!parent) return;
+    if (node.parentNode) node.remove();
+    node.parentNode = parent;
+    parent.children.splice(parent.children.indexOf(this), 0, node);
+  }
   remove() {
     if (!this.parentNode) return;
     this.parentNode.children = this.parentNode.children.filter((child) => child !== this);

@@ -1205,14 +1205,22 @@ export const COPY = {
   debugVoid: 'Void', // draft
   debugEnvelope: 'Envelope', // draft
   debugApplication: 'Full application', // draft
-  debugSlip: 'Permit Delivery slip', // draft
+  debugSlip: `${DELIVERY} slip`, // draft
   debugSign: 'Sign here', // draft
   debugDap: 'Dap-up', // draft
-  debugReveal: 'Permit Delivery reveal', // draft
+  debugReveal: `${DELIVERY} reveal`, // draft
   debugResidents: 'Residents', // draft
   debugGallery: 'Resident gallery', // draft
   debugNotice: 'Notice to vacate', // draft
   debugClose: 'Close', // draft
+  filterRarity: 'Rarity', // draft: Collection filter bar
+  filterPerk: 'Perk', // draft
+  filterPlace: 'Where', // draft
+  filterSort: 'Sort', // draft
+  filterAny: 'Any', // draft
+  filterSearch: 'Search perks', // draft
+  filterPlaces: { arcology: 'In the Arcology', collection: 'In the Collection' }, // draft
+  filterSorts: { newest: 'Newest', oldest: 'Oldest', rarity: 'Rarity', perk: 'Perk', place: 'Where' }, // draft
   applicationSignHere: 'Sign here', // draft: the line an approved resident is signed for on
   applicationSignFor: 'Sign for {name}', // draft: the sign line read out
   applicationCard: 'Tenancy Application', // draft

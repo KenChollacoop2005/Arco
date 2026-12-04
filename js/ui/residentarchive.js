@@ -3,6 +3,7 @@ import { renderResidentCard } from './residentcard.js';
 import { cardPortraitOf } from './portrait.js';
 import { confirmAt } from './confirm.js';
 import { makeResidentFigure, figureKey } from '../core/figure.js';
+import { collectionFilterBar, filterOwned } from './collectionfilter.js';
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
 import { temperamentLines } from './perktext.js';
@@ -27,6 +28,8 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   let shown = null;
   // Owned records get their row id, since puzzle ids like r1 repeat across days
   const ownedRecords = () => owned().residents.map((entry) => ({ ...entry.record, id: `owned-${entry.id}` }));
+  const filters = collectionFilterBar(() => render());
+  document.querySelector('#ownedResidentList').before(filters.bar);
   // Former residents left on a notice; their cards keep the stamp
   const formerRecords = () => (owned().former || []).map((entry) => ({ ...entry.record, id: `former-${entry.id}` }));
   const groupOf = (group) => (group === 'owned' ? ownedRecords() : group === 'former' ? formerRecords() : visitorsOf(store.list()));
@@ -54,7 +57,10 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
 
   function render() {
     const records = visitorsOf(store.list());
-    const mine = ownedRecords();
+    // Owned residents through the filter bar; the count stays the full Collection
+    filters.bar.hidden = owned().residents.length === 0;
+    filters.setPerks(owned().residents);
+    const mine = filterOwned(owned().residents, filters.choice()).map((entry) => ({ ...entry.record, id: `owned-${entry.id}` }));
     const caps = owned().caps;
     section.hidden = false;
     query('#archiveResidentCount').textContent = fill(COPY.sectionCount, { count: records.length, cap: SYNC_CAPS.residents });
