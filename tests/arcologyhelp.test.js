@@ -31,5 +31,5 @@ test('How the Arcology works: the perks card follows filing; plain half rent lin
 });
 
 test('help copy has no dashes', () => {
-  for (const card of Object.values(COPY.arcologyHelpCards)) assert.doesNotMatch(card.title + card.text, /[–—]/);
+  for (const card of Object.values(COPY.arcologyHelpCards)) assert.doesNotMatch(card.title + card.text, /[\u2013\u2014]/);
 });
