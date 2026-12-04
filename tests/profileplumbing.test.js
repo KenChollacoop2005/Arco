@@ -11,11 +11,13 @@ import { PUZZLE_WEEK, PUZZLE_DIFFICULTY } from '../js/config.js';
 
 const person = (seed) => residentRecord(rollResident(seed, `s${seed}`, { amenities: [], others: [], names: [], start: null }), null);
 
-// Ken, Run F4C: rarity frames are a plain colour each; the Common frame stays exactly as it was
-test('frames: the plain common frame for Common and anything unknown; Rare and up a plain frame in their colour', () => {
+// Ken, Run F4E: a plain Common gives no frame at all; an event Common keeps the old plain frame for now; Rare and up a plain frame in their colour
+test('frames: no frame for a plain Common and anything unknown; the plain common frame for an event Common; Rare and up a plain frame in their colour', () => {
   assert.deepEqual(Object.keys(FRAME_STYLES), ['common', 'rare', 'landmark', 'exotic']);
   const plain = { id: 'common', rarity: 'common', colour: 'var(--hairline)', ornament: 'none', itemMotif: 'none', eventMark: 'none' };
-  for (const resident of [null, {}, person(2), { looks: 4 }, { rarity: 'mythic' }]) assert.deepEqual(frameFor(resident), plain);
+  const none = { ...plain, id: 'none', colour: 'transparent' };
+  for (const resident of [null, {}, person(2), { looks: 4 }, { rarity: 'mythic' }]) assert.deepEqual(frameFor(resident), none);
+  assert.deepEqual(frameFor({ rarity: 'common', event: 'launch' }), plain, 'event Commons are decided later');
   for (const rarity of ['rare', 'landmark', 'exotic']) {
     assert.deepEqual(frameFor({ rarity, event: 'launch', heldItem: 'kettle' }), { ...plain, id: rarity, rarity, colour: `var(--resident-${rarity})` }, rarity);
   }

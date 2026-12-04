@@ -1303,8 +1303,8 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .skin-cards .card[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--ink); }
 .skin-cards .card-default img { visibility: hidden; }
 /* Board rows and small avatars: a Rare and up avatar wears its rarity colour; Common rows stay plain */
-.board-row:not([data-frame='common']) .board-avatar { box-shadow: 0 0 0 2px var(--row-accent); }
-.board-row:not([data-frame='common']) { box-shadow: inset 3px 0 0 var(--row-accent); }
+.board-row:not([data-frame='common']):not([data-frame='none']) .board-avatar { box-shadow: 0 0 0 2px var(--row-accent); }
+.board-row:not([data-frame='common']):not([data-frame='none']) { box-shadow: inset 3px 0 0 var(--row-accent); }
 /* Collection filter bar over the owned residents */
 .collection-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; margin: 0 0 8px; }
 .collection-filters[hidden] { display: none; }

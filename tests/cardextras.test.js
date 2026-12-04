@@ -109,8 +109,8 @@ test('a board row of a Rare and up avatar carries its frame and colour; a Common
   const rare = row({ looks: 5, name: 'Bo', rarity: 'landmark' });
   assert.equal(rare.dataset.frame, 'landmark');
   assert.equal(rare.style['--row-accent'], 'var(--resident-landmark)');
-  assert.equal(row({ looks: 5, name: 'Bo' }).dataset.frame, 'common');
-  assert.match(css, /\.board-row:not\(\[data-frame='common'\]\) \.board-avatar \{ box-shadow: 0 0 0 2px var\(--row-accent\); \}/);
+  assert.equal(row({ looks: 5, name: 'Bo' }).dataset.frame, 'none', 'a plain Common has no frame (Run F4E)');
+  assert.match(css, /\.board-row:not\(\[data-frame='common'\]\):not\(\[data-frame='none'\]\) \.board-avatar \{ box-shadow: 0 0 0 2px var\(--row-accent\); \}/);
 });
 
 test('the Active perks panel is one tidy line per active perk: "<Perk> from <Resident>", plus its value', async () => {

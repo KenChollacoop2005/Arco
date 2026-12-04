@@ -46,7 +46,8 @@ export function avatarFigureEl(avatar, key, size = PORTRAIT_SIZE, made = null) {
   image.src = cardPortraitOf(cacheKey, figure);
   image.alt = '';
   applyFrame(image, avatar);
-  wrap.append(image, portraitFrame(key, size, frameFor(avatar).colour));
+  const frame = frameFor(avatar);
+  wrap.append(image, ...(frame.id === 'none' ? [] : [portraitFrame(key, size, frame.colour)]));
   return wrap;
 }
 
