@@ -12,6 +12,10 @@ export const OWNED_COUNTS_SQL = `SELECT
   (SELECT COUNT(*) FROM owned_pieces WHERE user_id = ?1) AS pieces`;
 export const INSERT_RESIDENT_SQL = `INSERT INTO owned_residents (user_id, data, seed, rarity, source, perk, temperament, status, acquired, origin, perks)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'collection', ?8, ?9, ?10) RETURNING *`;
+// A won Permit Delivery joins the Collection once per Daily, while there is room
+export const GRANT_DELIVERY_SQL = `INSERT OR IGNORE INTO deliveries (user_id, contents, granted, origin)
+  SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM deliveries WHERE user_id = ?1 AND opened IS NULL) < ?5`;
+export const DELIVERY_OF_SQL = 'SELECT id, opened FROM deliveries WHERE user_id = ?1 AND origin = ?2';
 export const INSERT_DELIVERY_SQL = 'INSERT INTO deliveries (user_id, contents, granted, origin) VALUES (?1, ?2, ?3, ?4) RETURNING id, granted';
 export const INSERT_PIECE_SQL = `INSERT INTO owned_pieces (user_id, family, fp, rarity, seed, quirk, acquired, delivery_id)
   VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING *`;

@@ -6,7 +6,7 @@ import {
   FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES, ARCOLOGY_OWNED_PRICE,
 } from './config.js';
 import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
-import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, INSERT_DELIVERY_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
+import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
 import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces } from '../../js/core/arcology.js';
@@ -349,7 +349,8 @@ async function submit(request, env) {
       env.DB.prepare('INSERT INTO daily_rewards (user_id, puzzle_date, puzzle_id, seed, percent, happiness, rolls, offers, granted, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)')
         .bind(user.id, date, puzzleId, seed, percent, JSON.stringify(cleanHappy), JSON.stringify(rolls), JSON.stringify(offerRecords(puzzle, rolls)), now.getTime(), expires),
     ]);
-    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false, reward: rewardView(rolls, { date, expires, now: now.getTime() }) } };
+    const granted = await grantDelivery(env, user.id, date, rolls, now.getTime());
+    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false, reward: rewardView(rolls, { date, expires, now: now.getTime(), granted }) } };
   } catch {
     throw new Refusal(409, 'already-submitted');
   }
@@ -542,16 +543,31 @@ async function allTimeBoard(request, env) {
   return { status: 200, body: boardView(kind, top.results, mine.results[0] || null, count.results[0].total, user ? user.id : 0, offset) };
 }
 
+// A won Permit Delivery goes to the Collection unopened and never expires; the row, or null
+async function grantDelivery(env, userId, date, rolls, now) {
+  if (!rolls.delivery.won) return null;
+  const origin = rewardOrigin(date);
+  const [, found] = await env.DB.batch([
+    env.DB.prepare(GRANT_DELIVERY_SQL).bind(userId, JSON.stringify(rolls.delivery.contents), now, origin, OWNED_CAPS.deliveries),
+    env.DB.prepare(DELIVERY_OF_SQL).bind(userId, origin),
+  ]);
+  return found.results[0] || null;
+}
+
 // Newest reward with its pick, or null; a date asks for that day
 async function readReward(request, env) {
   const user = await needUser(request, env);
   const date = new URL(request.url).searchParams.get('date');
   const row = await env.DB.prepare(`SELECT daily_rewards.*, reward_picks.choice FROM daily_rewards LEFT JOIN reward_picks USING (user_id, puzzle_date)
     WHERE daily_rewards.user_id = ?1 ${date ? 'AND daily_rewards.puzzle_date = ?2' : ''} ORDER BY daily_rewards.puzzle_date DESC LIMIT 1`).bind(...(date ? [user.id, date] : [user.id])).first();
-  return { status: 200, body: { reward: row ? rewardView(JSON.parse(row.rolls), { date: row.puzzle_date, expires: row.expires, picked: row.choice || null, now: nowOf(env).getTime() }) : null } };
+  if (!row) return { status: 200, body: { reward: null } };
+  const rolls = JSON.parse(row.rolls);
+  // Rewards rolled before the bonus rule get their Delivery here
+  const granted = await grantDelivery(env, user.id, row.puzzle_date, rolls, nowOf(env).getTime());
+  return { status: 200, body: { reward: rewardView(rolls, { date: row.puzzle_date, expires: row.expires, picked: row.choice || null, now: nowOf(env).getTime(), granted }) } };
 }
 
-// The one pick from a reward: an offered resident or the Delivery; the rest expire
+// The one resident a Daily may give; the Permit Delivery is granted on its own
 async function pickReward(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
@@ -568,21 +584,15 @@ async function pickReward(request, env) {
   if (picks.results[0]) throw new Refusal(409, 'already-picked');
   if (now >= row.expires) throw new Refusal(410, 'reward-expired');
   const rolls = JSON.parse(row.rolls);
-  if (!rolls.choices.includes(choice)) throw new Refusal(400, 'bad-choice');
-  const count = counts.results[0];
-  const delivery = choice === DELIVERY_CHOICE;
-  if (delivery ? count.deliveries >= OWNED_CAPS.deliveries : count.residents >= OWNED_CAPS.residents) throw new Refusal(409, 'collection-full');
-  const origin = rewardOrigin(date);
-  const grant = delivery
-    ? env.DB.prepare(INSERT_DELIVERY_SQL).bind(user.id, JSON.stringify(rolls.delivery.contents), now, origin)
-    : env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, JSON.parse(row.offers), choice, now, origin));
+  if (choice === DELIVERY_CHOICE || !rolls.choices.includes(choice)) throw new Refusal(400, 'bad-choice');
+  if (counts.results[0].residents >= OWNED_CAPS.residents) throw new Refusal(409, 'collection-full');
+  const grant = env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, JSON.parse(row.offers), choice, now, rewardOrigin(date)));
   try {
     const [, granted] = await env.DB.batch([
       env.DB.prepare('INSERT INTO reward_picks (user_id, puzzle_date, choice, picked) VALUES (?1, ?2, ?3, ?4)').bind(user.id, date, choice, now),
       grant,
     ]);
-    const item = granted.results[0];
-    return { status: 201, body: delivery ? { delivery: deliveryView(item) } : { resident: ownedResidentView(item) } };
+    return { status: 201, body: { resident: ownedResidentView(granted.results[0]) } };
   } catch {
     throw new Refusal(409, 'already-picked');
   }

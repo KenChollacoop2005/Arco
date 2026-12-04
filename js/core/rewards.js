@@ -90,11 +90,13 @@ export function rollRewards({ residents, happiness, percent, seed, luck = null }
 }
 
 // What the browser may see: no temperaments, no Delivery contents
-export function rewardView(rolls, { date, expires, picked = null, now = Date.now() }) {
+// The Permit Delivery is a bonus granted on its own; choices are residents only
+// granted: the Delivery row {id, opened} once it is in the Collection
+export function rewardView(rolls, { date, expires, picked = null, now = Date.now(), granted = null }) {
   return {
     date, expires, picked, expired: !picked && now >= expires, percent: rolls.percent,
     residents: rolls.residents.map(({ temperament, ...row }) => row),
-    delivery: (({ contents, ...rest }) => rest)(rolls.delivery),
-    choices: rolls.choices,
+    delivery: { ...(({ contents, ...rest }) => rest)(rolls.delivery), ...(granted ? { id: granted.id, opened: !!granted.opened } : {}) },
+    choices: rolls.choices.filter((choice) => choice !== DELIVERY_CHOICE),
   };
 }

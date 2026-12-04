@@ -57,6 +57,7 @@ function seedWhere(check) {
   throw new Error('no seed');
 }
 const BOTH_SEED = seedWhere((rolls) => rolls.choices.includes(DELIVERY_CHOICE) && rolls.choices.length >= 2);
+const NO_DELIVERY_SEED = seedWhere((rolls) => !rolls.delivery.won && rolls.choices.length >= 1);
 const NONE_SEED = seedWhere((rolls) => rolls.choices.length === 0);
 
 const ownedCount = (env, table) => env.DB.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get().count;
@@ -139,7 +140,9 @@ test('a ranked Daily submit rolls one reward per player per day, replayable from
       assert.equal('temperament' in row, false);
     }
     assert.equal('contents' in reward.delivery, false, 'Delivery contents stay hidden');
-    assert.ok(reward.choices.includes(DELIVERY_CHOICE));
+    assert.equal(reward.delivery.won, true);
+    assert.equal(reward.choices.includes(DELIVERY_CHOICE), false, 'the Permit Delivery is a bonus, not a choice');
+    assert.ok(Number.isInteger(reward.delivery.id) && reward.delivery.opened === false, 'granted unopened at submit');
     const again = await call(env, 'POST', '/submit', { token: player.token, body: submitBody() });
     assert.equal(again.body.error, 'already-submitted');
   });
@@ -178,10 +181,43 @@ test('exactly one pick: an offered resident becomes owned with rarity, perk and 
   assert.deepEqual(JSON.parse(stored.perks), rollPerks(stored.seed, stored.rarity), 'perks rolled on the server from the seed');
   assert.deepEqual(picked.body.resident.perks, rollPerks(stored.seed, stored.rarity));
   assert.ok(['threshold', 'all-needs', 'perfectly-happy', 'no-hates', 'half-met'].includes(stored.temperament));
-  assert.equal((await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: DELIVERY_CHOICE } })).body.error, 'already-picked', 'the Delivery expired with the pick');
-  assert.equal(ownedCount(env, 'deliveries'), 0);
+  const second = reward.choices.find((choice) => choice !== offered);
+  if (second) assert.equal((await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: second } })).body.error, 'already-picked', 'at most one resident a day');
+  assert.equal((await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: DELIVERY_CHOICE } })).body.error, 'already-picked');
+  assert.equal(ownedCount(env, 'owned_residents'), 1);
+  assert.equal(ownedCount(env, 'deliveries'), 1, 'the Permit Delivery stays as well');
   const read = (await call(env, 'GET', '/rewards', { token: player.token })).body.reward;
   assert.equal(read.picked, offered);
+});
+
+test('the Permit Delivery is never a pick and the resident pick leaves it alone', async () => {
+  const env = makeEnv({ TEST_REWARD_SEED: String(BOTH_SEED) });
+  const player = await signUp(env, 'bonus');
+  await servePuzzles(async () => call(env, 'POST', '/submit', { token: player.token, body: submitBody() }));
+  assert.equal((await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: DELIVERY_CHOICE } })).body.error, 'bad-choice');
+  assert.equal(ownedCount(env, 'deliveries'), 1);
+  // Reading again never grants a second one
+  await call(env, 'GET', '/rewards', { token: player.token });
+  assert.equal(ownedCount(env, 'deliveries'), 1);
+});
+
+test('a reward rolled before the bonus rule gets its Delivery when read, once', async () => {
+  const env = makeEnv({ TEST_REWARD_SEED: String(BOTH_SEED) });
+  const player = await signUp(env, 'older');
+  await servePuzzles(async () => call(env, 'POST', '/submit', { token: player.token, body: submitBody() }));
+  env.DB.db.prepare('DELETE FROM deliveries').run();
+  const read = (await call(env, 'GET', '/rewards', { token: player.token })).body.reward;
+  assert.ok(Number.isInteger(read.delivery.id));
+  await call(env, 'GET', '/rewards', { token: player.token });
+  assert.equal(ownedCount(env, 'deliveries'), 1);
+});
+
+test('no Delivery is granted when none was won', async () => {
+  const env = makeEnv({ TEST_REWARD_SEED: String(NO_DELIVERY_SEED) });
+  const player = await signUp(env, 'nodelivery');
+  const reward = await servePuzzles(async () => (await call(env, 'POST', '/submit', { token: player.token, body: submitBody() })).body.reward);
+  assert.equal(reward.delivery.id, undefined);
+  assert.equal(ownedCount(env, 'deliveries'), 0);
 });
 
 test('a Lucky resident under filed plans raises the offer chances; the score and rolls stay the same', async () => {
@@ -217,17 +253,18 @@ test('an unpicked choice expires at midnight Eastern', async () => {
   assert.equal(easternDate(new Date(reward.expires)), '2026-12-01', 'midnight starts the next Eastern day');
   assert.equal((await call(env, 'GET', '/rewards', { token: player.token })).body.reward.expired, true);
   assert.equal((await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: reward.choices[0] } })).body.error, 'reward-expired');
-  assert.equal(ownedCount(env, 'owned_residents') + ownedCount(env, 'deliveries'), 0);
+  assert.equal(ownedCount(env, 'owned_residents'), 0);
+  assert.equal(ownedCount(env, 'deliveries'), 1, 'the Permit Delivery never expires');
+  assert.equal((await call(env, 'GET', '/owned', { token: player.token })).body.deliveries.length, 1);
 });
 
 test('a Delivery opens once into the piece rolled when it was granted', async () => {
   const env = makeEnv({ TEST_REWARD_SEED: String(BOTH_SEED) });
   const player = await signUp(env, 'opener');
-  await servePuzzles(async () => call(env, 'POST', '/submit', { token: player.token, body: submitBody() }));
-  const picked = await call(env, 'POST', '/rewards/pick', { token: player.token, body: { date: DATE, choice: DELIVERY_CHOICE } });
-  assert.equal(picked.status, 201);
-  assert.deepEqual(Object.keys(picked.body.delivery).sort(), ['granted', 'id'], 'contents stay on the server');
+  const sent = await servePuzzles(async () => call(env, 'POST', '/submit', { token: player.token, body: submitBody() }));
+  const picked = { body: { delivery: { id: sent.body.reward.delivery.id } } };
   const listed = (await call(env, 'GET', '/owned', { token: player.token })).body;
+  assert.deepEqual(Object.keys(listed.deliveries[0]).sort(), ['granted', 'id'], 'contents stay on the server');
   assert.deepEqual([listed.deliveries.length, listed.pieces.length], [1, 0]);
   assert.deepEqual(listed.caps, OWNED_CAPS);
   const rolled = JSON.parse(env.DB.db.prepare('SELECT rolls FROM daily_rewards').get().rolls).delivery.contents;
