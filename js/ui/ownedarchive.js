@@ -1,7 +1,8 @@
 import { COPY } from './copy.js';
 import { FAMILIES } from '../core/catalog.js';
 import { pieceVariant, pieceRarity, quirkOf } from '../core/owned.js';
-import { renderReward } from './rewardsheet.js';
+import { applicationWaiting } from '../core/application.js';
+import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
 
 const REVEAL_FIRM_MS = 900; // draft reveal: sketch firms up after this
@@ -40,7 +41,7 @@ export function pieceCard(piece, onPress) {
 }
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
-// hooks: leaveResident() before a piece shows, changed() after new data
+// hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward)
 export function setupOwnedArchive(app, { api, archive, hooks }) {
   const query = (selector) => document.querySelector(selector);
   const stage = query('#showroomStage');
@@ -82,6 +83,19 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     }, REVEAL_STAMP_MS));
   }
 
+  // Opens one Permit Delivery on the server, then plays its reveal
+  async function openDelivery(id, status = null) {
+    if (status) status.textContent = COPY.deliveryOpening;
+    const result = await api.openDelivery(id);
+    if (!result.ok) {
+      if (status) status.textContent = COPY.rewardErrors[result.error] || COPY.rewardErrors.server;
+      return result;
+    }
+    await load();
+    reveal(result.data.piece);
+    return result;
+  }
+
   function deliveryCard(delivery) {
     const card = node('li', 'card owned-card delivery-card');
     card.dataset.id = String(delivery.id);
@@ -91,32 +105,26 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     status.setAttribute('role', 'status');
     open.addEventListener('click', async () => {
       open.disabled = true;
-      status.textContent = COPY.deliveryOpening;
-      const result = await api.openDelivery(delivery.id);
-      if (!result.ok) {
-        status.textContent = COPY.rewardErrors[result.error] || COPY.rewardErrors.server;
-        open.disabled = false;
-        return;
-      }
-      await load();
-      reveal(result.data.piece);
+      if (!(await openDelivery(delivery.id, status)).ok) open.disabled = false;
     });
     card.append(node('strong', 'card-name', COPY.deliveryCard), node('span', 'card-meta', fill(COPY.deliveryArrived, { date: new Date(delivery.granted).toLocaleDateString('en-US', DATE_STYLE) })), open, status);
     return card;
   }
 
+  // The Tenancy Application waits here until midnight Eastern
   function renderOffers() {
     const section = query('#ownedOffers');
     const reward = state.reward;
-    const open = reward && !reward.picked && !reward.expired && reward.choices.length > 0;
-    renderReward(section, open ? reward : null, {
-      nameOf: (id) => (reward.residents.find((row) => row.id === id) || {}).name || id,
-      onPick: async (choice) => {
-        const result = await api.pickReward(reward.date, choice);
-        if (result.ok) load();
-        return result;
-      },
-    });
+    const waiting = applicationWaiting(reward) && reward.choices.length > 0 && !reward.picked && !reward.expired;
+    section.replaceChildren();
+    section.hidden = !waiting;
+    if (!waiting) return;
+    const card = node('div', 'application-card');
+    const open = node('button', 'primary', COPY.applicationOpen);
+    open.type = 'button';
+    open.addEventListener('click', () => hooks.openApplication(reward));
+    card.append(node('strong', 'card-name', COPY.applicationCard), node('span', 'card-meta', fill(COPY.applicationCardNote, { number: dailyNumber(reward.date) })), open);
+    section.append(card);
   }
 
   function render() {
@@ -127,6 +135,7 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     query('#pieceCount').textContent = countText(state.pieces.length, caps && caps.pieces);
     query('#formerCount').textContent = countText(state.former.length, caps && caps.former);
     query('#deliveryList').replaceChildren(...state.deliveries.map(deliveryCard));
+    query('#deliveryNext').hidden = state.deliveries.length < 2;
     query('#pieceList').replaceChildren(...state.pieces.map((piece) => {
       const card = pieceCard(piece, showPiece);
       card.classList.toggle('is-shown', piece.id === shownPiece);
@@ -154,6 +163,15 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     clearReveal();
     for (const card of query('#pieceList').children) card.classList.remove('is-shown');
   }, true);
+  // Open next: the oldest waiting Permit Delivery
+  query('#deliveryNext').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const next = state.deliveries[0];
+    if (!next || button.disabled) return;
+    button.disabled = true;
+    await openDelivery(next.id);
+    button.disabled = false;
+  });
   app.modeListeners.push((mode) => {
     if (mode === 'collection') load();
     else clearReveal();
@@ -162,6 +180,7 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
   render();
   return {
     load,
+    openDelivery: (id) => openDelivery(id),
     state: () => state,
     count: () => state.residents.length + state.pieces.length + state.deliveries.length,
   };

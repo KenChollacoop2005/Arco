@@ -13,7 +13,7 @@ import { happinessOf } from '../js/ui/board.js';
 
 installFakeDom();
 const { COPY } = await import('../js/ui/copy.js');
-const { renderReward, offerMaths } = await import('../js/ui/rewardsheet.js');
+const { offerMaths } = await import('../js/ui/rewardsheet.js');
 const { renderResidentCard } = await import('../js/ui/residentcard.js');
 const { renderResidentCards } = await import('../js/ui/residentview.js');
 const { visitorsOf } = await import('../js/ui/residentarchive.js');
@@ -87,31 +87,6 @@ test('the browser view hides temperaments and Delivery contents, and an expired 
   assert.equal(view.expired, false);
   assert.equal(rewardView(rolls, { date: '2026-12-04', expires: 1000, now: 1000 }).expired, true);
   assert.equal(rewardView(rolls, { date: '2026-12-04', expires: 1000, picked: 'r1', now: 5000 }).expired, false, 'a made pick never reads as expired');
-});
-
-test('the results reward shows each resident\'s maths and roll, then one pick among the wins', async () => {
-  const reward = { date: '2026-12-04', expires: 1, picked: null, expired: false, residents: [
-    { id: 'r1', name: 'Ada Vance', rarity: 'rare', base: 0.07, bonus: 0.1, multiplier: 1.25, chance: 0.2125, roll: 0.1, offered: true },
-    { id: 'r2', name: 'Bo Lind', rarity: 'common', base: 0.1, bonus: 0, multiplier: 1.25, chance: 0.125, roll: 0.9, offered: false },
-  ], delivery: { base: 0.2, multiplier: 1.25, chance: 0.25, roll: 0.01, won: true }, choices: ['r1', DELIVERY_CHOICE] };
-  const section = document.createElement('section');
-  const picks = [];
-  renderReward(section, reward, { nameOf: (id) => reward.residents.find((row) => row.id === id).name, onPick: async (choice) => (picks.push(choice), { ok: true }) });
-  const rows = section.querySelectorAll('.reward-row');
-  assert.equal(rows.length, 3, 'two residents and the Delivery');
-  assert.equal(rows[0].querySelector('.reward-maths').textContent, offerMaths(reward.residents[0]));
-  assert.equal(offerMaths(reward.residents[0]), 'Base 7% + happiness 10%, times x1.25 = 21.3%');
-  assert.equal(rows[0].querySelector('.reward-verdict').textContent, COPY.rewardOffer);
-  assert.equal(rows[1].querySelector('.reward-verdict').textContent, COPY.rewardNoOffer);
-  const buttons = section.querySelectorAll('.reward-take');
-  assert.deepEqual(buttons.map((button) => button.dataset.choice), ['r1', DELIVERY_CHOICE]);
-  buttons[1].click();
-  await settle();
-  assert.deepEqual(picks, [DELIVERY_CHOICE]);
-  assert.equal(section.querySelector('.reward-status').textContent, COPY.rewardTakenDelivery);
-  assert.equal(buttons[0].hidden, true, 'the other choice is gone');
-  renderReward(section, { ...reward, choices: [] }, { nameOf: () => '', onPick: async () => ({ ok: true }) });
-  assert.equal(section.querySelector('.reward-status').textContent, COPY.rewardNone);
 });
 
 test('the Delivery name lives in one place in the copy', () => {

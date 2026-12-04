@@ -28,6 +28,7 @@ import { setupToggles, bindToggle } from './ui/toggles.js';
 import { createCollection, parseCollection, serializeCollection, COLLECTION_KEY } from './core/collection.js';
 import { createTombstones, residentSyncId } from './core/sync.js';
 import { setupSync } from './ui/sync.js';
+import { openApplication } from './ui/application.js';
 import { growOptions, grownIds } from './core/build.js';
 import { structureHash, variantKey } from './core/grid.js';
 import { SECTION_STEPS, sectionShare } from './core/section.js';
@@ -1031,7 +1032,7 @@ const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);
 const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => results.showReward(reward, game) });
-ownedArchive = setupOwnedArchive(app, { api, archive, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh() } });
+ownedArchive = setupOwnedArchive(app, { api, archive, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward) } });
 // Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
 arcology = setupArcology(app, {
   api,
@@ -1092,13 +1093,49 @@ const results = setupResults(app, {
   parReport: (shownPuzzle) => scorer.call({ kind: 'puzzle', puzzle: shownPuzzle, layout: shownPuzzle.par.layout, preview: null }),
   hidePar: puzzle.hidePar,
   stats: puzzleStats,
-  // The one pick from today's offers; the Collection reloads what is owned
-  async pick(date, choice) {
-    const result = await api.pickReward(date, choice);
-    if (result.ok) ownedArchive.load();
-    return result;
+  // The Daily's application from the server, when signed in
+  async loadReward(game) {
+    if (!api.user() || !game.date) return null;
+    const result = await api.reward(game.date);
+    return result.ok && result.data.reward && result.data.reward.date === game.date ? result.data.reward : null;
   },
+  openApplication: (reward, game, points) => openTenancy(reward, game, points),
 });
+
+// Move-in moment after an Accept; built in the next step
+function playMoveIn() {}
+
+// Tenancy Application pop-up from the results or the Collection
+function openTenancy(reward, game = null, points = null) {
+  const puzzleRecord = (id) => (game && game.puzzle ? game.puzzle.residents.find((resident) => resident.id === id) : null);
+  let current = reward;
+  openApplication(reward, {
+    points,
+    hooks: {
+      player: () => {
+        const user = api.user();
+        return user ? { name: user.username, playerId: user.playerId } : null;
+      },
+      portrait: (row) => residentPanel.portrait(puzzleRecord(row.id) || { looks: row.looks, name: row.name, rarity: row.rarity }),
+      async accept(id) {
+        const result = await api.pickReward(current.date, id);
+        if (result.ok) {
+          current = { ...current, picked: id };
+          results.rewardChanged(current);
+          ownedArchive.load();
+        }
+        return result;
+      },
+      moveIn: (row) => playMoveIn(row, puzzleRecord(row.id)),
+      openDelivery(id) {
+        results.close();
+        setMode('collection');
+        ownedArchive.openDelivery(id);
+      },
+      reducedMotion: () => reducedMotion,
+    },
+  });
+}
 loadAccountDailies();
 puzzle.submit.addEventListener('click', () => {
   const report = residents.report();

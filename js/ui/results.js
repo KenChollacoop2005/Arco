@@ -2,7 +2,7 @@ import { COPY } from './copy.js';
 import { causeText } from './scoretab.js';
 import { shareText, shortShareText, dailyNumber } from '../core/puzzleplay.js';
 import { applyFrame } from './residentview.js';
-import { renderReward } from './rewardsheet.js';
+import { applicationWaiting } from '../core/application.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -29,7 +29,8 @@ export function shortShareTitle(game) {
 const siteLink = () => `${location.origin}${location.pathname}`;
 
 // Results sheet after Submit: score, breakdown, share grid, Show par
-// hooks: recordOf(id), nameOf(id), portrait(record), showPar(), hidePar(), stats(game) as [label, value] pairs, pick(date, choice)
+// hooks: recordOf(id), nameOf(id), portrait(record), showPar(), hidePar(), stats(game) as [label, value] pairs,
+// loadReward(game) for a Daily's application, openApplication(reward, game, points)
 export function setupResults(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const sheet = query('#results');
@@ -97,16 +98,20 @@ export function setupResults(app, hooks) {
     share.textContent = shareText({ title: shareTitle(game), residents: game.puzzle.residents, evaluations: report.evaluations, score, par: game.puzzle.par.points, link: siteLink() });
   }
 
-  // Offers from the server for this Daily, with the one pick
+  // One button opens the Tenancy Application; the note says when it waits
   function showReward(reward, game) {
     if (!shown || shown.game !== game) return;
-    renderReward(query('#resultsReward'), reward, { nameOf: (id) => hooks.nameOf(id), onPick: (choice) => hooks.pick(reward.date, choice) });
+    shown.reward = reward;
+    query('#resultsApplication').hidden = !reward;
+    query('#resultsApplicationNote').textContent = reward && applicationWaiting(reward) ? COPY.applicationWaiting : '';
   }
 
   function open(report, game, note = '') {
     leavePar();
-    renderReward(query('#resultsReward'), null, {});
-    shown = { report, game, par: null };
+    query('#resultsApplication').hidden = true;
+    query('#resultsBreakdown').open = false;
+    shown = { report, game, par: null, reward: null };
+    if (game.kind === 'daily') hooks.loadReward(game).then((reward) => reward && !shown.reward && showReward(reward, game));
     status.textContent = note;
     render();
     sheet.hidden = false;
@@ -132,6 +137,9 @@ export function setupResults(app, hooks) {
   }
 
   query('#resultsClose').addEventListener('click', close);
+  query('#resultsApplicationOpen').addEventListener('click', () => {
+    if (shown && shown.reward) hooks.openApplication(shown.reward, shown.game, shown.report.score.points);
+  });
   // Share: the short result, Wordle style
   query('#resultsShareButton').addEventListener('click', async () => {
     const { game, report } = shown;
@@ -141,6 +149,7 @@ export function setupResults(app, hooks) {
       status.textContent = COPY.resultsShared;
     } catch {
       share.textContent = text;
+      query('#resultsBreakdown').open = true;
       window.getSelection().selectAllChildren(share);
       status.textContent = COPY.resultsCopyFailed;
     }
@@ -151,6 +160,7 @@ export function setupResults(app, hooks) {
       status.textContent = COPY.resultsCopied;
     } catch {
       // The grid stays selectable when the clipboard is blocked
+      query('#resultsBreakdown').open = true;
       window.getSelection().selectAllChildren(share);
       status.textContent = COPY.resultsCopyFailed;
     }
@@ -190,6 +200,10 @@ export function setupResults(app, hooks) {
     close,
     refreshStats,
     showReward,
+    // A pick or opening elsewhere updates the shown note
+    rewardChanged(reward) {
+      if (shown && shown.reward && reward && shown.reward.date === reward.date) showReward(reward, shown.game);
+    },
     isOpen: () => !sheet.hidden || !parBar.hidden,
   };
 }

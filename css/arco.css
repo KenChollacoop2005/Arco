@@ -1035,8 +1035,17 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .results-head { display: flex; justify-content: space-between; align-items: center; }
 .results-title { margin: 0; font: 800 26px/1 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }
 .results-score { display: grid; justify-items: center; padding: 10px 0; border-block: 1px solid var(--hairline); }
-.results-points { font: 800 54px/1 var(--font-wordmark); }
-.results-percent { font: 11px var(--font-mono); color: var(--ink-soft); }
+.results-points { font: 800 84px/0.95 var(--font-wordmark); }
+.results-unit { font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.results-percent { margin-top: 4px; font: 13px var(--font-mono); color: var(--ink-soft); }
+.results-application { display: grid; justify-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.results-application[hidden] { display: none; }
+.results-application .primary { width: 100%; padding-block: 10px; font-size: 14px; }
+.results-application-note { font: 600 10px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--pass); }
+.results-application-note:empty { display: none; }
+.results-breakdown { display: grid; gap: 8px; }
+.results-breakdown > summary { cursor: pointer; font: 10px/1.6 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+.results-breakdown[open] > summary { margin-bottom: 8px; }
 .results-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; text-align: center; }
 .results-stats dt { grid-row: 2; font: 10px var(--font-mono); color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; }
 .results-stats dd { grid-row: 1; margin: 0; font: 800 22px/1.1 var(--font-wordmark); }
@@ -1150,26 +1159,14 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .resident-card[data-rarity='landmark'] { --rarity-edge: var(--resident-landmark); }
 .resident-card[data-rarity='exotic'] { --rarity-edge: var(--resident-exotic); }
 .resident-card .rarity-tag { justify-self: start; padding: 1px 5px; font-size: 9px; }
-.results-reward { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--hairline); }
-.results-reward[hidden], .archive-offers[hidden] { display: none; }
-.reward-title { margin: 0; font: 9px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
-.reward-rows { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.reward-row { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--hairline); }
-.reward-head { display: flex; align-items: center; gap: 8px; }
-.reward-name { font-size: 13px; }
-.reward-maths { margin: 0; font: 11px/1.4 var(--font-mono); color: var(--ink-soft); }
-.reward-result { display: flex; justify-content: space-between; gap: 8px; margin: 0; font: 12px/1.4 var(--font-mono); }
-/* Draft reveal: each result fades in after the one before */
-.reward-result, .reward-picks { opacity: 0; animation: reward-in 300ms ease-out var(--reveal-delay, 0ms) forwards; }
-.reward-row.is-won .reward-verdict { color: var(--pass); font-weight: 700; }
-.reward-row.is-lost .reward-verdict { color: var(--ink-soft); }
-.reward-picks { display: grid; gap: 6px; }
-.reward-hint { margin: 0; }
-@keyframes reward-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .reward-result, .reward-picks { animation: none; opacity: 1; } }
+.archive-offers[hidden] { display: none; }
 .archive-section { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--hairline); }
 .archive-section[hidden] { display: none; }
 .archive-offers { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--hairline); }
+.application-card { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.application-card .primary { margin-left: auto; }
+.delivery-next { margin-left: auto; }
+.delivery-next[hidden] { display: none; }
 .archive-section-empty { margin: 0; font-size: 12px; color: var(--ink-soft); }
 .owned-card { display: grid; gap: 4px; padding: 8px 10px; cursor: pointer; }
 .owned-card .card-meta { font: 11px/1.3 var(--font-mono); color: var(--ink-soft); }
@@ -1236,7 +1233,6 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .perk-row-reason, .perk-row-note { font: 10px/1.4 var(--font-mono); color: var(--ink-soft); }
 .perk-row.is-off { border-left-color: var(--hairline); color: var(--ink-soft); }
 .perk-row.is-off .perk-row-down { color: inherit; }
-.reward-perks { margin: 0; font: 11px/1.4 var(--font-mono); color: var(--pass); }
 /* File: perks with their range, temperament */
 .id-card-perks { display: grid; gap: 4px; margin-top: 8px; }
 .id-card-perk-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }

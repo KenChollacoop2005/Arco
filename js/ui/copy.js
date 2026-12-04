@@ -1,6 +1,6 @@
 // Draft copy, edit here
-const DELIVERY = 'Delivery'; // draft name of a reward parcel; rename here
-const DELIVERIES = 'Deliveries'; // its plural
+const DELIVERY = 'Permit Delivery'; // draft name of a reward parcel; rename here
+const DELIVERIES = 'Permit Deliveries'; // its plural
 
 export const COPY = {
   wordmark: 'Arco',
@@ -655,7 +655,7 @@ export const COPY = {
     power: { title: 'Power', text: 'Draw a wire from a power port to the ports that need it. A wire reaches {wireCells} cells from a source, and a relay starts it again. Pumps need power too.' },
     water: { title: 'Water', text: 'Draw a pipe from a water source. Going up costs more than going sideways, and pumps push water higher.' },
     scoring: { title: 'Scoring', text: 'A met need scores {needMet} and a met want {wantMet}; a hate costs {hate}. A perfectly happy resident adds {happy}, and each unused tray piece adds {unused}. Your result is a share of par.' },
-    arcology: { title: 'Your Arcology', text: `Playing Dailies earns residents and Permit ${DELIVERIES}. They build up your own Arcology, a building that stays yours from day to day.` },
+    arcology: { title: 'Your Arcology', text: `Playing Dailies earns residents and ${DELIVERIES}. They build up your own Arcology, a building that stays yours from day to day.` },
     daily: { title: 'The Daily', text: 'You get one ranked submission a day, and a new puzzle comes at midnight Eastern. Play every day for a streak, or open Infinite to practise any difficulty.' },
   },
   tutorialTray: 'Tray',
@@ -1071,6 +1071,7 @@ export const COPY = {
   deliveryCard: DELIVERY,
   deliveryArrived: 'Arrived {date}',
   deliveryOpen: 'Open',
+  deliveryOpenNext: 'Open next', // draft
   deliveryOpening: 'Opening...',
   deliveryOpened: '{name} added to Owned pieces.',
   pieceFootprint: 'Footprint {fp}',
@@ -1151,6 +1152,31 @@ export const COPY = {
   amenityFunctionNames: { library: 'Library', clinic: 'Clinic', school: 'School', shrine: 'Shrine', canteen: 'Canteen', bathhouse: 'Bathhouse' },
   amenityFunctionLines: { library: 'Perks of residents within {reach} cells +{boost}% (upsides).', clinic: 'Covers the {covers} nearest residents within {reach} cells: one grace filing before a notice.', school: 'Commons within {reach} cells each add +{offer}% offer chance.', shrine: 'Residents within {reach} cells ignore one triggered hate.', canteen: 'Counts as a farm for food wants within {reach} cells.', bathhouse: 'Residents within {reach} cells are happier (+{happy}); needs +1 water.' },
   amenityWeak: 'weak',
+  applicationKicker: 'Arcology Housing Office', // draft
+  applicationTitle: 'Tenancy Application', // draft
+  applicationFormNo: 'Form {number}', // draft
+  applicationDaily: 'Daily', // draft
+  applicationApplicant: 'Applicant', // draft
+  applicationScore: 'Score', // draft
+  applicationOfPar: 'of par', // draft
+  applicationPrint: 'Each line shows the chance a resident agrees to move in: their base chance, plus happiness and any Arcology perks, times your score against par. Results are final and kept on file. One resident may move in per Daily; the rest lapse at midnight Eastern.', // draft
+  applicationBase: 'Base {value}', // draft
+  applicationHappy: '+ happiness {value}', // draft
+  applicationPerk: '+ perks {value}', // draft
+  applicationApproved: 'Approved', // draft
+  applicationAccept: 'Accept', // draft
+  applicationMovedIn: 'Moved in', // draft
+  applicationBonus: 'Bonus slip', // draft
+  applicationOpenNow: 'Open now', // draft
+  applicationKeep: 'Keep for later', // draft
+  applicationKept: 'In your Collection, unopened', // draft
+  applicationOpened: 'Opened', // draft
+  applicationExpiry: `Approved residents you do not accept lapse at midnight Eastern. A ${DELIVERY} never lapses.`, // draft
+  applicationOpen: 'Open your Tenancy Application', // draft
+  applicationWaiting: 'Waiting for you', // draft
+  applicationCard: 'Tenancy Application', // draft
+  applicationCardNote: 'Daily #{number}, open until midnight Eastern', // draft
+  resultsBreakdown: 'Points breakdown', // draft
   rewardMathsLuck: 'Base {base} + happiness {bonus} + perks {luck}, times {multiplier} = {chance}',
   rewardPerkLine: 'Arcology perks: +{luck}',
   arcologyDiscounts: 'Perk discounts',

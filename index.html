@@ -384,7 +384,7 @@
         <span class="archive-count" id="archiveCount"></span>
       </div>
       <p class="hint" id="ownedNote" hidden></p>
-      <section class="archive-offers results-reward" id="ownedOffers" aria-live="polite" hidden></section>
+      <section class="archive-offers" id="ownedOffers" aria-live="polite" hidden></section>
       <div class="archive-section" id="ownedResidents">
         <div class="archive-head">
           <h3 class="archive-subtitle" data-copy="sectionResidents"></h3>
@@ -396,6 +396,7 @@
         <div class="archive-head">
           <h3 class="archive-subtitle" data-copy="sectionDeliveries"></h3>
           <span class="archive-count" id="deliveryCount"></span>
+          <button type="button" class="plain delivery-next" id="deliveryNext" data-copy="deliveryOpenNext" hidden></button>
         </div>
         <ul class="cards archive-cards" id="deliveryList"></ul>
       </div>
@@ -478,19 +479,26 @@
     </div>
     <div class="results-score">
       <strong class="results-points" id="resultsPoints"></strong>
+      <span class="results-unit" data-copy="resultsPoints"></span>
       <span class="results-percent" id="resultsPercent"></span>
     </div>
     <dl class="results-stats" id="resultsStats" hidden></dl>
     <section class="results-board" id="resultsBoard" aria-live="polite" hidden></section>
-    <section class="results-reward" id="resultsReward" aria-live="polite" hidden></section>
-    <ul class="results-residents" id="resultsResidents"></ul>
-    <pre class="results-share" id="resultsShare"></pre>
     <div class="button-grid">
       <button type="button" class="primary" id="resultsShareButton" data-copy="resultsShareButton"></button>
       <button type="button" class="plain" id="resultsCopy" data-copy="resultsShare"></button>
       <button type="button" class="plain" id="resultsPar" data-copy="resultsShowPar"></button>
     </div>
     <p class="status" id="resultsStatus" role="status"></p>
+    <div class="results-application" id="resultsApplication" hidden>
+      <button type="button" class="primary" id="resultsApplicationOpen" data-copy="applicationOpen"></button>
+      <span class="results-application-note" id="resultsApplicationNote"></span>
+    </div>
+    <details class="results-breakdown" id="resultsBreakdown">
+      <summary data-copy="resultsBreakdown"></summary>
+      <ul class="results-residents" id="resultsResidents"></ul>
+      <pre class="results-share" id="resultsShare"></pre>
+    </details>
   </section>
   <section class="loading-card" id="loadingCard" role="dialog" aria-labelledby="loadingName" hidden>
     <h2 class="loading-name" id="loadingName"></h2>
