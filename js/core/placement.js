@@ -183,6 +183,35 @@ function capBelow(world, instance, strict) {
 }
 
 const RESERVED_REASON = 'That space is kept clear for a balcony or bulge'; // draft UI copy
+const CORE_FRONT_REASON = 'That space is kept clear for lines from the Core'; // draft UI copy
+
+// World side the Core's ports face: the lowest port side bit, turned with it
+export const coreFrontSide = (core) => ((Math.max(0, Math.log2((core.ps || 1) & -(core.ps || 1))) | 0) + core.rot) & 3;
+const frontOf = (core) => [core.x + SIDES[coreFrontSide(core)][0], core.y + SIDES[coreFrontSide(core)][1]];
+const levelsMeet = (first, second) => first.z < second.z + second.h && second.z < first.z + first.h;
+
+// The cell in front of the Core's ports stays clear at its level, so lines can leave it
+function coreFrontConflict(world, instance, cells) {
+  if (instance.hub) {
+    const [frontX, frontY] = frontOf(instance);
+    for (let level = instance.z; level < instance.z + instance.h; level++) {
+      const other = moduleAt(world, frontX, frontY, level);
+      if (other && other.id !== instance.id) return CORE_FRONT_REASON;
+    }
+    return '';
+  }
+  for (const [cellX, cellY] of cells) {
+    for (const [stepX, stepY] of SIDES) {
+      for (let level = instance.z; level < instance.z + instance.h; level++) {
+        const core = moduleAt(world, cellX + stepX, cellY + stepY, level);
+        if (!core || !core.hub || core.id === instance.id || !levelsMeet(core, instance)) continue;
+        const [frontX, frontY] = frontOf(core);
+        if (frontX === cellX && frontY === cellY) return CORE_FRONT_REASON;
+      }
+    }
+  }
+  return '';
+}
 const AROUND = [...SIDES, [1, 1], [-1, 1], [-1, -1], [1, -1]]; // cells a claim can come from
 
 // Claims other modules hold on one voxel
@@ -239,7 +268,7 @@ export function checkPlacement(world, instance, options = {}) {
     const wet = streamReason(options.stream, instance, cells);
     if (wet) return { ok: false, reason: wet };
   }
-  const reserve = reserveConflict(world, instance, cells);
+  const reserve = reserveConflict(world, instance, cells) || coreFrontConflict(world, instance, cells);
   if (reserve) return { ok: false, reason: reserve };
   if (family.ground && instance.z !== 0 && !family.raises) return { ok: false, reason: 'Ground level only' };
   const docked = isDocked(instance);

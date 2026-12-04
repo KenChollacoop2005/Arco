@@ -19,6 +19,8 @@ import { residentCapacity, normalizeVariant } from '../js/core/catalog.js';
 import { variantMounts } from '../js/core/mounts.js';
 import { supplyTotals } from '../js/core/services.js';
 import { coreRows, coreSql, jsonOf } from '../tools/add-core.js';
+import { upgradePlan } from '../js/core/portmigrate.js';
+import { variantKey } from '../js/core/grid.js';
 
 const SEED = 'arcology:7'; // seed text for planner rolls
 const place = (id, moduleId, cellX, cellY, level = 0) => ({ ...basicById(id).variant, id: moduleId, x: cellX, y: cellY, z: level, rot: 0 });
@@ -37,18 +39,19 @@ const servicesOf = (modules, wires) => {
   return structureResults(ruled, SEED, {}, { wiring: wires, auto: false, decor: false }).services;
 };
 
-// Three 2 room Homes round the Core: 6 slots asked of a Core that supplies 4
-const THREE_HOMES = [coreInstance(), place('home', 1000, 1, 0), place('home', 1001, -1, 0), place('home', 1002, 0, 1)];
+// Three 2 room Homes round the Core, clear of its port side: 6 slots asked of a Core that supplies 4
+const THREE_HOMES = [coreInstance(), place('home', 1000, 0, -1), place('home', 1001, 0, 1), place('home', 1002, -1, 0)];
 
-test('core: a fixed hub with a water out and a power port on each side; it supplies 4 of each, never more', () => {
+test('core: a fixed one story hub with one water out and one power port on its port side; it supplies 4 of each, never more', () => {
   const core = coreInstance();
   assert.equal(core.id, ARCOLOGY_CORE.id);
   assert.ok(isCore(core));
   assert.equal(normalizeVariant(variantOnly(core)).hub, 1, 'the marker survives normalising');
   assert.equal(normalizeVariant({ family: 'housing', fp: '1x1', h: 1, seed: 1, hub: 1 }).hub, undefined, 'only a core may be the Core');
   const ports = variantMounts(variantOnly(core));
-  assert.equal(ports.filter((port) => port.type === 'water-out').length, 4);
-  assert.equal(ports.filter((port) => port.type === 'power').length, 4);
+  assert.equal(core.h, 1);
+  assert.deepEqual(ports.map((port) => port.type), ['water-out', 'power']);
+  assert.ok(ports.every((port) => port.side === 0), 'both ports face the starting scene');
   assert.deepEqual(powerRole(core), { kind: 'source', supply: ARCOLOGY_CORE_SUPPLY.power, reach: POWER_SUPPLY.generator[1] });
   const { wires } = drawnLines(THREE_HOMES);
   const services = servicesOf(THREE_HOMES, wires);
@@ -170,25 +173,31 @@ test('loading a plan keeps its lines to the Core; a piece the tray no longer kno
   assert.deepEqual(touchesCore(part.wires), touchesCore(plan.wires).filter((line) => line.a.module !== lost && line.b.module !== lost));
 });
 
+// A basic piece as it was before Run F4E: the Home took ports on all four facades
+const oldBasic = (id) => {
+  const { ps, ...variant } = basicById(id).variant;
+  return { variant, key: variantKey(variant) };
+};
+
 // An Arcology from before the Core: the old starter (filler, tank on it, Home, farm, generator) with its drawn lines, then a tank the player added
 function olderPlan() {
   const build = createBuild([], { cap: Infinity });
   build.setRules({ keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
   for (const [id, cellX, cellY] of [['block', 0, 0], ['water', 0, 0], ['home', 0, 1], ['farm', -1, 0], ['power', 1, 0], ['water', 3, 3]]) {
-    const ghost = build.ghostCell(basicById(id).variant, cellX, cellY, 0);
+    const ghost = build.ghostCell(oldBasic(id).variant, cellX, cellY, 0);
     assert.ok(ghost.ok && build.place(ghost.instance).ok, id);
   }
   const modules = build.modules.slice(0, 5);
   const base = serviceBase(modules);
   const wires = keepPassing(base, prewire(base, structureResults(modules, SEED, {}, { base }).services, SEED));
-  const pieces = build.modules.slice().sort((first, second) => first.id - second.id).map((instance) => ({ key: basicById(['block', 'water', 'home', 'farm', 'power', 'water'][instance.id - PIECE_ID_BASE]).key, cell: [instance.x, instance.y, instance.z], rot: 0 }));
+  const pieces = build.modules.slice().sort((first, second) => first.id - second.id).map((instance) => ({ key: oldBasic(['block', 'water', 'home', 'farm', 'power', 'water'][instance.id - PIECE_ID_BASE]).key, cell: [instance.x, instance.y, instance.z], rot: 0 }));
   return { pieces, residents: { o1: PIECE_ID_BASE + 2, o2: PIECE_ID_BASE + 2 }, wires, skins: {} };
 }
 
 test('migration: the Core joins an older Arcology, the starter\'s tank and generator go, their lines come from the Core, the rest stays', () => {
   const before = olderPlan();
   assert.ok(before.wires.connections.length > 0, 'the old starter had drawn lines');
-  const result = migratePlan(before, 7);
+  const result = upgradePlan(before, 7);
   assert.ok(result, 'migrated');
   assert.deepEqual(result.removed, [1, 4], 'the first tank and the generator');
   assert.deepEqual(result.missed, []);

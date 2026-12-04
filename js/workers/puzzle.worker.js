@@ -1,5 +1,6 @@
 import { loadDaily, infinitePuzzle } from '../core/daily.js';
-import { starterPlan, migratePlan } from '../core/arcology.js';
+import { starterPlan } from '../core/arcology.js';
+import { upgradePlan } from '../core/portmigrate.js';
 
 // Daily files sit two folders up from this worker
 const readText = async (path) => {
@@ -13,8 +14,8 @@ self.onmessage = async (event) => {
   try {
     // Each failed try is reported, so the loading card shows real work
     const onTry = (tries) => self.postMessage({ id, tries });
-    // An Arcology starter is made here too, once per player; an Arcology from before the Core gets it here
-    const result = kind === 'starter' ? starterPlan(seed) : kind === 'core' ? migratePlan(plan, seed) : kind === 'infinite' ? infinitePuzzle(seed, onTry, Number.isInteger(week) ? week : null) : await loadDaily(readText, new Date());
+    // An Arcology starter is made here too, once per player; an older Arcology is brought up to date here
+    const result = kind === 'starter' ? starterPlan(seed) : kind === 'core' ? upgradePlan(plan, seed) : kind === 'infinite' ? infinitePuzzle(seed, onTry, Number.isInteger(week) ? week : null) : await loadDaily(readText, new Date());
     self.postMessage({ id, done: true, result });
   } catch (error) {
     self.postMessage({ id, error: String(error && error.message ? error.message : error) });

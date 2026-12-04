@@ -10,6 +10,7 @@ import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNT
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
 import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces } from '../../js/core/arcology.js';
+import { oldPorts } from '../../js/core/portmigrate.js';
 import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf, coreKept } from './arcology.js';
 import { blockedName } from './blocklist.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
@@ -678,6 +679,7 @@ async function saveDraft(request, env) {
   const stored = await env.DB.prepare('SELECT draft, filed FROM arcologies WHERE user_id = ?1').bind(user.id).first();
   if (!stored) throw new Refusal(404, 'no-arcology');
   if (!coreKept(plan, stored)) throw new Refusal(400, 'core-moved');
+  if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
   const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(plan), nowOf(env).getTime(), user.id).first();
   if (!row) throw new Refusal(404, 'no-arcology');
   return { status: 200, body: { ok: true } };
@@ -698,6 +700,7 @@ async function filePlans(request, env) {
   ]);
   if (!found.results[0]) throw new Refusal(404, 'no-arcology');
   if (!coreKept(plan, found.results[0])) throw new Refusal(400, 'core-moved');
+  if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
   const context = filingContext(plan, pieceRows.results, residentRows.results, designsOf(designRows.results), found.results[0].facts);
   if (Object.values(plan.skins).some((id) => !context.groups.some((group) => group.skin === id))) throw new Refusal(400, 'bad-skin');
   const checked = planProblems(plan, context);

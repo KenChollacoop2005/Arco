@@ -308,6 +308,8 @@ export function normalizeVariant(variant) {
   if (Number.isInteger(variant.sk)) record.sk = variant.sk >>> 0;
   // The Arcology Core: a core that supplies water and power
   if (variant.hub && variant.family === HUB_FAMILY) record.hub = 1;
+  // Port sides: facade sides that take facade ports, when fewer than the facade
+  if (Number.isInteger(variant.ps) && variant.ps > 0 && variant.ps < 15) record.ps = variant.ps;
   return record;
 }
 

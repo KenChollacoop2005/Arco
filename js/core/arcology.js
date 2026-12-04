@@ -3,7 +3,7 @@ import {
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
-  ARCOLOGY_CORE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES,
+  ARCOLOGY_CORE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -25,7 +25,7 @@ const STARTER_MIX_SALT = 0x5e7d; // the starter's piece mix, rolled once per see
 const RESIDENT_PREFIX = 'o'; // resident ids in a plan: o and the owned row id
 const STARTER_HOMES = 2; // resident room the starter always has
 const FILLER_IDS = ['block', 'slab']; // plain basic pieces the starter fills with
-const FALLBACK = [['block', 1, 0, 0], ['home', 0, 1, 0], ['farm', -1, 0, 0]]; // a starter known to serve everything beside the Core: id, cell, turn
+const FALLBACK = [['block', 0, -1, 0], ['home', 0, 1, 0], ['farm', -1, 0, 0]]; // a starter known to serve everything beside the Core: id, cell, turn
 const SOURCE_PRICES = { tank: 'water', generator: 'power' }; // basic sources with a fixed price, by family
 const SERVED = 'full'; // service status of a fully served module
 const FULL_FACADE = 15; // mask with every side a facade, where home ports sit
@@ -42,7 +42,7 @@ export const cellsOf = (variant) => (FOOTPRINTS[variant.fp] || [[0, 0]]).length 
 
 // The Arcology Core: a fixed piece at its cell, never moved, removed or skinned
 export function coreInstance(cell = ARCOLOGY_CORE.cell) {
-  const variant = normalizeVariant({ family: ARCOLOGY_CORE.family, fp: ARCOLOGY_CORE.fp, h: ARCOLOGY_CORE.h, seed: ARCOLOGY_CORE.seed, mask: FULL_FACADE, hub: 1 });
+  const variant = normalizeVariant({ family: ARCOLOGY_CORE.family, fp: ARCOLOGY_CORE.fp, h: ARCOLOGY_CORE.h, seed: ARCOLOGY_CORE.seed, mask: FULL_FACADE, hub: 1, ps: ARCOLOGY_CORE.ports });
   return { ...variant, id: ARCOLOGY_CORE.id, x: cell[0], y: cell[1], z: 0, rot: ARCOLOGY_CORE.rot };
 }
 export const isCore = (instance) => !!instance && !!instance.hub;
@@ -70,7 +70,7 @@ let basicCache = null;
 export function basicPieces() {
   if (!basicCache) {
     basicCache = ARCOLOGY_BASIC.map((entry) => {
-      const variant = normalizeVariant({ family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed, mask: entry.mask ?? FULL_FACADE, roof: false });
+      const variant = normalizeVariant({ family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed, mask: entry.mask ?? FULL_FACADE, roof: false, ps: entry.ports });
       return { id: entry.id, variant, key: variantKey(variant), bricks: brickCost(variant) };
     });
   }
@@ -256,6 +256,7 @@ export function cleanPlan(raw) {
     wires,
     skins: { ...skins },
     ...(core ? { core: [...core] } : {}),
+    ...(raw.ports === ARCOLOGY_PLAN_PORTS ? { ports: ARCOLOGY_PLAN_PORTS } : {}),
   };
 }
 
@@ -470,7 +471,7 @@ export function starterPlan(seed) {
     if (!found) continue;
     const ordered = found.modules.filter((instance) => instance.id >= PIECE_ID_BASE).sort((first, second) => first.id - second.id);
     const pieces = ordered.map((instance) => ({ key: variantKey(instance), cell: [instance.x, instance.y, instance.z], rot: instance.rot & 3 }));
-    return { pieces, residents: {}, wires: found.wires, skins: {}, core: [...ARCOLOGY_CORE.cell], attempt };
+    return { pieces, residents: {}, wires: found.wires, skins: {}, core: [...ARCOLOGY_CORE.cell], ports: ARCOLOGY_PLAN_PORTS, attempt };
   }
   return null;
 }
@@ -532,7 +533,7 @@ function coreLines(modules, wiring, cell, targets, seed) {
 }
 
 // Lines on the shortest chain between two modules, or null; repeated lines between the same ports come along
-function chainFrom(lines, start, goal) {
+export function chainFrom(lines, start, goal) {
   const via = new Map([[start, null]]);
   const queue = [start];
   while (queue.length > 0 && !via.has(goal)) {

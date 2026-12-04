@@ -11,7 +11,7 @@ const PLAN_COLUMNS = ['draft', 'filed']; // stored plans that get the Core
 // Arcologies with a stored plan from before the Core
 export const SELECT_SQL = "SELECT user_id, seed, draft, filed FROM arcologies WHERE (draft IS NOT NULL AND json_extract(draft, '$.core') IS NULL) OR (filed IS NOT NULL AND json_extract(filed, '$.core') IS NULL) ORDER BY user_id;";
 
-const parsed = (text) => {
+export const parsed = (text) => {
   try {
     return text ? JSON.parse(text) : null;
   } catch {
@@ -44,7 +44,7 @@ export function describe(row, column, result, before) {
 }
 
 // Runs SQL through wrangler, local or remote; a read goes as one command so its rows come back
-function d1(name, sql, where, persistTo, read = false) {
+export function d1(name, sql, where, persistTo, read = false) {
   mkdirSync(SQL_DIR, { recursive: true });
   const file = SQL_DIR + name;
   writeFileSync(file, sql);

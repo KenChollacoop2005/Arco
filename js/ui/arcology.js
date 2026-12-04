@@ -1,4 +1,5 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS } from '../config.js';
+import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
 import { showNote } from './toast.js';
@@ -164,7 +165,7 @@ export function setupArcology(app, hooks) {
   function currentPlan() {
     const { layout } = layoutOf(modulesNow(), assignmentsOf(hooks.residents.list()), [], hooks.builder.wiring());
     const residents = Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null));
-    return { pieces: layout.pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell] };
+    return { pieces: layout.pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS };
   }
 
   // The draft follows every change, a moment after the last one; taken now, so leaving the tab still saves it
@@ -198,11 +199,14 @@ export function setupArcology(app, hooks) {
         stateLine.textContent = COPY.arcologyStarting;
         plan = await hooks.starter(data.arcology.seed);
         if (plan) hooks.api.saveArcologyDraft(plan);
-      } else if (!coreCellOf(plan)) {
-        // An Arcology from before the Core gets it now, kept as the draft
-        stateLine.textContent = COPY.arcologyAddingCore;
+      } else if (!coreCellOf(plan) || needsPorts(plan)) {
+        // An older Arcology gets the Core and the new ports now, kept as the draft
+        stateLine.textContent = coreCellOf(plan) ? COPY.arcologyUpdatingPorts : COPY.arcologyAddingCore;
         plan = await withCore(plan);
-        if (coreCellOf(plan)) hooks.api.saveArcologyDraft(plan);
+        if (coreCellOf(plan) && !needsPorts(plan)) {
+          hooks.api.saveArcologyDraft(plan);
+          data.arcology.draft = plan;
+        }
       }
       if (app.mode !== WORLD) return;
       if (first || app.world !== WORLD) install(plan);
@@ -380,9 +384,9 @@ export function setupArcology(app, hooks) {
     render();
   }
 
-  // A plan from before the Core with the Core added, else the plan as it was
+  // An older plan with the Core and the new ports, else the plan as it was
   async function withCore(plan) {
-    if (coreCellOf(plan)) return plan;
+    if (coreCellOf(plan) && !needsPorts(plan)) return plan;
     const migrated = await hooks.migrate(plan, data.arcology.seed);
     return migrated && migrated.plan ? migrated.plan : plan;
   }

@@ -208,3 +208,17 @@ test('deleting the account removes its Arcology', async () => {
   assert.equal((await call(env, 'POST', '/account/delete', { token, body: { password: PASSWORD } })).status, 200);
   assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS count FROM arcologies WHERE user_id = ?').get(user.id).count, 0);
 });
+
+test('a draft or filing with the ports from before Run F4E is refused; the same plan with the new ports is kept', async () => {
+  const env = makeEnv();
+  const { token } = await signUp(env, 'portkeeper');
+  await call(env, 'GET', '/arcology', { token });
+  const { ps, ...oldHome } = basicById('home').variant;
+  const plan = (key, ports) => ({ pieces: [{ key, cell: [0, 2, 0], rot: 0 }], residents: {}, wires: { connections: [], cuts: [] }, skins: {}, ...(ports ? { ports } : {}) });
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: plan(variantKey(oldHome)) } })).body.error, 'old-ports');
+  assert.equal((await call(env, 'POST', '/arcology/file', { token, body: { plan: plan(variantKey(oldHome)), facts: {} } })).body.error, 'old-ports');
+  const coreLine = { connections: [{ a: { module: 1, index: 5 }, b: { module: PIECE_ID_BASE, index: 0 }, type: 'power' }], cuts: [] };
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: { ...plan(basicById('home').key), wires: coreLine } } })).body.error, 'old-ports', 'a Core line in an unmarked plan');
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: plan(basicById('home').key, SITE_CONFIG.ARCOLOGY_PLAN_PORTS) } })).status, 200);
+  assert.equal((await call(env, 'GET', '/arcology', { token })).body.arcology.draft.ports, SITE_CONFIG.ARCOLOGY_PLAN_PORTS);
+});

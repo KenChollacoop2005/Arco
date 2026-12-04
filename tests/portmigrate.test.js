@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ARCOLOGY_PLAN_PORTS, ARCOLOGY_CORE, PIECE_ID_BASE } from '../js/config.js';
+import { basicById, basicPieces, coreInstance, starterPlan, planModules, withArcologyRules, arcologySeedText, cleanPlan } from '../js/core/arcology.js';
+import { migratePorts, needsPorts, oldPorts, upgradePlan } from '../js/core/portmigrate.js';
+import { variantMounts } from '../js/core/mounts.js';
+import { worldFromModules, variantKey } from '../js/core/grid.js';
+import { checkPlacement, coreFrontSide } from '../js/core/placement.js';
+import { serviceBase } from '../js/core/wiring.js';
+import { structureResults } from '../js/core/residents.js';
+import { portRows, portSql } from '../tools/migrate-ports.js';
+
+const PLANS = JSON.parse(readFileSync(new URL('./fixtures/old-ports-plans.json', import.meta.url), 'utf8')); // two stored drafts from before Run F4E (Dec 4)
+// Service status of each consumer before the move, measured with the code before Run F4E
+const SERVED_BEFORE = [
+  { water: { 1003: 'full', 1004: 'full' }, power: { 1003: 'full' } },
+  { water: { 1003: 'full', 1004: 'dry', 1006: 'dry', 1008: 'dry', 1010: 'full' }, power: { 1003: 'full', 1006: 'dry', 1010: 'full' } },
+];
+
+const typesOf = (variant) => variantMounts(variant).map((port) => port.type).sort().join(',');
+function statusOf(plan, seed) {
+  const ruled = withArcologyRules(planModules(plan).map((instance) => ({ ...instance })));
+  const services = structureResults(ruled, arcologySeedText(seed), {}, { wiring: plan.wires, base: serviceBase(ruled), auto: false, decor: false }).services;
+  return Object.fromEntries(['water', 'power'].map((need) => [need, Object.fromEntries(Object.entries(services[need].consumers).map(([id, report]) => [id, report.status]))]));
+}
+
+test('basic Home and Studio have a generated home\'s port count: 2 power, 2 line hooks, a water in and a gutter', () => {
+  for (const id of ['home', 'studio']) {
+    assert.equal(typesOf(basicById(id).variant), 'line,line,power,power,water-in,water-out', id);
+    assert.equal(basicById(id).variant.mask, 15, `${id} keeps four facades, so it still sits against every basic piece`);
+  }
+});
+
+test('the Core is one story with one water out and one power port; the cell in front of them is kept clear', () => {
+  const core = coreInstance();
+  const ports = variantMounts(core);
+  assert.deepEqual(ports.map((port) => port.type), ['water-out', 'power']);
+  assert.equal(coreFrontSide(core), 0);
+  const world = worldFromModules([core]);
+  const home = (cellX, cellY) => ({ ...basicById('home').variant, id: PIECE_ID_BASE, x: cellX, y: cellY, z: 0, rot: 0 });
+  assert.equal(checkPlacement(world, home(1, 0)).ok, false, 'in front of the ports');
+  assert.equal(checkPlacement(world, home(-1, 0)).ok, true, 'behind the Core');
+  assert.equal(checkPlacement(worldFromModules([home(1, 0)]), core).ok, false, 'the Core never faces a piece');
+});
+
+test('migration: the stored plans get the new keys and ports, nothing is dropped and every home is served as before', () => {
+  PLANS.forEach(({ seed, plan }, index) => {
+    assert.ok(needsPorts(plan) && oldPorts(cleanPlan(plan)));
+    const result = migratePorts(plan, seed);
+    assert.deepEqual(result.dropped, []);
+    const next = result.plan;
+    assert.equal(next.ports, ARCOLOGY_PLAN_PORTS);
+    assert.deepEqual(next.pieces.map((piece) => piece.cell), plan.pieces.map((piece) => piece.cell), 'pieces stay put');
+    assert.deepEqual(next.residents, plan.residents);
+    assert.deepEqual(next.core, plan.core);
+    const known = new Set(basicPieces().map((entry) => entry.key));
+    assert.ok(next.pieces.every((piece) => known.has(piece.key)), 'no old keys left');
+    assert.deepEqual(statusOf(next, seed), SERVED_BEFORE[index]);
+    assert.equal(oldPorts(next), false);
+    assert.deepEqual(migratePorts(next, seed).plan, next, 'a second run changes nothing');
+  });
+});
+
+test('migration: a line whose old port has no match is dropped and listed', () => {
+  const { seed, plan } = PLANS[0];
+  // Five power lines on the Core's old power ports: its one new port takes four
+  const extra = Array.from({ length: 5 }, (unused, index) => ({ a: { module: ARCOLOGY_CORE.id, index: 4 + (index % 4) }, b: { module: PIECE_ID_BASE + 3, index: index % 4 }, type: 'power' }));
+  const result = migratePorts({ ...plan, wires: { connections: extra, cuts: [] } }, seed);
+  assert.ok(result.dropped.length >= 1);
+  assert.ok(result.dropped.every((line) => line.type === 'power'));
+});
+
+test('new plans are made with the new ports; an unmarked plan without old keys or Core lines is not old', () => {
+  const plan = starterPlan(11);
+  assert.equal(plan.ports, ARCOLOGY_PLAN_PORTS);
+  assert.equal(cleanPlan(plan).ports, ARCOLOGY_PLAN_PORTS);
+  assert.equal(oldPorts({ pieces: [{ key: basicById('home').key, cell: [0, 2, 0], rot: 0 }], residents: {}, wires: { connections: [], cuts: [] }, skins: {} }), false);
+  assert.equal(upgradePlan(plan, 11).plan.ports, ARCOLOGY_PLAN_PORTS);
+});
+
+test('migrate-ports tool: one guarded UPDATE per plan with the old ports; a moved plan is left alone', () => {
+  const rows = PLANS.map(({ seed, plan }, index) => ({ user_id: index + 1, seed, draft: JSON.stringify(plan), filed: null }));
+  const migrated = portRows(rows);
+  const sql = portSql(migrated);
+  assert.equal(sql.split('\n').length, 2);
+  assert.ok(sql.split('\n').every((line) => line.includes("json_extract(draft, '$.ports') IS NULL")));
+  const again = portRows(migrated.map((row) => ({ user_id: row.userId, seed: 1, draft: JSON.stringify(row.plans.draft.plan), filed: null })));
+  assert.equal(portSql(again), '');
+});

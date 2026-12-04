@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM } from '../config.js';
+import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM, ARCOLOGY_CORE_PORT_CAPACITY } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
 import { FAMILIES, normalizeVariant, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
@@ -155,7 +155,8 @@ function sideEdges(cells, side) {
 
 // Cell edges a rule may use, grouped as the rule repeats
 function edgeGroups(rule, variant, cells) {
-  const sides = [0, 1, 2, 3].filter((side) => rule.sides === 'any' || ((variant.mask >> side) & 1) === 1);
+  const facade = variant.ps ? variant.ps & variant.mask : variant.mask;
+  const sides = [0, 1, 2, 3].filter((side) => rule.sides === 'any' || ((facade >> side) & 1) === 1);
   const edges = sides.flatMap((side) => sideEdges(cells, side).map((cell) => ({ side, cell })));
   if (rule.each === 'module') return edges.length > 0 ? [edges] : [];
   if (rule.each === 'side') return sides.map((side) => edges.filter((edge) => edge.side === side)).filter((group) => group.length > 0);
@@ -417,8 +418,13 @@ function extraRules(variant, used, rng) {
 
 const portCache = new Map();
 
-// The Arcology Core: a water out low on each side, a power port on each side of its upper story
+// The Arcology Core: one water out and one power port, both on its port side
 const HUB_PORTS = [
+  { type: 'water-out', sides: 'facade', each: 'module', zMm: [4, 9], along: [0.25, 0.4], capacity: ARCOLOGY_CORE_PORT_CAPACITY },
+  { type: 'power', sides: 'facade', each: 'module', zMm: [14, 21], along: [0.6, 0.75], capacity: ARCOLOGY_CORE_PORT_CAPACITY },
+];
+// The two story Core before Run F4E, for plan migration only
+export const OLD_HUB_PORTS = [
   { type: 'water-out', sides: 'any', each: 'side', zMm: [4, 9], along: [0.4, 0.6] },
   { type: 'power', sides: 'any', each: 'side', zMm: [33, 42], along: [0.4, 0.6], capacity: 4 },
 ];
@@ -477,9 +483,9 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
 }
 
 // String ports of a placed module in world mm
-export function instanceMounts(instance) {
+export function instanceMounts(instance, rules = portRulesOf(instance)) {
   const pose = instancePose(instance);
-  return variantMounts(instance).map((port) => {
+  return variantMounts(instance, rules).map((port) => {
     const turned = poseApply({ turns: pose.turns, x: 0, y: 0, z: 0 }, port.normal[0], port.normal[1], port.normal[2]);
     return {
       ...port,
