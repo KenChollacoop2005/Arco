@@ -1,4 +1,6 @@
-import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS } from './config.js';
+import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
+import { cardPortraitOf } from './ui/portrait.js';
+import { figureKey } from './core/figure.js';
 import { COPY } from './ui/copy.js';
 import { setupLegend } from './ui/legend.js';
 import { setupGenerate } from './ui/generate.js';
@@ -1004,6 +1006,9 @@ function puzzleStats(game) {
 
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
+// Animation replays: fake data only, so the reward and ownership endpoints are cut off here
+const debugRoute = location.hash === DEBUG_HASH;
+if (debugRoute) for (const name of DEBUG_OFFLINE) api[name] = async () => ({ ok: false, error: 'offline' });
 // Another player or signing out swaps the device lists; runs before sync
 api.onChange((user) => {
   if (!browserStore.use(scopeOf(user && user.playerId))) return;
@@ -1320,7 +1325,16 @@ query('#wordmarkButton').addEventListener('click', () => {
   titleScreen.show();
   phoneCard.update();
 });
-if (!parseRoute(location.hash)) titleScreen.show({ animate: true });
+if (debugRoute) import('./ui/debugpage.js').then(({ openDebugPage }) => openDebugPage({
+  cardPortrait: (record) => cardPortraitOf(figureKey(record), residents.figureOf(record)),
+  playMoveIn: (row) => playMoveIn(row, null),
+  revealPiece(piece) {
+    setMode('collection');
+    ownedArchive.reveal(piece);
+  },
+  reducedMotion: () => reducedMotion,
+}));
+else if (!parseRoute(location.hash)) titleScreen.show({ animate: true });
 phoneCard.update();
 // Start up done: the paper cover lifts
 document.body.classList.remove('is-booting');

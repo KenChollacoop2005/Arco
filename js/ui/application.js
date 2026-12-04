@@ -32,7 +32,7 @@ function node(tag, className, text) {
 function svg(tag, attributes = {}) {
   const element = document.createElementNS(SVG, tag);
   for (const [name, value] of Object.entries(attributes)) {
-    if (name === 'class') element.classList.add(value);
+    if (name === 'class') element.classList.add(...String(value).split(' '));
     else element.setAttribute(name, String(value));
   }
   return element;

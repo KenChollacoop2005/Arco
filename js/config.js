@@ -826,3 +826,5 @@ export const AMENITY_DETAIL_CHANCE = 0.7; // chance each optional life detail ap
 export const AMENITY_TONE_STEPS = [0, 0.12, -0.12]; // accent tone shifts, share toward white or black
 export const AMENITY_FIXED_TONES = ['leisureNeon', 'careCross']; // colours that never shift
 export const AMENITY_AWNING_REACH = [0.75, 1]; // awning reach share range
+export const DEBUG_HASH = '#debug-animations'; // the one route to the animation replays, linked from nowhere
+export const DEBUG_OFFLINE = ['owned', 'reward', 'pickReward', 'openDelivery']; // endpoints the replays never reach

@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { installFakeDom } from './fakedom.js';
+
+installFakeDom();
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const { fakeReward, galleryRecords } = await import('../js/ui/debugpage.js');
+const { EXOTICS, DEBUG_HASH, DEBUG_OFFLINE } = await import('../js/config.js');
+const { applicationRows } = await import('../js/core/application.js');
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+// Ken, Run F4C: replays on fake data, a chosen APPROVED and VOID mix
+test('a fake reward follows the chosen APPROVED and VOID mix, with or without the slip', () => {
+  const rows = applicationRows(fakeReward([true, false, false, true]));
+  assert.deepEqual(rows.residents.map((row) => row.approved), [true, false, false, true]);
+  assert.equal(rows.delivery.approved, true);
+  assert.equal(applicationRows(fakeReward([false], { slip: false })).delivery.approved, false);
+  assert.deepEqual(fakeReward([true, false, true]).choices, ['d1', 'd3']);
+});
+
+test('the gallery has every tier at several seeds, all 7 named Exotics and the event mark fixture', () => {
+  const records = galleryRecords();
+  for (const rarity of ['common', 'rare', 'landmark']) assert.ok(records.filter((record) => record.rarity === rarity).length >= 3, rarity);
+  assert.deepEqual(records.filter((record) => record.rarity === 'exotic').map((record) => record.exotic), Object.keys(EXOTICS));
+  assert.equal(Object.keys(EXOTICS).length, 7);
+  assert.ok(records.some((record) => record.event), 'event mark fixture');
+});
+
+test('the replays never reach the reward or ownership endpoints, and nothing links to them', () => {
+  for (const name of ['owned', 'reward', 'pickReward', 'openDelivery']) assert.ok(DEBUG_OFFLINE.includes(name), name);
+  const page = read('../js/ui/debugpage.js');
+  assert.doesNotMatch(page, /\bapi\b|fetch\(/, 'the page itself has no server access');
+  assert.match(read('../js/arco.js'), /if \(debugRoute\) for \(const name of DEBUG_OFFLINE\) api\[name\] = async/);
+  const linked = [read('../index.html'), ...readdirSync(new URL('../js/ui/', import.meta.url)).map((file) => read(`../js/ui/${file}`))];
+  assert.ok(linked.every((text) => !text.includes(DEBUG_HASH)), 'linked from nowhere');
+});

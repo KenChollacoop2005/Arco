@@ -7,6 +7,8 @@ class FakeClassList {
     return this.element.className.split(/\s+/).filter(Boolean);
   }
   add(...names) {
+    // Like the browser: a class token never holds a space
+    if (names.some((name) => /\s/.test(name))) throw new Error(`InvalidCharacterError: ${names.join(',')}`);
     this.element.className = [...new Set([...this.list, ...names])].join(' ');
   }
   remove(...names) {

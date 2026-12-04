@@ -32,8 +32,12 @@ test('the player signature is one or two strokes, the same each time for one pla
   assert.equal(bare.strokes.length, 1, 'just a scrawl without a username');
 });
 
+test('while the form comes out of its envelope its rows have not started, so none shows early', () => {
+  assert.match(css, /\.app-form\.is-waiting \*, \.app-form\.is-waiting \*::after \{ animation-name: none !important; \}/);
+});
+
 test('the dap-up sits above the blur: the move-in page is never blurred', () => {
-  assert.match(css, /body\.has-movein > :not\(\.movein-page\):not\(\.toast\) \{ filter: blur/);
+  assert.match(css, /body\.has-movein > :not\(\.movein-page\):not\(\.toast\)[^{]* \{ filter: blur/);
   assert.match(css, /body\.has-pop > :not\(\.sheet-page\):not\(\.toast\):not\(\.movein-page\)/);
   assert.match(css, /body\.has-sheet > [^{]*:not\(\.movein-page\) \{ filter: blur/);
 });

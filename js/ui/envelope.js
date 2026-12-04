@@ -82,7 +82,12 @@ export function setWaiting(button, waiting) {
   button.setAttribute('aria-label', waiting ? `${COPY.rewardsEnvelope}, ${COPY.applicationWaiting}` : COPY.rewardsEnvelope);
 }
 
-const run = (element, frames, ms, easing) => element.animate(frames, { duration: ms / motion.rate, easing, fill: 'forwards' }).finished.catch(() => {});
+// One step at the reward clock's speed
+function run(element, frames, ms, easing) {
+  const animation = element.animate(frames, { duration: ms, easing, fill: 'forwards' });
+  animation.playbackRate = motion.rate;
+  return animation.finished.catch(() => {});
+}
 
 // The envelope flies to the middle at the form's width; resolves with the flying copy
 export async function swoopEnvelope(from) {

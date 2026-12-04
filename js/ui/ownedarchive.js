@@ -5,6 +5,7 @@ import { applicationWaiting } from '../core/application.js';
 import { revealBeats } from '../core/reveal.js';
 import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
+import { later } from './motionclock.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
 
@@ -92,7 +93,7 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     stage.dataset.reveal = 'envelope';
     envelope.hidden = false;
     await archive.showPiece(pieceVariant(piece));
-    revealBeats(rarity, piece.seed).forEach((beat, index) => timers.push(setTimeout(() => {
+    revealBeats(rarity, piece.seed).forEach((beat, index) => timers.push(later(() => {
       if (beat.phase === 'stamp') {
         landStamp(rarity);
         return;
@@ -208,6 +209,7 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
   return {
     load,
     openDelivery: (id) => openDelivery(id),
+    reveal: (piece) => reveal(piece),
     state: () => state,
     count: () => state.residents.length + state.pieces.length + state.deliveries.length,
   };
