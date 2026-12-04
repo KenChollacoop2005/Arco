@@ -54,7 +54,27 @@ Residents with a notice leave on the player's next request after their midnight,
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (0.4, runs F4a, F4b and F2R)
+## Deploy this update (0.4, runs F4a, F4b, F2R and F4D)
+
+Run F4D adds no migration. It gives every Arcology a fixed Core at the plinth centre, with finite water and power. Its Worker changes:
+- `cleanPlan` keeps the plan's `core` cell, two whole numbers on the plinth.
+- `POST /arcology/draft` and `POST /arcology/file` refuse a plan that moves or drops a stored Core, with `400 core-moved`.
+
+Existing Arcologies get the Core from `tools/add-core.js`. It removes the starter's basic tank and generator and redraws their lines from the Core. It writes only plans that have no Core yet, guarded in the `WHERE`. A player who opens the Arcology first gets the same change in the browser.
+
+Deploy the Worker before the new site. An old Worker would drop the `core` field, and the site would then migrate the plan again. While the new Worker runs with the old site still live, draft saves from the old site are refused until the page is reloaded.
+
+Read-only check of the affected Arcologies (from `server`): `npx.cmd wrangler d1 execute arco --remote --command "SELECT user_id, seed, started, length(draft) AS draft_len, length(filed) AS filed_len, filed_at FROM arcologies ORDER BY user_id"`. On Dec 4 it listed 2 rows, both with drafts only.
+
+From PowerShell, for all four runs (remote D1 already has `0012_perks.sql`; read Dec 4, Run F4D):
+
+1. `node tools/roll-perks.js --dry` (reads only; expect Jonas Hall and Kate Harris), then `node tools/roll-perks.js`.
+2. `cd server`, then `npx.cmd wrangler deploy`, then `cd ..`.
+3. `node tools/add-core.js --dry` (reads only; expect #1 and #2, each losing a tank and a generator, with no line left undrawn), then `node tools/add-core.js`.
+4. Push main.
+
+The run F4a to F2R notes follow.
+
 
 Run F2R adds no migration. Its Worker changes: a won Permit Delivery goes to the Collection unopened at submit (or the first time an older reward is read), once per Daily (`INSERT OR IGNORE` on the existing `deliveries_origin` key) and only while there is room; `POST /rewards/pick` takes residents only; the reward view carries the Delivery's `id` and `opened`. Deploy the Worker and the site together, since the new site no longer offers the Delivery as a pick.
 
@@ -67,7 +87,7 @@ Run F4b adds no migration. Its Worker changes: a named Exotic's unique perk is t
 
 One new migration, `0012_perks.sql`. It adds four columns to `owned_residents`: `perks` (stored perks), `grace_used`, `warned` and `revealed`. It changes no existing row. Remote D1 has `0011_arcology.sql` (read Dec 3, Run F4a). Older residents get their perks from `tools/roll-perks.js`, by the same rules as a new one, written only where `perks` is empty.
 
-From PowerShell:
+Earlier steps, replaced by the list above (the migration is applied):
 
 1. `cd server`
 2. `npx.cmd wrangler d1 migrations list arco --remote` (only `0012_perks.sql` should wait), then `npx.cmd wrangler d1 migrations apply arco --remote` (answer yes).

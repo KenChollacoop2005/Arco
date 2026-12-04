@@ -38,6 +38,12 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Signatures: a printed signature is now written out in full, and a signature that trails off does so in looped handwriting instead of a flat line.
 - How the Arcology works has a new card about perks, and the Bricks and Skins cards show a short drawing of what happens.
 - Fixed: carrying a resident to a home in the Daily, Infinite or the Arcology now moves them in again. Before, the resident left the cursor but was never housed, so needs, wants and the score did not change.
+- Water and power in the Arcology are now limited. Each resident slot needs 1 water and 1 power, and each source supplies a set amount through the lines you draw. A home that does not get all it needs counts as dry or unpowered. The Daily, Infinite and Sandbox work as before.
+- Every Arcology has a Core at the middle of the plinth. It cannot be moved, removed or skinned, and supplies enough water and power for about 4 resident slots. A pond and a small solar array at the plinth edge feed it.
+- The basic water tank and generator now supply 2 slots each and cost 6 Bricks. Wind turbines, solar arrays and rain catchers supply more: place one and draw a line from it.
+- The inspector shows what a source is supplying and what a home gets, and the Bricks status shows water and power needed against supply.
+- Existing Arcologies get the Core. The starter's water tank and generator are taken out and their lines are drawn from the Core instead; everything else stays where it was.
+- How the Arcology works has a card about the Core and supply.
 
 ## 0.3.3 (Dec 2, 2026)
 
