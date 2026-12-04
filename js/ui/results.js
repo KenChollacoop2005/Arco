@@ -3,6 +3,7 @@ import { causeText } from './scoretab.js';
 import { shareText, shortShareText, dailyNumber } from '../core/puzzleplay.js';
 import { applyFrame } from './residentview.js';
 import { applicationWaiting } from '../core/application.js';
+import { makeEnvelope, setWaiting, swoopEnvelope } from './envelope.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -98,12 +99,15 @@ export function setupResults(app, hooks) {
     share.textContent = shareText({ title: shareTitle(game), residents: game.puzzle.residents, evaluations: report.evaluations, score, par: game.puzzle.par.points, link: siteLink() });
   }
 
-  // One button opens the Tenancy Application; the note says when it waits
+  // A sealed rewards envelope opens the Tenancy Application; its note says when it waits
+  const envelope = makeEnvelope();
+  envelope.id = 'resultsEnvelope';
+  query('#resultsApplication').append(envelope);
   function showReward(reward, game) {
     if (!shown || shown.game !== game) return;
     shown.reward = reward;
     query('#resultsApplication').hidden = !reward;
-    query('#resultsApplicationNote').textContent = reward && applicationWaiting(reward) ? COPY.applicationWaiting : '';
+    setWaiting(envelope, Boolean(reward && applicationWaiting(reward)));
   }
 
   function open(report, game, note = '') {
@@ -137,8 +141,13 @@ export function setupResults(app, hooks) {
   }
 
   query('#resultsClose').addEventListener('click', close);
-  query('#resultsApplicationOpen').addEventListener('click', () => {
-    if (shown && shown.reward) hooks.openApplication(shown.reward, shown.game, shown.report.score.points);
+  // The results go, the envelope flies to the middle and opens into the form
+  envelope.addEventListener('click', async () => {
+    if (!shown || !shown.reward) return;
+    const { reward, game, report } = shown;
+    const flight = hooks.reducedMotion && hooks.reducedMotion() ? null : swoopEnvelope(envelope);
+    close();
+    hooks.openApplication(reward, game, report.score.points, flight ? await flight : null);
   });
   // Share: the short result, Wordle style
   query('#resultsShareButton').addEventListener('click', async () => {

@@ -1041,9 +1041,6 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .results-percent { margin-top: 4px; font: 13px var(--font-mono); color: var(--ink-soft); }
 .results-application { display: grid; justify-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid var(--hairline); }
 .results-application[hidden] { display: none; }
-.results-application .primary { width: 100%; padding-block: 10px; font-size: 14px; }
-.results-application-note { font: 600 10px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--pass); }
-.results-application-note:empty { display: none; }
 .results-breakdown { display: grid; gap: 8px; }
 .results-breakdown > summary { cursor: pointer; font: 10px/1.6 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
 .results-breakdown[open] > summary { margin-bottom: 8px; }

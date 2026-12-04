@@ -284,3 +284,34 @@ export function signaturePath(name, looks) {
   const box = [Math.min(...xs) - SIGN_PAD, Math.min(...ys) - SIGN_PAD, Math.max(...xs) - Math.min(...xs) + SIGN_PAD * 2, Math.max(...ys) - Math.min(...ys) + SIGN_PAD * 2].map(round);
   return { d: shaped.map(line).join(''), press: press.join(''), box, hand, words };
 }
+
+const PLAYER_JITTER = 1.2; // a quick hand's first letter, font units off the glyph
+const PLAYER_SLANT = [0.15, 0.35]; // the player's lean, x per unit of height
+const PLAYER_GAP = [1, 4]; // pen lift between the letter and the scrawl, font units
+const PLAYER_SCRAWL = 'nmun'; // humps for a name with nothing else to scrawl
+
+// The player's signature on a form, from their id: the first letter or digit loosely, then a scrawl; one or two strokes
+export function playerSignature(username, playerId) {
+  const rng = rngFor(`player-sign:${playerId}`);
+  const name = plain(username || '');
+  const lead = name.match(/[A-Za-z0-9]/);
+  const slant = rng.range(...PLAYER_SLANT);
+  const strokes = [];
+  let x = 0;
+  if (lead) {
+    // Every pen stroke of the glyph run together, as a fast hand writes it
+    const shape = glyph('quick', /[a-z]/.test(lead[0]) ? lead[0].toUpperCase() : lead[0]);
+    const points = shape.strokes.flat().map(([px, py]) => [px + rng.range(-PLAYER_JITTER, PLAYER_JITTER), py + rng.range(-PLAYER_JITTER, PLAYER_JITTER)]);
+    if (points.length > 1) strokes.push(points);
+    x = shape.width + rng.range(...PLAYER_GAP);
+  }
+  const rest = name.slice(lead ? lead.index + 1 : 0).toLowerCase().replace(/[^a-z]/g, '');
+  strokes.push(scrawl(rng, rest.length >= SCRAWL_MIN_HUMPS ? rest : PLAYER_SCRAWL, [x, 0], rng.chance(SIGN_ANGULAR_CHANCE)));
+  const shaped = strokes.map((stroke) => smooth(stroke.map(([px, py]) => [(px - py * slant) * FONT_SCALE, py * FONT_SCALE])));
+  const all = shaped.flat();
+  const xs = all.map((point) => point[0]);
+  const ys = all.map((point) => point[1]);
+  const box = [Math.min(...xs) - SIGN_PAD, Math.min(...ys) - SIGN_PAD, Math.max(...xs) - Math.min(...xs) + SIGN_PAD * 2, Math.max(...ys) - Math.min(...ys) + SIGN_PAD * 2].map(round);
+  const line = (points) => points.map(([px, py], index) => `${index ? 'L' : 'M'}${round(px)} ${round(py)}`).join('');
+  return { strokes: shaped.map(line), box, lead: lead ? lead[0] : null, ink: SIGN_INKS.blueBlack };
+}

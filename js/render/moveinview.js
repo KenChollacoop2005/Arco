@@ -1,21 +1,24 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { figureBones } from './figure.js';
 
-export const MOVE_IN_MS = 2500; // whole moment, walk to dap and hold
-const WALK_END_MS = 1050; // both have arrived
-const TURN_END_MS = 1350; // turned to face each other
-const REACH_END_MS = 1650; // hands meet
-const BUMP_MS = 1750; // the dap lands
-const PULL_END_MS = 2050; // hands settle after the bump
+export const MOVE_IN_MS = 2950; // whole moment, slide, walk, dap and hold
+const SLIDE_END_MS = 700; // both glide in from the screen edges
+const WALK_END_MS = 1500; // the last few steps, then both have arrived
+const TURN_END_MS = 1800; // turned to face each other
+const REACH_END_MS = 2100; // hands meet
+const BUMP_MS = 2200; // the dap lands
+const PULL_END_MS = 2500; // hands settle after the bump
 const SETTLE_SHARE = 0.12; // how far hands ease back after the bump
 const STEP_MS = 260; // one stride of the walk
 const BOB_MM_SHARE = 0.035; // walk bounce, share of height
-const START_SHARE = 2.6; // walkers start this many heights out
+const EDGE_IN_SHARE = 0.32; // walkers start this many heights inside the screen edge
+const WALK_SHARE = 0.75; // the walked part, in heights, after the glide
 const STAND_SHARE = 0.42; // each stands this far from the middle
+const FIGURE_PX = 368; // figure height on screen, twice the old card's
+const FIGURE_VIEW_SHARE = 0.46; // short windows: figure height share of the window
 const REACH_UP_SHARE = 0.12; // hands meet this much above hand height
 const BUMP_SHARE = 0.03; // hands push past the meeting point
-const VIEW_REACH_SHARE = 0.95; // half the framed height, in heights
-const VIEW_LIFT_SHARE = 0.48; // framed centre above the floor
+const VIEW_LIFT_SHARE = 0.5; // framed centre above the floor, in heights
 const WALK_TURN = Math.PI / 5; // three-quarter turn while walking
 const FACE_TURN = Math.PI / 2; // profile, facing the other
 const KEY_INTENSITY = 2.6; // key light
@@ -54,23 +57,30 @@ export function createMoveInView(canvas, { left, right }) {
   camera.position.set(0, -height * 20, height * VIEW_LIFT_SHARE);
   camera.lookAt(0, 0, height * VIEW_LIFT_SHARE);
 
+  // Whole window: the figure's height on screen is fixed, the edges are where the walkers start
+  let edge = height * 3;
+  let figurePx = FIGURE_PX;
   function fit() {
     const width = canvas.clientWidth;
     const tall = canvas.clientHeight;
     if (!width || !tall) return;
     renderer.setSize(width, tall, false);
-    const reach = height * VIEW_REACH_SHARE;
+    figurePx = Math.min(FIGURE_PX, tall * FIGURE_VIEW_SHARE);
+    const reach = (height * tall) / (2 * figurePx);
     camera.left = (-reach * width) / tall;
     camera.right = (reach * width) / tall;
     camera.top = reach;
     camera.bottom = -reach;
     camera.updateProjectionMatrix();
+    edge = Math.max(height * (STAND_SHARE + WALK_SHARE), camera.right - height * EDGE_IN_SHARE);
   }
 
   const local = new THREE.Vector3();
   function draw(t) {
     fit();
-    const walk = ease(span(t, 0, WALK_END_MS));
+    // A fast glide most of the way in, then the last few steps
+    const glide = 1 - (1 - span(t, 0, SLIDE_END_MS)) ** 3;
+    const walk = span(t, SLIDE_END_MS, WALK_END_MS);
     const turn = ease(span(t, WALK_END_MS, TURN_END_MS));
     // Hands meet, bump, ease back a little and stay together for the last frame
     const reach = ease(span(t, TURN_END_MS, REACH_END_MS)) * (1 - SETTLE_SHARE * ease(span(t, BUMP_MS, PULL_END_MS)));
@@ -78,8 +88,9 @@ export function createMoveInView(canvas, { left, right }) {
     const meet = new THREE.Vector3(0, -height * 0.05, 0);
     people.forEach((person, index) => {
       const side = index === 0 ? -1 : 1;
-      const x = side * height * (STAND_SHARE + (START_SHARE - STAND_SHARE) * (1 - walk));
-      const stepping = t < WALK_END_MS ? Math.abs(Math.sin((Math.PI * t) / STEP_MS)) : 0;
+      const walkFrom = height * (STAND_SHARE + WALK_SHARE);
+      const x = side * (t < SLIDE_END_MS ? edge + (walkFrom - edge) * glide : walkFrom + (height * STAND_SHARE - walkFrom) * walk);
+      const stepping = t >= SLIDE_END_MS && t < WALK_END_MS ? Math.abs(Math.sin((Math.PI * (t - SLIDE_END_MS)) / STEP_MS)) : 0;
       person.root.position.set(x, 0, stepping * height * BOB_MM_SHARE);
       person.root.rotation.z = -side * (WALK_TURN + (FACE_TURN - WALK_TURN) * turn);
       person.root.updateMatrixWorld(true);
@@ -91,10 +102,19 @@ export function createMoveInView(canvas, { left, right }) {
       hand.position.copy(local.sub(person.rest).multiplyScalar(reach));
     });
     renderer.render(scene, camera);
+    lastMeet.copy(meet);
+  }
+
+  // Where the hands meet on the canvas, px, and the figure's height on screen
+  const lastMeet = new THREE.Vector3(0, 0, height);
+  function hands() {
+    const point = lastMeet.clone().project(camera);
+    return { x: ((point.x + 1) / 2) * canvas.clientWidth, y: ((1 - point.y) / 2) * canvas.clientHeight, figurePx };
   }
 
   return {
     draw,
+    hands,
     dispose() {
       for (const person of people) person.root.traverse((child) => {
         if (!child.isMesh) return;

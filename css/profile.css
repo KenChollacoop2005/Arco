@@ -17,7 +17,7 @@
 
 body.has-sheet { overflow: hidden; }
 /* The app stays in view behind a sheet, dimmed and soft */
-body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer) { filter: blur(var(--sheet-blur)); }
+body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer):not(.movein-page) { filter: blur(var(--sheet-blur)); }
 
 .sheet-page {
   position: fixed;
@@ -338,7 +338,9 @@ body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer) { filter: blur
 
 /* Paper pop-ups: recovery code, feedback, tutorial */
 body.has-pop { overflow: hidden; }
-body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); }
+body.has-pop > :not(.sheet-page):not(.toast):not(.movein-page):not(.reward-envelope) { filter: blur(var(--sheet-blur)); }
+/* The dap-up: everything else dims and blurs, the figures, burst and words stay sharp */
+body.has-movein > :not(.movein-page):not(.toast) { filter: blur(var(--sheet-blur)); }
 .paper-pop-page { z-index: 60; }
 .paper-pop { --sheet-width: 480px; gap: 14px; }
 .paper-pop-body { display: grid; gap: 12px; }
@@ -493,13 +495,38 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 .app-actions { grid-column: 2 / 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; visibility: hidden; animation: app-show 1ms linear var(--at) forwards; }
 .app-actions:empty { display: none; }
 .app-moved { font: 600 11px/1.6 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--app-approved); }
-.app-slip { position: relative; justify-self: end; width: min(460px, 100%); margin: 6px -12px 0 0; padding: 14px 16px 10px; background: #fbf8ef; border: 1px solid var(--ink); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16); visibility: hidden; transform: translateX(120%) rotate(5deg); animation: app-slide 720ms cubic-bezier(0.2, 0.8, 0.25, 1) var(--at) forwards; }
+.application-sheet { --slip-overhang: 46px; }
+.paper-pop-page:has(.application-sheet) { overflow-x: hidden; }
+/* The slip comes from well off the right and lands over the form's right edge */
+.app-slip { position: relative; z-index: 2; justify-self: end; width: min(460px, 100%); margin: 6px calc(-32px - var(--slip-overhang)) 0 0; padding: 14px 16px 10px; background: #fbf8ef; border: 1px solid var(--ink); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16); visibility: hidden; transform: translateX(110vw) rotate(7deg); animation: app-slide 720ms cubic-bezier(0.2, 0.8, 0.25, 1) var(--at) forwards; }
 .app-slip .app-row { grid-template-columns: minmax(0, 1fr) 120px; border-bottom: 0; }
 .app-slip .app-actions { grid-column: 1 / 3; }
 .app-slip-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 4px; border-bottom: 1px dashed var(--hairline); }
 .app-slip-note { font: 9px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
-.app-clip { position: absolute; left: 22px; top: -20px; width: 18px; height: 36px; overflow: visible; }
-.app-clip path { fill: none; stroke: #8a8d91; stroke-width: 2.2; stroke-linecap: round; }
+/* Paper clip on the slip's top edge, over the form's edge: the long leg behind, the loops in front */
+.app-clip { position: absolute; top: -21px; right: calc(var(--slip-overhang) + 14px); width: 19px; height: 43px; overflow: visible; pointer-events: none; }
+.app-clip-back { z-index: -1; }
+.app-clip-front { z-index: 1; filter: drop-shadow(1px 1.5px 0.6px rgba(0, 0, 0, 0.28)); }
+.app-clip path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.app-clip-shade { stroke: #4f5357; stroke-width: 3.1; }
+.app-clip-wire { stroke: #9ea3a8; stroke-width: 2.1; }
+.app-clip-shine { stroke: #eef1f3; stroke-width: 0.7; transform: translate(-0.5px, -0.4px); }
+.app-clip-back .app-clip-wire { stroke: #7c8186; }
+.app-clip-back .app-clip-shine { stroke: #c4c8cc; }
+/* Sign here: a line per approved resident; the signature writes itself on it */
+.app-sign { position: relative; display: grid; grid-template-columns: auto 150px; align-items: end; gap: 8px; min-height: 34px; padding: 0 2px 3px; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; }
+.app-sign-label { font: 600 10px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--app-approved); }
+.app-sign-label::before { content: 'x '; font-weight: 800; }
+.app-sign-rule { align-self: end; height: 0; border-bottom: 1.5px solid var(--ink); }
+.app-sign:hover:not(:disabled) .app-sign-rule, .app-sign:focus-visible .app-sign-rule { border-bottom-width: 2.5px; }
+.app-sign:disabled { cursor: default; }
+.app-sign.is-greyed { opacity: 0.32; }
+.app-sign.is-signed .app-sign-label { color: var(--ink-soft); }
+.app-signature { position: absolute; right: 4px; bottom: 2px; width: 146px; height: 38px; overflow: visible; }
+.app-signature path { fill: none; stroke: #1c2647; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: app-draw 330ms cubic-bezier(0.4, 0.1, 0.6, 1) var(--sign-at) forwards; }
+.app-signature.is-written path { animation: none; stroke-dashoffset: 0; }
+/* The rows wait, paused, while the form comes out of its envelope */
+.app-form.is-waiting *, .app-form.is-waiting *::after { animation-play-state: paused !important; }
 .app-foot { margin: 0; font: 11px/1.4 var(--font-mono); color: var(--ink-soft); }
 .app-foot:empty, .app-status:empty { display: none; }
 /* Skip, or reduced motion: everything lands at its end now */
@@ -510,7 +537,7 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
 @keyframes app-ink { to { box-shadow: 0 0 2px 2px rgba(42, 138, 76, 0.28); } }
 @keyframes app-draw { to { stroke-dashoffset: 0; } }
 @keyframes app-show { to { visibility: visible; } }
-@keyframes app-slide { 0% { visibility: visible; transform: translateX(120%) rotate(5deg); } 80% { transform: translateX(-2%) rotate(-2.4deg); } 100% { visibility: visible; transform: translateX(0) rotate(-1.5deg); } }
+@keyframes app-slide { 0% { visibility: visible; transform: translateX(110vw) rotate(7deg); } 80% { transform: translateX(-2%) rotate(-2.4deg); } 100% { visibility: visible; transform: translateX(0) rotate(-1.5deg); } }
 @media (max-width: 620px) {
   .app-row { grid-template-columns: minmax(0, 1fr) 100px; }
   .app-who { grid-column: 1 / 3; }
@@ -518,17 +545,52 @@ body.has-pop > :not(.sheet-page):not(.toast) { filter: blur(var(--sheet-blur)); 
   .app-facts dt, .app-facts dd { grid-row: auto; border-left: 0; padding-left: 0; }
 }
 
-/* Move-in moment: two figures, a dap, a comic burst */
-.movein-page { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(242, 240, 235, 0.72); cursor: pointer; }
-.movein-stage { position: relative; width: min(560px, 92vw); aspect-ratio: 16 / 10; }
-.movein-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.movein-burst { position: absolute; left: 50%; top: 44%; width: 74%; aspect-ratio: 1; visibility: hidden; transform: translate(-50%, -50%) scale(0.2) rotate(-12deg); }
+/* Rewards envelope: sealed, stamped, labelled; the flap folds down over the pocket */
+.reward-envelope { --env-paper: #efe7d4; --env-shade: #ddd1b6; --env-edge: #6f6553; position: relative; display: block; width: min(320px, 100%); aspect-ratio: 1.62; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; perspective: 900px; }
+.reward-envelope:not(.is-flying) { transition: transform 160ms ease; }
+.reward-envelope:not(.is-flying):hover { transform: translateY(-2px) rotate(-0.6deg); }
+.reward-envelope:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.env-back, .env-front { position: absolute; inset: 0; pointer-events: none; }
+.env-back { perspective: 900px; }
+.env-inside { position: absolute; inset: 0; background: var(--env-shade); border: 1px solid var(--env-edge); box-shadow: 0 8px 18px rgba(40, 32, 20, 0.16); }
+.env-flap { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 56%; transform-origin: 50% 0; transition: transform 150ms ease-in; filter: drop-shadow(0 1.5px 0 var(--env-edge)); }
+.env-flap::before { content: ''; position: absolute; inset: 0; background: var(--env-paper); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.env-seal { position: absolute; left: 50%; top: 100%; width: 19%; aspect-ratio: 1; transform: translate(-50%, -62%) rotate(-8deg); filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.3)); }
+.env-seal-wax { fill: #a3262a; }
+.env-seal-ring { fill: none; stroke: #7c1a1e; stroke-width: 1.6; }
+.env-seal-mark { fill: #7c1a1e; font: 800 15px/1 var(--font-wordmark); text-anchor: middle; }
+.env-pocket { position: absolute; z-index: 1; inset: 0; background: var(--env-paper); clip-path: polygon(0 34%, 50% 58%, 100% 34%, 100% 100%, 0 100%); }
+.env-pocket::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--env-edge); border-top: 0; }
+.env-label { position: absolute; z-index: 2; left: 9%; bottom: 11%; display: grid; gap: 2px; text-align: left; }
+.env-title { font: 800 clamp(15px, 1.3em, 20px)/1 var(--font-wordmark); letter-spacing: 0.06em; text-transform: uppercase; }
+.env-note { font: 600 10px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--pass); }
+.env-note:empty { display: none; }
+.env-stamp { position: absolute; z-index: 2; right: 7%; bottom: 10%; width: 14%; aspect-ratio: 30 / 36; }
+.env-stamp-art { width: 100%; height: 100%; overflow: visible; }
+.env-stamp-face { fill: #f8f3e6; stroke: #2f5d73; stroke-width: 1.4; stroke-dasharray: 1.6 1.4; }
+.env-stamp-tower { fill: #2f5d73; stroke: #f8f3e6; stroke-width: 0.8; }
+.env-stamp-value { fill: #2f5d73; font: 800 6px/1 var(--font-mono); text-anchor: middle; }
+.env-postmark { position: absolute; left: -62%; top: -20%; width: 120%; overflow: visible; fill: none; stroke: rgba(45, 45, 60, 0.55); stroke-width: 1.2; transform: rotate(-10deg); }
+/* Opening: the flap lifts behind, the form rises between the two halves */
+.reward-envelope.is-open .env-flap { z-index: 0; transform: rotateX(180deg); }
+.reward-envelope.is-back .env-front, .reward-envelope.is-front .env-back { display: none; }
+.reward-envelope.is-flying { z-index: 75; cursor: default; }
+.paper-pop-page .reward-envelope.is-back { z-index: 0; }
+.paper-pop-page .reward-envelope.is-front { z-index: 2; }
+.paper-pop-page:has(.reward-envelope) .sheet { z-index: 1; }
+.paper-pop-page.is-intro { background: transparent; }
+.results-application .reward-envelope { justify-self: center; }
+
+/* Move-in moment: two figures from the screen edges, a dap, a comic burst round their hands */
+.movein-page { position: fixed; inset: 0; z-index: 70; background: rgba(242, 240, 235, 0.62); cursor: pointer; --burst-x: 50vw; --burst-y: 45vh; --burst-size: 220px; }
+.movein-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; }
+.movein-burst { position: absolute; left: var(--burst-x); top: var(--burst-y); z-index: 0; width: var(--burst-size); aspect-ratio: 1; visibility: hidden; transform: translate(-50%, -50%) scale(0.2) rotate(-12deg); }
 .movein-burst polygon { fill: #f3c64b; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
-.movein-text { position: absolute; left: 0; right: 0; bottom: 6%; margin: 0; text-align: center; visibility: hidden; font: 800 34px/1 var(--font-wordmark); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink); -webkit-text-stroke: 0; transform: rotate(-3deg) scale(0.3); }
+.movein-text { position: absolute; left: 50%; top: calc(var(--burst-y) + var(--burst-size) * 0.55); z-index: 2; margin: 0; padding: 6px 14px 4px; white-space: nowrap; visibility: hidden; background: var(--paper, #fbfaf6); border: 2px solid var(--ink); font: 800 clamp(30px, 4.4vw, 52px)/1 var(--font-wordmark); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink); transform: translateX(-50%) rotate(-3deg) scale(0.3); }
 .movein-page.is-burst .movein-burst { animation: movein-burst 320ms cubic-bezier(0.3, 0.9, 0.3, 1.2) forwards; }
 .movein-page.is-burst .movein-text { animation: movein-text 300ms cubic-bezier(0.3, 0.9, 0.3, 1.3) 80ms forwards; }
 @keyframes movein-burst { 0% { visibility: visible; transform: translate(-50%, -50%) scale(0.2) rotate(-12deg); } 100% { visibility: visible; transform: translate(-50%, -50%) scale(1) rotate(4deg); } }
-@keyframes movein-text { 0% { visibility: visible; transform: rotate(-3deg) scale(0.3); } 100% { visibility: visible; transform: rotate(-3deg) scale(1); } }
+@keyframes movein-text { 0% { visibility: visible; transform: translateX(-50%) rotate(-3deg) scale(0.3); } 100% { visibility: visible; transform: translateX(-50%) rotate(-3deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .movein-page.is-burst .movein-burst, .movein-page.is-burst .movein-text { animation-duration: 0s; animation-delay: 0s; } }
 
 /* How the Arcology works: drafted scenes under the cards, looping */

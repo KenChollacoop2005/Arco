@@ -1196,6 +1196,9 @@ export const COPY = {
   applicationExpiry: `Approved residents you do not accept lapse at midnight Eastern. A ${DELIVERY} never lapses.`, // draft
   applicationOpen: 'Open your Tenancy Application', // draft
   applicationWaiting: 'Waiting for you', // draft
+  rewardsEnvelope: 'Puzzle rewards', // draft: the results screen's envelope
+  applicationSignHere: 'Sign here', // draft: the line an approved resident is signed for on
+  applicationSignFor: 'Sign for {name}', // draft: the sign line read out
   applicationCard: 'Tenancy Application', // draft
   applicationCardNote: 'Daily #{number}, open until midnight Eastern', // draft
   resultsBreakdown: 'Points breakdown', // draft

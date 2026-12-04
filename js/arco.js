@@ -1133,14 +1133,15 @@ const results = setupResults(app, {
     const result = await api.reward(game.date);
     return result.ok && result.data.reward && result.data.reward.date === game.date ? result.data.reward : null;
   },
-  openApplication: (reward, game, points) => openTenancy(reward, game, points),
+  openApplication: (reward, game, points, envelope) => openTenancy(reward, game, points, envelope),
+  reducedMotion: () => reducedMotion,
 });
 
 // Move-in moment after an Accept: the player's avatar and the new resident dap up
 function playMoveIn(row, record) {
   const user = api.user();
   const resident = record || { looks: row.looks, name: row.name, rarity: row.rarity };
-  playMoveInMoment({
+  return playMoveInMoment({
     name: row.name,
     view: (canvas) => createMoveInView(canvas, { left: avatarFigure(user && user.avatar).figure, right: residents.figureOf({ ...resident, rarity: row.rarity }) }),
     duration: MOVE_IN_MS,
@@ -1150,11 +1151,12 @@ function playMoveIn(row, record) {
 }
 
 // Tenancy Application pop-up from the results or the Collection
-function openTenancy(reward, game = null, points = null) {
+function openTenancy(reward, game = null, points = null, envelope = null) {
   const puzzleRecord = (id) => (game && game.puzzle ? game.puzzle.residents.find((resident) => resident.id === id) : null);
   let current = reward;
   openApplication(reward, {
     points,
+    envelope,
     hooks: {
       player: () => {
         const user = api.user();
@@ -1170,7 +1172,7 @@ function openTenancy(reward, game = null, points = null) {
         }
         return result;
       },
-      moveIn: (row) => playMoveIn(row, puzzleRecord(row.id)),
+      moveIn: (row) => playMoveIn(row, puzzleRecord(row.id)).done,
       openDelivery(id) {
         results.close();
         setMode('collection');

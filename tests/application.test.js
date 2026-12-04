@@ -85,24 +85,44 @@ test('the server view gives the form residents only as choices', () => {
   assert.deepEqual([view.delivery.id, view.delivery.opened], [3, false]);
 });
 
-test('approved lines get a stamp and Accept, refused lines a strike and VOID; Accept moves one in', async () => {
+// Ken, Run F4C: Accept is gone; an approved line is signed for, then the dap-up, then Moved in
+test('approved lines get a stamp and a Sign here line, refused lines a strike and VOID; signing moves one in', async () => {
+  const { motion } = await import('../js/ui/motionclock.js');
+  motion.rate = 1000;
   const log = [];
-  const shown = openApplication(reward(), { points: 140, hooks: hooks(log) });
+  let dapped = null;
+  const shown = openApplication(reward(), { points: 140, hooks: hooks(log, { moveIn: (row) => new Promise((resolve) => { log.push(['moveIn', row.id]); dapped = resolve; }) }) });
   const rows = shown.form.querySelectorAll('.app-row');
   assert.equal(rows.length, 4, 'three residents and the slip line');
   assert.ok(rows[0].querySelector('.app-stamp'));
   assert.equal(rows[0].querySelector('.app-stamp').textContent, COPY.applicationApproved);
   assert.ok(rows[1].querySelector('.app-void'));
   assert.ok(rows[1].querySelector('.app-strike'));
-  assert.equal(rows[1].querySelector('.app-accept'), null);
-  const accepts = shown.form.querySelectorAll('.app-accept');
-  assert.equal(accepts.length, 2);
+  assert.equal(rows[1].querySelector('.app-sign'), null);
+  assert.equal(shown.form.querySelectorAll('.app-accept').length, 0, 'no Accept button');
+  const lines = shown.form.querySelectorAll('.app-sign');
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0].querySelector('.app-sign-label').textContent, COPY.applicationSignHere);
   assert.equal(shown.form.querySelector('.app-title').textContent, COPY.applicationTitle);
   assert.ok(shown.form.querySelector('.app-number').textContent.includes('TA-16-000002'));
-  accepts[1].click();
-  await settle();
+  lines[1].click();
+  await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(log, [['accept', 'r3'], ['moveIn', 'r3']]);
-  assert.equal(shown.form.querySelectorAll('.app-accept').length, 0, 'the other Accept is gone');
+  assert.ok(lines[1].querySelector('.app-signature path'), 'the signature is written on the line');
+  assert.ok(lines[0].disabled && lines[0].classList.contains('is-greyed'), 'the other line greys out');
+  assert.equal(rows[2].querySelector('.app-moved'), null, 'Moved in waits for the dap-up');
+  dapped();
+  await settle();
+  assert.equal(rows[2].querySelector('.app-moved').textContent, COPY.applicationMovedIn);
+  motion.rate = 1;
+  shown.close();
+});
+
+test('a picked resident shows the signature and Moved in on a later opening; the rest stay greyed', () => {
+  const shown = openApplication(reward({ picked: 'r1' }), { hooks: hooks([], { reducedMotion: () => true }) });
+  const lines = shown.form.querySelectorAll('.app-sign');
+  assert.ok(lines[0].classList.contains('is-signed') && lines[0].querySelector('.app-signature'));
+  assert.ok(lines[1].disabled && lines[1].classList.contains('is-greyed'));
   shown.close();
 });
 

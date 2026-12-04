@@ -5,6 +5,9 @@ import { applicationRows, applicationTimeline, pickState, formNumber } from '../
 import { dailyNumber } from '../core/puzzleplay.js';
 import { formatPlayerId } from '../core/playerid.js';
 import { percentText, timesText } from './rewardsheet.js';
+import { playerSignature } from '../core/signature.js';
+import { later, pause } from './motionclock.js';
+import { openEnvelope, LEAD_MS } from './envelope.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const SHAKE_MS = 150; // row shake when a term lands
@@ -12,7 +15,11 @@ const STRIKE_MS = 200; // red pen line across a void row
 const VOID_STROKE_MS = 95; // each VOID stroke after the last
 const VOID_STROKES = ['M6 7 L15 33 L25 6', 'M44 8 C36 9 33 20 36 28 C39 35 50 35 54 26 C58 17 54 7 44 8', 'M68 7 L66 33', 'M82 7 L79 33 M82 8 C96 6 104 14 101 23 C98 31 89 33 79 33']; // VOID by hand, one stroke each
 const VOID_BOX = '0 0 108 40'; // VOID drawing box
-const CLIP_PATH = 'M6 34 L6 8 C6 3 14 3 14 8 L14 30 C14 34 20 34 20 30 L20 6 C20 0 10 0 10 6'; // paper clip wire
+const CLIP_FRONT = 'M11 15 V41 A4 4 0 0 0 19 41 V9 A7.5 7.5 0 0 0 4 9 V13'; // paper clip: inner loop and top bend, in front of the slip
+const CLIP_BACK = 'M4 9 V47'; // paper clip: the long leg behind both papers
+const CLIP_VIEW = '0 0 23 52'; // paper clip drawing box
+const SIGN_STROKE_MS = 330; // each signature stroke writes this long
+const SIGN_GAP_MS = 90; // pen lift between strokes
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // Daily date on the form
 
 function node(tag, className, text) {
@@ -71,9 +78,33 @@ function lineParts(row, times) {
 // Each landing shakes the line a little
 const shakeList = (times) => times.terms.map((at) => `app-shake ${SHAKE_MS}ms ease-out ${at + 200}ms`).join(', ');
 
-// Tenancy Application pop-up: itemised lines, stamps, the clipped Permit Delivery slip
-// hooks: player() {name, playerId}, portrait(row), accept(id), openDelivery(id), moveIn(row), reducedMotion()
-export function openApplication(reward, { points = null, hooks }) {
+// The paper clip: a back leg under the slip and the front loops over it, with a light edge for depth
+function paperClip() {
+  const layer = (className, path) => {
+    const drawing = svg('svg', { class: className, viewBox: CLIP_VIEW, 'aria-hidden': 'true' });
+    drawing.append(svg('path', { d: path, class: 'app-clip-shade' }), svg('path', { d: path, class: 'app-clip-wire' }), svg('path', { d: path, class: 'app-clip-shine' }));
+    return drawing;
+  };
+  return [layer('app-clip app-clip-back', CLIP_BACK), layer('app-clip app-clip-front', CLIP_FRONT)];
+}
+
+// The player's signature, written stroke by stroke unless still
+function signatureMark(player, written) {
+  const sign = playerSignature(player.name, player.playerId);
+  const mark = svg('svg', { class: 'app-signature', viewBox: sign.box.join(' '), 'aria-hidden': 'true' });
+  sign.strokes.forEach((d, index) => {
+    const path = svg('path', { d, pathLength: 1 });
+    path.style.setProperty('--sign-at', `${index * (SIGN_STROKE_MS + SIGN_GAP_MS)}ms`);
+    mark.append(path);
+  });
+  if (written) mark.classList.add('is-written');
+  return { mark, ms: sign.strokes.length * (SIGN_STROKE_MS + SIGN_GAP_MS) };
+}
+
+// Tenancy Application pop-up: itemised lines, stamps, Sign here, the clipped Permit Delivery slip
+// hooks: player() {name, playerId}, portrait(row), accept(id), openDelivery(id), moveIn(row) -> Promise, reducedMotion()
+// envelope: the flying rewards envelope from swoopEnvelope, opened into the form first
+export function openApplication(reward, { points = null, hooks, envelope = null }) {
   const rows = applicationRows(reward);
   const times = applicationTimeline(rows);
   let finished = false;
@@ -96,36 +127,62 @@ export function openApplication(reward, { points = null, hooks }) {
   const status = node('p', 'status app-status');
   status.setAttribute('role', 'status');
   const state = { picked: pickState(reward).picked, acceptable: pickState(reward).acceptable, expired: pickState(reward).expired };
-  const acceptButtons = [];
+  const signLines = [];
+  // Every unsigned line greys out once one resident is signed for
+  const greyOthers = (kept) => {
+    for (const line of signLines) if (line !== kept) {
+      line.disabled = true;
+      line.classList.add('is-greyed');
+    }
+  };
 
-  // Accept on approved lines while a pick is open
+  // A signature line: the label, the rule, and the signature once written
+  function signLine(row, { open, signed }) {
+    const line = node('button', `app-sign${signed ? ' is-signed' : ''}${open || signed ? '' : ' is-greyed'}`);
+    line.type = 'button';
+    line.disabled = !open;
+    line.setAttribute('aria-label', fill(COPY.applicationSignFor, { name: row.name }));
+    line.append(node('span', 'app-sign-label', COPY.applicationSignHere), node('span', 'app-sign-rule'));
+    if (signed) line.append(signatureMark(player, true).mark);
+    return line;
+  }
+
+  // Sign here on approved lines while a pick is open: signature, then the dap-up, then Moved in
   function actions(row, at) {
     const box = node('span', 'app-actions');
     box.style.setProperty('--at', `${at}ms`);
     if (!row.approved) return box;
     if (state.picked === row.id) {
-      box.append(node('span', 'app-moved', COPY.applicationMovedIn));
+      box.append(signLine(row, { open: false, signed: true }), node('span', 'app-moved', COPY.applicationMovedIn));
       return box;
     }
-    if (!state.acceptable.includes(row.id)) return box;
-    const button = node('button', 'primary app-accept', COPY.applicationAccept);
-    button.type = 'button';
-    button.addEventListener('click', async () => {
-      for (const other of acceptButtons) other.disabled = true;
-      status.textContent = COPY.rewardWorking;
-      const result = await hooks.accept(row.id);
-      if (!result.ok) {
-        status.textContent = COPY.rewardErrors[result.error] || COPY.rewardErrors.server;
-        if (!['already-picked', 'reward-expired'].includes(result.error)) for (const other of acceptButtons) other.disabled = false;
-        return;
-      }
-      state.picked = row.id;
-      status.textContent = fill(COPY.rewardTaken, { name: row.name });
-      for (const other of acceptButtons) other.parentNode.replaceChildren(...(other === button ? [node('span', 'app-moved', COPY.applicationMovedIn)] : []));
-      hooks.moveIn(row);
-    });
-    acceptButtons.push(button);
-    box.append(button);
+    const open = state.acceptable.includes(row.id);
+    const line = signLine(row, { open, signed: false });
+    if (open) {
+      signLines.push(line);
+      line.addEventListener('click', async () => {
+        for (const other of signLines) other.disabled = true;
+        status.textContent = COPY.rewardWorking;
+        const { mark, ms } = signatureMark(player, !!hooks.reducedMotion());
+        line.classList.add('is-signed');
+        line.append(mark);
+        const [result] = await Promise.all([hooks.accept(row.id), pause(hooks.reducedMotion() ? 0 : ms)]);
+        if (!result.ok) {
+          mark.remove();
+          line.classList.remove('is-signed');
+          status.textContent = COPY.rewardErrors[result.error] || COPY.rewardErrors.server;
+          if (['already-picked', 'reward-expired'].includes(result.error)) greyOthers(null);
+          else for (const other of signLines) other.disabled = false;
+          return;
+        }
+        state.picked = row.id;
+        greyOthers(line);
+        status.textContent = fill(COPY.rewardTaken, { name: row.name });
+        await hooks.moveIn(row);
+        box.append(node('span', 'app-moved', COPY.applicationMovedIn));
+      });
+    }
+    box.append(line);
     return box;
   }
 
@@ -154,8 +211,7 @@ export function openApplication(reward, { points = null, hooks }) {
   // The Permit Delivery slip, clipped on as a bonus
   const slip = node('aside', `app-slip ${rows.delivery.approved ? 'is-approved' : 'is-void'}`);
   slip.style.setProperty('--at', `${times.slip}ms`);
-  const clip = svg('svg', { class: 'app-clip', viewBox: '0 0 26 38', 'aria-hidden': 'true' });
-  clip.append(svg('path', { d: CLIP_PATH }));
+  const [clipBack, clipFront] = paperClip();
   const slipHead = node('div', 'app-slip-head');
   slipHead.append(node('strong', 'app-name', COPY.deliveryName), node('span', 'app-slip-note', COPY.applicationBonus));
   const slipLine = node('div', 'app-row app-slip-row');
@@ -178,7 +234,7 @@ export function openApplication(reward, { points = null, hooks }) {
   } else if (rows.delivery.approved && rows.delivery.opened) slipActions.append(node('span', 'app-moved', COPY.applicationOpened));
   else if (rows.delivery.approved) slipActions.append(node('span', 'app-moved', COPY.applicationKept));
   slipLine.append(slipActions);
-  slip.append(clip, slipHead, slipLine);
+  slip.append(clipBack, slipHead, slipLine, clipFront);
 
   const foot = node('p', 'app-foot', state.expired ? COPY.rewardExpired : state.picked ? '' : COPY.applicationExpiry);
   form.append(head, list, slip, foot, status);
@@ -189,10 +245,21 @@ export function openApplication(reward, { points = null, hooks }) {
     if (finished) return;
     finished = true;
     clearTimeout(timer);
+    form.classList.remove('is-waiting');
     form.classList.add('is-finished');
   }
-  if (hooks.reducedMotion()) finish();
-  else timer = setTimeout(finish, times.end + SHAKE_MS);
+  const start = () => {
+    form.classList.remove('is-waiting');
+    timer = later(finish, times.end + SHAKE_MS);
+  };
+  if (hooks.reducedMotion()) {
+    if (envelope) envelope.flying.remove();
+    finish();
+  } else if (envelope) {
+    // Every row waits until the form is out of its envelope, then a short pause
+    form.classList.add('is-waiting');
+    openEnvelope(envelope, pop.page, pop.sheet).then(() => pause(LEAD_MS)).then(start);
+  } else start();
   pop.page.addEventListener('pointerdown', (event) => {
     if (finished) return;
     event.stopImmediatePropagation();
