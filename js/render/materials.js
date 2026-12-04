@@ -23,6 +23,10 @@ const RING_WIDTH_MM = 1.2; // plinth rim line width
 const RING_DARKEN = 0.22; // plinth rim line strength
 const RIM_INNER_MM = 2; // grid stops inside the rim
 const GRID_STRENGTH = 0.35; // plinth grid line strength
+const PANEL_CELL_MM = 1.6; // solar cell size on a panel
+const PANEL_LINE = 0.09; // grid line width, share of a cell
+const PANEL_LINE_COLOR = [0.62, 0.66, 0.72]; // silver cell lines
+const PANEL_LINE_MIX = 0.55; // grid line strength over the cells
 const SELECT_MIX = 0.3; // selection tint amount
 const INVALID_MIX = 0.75; // bad placement tint amount
 const HIGHLIGHT_MIX = 0.6; // assembly step tint amount
@@ -87,11 +91,13 @@ varying float vPhase;
 varying float vState;
 varying float vTall;
 varying float vTone;
+varying float vPanel;
 `;
 
 const VERTEX_BODY = `
 vLocal = position;
 vKind = aMeta.x;
+vPanel = aMeta.x > 0.5 && aMeta.x < 1.5 ? aMeta.y : 0.0;
 vWin = aWin;
 #ifdef ARCO_INSTANCED
 vLight = aLight;
@@ -137,6 +143,7 @@ varying float vPhase;
 varying float vState;
 varying float vTall;
 varying float vTone;
+varying float vPanel;
 float arcoHash(vec3 point) {
   return fract(sin(dot(point, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -165,6 +172,15 @@ if (vKind < 0.5) {
   diffuseColor.rgb *= mix(1.0, ${WET_DARKEN.toFixed(2)}, arcoWet);
 } else {
   diffuseColor.rgb += (1.0 - smoothstep(${DETAIL_START.toFixed(2)}, 1.0, vPhase)) * ${glsl(DETAIL_FLASH)};
+}
+if (vPanel > 0.5) {
+  vec3 facing = abs(arcoNormal);
+  vec2 panelCoord = (facing.z >= facing.x && facing.z >= facing.y ? vLocal.xy : facing.x >= facing.y ? vLocal.yz : vLocal.xz) / ${glsl(PANEL_CELL_MM)};
+  vec2 panelLine = abs(fract(panelCoord) - 0.5);
+  vec2 panelWidth = max(fwidth(panelCoord), vec2(${glsl(PANEL_LINE)}));
+  float panelSharp = clamp(1.0 - max(fwidth(panelCoord).x, fwidth(panelCoord).y) * 2.0, 0.0, 1.0);
+  float cellEdge = max(smoothstep(0.5 - panelWidth.x, 0.5, panelLine.x), smoothstep(0.5 - panelWidth.y, 0.5, panelLine.y)) * panelSharp;
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${vec3(PANEL_LINE_COLOR)}, cellEdge * ${glsl(PANEL_LINE_MIX)});
 }
 #ifdef ARCO_PLINTH
 float ringRadius = length(vLocal.xy);

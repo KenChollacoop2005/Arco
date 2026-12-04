@@ -1,5 +1,5 @@
 import { CONNECTOR_CLEARANCE_MM } from '../config.js';
-import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SWAY } from './palette.js';
+import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SWAY, PANEL_GROUPS, PANEL_MARK } from './palette.js';
 import { buildRecipe } from './recipes.js';
 import { variantMounts } from './mounts.js';
 import { AMENITY_IDS } from './catalog.js';
@@ -148,6 +148,7 @@ export function createSolids(wasm) {
     let indexOffset = 0;
     for (const { group, mesh } of parts) {
       const [color, kind] = GROUPS[group];
+      const panel = PANEL_GROUPS.includes(group);
       const count = mesh.positions.length / 3;
       positions.set(mesh.positions, vertexOffset * 3);
       for (let vertex = 0; vertex < count; vertex++) {
@@ -170,6 +171,8 @@ export function createSolids(wasm) {
           meta[at + 2] = nearest[1];
         } else if (kind === KIND_SWAY) {
           meta[at + 1] = 1;
+        } else if (panel) {
+          meta[at + 1] = PANEL_MARK;
         }
       }
       for (let corner = 0; corner < mesh.index.length; corner++) {

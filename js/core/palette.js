@@ -10,6 +10,10 @@ export const KIND_SPIN = 4;
 export const KIND_SPIN_X = 5; // turns about a local x axle
 export const KIND_SPIN_Y = 6; // turns about a local y axle
 
+// Detail groups whose faces show a cell grid, as vertex meta y
+export const PANEL_GROUPS = ['solar'];
+export const PANEL_MARK = 1; // meta y of a panel vertex
+
 // Group fields: color, kind, printed
 export const GROUPS = {
   concrete: [0xb7b3aa, KIND_CONCRETE, true],
