@@ -121,3 +121,13 @@ test('the Permit Delivery slip offers Open now and Keep for later; skip and redu
   assert.ok(later.form.classList.contains('is-finished'));
   later.close();
 });
+
+test('the move-in burst is a spiky outline and names the new resident', async () => {
+  const { burstPoints, movedInText } = await import('../js/ui/movein.js');
+  const points = burstPoints(18).split(' ').map((pair) => pair.split(',').map(Number));
+  assert.equal(points.length, 36);
+  const radii = points.map(([x, y]) => Math.hypot(x, y));
+  assert.ok(radii.filter((radius, index) => index % 2 === 0).every((radius) => radius > 80), 'tips stick out');
+  assert.ok(radii.filter((radius, index) => index % 2 === 1).every((radius) => radius < 80), 'roots sit in');
+  assert.equal(movedInText('Ada Vance'), 'Ada Vance moved in!');
+});

@@ -1177,6 +1177,7 @@ export const COPY = {
   applicationCard: 'Tenancy Application', // draft
   applicationCardNote: 'Daily #{number}, open until midnight Eastern', // draft
   resultsBreakdown: 'Points breakdown', // draft
+  moveInText: '{name} moved in!', // draft
   rewardMathsLuck: 'Base {base} + happiness {bonus} + perks {luck}, times {multiplier} = {chance}',
   rewardPerkLine: 'Arcology perks: +{luck}',
   arcologyDiscounts: 'Perk discounts',

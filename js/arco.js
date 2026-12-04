@@ -29,6 +29,9 @@ import { createCollection, parseCollection, serializeCollection, COLLECTION_KEY 
 import { createTombstones, residentSyncId } from './core/sync.js';
 import { setupSync } from './ui/sync.js';
 import { openApplication } from './ui/application.js';
+import { avatarFigure } from './core/avatar.js';
+import { playMoveIn as playMoveInMoment } from './ui/movein.js';
+import { createMoveInView, MOVE_IN_MS, MOVE_IN_BUMP_MS } from './render/moveinview.js';
 import { growOptions, grownIds } from './core/build.js';
 import { structureHash, variantKey } from './core/grid.js';
 import { SECTION_STEPS, sectionShare } from './core/section.js';
@@ -1102,8 +1105,18 @@ const results = setupResults(app, {
   openApplication: (reward, game, points) => openTenancy(reward, game, points),
 });
 
-// Move-in moment after an Accept; built in the next step
-function playMoveIn() {}
+// Move-in moment after an Accept: the player's avatar and the new resident dap up
+function playMoveIn(row, record) {
+  const user = api.user();
+  const resident = record || { looks: row.looks, name: row.name, rarity: row.rarity };
+  playMoveInMoment({
+    name: row.name,
+    view: (canvas) => createMoveInView(canvas, { left: avatarFigure(user && user.avatar).figure, right: residents.figureOf({ ...resident, rarity: row.rarity }) }),
+    duration: MOVE_IN_MS,
+    burstAt: MOVE_IN_BUMP_MS,
+    reducedMotion,
+  });
+}
 
 // Tenancy Application pop-up from the results or the Collection
 function openTenancy(reward, game = null, points = null) {
