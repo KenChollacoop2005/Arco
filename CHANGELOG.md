@@ -5,9 +5,9 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 ## 0.4 (in progress)
 
 - Daily residents can now be Rare, Landmark or Exotic. Rarer residents bring extra wants and hates, and an Exotic dreams of a very tall building. They show up more often later in the week. Par counts them. Today's and earlier puzzles are unchanged.
-- After a ranked Daily, each resident may offer to move into your Collection, and you may win a Delivery. The results sheet shows the maths for each roll: base chance, happiness bonus and your score against par. You pick one of what you won by midnight Eastern, and the rest expire.
-- A Delivery holds one module of any kind with its own rarity. Open it in the Collection to see what came.
-- The Collection is split into Residents, Deliveries, Owned pieces, Saved designs, Visitors and Former residents, each with its count and limit. Your saved modules are now Saved designs.
+- After a ranked Daily, each resident may agree to move in, and you may win a Permit Delivery. Your Tenancy Application shows the maths for each resident: base chance, happiness bonus, any perks and your score against par. You may accept one approved resident a day by midnight Eastern; the rest lapse. A Permit Delivery is a separate bonus and never lapses.
+- A Permit Delivery holds one module of any kind with its own rarity. Open it in the Collection to see what came.
+- The Collection is split into Residents, Permit Deliveries, Owned pieces, Saved designs, Visitors and Former residents, each with its count and limit. Your saved modules are now Saved designs.
 - Daily residents can no longer be saved for free. Residents you saved before stay in your Collection.
 - New Arcology tab: your own building on its own plinth, private to you. It starts with a few basic pieces and room for two residents. Move residents from your Collection into its homes, place your owned pieces, and add basic pieces (homes, farms, plain blocks, a stair, a pump, a relay, a generator and a water tank).
 - Bricks are space to build, not money: a base allowance plus rent from each housed resident, more for rarer ones. A basic piece uses Bricks while it stands. The top of the screen shows Bricks used, residents housed and notices, and opens the full sums.
@@ -17,7 +17,7 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - How to play has a card about the Arcology, and the Arcology has its own short guide.
 - Arcology prices: every piece now costs Bricks by its size in cells (a 2x2x2 piece is 8). Basic pieces cost 1 a cell and basic utilities 2. Owned pieces cost more the rarer they are, and each card and the inspector show the price. Everyone starts with 20 Bricks. Rent is 8 for a Common up to 28 for an Exotic, and a resident who was unhappy at the last filing pays half until a filing finds them happy. A Common leaves unless half of their needs and wants are met (rounded down, at least 1). The phone card now covers the Arcology too.
 - Residents now have perks. Each one has one perk (an Exotic has its own special perk plus one more), with values that roll higher for rarer residents. Perks only work in your Arcology, and in Infinite for amenities, never in the Daily: its rules and scores are unchanged. A perk works while its resident lives under your filed plans.
-- Perks can lengthen wires and pipes, raise pump head, cut what a home needs, raise rent, make pieces cheaper, cheer up neighbours, stand in for an amenity, or add a little to your Daily offer and Delivery chances. Many have a downside, shown next to them.
+- Perks can lengthen wires and pipes, raise pump head, cut what a home needs, raise rent, make pieces cheaper, cheer up neighbours, stand in for an amenity, or add a little to your Daily offer and Permit Delivery chances. Many have a downside, shown next to them.
 - The Arcology has an Active perks panel listing every perk at work, who it comes from and why one is off.
 - In the Arcology, wires reach 5 cells and small pumps push water 6 cells up.
 - Some Rare and rarer amenities work: a Library strengthens perks nearby, a Clinic gives one grace before a notice, a School adds to offers, a Shrine calms hates, a Canteen feeds, a Bathhouse cheers. Some Commons do too, weakly.
@@ -27,6 +27,16 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Rarer residents look the part. A Rare has one piece of clothing with a brushed metal, woven or enamel finish. A Landmark keeps that and carries something only Landmarks have: a brass telescope, a bonsai, a lantern on a pole, a blueprint tube or a bird on the shoulder. Residents from an event wear a small ribbon in the event's colour.
 - Exotics are seven named characters, the same for everyone: the Mentor, the Collector, the Hermit Saint, the Alchemist, the Night Mayor, the Rat King and the Cartographer. Each has their own look, their own perk and a dream of their own, and a Daily only gives them a dream its par can meet. A collected Exotic keeps that dream.
 - In the Arcology, pointing at or selecting a resident shows a faint ring in their rarity colour.
+- The results screen is simpler: a bigger score, your Played, Streak, Wins and Best, today's board, Share, Copy result and Show par, then one button that opens your Tenancy Application. The points for each resident are under Points breakdown.
+- The Tenancy Application is a form with one line per resident. Each line adds up in front of you and ends with an APPROVED stamp or a red VOID. The Permit Delivery comes on a clipped slip at the end. Click or press a key to skip to the finished form, which stays open until you close it.
+- Accepting a resident plays a short move-in: your avatar and the new resident meet and dap up.
+- Opening a Permit Delivery: the envelope opens, the module is sketched, then its rarity climbs step by step to the real one, and the stamp lands. Open next opens the oldest waiting one.
+- Saved designs, visitors and Daily results on a device now belong to the player who saved them. Signing out hides them, and another account never sees them. Things you save while signed out are offered once to the next account that signs in.
+- Questions about removing a piece now open at the cursor or at the piece, not at the side of the screen.
+- The Bricks status in the Arcology is as large as the puzzle score.
+- Homes cost 3 more Bricks for each resident they hold (the 2 room Home is now 7, a Studio 4). Starters still leave at least 2 of the 20 Bricks spare.
+- Signatures: a printed signature is now written out in full, and a signature that trails off does so in looped handwriting instead of a flat line.
+- How the Arcology works has a new card about perks, and the Bricks and Skins cards show a short drawing of what happens.
 - Fixed: carrying a resident to a home in the Daily, Infinite or the Arcology now moves them in again. Before, the resident left the cursor but was never housed, so needs, wants and the score did not change.
 
 ## 0.3.3 (Dec 2, 2026)

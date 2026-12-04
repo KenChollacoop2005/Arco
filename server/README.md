@@ -54,7 +54,14 @@ Residents with a notice leave on the player's next request after their midnight,
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
 
-## Deploy this update (0.4, runs F4a and F4b: perks, farm want, named Exotics)
+## Deploy this update (0.4, runs F4a, F4b and F2R)
+
+Run F2R adds no migration. Its Worker changes: a won Permit Delivery goes to the Collection unopened at submit (or the first time an older reward is read), once per Daily (`INSERT OR IGNORE` on the existing `deliveries_origin` key) and only while there is room; `POST /rewards/pick` takes residents only; the reward view carries the Delivery's `id` and `opened`. Deploy the Worker and the site together, since the new site no longer offers the Delivery as a pick.
+
+Account cleanup (Run F2R): before the site kept saved items per player, signing in copied one account's device items into the next account. `tools/clean-copied-sync.js` turns the target's copies of the source's items (same kind and id) into deletions, so the target's devices drop them on their next sync. It never writes to the source. Run it after the new site is live: `--dry` lists everything the target holds and changes nothing.
+
+1. `node tools/clean-copied-sync.js --from=<source id> --into=<target id> --dry`
+2. `node tools/clean-copied-sync.js --from=<source id> --into=<target id>`
 
 Run F4b adds no migration. Its Worker changes: a named Exotic's unique perk is the one its name carries, and a synced visitor never keeps an Exotic name. The steps below cover both runs.
 
