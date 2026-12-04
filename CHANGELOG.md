@@ -23,6 +23,10 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Some Rare and rarer amenities work: a Library strengthens perks nearby, a Clinic gives one grace before a notice, a School adds to offers, a Shrine calms hates, a Canteen feeds, a Bathhouse cheers. Some Commons do too, weakly.
 - Some rarer owned pieces are special, for example a pump with more head or a relay that reaches further.
 - A Rare or rarer resident's File shows a temperament word, and its rule once a filing reveals it. Some residents prefer a kind of home and are happier there.
+- New want: a farm within 4 cells. In the Arcology and Infinite a working Canteen counts as a farm and a Planted support as half of one, and Green Thumb, Siphon and the Alchemist make food near them count double. Future Daily puzzles were made again with the new want; today's and earlier puzzles are unchanged.
+- Rarer residents look the part. A Rare has one piece of clothing with a brushed metal, woven or enamel finish. A Landmark keeps that and carries something only Landmarks have: a brass telescope, a bonsai, a lantern on a pole, a blueprint tube or a bird on the shoulder. Residents from an event wear a small ribbon in the event's colour.
+- Exotics are seven named characters, the same for everyone: the Mentor, the Collector, the Hermit Saint, the Alchemist, the Night Mayor, the Rat King and the Cartographer. Each has their own look, their own perk and a dream of their own, and a Daily only gives them a dream its par can meet. A collected Exotic keeps that dream.
+- In the Arcology, pointing at or selecting a resident shows a faint ring in their rarity colour.
 
 ## 0.3.3 (Dec 2, 2026)
 
