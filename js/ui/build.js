@@ -391,7 +391,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   collectionPanel.onChange((list) => {
     // Switched off families stay out of the palette
     entries = list.filter((entry) => !FAMILIES[entry.variant.family].disabled).map((entry) => ({ ...entry, count: SANDBOX_COUNT }));
-    if (!tray && picked && !isCopy() && !entries.some((entry) => entry.key === picked.key)) picked = null;
+    // A carried placed module is never a card, so it stays carried
+    if (!tray && picked && !isCopy() && moving() === null && !entries.some((entry) => entry.key === picked.key)) picked = null;
     refreshPalette();
     refreshGhost();
   });
@@ -400,7 +401,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   function setTray(next, { empty = '' } = {}) {
     tray = next;
     emptyText = next ? empty : '';
-    if (picked && !isCopy()) {
+    // A carried placed module keeps its pick-up; dropping it here would leave it hidden
+    if (picked && !isCopy() && moving() === null) {
       const same = cards().find((entry) => entry.key === picked.key);
       picked = same && same.count > 0 ? same : null;
       if (!picked) status.textContent = '';
@@ -433,6 +435,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     },
     // A structure made elsewhere becomes the build
     adopt(modules, stream = null) {
+      // A carried module is put down first, so it never stays hidden
+      if (moving() !== null) pick(null);
       build.setStream(stream);
       build.replace(modules);
       shownModules = build.modules;
