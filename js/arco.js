@@ -1009,6 +1009,7 @@ api.onChange((user) => {
   collection.load();
   residentStore.load();
   puzzleStore.load();
+  puzzle.switchPlayer();
   collectionPanel.render();
   residentArchive.refresh();
   if (user) offerGuestItems(user);

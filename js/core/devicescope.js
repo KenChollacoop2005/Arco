@@ -1,13 +1,16 @@
 import { SESSION_STORE_KEY, SYNC_TOMBSTONE_KEY } from '../config.js';
 import { COLLECTION_KEY } from './collection.js';
 import { RESIDENTS_KEY } from './roster.js';
-import { PUZZLE_STORE_KEY } from './puzzlestore.js';
+import { PUZZLE_STORE_KEY, PROGRESS_KEY } from './puzzlestore.js';
 
 export const GUEST_SCOPE = 'guest'; // signed-out play on this device
 export const UNCLAIMED_SCOPE = 'unclaimed'; // old shared items, owner unknown, never shown
 export const GUEST_OFFERED_KEY = 'arco.guest.offered'; // guest item ids already offered to an account
-export const SCOPED_KEYS = [COLLECTION_KEY, RESIDENTS_KEY, SYNC_TOMBSTONE_KEY, PUZZLE_STORE_KEY]; // kept apart per player
+const FIRST_SCOPED = [COLLECTION_KEY, RESIDENTS_KEY, SYNC_TOMBSTONE_KEY, PUZZLE_STORE_KEY]; // kept apart since Run F2R
+const LATE_SCOPED = [PROGRESS_KEY]; // kept apart since Run F4C: layouts in progress
+export const SCOPED_KEYS = [...FIRST_SCOPED, ...LATE_SCOPED]; // kept apart per player
 export const SCOPE_MOVED_KEY = 'arco.scope.moved'; // set once the old shared keys are moved
+export const LATE_MOVED_KEY = 'arco.scope.moved.progress'; // set once the later scoped keys are moved
 
 // Scope name of a player id, or the guest scope
 export const scopeOf = (playerId) => (Number.isInteger(playerId) && playerId > 0 ? `p${playerId}` : GUEST_SCOPE);
@@ -27,10 +30,12 @@ export function sessionPlayer(storage, now = Date.now()) {
 // Old shared keys go to the signed-in player, else to unclaimed
 export function moveSharedKeys(storage, scope) {
   try {
-    if (storage.getItem(SCOPE_MOVED_KEY) === '1') return [];
+    const firstDone = storage.getItem(SCOPE_MOVED_KEY) === '1';
+    const lateDone = storage.getItem(LATE_MOVED_KEY) === '1';
+    if (firstDone && lateDone) return [];
     const target = scope === GUEST_SCOPE ? UNCLAIMED_SCOPE : scope;
     const moved = [];
-    for (const key of SCOPED_KEYS) {
+    for (const key of [...(firstDone ? [] : FIRST_SCOPED), ...(lateDone ? [] : LATE_SCOPED)]) {
       const text = storage.getItem(key);
       if (text === null) continue;
       if (storage.getItem(scopedKey(key, target)) === null) storage.setItem(scopedKey(key, target), text);
@@ -38,6 +43,7 @@ export function moveSharedKeys(storage, scope) {
       moved.push(key);
     }
     storage.setItem(SCOPE_MOVED_KEY, '1');
+    storage.setItem(LATE_MOVED_KEY, '1');
     return moved;
   } catch {
     return [];

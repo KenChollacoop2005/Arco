@@ -88,12 +88,14 @@ export function setupPuzzle(app, hooks) {
   const weekNow = () => (weekPick.value === ANY_WEEK ? null : Number(weekPick.value));
   const missing = new Set();
   // Layouts in progress, one per kind, kept across reloads
-  let progress = { daily: null, infinite: null };
-  try {
-    progress = parseProgress(hooks.storage.getItem(PROGRESS_KEY));
-  } catch {
-    progress = { daily: null, infinite: null };
-  }
+  const readProgress = () => {
+    try {
+      return parseProgress(hooks.storage.getItem(PROGRESS_KEY));
+    } catch {
+      return { daily: null, infinite: null };
+    }
+  };
+  let progress = readProgress();
   function saveProgress() {
     const game = app.game;
     if (!game || app.showingPar || app.world !== game.kind) return;
@@ -406,6 +408,22 @@ export function setupPuzzle(app, hooks) {
       if (app.world === world) app.puzzle = puzzle;
     },
     refreshTray: () => refreshTray(app.structure ? app.structure.modules : []),
+    // Another player signed in or out: their own layouts in progress replace the last player's
+    switchPlayer() {
+      progress = readProgress();
+      const onShow = KINDS.includes(app.world);
+      for (const kind of KINDS) {
+        games.delete(kind);
+        parked.delete(kind);
+      }
+      if (onShow) {
+        app.showingPar = false;
+        app.world = null;
+      }
+      if (app.mode === 'puzzle') enter();
+      parked.delete(null);
+      renderIntro();
+    },
     // Back to the player's own layout
     hidePar() {
       if (app.showingPar) show(app.world);

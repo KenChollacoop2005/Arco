@@ -87,3 +87,29 @@ test('cleanup touches only the target account and keeps deletions', () => {
   assert.match(sql, /source\.user_id = 2/);
   assert.match(listSql(2, 1), /^SELECT .* WHERE user_id = 1 ORDER BY/);
 });
+
+// Ken's playtest (Run F4C): a Daily in progress belongs to the player who started it
+test('layouts in progress are kept per player and guest, like saved designs', async () => {
+  const { PROGRESS_KEY } = await import('../js/core/puzzlestore.js');
+  const base = memory();
+  const store = createScopedStorage(base, scopeOf(1));
+  store.setItem(PROGRESS_KEY, 'one');
+  store.use(scopeOf(2));
+  assert.equal(store.getItem(PROGRESS_KEY), null, 'player 2 does not see player 1\'s layout');
+  store.setItem(PROGRESS_KEY, 'two');
+  store.use(GUEST_SCOPE);
+  assert.equal(store.getItem(PROGRESS_KEY), null, 'the guest sees neither');
+  store.use(scopeOf(1));
+  assert.equal(store.getItem(PROGRESS_KEY), 'one');
+  assert.equal(base.getItem(PROGRESS_KEY), null, 'nothing shared is written');
+});
+
+test('a device that moved its shared items before still moves its shared layout in progress once', async () => {
+  const { PROGRESS_KEY } = await import('../js/core/puzzlestore.js');
+  const base = memory({ 'arco.scope.moved': '1', [PROGRESS_KEY]: 'daily', [COLLECTION_KEY]: 'written by an old tab' });
+  assert.deepEqual(moveSharedKeys(base, scopeOf(3)), [PROGRESS_KEY]);
+  assert.equal(base.getItem(scopedKey(PROGRESS_KEY, 'p3')), 'daily');
+  assert.equal(base.getItem(COLLECTION_KEY), 'written by an old tab', 'first-move keys are left as the first move left them');
+  base.setItem(PROGRESS_KEY, 'later');
+  assert.deepEqual(moveSharedKeys(base, scopeOf(3)), []);
+});
