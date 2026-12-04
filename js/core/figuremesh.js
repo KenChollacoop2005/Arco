@@ -8,7 +8,24 @@ const STRIPES = 6; // stripe bands along a patterned part
 const DOTS_AROUND = 9; // dot columns around a patterned part
 const DOT_ROWS = 4; // dot rows along a patterned part
 const DOT_RADIUS = 0.28; // dot radius, share of a cell
-const BATCHES = ['matte', 'gloss', 'pattern']; // material groups per bone
+const BATCHES = ['matte', 'gloss', 'pattern', 'finish', 'glow']; // material groups per bone
+const PATCH_COLS = 5; // patchwork patches around a cloak
+const PATCH_ROWS = 4; // patchwork patches along a cloak
+const PATCH_SEAM = 0.08; // dark seam width, share of a patch
+const WEAVE_COLS = 10; // woven checks around a part
+const WEAVE_ROWS = 7; // woven checks along a part
+const WEAVE_DARK = 0.6; // brightness of the under threads
+const WEAVE_GAP = 0.12; // dark gap between threads, share of a check
+const METAL_STREAKS = 22; // brushed streaks along a part
+const METAL_BAND = [0.72, 1]; // brushed metal brightness, low and high
+const METAL_TRIM = 0.14; // bright trim band at each end, share of the part
+const ENAMEL_COLS = 4; // enamel cells around a part
+const ENAMEL_ROWS = 3; // enamel cells along a part
+const ENAMEL_LINE = 0.09; // dark cloisonne line, share of a cell
+const ENAMEL_LINE_TONE = 0.22; // cloisonne line brightness
+export const SHEEN = { gloss: 1, enamel: 2, metal: 3, glow: 4 }; // per vertex sheen codes for thumbnails
+const FINISH_SHEEN = { metal: SHEEN.metal, enamel: SHEEN.enamel, woven: 0 }; // sheen a finish adds
+const MASK = { pattern: 1, finish: 2 }; // per vertex sampler codes for thumbnails
 
 // sRGB hex to linear rgb
 export function linearColor(hex) {
@@ -20,9 +37,41 @@ export function linearColor(hex) {
 
 export const figureColors = (params) => ({ skin: FIGURE_BODY_COLOR, top: params.accent, bottom: params.bottom, dark: FIGURE_DARK_COLOR, leaf: LEAF_COLOR, item: params.item, paper: PAPER_COLOR });
 
+// Brightness of a finish at a surface spot, 0 to 1, multiplied into the part's own colour
+export function finishAt(kind, u, v) {
+  if (kind === 'woven') {
+    const col = u * WEAVE_COLS;
+    const row = v * WEAVE_ROWS;
+    const inCol = col - Math.floor(col);
+    const inRow = row - Math.floor(row);
+    if (inCol < WEAVE_GAP || inRow < WEAVE_GAP) return WEAVE_DARK * 0.7;
+    return (Math.floor(col) + Math.floor(row)) % 2 === 0 ? 1 : WEAVE_DARK;
+  }
+  if (kind === 'metal') {
+    if (v < METAL_TRIM || v > 1 - METAL_TRIM) return 1;
+    const streak = Math.sin(v * METAL_STREAKS * Math.PI * 2 + Math.sin(u * 13) * 0.6) * 0.5 + 0.5;
+    return METAL_BAND[0] + (METAL_BAND[1] - METAL_BAND[0]) * streak * 0.8;
+  }
+  if (kind === 'enamel') {
+    const col = u * ENAMEL_COLS + (Math.floor(v * ENAMEL_ROWS) % 2) * 0.5;
+    const row = v * ENAMEL_ROWS;
+    const inCol = col - Math.floor(col);
+    const inRow = row - Math.floor(row);
+    return inCol < ENAMEL_LINE || inRow < ENAMEL_LINE ? ENAMEL_LINE_TONE : 1;
+  }
+  return 1;
+}
+
 // Pattern colour at a surface spot: u around, v along, both 0 to 1
 export function patternAt(pattern, base, u, v) {
   if (!pattern) return base;
+  if (pattern.kind === 'patches') {
+    const col = u * PATCH_COLS + (Math.floor(v * PATCH_ROWS) % 2) * 0.5;
+    const row = v * PATCH_ROWS;
+    if (col - Math.floor(col) < PATCH_SEAM || row - Math.floor(row) < PATCH_SEAM) return FIGURE_DARK_COLOR;
+    const pick = (Math.floor(col) * 7 + Math.floor(row) * 3) % 3;
+    return pick === 0 ? base : pick === 1 ? pattern.color : pattern.second;
+  }
   if (pattern.kind === 'stripes') return Math.floor(v * STRIPES) % 2 === 1 ? pattern.color : base;
   const row = Math.floor(v * DOT_ROWS);
   const across = u * DOTS_AROUND + (row % 2) * 0.5;
@@ -165,22 +214,28 @@ function tessellate(batch, part, color) {
   else box(batch, part, color);
 }
 
-// Triangles per bone and material: {bones: {head: {matte, gloss, pattern}}, pattern}
+// Batch a part belongs to
+const batchOf = (part) => (part.glow ? 'glow' : part.finish ? 'finish' : part.pattern ? 'pattern' : part.gloss ? 'gloss' : 'matte');
+
+// Triangles per bone and material: {bones: {head: {matte, gloss, pattern, finish, glow}}, pattern, finish}
 export function figureBatches(figure) {
   const palette = figureColors(figure.params);
   const bones = {};
   for (const part of figure.parts) {
-    const key = part.pattern ? 'pattern' : part.gloss ? 'gloss' : 'matte';
+    const key = batchOf(part);
     bones[part.bone] = bones[part.bone] || Object.fromEntries(BATCHES.map((name) => [name, emptyBatch()]));
-    tessellate(bones[part.bone][key], part, linearColor(part.pattern ? 0xffffff : palette[part.color]));
+    const hex = part.hex !== undefined ? part.hex : palette[part.color];
+    tessellate(bones[part.bone][key], part, linearColor(key === 'pattern' ? 0xffffff : hex));
   }
   const patterned = figure.parts.find((part) => part.pattern);
-  return { bones, pattern: patterned ? { ...figure.params.pattern, base: palette[patterned.color] } : null };
+  const tier = figure.params.tier || null;
+  return { bones, pattern: patterned ? { ...figure.params.pattern, base: palette[patterned.color] } : null, finish: tier && figure.parts.some((part) => part.finish) ? tier.finish : null };
 }
 
-// Every batch in one list with per vertex gloss and pattern flags, for thumbnails
+// Every batch in one list with per vertex sheen and sampler codes, for thumbnails
 export function figureSurface(figure, keep = () => true) {
-  const { bones, pattern } = figureBatches(figure);
+  const { bones, pattern, finish } = figureBatches(figure);
+  const sheenOf = { matte: 0, gloss: SHEEN.gloss, pattern: 0, finish: finish ? FINISH_SHEEN[finish] : 0, glow: SHEEN.glow };
   const out = { positions: [], normals: [], colors: [], uvs: [], gloss: [], mask: [], index: [] };
   for (const [bone, batches] of Object.entries(bones)) {
     if (!keep(bone)) continue;
@@ -191,13 +246,13 @@ export function figureSurface(figure, keep = () => true) {
       out.colors.push(...batch.colors);
       out.uvs.push(...batch.uvs);
       for (let vertex = 0; vertex < batch.positions.length / 3; vertex++) {
-        out.gloss.push(key === 'gloss' ? 1 : 0);
-        out.mask.push(key === 'pattern' ? 1 : 0);
+        out.gloss.push(sheenOf[key]);
+        out.mask.push(MASK[key] || 0);
       }
       out.index.push(...batch.index.map((corner) => corner + offset));
     }
   }
-  return { ...out, pattern };
+  return { ...out, pattern, finish };
 }
 
 export const FIGURE_VIEW = { azimuth: -68, elevation: 10 }; // portraits: front three-quarter, slightly above
@@ -239,7 +294,8 @@ export function figurePortrait(figure, { width, height, frame = 'full' }) {
     bounds = { minX: Math.min(bounds.minX, x), maxX: Math.max(bounds.maxX, x), minY: Math.min(bounds.minY, y), maxY: Math.max(bounds.maxY, y) };
   }
   if (frame === 'card') bounds = cardWindow(figure, width, height);
-  const sample = surface.pattern ? (u, v) => linearColor(patternAt(surface.pattern, surface.pattern.base, u, v)) : null;
+  // Mask 1 paints the pattern; mask 2 shades the part's own colour by its finish
+  const sample = surface.pattern || surface.finish ? (u, v, mask, base) => (mask === MASK.finish ? base.map((value) => value * finishAt(surface.finish, u, v)) : linearColor(patternAt(surface.pattern, surface.pattern.base, u, v))) : null;
   return rasterThumb(Float32Array.from(surface.positions), Uint32Array.from(surface.index), Float32Array.from(surface.colors), width, {
     height,
     view: FIGURE_VIEW,

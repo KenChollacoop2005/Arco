@@ -2,7 +2,7 @@ import { renderResidentCards } from './residentview.js';
 import { renderResidentCard } from './residentcard.js';
 import { cardPortraitOf } from './portrait.js';
 import { confirmAt } from './confirm.js';
-import { makeFigure } from '../core/figure.js';
+import { makeResidentFigure, figureKey } from '../core/figure.js';
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
 import { temperamentLines } from './perktext.js';
@@ -36,10 +36,10 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   const shownPerk = () => (shown && shown.group !== 'visitor' ? (shownEntry() || {}).perk || null : null);
   const figures = new Map();
   const figureOf = (record) => {
-    if (!figures.has(record.looks)) figures.set(record.looks, makeFigure(record.looks));
-    return figures.get(record.looks);
+    if (!figures.has(figureKey(record))) figures.set(figureKey(record), makeResidentFigure(record));
+    return figures.get(figureKey(record));
   };
-  const cardPortrait = (record) => cardPortraitOf(record.looks, figureOf(record));
+  const cardPortrait = (record) => cardPortraitOf(figureKey(record), figureOf(record));
   const nameOf = (id) => {
     const record = (shown ? groupOf(shown.group) : store.list()).find((entry) => entry.id === id);
     return record ? record.name : COPY.residentTitle;

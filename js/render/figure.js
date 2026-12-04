@@ -1,9 +1,14 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { figureBatches, patternAt } from '../core/figuremesh.js';
+import { figureBatches, patternAt, finishAt } from '../core/figuremesh.js';
 
 const MATTE_ROUGHNESS = 0.85; // painted wood body
 const GLOSS_ROUGHNESS = 0.28; // glossy head and hands
 const PATTERN_PX = 128; // pattern texture edge
+const FINISH_LOOK = {
+  metal: { roughness: 0.32, metalness: 0.55 },
+  woven: { roughness: 0.95, metalness: 0 },
+  enamel: { roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 },
+}; // material per Rare finish
 
 // Buffer geometry from one batch of triangles
 function batchGeometry(batch) {
@@ -39,6 +44,34 @@ function patternTexture(pattern) {
   return texture;
 }
 
+// Finish brightness as a grey texture, multiplied into the part's own colour
+function finishTexture(kind) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = PATTERN_PX;
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(PATTERN_PX, PATTERN_PX);
+  for (let y = 0; y < PATTERN_PX; y++) {
+    for (let x = 0; x < PATTERN_PX; x++) {
+      const grey = Math.round(255 * finishAt(kind, (x + 0.5) / PATTERN_PX, 1 - (y + 0.5) / PATTERN_PX));
+      const spot = (y * PATTERN_PX + x) * 4;
+      image.data[spot] = image.data[spot + 1] = image.data[spot + 2] = grey;
+      image.data[spot + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+// Material of a finished part, or of a part that gives light
+function finishMaterial(kind) {
+  const look = FINISH_LOOK[kind];
+  const options = { map: finishTexture(kind), vertexColors: true, roughness: look.roughness, metalness: look.metalness };
+  return look.clearcoat ? new THREE.MeshPhysicalMaterial({ ...options, clearcoat: look.clearcoat, clearcoatRoughness: look.clearcoatRoughness }) : new THREE.MeshStandardMaterial(options);
+}
+const glowMaterial = () => new THREE.MeshBasicMaterial({ vertexColors: true });
+
 export const figureMaterials = () => ({
   matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: MATTE_ROUGHNESS, metalness: 0 }),
   gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: GLOSS_ROUGHNESS, metalness: 0 }),
@@ -46,14 +79,19 @@ export const figureMaterials = () => ({
 
 // One group per bone (head, torso, hips, handL, handR), each with its meshes, in model mm
 export function figureBones(figure, materials = figureMaterials()) {
-  const { bones, pattern } = figureBatches(figure);
-  const patternMaterial = pattern ? new THREE.MeshStandardMaterial({ map: patternTexture(pattern), vertexColors: true, roughness: MATTE_ROUGHNESS, metalness: 0 }) : null;
+  const { bones, pattern, finish } = figureBatches(figure);
+  const own = {
+    pattern: pattern ? new THREE.MeshStandardMaterial({ map: patternTexture(pattern), vertexColors: true, roughness: MATTE_ROUGHNESS, metalness: 0 }) : null,
+    finish: finish ? finishMaterial(finish) : null,
+    glow: Object.values(bones).some((batches) => batches.glow.index.length > 0) ? glowMaterial() : null,
+  };
+  for (const material of Object.values(own)) if (material) material.userData.own = true;
   const groups = {};
   for (const [bone, batches] of Object.entries(bones)) {
     const group = new THREE.Group();
     for (const [key, batch] of Object.entries(batches)) {
       if (batch.index.length === 0) continue;
-      const mesh = new THREE.Mesh(batchGeometry(batch), key === 'pattern' ? patternMaterial : materials[key]);
+      const mesh = new THREE.Mesh(batchGeometry(batch), own[key] !== undefined ? own[key] : materials[key]);
       mesh.castShadow = true;
       group.add(mesh);
     }
@@ -69,8 +107,8 @@ export function figureMesh(figure, materials) {
   root.userData.dispose = () => root.traverse((child) => {
     if (!child.isMesh) return;
     child.geometry.dispose();
-    if (child.material.map) {
-      child.material.map.dispose();
+    if (child.material.userData.own) {
+      if (child.material.map) child.material.map.dispose();
       child.material.dispose();
     }
   });

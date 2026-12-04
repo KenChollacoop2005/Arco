@@ -1,6 +1,7 @@
 import { renderResidentCards, renderResidentDetail } from './residentview.js';
 import { portraitOf, cardPortraitOf, accentCss } from './portrait.js';
 import { occupantsOf, roomIn } from '../core/roster.js';
+import { figureKey } from '../core/figure.js';
 import { isHome } from '../core/residents.js';
 import { traitFocus } from '../core/focus.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_ROOM, STATE_FULL } from '../render/materials.js';
@@ -29,8 +30,8 @@ export function setupResidentPanel(app, residents, hooks) {
     const record = recordOf(id);
     return record ? record.name : id;
   };
-  const portrait = (record) => portraitOf(record.looks, residents.figureOf(record));
-  const cardPortrait = (record) => cardPortraitOf(record.looks, residents.figureOf(record));
+  const portrait = (record) => portraitOf(figureKey(record), residents.figureOf(record));
+  const cardPortrait = (record) => cardPortraitOf(figureKey(record), residents.figureOf(record));
   const accentOf = (record) => accentCss(residents.figureOf(record).params.accent);
   const housemates = (record) => (record.home === null ? [record] : occupantsOf(records(), record.home));
   let pressed = null;

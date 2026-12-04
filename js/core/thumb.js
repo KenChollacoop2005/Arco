@@ -8,6 +8,9 @@ const SHADE_LIT = 0.5; // extra brightness facing the light
 const GAMMA = 1 / 2.2; // linear to display
 const GLOSS_STRENGTH = 0.45; // highlight strength on glossy parts
 const GLOSS_POWER = 28; // highlight tightness
+const SHEENS = { 1: [GLOSS_STRENGTH, GLOSS_POWER], 2: [0.85, 70], 3: [0.55, 9] }; // sheen code: highlight strength and tightness (gloss, enamel, metal)
+const METAL_DIFFUSE = 0.78; // metal parts take less flat light
+const GLOW_CODE = 4; // sheen code of a part that gives its own light
 const DETAIL_TURNS = 4; // quarter turns tried for the detail view
 const DETAIL_FACING_MIN = 0.1; // a face counts once it turns this far to the camera
 const DETAIL_CHROMA_MIN = 0.04; // colour spread marking an accent face, linear
@@ -60,7 +63,7 @@ export function detailAzimuth(positions, index, colors, azimuth = CAMERA_AZIMUTH
 
 // Small shaded picture of a mesh, RGBA bytes
 // options: height (px), view {azimuth, elevation}, bounds {minX, maxX, minY, maxY} in view units,
-// normals (smooth shading), gloss (per vertex 0 or 1), pattern {uvs, mask, sample(u, v) linear rgb}
+// normals (smooth shading), gloss (per vertex sheen code 0 to 4), pattern {uvs, mask, sample(u, v, mask, own) linear rgb}
 export function rasterThumb(positions, index, colors, size, options = {}) {
   const { toward, right, up } = viewBasis(options.view);
   const width = size;
@@ -115,7 +118,10 @@ export function rasterThumb(positions, index, colors, size, options = {}) {
     const shade = SHADE_BASE + SHADE_LIT * lit;
     const tone = [0, 1, 2].map((channel) => ((colors[cornerA * 3 + channel] + colors[cornerB * 3 + channel] + colors[cornerC * 3 + channel]) / 3) * shade);
     const corners = [cornerA, cornerB, cornerC];
-    const shiny = gloss && gloss[cornerA] > 0;
+    const sheen = gloss ? gloss[cornerA] : 0;
+    const shiny = sheen > 0 && sheen !== GLOW_CODE;
+    const [shineStrength, shinePower] = SHEENS[sheen] || SHEENS[1];
+    const metal = sheen === 3 ? METAL_DIFFUSE : 1;
     const patterned = pattern && pattern.mask[cornerA] > 0;
     const ax = screen[cornerA * 3];
     const ay = screen[cornerA * 3 + 1];
@@ -153,9 +159,10 @@ export function rasterThumb(positions, index, colors, size, options = {}) {
         const smoothLength = Math.hypot(...smooth) || 1;
         const facing = smooth.map((value) => value / smoothLength);
         const light = SHADE_BASE + SHADE_LIT * Math.max(0, dot(facing, LIGHT_UNIT));
-        const base = patterned ? pattern.sample(blend(pattern.uvs, 2, corners, weights, 0), blend(pattern.uvs, 2, corners, weights, 1)) : [0, 1, 2].map((channel) => blend(colors, 3, corners, weights, channel));
-        const highlight = shiny ? GLOSS_STRENGTH * Math.pow(Math.max(0, dot(facing, halfway)), GLOSS_POWER) : 0;
-        for (let channel = 0; channel < 3; channel++) paint[spot * 3 + channel] = base[channel] * light + highlight;
+        const own = [0, 1, 2].map((channel) => blend(colors, 3, corners, weights, channel));
+        const base = patterned ? pattern.sample(blend(pattern.uvs, 2, corners, weights, 0), blend(pattern.uvs, 2, corners, weights, 1), pattern.mask[cornerA], own) : own;
+        const highlight = shiny ? shineStrength * Math.pow(Math.max(0, dot(facing, halfway)), shinePower) : 0;
+        for (let channel = 0; channel < 3; channel++) paint[spot * 3 + channel] = sheen === GLOW_CODE ? base[channel] : base[channel] * light * metal + highlight;
       }
     }
   }

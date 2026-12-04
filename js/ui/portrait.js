@@ -22,8 +22,8 @@ function rendered(cache, looks, figure, width, height, frame) {
 
 export const accentCss = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
-// Tall portrait PNG, cached per looks seed; the same head-and-shoulders framing as the card
+// Tall portrait PNG, cached per figure key; the same head-and-shoulders framing as the card
 export const portraitOf = (looks, figure) => rendered(fullCache, looks, figure, FULL_PX[0] * PIXEL_SCALE, FULL_PX[1] * PIXEL_SCALE, 'card');
 
-// Square head-and-shoulders card portrait PNG, cached per looks seed
+// Square head-and-shoulders card portrait PNG, cached per figure key
 export const cardPortraitOf = (looks, figure) => rendered(cardCache, looks, figure, CARD_PX * PIXEL_SCALE, CARD_PX * PIXEL_SCALE, 'card');

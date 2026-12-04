@@ -101,8 +101,8 @@ export function createRagdoll(reducedMotion) {
     carried.root.traverse((child) => {
       if (!child.isMesh) return;
       child.geometry.dispose();
-      if (child.material.map) {
-        child.material.map.dispose();
+      if (child.material.userData.own) {
+        if (child.material.map) child.material.map.dispose();
         child.material.dispose();
       }
     });

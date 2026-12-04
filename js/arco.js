@@ -689,6 +689,10 @@ function pinAt(event) {
   }
   return best ? best.id : null;
 }
+// Arcology: a resident under the pointer shows their rarity ring
+canvas.addEventListener('pointermove', (event) => {
+  if (app.mode === 'arcology') residents.hover(pinAt(event));
+});
 canvas.addEventListener('contextmenu', (event) => {
   const start = rightDown;
   rightDown = null;

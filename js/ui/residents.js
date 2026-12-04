@@ -1,7 +1,9 @@
 import { homeSpot, keepHomes, assignmentsOf, occupantsOf, assignResident, rollSandboxResident } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { randomSeedText } from '../core/rng.js';
-import { makeFigure } from '../core/figure.js';
+import { makeResidentFigure, figureKey } from '../core/figure.js';
+import { rarityOf } from '../core/rarity.js';
+import { RARITY_COLOURS, PIN_RISE_MM } from '../config.js';
 
 // Resident state for the main view: records, homes, evaluations and scene marks
 // wiring: the build's manual connections and cuts now
@@ -13,6 +15,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   let points = 0;
   let report = null;
   let selected = null;
+  let hovered = null;
   let hidden = null;
   let token = 0;
   const figures = new Map();
@@ -21,8 +24,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   const modulesNow = () => (app.structure ? app.structure.modules : []);
   const byId = (id) => modulesNow().find((instance) => instance.id === id) || null;
   const figureOf = (record) => {
-    if (!figures.has(record.looks)) figures.set(record.looks, makeFigure(record.looks));
-    return figures.get(record.looks);
+    if (!figures.has(figureKey(record))) figures.set(figureKey(record), makeResidentFigure(record));
+    return figures.get(figureKey(record));
   };
   const physics = document.querySelector('#physicsToggle');
   const shown = () => app.mode !== 'drawing' && !physics.checked;
@@ -43,7 +46,10 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       const living = occupantsOf(records, home).filter((record) => record.id !== hidden);
       living.forEach((record, slot) => {
         const spot = homeSpot(instance, app.analysis, slot, living.length);
-        pins.push({ point: spot.pin, color: figureOf(record).params.accent, selected: record.id === selected });
+        // In the Arcology a hovered or selected resident shows a ring in their rarity colour
+        const ringed = app.mode === 'arcology' && (record.id === selected || record.id === hovered);
+        const ring = ringed ? { point: [spot.pin[0], spot.pin[1], spot.pin[2] - PIN_RISE_MM], color: RARITY_COLOURS[rarityOf(record)] } : null;
+        pins.push({ point: spot.pin, color: figureOf(record).params.accent, selected: record.id === selected, ring });
         spots.push({ id: record.id, point: spot.pin });
       });
     }
@@ -127,6 +133,12 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       selected = id;
       refreshMarks();
       notify();
+    },
+    // Pin under the pointer, for the Arcology ring
+    hover(id) {
+      if (id === hovered) return;
+      hovered = id;
+      refreshMarks();
     },
     setRecords,
     // Moves one resident into a home with room, or out with null

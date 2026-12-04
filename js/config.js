@@ -714,6 +714,40 @@ export const FARM_FAMILIES = ['farm']; // farms for the Gardener and farm perks
 // Farm want (0.4, Run F4b): drafts
 export const FARM_WANT_WEIGHT = 0.75; // draft: roll weight of the farm want; other wants weigh 1
 export const FARM_WANT_FOOD = 1; // farms a resident needs within reach; a Planted support is half
+
+// Named Exotics (0.4, Run F4b): drafts; one fixed character each, with its unique perk and dreams
+export const EXOTICS = {
+  mentor: { name: 'The Mentor', perk: 'mentor', dreams: ['mentorlibrary', 'mentorschool'] },
+  collector: { name: 'The Collector', perk: 'collector', dreams: ['collectorrarities', 'collectorfamilies'] },
+  hermit: { name: 'The Hermit Saint', perk: 'hermit', dreams: ['hermittower', 'hermitretreat'] },
+  alchemist: { name: 'The Alchemist', perk: 'alchemist', dreams: ['alchemistsprings', 'alchemistbaths'] },
+  nightmayor: { name: 'The Night Mayor', perk: 'nightmayor', dreams: ['mayorhomes', 'mayornightlife'] },
+  ratking: { name: 'The Rat King', perk: 'ratking', dreams: ['ratundercroft', 'ratshanties'] },
+  cartographer: { name: 'The Cartographer', perk: 'cartographer', dreams: ['cartovista', 'cartosummit'] },
+}; // draft names; dream ids are in residents.js DREAMS
+export const EXOTIC_DREAM_RULES = {
+  mentorlibrary: { library: 3, residents: 3, residentCells: 3 },
+  mentorschool: { school: 3, lookout: 4 },
+  collectorrarities: { rarities: 3, cells: 4 },
+  collectorfamilies: { families: 4, cells: 4 },
+  hermittower: { floor: 6, shrine: 3 },
+  hermitretreat: { farm: 2, alone: 3 },
+  alchemistsprings: { sources: 2, cells: 3 },
+  alchemistbaths: { bathhouse: 3, well: 3 },
+  mayorhomes: { homes: 6, cells: 4 },
+  mayornightlife: { cells: 3, families: ['arcade', 'foodstall'] },
+  ratundercroft: { amenity: 3 },
+  ratshanties: { shacks: 3, cells: 3 },
+  cartovista: { lookout: 2, reach: 3 },
+  cartosummit: { floor: 5 },
+}; // draft: the numbers in each Exotic dream, cells are straight-line
+export const DREAM_WATER_FAMILIES = ['tank', 'raincatcher', 'spring', 'well']; // water sources an Alchemist dream counts
+
+// Special resident looks (0.4, Run F4b): drafts
+export const EVENT_COLOURS = {}; // event id to its mark colour; no events yet
+export const EVENT_MARK_COLOUR = 0xd8432a; // mark colour when an event has no colour of its own
+export const RARITY_RING_OPACITY = 0.45; // Arcology ring at a hovered or selected resident's feet
+export const RARITY_RING_MM = [2.6, 3.6]; // ring inner and outer radius, mm
 export const PERK_SAVE_RARITIES = ['common', 'rare']; // residents the Superintendent may save
 export const WARD_RARITY = 'common'; // only Commons may be wards
 

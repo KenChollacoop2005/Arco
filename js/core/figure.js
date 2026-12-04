@@ -1,5 +1,6 @@
 import { FIGURE_HEIGHT_M, FIGURE_STORY_M, FIGURE_ACCENTS, FIGURE_BOTTOMS, FIGURE_ITEM_COLORS, FIGURE_PATTERN_COLORS, FIGURE_PATTERN_SHARE, FIGURE_FEATURE_NONE_SHARE, FIGURE_FEATURE_WEIGHTS, FIGURE_ACCESSORY_NONE_SHARE, STORY_MM } from '../config.js';
 import { makeRng } from './rng.js';
+import { tierOf, tierParts, EXOTIC_LOOKS } from './figuretier.js';
 
 export const PROFILES = { shoulders: [0.17, 0.12], base: [0.11, 0.19], straight: [0.145, 0.145] }; // body radius at top and base, share of height
 export const FEATURES = ['glasses', 'sunglasses', 'cap', 'beanie', 'bun', 'ponytail', 'headphones']; // one head feature
@@ -48,11 +49,19 @@ export function figureParams(looks) {
   return { height, profile, build, headSize, accent, bottom, feature, accessory, item, pattern, side: rng.chance(0.5) ? 1 : -1 };
 }
 
+// A resident's look: the seeded params, their tier, and an Exotic's own design over them
+export function residentParams(record, { events } = {}) {
+  const tier = tierOf(record, events);
+  const base = figureParams(record.looks);
+  const design = tier.exotic ? { accessory: 'none', pattern: null, ...EXOTIC_LOOKS[tier.exotic].params } : {};
+  return { ...base, ...design, tier };
+}
+
 // Body radius at a height, metres
 function bodyRadius(params, z, neckZ) {
   const [top, base] = PROFILES[params.profile];
   const share = Math.max(0, Math.min(1, z / neckZ));
-  return (base + (top - base) * share) * params.height * BUILDS[params.build];
+  return (base + (top - base) * share) * params.height * BUILDS[params.build] * (params.width || 1);
 }
 
 // Joints in metres, facing -y, base on z 0
@@ -75,11 +84,11 @@ export function figureJoints(params) {
     handR: [handX, -0.02, HAND_Z * H],
   };
   // Some things are held in front with both hands
-  if (['plant', 'book', 'newspaper'].includes(params.accessory)) {
+  if (['plant', 'book', 'newspaper'].includes(params.accessory) || params.hold === 'front') {
     for (const sign of SIDES) joints[sign < 0 ? 'handL' : 'handR'] = [sign * topR * 0.75, -topR * 1.5, HAND_Z * H + 0.08];
   }
   // A raised hand for the umbrella, cup and balloon
-  if (['umbrella', 'coffee', 'balloon'].includes(params.accessory)) {
+  if (['umbrella', 'coffee', 'balloon'].includes(params.accessory) || params.hold === 'raised') {
     const name = params.side > 0 ? 'handR' : 'handL';
     joints[name] = [params.side * handX * 0.95, -0.1, (HAND_Z + 0.14) * H];
   }
@@ -96,17 +105,21 @@ function partsInMetres(params, joints) {
   const topR = bodyRadius(params, neckZ, neckZ);
   const waistR = bodyRadius(params, joints.waist[2], neckZ);
   const baseR = bodyRadius(params, 0, neckZ);
-  const patternOn = (where) => (params.pattern && params.pattern.on === where ? { pattern: true } : {});
+  const tier = params.tier || null;
+  // A Rare finish takes the whole top; an Exotic wears it on their own garment instead
+  const finished = !!(tier && tier.finish && !tier.exotic);
+  const patternOn = (where) => (params.pattern && params.pattern.on === where && !(finished && where === 'top') ? { pattern: true } : {});
+  const finishTop = finished ? { finish: true } : {};
   // Two-tone peg body: torso over hips, one frustum together
-  put({ kind: 'cone', a: joints.waist, b: joints.neck, r1: waistR, r2: topR }, 'torso', 'top', { name: 'torso', ...patternOn('top') });
-  put({ kind: 'dome', c: joints.neck, r: topR, h: topR * SHOULDER_DOME }, 'torso', 'top', { name: 'shoulders' });
+  put({ kind: 'cone', a: joints.waist, b: joints.neck, r1: waistR, r2: topR }, 'torso', 'top', { name: 'torso', ...patternOn('top'), ...finishTop });
+  put({ kind: 'dome', c: joints.neck, r: topR, h: topR * SHOULDER_DOME }, 'torso', 'top', { name: 'shoulders', ...finishTop });
   // Hips stand on a soft rounded foot instead of a sharp rim
   const footZ = Math.min(baseR * BASE_ROUND, joints.waist[2] / 2);
   const footR = bodyRadius(params, footZ, neckZ);
   put({ kind: 'cone', a: [0, 0, footZ], b: joints.waist, r1: footR, r2: waistR }, 'hips', 'bottom', { name: 'hips', ...patternOn('bottom') });
   put({ kind: 'bowl', c: [0, 0, footZ], r: footR, h: footZ }, 'hips', 'bottom');
   // Round glossy head and two floating hands
-  put({ kind: 'sphere', c: joints.head, r: R }, 'head', 'skin', { name: 'head', gloss: true });
+  put({ kind: 'sphere', c: joints.head, r: R, ...(params.headShape ? { squash: params.headShape } : {}) }, 'head', 'skin', { name: 'head', gloss: true });
   for (const name of ['handL', 'handR']) put({ kind: 'sphere', c: joints[name], r: HAND_R * H }, name, 'skin', { name, gloss: true });
   // One head feature
   const c = joints.head;
@@ -219,6 +232,8 @@ function partsInMetres(params, joints) {
     const crank = [bikeX, 0, wheel];
     for (const [from, to] of [[[bikeX, 0.48, wheel], crank], [crank, seat], [seat, [bikeX, -0.32, 0.74]], [[bikeX, -0.48, wheel], bars], [add(bars, [-0.18, 0, 0]), add(bars, [0.18, 0, 0])]]) onGround({ kind: 'capsule', a: from, b: to, r: 0.02 }, 'item');
   }
+  // Rare finish, Landmark item, Exotic design and event mark
+  parts.push(...tierParts(params, joints, { topR, waistR, baseR, radiusAt: (z) => bodyRadius(params, z, neckZ) }));
   return parts;
 }
 
@@ -227,6 +242,12 @@ const PART_SIZES = { capsule: ['r'], sphere: ['r'], dome: ['r', 'h'], bowl: ['r'
 
 // A whole figure in model mm: params, joints and parts
 export const makeFigure = (looks) => figureOf(figureParams(looks));
+
+// A resident's figure from their record: looks seed, stored rarity, Exotic and event
+export const makeResidentFigure = (record, options = {}) => figureOf(residentParams(record, options));
+
+// Cache key of a resident's figure: everything the look reads
+export const figureKey = (record) => `${record.looks}:${record.rarity || ''}:${record.exotic || ''}:${record.event || ''}`;
 
 // A whole figure from given params, for the default avatar
 export function figureOf(params) {
