@@ -95,6 +95,7 @@ function signatureMark(player, written) {
   sign.strokes.forEach((d, index) => {
     const path = svg('path', { d, pathLength: 1 });
     path.style.setProperty('--sign-at', `${index * (SIGN_STROKE_MS + SIGN_GAP_MS)}ms`);
+    path.style.setProperty('--sign-ms', `${SIGN_STROKE_MS}ms`);
     mark.append(path);
   });
   if (written) mark.classList.add('is-written');
