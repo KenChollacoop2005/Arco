@@ -3,6 +3,8 @@ import { EXOTICS } from '../config.js';
 import { motion } from './motionclock.js';
 import { makeEnvelope, swoopEnvelope } from './envelope.js';
 import { openApplication } from './application.js';
+import { closePaperPops } from './paperpop.js';
+import { closeMoveIns } from './movein.js';
 import { renderResidentCards } from './residentview.js';
 import { renderResidentCard } from './residentcard.js';
 import { rollResident } from '../core/residents.js';
@@ -55,6 +57,13 @@ export function galleryRecords() {
   return [...tiers, ...exotics, fakeRecord(17, 'common', { event: EVENT_FIXTURE })];
 }
 
+// The last moment cleared away: pop-ups, move-ins, the stand and any envelope in flight
+export function clearMoments() {
+  closePaperPops();
+  closeMoveIns();
+  for (const left of document.querySelectorAll('.debug-stand, body > .reward-envelope')) left.remove();
+}
+
 // Replays of every reward moment on fake data; never reaches the reward or ownership endpoints
 // hooks: cardPortrait(record), playMoveIn(row) -> {done}, revealPiece(piece), reducedMotion()
 export function openDebugPage(hooks) {
@@ -66,6 +75,7 @@ export function openDebugPage(hooks) {
   const replayable = (name, play) => () => {
     last = play;
     status.textContent = name;
+    clearMoments();
     play();
   };
 
@@ -138,7 +148,11 @@ export function openDebugPage(hooks) {
   panel.append(
     node('h2', 'debug-title', COPY.debugTitle),
     speed,
-    button(COPY.debugReplay, () => last && last()),
+    button(COPY.debugReplay, () => {
+      if (!last) return;
+      clearMoments();
+      last();
+    }),
     node('h3', 'debug-heading', COPY.debugForm), mix,
     button(COPY.debugEnvelope, replayable(COPY.debugEnvelope, () => envelope(fakeReward(verdicts)))),
     button(COPY.debugApplication, replayable(COPY.debugApplication, form)),

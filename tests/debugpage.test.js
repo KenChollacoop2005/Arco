@@ -36,3 +36,16 @@ test('the replays never reach the reward or ownership endpoints, and nothing lin
   const linked = [read('../index.html'), ...readdirSync(new URL('../js/ui/', import.meta.url)).map((file) => read(`../js/ui/${file}`))];
   assert.ok(linked.every((text) => !text.includes(DEBUG_HASH)), 'linked from nowhere');
 });
+
+// Ken, Run F4E: Replay clears the last moment first, so forms never stack
+test('clearing the moments closes every open pop-up and lifts the blur', async () => {
+  const { openPaperPop } = await import('../js/ui/paperpop.js');
+  const { clearMoments } = await import('../js/ui/debugpage.js');
+  const first = openPaperPop({ kicker: 'one' });
+  const second = openPaperPop({ kicker: 'two' });
+  assert.ok(document.body.classList.contains('has-pop'));
+  clearMoments();
+  assert.equal(first.isOpen(), false);
+  assert.equal(second.isOpen(), false);
+  assert.equal(document.body.classList.contains('has-pop'), false);
+});

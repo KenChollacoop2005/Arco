@@ -10,6 +10,12 @@ function node(tag, className, text) {
 }
 
 let openCount = 0; // pop-ups open now, for the blur behind
+const closers = new Set(); // close() of every open pop-up
+
+// Closes every open pop-up
+export function closePaperPops() {
+  for (const close of [...closers]) close();
+}
 
 // Paper sheet over the dimmed app
 // options: className, kicker, closable, onClose(), onKey(event)
@@ -30,6 +36,7 @@ export function openPaperPop({ className = '', kicker = '', closable = true, onC
   function close() {
     if (!open) return;
     open = false;
+    closers.delete(close);
     window.removeEventListener('keydown', keys, true);
     page.remove();
     openCount -= 1;
@@ -74,6 +81,7 @@ export function openPaperPop({ className = '', kicker = '', closable = true, onC
   }
   window.addEventListener('keydown', keys, true);
   document.body.append(page);
+  closers.add(close);
   openCount += 1;
   document.body.classList.add('has-pop');
   return { page, sheet, body, close, isOpen: () => open };

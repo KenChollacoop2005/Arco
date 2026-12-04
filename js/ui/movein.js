@@ -24,6 +24,13 @@ export function burstPoints(points = BURST_POINTS) {
 
 export const movedInText = (name) => COPY.moveInText.replace('{name}', name);
 
+const playing = new Set(); // close() of every move-in on screen
+
+// Closes every move-in on screen
+export function closeMoveIns() {
+  for (const close of [...playing]) close();
+}
+
 // The player and the new resident meet and dap up, then the burst round their hands
 // view(canvas) returns {draw(t), hands(), dispose()}; reducedMotion shows the last frame; done resolves on close
 export function playMoveIn({ name, view, duration, burstAt, reducedMotion }) {
@@ -68,6 +75,7 @@ export function playMoveIn({ name, view, duration, burstAt, reducedMotion }) {
   function close() {
     if (closed) return;
     closed = true;
+    playing.delete(close);
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     window.removeEventListener('keydown', key, true);
@@ -105,6 +113,7 @@ export function playMoveIn({ name, view, duration, burstAt, reducedMotion }) {
   }
   page.addEventListener('pointerdown', () => (done ? close() : finish()));
   window.addEventListener('keydown', key, true);
+  playing.add(close);
   if (reducedMotion) finish();
   else frame = requestAnimationFrame(tick);
   return { finish, close, done: finished };
