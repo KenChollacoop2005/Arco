@@ -12,17 +12,18 @@ const BATCHES = ['matte', 'gloss', 'pattern', 'finish', 'glow']; // material gro
 const PATCH_COLS = 5; // patchwork patches around a cloak
 const PATCH_ROWS = 4; // patchwork patches along a cloak
 const PATCH_SEAM = 0.08; // dark seam width, share of a patch
-const WEAVE_COLS = 10; // woven checks around a part
-const WEAVE_ROWS = 7; // woven checks along a part
-const WEAVE_DARK = 0.6; // brightness of the under threads
+const WEAVE_COLS = 8; // woven checks around a part
+const WEAVE_ROWS = 5; // woven checks along a part
+const WEAVE_DARK = 0.45; // brightness of the under threads
 const WEAVE_GAP = 0.12; // dark gap between threads, share of a check
-const METAL_STREAKS = 22; // brushed streaks along a part
-const METAL_BAND = [0.72, 1]; // brushed metal brightness, low and high
-const METAL_TRIM = 0.14; // bright trim band at each end, share of the part
-const ENAMEL_COLS = 4; // enamel cells around a part
-const ENAMEL_ROWS = 3; // enamel cells along a part
-const ENAMEL_LINE = 0.09; // dark cloisonne line, share of a cell
-const ENAMEL_LINE_TONE = 0.22; // cloisonne line brightness
+const METAL_STREAKS = 9; // brushed streaks along a part
+const METAL_BAND = [0.38, 0.8]; // brushed metal brightness, low and high
+const METAL_TRIM = 0.16; // bright trim band at each end, share of the part
+const ENAMEL_COLS = 3; // enamel panels around a part
+const ENAMEL_ROWS = 2; // enamel panels along a part
+const ENAMEL_LINE = 0.11; // dark cloisonne line, share of a panel
+const ENAMEL_LINE_TONE = 0.12; // cloisonne line brightness
+const ENAMEL_SHADE = 0.62; // every other enamel panel this bright, for a two-tone inlay
 export const SHEEN = { gloss: 1, enamel: 2, metal: 3, glow: 4 }; // per vertex sheen codes for thumbnails
 const FINISH_SHEEN = { metal: SHEEN.metal, enamel: SHEEN.enamel, woven: 0 }; // sheen a finish adds
 const MASK = { pattern: 1, finish: 2 }; // per vertex sampler codes for thumbnails
@@ -50,14 +51,15 @@ export function finishAt(kind, u, v) {
   if (kind === 'metal') {
     if (v < METAL_TRIM || v > 1 - METAL_TRIM) return 1;
     const streak = Math.sin(v * METAL_STREAKS * Math.PI * 2 + Math.sin(u * 13) * 0.6) * 0.5 + 0.5;
-    return METAL_BAND[0] + (METAL_BAND[1] - METAL_BAND[0]) * streak * 0.8;
+    return METAL_BAND[0] + (METAL_BAND[1] - METAL_BAND[0]) * streak;
   }
   if (kind === 'enamel') {
     const col = u * ENAMEL_COLS + (Math.floor(v * ENAMEL_ROWS) % 2) * 0.5;
     const row = v * ENAMEL_ROWS;
     const inCol = col - Math.floor(col);
     const inRow = row - Math.floor(row);
-    return inCol < ENAMEL_LINE || inRow < ENAMEL_LINE ? ENAMEL_LINE_TONE : 1;
+    if (inCol < ENAMEL_LINE || inRow < ENAMEL_LINE) return ENAMEL_LINE_TONE;
+    return (Math.floor(col) + Math.floor(row)) % 2 === 0 ? 1 : ENAMEL_SHADE;
   }
   return 1;
 }

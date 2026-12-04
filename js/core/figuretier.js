@@ -97,7 +97,7 @@ export function tierParts(params, joints, body) {
     put('hips', { kind: 'cone', a: [awayX + side * 0.06, -0.02, 0.86], b: [awayX + side * 0.068, -0.022, 0.96], r1: 0.055, r2: 0.055 }, { hex: PAPER });
   }
   if (tier.signature === 'bird') {
-    const perch = [-side * body.topR * 0.75, 0.02, neck[2] + 0.02];
+    const perch = [-side * (R + 0.1), 0.04, neck[2] - 0.04];
     put('torso', { kind: 'sphere', c: add(perch, [0, 0, 0.16]), r: 0.12, squash: [0.8, 1.15, 1] }, { hex: BIRD, gloss: true });
     put('torso', { kind: 'sphere', c: add(perch, [0, -0.11, 0.33]), r: 0.08 }, { hex: BIRD, gloss: true });
     put('torso', { kind: 'cone', a: add(perch, [0, -0.17, 0.33]), b: add(perch, [0, -0.29, 0.3]), r1: 0.035, r2: 0.002 }, { hex: BEAK });
@@ -109,8 +109,8 @@ export function tierParts(params, joints, body) {
   const z = (share) => neck[2] * share;
   if (ex === 'mentor') {
     const scarf = { ...finishOf(), color: 'item' };
-    put('torso', { kind: 'ring', c: add(neck, [0, 0, 0.01]), r: body.topR * 0.75, tube: 0.06, axis: [0, 0, 1] }, scarf);
-    put('torso', { kind: 'capsule', a: add(neck, [body.topR * 0.35, -body.topR * 0.8, -0.02]), b: [body.topR * 0.45, -body.radiusAt(z(0.4)) - 0.04, z(0.4)], r: 0.05 }, scarf);
+    put('torso', { kind: 'ring', c: add(neck, [0, 0, 0.01]), r: body.topR * 0.8, tube: 0.09, axis: [0, 0, 1] }, scarf);
+    put('torso', { kind: 'capsule', a: add(neck, [body.topR * 0.35, -body.topR * 0.8, -0.02]), b: [body.topR * 0.45, -body.radiusAt(z(0.3)) - 0.06, z(0.3)], r: 0.075 }, scarf);
     put('torso', { kind: 'capsule', a: add(neck, [-body.topR * 0.3, body.topR * 0.8, -0.02]), b: [-body.topR * 0.35, body.radiusAt(z(0.55)) + 0.04, z(0.55)], r: 0.05 }, scarf);
     put(handBone, { kind: 'capsule', a: add(hand, [0, -0.02, 0.06]), b: [hand[0] + side * 0.05, hand[1] - 0.06, 0.01], r: 0.018 }, { hex: WOOD, gloss: true });
     put(handBone, { kind: 'ring', c: add(hand, [-side * 0.05, -0.02, 0.06]), r: 0.05, tube: 0.018, axis: [0, 1, 0], start: 0, arc: Math.PI }, { hex: WOOD, gloss: true });
@@ -175,7 +175,7 @@ export function tierParts(params, joints, body) {
       if (index % 2 === 0) put('head', { kind: 'cone', a: base, b: add(base, [0, 0, R * rise]), r1: R * 0.14, r2: R * 0.02 }, scrap);
       else put('head', { kind: 'box', c: add(base, [0, 0, R * rise * 0.5]), size: [R * 0.18, R * 0.08, R * rise] }, scrap);
     });
-    const perch = [-side * body.topR * 0.8, 0.02, neck[2] + 0.03];
+    const perch = [-side * (R + 0.07), 0.02, neck[2] - 0.02];
     put('torso', { kind: 'capsule', a: add(perch, [0, 0.08, 0.06]), b: add(perch, [0, -0.1, 0.07]), r: 0.065 }, { hex: RAT });
     put('torso', { kind: 'sphere', c: add(perch, [0, -0.17, 0.09]), r: 0.05, squash: [0.9, 1.3, 0.9] }, { hex: RAT });
     put('torso', { kind: 'sphere', c: add(perch, [0, -0.24, 0.09]), r: 0.014 }, { hex: RAT_PINK });
@@ -197,10 +197,11 @@ export function tierParts(params, joints, body) {
   }
   // Event mark: a ribbon rosette on the chest
   if (tier.event !== null && tier.event !== undefined) {
-    const spot = [side * body.topR * 0.45, -body.radiusAt(z(0.82)) - 0.02, z(0.82)];
+    const spot = [side * body.topR * 0.4, -body.radiusAt(z(0.78)) - 0.02, z(0.78)];
     const mark = { hex: tier.event, gloss: true };
-    put('torso', { kind: 'cone', a: add(spot, [0, 0.015, 0]), b: add(spot, [0, -0.02, 0]), r1: 0.075, r2: 0.07 }, mark);
-    for (const sign of [-1, 1]) put('torso', { kind: 'capsule', a: add(spot, [sign * 0.02, -0.01, -0.04]), b: add(spot, [sign * 0.06, -0.012, -0.2]), r: 0.022 }, mark);
+    put('torso', { kind: 'cone', a: add(spot, [0, 0.015, 0]), b: add(spot, [0, -0.025, 0]), r1: 0.1, r2: 0.095 }, mark);
+    put('torso', { kind: 'cone', a: add(spot, [0, -0.025, 0]), b: add(spot, [0, -0.03, 0]), r1: 0.05, r2: 0.05 }, { hex: 0xf3efe6 });
+    for (const sign of [-1, 1]) put('torso', { kind: 'capsule', a: add(spot, [sign * 0.03, -0.01, -0.06]), b: add(spot, [sign * 0.08, -0.012, -0.26]), r: 0.03 }, mark);
   }
   return parts;
 }
