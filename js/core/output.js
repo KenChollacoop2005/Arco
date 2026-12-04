@@ -5,20 +5,23 @@ import { heightBonus, powerRole } from './power.js';
 // Power a source makes: the solved node when placed, else its role on floor 1
 function powerOutput(variant, flows, placed) {
   const family = variant.family;
-  if (!POWER_SUPPLY[family]) return null;
+  if (!POWER_SUPPLY[family] && !variant.hub) return null;
   const nodes = (placed && flows && flows.services && flows.services.power && flows.services.power.nodes) || [];
   const solved = nodes.find((node) => node.module === variant.id && node.kind === 'source');
   const onPlinth = placed ? variant : { ...variant, z: 0 };
   const supply = solved ? solved.supply : family === 'wheelup' ? null : powerRole(onPlinth).supply;
   if (supply === null) return null;
-  const bonus = placed ? heightBonus(variant) : null;
+  const bonus = placed && !variant.hub ? heightBonus(variant) : null;
   // Height against the standard supply in POWER_SUPPLY
   const height = bonus ? { floor: bonus.floor, delta: bonus.supply - POWER_SUPPLY[family][0] } : null;
   return { supply, height };
 }
 
-// Water a source pushes and a pump's head; null for other modules
-function waterOutput(variant) {
+// Water a source pushes and a pump's head; a placed one reads its solved node; null for other modules
+function waterOutput(variant, flows, placed) {
+  const nodes = (placed && flows && flows.services && flows.services.water && flows.services.water.nodes) || [];
+  const solved = nodes.find((node) => node.module === variant.id && (node.kind === 'source' || node.kind === 'pump') && !node.roof);
+  if (solved && (SOURCE_FAMILIES[variant.family] || PUMP_KINDS[variant.family] || variant.hub)) return { supply: solved.supply, head: solved.head === undefined ? null : solved.head };
   if (SOURCE_FAMILIES[variant.family]) return { supply: WATER_SOURCES[SOURCE_FAMILIES[variant.family]][0], head: null };
   const pump = PUMP_KINDS[variant.family];
   if (!pump || !hasPump(variant)) return null;
@@ -35,5 +38,5 @@ function relayOutput(variant) {
 // What a module gives out: power, water and relay rows, each null when none
 export function serviceOutput(variant, flows = null) {
   const placed = variant.id !== undefined;
-  return { power: powerOutput(variant, flows, placed), water: waterOutput(variant), relay: relayOutput(variant) };
+  return { power: powerOutput(variant, flows, placed), water: waterOutput(variant, flows, placed), relay: relayOutput(variant) };
 }

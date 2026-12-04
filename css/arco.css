@@ -1279,6 +1279,8 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .arcology-bricks { grid-row: 2; font: 800 30px/1 var(--font-wordmark); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arcology-meta { grid-row: 4; display: flex; gap: 10px; font: 10px var(--font-mono); color: var(--ink-soft); }
 .arcology-pending:not(:empty) { color: var(--fail); }
+.arcology-supply { display: flex; gap: 12px; font: 9px/1.2 var(--font-mono); letter-spacing: 0.06em; color: var(--ink-soft); }
+.arcology-supply .is-short { color: var(--fail); }
 .arcology-breakdown { position: absolute; top: calc(100% + 8px); left: 50%; width: 260px; transform: translateX(-50%); display: grid; gap: 8px; padding: 12px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
 .arcology-breakdown h3 { margin: 0; font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .arcology-breakdown dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font: 12px var(--font-mono); }

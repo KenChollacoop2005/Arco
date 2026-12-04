@@ -42,7 +42,7 @@ const goodFacts = { asked: 2, met: 2, hates: 0, happy: true, segments: 5 };
 const badFacts = { asked: 2, met: 0, hates: 0, happy: false, segments: 0 };
 
 test('the Worker mirror reads the same Arcology draft numbers as the site', () => {
-  const names = ['ARCOLOGY_RENT', 'ARCOLOGY_HALF_RENT', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN', 'ARCOLOGY_WIRE_BUDGET', 'ARCOLOGY_PUMP_HEAD', 'PERKS', 'PERK_DRAW', 'PERK_SCALE', 'PERK_LUCK_REPEAT', 'AMENITY_FUNCTIONS', 'SPECIAL_MODULES', 'SPECIAL_CHANCE'];
+  const names = ['ARCOLOGY_RENT', 'ARCOLOGY_HALF_RENT', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN', 'ARCOLOGY_WIRE_BUDGET', 'ARCOLOGY_PUMP_HEAD', 'PERKS', 'PERK_DRAW', 'PERK_SCALE', 'PERK_LUCK_REPEAT', 'AMENITY_FUNCTIONS', 'SPECIAL_MODULES', 'SPECIAL_CHANCE', 'ARCOLOGY_SLOT_DEMAND', 'ARCOLOGY_WATER_SUPPLY', 'ARCOLOGY_POWER_SUPPLY', 'ARCOLOGY_CORE', 'ARCOLOGY_CORE_SUPPLY', 'ARCOLOGY_SOURCE_BRICKS'];
   for (const name of names) assert.deepEqual(WORKER_CONFIG[name], SITE_CONFIG[name], name);
 });
 
@@ -65,6 +65,22 @@ test('arcology: made once on the first visit with a seed from the player and the
   assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: { pieces: 'no' } } })).body.error, 'bad-plan');
   assert.equal((await call(env, 'POST', '/arcology/seen', { token })).status, 200);
   assert.equal((await call(env, 'GET', '/arcology', { token })).body.arcology.helpSeen, true);
+});
+
+test('the Core stays where it was first stored: a draft or filing that moves or drops it is refused; an older Arcology may gain one', async () => {
+  const env = makeEnv();
+  const { token, user } = await signUp(env, 'corekeeper');
+  await call(env, 'GET', '/arcology', { token });
+  const plan = (core) => ({ pieces: [at(basicById('home'), 2)], residents: {}, wires: { connections: [], cuts: [] }, skins: {}, ...(core ? { core } : {}) });
+  // An Arcology from before the Core: its first plan with a Core is kept wherever the Core went
+  env.DB.db.prepare('UPDATE arcologies SET draft = ? WHERE user_id = ?').run(JSON.stringify(plan(null)), user.id);
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: plan([1, -2]) } })).status, 200);
+  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.draft.core, [1, -2]);
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: plan([0, 0]) } })).body.error, 'core-moved');
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: plan(null) } })).body.error, 'core-moved');
+  assert.equal((await call(env, 'POST', '/arcology/file', { token, body: { plan: plan([0, 0]), facts: {} } })).body.error, 'core-moved');
+  assert.equal((await call(env, 'POST', '/arcology/file', { token, body: { plan: plan([1, -2]), facts: {} } })).status, 200);
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan: plan([9, 9]) } })).body.error, 'bad-plan', 'off the plinth');
 });
 
 test('filing: copies owned, Bricks within capacity (owned pieces included), residents owned and not former, all checked on the server', async () => {

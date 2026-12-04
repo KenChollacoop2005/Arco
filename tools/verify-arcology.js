@@ -1,7 +1,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec } from '../js/core/arcology.js';
+import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec, coreCellOf } from '../js/core/arcology.js';
 import { perksOfRow } from '../js/core/perks.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { happiness } from '../js/core/roster.js';
@@ -46,7 +46,7 @@ export function verifyFiling(row, residentRows, pieceRows, designs = {}) {
   // Perks as filed; the Landlord reads this filing's wants, since the one before is not kept
   const owned = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, perks: perksOfRow(byKey.get(key)), notice: !!byKey.get(key).notice_at }]));
   const wantsMet = Object.entries(claims).filter(([, entry]) => entry && entry.wants === true).map(([key]) => key);
-  const puzzle = arcologyPuzzle({ seed: row.seed, groups, residents, effects: effectsSpec(groups, owned, wantsMet) });
+  const puzzle = arcologyPuzzle({ seed: row.seed, groups, residents, effects: effectsSpec(groups, owned, wantsMet), ...(coreCellOf(plan) ? { core: plan.core } : {}) });
   const scored = scorePuzzleLayout(puzzle, planLayout(plan), { par: 0 });
   if (!scored.valid) return { userId: row.user_id, verified: MISMATCH, reason: scored.problems[0], residents: [] };
   const report = scored.evaluations.map((evaluation) => {
@@ -65,14 +65,18 @@ export function verifyFiling(row, residentRows, pieceRows, designs = {}) {
 // SQL that stores the verdicts
 export const updateSql = (verdicts) => verdicts.map((verdict) => `UPDATE arcologies SET verified = ${verdict.verified} WHERE user_id = ${Number(verdict.userId)};`).join('\n');
 
-// Runs a SQL file through wrangler, local or remote
-function d1(name, sql, where, persistTo) {
+// Runs SQL through wrangler, local or remote; reads go as one line of commands so their rows come back
+function d1(name, sql, where, persistTo, read = false) {
   mkdirSync(SQL_DIR, { recursive: true });
   const file = SQL_DIR + name;
   writeFileSync(file, sql);
   const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', '--file', file, ...(persistTo ? ['--persist-to', persistTo] : [])];
-  return JSON.parse(execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 }));
+  const source = read ? ['--command', `"${sql.replace(/\s*\n\s*/g, ' ')}"`] : ['--file', file];
+  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', ...source, ...(persistTo ? ['--persist-to', persistTo] : [])];
+  const output = execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+  // A remote file run prints its upload steps before the JSON
+  const start = output.search(/^\[/m);
+  return JSON.parse(start < 0 ? output : output.slice(start));
 }
 
 function run() {
@@ -84,7 +88,7 @@ function run() {
 SELECT id, user_id, data, rarity, temperament, perks, notice_at FROM owned_residents WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
 SELECT id, user_id, family, fp, rarity, seed FROM owned_pieces WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
 SELECT user_id, item_id, data FROM sync_items WHERE kind = 'collection' AND deleted = 0 AND user_id IN (SELECT user_id FROM arcologies WHERE ${filter});`;
-  const [filings, residents, pieces, designs] = d1('verify-arcology-select.sql', select, where, persistTo).map((part) => part.results);
+  const [filings, residents, pieces, designs] = d1('verify-arcology-select.sql', select, where, persistTo, true).map((part) => part.results);
   const mine = (list, userId) => list.filter((entry) => entry.user_id === userId);
   const verdicts = filings.map((row) => verifyFiling(row, mine(residents, row.user_id), mine(pieces, row.user_id), designsFrom(mine(designs, row.user_id))));
   for (const verdict of verdicts) {

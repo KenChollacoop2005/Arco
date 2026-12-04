@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE } from '../config.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
 import { showNote } from './toast.js';
@@ -6,7 +6,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
-  planEffects, bricksBreakdown, effectsSpec,
+  planEffects, bricksBreakdown, effectsSpec, coreCellOf,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -17,10 +17,13 @@ import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { emptyWiring, mapWiring, parseWiring } from '../core/wiring.js';
+import { supplyTotals } from '../core/services.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
 const DATE_STYLE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; // filed time
+const UNIT_ROUND = 100; // supply units shown to two places
+const roundUnits = (value) => String(Math.round(value * UNIT_ROUND) / UNIT_ROUND);
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -31,7 +34,7 @@ function node(tag, className, text) {
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
-// Build state for a plan: no locks, kept masks, pieces from 1000, drawn lines cut with their pieces
+// Build state for a plan: the Core locked, kept masks, pieces from 1000, drawn lines cut with their pieces
 const buildState = (modules, wiring) => ({
   modules,
   wiring,
@@ -39,7 +42,7 @@ const buildState = (modules, wiring) => ({
   redoStack: [],
   cap: Infinity,
   stream: null,
-  rules: { locked: new Set(), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true },
+  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true },
 });
 
 // A plan's pieces the tray still knows; homes and lines follow the kept ones
@@ -76,6 +79,7 @@ export function setupArcology(app, hooks) {
   let filing = false;
   let message = '';
   let entered = false;
+  let coreCell = ARCOLOGY_CORE.cell;
 
   const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
   const liveResidents = () => (data ? data.residents : []);
@@ -89,7 +93,7 @@ export function setupArcology(app, hooks) {
   // Perk effects of the plan on show (or with records moved), keyed by plan ids, with the id maps
   function effectsFor(records = hooks.residents.list()) {
     const { layout, toLayout, fromLayout } = layoutOf(modulesNow(), assignmentsOf(records), [], null);
-    const plan = { pieces: layout.pieces, residents: Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null)) };
+    const plan = { pieces: layout.pieces, residents: Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null)), core: coreCell };
     return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts()) };
   }
   // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects
@@ -121,7 +125,7 @@ export function setupArcology(app, hooks) {
 
   function makePuzzle(records) {
     groups = ownedGroups(data.pieces, skins, designs());
-    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects: effectsSpec(groups, ownedSpec(), data.arcology.wantsMet || []) });
+    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects: effectsSpec(groups, ownedSpec(), data.arcology.wantsMet || []), core: coreCell });
     return puzzle;
   }
 
@@ -146,6 +150,7 @@ export function setupArcology(app, hooks) {
   function install(raw) {
     const plan = cleanPlan(raw) || { pieces: [], residents: {}, wires: emptyWiring(), skins: {} };
     skins = { ...plan.skins };
+    coreCell = coreCellOf(plan) || ARCOLOGY_CORE.cell;
     const records = recordsFor(plan);
     makePuzzle(records);
     const known = new Set(puzzle.tray.map((entry) => entry.key));
@@ -162,7 +167,7 @@ export function setupArcology(app, hooks) {
   function currentPlan() {
     const { layout } = layoutOf(modulesNow(), assignmentsOf(hooks.residents.list()), [], hooks.builder.wiring());
     const residents = Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null));
-    return { pieces: layout.pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins } };
+    return { pieces: layout.pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell] };
   }
 
   // The draft follows every change, a moment after the last one; taken now, so leaving the tab still saves it
@@ -196,6 +201,11 @@ export function setupArcology(app, hooks) {
         stateLine.textContent = COPY.arcologyStarting;
         plan = await hooks.starter(data.arcology.seed);
         if (plan) hooks.api.saveArcologyDraft(plan);
+      } else if (!coreCellOf(plan)) {
+        // An Arcology from before the Core gets it now, kept as the draft
+        stateLine.textContent = COPY.arcologyAddingCore;
+        plan = await withCore(plan);
+        if (coreCellOf(plan)) hooks.api.saveArcologyDraft(plan);
       }
       if (app.mode !== WORLD) return;
       if (first || app.world !== WORLD) install(plan);
@@ -223,8 +233,21 @@ export function setupArcology(app, hooks) {
     query('#arcologyHoused').textContent = fill(COPY.arcologyHoused, { count: housed(records).length });
     const pending = liveResidents().filter((entry) => entry.notice).length;
     query('#arcologyPending').textContent = pending > 0 ? fill(COPY.arcologyPending, { count: pending }) : '';
+    renderSupply();
     if (!breakdown.hidden) renderBreakdown();
     renderPerks();
+  }
+
+  // Water and power: needed by homes and farms, of what the sources supply; red when short
+  function renderSupply() {
+    const flows = hooks.flows ? hooks.flows() : null;
+    const totals = flows && flows.services ? supplyTotals(flows.services) : null;
+    for (const [need, id, key] of [['water', '#arcologyWater', 'arcologySupplyWater'], ['power', '#arcologyPower', 'arcologySupplyPower']]) {
+      const line = query(id);
+      const entry = totals && totals[need];
+      line.textContent = entry ? fill(COPY[key], { needed: roundUnits(entry.needed), supply: roundUnits(entry.supply) }) : '';
+      line.classList.toggle('is-short', !!entry && entry.needed > entry.supply);
+    }
   }
 
   // Active perks: every perk at work, grouped by kind, with its source; off ones greyed with the reason
@@ -360,11 +383,18 @@ export function setupArcology(app, hooks) {
     render();
   }
 
+  // A plan from before the Core with the Core added, else the plan as it was
+  async function withCore(plan) {
+    if (coreCellOf(plan)) return plan;
+    const migrated = await hooks.migrate(plan, data.arcology.seed);
+    return migrated && migrated.plan ? migrated.plan : plan;
+  }
+
   // Revert: the last filed plans back as the draft
   async function revert() {
     if (!data || !data.arcology.filed || !(await confirmAt(revertButton, COPY.arcologyConfirmRevert, COPY.arcologyRevert))) return;
     message = '';
-    install(data.arcology.filed);
+    install(await withCore(data.arcology.filed));
     hooks.api.saveArcologyDraft(currentPlan());
   }
 
@@ -493,5 +523,5 @@ export function setupArcology(app, hooks) {
     return homeFits({ ...instance, id: layoutId }, occupants.map((record) => rarityOf(record)), effects.homes);
   }
 
-  return { refuseMove, load, bricksOf, buildEffects, fits, state: () => data };
+  return { refuseMove, load, bricksOf, buildEffects, fits, refreshSupply: () => here() && renderSupply(), state: () => data };
 }

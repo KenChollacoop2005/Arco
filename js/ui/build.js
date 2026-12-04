@@ -174,6 +174,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   }
 
   // Asks first when a removal would demolish a site piece
+  // Why a locked piece stays: the Arcology Core says so, a puzzle anchor its own
+  const lockNote = (id) => (build.modules.some((instance) => instance.id === id && instance.hub) ? COPY.arcologyCoreRefused : COPY.anchorNote);
   const removeOk = (chosen, anchor) => {
     // Struts and buttresses leaning on it go too
     const ids = build.removalOf(chosen);
@@ -472,7 +474,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     async takeAway(id, point = null) {
       if (!active() || picked) return false;
       if (build.isLocked(id) && tray) {
-        status.textContent = COPY.anchorNote;
+        status.textContent = lockNote(id);
         return false;
       }
       if (!(await removeOk([id], point || (hooks.anchorOf && hooks.anchorOf([id])) || palette))) return false;
@@ -486,7 +488,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       if (!active() || picked) return false;
       const result = build.lift(id);
       if (!result.ok) {
-        status.textContent = build.isLocked(id) && tray ? COPY.anchorNote : result.reason;
+        status.textContent = build.isLocked(id) && tray ? lockNote(id) : result.reason;
         return false;
       }
       const { id: unused, x, y, z, rot, ...variant } = result.instance;

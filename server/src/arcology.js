@@ -1,4 +1,4 @@
-import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, planEffects } from '../../js/core/arcology.js';
+import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, planEffects, coreCellOf } from '../../js/core/arcology.js';
 import { perksOfRow } from '../../js/core/perks.js';
 import { luckShares } from '../../js/core/rewards.js';
 import { designOf } from '../../js/core/owned.js';
@@ -73,6 +73,12 @@ export function arcologyLuck(row, residentRows, pieceRows, designs, now) {
 
 // Ids of the residents in a key list, as whole numbers for SQL
 export const idsOf = (keys) => keys.map(ownedIdOf).filter(Number.isInteger);
+
+// The Core stays where it was first stored; only an Arcology from before the Core may gain one
+export function coreKept(plan, row) {
+  const stored = coreCellOf(cleanPlan(parsed(row && row.draft))) || coreCellOf(cleanPlan(parsed(row && row.filed)));
+  return !stored || (Array.isArray(plan.core) && plan.core[0] === stored[0] && plan.core[1] === stored[1]);
+}
 
 // Saved design ids a stored plan's skins name
 export function skinIdsOf(row) {

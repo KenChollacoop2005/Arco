@@ -8,6 +8,7 @@ import { createModuleView } from './render/modules.js';
 import { createDrawing } from './render/drawing.js';
 import { createSection } from './render/section.js';
 import { createDecor } from './render/decor.js';
+import { createCoreSite } from './render/coresite.js';
 import { createStrings } from './render/strings.js';
 import { createPicker } from './render/picking.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, sharedUniforms } from './render/materials.js';
@@ -190,6 +191,15 @@ export const app = {
   selectListeners: [],
 };
 
+// The Arcology's pond and solar array, with their lines to wherever its Core stands
+const coreSite = createCoreSite(view);
+const showCoreSite = () => {
+  const core = app.mode === 'arcology' && app.structure ? app.structure.modules.find((instance) => instance.hub) : null;
+  coreSite.set(core ? [core.x, core.y] : null);
+};
+app.structureListeners.push(showCoreSite);
+app.modeListeners.push(showCoreSite);
+
 // Storage access can throw, so it stays lazy
 const deviceStore = {
   getItem: (key) => localStorage.getItem(key),
@@ -310,7 +320,8 @@ app.structureListeners.push(async (result, phase) => {
   app.analysis = null;
   drawing.setServices(null);
   for (const listener of app.analysisListeners) listener(null, result);
-  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing() }).catch(() => null);
+  const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
+  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), effects }).catch(() => null);
   if (app.structure !== result || !analysis) return;
   app.analysis = freezeDeep(analysis);
   const flows = app.analysis.flows;
@@ -1058,9 +1069,12 @@ arcology = setupArcology(app, {
   collection,
   moduleView: modules,
   starter: (seed) => puzzleWorker.call({ kind: 'starter', seed }).catch(() => null),
+  migrate: (plan, seed) => puzzleWorker.call({ kind: 'core', plan, seed }).catch(() => null),
+  flows: () => (app.analysis ? app.analysis.flows : null),
   select: (id) => select(id, false),
   selected: selectedModule,
 });
+app.analysisListeners.push(() => arcology.refreshSupply());
 // The account's Daily stats; device days it never stored are dropped
 async function loadAccountDailies() {
   const user = api.user();

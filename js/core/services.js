@@ -96,9 +96,33 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const blockedPipes = water.blocked.map((attempt) => ({ ...makeString('pipe', attempt.from, attempt.to, attempt.points), blocked: attempt.blocked }));
   // Overflow sheets, basin to basin or down to the roof or plinth
   const sheets = water.solved.sheets.filter((sheet) => sheet.points).map((sheet) => ({ from: sheet.from, to: sheet.to, units: sheet.units, points: sheet.points }));
-  const result = { water: { ...water, pumps: water.pumps }, power: { links: power.links, powered: power.powered, consumers: power.consumers, nodes: power.nodes, totals: power.solved.totals }, pipes, sheets, wires: power.cables, lines: plain.lines, laundry: plain.laundry, tarps: plain.tarps, lights: plain.lights, blocked: [...blockedPipes, ...power.blocked] };
+  const result = { water: { ...water, pumps: water.pumps, sources: sourceUse(water.nodes, water.links, water.solved.links) }, power: { links: power.links, powered: power.powered, consumers: power.consumers, nodes: power.nodes, totals: power.solved.totals, sources: sourceUse(power.nodes, power.links, power.solved.links) }, pipes, sheets, wires: power.cables, lines: plain.lines, laundry: plain.laundry, tarps: plain.tarps, lights: plain.lights, blocked: [...blockedPipes, ...power.blocked] };
   if (manual) result.manual = manualStatus(manual, [...water.dropped, ...power.dropped, ...plain.dropped]);
   return result;
+}
+
+// Units each source supplies and sends down its links, by module
+function sourceUse(nodes, links, solvedLinks) {
+  const sources = {};
+  for (const node of nodes) {
+    if (node.kind !== 'source' && !(node.kind === 'pump' && node.supply > 0)) continue;
+    const sent = links.filter((link) => link.from === node.id).reduce((sum, link) => sum + ((solvedLinks[link.id] || {}).units || 0), 0);
+    const entry = sources[node.module] || { supply: 0, sent: 0 };
+    sources[node.module] = { supply: entry.supply + node.supply, sent: entry.sent + Math.min(node.supply, sent) };
+  }
+  return sources;
+}
+
+// Needed and supplied water and power across a structure, from its services
+export function supplyTotals(services) {
+  const totals = {};
+  for (const need of ['water', 'power']) {
+    const part = services && services[need];
+    const consumers = Object.values((part && part.consumers) || {}).filter((report) => !report.relay);
+    const supply = Object.values((part && part.sources) || {}).reduce((sum, entry) => sum + entry.supply, 0);
+    totals[need] = { needed: consumers.reduce((sum, report) => sum + (report.demand || 0), 0), received: consumers.reduce((sum, report) => sum + (report.received || 0), 0), supply };
+  }
+  return totals;
 }
 
 // Each manual connection: ok, or the reason the checks or a planner refused it

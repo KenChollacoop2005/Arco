@@ -89,8 +89,12 @@ self.onmessage = (event) => {
     const base = baseOf(modules);
     const { mounts, context } = base;
     const ports = mounts.filter((port) => port.active).map(portView);
+    // The Arcology's rules and perks on the modules; none clears what an earlier call set
+    const effects = event.data.effects || null;
+    attachFx(modules, effects);
+    attachFx(base.modules, effects);
     // Water, power and lines as strings on the physical ports, manual ones pinned
-    const services = planServices(modules, seed, { base, wiring: event.data.wiring || null, auto: event.data.auto !== false, decor: event.data.decor !== false });
+    const services = planServices(modules, seed, { base, wiring: event.data.wiring || null, auto: event.data.auto !== false, decor: event.data.decor !== false, extra: effects ? mergeExtra({}, effects) : {} });
     // Pours from runoff and disposal stubs
     const flows = { ports, services, pours: pourPaths(modules, context) };
     // Walking: per module reach and nearest amenities, and the drawing lines

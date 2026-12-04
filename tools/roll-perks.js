@@ -13,14 +13,18 @@ export const perkRows = (rows) => rows.map((row) => ({ id: row.id, name: row.nam
 // One UPDATE per row, only where perks are still empty
 export const fillSql = (rolled) => rolled.map((row) => `UPDATE owned_residents SET perks = '${JSON.stringify(row.perks).replace(/'/g, "''")}' WHERE id = ${Number(row.id)} AND perks IS NULL;`).join('\n');
 
-// Runs a SQL file through wrangler, local or remote
-function d1(name, sql, where, persistTo) {
+// Runs SQL through wrangler, local or remote; a read goes as one command so its rows come back
+function d1(name, sql, where, persistTo, read = false) {
   mkdirSync(SQL_DIR, { recursive: true });
   const file = SQL_DIR + name;
   writeFileSync(file, sql);
   const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', '--file', file, ...(persistTo ? ['--persist-to', persistTo] : [])];
-  return JSON.parse(execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 }));
+  const source = read ? ['--command', `"${sql}"`] : ['--file', file];
+  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', ...source, ...(persistTo ? ['--persist-to', persistTo] : [])];
+  const output = execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+  // A remote file run prints its upload steps before the JSON
+  const start = output.search(/^\[/m);
+  return JSON.parse(start < 0 ? output : output.slice(start));
 }
 
 function run() {
@@ -28,7 +32,7 @@ function run() {
   const where = flags.has('--local') ? '--local' : '--remote';
   const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
   const select = "SELECT id, seed, rarity, json_extract(data, '$.name') AS name, json_extract(data, '$.exotic') AS exotic FROM owned_residents WHERE perks IS NULL ORDER BY id;";
-  const [rows] = d1('roll-perks-select.sql', select, where, persistTo).map((part) => part.results);
+  const [rows] = d1('roll-perks-select.sql', select, where, persistTo, true).map((part) => part.results);
   const rolled = perkRows(rows);
   for (const row of rolled) console.log(`#${row.id} ${row.name} (${row.rarity}): ${row.perks.perks.map((perk) => `${perk.id} ${JSON.stringify(perk.values)}`).join(', ')}${row.perks.prefers ? `, prefers ${row.perks.prefers}` : ''}`);
   console.log(`${rolled.length} residents without perks`);

@@ -200,10 +200,30 @@ function heightText(height) {
   return fillIn(height.delta < 0 ? COPY.outputHeightDown : COPY.outputHeightLevel, values);
 }
 
+// Arcology lines: what a source supplies of what it makes, what a home gets of what it needs
+function supplyNotes(variant, flows) {
+  const services = flows && flows.services;
+  if (!services || variant.id === undefined) return [];
+  const notes = [];
+  for (const need of ['water', 'power']) {
+    const source = services[need] && services[need].sources && services[need].sources[variant.id];
+    if (source) notes.push(fillIn(COPY[need === 'water' ? 'arcologySupplyingWater' : 'arcologySupplyingPower'], { sent: amount(source.sent), supply: amount(source.supply) }));
+  }
+  if (residentCapacity(variant) > 0) {
+    for (const need of ['water', 'power']) {
+      const report = services[need] && services[need].consumers && services[need].consumers[variant.id];
+      if (report) notes.push(fillIn(COPY[need === 'water' ? 'arcologyGetsWater' : 'arcologyGetsPower'], { got: amount(report.received), need: amount(report.demand) }));
+    }
+  }
+  return notes;
+}
+
 // Output lines: power and water made, pump head, relay reach; null when none
-function outputBlock(variant, flows) {
+// arcology: adds what each source supplies and what a home gets
+function outputBlock(variant, flows, arcology = false) {
   const { power, water, relay } = serviceOutput(variant, flows);
-  if (!power && !water && !relay) return null;
+  const notes = arcology ? supplyNotes(variant, flows) : [];
+  if (!power && !water && !relay && notes.length === 0) return null;
   const block = node('div', 'output');
   const main = (icon, text) => {
     const line = node('p', 'output-line');
@@ -212,7 +232,8 @@ function outputBlock(variant, flows) {
   };
   if (power) {
     main('bolt', `${COPY.outputLabel} ${amount(power.supply)}`);
-    if (power.height) block.append(node('p', 'output-note', heightText(power.height)));
+    // The Arcology fixes each source's supply, so height adds nothing there
+    if (power.height && !arcology) block.append(node('p', 'output-note', heightText(power.height)));
   }
   if (water) {
     if (water.supply > 0) main('drop', `${COPY.outputLabel} ${amount(water.supply)}`);
@@ -222,6 +243,7 @@ function outputBlock(variant, flows) {
     else if (head) main('drop', head);
   }
   if (relay) main('bolt', fillIn(COPY.outputRelay, { reach: relay.reach, carries: relay.carries }));
+  for (const text of notes) block.append(node('p', 'output-note output-supply', text));
   return block;
 }
 
@@ -293,7 +315,14 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
 
   function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null) {
     const top = node('div', 'inspector-head');
-    const name = node('p', 'inspector-name', family.label);
+    const core = !!variant.hub;
+    const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : family.label);
+    if (core) {
+      const lock = node('span', 'anchor-chip', COPY.arcologyCoreChip);
+      lock.title = COPY.arcologyCoreNote;
+      lock.prepend(lockIcon());
+      name.append(' ', lock);
+    }
     if (site) {
       const tag = node('span', 'anchor-chip site-chip', COPY.siteChip);
       tag.title = COPY.siteNote;
@@ -307,7 +336,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     }
     top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
     top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : []), ...(Number.isInteger(bricks) ? [[COPY.arcologyBricksLabel, String(bricks)]] : [])]));
-    const output = outputBlock(variant, flows);
+    const output = outputBlock(variant, flows, Number.isInteger(bricks) || core);
     if (output) top.append(output);
     body.append(top);
   }
