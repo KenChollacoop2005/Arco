@@ -204,3 +204,21 @@ test('every signature fits the fixed signature area', () => {
     assert.ok(Number(svg.getAttribute('height')) <= area, `${resident.name} ${svg.getAttribute('height')} > ${area}`);
   }
 });
+
+test('signatures: print hands never trail into a scrawl, and a scrawl is looped cursive, never a flat wave', async () => {
+  const { scrawl, scrawlSpan, legibleCount, SCRAWL_MIN_SPAN } = await import('../js/core/signature.js');
+  const { makeRng } = await import('../js/core/rng.js');
+  for (let seed = 1; seed <= 200; seed++) assert.equal(legibleCount(makeRng(seed), 'Smith', 'print'), 5, 'print keeps every letter');
+  let loops = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    for (const [letters, angular] of [['mith', false], ['a', false], ['ona', true], ['ely', false]]) {
+      const points = scrawl(makeRng(seed), letters, [0, 0], angular);
+      assert.ok(scrawlSpan(points) >= SCRAWL_MIN_SPAN - 1e-9, `${letters} ${seed}: span ${scrawlSpan(points)}`);
+      assert.ok(points.at(-1)[1] < 0, 'the exit rises, never a flat tail');
+      const ups = points.filter((point, index) => index > 0 && point[1] < points[index - 1][1]).length;
+      assert.ok(ups >= 2, 'at least two strokes up: more than one wave');
+      if (points.some((point, index) => index > 0 && point[0] < points[index - 1][0])) loops++;
+    }
+  }
+  assert.ok(loops > 300, `loops drawn back on themselves in ${loops} of 1200`);
+});

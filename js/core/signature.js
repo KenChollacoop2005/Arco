@@ -28,11 +28,15 @@ const LOOP_STEPS = 10; // points round the capital's loop
 const LEGIBLE_PARTIAL = [1, 3]; // letters written before a word trails off
 const SCRAWL_KEEP = [0.5, 0.85]; // share of trailed letters still drawn as humps
 const SCRAWL_STEP = [7, 11]; // one hump's width, font units
-const SCRAWL_HIGH = [4, 8]; // small letter hump height, font units
-const SCRAWL_TALL = [11, 16]; // tall letter hump height, font units
-const SCRAWL_LOW = [5, 9]; // descender dip, font units
-const SCRAWL_FADE = 0.6; // humps shrink this much by the end
-const SCRAWL_TAIL = [6, 14]; // trailing line after the humps, font units
+const SCRAWL_HIGH = [6, 10]; // small letter hump height, font units
+const SCRAWL_TALL = [12, 17]; // tall letter loop height, font units
+const SCRAWL_LOW = [6, 10]; // descender loop depth, font units
+const SCRAWL_FADE = 0.3; // humps shrink this much by the end
+const SCRAWL_TAIL = [5, 10]; // rising exit stroke after the humps, font units
+const SCRAWL_EXIT_RISE = [4, 8]; // the exit ends this far above the line
+const SCRAWL_MIN_HUMPS = 2; // never one lone wave
+const SCRAWL_LOOP_CHANCE = 0.4; // small letters drawn as a quick loop
+const SCRAWL_MIN_SPAN = 7; // lowest a scrawl's height range may be, font units
 const WORD_GAP = [6, 11]; // space between words, font units
 const WANDER_WAVE = 0.045; // baseline wander waves per font unit
 const WOBBLE_WAVES = [0.31, 0.17]; // pen wobble waves per font unit
@@ -115,36 +119,53 @@ export function signatureHand(name, looks) {
   };
 }
 
-// Letters written before a word trails off
-function legibleCount(rng, word) {
-  if (word.includes('.')) return word.length;
+// Letters written before a word trails off; print never trails into cursive
+export function legibleCount(rng, word, font = 'neat') {
+  if (word.includes('.') || !JOINS[font]) return word.length;
   const style = weighted(rng, SIGN_LEGIBILITY);
   if (style === 'legible') return word.length;
   if (style === 'scrawl') return 1;
   return Math.min(word.length, rng.int(...LEGIBLE_PARTIAL) + 1);
 }
 
-// Quick humps for the trailed letters, from the pen's spot
-function scrawl(rng, letters, from, angular) {
+// Fast cursive for the trailed letters, from the pen's spot: loops and humps of varying height, a rising exit
+export function scrawl(rng, letters, from, angular) {
   const points = [];
   let x = from[0];
   const share = rng.range(...SCRAWL_KEEP);
   const picked = [...letters].filter(() => rng.next() < share);
-  const kept = picked.length ? picked : [letters[0]];
+  const kept = [...picked];
+  for (let index = 0; kept.length < SCRAWL_MIN_HUMPS; index++) kept.push(letters[index % letters.length] || 'n');
   kept.forEach((letter, index) => {
     const step = rng.range(...SCRAWL_STEP) * (angular ? 0.8 : 1);
     const fade = 1 - (index / Math.max(1, kept.length)) * SCRAWL_FADE;
     if (LOW.includes(letter)) {
-      points.push([x + step * 0.3, -rng.range(1, 3)], [x + step * 0.55, rng.range(...SCRAWL_LOW) * fade], [x + step, -rng.range(2, 4)]);
+      // Descender: down below the line, loop back up
+      const depth = rng.range(...SCRAWL_LOW) * fade;
+      points.push([x + step * 0.45, -rng.range(3, 5)], [x + step * 0.5, depth], [x + step * 0.25, depth * 0.55], [x + step, -rng.range(2, 4)]);
+    } else if (TALL.includes(letter)) {
+      // Ascender: up past the hump height, loop back down
+      const high = rng.range(...SCRAWL_TALL) * fade;
+      points.push([x + step * 0.55, -high], [x + step * 0.3, -high * 0.6], [x + step * 0.7, 0]);
+    } else if (!angular && rng.chance(SCRAWL_LOOP_CHANCE)) {
+      // Quick e-like loop
+      const high = rng.range(...SCRAWL_HIGH) * fade;
+      points.push([x + step * 0.6, -high], [x + step * 0.25, -high * 0.55], [x + step, rng.range(-1, 0.5)]);
     } else {
-      const high = TALL.includes(letter) ? rng.range(...SCRAWL_TALL) : rng.range(...SCRAWL_HIGH);
-      points.push([x + step * 0.45, -high * fade], [x + step, rng.range(-1.2, 0.6)]);
+      const high = rng.range(...SCRAWL_HIGH) * fade * (index % 2 === 0 ? 1 : rng.range(0.6, 0.85));
+      points.push([x + step * 0.45, -high], [x + step, rng.range(-1, 0.5)]);
     }
     x += step;
   });
-  points.push([x + rng.range(...SCRAWL_TAIL), -rng.range(0, 3)]);
-  return points;
+  points.push([x + rng.range(...SCRAWL_TAIL), -rng.range(...SCRAWL_EXIT_RISE)]);
+  // Too flat to read as writing: stretch it taller
+  const span = scrawlSpan(points);
+  return span >= SCRAWL_MIN_SPAN ? points : points.map(([px, py]) => [px, (py * SCRAWL_MIN_SPAN) / Math.max(span, 1)]);
 }
+
+// Height range of a scrawl, font units: flat waves read as a tilde
+export const scrawlSpan = (points) => Math.max(...points.map((point) => point[1])) - Math.min(...points.map((point) => point[1]));
+export { SCRAWL_MIN_SPAN };
 
 // Catmull-Rom points between the given ones
 function smooth(points) {
@@ -179,7 +200,7 @@ function layout(rng, hand, words) {
   const join = JOINS[hand.font];
   let x = 0;
   words.forEach((word, wordIndex) => {
-    const keep = legibleCount(rng, word);
+    const keep = legibleCount(rng, word, hand.font);
     const before = strokes.length;
     [...word.slice(0, keep)].forEach((char, charIndex) => {
       const shape = glyph(hand.font, char);
@@ -204,7 +225,7 @@ function layout(rng, hand, words) {
       x = tail[tail.length - 1][0];
     }
     // One stroke through both names when the hand joins them
-    if (hand.joined && wordIndex > 0 && strokes.length > before && before > 0) {
+    if (hand.joined && join && wordIndex > 0 && strokes.length > before && before > 0) {
       const joined = strokes[before - 1];
       joined.push(...strokes[before]);
       strokes.splice(before, 1);
@@ -214,9 +235,11 @@ function layout(rng, hand, words) {
   const end = x - WORD_GAP[0] * hand.spacing;
   const last = strokes[strokes.length - 1];
   const exit = last[last.length - 1];
-  if (hand.ending === 'underline') strokes.push([[rng.range(-4, 6), rng.range(4, 7)], [end * rng.range(0.45, 0.6), rng.range(6, 9)], [end + rng.range(4, 12), rng.range(2, 6)]]);
-  if (hand.ending === 'swing') last.push([exit[0] + rng.range(4, 8), rng.range(5, 8)], [end * rng.range(0.45, 0.6), rng.range(9, 12)], [rng.range(0, end * 0.2), rng.range(7, 10)]);
-  if (hand.ending === 'dots') {
+  // A print hand never swings a cursive stroke off its last letter
+  const ending = !join && hand.ending === 'swing' ? 'underline' : hand.ending;
+  if (ending === 'underline') strokes.push([[rng.range(-4, 6), rng.range(4, 7)], [end * rng.range(0.45, 0.6), rng.range(6, 9)], [end + rng.range(4, 12), rng.range(2, 6)]]);
+  if (ending === 'swing') last.push([exit[0] + rng.range(4, 8), rng.range(5, 8)], [end * rng.range(0.45, 0.6), rng.range(9, 12)], [rng.range(0, end * 0.2), rng.range(7, 10)]);
+  if (ending === 'dots') {
     const dots = rng.chance(0.5) ? 2 : 1;
     for (let dot = 0; dot < dots; dot++) {
       const at = [end + 4 + dot * 4, -rng.range(1, 3)];
