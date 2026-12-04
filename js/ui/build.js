@@ -19,7 +19,7 @@ const LEVEL_DOWN_KEY = 'q'; // ghost one rest level down its column
 const LEVEL_UP_KEY = 'e'; // ghost one rest level up its column
 
 // Hooks: show(modules, {only}), grow(modules, zone), targetAt(event), rayAt(event), surfaceAt(event), moved(id, instance),
-// confirmRemove(ids, anchor) -> Promise<bool> before pieces leave the plinth
+// confirmRemove(ids, anchor) -> Promise<bool> before pieces leave the plinth; anchorOf(ids) a screen point {x, y}
 export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   const query = (selector) => document.querySelector(selector);
   const status = query('#buildStatus');
@@ -186,7 +186,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       return;
     }
     const ids = app.selection.slice();
-    const anchor = event && event.currentTarget instanceof Element ? event.currentTarget : palette;
+    // A button asks at the button; the Delete key at the selected piece
+    const anchor = event && event.currentTarget instanceof Element ? event.currentTarget : (hooks.anchorOf && hooks.anchorOf(ids)) || palette;
     if (!(await removeOk(ids, anchor))) return;
     status.textContent = '';
     report(build.remove(ids));
@@ -371,7 +372,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       pick(null);
       return;
     }
-    if (!(await removeOk([id], palette))) {
+    if (!(await removeOk([id], { x: event.clientX, y: event.clientY }))) {
       pick(null);
       return;
     }
@@ -474,7 +475,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
         status.textContent = COPY.anchorNote;
         return false;
       }
-      if (!(await removeOk([id], point || palette))) return false;
+      if (!(await removeOk([id], point || (hooks.anchorOf && hooks.anchorOf([id])) || palette))) return false;
       status.textContent = '';
       if (!report(build.remove([id]))) return false;
       refreshPalette();

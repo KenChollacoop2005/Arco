@@ -414,8 +414,21 @@ async function confirmRemove(ids, anchor) {
   return true;
 }
 
+// Screen point at the top of the first piece, for questions about it
+function anchorOfPieces(ids) {
+  const box = ids.length > 0 ? modules.boxOf(ids[0]) : null;
+  if (!box) return null;
+  const point = box.getCenter(box.min.clone());
+  point.z = box.max.z;
+  point.project(rig.camera);
+  if (point.z > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return null;
+  const rect = canvas.getBoundingClientRect();
+  return { x: rect.left + ((point.x + 1) / 2) * rect.width, y: rect.top + ((1 - point.y) / 2) * rect.height };
+}
+
 const builder = setupBuild(app, canvas, modules, collectionPanel, {
   confirmRemove,
+  anchorOf: anchorOfPieces,
   show: showBuild,
   grow: growStructure,
   targetAt: (event) => picker.targetAt(event),
