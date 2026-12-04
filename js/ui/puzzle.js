@@ -46,6 +46,13 @@ const EMPTY_BUILD = { modules: [], undoStack: [], redoStack: [], cap: Infinity, 
 // Puzzle tab: Daily and Infinite worlds parked beside the sandbox
 // hooks: builder, residents, moduleView, showBuild(list), loader({kind, seed}, onPart), readSetting, writeSetting, storage, onEmptySandbox(),
 // onLoad(phase, value): open with the kind, tries while generating, arrived with the game, failed
+// Submit's label: plain, or why it is locked, naming the failing check
+export function submitLabel(report, showingPar = false) {
+  const problem = report && !report.valid && !showingPar ? submitStatus(report).problem : null;
+  const reason = problem ? COPY.puzzleProblems[problem] || problem : '';
+  return reason ? { text: COPY.puzzleSubmitBlocked.replace('{reason}', reason.charAt(0).toLowerCase() + reason.slice(1)), blocked: true } : { text: COPY.puzzleSubmit, blocked: false };
+}
+
 export function setupPuzzle(app, hooks) {
   const query = (selector) => document.querySelector(selector);
   const intro = query('#puzzleIntro');
@@ -182,6 +189,9 @@ export function setupPuzzle(app, hooks) {
       const state = submitStatus(report);
       check.textContent = state.ready ? COPY.puzzleReady : COPY.puzzleProblems[state.problem] || state.problem || '';
     }
+    const label = submitLabel(current ? report : null, app.showingPar);
+    submit.textContent = label.text;
+    submit.classList.toggle('is-blocked', label.blocked);
   }
 
   function park() {

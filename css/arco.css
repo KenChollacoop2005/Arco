@@ -922,6 +922,7 @@ body[data-mode='arcology'] .sandbox-only { display: none; }
 body[data-mode='arcology'] #buildReturn { display: block; }
 .puzzle-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
 .puzzle-panel #puzzleSubmit, .puzzle-panel #puzzleReset { width: 100%; }
+.puzzle-panel #puzzleSubmit.is-blocked { white-space: normal; line-height: 1.25; } /* a locked Submit wraps its reason */
 .puzzle-panel .status:empty { display: none; }
 /* Submit's reason as a tooltip on hover, focus or tap */
 .tip-wrap { position: relative; display: block; }

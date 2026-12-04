@@ -500,6 +500,7 @@ export const COPY = {
   puzzleLoadingInfinite: 'Making a puzzle. This takes a few seconds.',
   puzzleLoadFailed: 'The puzzle failed to load. Try again.',
   puzzleSubmit: 'Submit',
+  puzzleSubmitBlocked: "Can't submit: {reason}", // draft: a locked Submit says which check fails
   puzzleScoring: 'Scoring.',
   puzzleReady: 'Ready to submit',
   puzzleNoneLeft: 'None of these are left in the tray.',

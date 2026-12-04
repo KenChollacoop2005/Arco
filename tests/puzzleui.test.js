@@ -35,3 +35,17 @@ test('Show lines sits in the Build row next to Clear, and left the action box', 
 test('Clear asks with the locked pieces note', () => {
   assert.equal(COPY.confirmClear, 'Clear everything you placed? Locked pieces stay.');
 });
+
+// Ken's playtest (Run F4C): a locked Submit says why on the button, naming the failing check
+test('a locked Submit names its first failing check in plain words', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { submitLabel } = await import('../js/ui/puzzle.js');
+  const { COPY } = await import('../js/ui/copy.js');
+  assert.deepEqual(submitLabel({ valid: false, problems: ['unstable'] }), { text: "Can't submit: the structure does not stand", blocked: true });
+  assert.equal(submitLabel({ valid: false, problems: ['home-full', 'unstable'] }).text, "Can't submit: the structure does not stand", 'the first check in order is named');
+  assert.deepEqual(submitLabel({ valid: true, problems: [] }), { text: COPY.puzzleSubmit, blocked: false });
+  assert.deepEqual(submitLabel(null), { text: COPY.puzzleSubmit, blocked: false }, 'still scoring');
+  assert.equal(submitLabel({ valid: false, problems: ['unstable'] }, true).blocked, false, 'par shown');
+  assert.match(css, /#puzzleSubmit\.is-blocked \{ white-space: normal;/);
+});
