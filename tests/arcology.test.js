@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_STARTER_SPARE, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES, ARCOLOGY_UTILITY_PER_CELL,
-  ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE,
+  ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE,
+  ARCOLOGY_POWER_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SLOT_DEMAND,
 } from '../js/config.js';
 import {
   basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, unhappyKeys, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
@@ -27,9 +28,11 @@ test('capacity: the base allowance plus rent by rarity; pieces cost per cell of 
   const mixed = capacityOf(['common', 'rare', 'landmark', 'exotic']);
   assert.equal(mixed.rent, ARCOLOGY_RENT.common + ARCOLOGY_RENT.rare + ARCOLOGY_RENT.landmark + ARCOLOGY_RENT.exotic);
   assert.equal(mixed.total, ARCOLOGY_BASE_BRICKS + mixed.rent);
+  // Run F4D: the basic tank and generator have a fixed price (Ken's brief); the rest stay per cell
+  const fixed = { water: ARCOLOGY_SOURCE_BRICKS.water, power: ARCOLOGY_SOURCE_BRICKS.power };
   for (const entry of basicPieces()) {
     const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(entry.variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
-    assert.equal(entry.bricks, cellsOf(entry.variant) * perCell + residentCapacity(entry.variant) * ARCOLOGY_SHELTER_PER_SLOT, entry.id);
+    assert.equal(entry.bricks, fixed[entry.id] ?? cellsOf(entry.variant) * perCell + residentCapacity(entry.variant) * ARCOLOGY_SHELTER_PER_SLOT, entry.id);
   }
   // Shelter: 3 more per resident slot; the 2 room Home is 1 + 6, a Studio 1 + 3
   assert.equal(basicById('home').bricks, 1 + 2 * ARCOLOGY_SHELTER_PER_SLOT);
@@ -39,7 +42,8 @@ test('capacity: the base allowance plus rent by rarity; pieces cost per cell of 
   // Volume, not footprint: a 2x2x2 piece is 8 cells; the two story stair is 2
   assert.equal(cellsOf({ fp: '2x2', h: 2 }), 8);
   assert.equal(brickCost({ family: 'core', fp: '2x2', h: 2 }), 8 * ARCOLOGY_BRICKS_PER_CELL);
-  assert.equal(brickCost({ family: 'tank', fp: '1x1', h: 1 }), ARCOLOGY_UTILITY_PER_CELL);
+  assert.equal(brickCost({ family: 'tank', fp: '1x1', h: 1 }), ARCOLOGY_SOURCE_BRICKS.water);
+  assert.equal(brickCost({ family: 'smallpump', fp: '1x1', h: 1 }), ARCOLOGY_UTILITY_PER_CELL);
   assert.equal(basicById('stair').bricks, 2 * ARCOLOGY_BRICKS_PER_CELL);
   for (const id of ['pump', 'relay', 'power', 'water']) assert.ok(ARCOLOGY_UTILITY_FAMILIES.includes(basicById(id).variant.family), `${id} is a utility`);
   // Owned pieces by rarity: per cell plus a base
@@ -89,16 +93,22 @@ test('rent: half while unhappy at the last filing; a perk moves it within its li
   assert.ok(Math.abs(rentShift({ type: 'rent', size: 99 })) <= ARCOLOGY_RENT_PERK_LIMIT);
 });
 
-test('balance: housing a Common with basic pieces costs about 5 Bricks, under its rent', () => {
-  // Per resident (Ken, Run F2R: shelter costs something, about 5 with infrastructure):
-  // a 2 room Home with structure under it and half a stair, and a quarter of one power source, tank, pump and relay, shared by its 2 residents
+test('balance: past the Core, housing a Common on Common special sources stays under its rent', () => {
+  // Run F4D: sources are finite, so a resident pays for the slots of supply it uses (the F2R model shared one tank by 4 homes)
+  // Per resident: a 2 room Home with structure under it and half a stair, a quarter of a pump and relay, and one slot each of water and power
   const homes = 4;
   const slots = residentCapacity(basicById('home').variant);
-  const utilities = ['power', 'water', 'pump', 'relay'].reduce((sum, id) => sum + basicById(id).bricks, 0) / homes;
+  const network = ['pump', 'relay'].reduce((sum, id) => sum + basicById(id).bricks, 0) / homes;
   const structure = basicById('block').bricks + basicById('stair').bricks / 2;
-  const perCommon = (basicById('home').bricks + structure + utilities) / slots;
-  assert.ok(perCommon >= 4 && perCommon <= 6, `${perCommon} Bricks`);
-  assert.ok(perCommon < ARCOLOGY_RENT.common, 'every rent leaves a surplus');
+  const shelter = (basicById('home').bricks + structure) / slots + network / slots;
+  // A Common rain catcher and wind turbine, per slot they supply
+  const perSlot = (family, fp, h, units) => ownedBrickCost({ family, fp, h }, 'common') / units;
+  const special = perSlot('raincatcher', '1x1', 1, ARCOLOGY_WATER_SUPPLY.rain) + perSlot('turbine', '1x1', 2, ARCOLOGY_POWER_SUPPLY.turbine);
+  const perCommon = shelter + special * ARCOLOGY_SLOT_DEMAND.water;
+  assert.ok(perCommon < ARCOLOGY_RENT.common, `every rent leaves a surplus: ${perCommon} Bricks`);
+  // The basic tank and generator are a stopgap: dearer per slot than the special sources
+  const basic = ARCOLOGY_SOURCE_BRICKS.water / ARCOLOGY_WATER_SUPPLY.tank + ARCOLOGY_SOURCE_BRICKS.power / ARCOLOGY_POWER_SUPPLY.generator;
+  assert.ok(basic > special, `basic ${basic}, special ${special} per slot`);
 });
 
 test('owned pieces: copies are counted per piece, never more placed than owned; homes need room', () => {
@@ -138,8 +148,12 @@ test('starter: the same seed gives the same starter; it fits its allowance, has 
     const puzzle = arcologyPuzzle({ seed, groups: [], residents: [] });
     const modules = layoutModules(puzzle, planLayout(plan));
     assert.equal(modules.reduce((sum, instance) => sum + residentCapacity(instance), 0), 2);
+    // Run F4D: the Core is the one source; the starter holds no tank or generator of its own
     const families = modules.map((instance) => instance.family);
-    for (const family of ['generator', 'tank', 'farm']) assert.equal(families.filter((entry) => entry === family).length, 1, family);
+    assert.equal(families.filter((entry) => entry === 'farm').length, 1, 'farm');
+    for (const family of ['generator', 'tank']) assert.equal(families.filter((entry) => entry === family).length, 0, family);
+    assert.deepEqual(plan.core, ARCOLOGY_CORE.cell);
+    assert.equal(modules.filter((instance) => instance.hub).length, 1, 'one Core');
     // Two residents housed: both needs met on the drawn lines alone
     const residents = ['o1', 'o2'].map((id, index) => residentRecord(rollResident(seed + index, id, { amenities: [], others: [], names: [] }), null));
     const homes = modules.filter((instance) => residentCapacity(instance) > 0).flatMap((instance) => Array(residentCapacity(instance)).fill(instance.id));
@@ -225,6 +239,6 @@ test('starter fit: with shelter prices, ten players\' starters still leave at le
     const plan = starterPlan(starterSeed(player, '2026-12-03'));
     const used = bricksUsed(plan.pieces);
     assert.ok(ARCOLOGY_BASE_BRICKS - used >= ARCOLOGY_STARTER_SPARE, `player ${player}: ${used} Bricks`);
-    assert.ok(used > ARCOLOGY_BASE_BRICKS / 2, 'shelter is part of the starter price');
+    assert.ok(used > 2 * ARCOLOGY_SHELTER_PER_SLOT, 'shelter is part of the starter price');
   }
 });

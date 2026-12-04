@@ -636,6 +636,16 @@ export const ARCOLOGY_WIRE_BUDGET = 5; // draft: drawn wire reach from a source 
 export const ARCOLOGY_PUMP_HEAD = { smallpump: 6 }; // draft: pump head by family in the Arcology (Daily 9)
 export const HOME_DEMAND_FLOOR = 0.25; // least water or power a home needs after cuts
 
+// Arcology supply (0.4, Run F4D): every value is a draft; units are resident slots, the Daily and Infinite keep their own
+export const ARCOLOGY_SLOT_DEMAND = { water: 1, power: 1 }; // draft: water and power a home needs per resident slot
+export const ARCOLOGY_WATER_SUPPLY = { tank: 2, rain: 3, spring: 3, roof: 0, pumptank: 3, pumproom: 4, well: 3 }; // draft: units per water source row
+export const ARCOLOGY_POWER_SUPPLY = { generator: 2, turbine: 3, solar: 3, wheel: 3 }; // draft: units per power source family
+export const ARCOLOGY_CORE = { family: 'core', fp: '1x1', h: 2, seed: 4111, id: 1, cell: [0, 0], rot: 0 }; // the fixed Core piece and its home cell
+export const ARCOLOGY_CORE_SUPPLY = { water: 4, power: 4, head: 6 }; // draft: Core water and power units, pump head of its water
+export const ARCOLOGY_SOURCE_BRICKS = { water: 6, power: 6 }; // draft: Bricks of the basic tank and generator
+export const ARCOLOGY_CORE_SEARCH = 6; // rings searched for a free Core cell in an older Arcology
+export const ARCOLOGY_CORE_TRIES = 8; // free cells an older Arcology's Core is tried on before the best is kept
+
 // Perks (0.4, Run F4a): every value below is a draft for Ken to tune; names and lines are in ui/copy.js
 export const PERK_TIERS = ['general', 'rare', 'landmark', 'exotic']; // perk tiers, lowest first
 export const PERK_KINDS = ['utility', 'economy', 'social', 'luck', 'trade-off', 'unique']; // perk kinds, panel order

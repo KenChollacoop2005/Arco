@@ -3,16 +3,19 @@ import {
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
+  ARCOLOGY_CORE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
-import { variantKey, FOOTPRINTS } from './grid.js';
+import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
+import { checkPlacement } from './placement.js';
 import { pieceVariant, acceptingFaces, perkSize } from './owned.js';
 import { createBuild } from './build.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
-import { serviceBase, emptyWiring, parseWiring } from './wiring.js';
+import { serviceBase, emptyWiring, parseWiring, mapWiring, checkWiring } from './wiring.js';
 import { structureResults } from './residents.js';
 import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
+import { attachFx } from './fx.js';
 import { specialOf } from './specials.js';
 
 const PERCENT = 100; // perk rent shares are in percent
@@ -21,10 +24,8 @@ const STARTER_SALT = 0xa2c0; // keeps starter rolls apart from other rolls
 const RESIDENT_PREFIX = 'o'; // resident ids in a plan: o and the owned row id
 const STARTER_HOMES = 2; // resident room the starter always has
 const FILLER_IDS = ['block', 'slab']; // plain basic pieces the starter fills with
-const FILLER_FAMILIES = ['core', 'deck']; // their families
-const RAISED = ['water']; // gravity water stands on a filler so it can fall to the homes
-const WATER_FAMILY = 'tank'; // family of the basic water source
-const FALLBACK = [['block', 0, 0, 0], ['water', 0, 0, 0], ['home', 0, 1, 0], ['farm', -1, 0, 0], ['power', 1, 0, 0]]; // a starter known to serve everything: id, cell, turn
+const FALLBACK = [['block', 1, 0, 0], ['home', 0, 1, 0], ['farm', -1, 0, 0]]; // a starter known to serve everything beside the Core: id, cell, turn
+const SOURCE_PRICES = { tank: 'water', generator: 'power' }; // basic sources with a fixed price, by family
 const SERVED = 'full'; // service status of a fully served module
 const FULL_FACADE = 15; // mask with every side a facade, where home ports sit
 
@@ -38,8 +39,18 @@ export const starterSeed = (playerId, date) => mixSeed(hashString(String(playerI
 // Volume in cells: footprint cells times stories
 export const cellsOf = (variant) => (FOOTPRINTS[variant.fp] || [[0, 0]]).length * Math.max(1, variant.h | 0);
 
-// Bricks a basic piece uses while built: per cell of volume, utilities dearer
+// The Arcology Core: a fixed piece at its cell, never moved, removed or skinned
+export function coreInstance(cell = ARCOLOGY_CORE.cell) {
+  const variant = normalizeVariant({ family: ARCOLOGY_CORE.family, fp: ARCOLOGY_CORE.fp, h: ARCOLOGY_CORE.h, seed: ARCOLOGY_CORE.seed, mask: FULL_FACADE, hub: 1 });
+  return { ...variant, id: ARCOLOGY_CORE.id, x: cell[0], y: cell[1], z: 0, rot: ARCOLOGY_CORE.rot };
+}
+export const isCore = (instance) => !!instance && !!instance.hub;
+// Cell of a plan's Core; plans from before the Core have none
+export const coreCellOf = (plan) => (plan && Array.isArray(plan.core) ? plan.core : null);
+
+// Bricks a basic piece uses while built: per cell of volume, utilities dearer, basic sources at a fixed price
 export function brickCost(variant) {
+  if (SOURCE_PRICES[variant.family]) return ARCOLOGY_SOURCE_BRICKS[SOURCE_PRICES[variant.family]];
   const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
   return cellsOf(variant) * perCell + shelterCost(variant);
 }
@@ -129,7 +140,8 @@ export function bricksBreakdown(pieces, groups = [], effects = null) {
 // Plan pieces as module instances, ids from 1000
 export function planModules(plan, groups = []) {
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
-  return plan.pieces.map((piece, index) => (variants.has(piece.key) ? { ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 } : null)).filter(Boolean);
+  const core = coreCellOf(plan) ? [coreInstance(plan.core)] : [];
+  return core.concat(plan.pieces.map((piece, index) => (variants.has(piece.key) ? { ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 } : null)).filter(Boolean));
 }
 
 // What the effects need to know of each placed piece: owned or basic, rarity, seed, special
@@ -194,12 +206,13 @@ export function effectsSpec(groups, owned = {}, wantsMet = []) {
 }
 
 // Scoring stand-in for the shared puzzle rules: no site, the owned and basic pieces as the tray, drawn lines only
-export function arcologyPuzzle({ seed, groups, residents, effects = null }) {
+// core: the Core's cell; it is the one site piece, an anchor the player cannot move
+export function arcologyPuzzle({ seed, groups, residents, effects = null, core = ARCOLOGY_CORE.cell }) {
   return {
     ...(effects ? { effects } : {}),
     id: 'arcology',
     seed: arcologySeedText(seed),
-    site: [],
+    site: [coreInstance(core)],
     stream: null,
     wires: emptyWiring(),
     par: null,
@@ -219,11 +232,15 @@ export function cleanPlan(raw) {
   if (!wires) return null;
   const skins = raw.skins && typeof raw.skins === 'object' ? raw.skins : {};
   if (!Object.values(skins).every((value) => typeof value === 'string' && value.length > 0)) return null;
+  // The Core's cell: two whole numbers on the plinth, or none in a plan from before it
+  const core = raw.core === undefined ? null : raw.core;
+  if (core !== null && !(Array.isArray(core) && core.length === 2 && core.every(Number.isInteger) && cellInPlinth(core[0], core[1]))) return null;
   return {
     pieces: raw.pieces.map((piece) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3 })),
     residents: Object.fromEntries(Object.entries(residents).filter(([, home]) => home !== null)),
     wires,
     skins: { ...skins },
+    ...(core ? { core: [...core] } : {}),
   };
 }
 
@@ -344,7 +361,7 @@ function starterPicks(rng) {
   const homes = rng.next() < 0.5 ? ['home'] : ['studio', 'studio'];
   const fillers = Array.from({ length: rng.int(...ARCOLOGY_STARTER_FILLERS) }, () => rng.pick(FILLER_IDS));
   const stair = rng.next() < ARCOLOGY_STARTER_STAIR ? ['stair'] : [];
-  const picks = [...fillers, 'water', ...homes, 'farm', 'power', ...stair];
+  const picks = [...fillers, ...homes, 'farm', ...stair];
   // Extras drop out until the limit is met
   const cost = (list) => list.reduce((sum, id) => sum + basicById(id).bricks, 0);
   while (cost(picks) > ARCOLOGY_STARTER_LIMIT) {
@@ -358,13 +375,15 @@ function starterPicks(rng) {
 const NEXT_CELLS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]; // a cell and its four neighbours
 const besideOf = (list) => [...new Map(list.flatMap((instance) => NEXT_CELLS.map(([dx, dy]) => [`${instance.x + dx},${instance.y + dy}`, [instance.x + dx, instance.y + dy]]))).values()];
 
-// Cells beside or on what stands, seeded; water tries filler tops first, the rest the cells by the water
-function candidateCells(rng, modules, id) {
-  if (modules.length === 0) return [[0, 0], [-1, 0], [0, -1], [-1, -1]];
-  const near = RAISED.includes(id)
-    ? modules.filter((instance) => FILLER_FAMILIES.includes(instance.family)).map((instance) => [instance.x, instance.y])
-    : besideOf(modules.filter((instance) => instance.family === WATER_FAMILY));
+// Cells beside the Core first, then beside or on what stands, seeded
+function candidateCells(rng, modules) {
+  const near = besideOf(modules.filter(isCore));
   return [...rng.shuffle(near), ...rng.shuffle(besideOf(modules))];
+}
+
+// Arcology rules on a structure's modules, so supply is judged as the player will see it
+export function withArcologyRules(modules) {
+  return attachFx(modules, computeEffects({ modules, arcology: true }));
 }
 
 // Homes with room for the starter's residents get water and power; the farm gets water
@@ -381,15 +400,18 @@ function servedStarter(seed, build) {
   const room = modules.reduce((sum, instance) => sum + residentCapacity(instance), 0);
   if (room !== STARTER_HOMES) return null;
   const seedText = arcologySeedText(seed);
-  const base = serviceBase(modules);
-  const wires = keepPassing(base, prewire(base, structureResults(modules, seedText, {}, { base }).services, seedText));
-  const served = structureResults(modules, seedText, {}, { wiring: wires, base, auto: false, decor: false });
+  const ruled = withArcologyRules(modules.map((instance) => ({ ...instance })));
+  const base = serviceBase(ruled);
+  withArcologyRules(base.modules);
+  const wires = keepPassing(base, prewire(base, structureResults(ruled, seedText, {}, { base }).services, seedText));
+  const served = structureResults(ruled, seedText, {}, { wiring: wires, base, auto: false, decor: false });
   return starterServed(modules, served) ? { modules, wires } : null;
 }
 
 const starterBuild = () => {
-  const build = createBuild([], { cap: Infinity });
-  build.setRules({ keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
+  const core = coreInstance();
+  const build = createBuild([core], { cap: Infinity });
+  build.setRules({ locked: new Set([core.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
   return build;
 };
 
@@ -410,7 +432,7 @@ function tryStarter(seed, attempt) {
   for (const id of starterPicks(rng)) {
     const { variant } = basicById(id);
     let placed = false;
-    for (const [cellX, cellY] of candidateCells(rng, build.modules, id)) {
+    for (const [cellX, cellY] of candidateCells(rng, build.modules)) {
       const ghost = build.ghostCell(variant, cellX, cellY, rng.int(0, 3));
       if (!ghost.ok) continue;
       if (build.place(ghost.instance).ok) {
@@ -424,17 +446,134 @@ function tryStarter(seed, attempt) {
   return servedStarter(seed, build);
 }
 
-// The first Arcology: a few basic pieces under the starter limit, room for exactly two, lines that serve them
+// The first Arcology: a few basic pieces round the Core under the starter limit, room for exactly two, lines from the Core that serve them
 export function starterPlan(seed) {
   for (let attempt = 0; attempt <= ARCOLOGY_STARTER_TRIES; attempt++) {
     const found = attempt < ARCOLOGY_STARTER_TRIES ? tryStarter(seed >>> 0, attempt) : fallbackStarter(seed >>> 0);
     if (!found) continue;
-    const ordered = found.modules.slice().sort((first, second) => first.id - second.id);
+    const ordered = found.modules.filter((instance) => instance.id >= PIECE_ID_BASE).sort((first, second) => first.id - second.id);
     const pieces = ordered.map((instance) => ({ key: variantKey(instance), cell: [instance.x, instance.y, instance.z], rot: instance.rot & 3 }));
-    return { pieces, residents: {}, wires: found.wires, skins: {}, attempt };
+    return { pieces, residents: {}, wires: found.wires, skins: {}, core: [...ARCOLOGY_CORE.cell], attempt };
   }
   return null;
 }
 
 // Faces a basic or owned piece accepts neighbours on, for the skin drawer
 export const facesOf = (variant) => acceptingFaces(variant);
+
+// Cells round the plinth centre, nearest ring first
+function coreCells() {
+  const cells = [];
+  for (let ring = 0; ring <= ARCOLOGY_CORE_SEARCH; ring++) {
+    for (let cellY = -ring; cellY <= ring; cellY++) for (let cellX = -ring; cellX <= ring; cellX++) if (Math.max(Math.abs(cellX), Math.abs(cellY)) === ring && cellInPlinth(cellX, cellY)) cells.push([cellX, cellY]);
+  }
+  return cells.map((cell) => [cell[0] + ARCOLOGY_CORE.cell[0], cell[1] + ARCOLOGY_CORE.cell[1]]);
+}
+
+// Indices of the lines that pass on a structure
+const passingLines = (modules, wiring) => new Set(checkWiring(serviceBase(modules), wiring).connections.map((result, index) => (result.ok ? index : -1)).filter((index) => index >= 0));
+
+// Free cells for the Core that keep every passing line passing: the given cells first, then nearest the centre; at most limit of them
+export function coreSpots(modules, wiring, first = [], limit = ARCOLOGY_CORE_TRIES) {
+  const world = worldFromModules(modules);
+  const before = passingLines(modules, wiring);
+  const found = [];
+  const seen = new Set();
+  for (const cell of [...first, ...coreCells()]) {
+    if (seen.has(cell.join(','))) continue;
+    seen.add(cell.join(','));
+    if (found.length >= limit) break;
+    const core = coreInstance(cell);
+    if (!checkPlacement(world, core, { ignoreCap: true }).ok) continue;
+    const after = passingLines([core, ...modules], wiring);
+    if ([...before].every((index) => after.has(index))) found.push(cell);
+  }
+  return found;
+}
+
+// Lines from a Core at this cell to what the removed sources fed: added and missed targets
+function coreLines(modules, wiring, cell, targets, seed) {
+  const ruled = withArcologyRules([coreInstance(cell), ...modules.map((instance) => ({ ...instance }))]);
+  const base = serviceBase(ruled);
+  const seedText = arcologySeedText(seed);
+  const offered = prewire(base, structureResults(ruled, seedText, {}, { base }).services, seedText).connections;
+  // Each target's shortest chain of offered lines from the Core, of its own type
+  const chosen = new Set();
+  for (const target of targets) {
+    const path = chainFrom(offered.filter((line) => line.type === target.type), ARCOLOGY_CORE.id, target.module);
+    if (path) for (const line of path) chosen.add(line);
+  }
+  let added = offered.filter((line) => chosen.has(line));
+  // New lines that break a rule drop out; the player's own lines stay as they were
+  for (;;) {
+    const checked = checkWiring(base, { connections: [...wiring.connections, ...added], cuts: wiring.cuts }).connections.slice(wiring.connections.length);
+    if (checked.every((result) => result.ok)) break;
+    added = added.filter((line, index) => checked[index].ok);
+  }
+  const reached = (target) => !!chainFrom(added.filter((line) => line.type === target.type), ARCOLOGY_CORE.id, target.module);
+  return { cell, added, missed: targets.filter((target) => !reached(target)) };
+}
+
+// Lines on the shortest chain between two modules, or null; repeated lines between the same ports come along
+function chainFrom(lines, start, goal) {
+  const via = new Map([[start, null]]);
+  const queue = [start];
+  while (queue.length > 0 && !via.has(goal)) {
+    const id = queue.shift();
+    for (const line of lines) {
+      const other = line.a.module === id ? line.b.module : line.b.module === id ? line.a.module : null;
+      if (other === null || via.has(other)) continue;
+      via.set(other, line);
+      queue.push(other);
+    }
+  }
+  if (!via.has(goal)) return null;
+  const path = [];
+  for (let id = goal; via.get(id); ) {
+    const line = via.get(id);
+    path.push(...lines.filter((other) => sameEnds(other, line)));
+    id = line.a.module === id ? line.b.module : line.a.module;
+  }
+  return path;
+}
+const endText = (end) => `${end.module}.${end.index}`;
+const sameEnds = (first, second) => [endText(first.a), endText(first.b)].sort().join() === [endText(second.a), endText(second.b)].sort().join();
+
+// An Arcology plan from before the Core, with the Core added: the starter's basic tank and generator (the first of each) taken out,
+// their lines redrawn from the Core, everything else kept. Returns {plan, removed, cell, redrawn, missed} or null
+export function migratePlan(raw, seed) {
+  const plan = cleanPlan(raw);
+  if (!plan) return null;
+  if (coreCellOf(plan)) return { plan, removed: [], cell: plan.core, redrawn: 0, missed: [] };
+  const sources = ['water', 'power'].map((id) => plan.pieces.findIndex((piece) => piece.key === basicById(id).key)).filter((index) => index >= 0);
+  const removed = new Set(sources.map((index) => PIECE_ID_BASE + index));
+  const remap = new Map();
+  const pieces = [];
+  plan.pieces.forEach((piece, index) => {
+    if (removed.has(PIECE_ID_BASE + index)) return;
+    remap.set(PIECE_ID_BASE + index, PIECE_ID_BASE + pieces.length);
+    pieces.push(piece);
+  });
+  const mapId = (id) => (id < PIECE_ID_BASE ? id : remap.has(id) ? remap.get(id) : null);
+  // What the removed sources fed: the other end and type of each of their lines
+  const targets = [];
+  for (const line of plan.wires.connections) {
+    const gone = [line.a, line.b].find((end) => removed.has(end.module));
+    const other = [line.a, line.b].find((end) => !removed.has(end.module));
+    if (gone && other && !targets.some((entry) => entry.module === mapId(other.module) && entry.type === line.type)) targets.push({ module: mapId(other.module), type: line.type });
+  }
+  const residents = Object.fromEntries(Object.entries(plan.residents).map(([key, home]) => [key, mapId(home)]).filter(([, home]) => home !== null));
+  const kept = { ...plan, pieces, residents, wires: mapWiring(plan.wires, mapId) };
+  const modules = planModules(kept);
+  // Where the starter's sources stood on the plinth first, then nearest the centre; the first spot that redraws every line, else the one that misses fewest
+  const groundCells = sources.map((index) => plan.pieces[index]).filter((piece) => piece.cell[2] === 0).map((piece) => [piece.cell[0], piece.cell[1]]);
+  let best = null;
+  for (const cell of coreSpots(modules, kept.wires, groundCells)) {
+    const tried = coreLines(modules, kept.wires, cell, targets, seed);
+    if (!best || tried.missed.length < best.missed.length) best = tried;
+    if (best.missed.length === 0) break;
+  }
+  if (!best) return null;
+  const wires = { connections: [...kept.wires.connections, ...best.added], cuts: kept.wires.cuts };
+  return { plan: { ...kept, wires, core: best.cell }, removed: sources, cell: best.cell, redrawn: best.added.length, missed: best.missed };
+}

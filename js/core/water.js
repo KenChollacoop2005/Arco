@@ -1,12 +1,12 @@
 import {
   CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS, WATER_QUARTERS, WATER_STEP, GRAVITY_HEAD, HEAD_PER_CELL, HEAD_PER_STORY_UP,
-  WATER_SOURCES, SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON,
+  WATER_SOURCES, SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON, ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
 import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './grid.js';
-import { FAMILIES, hasPump, PT_WATER } from './catalog.js';
+import { FAMILIES, hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
-import { fxOf, pumpHead, demandWith } from './fx.js';
+import { fxOf, pumpHead, demandWith, sourceUnits, slotDemand } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -204,23 +204,30 @@ export function consumerStatus(node, solved, inLinks, noLink) {
   return report;
 }
 
+// A source with its own head (the Arcology Core, a lifted source) pushes like a pump
+const pushed = (node) => node.kind === 'source' && node.head !== null && node.head !== undefined;
+
 // Source, pump, main and consumer roles of one module
 function rolesOf(instance, roofOpen, powered, extra = {}) {
   const roles = [];
   const fx = fxOf(instance);
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
   const live = !powered || powered.has(instance.id);
-  if (pump && !live && UNPOWERED_TANKS.includes(instance.family)) {
+  const units = (row) => sourceUnits(instance, 'water', row, WATER_SOURCES[row][0]);
+  if (instance.hub) {
+    // The Arcology Core pushes its fixed share at its own head, no power needed
+    roles.push({ kind: 'source', supply: ARCOLOGY_CORE_SUPPLY.water + fx.supply, head: ARCOLOGY_CORE_SUPPLY.head + fx.head, row: 'core' });
+  } else if (pump && !live && UNPOWERED_TANKS.includes(instance.family)) {
     // An unpowered pumped tank still drains its own water by gravity
-    roles.push({ kind: 'source', supply: WATER_SOURCES[pump][0], head: null, row: pump, pumpOff: true });
+    roles.push({ kind: 'source', supply: units(pump), head: null, row: pump, pumpOff: true });
   } else if (pump && !live) {
     roles.push({ kind: 'main', supply: 0, head: null, row: pump, pumpOff: true });
   } else if (pump) {
-    const [own, , throughput] = WATER_SOURCES[pump];
-    roles.push({ kind: 'pump', supply: own + fx.supply, head: pumpHead(instance, pump), throughput, row: pump });
+    const [, , throughput] = WATER_SOURCES[pump];
+    roles.push({ kind: 'pump', supply: units(pump) + fx.supply, head: pumpHead(instance, pump), throughput, row: pump });
   } else if (SOURCE_FAMILIES[instance.family]) {
     // A lifted source pushes like a pump at gravity head, so it may climb a story
-    roles.push({ kind: 'source', supply: WATER_SOURCES[SOURCE_FAMILIES[instance.family]][0] + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: SOURCE_FAMILIES[instance.family] });
+    roles.push({ kind: 'source', supply: units(SOURCE_FAMILIES[instance.family]) + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: SOURCE_FAMILIES[instance.family] });
   } else if (fx.rain > 0) {
     roles.push({ kind: 'source', supply: fx.rain, head: null, row: 'rain' });
   }
@@ -228,10 +235,11 @@ function rolesOf(instance, roofOpen, powered, extra = {}) {
   // A raised wheel passes water on; what passes by gravity turns it
   if (WHEEL_JUNCTIONS.includes(instance.family)) roles.push({ kind: 'main', supply: 0, head: null, wheel: true });
   const cells = instanceCells(instance).length;
-  const demand = demandWith((DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0), extra[instance.id] || 0);
+  const perSlot = slotDemand(instance, 'water', residentCapacity(instance));
+  const demand = demandWith(perSlot !== null ? perSlot : (DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0), extra[instance.id] || 0);
   if (demand > 0) roles.push({ kind: 'consumer', supply: 0, head: null, demand });
   // A flat roof with nothing on it sheds rain from its gutter
-  if (roofOpen && FAMILIES[instance.family].stack && roles.every((role) => role.kind === 'consumer')) roles.push({ kind: 'source', supply: WATER_SOURCES.roof[0], head: null, row: 'roof', roof: true });
+  if (roofOpen && FAMILIES[instance.family].stack && units('roof') > 0 && roles.every((role) => role.kind === 'consumer')) roles.push({ kind: 'source', supply: units('roof'), head: null, row: 'roof', roof: true });
   // A water pass-through carries water on and never refills head
   if (instance.pt === PT_WATER) roles.push({ kind: 'main', supply: 0, head: null, pass: true });
   return roles;
@@ -350,7 +358,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
   // Trickle off: surplus stays unused, nothing falls
   for (const node of nodes) node.spill = !TRICKLE_ON ? [] : spillOf(world, node, node.members.map((id) => byId.get(id)), consumerAt, context);
   // Estimated water and head at each node while building
-  const estimate = new Map(nodes.map((node) => [node.id, { units: node.kind === 'source' ? node.supply : node.kind === 'pump' ? node.supply : 0, head: node.kind === 'pump' ? node.head : GRAVITY_HEAD, gravity: node.kind !== 'pump', used: 0, entry: null }]));
+  const estimate = new Map(nodes.map((node) => [node.id, { units: node.kind === 'source' ? node.supply : node.kind === 'pump' ? node.supply : 0, head: node.kind === 'pump' || pushed(node) ? node.head : GRAVITY_HEAD, gravity: node.kind !== 'pump' && !pushed(node), used: 0, entry: null }]));
   const links = [];
   const downstream = (from, to) => {
     const seen = new Set([to]);

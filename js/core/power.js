@@ -1,10 +1,11 @@
 import {
   CELL_MM, WATER_QUARTERS, POWER_SUPPLY, TURBINE_FLOOR_SUPPLY, SOLAR_FLOOR_SUPPLY, FLOOR_SUPPLY_STEP, FIRST_FLOOR, WHEEL_PER_UNIT, WHEEL_UP_CAP, POWER_RELAYS, POWER_DEMAND,
   POWER_FANOUT, POWER_CHILD_FANOUT, MAX_CHAIN_LINKS, REJOIN_CHANCE, POWER_SHORT_REACH, POWER_JITTER, POWER_OVERBOOK, WIRE_SLACK, WIRE_CABLES, MAX_WIRES_PER_PAIR,
+  ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
-import { fxOf, demandWith } from './fx.js';
+import { fxOf, demandWith, sourceUnits, slotDemand } from './fx.js';
 import { lightDemand } from './lights.js';
-import { hasPump } from './catalog.js';
+import { hasPump, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { splitWater, topoOrder } from './water.js';
 import { makeString } from './strings.js';
@@ -64,12 +65,15 @@ export function powerRole(instance, wheels = {}, extra = {}) {
   const family = instance.family;
   // Perk and special additions: more output, longer reach
   const fx = fxOf(instance);
-  if (FLOOR_TABLES[family]) return { kind: 'source', supply: heightBonus(instance).supply + fx.power, reach: POWER_SUPPLY[family][1] + fx.budget };
-  if (family === 'generator') return { kind: 'source', supply: POWER_SUPPLY.generator[0] + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
-  if (family === 'wheel') return { kind: 'source', supply: POWER_SUPPLY.wheel[0] + fx.power, reach: POWER_SUPPLY.wheel[1] + fx.budget };
+  // The Arcology Core supplies a fixed share; the Arcology fixes every other source's units too
+  if (instance.hub) return { kind: 'source', supply: ARCOLOGY_CORE_SUPPLY.power + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
+  if (FLOOR_TABLES[family]) return { kind: 'source', supply: sourceUnits(instance, 'power', family, heightBonus(instance).supply) + fx.power, reach: POWER_SUPPLY[family][1] + fx.budget };
+  if (family === 'generator') return { kind: 'source', supply: sourceUnits(instance, 'power', family, POWER_SUPPLY.generator[0]) + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
+  if (family === 'wheel') return { kind: 'source', supply: sourceUnits(instance, 'power', family, POWER_SUPPLY.wheel[0]) + fx.power, reach: POWER_SUPPLY.wheel[1] + fx.budget };
   if (family === 'wheelup') return { kind: 'source', supply: Math.min(WHEEL_UP_CAP, Math.floor((wheels[instance.id] || 0) * WHEEL_PER_UNIT * 2) / 2), reach: POWER_SUPPLY.wheelup[1] };
   if (POWER_RELAYS[family]) return { kind: 'relay', reach: POWER_RELAYS[family][0] + fx.budget, throughput: POWER_RELAYS[family][1] };
-  const base = family === 'plant' ? (hasPump(instance) ? POWER_DEMAND.plantpump : 0) : POWER_DEMAND[family] || 0;
+  const perSlot = slotDemand(instance, 'power', residentCapacity(instance));
+  const base = perSlot !== null ? perSlot : family === 'plant' ? (hasPump(instance) ? POWER_DEMAND.plantpump : 0) : POWER_DEMAND[family] || 0;
   // Lights draw power all day, the module's own and strung from it
   const demand = demandWith(base + lightDemand(instance), extra[instance.id] || 0);
   return demand > 0 ? { kind: 'consumer', demand } : null;

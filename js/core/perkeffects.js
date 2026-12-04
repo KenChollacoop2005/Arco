@@ -1,7 +1,7 @@
 import {
   PERKS, PUMP_KINDS, POWER_RELAYS, SOURCE_FAMILIES, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, AMENITY_FUNCTIONS, PERK_AMENITY_GROUPS, PERK_QUIET_WANTS,
   DOG_TERRACE_FAMILIES, STRUCTURE_FAMILIES, FARM_FAMILIES, PERK_SAVE_RARITIES, PREFERENCE_FAMILIES, PREFERENCE_HAPPY, PREFERENCE_BOOST, DEFAULT_RESIDENT_RARITY,
-  SPECIAL_MODULES,
+  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY,
 } from '../config.js';
 import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -12,6 +12,7 @@ const PERCENT = 100; // perk shares are stored in percent
 const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
 const COMPANY_WANT = 2; // residents within reach a Chatterbox wants
 const PREFERENCE_PERK = 'preference'; // panel source for a housing preference
+const ARCOLOGY_RULES = Object.freeze({ supply: { water: ARCOLOGY_WATER_SUPPLY, power: ARCOLOGY_POWER_SUPPLY }, slot: ARCOLOGY_SLOT_DEMAND }); // finite supply, units per slot
 
 // Voxel and distance helpers on module instances
 function geometry(modules) {
@@ -41,7 +42,7 @@ function geometry(modules) {
 
 const isPump = (instance) => !!PUMP_KINDS[instance.family] && hasPump(instance);
 const isRelay = (instance) => !!POWER_RELAYS[instance.family];
-const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family];
+const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || !!instance.hub;
 const isIndustry = (instance) => !!FAMILIES[instance.family] && FAMILIES[instance.family].categories.includes('industrial');
 const isFarm = (instance) => FARM_FAMILIES.includes(instance.family);
 
@@ -74,7 +75,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   const deployed = residents.filter((resident) => resident.home !== null && resident.home !== undefined && byId.has(resident.home)).map((resident) => ({ ...resident, at: byId.get(resident.home) }));
   const ctx = { modules, geo, deployed, previous: previous || {} };
   const out = {
-    rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD } } : { budget: null, heads: {} },
+    rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
     clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {},

@@ -145,6 +145,9 @@ export const CROWN_FAMILIES = ['clinic', 'pharmacy', 'bathhouse', 'foodstall', '
 // True when a variant shows its roof feature: nothing on top and its seed picks the cap
 export const isCrowned = (variant) => CROWN_FAMILIES.includes(variant.family) && variant.crown !== 0 && amenityCapped(variant);
 
+// Family of the Arcology Core, marked by hub
+export const HUB_FAMILY = 'core';
+
 // Families kept in code but never generated or placed
 export const DISABLED_FAMILIES = ['wheelup'];
 
@@ -303,6 +306,8 @@ export function normalizeVariant(variant) {
   if (Number.isInteger(variant.ends) && variant.ends > 0 && END_FAMILIES.includes(variant.family) && !record.dock) record.ends = variant.ends & 15;
   // A worn skin's look seed; ports and function keep the piece's own seed
   if (Number.isInteger(variant.sk)) record.sk = variant.sk >>> 0;
+  // The Arcology Core: a core that supplies water and power
+  if (variant.hub && variant.family === HUB_FAMILY) record.hub = 1;
   return record;
 }
 

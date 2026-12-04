@@ -2,7 +2,7 @@ import {
   CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
   PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
-  PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM, PASS_PROTRUDE_MM, PORT_TIP_NEAR_MM,
+  PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM, PASS_PROTRUDE_MM, PORT_TIP_NEAR_MM, ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
 import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
@@ -326,6 +326,7 @@ export function headAt(modules, lines, port, seen = new Set()) {
   if (!instance || port.roof) return { head: GRAVITY_HEAD, gravity: true };
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
   if (pump) return { head: pumpHead(instance, pump), gravity: false };
+  if (instance.hub) return { head: ARCOLOGY_CORE_SUPPLY.head + fxOf(instance).head, gravity: false };
   if (SOURCE_FAMILIES[instance.family]) return { head: GRAVITY_HEAD, gravity: !fxOf(instance).lift };
   let best = null;
   const next = new Set([...seen, instance.id]);

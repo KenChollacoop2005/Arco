@@ -1,7 +1,7 @@
 import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR } from '../config.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
-const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, heads: Object.freeze({}), baseBudget: null });
+const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, heads: Object.freeze({}), baseBudget: null, arc: null });
 
 export const fxOf = (instance) => (instance && instance.fx) || NO_FX;
 
@@ -31,7 +31,22 @@ export function attachFx(modules, effects) {
     delete instance.fx;
     if (!effects) continue;
     const own = effects.fx[instance.id] || {};
-    instance.fx = { ...NO_FX, ...own, bends: { ...NO_FX.bends, ...(own.bends || {}) }, heads: effects.rules.heads, baseBudget: effects.rules.budget };
+    instance.fx = { ...NO_FX, ...own, bends: { ...NO_FX.bends, ...(own.bends || {}) }, heads: effects.rules.heads, baseBudget: effects.rules.budget, arc: effects.rules.arc || null };
   }
   return modules;
+}
+
+// Arcology supply rules on a module, or null in the Daily and Infinite
+export const arcOf = (instance) => fxOf(instance).arc;
+
+// Units a source supplies: the Arcology's fixed number when it sets one, else the world's own
+export function sourceUnits(instance, table, row, fallback) {
+  const arc = arcOf(instance);
+  return arc && arc.supply[table][row] !== undefined ? arc.supply[table][row] : fallback;
+}
+
+// Demand of a home in the Arcology, by resident slots; null elsewhere or for a non-home
+export function slotDemand(instance, need, slots) {
+  const arc = arcOf(instance);
+  return arc && slots > 0 ? slots * arc.slot[need] : null;
 }

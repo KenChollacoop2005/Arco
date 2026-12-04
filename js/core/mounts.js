@@ -417,12 +417,21 @@ function extraRules(variant, used, rng) {
 
 const portCache = new Map();
 
+// The Arcology Core: a water out low on each side, a power port on each side of its upper story
+const HUB_PORTS = [
+  { type: 'water-out', sides: 'any', each: 'side', zMm: [4, 9], along: [0.4, 0.6] },
+  { type: 'power', sides: 'any', each: 'side', zMm: [33, 42], along: [0.4, 0.6], capacity: 4 },
+];
+const NO_PORTS = []; // families without string ports
+// Port rules of a variant: the Core's own, else its family's
+export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : MOUNT_PORTS[variant.family] || NO_PORTS);
+
 // String ports of a variant in its local mesh frame, from its seed
-export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []) {
+export function variantMounts(variant, rules = portRulesOf(variant)) {
   // A skinned piece keeps the ports of its plain self
   if (variant.sk !== undefined) return variantMounts(normalizeVariant({ ...variant, sk: undefined, mask: 0 }), rules);
   const key = variantKey(variant);
-  if (rules === MOUNT_PORTS[variant.family] && portCache.has(key)) return portCache.get(key);
+  if (rules === portRulesOf(variant) && portCache.has(key)) return portCache.get(key);
   const ports = [];
   const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb) && !(rule.when === 'passPower' && variant.pt !== PT_POWER) && !(rule.when === 'passWater' && variant.pt !== PT_WATER);
   if (rules.some(applies)) {
@@ -458,7 +467,7 @@ export function variantMounts(variant, rules = MOUNT_PORTS[variant.family] || []
       if (port) add(rule, port);
     }
   }
-  if (rules === MOUNT_PORTS[variant.family]) portCache.set(key, ports);
+  if (rules === portRulesOf(variant)) portCache.set(key, ports);
   return ports;
 }
 
