@@ -1,11 +1,12 @@
 import {
-  PERKS, PERK_DRAW, PERK_SCALE, PERKS_PER_RESIDENT, PERK_LUCK_REPEAT, PERK_ROUND, PERK_CAPPED_STATS, MENTOR_LIMIT, PREFERENCE_CHANCE,
+  PERKS, PERK_DRAW, PERK_SCALE, PERKS_PER_RESIDENT, PERK_CHANCE, PERK_LUCK_REPEAT, PERK_ROUND, PERK_CAPPED_STATS, MENTOR_LIMIT, PREFERENCE_CHANCE,
   PREFERENCE_TYPES, DEFAULT_RESIDENT_RARITY, RESIDENT_RARITIES, EXOTICS,
 } from '../config.js';
 import { makeRng, mixSeed } from './rng.js';
 
 const PERK_SALT = 0x9e7c; // keeps perk rolls apart from other rolls
 const PREFERENCE_SALT = 0x4f1a; // keeps the housing preference roll apart
+const CHANCE_SALT = 0x7c3d; // keeps the perk chance roll apart, so drawn perks stay put
 const PERKS_VERSION = 1; // stored perks format
 const ROUND_DIGITS = 1e6; // float tidy after rounding to a step
 
@@ -43,7 +44,8 @@ function rollOne(rng, id, rarity) {
 
 // Perks for a newly acquired resident, from their seed and rarity; replays the same every time
 // exotic: a named Exotic carries its own unique perk; the draw still happens so other rolls stay put
-export function rollPerks(seed, rarity, exotic = null) {
+// chance: false for residents acquired before the perk chance, who always draw one
+export function rollPerks(seed, rarity, exotic = null, { chance = true } = {}) {
   const tier = rarityIn(rarity);
   const rng = makeRng(mixSeed(seed >>> 0, PERK_SALT));
   const perks = [];
@@ -51,10 +53,11 @@ export function rollPerks(seed, rarity, exotic = null) {
     const drawn = rng.pick(UNIQUE_PERKS);
     perks.push(rollOne(rng, EXOTICS[exotic] ? EXOTICS[exotic].perk : drawn, tier));
   }
+  const gets = !chance || makeRng(mixSeed(seed >>> 0, CHANCE_SALT)).next() < (PERK_CHANCE[tier] ?? 1);
   for (let count = 0; count < PERKS_PER_RESIDENT; count++) {
     const drawn = rng.weighted(PERK_DRAW[tier] || PERK_DRAW[DEFAULT_RESIDENT_RARITY]);
     const open = tierIds(drawn).filter((id) => !perks.some((perk) => perk.id === id));
-    if (open.length > 0) perks.push(rollOne(rng, rng.pick(open), tier));
+    if (open.length > 0 && gets) perks.push(rollOne(rng, rng.pick(open), tier));
   }
   const prefer = makeRng(mixSeed(seed >>> 0, PREFERENCE_SALT));
   const prefers = prefer.next() < PREFERENCE_CHANCE ? prefer.pick(PREFERENCE_TYPES) : null;

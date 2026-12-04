@@ -67,11 +67,11 @@ test('rolling: the same seed rolls the same perks; values sit in their range, ge
   assert.equal(perksOfRow({ perks: null, seed: 1, rarity: 'common' }), null, 'unrolled rows wait for the roll tool');
 });
 
-test('rarity draw: Commons general only; Rare, Landmark and Exotic by their odds; an Exotic always has one unique perk', () => {
+test('rarity draw (every resident drawing, as before the perk chance): Commons general only; Rare, Landmark and Exotic by their odds; an Exotic always has one unique perk', () => {
   for (const rarity of ['common', 'rare', 'landmark', 'exotic']) {
     const counts = {};
     for (const seed of SEEDS) {
-      const { perks } = rollPerks(seed, rarity);
+      const { perks } = rollPerks(seed, rarity, null, { chance: false });
       const drawn = rarity === 'exotic' ? perks.slice(1) : perks;
       if (rarity === 'exotic') {
         assert.equal(perks.length, 2);
@@ -409,12 +409,33 @@ test('the Daily is unchanged: no effects, the stored par scores the same', () =>
   assert.ok(scored.evaluations.every((evaluation) => evaluation.boost === undefined));
 });
 
-test('roll tool: legacy rows get perks by the same rules, written only where empty', () => {
+test('roll tool: legacy rows get perks by the rules before the perk chance, written only where empty', () => {
   const rows = [{ id: 1, seed: 3075005721, rarity: 'common', name: 'Jonas Hall' }, { id: 2, seed: 4236104020, rarity: 'common', name: 'Kate Harris' }];
   const rolled = perkRows(rows);
-  assert.deepEqual(rolled.map((row) => row.perks), rows.map((row) => rollPerks(row.seed, row.rarity)));
+  assert.deepEqual(rolled.map((row) => row.perks), rows.map((row) => rollPerks(row.seed, row.rarity, null, { chance: false })));
   const sql = fillSql(rolled);
   assert.equal(sql.split('\n').length, 2);
   assert.ok(sql.split('\n').every((line) => line.endsWith('AND perks IS NULL;')));
   assert.ok(PERK_IDS.includes(rolled[0].perks.perks[0].id));
+});
+
+// Ken, Run F4C: a new Common gets a perk 40% of the time, a Rare 80%, Landmarks and Exotics always
+test('perk chance by rarity for newly acquired residents; the drawn perk itself does not move', async () => {
+  const { PERK_CHANCE } = await import('../js/config.js');
+  assert.deepEqual(PERK_CHANCE, { common: 0.4, rare: 0.8, landmark: 1, exotic: 1 });
+  for (const rarity of ['common', 'rare', 'landmark', 'exotic']) {
+    let got = 0;
+    for (const seed of SEEDS) {
+      const chanced = rollPerks(seed, rarity);
+      const always = rollPerks(seed, rarity, null, { chance: false });
+      const drawn = rarity === 'exotic' ? chanced.perks.slice(1) : chanced.perks;
+      if (drawn.length > 0) {
+        got += 1;
+        assert.deepEqual(chanced, always, 'a resident who gets one gets the same perk as before');
+      } else assert.deepEqual(chanced.perks, always.perks.slice(0, rarity === 'exotic' ? 1 : 0));
+      assert.equal(chanced.prefers, always.prefers, 'the housing preference is not moved');
+      if (rarity === 'exotic') assert.ok(UNIQUE_PERKS.includes(chanced.perks[0].id), 'an Exotic always keeps its unique perk');
+    }
+    assert.ok(Math.abs(got / SEEDS.length - PERK_CHANCE[rarity]) < TOLERANCE, `${rarity}: ${got / SEEDS.length}`);
+  }
 });

@@ -657,6 +657,7 @@ export const PERK_DRAW = {
   exotic: [['landmark', 0.5], ['rare', 0.3], ['general', 0.2]],
 }; // draft: tier odds by resident rarity; an Exotic also always gets its unique perk
 export const PERKS_PER_RESIDENT = 1; // perks drawn besides an Exotic's unique one
+export const PERK_CHANCE = { common: 0.4, rare: 0.8, landmark: 1, exotic: 1 }; // chance a newly acquired resident gets a drawn perk, by rarity (Ken, Run F4C)
 export const PERK_LUCK_REPEAT = 0.5; // each extra copy of the same luck perk counts this much
 export const PERK_ROUND = 10; // boosted values rounded to a tenth
 // Perk catalogue at Common strength: tier, kind, upside ranges [low, high, step], downsides, reach in cells

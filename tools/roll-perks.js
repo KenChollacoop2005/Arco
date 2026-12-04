@@ -7,8 +7,8 @@ const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangle
 const DATABASE = 'arco'; // D1 database name
 const SQL_DIR = fileURLToPath(new URL('../server/.wrangler/', import.meta.url)); // scratch SQL files, git ignored
 
-// Perks for rows rolled before perks were stored, by the same rules as a new resident
-export const perkRows = (rows) => rows.map((row) => ({ id: row.id, name: row.name, rarity: row.rarity, perks: rollPerks(row.seed, row.rarity, row.exotic || null) }));
+// Perks for rows acquired before perks were stored: always one drawn, as before the perk chance
+export const perkRows = (rows) => rows.map((row) => ({ id: row.id, name: row.name, rarity: row.rarity, perks: rollPerks(row.seed, row.rarity, row.exotic || null, { chance: false }) }));
 
 // One UPDATE per row, only where perks are still empty
 export const fillSql = (rolled) => rolled.map((row) => `UPDATE owned_residents SET perks = '${JSON.stringify(row.perks).replace(/'/g, "''")}' WHERE id = ${Number(row.id)} AND perks IS NULL;`).join('\n');
