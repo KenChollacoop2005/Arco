@@ -3,7 +3,7 @@ import {
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
-  RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS,
+  RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -72,6 +72,9 @@ function amenityNear(ctx, home, trait, farReason) {
   return verdict(amenitySteps(ctx, home, trait.type) <= trait.steps, 'amenity-near', farReason(amenitySteps(ctx, home, trait.type)));
 }
 const rollAmenity = (rng, setup) => (WALKING_ENABLED ? { type: rng.pick(setup.amenities), steps: rng.int(...AMENITY_STEPS) } : { type: rng.pick(setup.amenities), cells: AMENITY_NEAR_CELLS });
+// Farms within straight-line cells; with effects, Canteens, Planted supports and doubled farms count too
+const foodWeight = (ctx, other) => (ctx.food ? ctx.food.get(other.id) || 0 : FARM_FAMILIES.includes(other.family) ? 1 : 0);
+export const foodNear = (ctx, home, cells) => ctx.modules.reduce((sum, other) => (other.id !== home.id && foodWeight(ctx, other) > 0 && cellDistance(home, other) <= cells ? sum + foodWeight(ctx, other) : sum), 0);
 const outward = (ctx, home) => ctx.analysis.faces.some((face) => face.module === home.id && face.dir < SIDE_DIRS && face.reach >= OUTWARD_REACH_CELLS);
 const litHome = (ctx, home) => voxels(home).some(([x, y, level]) => ctx.litKeys.has(`${x},${y},${level}`));
 const adjacentHomes = (ctx, home) => ctx.adjacent(home.id).map((id) => ctx.byId.get(id)).filter(isHome);
@@ -99,6 +102,7 @@ export const WANTS = {
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
   calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!within(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
   amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, (steps) => (steps === Infinity ? 'amenity-unreachable' : 'amenity-far')) },
+  farm: { roll: () => ({ cells: AMENITY_NEAR_CELLS }), test: (ctx, home, resident, trait) => verdict(foodNear(ctx, home, trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) >= FARM_WANT_FOOD - 1e-9, 'farm-close', 'farm-away') },
   stepfree: { test: (ctx, home) => verdict(walkOf(ctx, home).stepFree, 'step-free', walkOf(ctx, home).reached ? 'stairs-only' : 'unreachable') },
   alone: { test: (ctx, home) => verdict(ctx.occupants(home.id).length === 1, 'alone', 'shares-home') },
   roommate: { test: (ctx, home) => verdict(ctx.occupants(home.id).length >= 2, 'has-roommate', 'lives-alone') },
@@ -187,6 +191,9 @@ export function conflicting(first, second) {
   });
 }
 
+// Roll weights when a setup names none
+const DEFAULT_WEIGHTS = { want: { farm: FARM_WANT_WEIGHT } };
+
 // Trait ids open to a resident with this setup
 function openIds(kind, setup) {
   return Object.entries(TABLES[kind]).filter(([id, rule]) => !walkingOff(kind, id) && (!rule.needs || (rule.needs === 'start' ? setup.start !== null && setup.start !== undefined : (setup[rule.needs] || []).length > 0))).map(([id]) => id);
@@ -195,7 +202,7 @@ function openIds(kind, setup) {
 // One trait of a kind that fits the chosen ones, or null
 function rollTrait(rng, kind, setup, chosen) {
   const ids = openIds(kind, setup);
-  const weights = (setup.weights && setup.weights[kind]) || {};
+  const weights = { ...(DEFAULT_WEIGHTS[kind] || {}), ...((setup.weights && setup.weights[kind]) || {}) };
   for (let attempt = 0; attempt < RESIDENT_ROLL_TRIES && ids.length > 0; attempt++) {
     const id = rng.weighted(ids.map((entry) => [entry, weights[entry] === undefined ? 1 : weights[entry]]));
     const rule = TABLES[kind][id];
@@ -342,6 +349,7 @@ function needOf(ctx, home, need) {
 function servedWant(ctx, home, own, judged) {
   if (judged.met || !own) return judged;
   if (judged.id === 'amenity' && own.serves.some((group) => (PERK_AMENITY_GROUPS[group] || []).includes(judged.type))) return { ...judged, met: true, reason: 'perk-served' };
+  if (judged.id === 'farm' && own.serves.includes('food')) return { ...judged, met: true, reason: 'canteen-served' };
   if (judged.id === 'outward' && ctx.sunlit.size > 0 && ctx.adjacent(home.id).some((id) => ctx.sunlit.has(id))) return { ...judged, met: true, reason: 'sun-terrace' };
   return judged;
 }
@@ -361,6 +369,7 @@ function ignoreHates(hates, count) {
 export function evaluateResidents(modules, results, residents, assignments, effects = null) {
   const ctx = evaluationContext(modules, results, assignments);
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
+  ctx.food = effects && effects.farms ? new Map(Object.entries(effects.farms).map(([id, weight]) => [Number(id), weight])) : null;
   return residents.map((resident) => {
     const homeId = ctx.homeOf(resident.id);
     const home = homeId === null ? null : ctx.byId.get(homeId) || null;
@@ -368,7 +377,7 @@ export function evaluateResidents(modules, results, residents, assignments, effe
     const judge = (kind, trait) => {
       if (!home) return { ...trait, met: false, reason: 'no-home' };
       // A Patron lets nearby residents reach amenities from further away
-      const shown = own && own.reach > 0 && kind === 'want' && trait.id === 'amenity' ? { ...trait, cells: (trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) + own.reach } : trait;
+      const shown = own && own.reach > 0 && kind === 'want' && (trait.id === 'amenity' || trait.id === 'farm') ? { ...trait, cells: (trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) + own.reach } : trait;
       return { ...trait, ...TABLES[kind][trait.id].test(ctx, home, resident, shown) };
     };
     const perkWants = own ? own.wants.map((trait) => (trait.judge ? { ...judge('want', { id: trait.id }), perk: trait.perk } : { id: 'perk', perk: trait.perk, met: !!trait.met, reason: trait.met ? 'perk-met' : 'perk-unmet' })) : [];

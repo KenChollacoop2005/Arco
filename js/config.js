@@ -710,6 +710,10 @@ export const PERK_QUIET_WANTS = ['calm']; // wants that make a Musician a hate
 export const DOG_TERRACE_FAMILIES = ['terrace']; // terraces a Dog Owner may use
 export const STRUCTURE_FAMILIES = ['core', 'deck', 'stair']; // basic structure pieces for the Mason
 export const FARM_FAMILIES = ['farm']; // farms for the Gardener and farm perks
+
+// Farm want (0.4, Run F4b): drafts
+export const FARM_WANT_WEIGHT = 0.75; // draft: roll weight of the farm want; other wants weigh 1
+export const FARM_WANT_FOOD = 1; // farms a resident needs within reach; a Planted support is half
 export const PERK_SAVE_RARITIES = ['common', 'rare']; // residents the Superintendent may save
 export const WARD_RARITY = 'common'; // only Commons may be wards
 

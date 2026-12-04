@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
-  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES,
+  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES, FARM_FAMILIES,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
@@ -277,6 +277,7 @@ function neededFamilies(residents) {
       const tagText = `${trait.kind}:${trait.id}`;
       if (tagText === 'want:amenity') needs.push([AMENITY_FAMILY[trait.type]]);
       if (tagText === 'want:lit' || tagText === 'hate:dark') needs.push(LIGHT_FAMILIES);
+      if (tagText === 'want:farm') needs.push(FARM_FAMILIES);
       if (tagText === 'dream:market') needs.push(['market']);
       if (tagText === 'dream:garden') needs.push(['garden']);
       if (tagText === 'dream:bridge') needs.push(OPEN_BRIDGES);

@@ -153,6 +153,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   const offers = [];
   const deliveries = [];
   const odds = [];
+  const doublers = [];
   for (const resident of deployed) {
     const own = entry(resident.key);
     for (const perk of (resident.perks && resident.perks.perks) || []) {
@@ -221,7 +222,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     // Downsides and the rest of the trade-offs, kept apart from upsides
     if (id === 'nightshift') for (const other of near(resident, reach)) entry(other.key).boost += down.happy;
     if (id === 'recluse') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, reach).length > 0 });
-    if (id === 'greenthumb' || id === 'siphon' || id === 'alchemist') for (const farm of within(resident, reach, isFarm)) out.farms[farm.id] = Math.max(out.farms[farm.id] || 1, values.farms);
+    if (id === 'greenthumb' || id === 'siphon' || id === 'alchemist') doublers.push({ resident, reach, factor: values.farms });
     if (id === 'greenthumb') add('water', home.id, down.water);
     if (id === 'siphon') for (const piece of within(resident, reach, isIndustry)) out.bricks.add[piece.id] = (out.bricks.add[piece.id] || 0) + down.bricks;
     if (id === 'earlyriser') own.wants.push({ id: 'outward', perk: id, judge: true });
@@ -263,11 +264,21 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     }
     if (fn.kind === 'school') for (const resident of reached.filter((item) => (item.rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) out.luck.school += table.offer * fn.strength;
     if (fn.kind === 'shrine') for (const resident of reached) entry(resident.key).ignore += Math.max(1, wholeOf(table.ignore * Math.max(1, fn.strength)));
-    if (fn.kind === 'canteen') for (const resident of reached) entry(resident.key).serves.push('food');
+    if (fn.kind === 'canteen') {
+      for (const resident of reached) entry(resident.key).serves.push('food');
+      out.farms[instance.id] = Math.max(out.farms[instance.id] || 0, table.farms);
+    }
     if (fn.kind === 'bathhouse') {
       for (const resident of reached) entry(resident.key).boost += table.happy * fn.strength;
       add('water', instance.id, table.water);
     }
+  }
+  // Food: farms count one, Canteens and Planted supports their own; farm perks double what is in range
+  for (const instance of modules) if (isFarm(instance)) out.farms[instance.id] = Math.max(out.farms[instance.id] || 0, 1);
+  for (const id of Object.keys(out.farms)) {
+    const instance = byId.get(Number(id));
+    const factor = Math.max(1, ...doublers.filter((item) => geo.gap(item.resident.at, instance) <= item.reach).map((item) => item.factor));
+    out.farms[id] *= factor;
   }
   out.clinic = [...clinicTaken].sort();
   out.luck.offer = luckTotal(offers);
