@@ -663,13 +663,17 @@ export const COPY = {
   // Arcology (Run F3), all draft
   arcologyHelpKicker: 'How the Arcology works',
   arcologyHelpCards: {
-    residents: { title: 'Residents pay rent', text: 'Move residents from your Collection into homes. Each one housed pays rent in Bricks, more for rarer residents. One who was unhappy at the last filing pays half until a filing finds them happy.' },
-    bricks: { title: 'Bricks', text: 'Bricks are space to build, not money. You start with {base}, rent adds more, and nothing piles up over time. Every piece uses Bricks while it stands, by its size in cells.' },
-    pieces: { title: 'Owned and basic pieces', text: `Basic pieces are always there, with plain ports. Pieces from ${DELIVERIES} are yours and cost more per cell the rarer they are. Each card shows its price.` },
+    residents: { title: 'Residents pay rent', text: 'Move residents from your Collection into homes. Each one housed pays rent in Bricks, more for rarer residents. Unhappy residents pay half rent until a filing finds them happy.' },
+    bricks: { title: 'Bricks', text: 'Bricks are space to build, not money. You start with {base}, rent adds more, and nothing piles up over time. Every piece uses Bricks while it stands, by its size in cells. Homes use 3 more for each resident they hold.' },
+    pieces: { title: 'Owned and basic pieces', text: `Basic pieces are always there and always cost the same. Pieces from ${DELIVERIES} are yours, and the rarer they are, the more they cost. Every tray card shows its price.` },
     filing: { title: 'Filing plans', text: 'Everything is a draft until you file it. Filing checks each resident against their wants and hates. One who is unhappy gets a notice and leaves at midnight Eastern, whatever you change after.' },
+    perks: { title: 'New perks', text: 'Every resident has a perk. A perk starts working once that resident is housed in plans you have filed. The Active perks list shows each one at work and who it comes from.' },
     skins: { title: 'Skins', text: 'Pick an owned piece and wear one of your saved designs of the same kind and size. A skin changes the look and which faces join, never the ports or what the piece does.' },
   },
   arcologyBrick: '{count} Brick',
+  arcologyHelpSpend: '-{count} Bricks', // draft
+  arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example
+  arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
   arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator', water: 'Water tank' },
   arcologyFile: 'File plans',
