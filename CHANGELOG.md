@@ -44,6 +44,15 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - The inspector shows what a source is supplying and what a home gets, and the Bricks status shows water and power needed against supply.
 - Existing Arcologies get the Core. The starter's water tank and generator are taken out and their lines are drawn from the Core instead; everything else stays where it was.
 - How the Arcology works has a card about the Core and supply.
+- Rewards come in a sealed, stamped envelope on the results screen. Open it and the Tenancy Application slides out. Sign on the line next to the approved resident you want, and the signature is yours, made from your player id.
+- The move-in is bigger: you and the new resident come in from the screen edges, walk the last steps and dap up, with the burst round your hands and their name in large letters. The rest of the screen dims behind.
+- New residents get a perk by chance: Commons sometimes, Rares usually, Landmarks and Exotics always. Residents you already have keep theirs. Perks show as tags on resident cards and the ID card.
+- In the Arcology, housed residents show their rent on their card, and an owned piece has a Skin button in the inspector.
+- Basic Arcology pieces each look a little different where they stand. Their price and ports stay the same.
+- New Arcologies start with more varied layouts: two Studios as often as one Home, and different fillers and stairs.
+- The ID card photo shows a resident's real look for their rarity. Your profile picture and your row on the boards wear a frame in your resident's rarity colour, set when you pick one of your own residents as your picture.
+- The Collection can filter residents by rarity, perk and where they are, sort them, and search perks by name.
+- Fixes: picking up a piece in the Arcology no longer leaves it invisible; Move then the residents tray sends the resident to the tray; a locked Submit says why; Daily progress is kept per player; Last 7 dailies runs newest first.
 
 ## 0.3.3 (Dec 2, 2026)
 
