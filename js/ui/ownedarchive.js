@@ -2,7 +2,7 @@ import { COPY } from './copy.js';
 import { FAMILIES } from '../core/catalog.js';
 import { pieceVariant, pieceRarity, quirkOf } from '../core/owned.js';
 import { applicationWaiting } from '../core/application.js';
-import { revealBeats } from '../core/reveal.js';
+import { openReveal } from './revealview.js';
 import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
 import { later } from './motionclock.js';
@@ -41,27 +41,18 @@ export function pieceCard(piece, onPress) {
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
 // hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward), reducedMotion()
-export function setupOwnedArchive(app, { api, archive, hooks }) {
+export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
   const query = (selector) => document.querySelector(selector);
   const stage = query('#showroomStage');
-  const stamp = query('#revealStamp');
-  const tier = query('#revealTier');
-  const envelope = query('#revealEnvelope');
   const note = query('#ownedNote');
   const empty = () => ({ residents: [], former: [], pieces: [], deliveries: [], caps: null, reward: null });
   let state = empty();
   let shownPiece = null;
-  let timers = [];
+  let revealing = null;
 
   function clearReveal() {
-    for (const timer of timers) clearTimeout(timer);
-    timers = [];
-    delete stage.dataset.reveal;
-    delete stage.dataset.tier;
-    delete stage.dataset.beat;
-    stamp.hidden = true;
-    tier.hidden = true;
-    envelope.hidden = true;
+    if (revealing) revealing.close();
+    revealing = null;
   }
 
   function showPiece(piece) {
@@ -72,43 +63,27 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     return archive.showPiece(pieceVariant(piece));
   }
 
-  // The stamp and turning model, as the reveal ends
-  function landStamp(rarity) {
-    stamp.textContent = COPY.rarityNames[rarity] || rarity;
-    stamp.dataset.rarity = rarity;
-    stamp.hidden = false;
-  }
-
-  // Envelope opens, pencil sketch, linework, rarity climbs to the real one, stamp
-  async function reveal(piece) {
+  // The reveal over the app; Keep leaves the module on the plinth, Close goes back to what was shown
+  function reveal(piece) {
     clearReveal();
     hooks.leaveResident();
     shownPiece = piece.id;
-    const rarity = pieceRarity(piece);
-    if (hooks.reducedMotion()) {
-      await archive.showPiece(pieceVariant(piece));
-      landStamp(rarity);
-      return;
-    }
-    stage.dataset.reveal = 'envelope';
-    envelope.hidden = false;
-    await archive.showPiece(pieceVariant(piece));
-    revealBeats(rarity, piece.seed).forEach((beat, index) => timers.push(later(() => {
-      if (beat.phase === 'stamp') {
-        landStamp(rarity);
-        return;
-      }
-      stage.dataset.reveal = beat.phase;
-      if (beat.phase === 'sketch') envelope.hidden = true;
-      if (beat.phase !== 'tier') return;
-      // Each upgrade is its own moment: label, glow and a small shake
-      stage.dataset.tier = beat.tier;
-      stage.dataset.beat = String(index % 2);
-      tier.dataset.rarity = beat.tier;
-      tier.dataset.beat = String(index % 2);
-      tier.textContent = COPY.rarityNames[beat.tier] || beat.tier;
-      tier.hidden = false;
-    }, beat.at)));
+    render();
+    const name = pieceName(piece);
+    const ready = archive.showPiece(pieceVariant(piece));
+    revealing = openReveal({
+      stage, showroom, name, rarity: pieceRarity(piece), seed: piece.seed, ready, reducedMotion: hooks.reducedMotion(),
+      onKeep() {
+        revealing = null;
+        query('#archiveStatus').textContent = fill(COPY.revealKept, { name });
+      },
+      onClose() {
+        revealing = null;
+        shownPiece = null;
+        render();
+        archive.reshow();
+      },
+    });
   }
 
   // Opens one Permit Delivery on the server, then plays its reveal

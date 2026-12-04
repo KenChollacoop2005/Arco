@@ -5,6 +5,7 @@ import { makeEnvelope, swoopEnvelope } from './envelope.js';
 import { openApplication } from './application.js';
 import { closePaperPops } from './paperpop.js';
 import { closeMoveIns } from './movein.js';
+import { closeReveals } from './revealview.js';
 import { renderResidentCards } from './residentview.js';
 import { renderResidentCard } from './residentcard.js';
 import { rollResident } from '../core/residents.js';
@@ -57,10 +58,11 @@ export function galleryRecords() {
   return [...tiers, ...exotics, fakeRecord(17, 'common', { event: EVENT_FIXTURE })];
 }
 
-// The last moment cleared away: pop-ups, move-ins, the stand and any envelope in flight
+// The last moment cleared away: pop-ups, move-ins, reveals, the stand and any envelope in flight
 export function clearMoments() {
   closePaperPops();
   closeMoveIns();
+  closeReveals();
   for (const left of document.querySelectorAll('.debug-stand, body > .reward-envelope')) left.remove();
 }
 

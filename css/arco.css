@@ -1194,45 +1194,53 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .delivery-card { cursor: default; }
 .delivery-card button { justify-self: start; }
 .id-card-perk { margin: 0; font: 11px/1.3 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-/* Delivery reveal, draft: pencil sketch, then firm lines, then colour, then the rarity stamp */
+/* Permit Delivery reveal: the app blurs, a clean plinth centre screen, pencil, linework, the ladder climb, stamp, turning module */
 .showroom-stage { position: relative; }
-.showroom-stage canvas { transition: filter 700ms ease, opacity 700ms ease; }
-.showroom-stage[data-reveal='sketch'] canvas { filter: grayscale(1) contrast(1.9) brightness(1.35) blur(0.6px); opacity: 0.55; }
-.showroom-stage[data-reveal='firm'] canvas { filter: grayscale(1) contrast(1.25); opacity: 1; }
-/* Permit Delivery reveal: envelope, pencil, linework, rarity beats, stamp */
-.showroom-stage[data-reveal='envelope'] canvas, .showroom-stage[data-reveal='open'] canvas { visibility: hidden; }
-.showroom-stage[data-reveal='tier'] { --tier: var(--resident-common); box-shadow: inset 0 0 0 3px var(--tier), inset 0 0 46px color-mix(in srgb, var(--tier) 32%, transparent); }
-.showroom-stage[data-tier='rare'] { --tier: var(--resident-rare); }
-.showroom-stage[data-tier='landmark'] { --tier: var(--resident-landmark); }
-.showroom-stage[data-tier='exotic'] { --tier: var(--resident-exotic); }
-.showroom-stage[data-reveal='tier'][data-tier='common'] canvas { filter: grayscale(1) contrast(1.1); }
-.reveal-tier { --tier: var(--resident-common); position: absolute; left: 18px; top: 16px; padding: 3px 9px; border: 2px solid var(--tier); background: var(--paper); color: var(--tier); font: 800 20px/1 var(--font-wordmark); letter-spacing: 0.12em; text-transform: uppercase; pointer-events: none; }
-.reveal-tier[hidden] { display: none; }
-.reveal-tier[data-rarity='rare'] { --tier: var(--resident-rare); }
-.reveal-tier[data-rarity='landmark'] { --tier: var(--resident-landmark); }
-.reveal-tier[data-rarity='exotic'] { --tier: var(--resident-exotic); }
-.reveal-tier[data-beat='0'] { animation: reveal-beat-a 340ms cubic-bezier(0.3, 0.9, 0.3, 1.3); }
-.reveal-tier[data-beat='1'] { animation: reveal-beat-b 340ms cubic-bezier(0.3, 0.9, 0.3, 1.3); }
-.showroom-stage[data-beat='0'] { animation: reveal-shake-a 220ms ease-out; }
-.showroom-stage[data-beat='1'] { animation: reveal-shake-b 220ms ease-out; }
-.reveal-envelope { position: absolute; left: 50%; top: 50%; width: 190px; height: 122px; margin: -61px 0 0 -95px; background: #efe6cf; border: 1.5px solid var(--ink); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18); perspective: 600px; pointer-events: none; }
-.reveal-envelope[hidden] { display: none; }
-.reveal-envelope::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top right, transparent 49.4%, rgba(29, 30, 32, 0.45) 50%, transparent 50.6%), linear-gradient(to top left, transparent 49.4%, rgba(29, 30, 32, 0.45) 50%, transparent 50.6%); }
-.reveal-flap { position: absolute; left: 0; top: 0; width: 100%; height: 62%; background: #e6dbbd; border-bottom: 1.5px solid var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; z-index: 1; }
-.showroom-stage[data-reveal='open'] .reveal-flap { animation: reveal-flap 360ms ease-in forwards; }
-.showroom-stage[data-reveal='open'] .reveal-envelope { animation: reveal-envelope-out 420ms ease-in 300ms forwards; }
-@keyframes reveal-flap { to { transform: rotateX(180deg); } }
-@keyframes reveal-envelope-out { to { transform: translateY(240px) rotate(8deg); } }
-@keyframes reveal-beat-a { from { transform: scale(1.9) rotate(-4deg); } to { transform: none; } }
-@keyframes reveal-beat-b { from { transform: scale(1.9) rotate(4deg); } to { transform: none; } }
+body.has-reveal { overflow: hidden; }
+body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page) { filter: blur(var(--sheet-blur)); }
+.reveal-page { --tier: var(--resident-common); --rung: 0; position: fixed; inset: 0; z-index: 65; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: center; gap: 10px; padding: 22px 16px 28px; background: rgba(242, 240, 235, 0.74); animation: reveal-in 380ms ease-out; }
+.reveal-page[data-tier='rare'] { --tier: var(--resident-rare); }
+.reveal-page[data-tier='landmark'] { --tier: var(--resident-landmark); }
+.reveal-page[data-tier='exotic'] { --tier: var(--resident-exotic); }
+/* Screen edge glow: grows with each rung, in the rung's colour */
+.reveal-page::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; box-shadow: inset 0 0 calc(40px + var(--rung) * 34px) calc(var(--rung) * 7px) color-mix(in srgb, var(--tier) 62%, transparent); transition: box-shadow 600ms ease, opacity 400ms ease; }
+.reveal-page[data-phase='tier']::after, .reveal-page[data-phase='turn']::after { opacity: 1; }
+.reveal-ladder { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.reveal-rung { --rung-colour: var(--resident-common); display: grid; justify-items: center; gap: 2px; min-width: 76px; padding: 6px 10px; border: 2px solid var(--rung-colour); background: var(--paper); color: var(--ink-soft); transition: background-color 420ms ease, color 420ms ease, transform 360ms cubic-bezier(0.3, 0.9, 0.3, 1.3); }
+.reveal-rung[data-rarity='rare'] { --rung-colour: var(--resident-rare); }
+.reveal-rung[data-rarity='landmark'] { --rung-colour: var(--resident-landmark); }
+.reveal-rung[data-rarity='exotic'] { --rung-colour: var(--resident-exotic); }
+.reveal-rung-name { font: 800 14px/1 var(--font-wordmark); letter-spacing: 0.1em; text-transform: uppercase; }
+.reveal-rung-odds { font: 11px/1 var(--font-mono); letter-spacing: 0.04em; }
+.reveal-rung.is-lit { background: var(--rung-colour); color: var(--paper); }
+.reveal-rung.is-current { transform: scale(1.18); }
+.reveal-slot { position: relative; align-self: center; width: min(620px, 92vw); height: min(460px, 56vh); }
+.reveal-slot .showroom-stage { width: 100%; height: 100%; border: 0; background: none; }
+.reveal-slot .showroom-stage canvas { transition: filter 700ms ease, opacity 700ms ease; }
+.reveal-page[data-phase='sketch'] canvas { filter: grayscale(1) contrast(1.9) brightness(1.35) blur(0.5px); opacity: 0.6; }
+.reveal-page[data-phase='firm'] canvas { filter: grayscale(1) contrast(1.25); }
+.reveal-page[data-beat='0'] .reveal-slot { animation: reveal-shake-a 220ms ease-out; }
+.reveal-page[data-beat='1'] .reveal-slot { animation: reveal-shake-b 220ms ease-out; }
+.reveal-name { margin: 0; font: 800 22px/1.1 var(--font-wordmark); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); opacity: 0; transition: opacity 400ms ease; }
+.reveal-page[data-phase='turn'] .reveal-name { opacity: 1; }
+.reveal-actions { display: flex; gap: 8px; }
+.reveal-actions[hidden] { display: none; }
+.reveal-actions button { min-width: 110px; }
+@keyframes reveal-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes reveal-shake-a { 0%, 100% { transform: none; } 30% { transform: translate(-3px, 1px); } 60% { transform: translate(3px, -1px); } }
 @keyframes reveal-shake-b { 0%, 100% { transform: none; } 30% { transform: translate(3px, 1px); } 60% { transform: translate(-3px, -1px); } }
-.reveal-stamp { --tag: var(--resident-common); position: absolute; right: 18px; bottom: 18px; padding: 4px 10px; border: 3px solid var(--tag); color: var(--tag); font: 800 18px/1 var(--font-wordmark); letter-spacing: 0.12em; text-transform: uppercase; transform: rotate(-8deg); pointer-events: none; animation: reveal-stamp 260ms ease-in; }
+.reveal-stamp { --tag: var(--resident-common); position: absolute; right: 8%; bottom: 12%; padding: 4px 10px; border: 3px solid var(--tag); background: var(--paper); color: var(--tag); font: 800 20px/1 var(--font-wordmark); letter-spacing: 0.12em; text-transform: uppercase; transform: rotate(-8deg); pointer-events: none; animation: reveal-stamp 260ms ease-in; }
 .reveal-stamp[hidden] { display: none; }
 .reveal-stamp[data-rarity='rare'] { --tag: var(--resident-rare); }
 .reveal-stamp[data-rarity='landmark'] { --tag: var(--resident-landmark); }
 .reveal-stamp[data-rarity='exotic'] { --tag: var(--resident-exotic); }
 @keyframes reveal-stamp { from { transform: rotate(-8deg) scale(1.8); opacity: 0; } to { transform: rotate(-8deg) scale(1); opacity: 1; } }
+@media (max-width: 560px) {
+  .reveal-ladder { gap: 4px; }
+  .reveal-rung { min-width: 0; padding: 5px 6px; }
+  .reveal-rung-name { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .reveal-page, .reveal-rung, .reveal-stamp, .reveal-slot { animation: none !important; transition: none !important; } }
 /* Notice to vacate: overlaps the office stamp by NOTICE_OVERLAP of its width, slammed at an angle */
 .rid-notice {
   --stamp-ink-notice: #b3261e;

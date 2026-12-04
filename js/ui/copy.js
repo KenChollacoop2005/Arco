@@ -1098,6 +1098,11 @@ export const COPY = {
   deliveryOpenNext: 'Open next', // draft
   deliveryOpening: 'Opening...',
   deliveryOpened: '{name} added to Owned pieces.',
+  revealLabel: `${DELIVERY}: {name}`, // draft
+  revealOdds: '{percent}%', // draft
+  revealKeep: 'Keep', // draft
+  revealClose: 'Close', // draft
+  revealKept: '{name} is in Owned pieces.', // draft
   pieceFootprint: 'Footprint {fp}',
   perkLine: '{type} +{size}',
   perkNames: { rent: 'Rent', upkeep: 'Upkeep', morale: 'Morale' },

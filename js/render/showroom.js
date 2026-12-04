@@ -26,6 +26,7 @@ const ANIM_SIZE = 4; // floats per instance: start, state, height, tone
 const NEUTRAL_TONE = 0.5; // concrete tone of the showroom piece
 const MAX_PIXEL_RATIO = 2; // render scale cap
 const FIGURE_FILL = 0.55; // resident figure share of the view height
+const DRAWN_MM = 1e5; // draw line far above any module
 
 // Radius that fits any footprint turned any way, in mm
 const largest = Math.max(...Object.keys(FOOTPRINTS).map((id) => Math.hypot(...footprintSize(id, 0)))) * CELL_MM;
@@ -38,8 +39,8 @@ export function createShowroom(canvas, reducedMotion) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   renderer.setClearColor(0x000000, 0);
-  // The main view's section cut never reaches here
-  renderer.localClippingEnabled = false;
+  // Only the reveal's draw line clips here, never the main view's section cut
+  renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   const fill = new THREE.HemisphereLight(SHOW_SKY, SHOW_GROUND, FILL_INTENSITY);
   fill.position.set(0, 0, 1);
@@ -63,6 +64,9 @@ export function createShowroom(canvas, reducedMotion) {
   controls.autoRotate = !reducedMotion;
   controls.autoRotateSpeed = SHOWROOM_SPIN;
   const materials = createModuleMaterials();
+  const drawLine = new THREE.Plane(new THREE.Vector3(0, 0, -1), DRAWN_MM);
+  materials.lit.clippingPlanes = [drawLine];
+  let turning = true;
   let piece = null;
   let active = false;
   let idleTimer = 0;
@@ -127,7 +131,7 @@ export function createShowroom(canvas, reducedMotion) {
       camera.updateProjectionMatrix();
       if (share >= 1) {
         ease = null;
-        controls.autoRotate = !reducedMotion;
+        controls.autoRotate = turning && !reducedMotion;
       }
     }
     controls.update();
@@ -166,8 +170,18 @@ export function createShowroom(canvas, reducedMotion) {
       }
       clearTimeout(idleTimer);
       ease = null;
-      controls.autoRotate = !reducedMotion;
+      controls.autoRotate = turning && !reducedMotion;
       settle();
+    },
+    // Module drawn up to this share of its height, 1 for all of it
+    drawTo(share) {
+      drawLine.constant = share >= 1 ? DRAWN_MM : share * height;
+    },
+    // Slow turn on or off; off also eases the view home
+    setTurning(on) {
+      turning = on;
+      controls.autoRotate = on && !reducedMotion;
+      if (!on) settle();
     },
     // A resident figure mesh, zoomed in to fill the stage
     showFigure(mesh, figureHeight) {
