@@ -172,3 +172,17 @@ test('badge viewer: a drag turns the scrap and it stays there, a drag never clos
   stage.click();
   assert.equal(viewer.isOpen(), false, 'a plain click on the dark closes it');
 });
+
+// Ken, Run F4C: newest daily on the far left; fewer than seven fill from the left
+test('Last 7 dailies: newest on the far left, filled from the left', async () => {
+  const page = document.createElement('section');
+  const recent = [{ date: '2026-12-03', percent: 90 }, { date: '2026-12-01', percent: 70 }, { date: '2026-12-02', percent: 80 }];
+  const api = fakeApi({ user: () => ({ playerId: '#000-002' }), profile: () => okReply({ ...ownProfile, recent }), setAvatar: () => okReply({ avatar: null }), setShowcase: () => okReply({ ok: true }) });
+  const sheet = setupProfilePage(api, { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });
+  sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
+  await settle();
+  const cells = page.querySelectorAll('.recent-strip li');
+  assert.equal(cells.length, 7);
+  assert.deepEqual(cells.slice(0, 3).map((cell) => cell.querySelector('.recent-percent').textContent), ['90%', '80%', '70%']);
+  assert.ok(cells.slice(3).every((cell) => cell.classList.contains('is-empty')), 'empty cells on the right');
+});

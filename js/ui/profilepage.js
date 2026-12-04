@@ -114,7 +114,8 @@ function recordSection(profile) {
 
 function recentSection(profile) {
   const strip = node('ol', 'recent-strip');
-  const played = [...profile.recent].reverse();
+  // Newest on the far left; with fewer than seven the empty cells sit on the right
+  const played = [...profile.recent].sort((first, second) => String(second.date).localeCompare(String(first.date)));
   for (let index = 0; index < RECENT_SLOTS; index++) {
     const entry = played[index];
     const cell = node('li', entry ? 'recent-cell' : 'recent-cell is-empty');
