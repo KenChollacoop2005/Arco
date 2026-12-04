@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ARCOLOGY_CORE, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, ARCOLOGY_SLOT_DEMAND, POWER_SUPPLY, POWER_DEMAND, WATER_SOURCES,
-  DEMAND_PER_MODULE, PIECE_ID_BASE, HOME_DEMAND_FLOOR,
+  DEMAND_PER_MODULE, PIECE_ID_BASE, HOME_DEMAND_FLOOR, SPECIAL_MODULES,
 } from '../js/config.js';
 import {
   coreInstance, basicById, arcologyPuzzle, planLayout, cleanPlan, migratePlan, withArcologyRules, effectsSpec, planModules, coreCellOf, isCore,
@@ -204,4 +204,23 @@ test('add-core tool: one guarded UPDATE per plan without the Core; wrangler outp
   assert.match(sql, /^UPDATE arcologies SET draft = '.*' WHERE user_id = 4 AND json_extract\(draft, '\$\.core'\) IS NULL;$/);
   assert.equal(coreSql(coreRows([{ user_id: 5, seed: 7, draft: JSON.stringify({ ...plan, core: [0, 0] }), filed: null }])), '');
   assert.deepEqual(jsonOf('Checking if file needs uploading\n[{"results":[]}]'), [{ results: [] }]);
+});
+
+test('sources: a rain catcher capping a Home and a wind turbine each serve it with one drawn line; a twin turbine gives more', () => {
+  const variant = (family, h) => normalizeVariant({ family, fp: '1x1', h, seed: 11 });
+  const modules = [
+    place('home', 1000, 3, 0),
+    { ...variant('turbine', 2), id: 1001, x: 5, y: 0, z: 0, rot: 0 },
+    { ...variant('raincatcher', 1), id: 1002, x: 3, y: 0, z: 1, rot: 0 },
+  ];
+  const { wires } = drawnLines(modules);
+  for (const type of ['water', 'power']) assert.ok(wires.connections.some((line) => line.type === type), `${type} line drawn`);
+  const services = servicesOf(modules, wires);
+  for (const need of ['water', 'power']) assert.equal(services[need].consumers[1000].status, 'full', need);
+  assert.equal(services.water.sources[1002].supply, ARCOLOGY_WATER_SUPPLY.rain);
+  assert.equal(services.power.sources[1001].supply, ARCOLOGY_POWER_SUPPLY.turbine);
+  // An owned Rare turbine that rolled the twin special adds its own units on top
+  const info = (id) => (id === 1001 ? { owned: true, rarity: 'rare', seed: 11, special: 'twinturbine' } : { owned: false });
+  const twin = attachFx(modules.map((instance) => ({ ...instance })), computeEffects({ modules, info, arcology: true }));
+  assert.equal(powerRole(twin[1]).supply, ARCOLOGY_POWER_SUPPLY.turbine + SPECIAL_MODULES.twinturbine.supply.rare);
 });
