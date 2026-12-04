@@ -659,7 +659,7 @@ export const COPY = {
     power: { title: 'Power', text: 'Draw a wire from a power port to the ports that need it. A wire reaches {wireCells} cells from a source, and a relay starts it again. Pumps need power too.' },
     water: { title: 'Water', text: 'Draw a pipe from a water source. Going up costs more than going sideways, and pumps push water higher.' },
     scoring: { title: 'Scoring', text: 'A met need scores {needMet} and a met want {wantMet}; a hate costs {hate}. A perfectly happy resident adds {happy}, and each unused tray piece adds {unused}. Your result is a share of par.' },
-    arcology: { title: 'Your Arcology', text: `Playing Dailies earns residents and ${DELIVERIES}. They build up your own Arcology, a building that stays yours from day to day.` },
+    arcology: { title: 'Your Arcology', text: `Playing Dailies earns residents and ${DELIVERIES}: open the Puzzle rewards envelope and sign for one approved resident a day. They build up your own Arcology, a building that stays yours from day to day.` }, // draft: Run F4C adds the envelope and signing
     daily: { title: 'The Daily', text: 'You get one ranked submission a day, and a new puzzle comes at midnight Eastern. Play every day for a streak, or open Infinite to practise any difficulty.' },
   },
   tutorialTray: 'Tray',
@@ -669,11 +669,11 @@ export const COPY = {
   arcologyHelpCards: {
     residents: { title: 'Residents pay rent', text: 'Move residents from your Collection into homes. Each one housed pays rent in Bricks, more for rarer residents. Unhappy residents pay half rent until a filing finds them happy.' },
     bricks: { title: 'Bricks', text: 'Bricks are space to build, not money. You start with {base}, rent adds more, and nothing piles up over time. Every piece uses Bricks while it stands, by its size in cells. Homes use 3 more for each resident they hold.' },
-    pieces: { title: 'Owned and basic pieces', text: `Basic pieces are always there and always cost the same. Pieces from ${DELIVERIES} are yours, and the rarer they are, the more they cost. Every tray card shows its price.` },
+    pieces: { title: 'Owned and basic pieces', text: `Basic pieces are always there and always cost the same. Each one looks a little different where it stands, but never gains ports. Pieces from ${DELIVERIES} are yours, and the rarer they are, the more they cost. Every tray card shows its price.` },
     supply: { title: 'The Core and supply', text: 'The Core in the middle of your plinth is fixed, fed by the pond and the solar array. It gives enough water and power for {coreSlots} residents. Each home needs 1 of each for every resident it holds, sent along the lines you draw. A home that gets less counts as having none. For more, place a tank or generator ({sourceBricks} Bricks, enough for {sourceSlots} residents each), or a wind turbine, solar array or rain catcher, and draw a line to it.' },
     filing: { title: 'Filing plans', text: 'Everything is a draft until you file it. Filing checks each resident against their wants and hates. One who is unhappy gets a notice and leaves at midnight Eastern, whatever you change after.' },
-    perks: { title: 'New perks', text: 'Every resident has a perk. A perk starts working once that resident is housed in plans you have filed. The Active perks list shows each one at work and who it comes from.' },
-    skins: { title: 'Skins', text: 'Pick an owned piece and wear one of your saved designs of the same kind and size. A skin changes the look and which faces join, never the ports or what the piece does.' },
+    perks: { title: 'New perks', text: 'Some residents come with a perk: Common ones sometimes, Rare ones usually, Landmark and Exotic always. A perk starts working once that resident is housed in plans you have filed, and shows as a tag on their card. The Active perks list shows each one at work and who it comes from.' },
+    skins: { title: 'Skins', text: 'Pick an owned piece and press Skin to wear one of your saved designs of the same kind and size. A skin changes the look and which faces join, never the ports or what the piece does.' },
   },
   arcologyBrick: '{count} Brick',
   arcologyHelpSpend: '-{count} Bricks', // draft
