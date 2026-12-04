@@ -122,3 +122,40 @@ test('an Arcology draft: residents move in under the home rule, and a full home 
     panel.cancel();
   }
 });
+
+// Ken's playtest (Run F4C): Move on a housed resident, then a press on the residents tray, puts them in the tray
+async function movesBackToTray(label, setup) {
+  const { residents, panel, element } = world(setup);
+  await settle();
+  const record = residents.list().find((entry) => entry.home !== null);
+  assert.ok(record, `${label}: someone is housed`);
+  residents.select(record.id);
+  element.residentMove.click();
+  assert.equal(panel.placing(), record.id, `${label}: Move carries ${record.id}`);
+  element.residentCards.dispatch('pointerdown', { button: 0 });
+  assert.equal(panel.placing(), null, `${label}: nobody is carried`);
+  assert.equal(residents.list().find((entry) => entry.id === record.id).home, null, `${label}: ${record.id} is back in the tray`);
+  assert.match(element.residentsStatus.textContent, new RegExp(COPY.residentBackDone));
+  // The drawer still puts a moved resident back in their home
+  const other = residents.list().find((entry) => entry.home !== null);
+  if (!other) return;
+  residents.select(other.id);
+  element.residentMove.click();
+  element.residentDetail.dispatch('pointerdown', { button: 0 });
+  assert.equal(residents.list().find((entry) => entry.id === other.id).home, other.home, `${label}: the drawer press keeps ${other.id} at home`);
+}
+
+test('Move, then a press on the residents tray, puts the resident in the tray in the Daily, Infinite and the Arcology', async () => {
+  const daily = parsePuzzle(readFileSync(new URL(`../puzzles/${DAILY}.json`, import.meta.url), 'utf8'));
+  const housed = (puzzle) => puzzle.residents.map((resident) => residentRecord(resident, puzzle.par.layout.residents[resident.id] ?? null));
+  await movesBackToTray('Daily', { puzzle: daily, modules: layoutModules(daily, daily.par.layout), records: housed(daily), wires: daily.par.layout.wires });
+  const infinite = generatePuzzle(INFINITE_SEED);
+  await movesBackToTray('Infinite', { puzzle: infinite, modules: layoutModules(infinite, infinite.par.layout), records: housed(infinite), wires: infinite.par.layout.wires || null });
+  const plan = starterPlan(ARCOLOGY_SEED);
+  const records = ['o1', 'o2'].map((id, index) => residentRecord(rollResident(ARCOLOGY_SEED + index, id, { amenities: [], others: [], names: [] }), null));
+  const puzzle = arcologyPuzzle({ seed: ARCOLOGY_SEED, groups: [], residents: records });
+  const modules = layoutModules(puzzle, planLayout(plan));
+  const homes = modules.filter((instance) => residentCapacity(instance) > 0).flatMap((instance) => Array(residentCapacity(instance)).fill(instance.id));
+  const fits = (instance, occupants) => homeFits(instance, occupants.map((entry) => rarityOf(entry)), {});
+  await movesBackToTray('Arcology', { puzzle, modules, records: records.map((record, index) => ({ ...record, home: homes[index] })), wires: plan.wires || null, fits, mode: 'arcology' });
+});

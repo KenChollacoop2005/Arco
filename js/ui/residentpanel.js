@@ -241,7 +241,19 @@ export function setupResidentPanel(app, residents, hooks) {
     event.stopImmediatePropagation();
     cancel();
   }, true);
-  // Pressing back on the box returns a resident
+  // A moved resident pressed back onto the residents tray leaves their home
+  function toTray() {
+    const record = recordOf(placing.id);
+    stop();
+    status.textContent = '';
+    if (!record || !residents.assign(record.id, null)) {
+      render();
+      return;
+    }
+    boxStatus.textContent = `${record.name} ${COPY.residentBackDone}`;
+    residents.select(record.id);
+  }
+  // Pressing the tray puts a moved resident in the tray; the drawer puts them back home
   let swallowClick = false;
   for (const area of [box, drawer]) {
     area.addEventListener('pointerdown', (event) => {
@@ -249,7 +261,8 @@ export function setupResidentPanel(app, residents, hooks) {
       if (!placing || placing.mode !== 'move' || event.button !== 0) return;
       event.preventDefault();
       event.stopPropagation();
-      cancel();
+      if (area === box) toTray();
+      else cancel();
       swallowClick = true;
     }, true);
     area.addEventListener('click', (event) => {
