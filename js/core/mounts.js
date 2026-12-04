@@ -430,6 +430,11 @@ export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : MOUNT_PORTS[v
 export function variantMounts(variant, rules = portRulesOf(variant)) {
   // A skinned piece keeps the ports of its plain self
   if (variant.sk !== undefined) return variantMounts(normalizeVariant({ ...variant, sk: undefined, mask: 0 }), rules);
+  // A basic piece's look never moves its ports
+  if (variant.lk !== undefined) {
+    const { lk, ...plain } = variant;
+    return variantMounts(plain, rules);
+  }
   const key = variantKey(variant);
   if (rules === portRulesOf(variant) && portCache.has(key)) return portCache.get(key);
   const ports = [];

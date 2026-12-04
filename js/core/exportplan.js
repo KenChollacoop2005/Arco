@@ -5,6 +5,7 @@ import { packPlates } from './packing.js';
 import { FAMILIES } from './catalog.js';
 import { pegOps, couponOps } from './connectors.js';
 import { fitModules, meshKey } from './amenityfit.js';
+import { withLooks } from './basiclooks.js';
 
 // Pegs needed: a top socket under a bottom socket
 export function pegJoints(modules, socketsOf) {
@@ -52,7 +53,7 @@ function layPlates(shapes, parts) {
 export function buildExport(solids, modules, clearance = CONNECTOR_CLEARANCE_MM) {
   const built = new Map();
   // Amenities print as fitted where they stand
-  const fitted = new Map(fitModules(modules).map((shown) => [shown.id, shown]));
+  const fitted = new Map(fitModules(withLooks(modules)).map((shown) => [shown.id, shown]));
   const keyOf = (instance) => meshKey(fitted.get(instance.id) || instance);
   for (const instance of modules) {
     const key = keyOf(instance);

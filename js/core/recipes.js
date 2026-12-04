@@ -1250,8 +1250,9 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 
 // Options: dress adds render-only accents
 export function buildRecipe(worn, clearance, options = {}) {
-  // A skin's look seed shapes the body; the piece's own seed stays for ports
-  const variant = worn.sk === undefined ? worn : { ...worn, seed: worn.sk };
+  // A skin's or a basic piece's look seed shapes the body; the piece's own seed stays for ports
+  const look = worn.sk !== undefined ? worn.sk : worn.lk;
+  const variant = look === undefined ? worn : { ...worn, seed: look };
   const kit = createKit(variant, clearance);
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;

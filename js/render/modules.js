@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, STORY_MM, BUILD_MS_PER_MODULE, BUILD_TOTAL_MS, BUILD_STAGGER_MAX_MS } from '../config.js';
 import { instanceCells, instancePose } from '../core/grid.js';
 import { fitModules, meshKey } from '../core/amenityfit.js';
+import { withLooks } from '../core/basiclooks.js';
 import { hashString } from '../core/rng.js';
 import { planeDistance } from '../core/section.js';
 import { POSE_SIZE } from '../core/physics.js';
@@ -193,7 +194,7 @@ export function createModuleView(view, requestGeometry) {
     const fitted = new Map();
     let order = 0;
     // Amenities fitted to their neighbours and what rests on them
-    fitModules(modules).forEach((shown, index) => {
+    fitModules(withLooks(modules)).forEach((shown, index) => {
       const instance = modules[index];
       const animate = moving.has(instance.id);
       const key = meshKey(shown);
