@@ -2,12 +2,10 @@ import { COPY } from './copy.js';
 import { FAMILIES } from '../core/catalog.js';
 import { pieceVariant, pieceRarity, quirkOf } from '../core/owned.js';
 import { applicationWaiting } from '../core/application.js';
+import { revealBeats } from '../core/reveal.js';
 import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
 
-const REVEAL_FIRM_MS = 900; // draft reveal: sketch firms up after this
-const REVEAL_COLOUR_MS = 1800; // draft reveal: colour comes in after this
-const REVEAL_STAMP_MS = 2600; // draft reveal: rarity stamp lands after this
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
 
 function node(tag, className, text) {
@@ -41,11 +39,13 @@ export function pieceCard(piece, onPress) {
 }
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
-// hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward)
+// hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward), reducedMotion()
 export function setupOwnedArchive(app, { api, archive, hooks }) {
   const query = (selector) => document.querySelector(selector);
   const stage = query('#showroomStage');
   const stamp = query('#revealStamp');
+  const tier = query('#revealTier');
+  const envelope = query('#revealEnvelope');
   const note = query('#ownedNote');
   const empty = () => ({ residents: [], former: [], pieces: [], deliveries: [], caps: null, reward: null });
   let state = empty();
@@ -56,7 +56,11 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     for (const timer of timers) clearTimeout(timer);
     timers = [];
     delete stage.dataset.reveal;
+    delete stage.dataset.tier;
+    delete stage.dataset.beat;
     stamp.hidden = true;
+    tier.hidden = true;
+    envelope.hidden = true;
   }
 
   function showPiece(piece) {
@@ -67,20 +71,43 @@ export function setupOwnedArchive(app, { api, archive, hooks }) {
     return archive.showPiece(pieceVariant(piece));
   }
 
-  // Draft reveal: pencil sketch, firm lines, colour, then the rarity stamp
+  // The stamp and turning model, as the reveal ends
+  function landStamp(rarity) {
+    stamp.textContent = COPY.rarityNames[rarity] || rarity;
+    stamp.dataset.rarity = rarity;
+    stamp.hidden = false;
+  }
+
+  // Envelope opens, pencil sketch, linework, rarity climbs to the real one, stamp
   async function reveal(piece) {
     clearReveal();
     hooks.leaveResident();
     shownPiece = piece.id;
-    stage.dataset.reveal = 'sketch';
+    const rarity = pieceRarity(piece);
+    if (hooks.reducedMotion()) {
+      await archive.showPiece(pieceVariant(piece));
+      landStamp(rarity);
+      return;
+    }
+    stage.dataset.reveal = 'envelope';
+    envelope.hidden = false;
     await archive.showPiece(pieceVariant(piece));
-    timers.push(setTimeout(() => (stage.dataset.reveal = 'firm'), REVEAL_FIRM_MS));
-    timers.push(setTimeout(() => (stage.dataset.reveal = 'colour'), REVEAL_COLOUR_MS));
-    timers.push(setTimeout(() => {
-      stamp.textContent = COPY.rarityNames[pieceRarity(piece)] || pieceRarity(piece);
-      stamp.dataset.rarity = pieceRarity(piece);
-      stamp.hidden = false;
-    }, REVEAL_STAMP_MS));
+    revealBeats(rarity, piece.seed).forEach((beat, index) => timers.push(setTimeout(() => {
+      if (beat.phase === 'stamp') {
+        landStamp(rarity);
+        return;
+      }
+      stage.dataset.reveal = beat.phase;
+      if (beat.phase === 'sketch') envelope.hidden = true;
+      if (beat.phase !== 'tier') return;
+      // Each upgrade is its own moment: label, glow and a small shake
+      stage.dataset.tier = beat.tier;
+      stage.dataset.beat = String(index % 2);
+      tier.dataset.rarity = beat.tier;
+      tier.dataset.beat = String(index % 2);
+      tier.textContent = COPY.rarityNames[beat.tier] || beat.tier;
+      tier.hidden = false;
+    }, beat.at)));
   }
 
   // Opens one Permit Delivery on the server, then plays its reveal

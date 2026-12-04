@@ -1035,7 +1035,7 @@ const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);
 const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => results.showReward(reward, game) });
-ownedArchive = setupOwnedArchive(app, { api, archive, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward) } });
+ownedArchive = setupOwnedArchive(app, { api, archive, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward), reducedMotion: () => reducedMotion } });
 // Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
 arcology = setupArcology(app, {
   api,
