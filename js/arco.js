@@ -259,10 +259,11 @@ function showInspector() {
   inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
-  const anchored = !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id);
+  // The Arcology's Core is locked like a puzzle anchor
+  const anchored = !!selected && playing() && builder.isLocked(selected.id);
   for (const id of ['#buildRotate', '#buildDelete', '#buildReturn']) query(id).disabled = !selected || anchored;
   query('#actionNote').hidden = !anchored;
-  query('#actionNote').textContent = anchored ? COPY.anchorNote : '';
+  query('#actionNote').textContent = anchored ? (selected.hub ? COPY.arcologyCoreNote : COPY.anchorNote) : '';
   refreshDuplicate();
   query('#exportModule').disabled = !selected;
   query('#exportSelected').disabled = app.selection.length === 0;
