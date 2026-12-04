@@ -102,8 +102,16 @@ export function setupArcology(app, hooks) {
     const list = hooks.residents.list();
     if (cardEffects.list !== list) cardEffects = { list, effects: effectsFor(list).effects };
     const entry = residentByKey(record.id);
-    const perks = ((entry && entry.perks && entry.perks.perks) || []).map((perk) => perk.id);
-    return { rent: record.home !== null ? rentText(record, cardEffects.effects) : null, perks };
+    // Each rolled perk with whether it is at work now, and why not; a housing preference joins when it counts
+    const live = cardEffects.effects.perks.filter((perk) => perk.key === record.id);
+    const filed = !!data && !!data.arcology.filed && Object.hasOwn(data.arcology.filed.residents || {}, record.id);
+    const noteOf = (perk) => (!perk.active ? '' : !filed ? COPY.perkNextFiling : perk.notice ? COPY.perkUntilMidnight : '');
+    const rolled = ((entry && entry.perks && entry.perks.perks) || []).map((perk) => {
+      const shown = live.find((item) => item.id === perk.id);
+      return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
+    });
+    const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
+    return { rent: record.home !== null ? rentText(record, cardEffects.effects) : null, perks: [...rolled, ...extra] };
   }
   const costOf = (variant) => bricksOfKey(variantKey(variant), groups);
   // Bricks with perk discounts, from the plan on show

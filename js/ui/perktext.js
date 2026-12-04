@@ -14,6 +14,12 @@ export const perkLine = (id, values) => fill(COPY.perkUp[id] || '', Object.fromE
 
 export const perkDownside = (id) => COPY.perkDown[id] || '';
 
+// Short value of a perk for one line, from its first upside with a label, or empty
+export function perkValue(id, values) {
+  const [stat, value] = Object.entries(values || {}).find(([name]) => COPY.perkValues[name]) || [];
+  return stat ? fill(COPY.perkValues[stat], { value: numberText(value) }) : '';
+}
+
 // Value and where it sits in its range, per upside, for the File
 export function perkRangeLines(perk, rarity) {
   if (!PERKS[perk.id]) return [];

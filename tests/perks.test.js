@@ -439,3 +439,18 @@ test('perk chance by rarity for newly acquired residents; the drawn perk itself 
     assert.ok(Math.abs(got / SEEDS.length - PERK_CHANCE[rarity]) < TOLERANCE, `${rarity}: ${got / SEEDS.length}`);
   }
 });
+
+test('clear-legacy-perks tool: legacy residents lose their perks, keep their preference, and are never set back to unrolled', async () => {
+  const { clearedRows, clearSql, SELECT_SQL } = await import('../tools/clear-legacy-perks.js');
+  const rows = [
+    { id: 1, name: 'Jonas Hall', rarity: 'common', perks: JSON.stringify({ v: 1, perks: [{ id: 'musician', values: { serves: 1 } }], prefers: null }) },
+    { id: 2, name: 'Kate Harris', rarity: 'common', perks: JSON.stringify({ v: 1, perks: [{ id: 'pipefitter', values: { bends: 1 } }], prefers: 'studios' }) },
+  ];
+  const cleared = clearedRows(rows);
+  assert.deepEqual(cleared.map((row) => row.removed), [['musician'], ['pipefitter']]);
+  assert.deepEqual(cleared[1].perks, { v: 1, perks: [], prefers: 'studios' });
+  const sql = clearSql(cleared).split('\n');
+  assert.equal(sql.length, 2);
+  assert.ok(sql.every((line) => line.includes('legacy = 1') && !line.includes('NULL')));
+  assert.ok(SELECT_SQL.includes('legacy = 1'), 'only legacy rows');
+});

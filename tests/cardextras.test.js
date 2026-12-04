@@ -20,24 +20,44 @@ const cardsOf = (records, extraOf) => {
   return list.children;
 };
 
-// Ken, Run F4C: deployed residents show rent; perks show at a glance as name tags
-test('Arcology tray cards show a perk tag each and the rent of deployed residents only', () => {
-  const extraOf = (entry) => ({ rent: entry.home !== null ? '+8 Bricks' : null, perks: ['steady'] });
+// Ken, Run F4E: no perk row on tray cards; a perk symbol ends the wants and hates icons, filled when active
+test('Arcology tray cards end their icon row with a perk symbol, filled when active, and show the rent of deployed residents only', () => {
+  const extraOf = (entry) => ({ rent: entry.home !== null ? '+8 Bricks' : null, perks: [{ id: 'steady', values: { rent: 4 }, active: entry.home !== null, reason: entry.home !== null ? null : 'not-deployed' }] });
   const [housed, waiting] = cardsOf([record('o1', 'common', 1001), record('o2', 'common')], extraOf);
-  assert.equal(housed.querySelector('.perk-tag').textContent, perkName('steady'));
+  assert.equal(housed.querySelector('.perk-tags'), null, 'no extra perk row');
+  const row = housed.querySelector('.trait-icons');
+  const last = row.children[row.children.length - 1];
+  assert.ok(last.getAttribute('class').includes('trait-perk'), 'the perk symbol comes last in the row');
+  assert.ok(last.getAttribute('class').includes('is-solid'), 'filled while active');
+  assert.ok(last.getAttribute('aria-label').startsWith(perkName('steady')));
   assert.equal(housed.querySelector('.card-rent').textContent, 'Rent +8 Bricks');
   assert.equal(waiting.querySelector('.card-rent'), null, 'no rent before deploying');
-  assert.ok(waiting.querySelector('.perk-tag'));
+  const waitingRow = waiting.querySelector('.trait-icons').children;
+  const outline = waitingRow[waitingRow.length - 1];
+  assert.ok(outline.getAttribute('class').includes('trait-perk') && !outline.getAttribute('class').includes('is-solid'), 'outlined while not active');
   const [daily] = cardsOf([record('r1', 'rare', 1001)], null);
-  assert.equal(daily.querySelector('.perk-tag'), null, 'Daily residents have no perks yet');
+  assert.equal(daily.querySelector('.trait-perk'), null, 'Daily residents have no perks yet');
   assert.equal(daily.querySelector('.card-rent'), null);
 });
 
-test('the resident drawer shows rent and perk tags in the Arcology', () => {
+test('the resident inspector shows rent and a Perk section: name, what it gives with its value, what it needs, and whether it is active and why not', () => {
   const body = document.createElement('div');
-  renderResidentDetail(body, record('o1', 'rare', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+12 Bricks', perks: ['steady', 'plumber'] } });
+  const perks = [
+    { id: 'steady', values: { rent: 4 }, active: true, reason: null },
+    { id: 'nightowl', values: { rent: 7 }, active: false, reason: 'something-above' },
+  ];
+  renderResidentDetail(body, record('o1', 'rare', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+12 Bricks', perks } });
   assert.equal(body.querySelector('.resident-rent').textContent, 'Rent +12 Bricks');
-  assert.equal(body.querySelectorAll('.perk-tag').length, 2);
+  const items = body.querySelectorAll('.perk-detail-item');
+  assert.equal(items.length, 2);
+  assert.equal(items[0].querySelector('.trait-label').textContent, perkName('steady'));
+  assert.equal(items[0].querySelector('.perk-detail-gives').textContent, '+4% rent.');
+  assert.equal(items[0].querySelector('.chip').textContent, COPY.perkActive);
+  assert.equal(items[0].querySelector('.perk-detail-reason'), null);
+  assert.equal(items[1].querySelector('.perk-detail-gives').textContent, '+7% rent.');
+  assert.equal(items[1].querySelector('.perk-detail-costs').textContent, COPY.perkDown.nightowl);
+  assert.equal(items[1].querySelector('.chip').textContent, COPY.perkOff);
+  assert.equal(items[1].querySelector('.perk-detail-reason').textContent, COPY.perkReasons['something-above']);
 });
 
 test('the ID card front carries a perk tag per perk; none without perks', () => {
@@ -91,4 +111,24 @@ test('a board row of a Rare and up avatar carries its frame and colour; a Common
   assert.equal(rare.style['--row-accent'], 'var(--resident-landmark)');
   assert.equal(row({ looks: 5, name: 'Bo' }).dataset.frame, 'common');
   assert.match(css, /\.board-row:not\(\[data-frame='common'\]\) \.board-avatar \{ box-shadow: 0 0 0 2px var\(--row-accent\); \}/);
+});
+
+test('the Active perks panel is one tidy line per active perk: "<Perk> from <Resident>", plus its value', async () => {
+  const { renderActivePerks } = await import('../js/ui/perkpanel.js');
+  const panel = document.createElement('div');
+  const effects = {
+    perks: [
+      { key: 'o1', id: 'pipefitter', values: { bends: 1 }, active: true, notice: false },
+      { key: 'o2', id: 'nightowl', values: { rent: 6 }, active: false, reason: 'something-above', notice: false },
+      { key: 'o3', id: 'host', values: { serves: 1 }, active: true, notice: false },
+    ],
+    amenities: {},
+    specials: {},
+  };
+  const names = { o1: 'Kate Harris', o2: 'Jonas Hall', o3: 'Ada Vance' };
+  renderActivePerks(panel, effects, { nameOfKey: (key) => names[key], moduleOf: () => null, filed: new Set(['o1', 'o2', 'o3']) });
+  const lines = panel.querySelectorAll('.perk-line-text').map((line) => line.textContent);
+  assert.deepEqual(lines, [`${perkName('pipefitter')} from Kate Harris, +1 bend`, `${perkName('host')} from Ada Vance`]);
+  assert.equal(panel.querySelector('.perk-kind'), null, 'no kind headings');
+  assert.equal(panel.querySelector('.perk-row-down'), null, 'details live in the inspector');
 });

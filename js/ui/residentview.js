@@ -5,7 +5,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
 import { DEFAULT_RESIDENT_RARITY } from '../config.js';
-import { perkName } from './perktext.js';
+import { perkName, perkLine, perkDownside } from './perktext.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
@@ -22,7 +22,14 @@ const ICON_PATHS = {
   want: { shape: 'M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z', mark: 'M4.8 8.2l2.2 2.2l4.2-4.6' },
   hate: { shape: 'M8 1.8l6.8 12.2H1.2z', mark: 'M8 6.2v3.6M8 11.6v0.2' },
   dream: { shape: 'M8 1.2l2 4.3l4.7 0.6l-3.4 3.3l0.8 4.7L8 11.9l-4.1 2.2l0.8-4.7L1.3 6.1L6 5.5z', mark: '' },
+  perk: { shape: 'M8 1.3l5.8 3.35v6.7L8 14.7l-5.8-3.35v-6.7z', mark: 'M8 5.4v5.2M5.4 8h5.2' },
 };
+
+// Perks of a record away from the Arcology: rolled, never at work
+const restingPerks = (record) => (record.perks && Array.isArray(record.perks.perks) ? record.perks.perks.map((perk) => ({ id: perk.id, values: perk.values, active: false, reason: 'outside' })) : []);
+export const perkReason = (perk) => COPY.perkReasons[perk.reason] || perk.reason || '';
+// Short label of a perk symbol: name and whether it is at work
+const perkLabel = (perk) => `${perkName(perk.id)}: ${perk.active ? COPY.perkActive : fill(COPY.perkInactive, { reason: perkReason(perk) })}`;
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -68,8 +75,8 @@ export function traitIcon(kind, solid, label) {
   return svg;
 }
 
-// Wants, hates, then the dream, packed tight
-function iconRow(record, evaluation, nameOf) {
+// Wants, hates, the dream, then a symbol per perk, packed tight
+function iconRow(record, evaluation, nameOf, perks = []) {
   const row = node('span', 'trait-icons');
   const placed = !!evaluation && evaluation.home !== null;
   record.wants.forEach((trait, index) => {
@@ -81,6 +88,7 @@ function iconRow(record, evaluation, nameOf) {
     row.append(traitIcon('hate', !placed || triggered, traitText('hate', trait, nameOf)));
   });
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
+  for (const perk of perks) row.append(traitIcon('perk', perk.active, perkLabel(perk)));
   return row;
 }
 
@@ -94,13 +102,6 @@ export function meter(evaluation) {
   bar.setAttribute('aria-valuenow', String(state.segments));
   for (let index = 0; index < HAPPY_SEGMENTS; index++) bar.append(node('span', index < state.segments ? 'is-on' : ''));
   return bar;
-}
-
-// Small perk name tags, one per perk
-export function perkTags(ids) {
-  const row = node('span', 'perk-tags');
-  for (const id of ids) row.append(node('span', 'perk-tag', perkName(id)));
-  return row;
 }
 
 // Residents box cards, shaped like module cards: never consumed, a checklist of who is placed
@@ -129,9 +130,8 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
       card.append(tag);
     }
     const extra = extraOf ? extraOf(record) : null;
-    const perks = extra ? extra.perks : (record.perks && record.perks.perks ? record.perks.perks.map((perk) => perk.id) : []);
-    if (perks.length > 0) card.append(perkTags(perks));
-    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf), meter(record.home === null ? null : evaluation));
+    const perks = extra ? extra.perks : restingPerks(record);
+    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks), meter(record.home === null ? null : evaluation));
     if (extra && extra.rent) card.append(node('span', 'card-rent', fill(COPY.residentRent, { rent: extra.rent })));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
@@ -197,6 +197,28 @@ function traitLine(kind, trait, judged, nameOf, placed, index) {
   return withReason(line, reasonText(judged.reason));
 }
 
+// Perk section: name, what it gives, what it needs or costs, and whether it is at work
+export function perkDetail(perks) {
+  const section = node('section', 'perk-detail');
+  section.append(node('h4', 'perk-detail-title', COPY.perkTitle));
+  const list = node('ul', 'trait-list');
+  for (const perk of perks) {
+    const item = node('li', 'trait-line perk-detail-item');
+    item.dataset.kind = 'perk';
+    const name = perkName(perk.id);
+    item.append(traitIcon('perk', perk.active, perkLabel(perk)), node('span', 'trait-label', name), node('span', `chip ${perk.active ? 'chip-full' : 'chip-partial'}`, perk.active ? COPY.perkActive : COPY.perkOff));
+    const gives = perkLine(perk.id, perk.values);
+    if (gives) item.append(node('p', 'perk-detail-gives', gives));
+    const costs = perkDownside(perk.id);
+    if (costs) item.append(node('p', 'perk-detail-costs', costs));
+    if (!perk.active && perkReason(perk)) item.append(node('p', 'perk-detail-reason', perkReason(perk)));
+    if (perk.note) item.append(node('p', 'perk-detail-reason', perk.note));
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
 // Full detail of one resident, compact; evaluation may be null when unplaced or still scoring
 // stored: a saved resident away from structures
 export function renderResidentDetail(body, record, evaluation, { portrait, nameOf, home = null, stored = false, actions = null, extra = null }) {
@@ -214,7 +236,6 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   if (!stored && placed) title.append(node('p', 'resident-points', `${evaluation.points} ${COPY.residentPoints}`));
   if (!stored) title.append(meter(placed ? evaluation : null));
   if (extra && extra.rent) title.append(node('p', 'resident-rent', fill(COPY.residentRent, { rent: extra.rent })));
-  if (extra && extra.perks.length > 0) title.append(perkTags(extra.perks));
   head.append(image, title);
   body.append(head);
   if (actions) body.append(actions);
@@ -224,5 +245,7 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   record.hates.forEach((trait, index) => items.append(traitLine('hate', trait, placed ? evaluation.hates[index] : {}, nameOf, placed, index)));
   if (record.dream) items.append(traitLine('dream', record.dream, placed ? evaluation.dream : {}, nameOf, placed, 0));
   body.append(items);
+  const perks = extra ? extra.perks : restingPerks(record);
+  if (perks.length > 0) body.append(perkDetail(perks));
   if (placed && evaluation.happy) body.append(node('p', 'resident-happy', COPY.residentHappy));
 }

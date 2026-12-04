@@ -616,6 +616,9 @@ body[data-mode='collection'] .legend { display: none; }
 .trait-want { --icon: var(--pass); }
 .trait-hate { --icon: var(--fail); }
 .trait-dream { --icon: var(--power); }
+.trait-perk { --icon: var(--ink); }
+.trait-icons .trait-perk { margin-left: auto; }
+.trait-icons .trait-perk + .trait-perk { margin-left: 0; }
 .trait-icon .icon-shape, .trait-icon .icon-mark { stroke: var(--icon); }
 .trait-icon.is-solid .icon-shape { fill: var(--icon); }
 .trait-icon.is-solid .icon-mark { stroke: var(--paper); }
@@ -642,6 +645,12 @@ body[data-mode='collection'] .legend { display: none; }
 .trait-line { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; font-size: 12px; }
 .trait-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trait-line .line-reason { grid-column: 2 / 4; }
+/* Inspector perks: like wants and hates, with what each gives and needs */
+.perk-detail { display: grid; gap: 3px; margin-top: 8px; }
+.perk-detail-title { margin: 0; font: 10px/1.4 var(--font-mono); color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.1em; }
+.perk-detail-item p { grid-column: 2 / 4; margin: 0; font-size: 11px; line-height: 1.35; }
+.perk-detail-costs { color: var(--fail); }
+.perk-detail-reason { font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); }
 /* Compact lines: the plain reason on hover (title) or tap */
 .has-reason { cursor: help; }
 .line-reason { display: none; }
@@ -1162,7 +1171,6 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 /* Perk tags and rent on cards and the resident drawer (Run F4C) */
 .perk-tags { display: flex; flex-wrap: wrap; gap: 3px; }
 .perk-tag { display: inline-block; max-width: 100%; padding: 1px 5px; overflow: hidden; border: 1px dashed var(--ink-soft); color: var(--ink); font: 500 9px/1.3 var(--font-mono); letter-spacing: 0.06em; text-overflow: ellipsis; white-space: nowrap; }
-.resident-head .perk-tag { font-size: 10px; }
 .card-rent, .resident-rent { margin: 0; color: var(--ink-soft); font: 500 10px/1.3 var(--font-mono); }
 .resident-rent { font-size: 12px; }
 .rid-perks { margin: 4px 0 0; }
@@ -1255,19 +1263,12 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .arcology-notice-list li { display: flex; justify-content: space-between; gap: 8px; }
 .arcology-notice-list .is-none { color: var(--ink-soft); }
 .arcology-notice-when { font: 10px var(--font-mono); color: var(--fail); text-transform: uppercase; letter-spacing: 0.08em; }
-/* Active perks: grouped by kind, off ones greyed with the reason */
+/* Active perks: one tidy line each */
 .arcology-perks { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); max-height: 40vh; overflow-y: auto; }
 .perk-panel-title { margin: 0; font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
-.perk-kind { margin: 6px 0 0; font: 10px/1.4 var(--font-mono); color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.1em; }
-.perk-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.perk-row { display: grid; gap: 1px; padding: 4px 6px; border-left: 2px solid var(--ink); font-size: 12px; }
-.perk-row p { margin: 0; }
-.perk-row-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.perk-row-source { font: 10px var(--font-mono); color: var(--ink-soft); }
-.perk-row-down { color: var(--fail); }
-.perk-row-reason, .perk-row-note { font: 10px/1.4 var(--font-mono); color: var(--ink-soft); }
-.perk-row.is-off { border-left-color: var(--hairline); color: var(--ink-soft); }
-.perk-row.is-off .perk-row-down { color: inherit; }
+.perk-lines { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.35; }
+.perk-line { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; }
+.perk-line-note { font: 10px var(--font-mono); color: var(--ink-soft); }
 /* File: perks with their range, temperament */
 .id-card-perks { display: grid; gap: 4px; margin-top: 8px; }
 .id-card-perk-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
