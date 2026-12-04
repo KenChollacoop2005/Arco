@@ -27,6 +27,7 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Rarer residents look the part. A Rare has one piece of clothing with a brushed metal, woven or enamel finish. A Landmark keeps that and carries something only Landmarks have: a brass telescope, a bonsai, a lantern on a pole, a blueprint tube or a bird on the shoulder. Residents from an event wear a small ribbon in the event's colour.
 - Exotics are seven named characters, the same for everyone: the Mentor, the Collector, the Hermit Saint, the Alchemist, the Night Mayor, the Rat King and the Cartographer. Each has their own look, their own perk and a dream of their own, and a Daily only gives them a dream its par can meet. A collected Exotic keeps that dream.
 - In the Arcology, pointing at or selecting a resident shows a faint ring in their rarity colour.
+- Fixed: carrying a resident to a home in the Daily, Infinite or the Arcology now moves them in again. Before, the resident left the cursor but was never housed, so needs, wants and the score did not change.
 
 ## 0.3.3 (Dec 2, 2026)
 

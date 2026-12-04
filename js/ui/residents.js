@@ -8,7 +8,8 @@ import { RARITY_COLOURS, PIN_RISE_MM } from '../config.js';
 // Resident state for the main view: records, homes, evaluations and scene marks
 // wiring: the build's manual connections and cuts now
 // refuse(id, home): true when a move is not allowed here; it says why itself
-export function setupResidents(app, { marks, scorer, wiring = () => null, refuse = () => false }) {
+// fits(instance, occupants): the Arcology's room rule, or null for capacity
+export function setupResidents(app, { marks, scorer, wiring = () => null, refuse = () => false, fits = () => null }) {
   let records = [];
   let places = {};
   let evaluations = new Map();
@@ -144,7 +145,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     // Moves one resident into a home with room, or out with null
     assign(id, home) {
       if (refuse(id, home)) return false;
-      const next = assignResident(records, modulesNow(), id, home, hooks.fits || null);
+      const next = assignResident(records, modulesNow(), id, home, fits);
       if (!next) return false;
       setRecords(next);
       return true;
