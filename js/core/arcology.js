@@ -1,6 +1,6 @@
 import {
   ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
-  ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
+  ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
   ARCOLOGY_CORE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES,
@@ -21,6 +21,7 @@ import { specialOf } from './specials.js';
 const PERCENT = 100; // perk rent shares are in percent
 
 const STARTER_SALT = 0xa2c0; // keeps starter rolls apart from other rolls
+const STARTER_MIX_SALT = 0x5e7d; // the starter's piece mix, rolled once per seed
 const RESIDENT_PREFIX = 'o'; // resident ids in a plan: o and the owned row id
 const STARTER_HOMES = 2; // resident room the starter always has
 const FILLER_IDS = ['block', 'slab']; // plain basic pieces the starter fills with
@@ -443,7 +444,9 @@ function fallbackStarter(seed) {
 function tryStarter(seed, attempt) {
   const rng = makeRng(mixSeed(seed, STARTER_SALT + attempt));
   const build = starterBuild();
-  for (const id of starterPicks(rng)) {
+  // The mix holds across tries so a harder one is not traded away; late tries roll a new one
+  const mixRng = attempt < ARCOLOGY_STARTER_TRIES * ARCOLOGY_STARTER_MIX_SHARE ? makeRng(mixSeed(seed, STARTER_MIX_SALT)) : rng;
+  for (const id of starterPicks(mixRng)) {
     const { variant } = basicById(id);
     let placed = false;
     for (const [cellX, cellY] of candidateCells(rng, build.modules)) {

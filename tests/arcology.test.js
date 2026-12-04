@@ -242,3 +242,15 @@ test('starter fit: with shelter prices, ten players\' starters still leave at le
     assert.ok(used > 2 * ARCOLOGY_SHELTER_PER_SLOT, 'shelter is part of the starter price');
   }
 });
+
+// Ken, Run F4C: starters vary in housing family, layout, fillers and stair across players
+test('starter variety: across 24 players both housing kinds show often, with and without a stair, in many mixes', async () => {
+  const { basicByKey } = await import('../js/core/arcology.js');
+  const mixes = [];
+  for (let player = 1; player <= 24; player++) mixes.push(starterPlan(starterSeed(100000 + player * 7919, '2026-12-05')).pieces.map((piece) => basicByKey(piece.key).id));
+  const studios = mixes.filter((ids) => ids.includes('studio')).length;
+  assert.ok(studios >= 6 && mixes.length - studios >= 6, `${studios} of ${mixes.length} with two Studios`);
+  const stairs = mixes.filter((ids) => ids.includes('stair')).length;
+  assert.ok(stairs >= 4 && mixes.length - stairs >= 4, `${stairs} with a stair`);
+  assert.ok(new Set(mixes.map((ids) => [...ids].sort().join())).size >= 10, 'many piece mixes');
+});

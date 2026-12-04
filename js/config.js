@@ -627,6 +627,7 @@ export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are th
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair
 export const ARCOLOGY_STARTER_TRIES = 40; // starter layouts tried before the plain fallback
+export const ARCOLOGY_STARTER_MIX_SHARE = 0.25; // share of the tries that keep the seed's piece mix
 export const ARCOLOGY_HALF_SHARE = 0.5; // share of needs the half-met temperament asks for
 export const ARCOLOGY_PLAN_BYTES = 49152; // largest plan stored, JSON characters
 export const ARCOLOGY_PLAN_PIECES = 400; // most pieces in one plan
