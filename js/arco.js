@@ -1,4 +1,4 @@
-import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION } from './config.js';
+import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS } from './config.js';
 import { COPY } from './ui/copy.js';
 import { setupLegend } from './ui/legend.js';
 import { setupGenerate } from './ui/generate.js';
@@ -25,7 +25,7 @@ import { confirmAt, confirmWithCheck } from './ui/confirm.js';
 import { setupBuild } from './ui/build.js';
 import { setupPhysics } from './ui/physics.js';
 import { setupToggles, bindToggle } from './ui/toggles.js';
-import { createCollection } from './core/collection.js';
+import { createCollection, parseCollection, serializeCollection, COLLECTION_KEY } from './core/collection.js';
 import { createTombstones, residentSyncId } from './core/sync.js';
 import { setupSync } from './ui/sync.js';
 import { growOptions, grownIds } from './core/build.js';
@@ -55,7 +55,8 @@ import { createHighlight } from './render/highlight.js';
 import { setupResidents } from './ui/residents.js';
 import { setupResidentPanel } from './ui/residentpanel.js';
 import { createRagdoll } from './ui/ragdoll.js';
-import { createResidentStore } from './core/roster.js';
+import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY } from './core/roster.js';
+import { GUEST_SCOPE, scopeOf, scopedKey, sessionPlayer, moveSharedKeys, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
 import { setupResidentArchive, visitorsOf } from './ui/residentarchive.js';
 import { setupOwnedArchive } from './ui/ownedarchive.js';
 import { setupPuzzle } from './ui/puzzle.js';
@@ -186,11 +187,15 @@ export const app = {
 };
 
 // Storage access can throw, so it stays lazy
-const browserStore = {
+const deviceStore = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: (key) => localStorage.removeItem(key),
 };
+// Saved items, deletions and results are kept per player, plus a guest store
+const firstScope = scopeOf(sessionPlayer(deviceStore));
+moveSharedKeys(deviceStore, firstScope);
+const browserStore = createScopedStorage(deviceStore, firstScope);
 // Deletions are kept so they reach the account; changes go up while signed in
 const tombstones = createTombstones(browserStore);
 let syncer = null;
@@ -968,6 +973,56 @@ function puzzleStats(game) {
 
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
+// Another player or signing out swaps the device lists; runs before sync
+api.onChange((user) => {
+  if (!browserStore.use(scopeOf(user && user.playerId))) return;
+  tombstones.load();
+  collection.load();
+  residentStore.load();
+  puzzleStore.load();
+  collectionPanel.render();
+  residentArchive.refresh();
+  if (user) offerGuestItems(user);
+});
+
+// Guest store text, or empty when unreadable
+function guestText(key) {
+  try {
+    return deviceStore.getItem(scopedKey(key, GUEST_SCOPE)) || '';
+  } catch {
+    return '';
+  }
+}
+
+// Items saved while signed out are offered once, to the next account only
+async function offerGuestItems(user) {
+  const parsedModules = parseCollection(guestText(COLLECTION_KEY));
+  const modules = parsedModules.ok ? parsedModules.entries : [];
+  const people = guestText(RESIDENTS_KEY) ? parseResidents(guestText(RESIDENTS_KEY)).records : [];
+  const offer = guestOffer(modules.map((entry) => entry.key), people.map(residentSyncId), offeredIds(deviceStore));
+  const count = offer.collection.length + offer.residents.length;
+  if (count === 0) return;
+  markOffered(deviceStore, [...offer.collection, ...offer.residents]);
+  const yes = await confirmAt(query('#profileButton'), COPY.guestMergeAsk(count), COPY.guestMergeOk);
+  const now = api.user();
+  if (!yes || !now || now.playerId !== user.playerId) return;
+  const takenModules = new Set(offer.collection);
+  const takenPeople = new Set(offer.residents);
+  collection.merge(serializeCollection(modules.filter((entry) => takenModules.has(entry.key))));
+  const known = new Set(residentStore.list().map(residentSyncId));
+  const room = Math.max(0, SYNC_CAPS.residents - residentStore.list().length);
+  const fresh = people.filter((record) => takenPeople.has(residentSyncId(record)) && !known.has(residentSyncId(record))).slice(0, room);
+  if (fresh.length > 0) residentStore.replaceAll([...residentStore.list(), ...fresh]);
+  try {
+    deviceStore.setItem(scopedKey(COLLECTION_KEY, GUEST_SCOPE), serializeCollection(modules.filter((entry) => !takenModules.has(entry.key))));
+    deviceStore.setItem(scopedKey(RESIDENTS_KEY, GUEST_SCOPE), serializeResidents(people.filter((record) => !takenPeople.has(residentSyncId(record)))));
+  } catch {
+    // storage blocked: guest copies stay, already marked offered
+  }
+  collectionPanel.render();
+  residentArchive.refresh();
+  syncChanged();
+}
 sendError = (entry) => api.sendFeedback(entry);
 for (const entry of pendingErrors.splice(0)) sendError(entry).catch(() => {});
 setupRecoveryCodes(api);

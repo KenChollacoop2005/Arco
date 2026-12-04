@@ -478,6 +478,8 @@ export const COPY = {
   residentsCollectionEmpty: 'Save a resident from the Resident drawer to keep them here.',
   residentRemove: 'Remove resident',
   confirmDeleteResident: 'Remove this resident?',
+  guestMergeAsk: (count) => `Add the ${count} ${count === 1 ? 'item' : 'items'} you saved while signed out to this account?`, // draft
+  guestMergeOk: 'Add to account', // draft
   puzzleTitle: 'Puzzle',
   puzzleDaily: 'Daily',
   puzzleInfinite: 'Infinite',

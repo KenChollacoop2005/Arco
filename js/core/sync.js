@@ -72,13 +72,17 @@ export function residentsFrom(merged) {
 
 // Device deletions per kind, kept for sign in
 export function createTombstones(storage, now = () => Date.now()) {
-  let data = Object.fromEntries(SYNC_KINDS.map((kind) => [kind, {}]));
-  try {
-    const stored = JSON.parse(storage.getItem(SYNC_TOMBSTONE_KEY));
-    for (const kind of SYNC_KINDS) if (stored && stored[kind] && typeof stored[kind] === 'object') data[kind] = Object.fromEntries(Object.entries(stored[kind]).filter(([, time]) => Number.isInteger(time)));
-  } catch {
-    // unreadable: start empty
-  }
+  let data = {};
+  const load = () => {
+    data = Object.fromEntries(SYNC_KINDS.map((kind) => [kind, {}]));
+    try {
+      const stored = JSON.parse(storage.getItem(SYNC_TOMBSTONE_KEY));
+      for (const kind of SYNC_KINDS) if (stored && stored[kind] && typeof stored[kind] === 'object') data[kind] = Object.fromEntries(Object.entries(stored[kind]).filter(([, time]) => Number.isInteger(time)));
+    } catch {
+      // unreadable: start empty
+    }
+  };
+  load();
   const write = () => {
     const oldest = now() - SYNC_TOMBSTONE_DAYS * DAY_MS;
     for (const kind of SYNC_KINDS) data[kind] = Object.fromEntries(Object.entries(data[kind]).filter(([, time]) => time >= oldest));
@@ -89,6 +93,7 @@ export function createTombstones(storage, now = () => Date.now()) {
     }
   };
   return {
+    load,
     list: (kind) => data[kind],
     add(kind, id, time = now()) {
       data[kind] = { ...data[kind], [id]: time };

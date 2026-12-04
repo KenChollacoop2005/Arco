@@ -8,7 +8,7 @@ function inOrder(list, current, idOf) {
   return [...list].sort((first, second) => rank(first) - rank(second));
 }
 
-// Collection and saved residents follow the account; signing out leaves this device's copy
+// Collection and saved residents follow the account; each player has their own device copy
 // hooks: collection and residentStore (with replaceAll), tombstones, onApplied()
 export function setupSync(api, { collection, residentStore, tombstones, onApplied }) {
   let running = null;
