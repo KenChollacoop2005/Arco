@@ -11,6 +11,7 @@ const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 
 // Residents box on the left, Resident drawer on the right
 // hooks: select(module id), face(module id), idAt(event), setState(id, state), canvas, carry(record), drop(), save(record)
+// extraOf(record): {rent, perks} for the open world, or null
 export function setupResidentPanel(app, residents, hooks) {
   const query = (selector) => document.querySelector(selector);
   const box = query('#residentsDrawer');
@@ -46,7 +47,7 @@ export function setupResidentPanel(app, residents, hooks) {
     // In the sandbox the box shows once someone exists
     box.hidden = records().length === 0;
     count.textContent = records().length > 0 ? String(records().length) : '';
-    renderResidentCards(list, records(), { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected() });
+    renderResidentCards(list, records(), { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected(), extraOf: hooks.extraOf || null });
   }
 
   function renderDrawer() {
@@ -57,7 +58,7 @@ export function setupResidentPanel(app, residents, hooks) {
     const index = mates.findIndex((mate) => mate.id === record.id);
     for (const button of nav.querySelectorAll('button')) button.disabled = mates.length < 2;
     page.textContent = `${index + 1} ${COPY.residentOf} ${mates.length}`;
-    renderResidentDetail(detail, record, residents.evaluation(record.id), { portrait, nameOf, home: residents.homeOf(record.id), actions: tools });
+    renderResidentDetail(detail, record, residents.evaluation(record.id), { portrait, nameOf, home: residents.homeOf(record.id), actions: tools, extra: hooks.extraOf ? hooks.extraOf(record) : null });
     moveButton.disabled = record.home === null || !!placing;
     backButton.disabled = record.home === null || !!placing;
     // Daily residents join the Collection only through the server's offers

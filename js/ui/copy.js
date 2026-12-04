@@ -500,6 +500,9 @@ export const COPY = {
   puzzleLoadingInfinite: 'Making a puzzle. This takes a few seconds.',
   puzzleLoadFailed: 'The puzzle failed to load. Try again.',
   puzzleSubmit: 'Submit',
+  arcologySkinButton: 'Skin', // draft: inspector button that opens the skin drawer for an owned piece
+  idPerks: 'Perks', // draft: label read out for the perk tags on the ID card front
+  residentRent: 'Rent {rent}', // draft: a deployed Arcology resident's rent on their card
   puzzleSubmitBlocked: "Can't submit: {reason}", // draft: a locked Submit says which check fails
   puzzleScoring: 'Scoring.',
   puzzleReady: 'Ready to submit',

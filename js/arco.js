@@ -256,7 +256,7 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null }, selected);
+  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, skin: arcology ? arcology.skinOpener(selected) : null }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -669,6 +669,8 @@ app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
   fits: fitsHome,
+  // Arcology cards and drawer: rent while deployed, perk tags
+  extraOf: (record) => (arcology && app.mode === 'arcology' ? arcology.cardInfo(record) : null),
   select: (id) => select(id, false),
   face: (id) => {
     const box = modules.boxOf(id);

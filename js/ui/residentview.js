@@ -5,6 +5,9 @@ import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
 import { DEFAULT_RESIDENT_RARITY } from '../config.js';
+import { perkName } from './perktext.js';
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
 // Frame data on an avatar image; the common frame looks as before
 export function applyFrame(image, resident) {
@@ -93,8 +96,15 @@ export function meter(evaluation) {
   return bar;
 }
 
+// Small perk name tags, one per perk
+export function perkTags(ids) {
+  const row = node('span', 'perk-tags');
+  for (const id of ids) row.append(node('span', 'perk-tag', perkName(id)));
+  return row;
+}
+
 // Residents box cards, shaped like module cards: never consumed, a checklist of who is placed
-export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null }) {
+export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null }) {
   list.replaceChildren();
   for (const record of records) {
     const evaluation = evaluationOf(record.id);
@@ -118,7 +128,11 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
       tag.dataset.rarity = rarity;
       card.append(tag);
     }
+    const extra = extraOf ? extraOf(record) : null;
+    const perks = extra ? extra.perks : (record.perks && record.perks.perks ? record.perks.perks.map((perk) => perk.id) : []);
+    if (perks.length > 0) card.append(perkTags(perks));
     card.append(iconRow(record, record.home === null ? null : evaluation, nameOf), meter(record.home === null ? null : evaluation));
+    if (extra && extra.rent) card.append(node('span', 'card-rent', fill(COPY.residentRent, { rent: extra.rent })));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -185,7 +199,7 @@ function traitLine(kind, trait, judged, nameOf, placed, index) {
 
 // Full detail of one resident, compact; evaluation may be null when unplaced or still scoring
 // stored: a saved resident away from structures
-export function renderResidentDetail(body, record, evaluation, { portrait, nameOf, home = null, stored = false, actions = null }) {
+export function renderResidentDetail(body, record, evaluation, { portrait, nameOf, home = null, stored = false, actions = null, extra = null }) {
   body.replaceChildren();
   const placed = record.home !== null && !!evaluation && evaluation.home !== null;
   const head = node('div', 'resident-head');
@@ -199,6 +213,8 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   if (!stored) title.append(node('p', 'resident-where', where));
   if (!stored && placed) title.append(node('p', 'resident-points', `${evaluation.points} ${COPY.residentPoints}`));
   if (!stored) title.append(meter(placed ? evaluation : null));
+  if (extra && extra.rent) title.append(node('p', 'resident-rent', fill(COPY.residentRent, { rent: extra.rent })));
+  if (extra && extra.perks.length > 0) title.append(perkTags(extra.perks));
   head.append(image, title);
   body.append(head);
   if (actions) body.append(actions);

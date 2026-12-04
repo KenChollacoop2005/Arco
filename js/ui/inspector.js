@@ -313,7 +313,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     return inner;
   }
 
-  function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null) {
+  function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null, skin = null) {
     const top = node('div', 'inspector-head');
     const core = !!variant.hub;
     const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : family.label);
@@ -338,6 +338,13 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : []), ...(Number.isInteger(bricks) ? [[COPY.arcologyBricksLabel, String(bricks)]] : [])]));
     const output = outputBlock(variant, flows, Number.isInteger(bricks) || core);
     if (output) top.append(output);
+    // An owned Arcology piece: a clear button to the skin drawer
+    if (skin) {
+      const button = node('button', 'plain inspector-skin', COPY.arcologySkinButton);
+      button.type = 'button';
+      button.addEventListener('click', skin);
+      top.append(button);
+    }
     body.append(top);
   }
 
@@ -476,7 +483,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   // A placed module (it has an id) or a saved variant (no id)
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
-    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks);
+    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks, state.skin || null);
     needsDrawer(state, variant, placed);
     connectionsDrawer(state, variant, placed);
     if (placed && WALKING_ENABLED) walkingDrawer(state, variant);

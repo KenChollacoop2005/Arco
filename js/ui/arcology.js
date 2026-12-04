@@ -94,6 +94,16 @@ export function setupArcology(app, hooks) {
     const text = `+${bricksText(rentOf(payer.rarity, payer))}`;
     return payer.half ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
   };
+  // Tray card and drawer extras: rent while housed here, perk ids; effects once per resident list
+  let cardEffects = { list: null, effects: null };
+  function cardInfo(record) {
+    if (!here()) return null;
+    const list = hooks.residents.list();
+    if (cardEffects.list !== list) cardEffects = { list, effects: effectsFor(list).effects };
+    const entry = residentByKey(record.id);
+    const perks = ((entry && entry.perks && entry.perks.perks) || []).map((perk) => perk.id);
+    return { rent: record.home !== null ? rentText(record, cardEffects.effects) : null, perks };
+  }
   const costOf = (variant) => bricksOfKey(variantKey(variant), groups);
   // Bricks with perk discounts, from the plan on show
   const bricksNow = (records = hooks.residents.list()) => {
@@ -417,6 +427,19 @@ export function setupArcology(app, hooks) {
     if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
   }
 
+  // Inspector Skin button: opens the skin drawer for a selected owned piece, else null
+  function skinOpener(selected) {
+    if (!here() || !selected || !groups.some((item) => item.key === variantKey(selected))) return null;
+    return () => {
+      renderSkins();
+      skinPanel.hidden = false;
+      skinPanel.open = true;
+      skinPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const first = skinPanel.querySelector('#skinCards [role="button"]');
+      if (first) first.focus();
+    };
+  }
+
   // Every copy of the group wears the design; ids, spots and lines stay
   function wear(group, designKey) {
     const selected = hooks.selected();
@@ -510,5 +533,5 @@ export function setupArcology(app, hooks) {
     return homeFits({ ...instance, id: layoutId }, occupants.map((record) => rarityOf(record)), effects.homes);
   }
 
-  return { refuseMove, load, bricksOf, buildEffects, fits, refreshSupply: () => here() && renderSupply(), state: () => data };
+  return { refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinOpener, refreshSupply: () => here() && renderSupply(), state: () => data };
 }

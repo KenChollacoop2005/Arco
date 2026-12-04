@@ -202,7 +202,7 @@ function field(list, label, value, className = '') {
 }
 
 // Resident ID: photo, number, name, issue date, source, signature, machine line
-function residentIdCard(record, origin, id, notice = false) {
+function residentIdCard(record, origin, id, notice = false, perks = null) {
   const card = node('article', 'resident-id');
   card.dataset.rarity = origin.rarity;
   if (id.holo) card.dataset.holo = 'true';
@@ -223,7 +223,16 @@ function residentIdCard(record, origin, id, notice = false) {
   field(fields, COPY.idClass, COPY.rarityNames[origin.rarity] || origin.rarity);
   field(fields, COPY.idSex, record.sex || sexOfName(record.name), 'rid-sex');
   const side = node('div', 'rid-side');
-  side.append(fields, signatureEl(id.signature));
+  side.append(fields);
+  // Perks at a glance on the front: a small name tag each
+  const perkIds = perks && Array.isArray(perks.perks) ? perks.perks.map((perk) => perk.id) : [];
+  if (perkIds.length > 0) {
+    const tags = node('p', 'perk-tags rid-perks');
+    tags.setAttribute('aria-label', COPY.idPerks);
+    for (const perkId of perkIds) tags.append(node('span', 'perk-tag', perkName(perkId)));
+    side.append(tags);
+  }
+  side.append(signatureEl(id.signature));
   const body = node('div', 'rid-body');
   body.append(photo, side);
   const machine = node('p', 'rid-mrz', id.machine);
@@ -293,7 +302,7 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   const spec = residentSpec(record.looks);
   const id = residentId(record, origin.rarity);
   const idColumn = node('div', 'resident-id-col');
-  idColumn.append(residentIdCard(record, origin, id, notice), equipRow(record, equipped, equip));
+  idColumn.append(residentIdCard(record, origin, id, notice, perks), equipRow(record, equipped, equip));
   if (perk && !perks) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
   const file = node('article', 'id-card resident-file');
   file.dataset.rarity = origin.rarity;
