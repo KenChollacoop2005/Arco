@@ -223,6 +223,20 @@ export function arcologyPuzzle({ seed, groups, residents, effects = null, core =
 
 const cellOk = (piece) => piece && typeof piece.key === 'string' && Array.isArray(piece.cell) && piece.cell.length === 3 && piece.cell.every(Number.isInteger) && Number.isInteger(piece.rot);
 
+// A plan's pieces the tray still knows; homes and lines follow the kept ones
+export function knownPart(plan, known) {
+  const remap = new Map();
+  const pieces = [];
+  plan.pieces.forEach((piece, index) => {
+    if (!known.has(piece.key)) return;
+    remap.set(PIECE_ID_BASE + index, PIECE_ID_BASE + pieces.length);
+    pieces.push(piece);
+  });
+  const residents = Object.fromEntries(Object.entries(plan.residents).filter(([, home]) => remap.has(home)).map(([key, home]) => [key, remap.get(home)]));
+  // Lines to the Core keep its fixed id
+  return { ...plan, pieces, residents, wires: mapWiring(plan.wires || emptyWiring(), (id) => (id < PIECE_ID_BASE ? id : remap.get(id) ?? null)) };
+}
+
 // Checked plan or null: pieces, residents to homes, drawn lines, skins
 export function cleanPlan(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pieces) || raw.pieces.length > ARCOLOGY_PLAN_PIECES || !raw.pieces.every(cellOk)) return null;

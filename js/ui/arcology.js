@@ -6,7 +6,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
-  planEffects, bricksBreakdown, effectsSpec, coreCellOf,
+  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -16,7 +16,7 @@ import { assignmentsOf, happiness } from '../core/roster.js';
 import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
-import { emptyWiring, mapWiring, parseWiring } from '../core/wiring.js';
+import { emptyWiring, parseWiring } from '../core/wiring.js';
 import { supplyTotals } from '../core/services.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
@@ -44,19 +44,6 @@ const buildState = (modules, wiring) => ({
   stream: null,
   rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true },
 });
-
-// A plan's pieces the tray still knows; homes and lines follow the kept ones
-function knownPart(plan, known) {
-  const remap = new Map();
-  const pieces = [];
-  plan.pieces.forEach((piece, index) => {
-    if (!known.has(piece.key)) return;
-    remap.set(PIECE_ID_BASE + index, PIECE_ID_BASE + pieces.length);
-    pieces.push(piece);
-  });
-  const residents = Object.fromEntries(Object.entries(plan.residents).filter(([, home]) => remap.has(home)).map(([key, home]) => [key, remap.get(home)]));
-  return { ...plan, pieces, residents, wires: mapWiring(plan.wires || emptyWiring(), (id) => remap.get(id) ?? null) };
-}
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
 // hooks: api, puzzleUi, builder, residents, collection (saved designs), moduleView, starter(seed), select(id), selected()

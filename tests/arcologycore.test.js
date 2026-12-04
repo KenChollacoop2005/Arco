@@ -5,7 +5,7 @@ import {
   DEMAND_PER_MODULE, PIECE_ID_BASE, HOME_DEMAND_FLOOR, SPECIAL_MODULES,
 } from '../js/config.js';
 import {
-  coreInstance, basicById, arcologyPuzzle, planLayout, cleanPlan, migratePlan, withArcologyRules, effectsSpec, planModules, coreCellOf, isCore,
+  coreInstance, basicById, arcologyPuzzle, starterPlan, knownPart, planLayout, cleanPlan, migratePlan, withArcologyRules, effectsSpec, planModules, coreCellOf, isCore,
 } from '../js/core/arcology.js';
 import { scorePuzzleLayout, layoutModules, validateLayout } from '../js/core/puzzle.js';
 import { computeEffects } from '../js/core/perkeffects.js';
@@ -154,6 +154,20 @@ test('the Core cannot be moved, removed or cleared, and a plan cannot move it', 
   assert.equal(cleanPlan({ pieces: [], core: [0.5, 0] }), null);
   assert.equal(coreCellOf(cleanPlan({ pieces: [] })), null, 'a plan from before the Core has none');
   assert.equal(planModules({ pieces: [], core: [2, 1] }).filter(isCore).length, 1);
+});
+
+test('loading a plan keeps its lines to the Core; a piece the tray no longer knows takes only its own lines', () => {
+  const plan = starterPlan(3457895504);
+  const touchesCore = (wires) => wires.connections.filter((line) => line.a.module === ARCOLOGY_CORE.id || line.b.module === ARCOLOGY_CORE.id);
+  assert.ok(touchesCore(plan.wires).length > 0, 'the starter draws from the Core');
+  const all = knownPart(plan, new Set(plan.pieces.map((piece) => piece.key)));
+  assert.deepEqual(all.wires, plan.wires);
+  const dropped = plan.pieces.length - 1;
+  const known = new Set(plan.pieces.filter((piece, index) => index !== dropped).map((piece) => piece.key));
+  const part = knownPart({ ...plan, pieces: plan.pieces.map((piece, index) => (index === dropped ? { ...piece, key: 'gone:1x1:1:1:15:0' } : piece)) }, known);
+  assert.equal(part.pieces.length, dropped);
+  const lost = PIECE_ID_BASE + dropped;
+  assert.deepEqual(touchesCore(part.wires), touchesCore(plan.wires).filter((line) => line.a.module !== lost && line.b.module !== lost));
 });
 
 // An Arcology from before the Core: the old starter (filler, tank on it, Home, farm, generator) with its drawn lines, then a tank the player added
