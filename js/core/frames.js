@@ -1,8 +1,11 @@
 import { RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY } from '../config.js';
 
-// Frame look per rarity; only the plain common frame exists so far
+// Frame look per rarity: a plain colour each, no ornaments yet
 export const FRAME_STYLES = {
   common: { colour: 'var(--hairline)', ornament: 'none' },
+  rare: { colour: 'var(--resident-rare)', ornament: 'none' },
+  landmark: { colour: 'var(--resident-landmark)', ornament: 'none' },
+  exotic: { colour: 'var(--resident-exotic)', ornament: 'none' },
 };
 export const ITEM_MOTIFS = {}; // held item id to its motif on the frame
 export const EVENT_MARKS = {}; // event id to its mark on the frame

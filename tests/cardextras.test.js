@@ -70,3 +70,25 @@ test('rare and up resident cards get a thin edge all round in their rarity colou
   const [rare] = cardsOf([record('r1', 'rare')], null);
   assert.equal(rare.dataset.rarity, 'rare');
 });
+
+test('the ID card photo is the resident\'s real rarity look, not the plain figure', async () => {
+  const { idPhotoFigure } = await import('../js/ui/residentcard.js');
+  const { makeResidentFigure } = await import('../js/core/figure.js');
+  const { avatarFigure } = await import('../js/core/avatar.js');
+  for (const rarity of ['rare', 'landmark', 'exotic']) {
+    const photo = idPhotoFigure(record('t1', rarity), rarity);
+    assert.deepEqual(photo.figure.parts, makeResidentFigure({ ...record('t1', rarity), rarity }).parts, rarity);
+    assert.notDeepEqual(photo.figure.parts, avatarFigure({ looks: 77 }).figure.parts, `${rarity} differs from the plain look`);
+  }
+  assert.notEqual(idPhotoFigure(record('t1', 'rare'), 'rare').key, idPhotoFigure(record('t1', 'landmark'), 'landmark').key);
+});
+
+test('a board row of a Rare and up avatar carries its frame and colour; a Common row stays plain', async () => {
+  const { boardRow } = await import('../js/ui/boardspage.js');
+  const row = (avatar) => boardRow('daily', { rank: 1, username: 'p1', playerId: '#000-001', avatar, value: 10, you: false });
+  const rare = row({ looks: 5, name: 'Bo', rarity: 'landmark' });
+  assert.equal(rare.dataset.frame, 'landmark');
+  assert.equal(rare.style['--row-accent'], 'var(--resident-landmark)');
+  assert.equal(row({ looks: 5, name: 'Bo' }).dataset.frame, 'common');
+  assert.match(css, /\.board-row:not\(\[data-frame='common'\]\) \.board-avatar \{ box-shadow: 0 0 0 2px var\(--row-accent\); \}/);
+});

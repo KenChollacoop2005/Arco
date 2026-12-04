@@ -7,6 +7,7 @@ import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_
 import { perkName, perkLine, perkDownside, perkRangeLines, preferenceLine } from './perktext.js';
 import { sexOfName } from '../core/names.js';
 import { avatarFigureEl } from './profilepage.js';
+import { makeResidentFigure, figureKey } from '../core/figure.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ID_PHOTO_SIZE = 112; // ID photo frame, px, framed as the profile avatar
@@ -201,6 +202,12 @@ function field(list, label, value, className = '') {
   return holder;
 }
 
+// The ID photo shows the resident's real look: finish, Landmark item, Exotic design and event mark
+export function idPhotoFigure(record, rarity) {
+  const shown = { ...record, rarity };
+  return { key: `tier-${figureKey(shown)}`, figure: makeResidentFigure(shown) };
+}
+
 // Resident ID: photo, number, name, issue date, source, signature, machine line
 function residentIdCard(record, origin, id, notice = false, perks = null) {
   const card = node('article', 'resident-id');
@@ -214,7 +221,7 @@ function residentIdCard(record, origin, id, notice = false, perks = null) {
   band.setAttribute('aria-hidden', 'true');
   band.append(node('span', 'rid-band-holo'));
   const photo = node('div', 'rid-photo');
-  photo.append(avatarFigureEl({ looks: record.looks, name: record.name, rarity: origin.rarity }, `id:${record.looks}`, ID_PHOTO_SIZE));
+  photo.append(avatarFigureEl({ ...record, rarity: origin.rarity }, `id:${record.looks}`, ID_PHOTO_SIZE, idPhotoFigure(record, origin.rarity)));
   const fields = node('dl', 'rid-fields');
   const nameField = field(fields, COPY.idName, record.name, 'rid-name');
   nameField.style.setProperty('--rid-name-chars', String(Math.max(1, String(record.name).length)));

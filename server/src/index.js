@@ -1,7 +1,7 @@
 import {
   SITE_ORIGIN, LOCAL_ORIGIN, MAX_BODY_BYTES, MAX_LAYOUT_BYTES, PASSWORD_MIN, PASSWORD_MAX,
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
-  SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX,
+  SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX, FRAMED_RARITIES,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
   FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES, ARCOLOGY_OWNED_PRICE,
 } from './config.js';
@@ -494,7 +494,13 @@ async function setAvatar(request, env) {
   }
   const name = avatar && typeof avatar.name === 'string' ? avatar.name.trim() : '';
   if (!avatar || !Number.isInteger(avatar.looks) || avatar.looks < 0 || avatar.looks > AVATAR_LOOKS_MAX || !name || name.length > AVATAR_NAME_MAX) throw new Refusal(400, 'bad-avatar');
-  const stored = { looks: avatar.looks, name };
+  // Rarity for the frame comes from the player's own owned resident row, never from the request
+  let rarity = null;
+  if (Number.isInteger(avatar.owned)) {
+    const row = await env.DB.prepare("SELECT rarity, data FROM owned_residents WHERE id = ?1 AND user_id = ?2 AND status <> 'former'").bind(avatar.owned, user.id).first();
+    if (row && JSON.parse(row.data).looks === avatar.looks && FRAMED_RARITIES.includes(row.rarity)) rarity = row.rarity;
+  }
+  const stored = { looks: avatar.looks, name, ...(rarity ? { rarity } : {}) };
   await env.DB.prepare('UPDATE users SET avatar = ?1 WHERE id = ?2').bind(JSON.stringify(stored), user.id).run();
   return { status: 200, body: { avatar: stored } };
 }

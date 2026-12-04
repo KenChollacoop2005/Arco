@@ -70,7 +70,8 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
         temperament: shown && shown.group !== 'visitor' ? temperamentLines((shownEntry() || {}).temperament, (shownEntry() || {}).revealed) : null,
         notice: !!(shownEntry() || {}).notice || (!!shown && shown.group === 'former'),
         equipped: (entry) => account.user()?.avatar?.looks === entry.looks,
-        equip: (entry) => account.setAvatar({ looks: entry.looks, name: entry.name }),
+        // An owned resident sends its row id, so the server can frame the avatar in its rarity
+        equip: (entry) => account.setAvatar({ looks: entry.looks, name: entry.name, ...(shown && shown.group === 'owned' && shownEntry() ? { owned: shownEntry().id } : {}) }),
       });
     }
     const pressed = (group) => (record && shown.group === group ? record.id : null);

@@ -40,6 +40,7 @@ export const WIN_PERCENT = 100; // a Daily is a win at par or better
 export const AVERAGE_BOARD_MIN = 10; // dailies needed for the average board
 export const AVATAR_NAME_MAX = 40; // longest avatar resident name
 export const AVATAR_LOOKS_MAX = 4294967295; // looks seeds are 32 bit
+export const FRAMED_RARITIES = ['rare', 'landmark', 'exotic']; // owned resident rarities that frame the avatar; Common keeps the plain frame
 export const ALL_TIME_BOARDS = ['streak', 'wins', 'average']; // all-time board kinds
 export const FRIENDS_MAX = 100; // players on one friends list
 export const BOARD_OFFSET_MAX = 100000; // deepest board page start

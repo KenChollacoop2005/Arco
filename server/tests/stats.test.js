@@ -159,6 +159,25 @@ test('avatar: a saved resident\'s looks and name, or back to the grey peg', asyn
   assert.equal((await set(null, '')).status, 401);
 });
 
+// Ken, Run F4C: rarity frames on the profile picture and board rows, from an owned resident the server holds
+test('avatar: an owned resident brings its rarity for the frame; a Common, a stranger\'s row or a looks mismatch brings none', async () => {
+  const env = makeEnv();
+  const player = await signUp(env, 'framed');
+  const other = await signUp(env, 'stranger');
+  const add = (userId, rarity, looks = 1234, status = 'collection') => env.DB.db.prepare("INSERT INTO owned_residents (user_id, data, seed, rarity, source, temperament, status, acquired, origin) VALUES (?, ?, 1, ?, 'daily', 'threshold', ?, 1, ?) RETURNING id")
+    .get(userId, JSON.stringify({ v: 1, id: 'r1', name: 'Ada Vance', looks }), rarity, status, `test:${rarity}:${looks}:${status}:${userId}`).id;
+  const set = (avatar) => call(env, 'POST', '/account/avatar', { token: player.token, body: { avatar } });
+  const shown = async () => (await call(env, 'GET', `/profile?id=${player.user.playerId.replace('#', '')}`)).body.avatar;
+  await set({ looks: 1234, name: 'Ada Vance', owned: add(player.user.id, 'landmark') });
+  assert.deepEqual(await shown(), { looks: 1234, name: 'Ada Vance', rarity: 'landmark' });
+  await set({ looks: 1234, name: 'Ada Vance', owned: add(player.user.id, 'common') });
+  assert.deepEqual(await shown(), { looks: 1234, name: 'Ada Vance' }, 'Common keeps the plain frame');
+  for (const owned of [add(other.user.id, 'exotic'), add(player.user.id, 'exotic', 99), add(player.user.id, 'rare', 1234, 'former')]) {
+    await set({ looks: 1234, name: 'Ada Vance', owned });
+    assert.deepEqual(await shown(), { looks: 1234, name: 'Ada Vance' }, String(owned));
+  }
+});
+
 test('midnight: yesterday\'s Daily is still ranked within the grace, then refused; a late result keeps the streak in order', async () => {
   const env = makeEnv();
   delete env.TEST_DATE;

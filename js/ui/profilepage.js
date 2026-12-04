@@ -37,10 +37,11 @@ const dayText = (date, format = SHEET_DATE) => (date ? new Date(`${date}T00:00:0
 const stampDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 // Portrait of an avatar in its sketched frame
-export function avatarFigureEl(avatar, key, size = PORTRAIT_SIZE) {
+// made: a figure already made {key, figure}, such as a resident's full rarity look
+export function avatarFigureEl(avatar, key, size = PORTRAIT_SIZE, made = null) {
   const wrap = node('figure', 'sheet-portrait');
   wrap.style.setProperty('--portrait-size', `${size}px`);
-  const { key: cacheKey, figure } = avatarFigure(avatar);
+  const { key: cacheKey, figure } = made || avatarFigure(avatar);
   const image = node('img', 'sheet-portrait-image');
   image.src = cardPortraitOf(cacheKey, figure);
   image.alt = '';
