@@ -4,6 +4,7 @@ import {
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
+  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -142,6 +143,67 @@ export const DREAMS = {
   market: { test: (ctx, home) => verdict(ctx.mass(home.id).members.some((other) => other.family === 'market'), 'has-market', 'no-market') },
 };
 
+// Exotic dream helpers: straight-line cells, as the amenity want
+const familyNear = (ctx, home, families, cells) => ctx.modules.filter((other) => other.id !== home.id && families.includes(other.family) && cellDistance(home, other) <= cells);
+const amenityFamiliesNear = (ctx, home, cells) => new Set(ctx.modules.filter((other) => other.id !== home.id && FAMILIES[other.family].amenity && cellDistance(home, other) <= cells).map((other) => other.family));
+const homeOfResident = (ctx, id) => (ctx.homeOf(id) === null ? null : ctx.byId.get(ctx.homeOf(id)) || null);
+// Other housed residents whose home is within cells, sharing a home included
+const residentsNear = (ctx, home, resident, cells) => ctx.residents.filter((other) => other !== resident.id && homeOfResident(ctx, other) && cellDistance(home, homeOfResident(ctx, other)) <= cells).length;
+const fullPower = (ctx, instance) => (ctx.powerReport(instance) || {}).status === 'full';
+// Powered: fully supplied itself, or touching a power source, relay or fully supplied module
+const powered = (ctx, instance) => fullPower(ctx, instance) || ctx.adjacent(instance.id).map((id) => ctx.byId.get(id)).some((other) => other && ((powerRole(other) || {}).kind === 'source' || !!POWER_RELAYS[other.family] || fullPower(ctx, other)));
+const penthouse = (ctx, home) => {
+  const entry = ctx.analysis.modules[home.id];
+  return !!entry && home.z > 0 && entry.above.length === 0 && entry.below.length > 0;
+};
+const floorRange = (instance) => [floorOf(instance), topFloorOf(instance)];
+const aloneOnFloor = (ctx, home, resident) => ctx.residents.every((other) => {
+  const there = other === resident.id ? null : homeOfResident(ctx, other);
+  if (!there) return true;
+  const [low, high] = floorRange(there);
+  return floorOf(home) < low || floorOf(home) > high;
+});
+const outwardFor = (ctx, home, cells) => ctx.analysis.faces.some((face) => face.module === home.id && face.dir < SIDE_DIRS && face.reach >= cells);
+const dreamVerdict = (met) => verdict(met, 'dream-come-true', 'dream-not-yet');
+const rule = (id) => EXOTIC_DREAM_RULES[id];
+
+// Named Exotic dreams: never rolled, set by the Daily generator; they read only what the game shows
+export const EXOTIC_DREAMS = {
+  mentorlibrary: (ctx, home, resident) => familyNear(ctx, home, ['library'], rule('mentorlibrary').library).some((library) => powered(ctx, library)) && residentsNear(ctx, home, resident, rule('mentorlibrary').residentCells) >= rule('mentorlibrary').residents,
+  mentorschool: (ctx, home) => familyNear(ctx, home, ['school'], rule('mentorschool').school).length > 0 && familyNear(ctx, home, ['lookout'], rule('mentorschool').lookout).length > 0,
+  collectorrarities: (ctx, home) => new Set(ctx.modules.filter((other) => other.id !== home.id && ctx.specialRarity.has(other.id) && cellDistance(home, other) <= rule('collectorrarities').cells).map((other) => ctx.specialRarity.get(other.id))).size >= rule('collectorrarities').rarities,
+  collectorfamilies: (ctx, home) => amenityFamiliesNear(ctx, home, rule('collectorfamilies').cells).size >= rule('collectorfamilies').families,
+  hermittower: (ctx, home, resident) => floorOf(home) >= rule('hermittower').floor && aloneOnFloor(ctx, home, resident) && familyNear(ctx, home, ['shrine'], rule('hermittower').shrine).length > 0,
+  hermitretreat: (ctx, home, resident) => penthouse(ctx, home) && foodNear(ctx, home, rule('hermitretreat').farm) >= FARM_WANT_FOOD - 1e-9 && residentsNear(ctx, home, resident, rule('hermitretreat').alone) === 0,
+  alchemistsprings: (ctx, home) => new Set(familyNear(ctx, home, DREAM_WATER_FAMILIES, rule('alchemistsprings').cells).map((other) => other.family)).size >= rule('alchemistsprings').sources && foodNear(ctx, home, rule('alchemistsprings').cells) >= FARM_WANT_FOOD - 1e-9,
+  alchemistbaths: (ctx, home) => familyNear(ctx, home, ['bathhouse'], rule('alchemistbaths').bathhouse).length > 0 && familyNear(ctx, home, ['well'], rule('alchemistbaths').well).length > 0,
+  mayorhomes: (ctx, home) => ctx.modules.filter((other) => isHome(other) && (other.id === home.id || cellDistance(home, other) <= rule('mayorhomes').cells) && fullPower(ctx, other)).length >= rule('mayorhomes').homes,
+  mayornightlife: (ctx, home) => familyNear(ctx, home, rule('mayornightlife').families, rule('mayornightlife').cells).some((place) => powered(ctx, place)),
+  ratundercroft: (ctx, home) => {
+    const entry = ctx.analysis.modules[home.id];
+    const shacksBy = !!entry && [...entry.side, ...entry.above].some((id) => (ctx.byId.get(id) || {}).family === 'shacks');
+    return floorOf(home) === FIRST_FLOOR && shacksBy && !ctx.modules.some((other) => other.id !== home.id && FAMILIES[other.family].amenity && cellDistance(home, other) <= rule('ratundercroft').amenity);
+  },
+  ratshanties: (ctx, home) => ctx.modules.filter((other) => other.family === 'shacks' && (other.id === home.id || cellDistance(home, other) <= rule('ratshanties').cells)).length >= rule('ratshanties').shacks,
+  cartovista: (ctx, home) => familyNear(ctx, home, ['lookout'], rule('cartovista').lookout).length > 0 && outwardFor(ctx, home, rule('cartovista').reach),
+  cartosummit: (ctx, home) => penthouse(ctx, home) && floorOf(home) >= rule('cartosummit').floor,
+};
+for (const [id, test] of Object.entries(EXOTIC_DREAMS)) DREAMS[id] = { exotic: true, test: (ctx, home, resident) => dreamVerdict(test(ctx, home, resident)) };
+
+// Families an Exotic dream names, each list any one of which will do, for the puzzle tray
+export const EXOTIC_DREAM_FAMILIES = {
+  mentorlibrary: [['library']],
+  mentorschool: [['school'], ['lookout']],
+  hermittower: [['shrine']],
+  hermitretreat: [FARM_FAMILIES],
+  alchemistsprings: [FARM_FAMILIES],
+  alchemistbaths: [['bathhouse'], ['well']],
+  mayornightlife: [['arcade', 'foodstall']],
+  ratundercroft: [['shacks']],
+  ratshanties: [['shacks']],
+  cartovista: [['lookout']],
+};
+
 const TABLES = { want: WANTS, hate: HATES, dream: DREAMS };
 
 // Traits that need walking; they never roll and drop from old records while walking is off
@@ -196,7 +258,7 @@ const DEFAULT_WEIGHTS = { want: { farm: FARM_WANT_WEIGHT } };
 
 // Trait ids open to a resident with this setup
 function openIds(kind, setup) {
-  return Object.entries(TABLES[kind]).filter(([id, rule]) => !walkingOff(kind, id) && (!rule.needs || (rule.needs === 'start' ? setup.start !== null && setup.start !== undefined : (setup[rule.needs] || []).length > 0))).map(([id]) => id);
+  return Object.entries(TABLES[kind]).filter(([id, rule]) => !rule.exotic && !walkingOff(kind, id) && (!rule.needs || (rule.needs === 'start' ? setup.start !== null && setup.start !== undefined : (setup[rule.needs] || []).length > 0))).map(([id]) => id);
 }
 
 // One trait of a kind that fits the chosen ones, or null
@@ -369,6 +431,8 @@ function ignoreHates(hates, count) {
 export function evaluateResidents(modules, results, residents, assignments, effects = null) {
   const ctx = evaluationContext(modules, results, assignments);
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
+  ctx.residents = residents.map((resident) => resident.id);
+  ctx.specialRarity = new Map(Object.entries((effects && effects.rarities) || {}).map(([id, rarity]) => [Number(id), rarity]));
   ctx.food = effects && effects.farms ? new Map(Object.entries(effects.farms).map(([id, weight]) => [Number(id), weight])) : null;
   return residents.map((resident) => {
     const homeId = ctx.homeOf(resident.id);

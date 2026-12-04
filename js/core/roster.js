@@ -1,4 +1,4 @@
-import { SYNC_CAPS, RESIDENT_RECORD_VERSION, RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY, DEFAULT_RESIDENT_SOURCE, DEFAULT_RESIDENT_COLLECTED, RESIDENT_TAG_MAX, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
+import { EXOTICS, SYNC_CAPS, RESIDENT_RECORD_VERSION, RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY, DEFAULT_RESIDENT_SOURCE, DEFAULT_RESIDENT_COLLECTED, RESIDENT_TAG_MAX, HAPPY_SEGMENTS, HAPPY_HATE_COST, HAPPY_DREAM_GAIN, CELL_MM, STORY_MM, PIN_RISE_MM, PIN_SPREAD_MM, FIGURE_STAND_OUT_MM } from '../config.js';
 import { WANTS, HATES, DREAMS, rollResident, migrateTrait, liveTraits } from './residents.js';
 import { SEXES, sexOfName } from './names.js';
 import { residentCapacity } from './catalog.js';
@@ -32,12 +32,13 @@ function cleanTraits(list, table) {
   return out.every(Boolean) ? out : null;
 }
 
-// Optional rarity, event, source, held item and collected time; common and none are left out
+// Optional rarity, event, source, held item, collected time and named Exotic; common and none are left out
 function extrasOf(value) {
   const out = {};
   if (RESIDENT_RARITIES.includes(value.rarity) && value.rarity !== DEFAULT_RESIDENT_RARITY) out.rarity = value.rarity;
   for (const field of ['event', 'source', 'heldItem']) if (typeof value[field] === 'string' && value[field] && value[field].length <= RESIDENT_TAG_MAX) out[field] = value[field];
   if (Number.isInteger(value.collected) && value.collected > 0) out.collected = value.collected;
+  if (typeof value.exotic === 'string' && Object.hasOwn(EXOTICS, value.exotic)) out.exotic = value.exotic;
   return out;
 }
 

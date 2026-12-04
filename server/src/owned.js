@@ -44,5 +44,5 @@ export function offerRecords(puzzle, rolls) {
 export function offerRow(userId, rolls, offers, choice, now, origin) {
   const row = rolls.residents.find((entry) => entry.id === choice);
   const record = { ...offers[choice], start: null, home: null, rarity: row.rarity, source: OWNED_SOURCE_DAILY, collected: now };
-  return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin, JSON.stringify(rollPerks(record.looks, row.rarity))];
+  return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin, JSON.stringify(rollPerks(record.looks, row.rarity, record.exotic || null))];
 }

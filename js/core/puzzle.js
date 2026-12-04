@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
-  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES, FARM_FAMILIES,
+  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
@@ -17,7 +17,7 @@ import { restLevel } from './build.js';
 import { powerRole } from './power.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { residentRarity } from './rarity.js';
-import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome } from './residents.js';
+import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome, EXOTIC_DREAM_FAMILIES } from './residents.js';
 import { scoreLayout } from './scoring.js';
 import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring, mapWiring } from './wiring.js';
 import { prewire, keepPassing } from './prewire.js';
@@ -32,6 +32,11 @@ const PAR_SALT = 0x9a2; // keeps par search rolls apart
 const ADDED_SALT = 0xadd; // keeps added piece seeds apart
 const TRIM_SALT = 0x7a1; // keeps cap trimming rolls apart
 const AMENITY_SALT = 0xa3e; // keeps the puzzle's amenity picks apart
+const EXOTIC_SALT = 0xe0d1; // orders the named Exotics and their dreams for a Daily Exotic
+const DECOY_SALT = 0xdec0; // decoy rolls for each Exotic dream tried
+const EXOTIC_IDS = Object.keys(EXOTICS);
+const DREAM_PLACE_CELLS = 2; // cells around the Exotic's home tried for a dream piece
+const DREAM_PLACE_BUILDS = 24; // most new structures the dream step may score
 
 const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || (!!PUMP_KINDS[instance.family] && hasPump(instance) && instance.family !== 'smallpump');
 const isPowerSource = (instance) => (powerRole(instance) || {}).kind === 'source';
@@ -281,6 +286,7 @@ function neededFamilies(residents) {
       if (tagText === 'dream:market') needs.push(['market']);
       if (tagText === 'dream:garden') needs.push(['garden']);
       if (tagText === 'dream:bridge') needs.push(OPEN_BRIDGES);
+      if (trait.kind === 'dream' && EXOTIC_DREAM_FAMILIES[trait.id]) needs.push(...EXOTIC_DREAM_FAMILIES[trait.id]);
     }
   }
   return needs;
@@ -463,6 +469,54 @@ export function findPar(puzzle, start, cache = new Map()) {
   return best;
 }
 
+// Par for named Exotics: the climb's best, improved by moving the Exotic or placing a dream piece by their home
+// Only a layout that scores higher and meets the dream replaces it
+function dreamPar(puzzle, best, ids, cache) {
+  let builds = 0;
+  const dreamMet = (layout, id) => {
+    const scored = scorePuzzleLayout(puzzle, layout, { cache, par: 0 });
+    const result = scored.valid ? scored.evaluations.find((entry) => entry.id === id) : null;
+    return { points: scored.valid ? scored.score.points : -Infinity, met: !!(result && result.dream && result.dream.met) };
+  };
+  const better = (layout, id) => {
+    const scored = dreamMet(layout, id);
+    if (scored.met && scored.points > best.points) best = { layout, points: scored.points };
+    return scored.met;
+  };
+  for (const id of ids) {
+    const resident = puzzle.residents.find((entry) => entry.id === id);
+    if (!resident || !resident.dream || dreamMet(best.layout, id).met) continue;
+    // Another home with room, on the same structure
+    const modules = layoutModules(puzzle, best.layout);
+    for (const home of roomyHomes(modules, { ...best.layout.residents, [id]: null })) better({ ...best.layout, residents: { ...best.layout.residents, [id]: home } }, id);
+    if (dreamMet(best.layout, id).met) continue;
+    // A spare tray piece the dream names, placed near their home
+    const home = modules.find((instance) => instance.id === best.layout.residents[id]);
+    const families = (EXOTIC_DREAM_FAMILIES[resident.dream.id] || []).flat();
+    if (!home || families.length === 0) continue;
+    const used = new Map();
+    for (const piece of best.layout.pieces) used.set(piece.key, (used.get(piece.key) || 0) + 1);
+    const spare = puzzle.tray.filter((entry) => families.includes(entry.variant.family) && (used.get(entry.key) || 0) < entry.count);
+    const world = worldFromModules(modules);
+    const stream = streamFrom(puzzle.stream);
+    const near = plinthCells().filter(([x, y]) => x >= home.x - DREAM_PLACE_CELLS && x <= home.x + DREAM_PLACE_CELLS + 1 && y >= home.y - DREAM_PLACE_CELLS && y <= home.y + DREAM_PLACE_CELLS + 1);
+    for (const entry of spare) {
+      for (const [x, y] of near) {
+        if (builds >= DREAM_PLACE_BUILDS) break;
+        const rot = 0;
+        const z = restLevel(world, entry.variant.fp, rot, x, y);
+        const instance = { ...entry.variant, id: PIECE_ID_BASE + best.layout.pieces.length, x, y, z, rot };
+        if (!checkPlacement(world, instance, { stream, ignoreCap: true }).ok || facingProblem(world, instance)) continue;
+        const layout = { ...best.layout, pieces: [...best.layout.pieces, { key: entry.key, cell: [x, y, z], rot }] };
+        if (!validateLayout(puzzle, layout).ok) continue;
+        builds += 1;
+        if (better(layout, id)) break;
+      }
+    }
+  }
+  return best;
+}
+
 // Answer cut to the caps, or null
 function trimToCaps(rng, modules, residents) {
   let list = modules.map((instance) => ({ ...instance }));
@@ -492,6 +546,15 @@ function trimToCaps(rng, modules, residents) {
 
 // Every resident housed with full water and power
 const needsMet = (evaluations) => evaluations.every((result) => result.home !== null && result.needs.every((need) => need.met));
+
+// Named Exotic and dream pairs to try for a Daily Exotic, in seeded order: an Exotic's dreams, then the next Exotic's
+export function exoticChoices(seed, id) {
+  const rng = makeRng(mixSeed(hashString(String(seed)), EXOTIC_SALT + hashString(String(id))));
+  return rng.shuffle([...EXOTIC_IDS]).flatMap((exotic) => rng.shuffle([...EXOTICS[exotic].dreams]).map((dream) => ({ exotic, dream })));
+}
+
+// An Exotic as its named character: fixed name, the chosen dream in place of any other
+export const namedExotic = (resident, choice) => ({ ...resident, name: EXOTICS[choice.exotic].name, exotic: choice.exotic, dream: { id: choice.dream } });
 
 // One try at a puzzle from a seed: {puzzle} or {problems}
 // week: row of the weekly ramp (residents, hates, dream chance); rarityWeek: weekday for Daily rarity, or null
@@ -545,12 +608,29 @@ function tryPuzzle(seed, week, rarityWeek = null) {
   // The site arrives with the lines between its own pieces
   const siteWires = keepPassing(serviceBase(split.site), { connections: wiringEmpty(wires) ? [] : wires.connections.filter((connection) => siteIds.has(connection.a.module) && siteIds.has(connection.b.module)), cuts: [] });
   const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream, wires: siteWires };
+  const exoticIds = ids.filter((id) => rarities[id] === 'exotic');
+  const tail = (choices, decoyRng) => puzzleTail({ seed, week, ids, rarities, presets, answer, answerLayout, split, removed, base, cache, siteWires, count, choices, rng: decoyRng });
+  if (exoticIds.length === 0) return tail(null, rng);
+  // Each Exotic is a named character with a dream par reaches; tried in seeded order
+  const lists = exoticIds.map((id) => exoticChoices(seed, id));
+  for (let index = 0; index < lists[0].length; index++) {
+    const choices = Object.fromEntries(exoticIds.map((id, slot) => [id, lists[slot][index % lists[slot].length]]));
+    if (new Set(Object.values(choices).map((choice) => choice.exotic)).size < exoticIds.length) continue;
+    const result = tail(choices, makeRng(mixSeed(hashString(seed), DECOY_SALT + index)));
+    if (result.puzzle) return result;
+  }
+  return { problems: ['exotic-dream'] };
+}
+
+// Traits, tray, decoys and par for one try; choices: named Exotics by resident id, or null
+function puzzleTail({ seed, week, ids, rarities, presets, answer, answerLayout, split, removed, base, cache, siteWires, count, choices, rng }) {
+  const name = (resident) => (choices && choices[resident.id] ? namedExotic(resident, choices[resident.id]) : resident);
   // Traits roll from amenity types and the week
   let chosen = null;
   for (let attempt = 0; attempt < PUZZLE_TRAIT_TRIES && !chosen; attempt++) {
     const amenities = makeRng(mixSeed(hashString(seed), attempt + AMENITY_SALT)).shuffle([...AMENITY_TYPES]).slice(0, PUZZLE_AMENITY_TYPES).sort();
     const residents = [];
-    for (const [index, id] of ids.entries()) residents.push(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null, rarity: rarities[id] }));
+    for (const [index, id] of ids.entries()) residents.push(name(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null, rarity: rarities[id] })));
     if (!residents.every((resident) => traitsOf(resident).length > 0)) continue;
     const added = missingPieces(makeRng(mixSeed(hashString(seed), attempt + ADDED_SALT)), residents, answer.modules);
     if (split.rest.length + added.length + PUZZLE_DECOYS[0] > PUZZLE_TRAY_PIECES[1]) continue;
@@ -582,8 +662,11 @@ function tryPuzzle(seed, week, rarityWeek = null) {
   if (decoys < PUZZLE_DECOYS[0]) return { problems: ['decoys'] };
   if (trayPieces() < PUZZLE_TRAY_PIECES[0] || trayPieces() > PUZZLE_TRAY_PIECES[1]) return { problems: ['tray-size'] };
   const puzzle = { ...base, tray, residents: chosen.residents };
-  const par = findPar(puzzle, answerLayout, cache);
-  if (!needsMet(scorePuzzleLayout(puzzle, par.layout, { cache, par: 0 }).evaluations)) return { problems: ['par-needs'] };
+  const par = choices ? dreamPar(puzzle, findPar(puzzle, answerLayout, cache), Object.keys(choices), cache) : findPar(puzzle, answerLayout, cache);
+  const parEvaluations = scorePuzzleLayout(puzzle, par.layout, { cache, par: 0 }).evaluations;
+  if (!needsMet(parEvaluations)) return { problems: ['par-needs'] };
+  // A named Exotic's dream must be one par meets
+  if (choices && !parEvaluations.every((result) => !choices[result.id] || (result.dream && result.dream.met))) return { problems: ['exotic-dream'] };
   const startLayout = { pieces: [], residents: Object.fromEntries(chosen.residents.filter((resident) => resident.start !== null).map((resident) => [resident.id, resident.start])), ...(siteWires.connections.length > 0 ? { wires: siteWires } : {}) };
   const startPoints = scorePuzzleLayout(puzzle, startLayout, { cache, par: 0 }).score.points;
   if (par.points < PAR_POINTS[0] || par.points > PAR_POINTS[1]) return { problems: ['par-range'] };

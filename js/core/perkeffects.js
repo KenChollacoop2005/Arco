@@ -77,7 +77,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD } } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
-    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, amenities: {},
+    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {},
   };
   const entry = (key) => {
     if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
@@ -110,6 +110,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     const special = piece.special !== undefined ? piece.special : specialOf({ family: instance.family, rarity, seed: piece.seed });
     if (!special || !SPECIAL_MODULES[special]) continue;
     out.specials[instance.id] = special;
+    out.rarities[instance.id] = rarity;
     if (special === 'highlift') fxOf(instance.id).head += specialValue(special, 'head', rarity);
     if (special === 'twinturbine') fxOf(instance.id).power += specialValue(special, 'supply', rarity);
     if (special === 'copperrelay') fxOf(instance.id).budget += specialValue(special, 'reach', rarity);

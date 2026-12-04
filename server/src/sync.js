@@ -8,11 +8,12 @@ export const isVisitorData = (data) => !!data && VISITOR_SOURCES.includes(data.s
 // SQL test for stored rows the sync still carries
 export const SYNCED_ROW_SQL = `(kind <> 'residents' OR deleted = 1 OR COALESCE(json_extract(data, '$.source'), '') IN (${VISITOR_SOURCES.map((source) => `'${source}'`).join(', ')}))`;
 
-// Stored item data, or null for a resident the sync does not carry; visitors lose any rarity, event or held item
+// Stored item data, or null for a resident the sync does not carry; visitors lose any rarity, event, held item or Exotic name
 export function serverData(kind, data, now = Date.now()) {
   if (kind !== 'residents') return data;
   if (!isVisitorData(data)) return null;
   const out = { ...data, ...SERVER_RESIDENT_FIELDS };
+  delete out.exotic;
   if (!Number.isInteger(out.collected) || out.collected <= 0) delete out.collected;
   else out.collected = Math.min(out.collected, now);
   return out;

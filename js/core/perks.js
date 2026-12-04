@@ -1,6 +1,6 @@
 import {
   PERKS, PERK_DRAW, PERK_SCALE, PERKS_PER_RESIDENT, PERK_LUCK_REPEAT, PERK_ROUND, PERK_CAPPED_STATS, MENTOR_LIMIT, PREFERENCE_CHANCE,
-  PREFERENCE_TYPES, DEFAULT_RESIDENT_RARITY, RESIDENT_RARITIES,
+  PREFERENCE_TYPES, DEFAULT_RESIDENT_RARITY, RESIDENT_RARITIES, EXOTICS,
 } from '../config.js';
 import { makeRng, mixSeed } from './rng.js';
 
@@ -42,11 +42,15 @@ function rollOne(rng, id, rarity) {
 }
 
 // Perks for a newly acquired resident, from their seed and rarity; replays the same every time
-export function rollPerks(seed, rarity) {
+// exotic: a named Exotic carries its own unique perk; the draw still happens so other rolls stay put
+export function rollPerks(seed, rarity, exotic = null) {
   const tier = rarityIn(rarity);
   const rng = makeRng(mixSeed(seed >>> 0, PERK_SALT));
   const perks = [];
-  if (tier === 'exotic') perks.push(rollOne(rng, rng.pick(UNIQUE_PERKS), tier));
+  if (tier === 'exotic') {
+    const drawn = rng.pick(UNIQUE_PERKS);
+    perks.push(rollOne(rng, EXOTICS[exotic] ? EXOTICS[exotic].perk : drawn, tier));
+  }
   for (let count = 0; count < PERKS_PER_RESIDENT; count++) {
     const drawn = rng.weighted(PERK_DRAW[tier] || PERK_DRAW[DEFAULT_RESIDENT_RARITY]);
     const open = tierIds(drawn).filter((id) => !perks.some((perk) => perk.id === id));
