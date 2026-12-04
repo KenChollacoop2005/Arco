@@ -601,6 +601,7 @@ export const ARCOLOGY_RENT_PERK_LIMIT = 0.25; // most a perk moves rent, either 
 export const ARCOLOGY_BRICKS_PER_CELL = 1; // draft: Bricks a basic piece uses per cell of volume
 export const ARCOLOGY_UTILITY_FAMILIES = ['generator', 'smallpump', 'powerroom', 'tank']; // basic utilities: power source, pump, relay, tank
 export const ARCOLOGY_UTILITY_PER_CELL = 2; // draft: Bricks a basic utility uses per cell of volume
+export const ARCOLOGY_SHELTER_PER_SLOT = 3; // draft: extra Bricks per resident a housing piece holds
 export const ARCOLOGY_OWNED_PRICE = {
   common: { perCell: 2, base: 0 },
   rare: { perCell: 3, base: 0 },

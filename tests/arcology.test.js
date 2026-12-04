@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_STARTER_SPARE, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES, ARCOLOGY_UTILITY_PER_CELL,
-  ARCOLOGY_OWNED_PRICE, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE,
+  ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE,
 } from '../js/config.js';
 import {
   basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, unhappyKeys, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
@@ -29,8 +29,13 @@ test('capacity: the base allowance plus rent by rarity; pieces cost per cell of 
   assert.equal(mixed.total, ARCOLOGY_BASE_BRICKS + mixed.rent);
   for (const entry of basicPieces()) {
     const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(entry.variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
-    assert.equal(entry.bricks, cellsOf(entry.variant) * perCell, entry.id);
+    assert.equal(entry.bricks, cellsOf(entry.variant) * perCell + residentCapacity(entry.variant) * ARCOLOGY_SHELTER_PER_SLOT, entry.id);
   }
+  // Shelter: 3 more per resident slot; the 2 room Home is 1 + 6, a Studio 1 + 3
+  assert.equal(basicById('home').bricks, 1 + 2 * ARCOLOGY_SHELTER_PER_SLOT);
+  assert.equal(basicById('studio').bricks, 1 + ARCOLOGY_SHELTER_PER_SLOT);
+  assert.equal(brickCost({ family: 'core', fp: '1x1', h: 1 }), 1, 'no shelter without room');
+  assert.equal(ownedBrickCost({ family: 'shacks', fp: '1x1', h: 1 }, 'common'), ARCOLOGY_OWNED_PRICE.common.perCell + 4 * ARCOLOGY_SHELTER_PER_SLOT, 'owned housing pays shelter too');
   // Volume, not footprint: a 2x2x2 piece is 8 cells; the two story stair is 2
   assert.equal(cellsOf({ fp: '2x2', h: 2 }), 8);
   assert.equal(brickCost({ family: 'core', fp: '2x2', h: 2 }), 8 * ARCOLOGY_BRICKS_PER_CELL);
@@ -85,11 +90,13 @@ test('rent: half while unhappy at the last filing; a perk moves it within its li
 });
 
 test('balance: housing a Common with basic pieces costs about 5 Bricks, under its rent', () => {
-  // A home; structure under it and half a stair; a quarter of one power source, tank, pump and relay
+  // Per resident (Ken, Run F2R: shelter costs something, about 5 with infrastructure):
+  // a 2 room Home with structure under it and half a stair, and a quarter of one power source, tank, pump and relay, shared by its 2 residents
   const homes = 4;
+  const slots = residentCapacity(basicById('home').variant);
   const utilities = ['power', 'water', 'pump', 'relay'].reduce((sum, id) => sum + basicById(id).bricks, 0) / homes;
   const structure = basicById('block').bricks + basicById('stair').bricks / 2;
-  const perCommon = basicById('home').bricks + structure + utilities;
+  const perCommon = (basicById('home').bricks + structure + utilities) / slots;
   assert.ok(perCommon >= 4 && perCommon <= 6, `${perCommon} Bricks`);
   assert.ok(perCommon < ARCOLOGY_RENT.common, 'every rent leaves a surplus');
 });
@@ -211,4 +218,13 @@ test('verify tool: a stored filing re-scores to the claimed facts; an overstated
   assert.equal(bad.reason, 'facts-differ');
   assert.equal(verifyFiling({ ...row, facts: '{}' }, rows, []).verified, -1, 'missing claims');
   assert.equal(updateSql([{ userId: 5, verified: -1 }]), 'UPDATE arcologies SET verified = -1 WHERE user_id = 5;');
+});
+
+test('starter fit: with shelter prices, ten players\' starters still leave at least 2 of the 20 Bricks spare', () => {
+  for (let player = 1; player <= 10; player++) {
+    const plan = starterPlan(starterSeed(player, '2026-12-03'));
+    const used = bricksUsed(plan.pieces);
+    assert.ok(ARCOLOGY_BASE_BRICKS - used >= ARCOLOGY_STARTER_SPARE, `player ${player}: ${used} Bricks`);
+    assert.ok(used > ARCOLOGY_BASE_BRICKS / 2, 'shelter is part of the starter price');
+  }
 });

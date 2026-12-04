@@ -1,6 +1,6 @@
 import {
   ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
-  ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
+  ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
 } from '../config.js';
@@ -41,13 +41,16 @@ export const cellsOf = (variant) => (FOOTPRINTS[variant.fp] || [[0, 0]]).length 
 // Bricks a basic piece uses while built: per cell of volume, utilities dearer
 export function brickCost(variant) {
   const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
-  return cellsOf(variant) * perCell;
+  return cellsOf(variant) * perCell + shelterCost(variant);
 }
 
-// Bricks an owned piece uses while built: by rarity, per cell of volume plus a base
+// Shelter costs something: extra Bricks per resident a housing piece holds
+export const shelterCost = (variant) => residentCapacity(variant) * ARCOLOGY_SHELTER_PER_SLOT;
+
+// Bricks an owned piece uses while built: by rarity, per cell of volume plus a base, plus shelter
 export function ownedBrickCost(variant, rarity) {
   const price = ARCOLOGY_OWNED_PRICE[rarity] || ARCOLOGY_OWNED_PRICE[DEFAULT_RESIDENT_RARITY];
-  return price.base + cellsOf(variant) * price.perCell;
+  return price.base + cellsOf(variant) * price.perCell + shelterCost(variant);
 }
 
 let basicCache = null;
