@@ -1,10 +1,13 @@
 import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
 import { stepFor } from '../core/tutorial.js';
-import { ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES } from '../config.js';
+import {
+  ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SOURCE_BRICKS,
+  ARCOLOGY_WATER_SUPPLY,
+} from '../config.js';
 import { rarityTag } from './residentcard.js';
 
-export const ARCOLOGY_HELP_CARDS = ['residents', 'bricks', 'pieces', 'filing', 'perks', 'skins']; // card order
+export const ARCOLOGY_HELP_CARDS = ['residents', 'bricks', 'pieces', 'supply', 'filing', 'perks', 'skins']; // card order
 const SVG = 'http://www.w3.org/2000/svg';
 const ISO_CELL = 15; // drawn module cell, px
 const ISO_COS = 0.866; // isometric x spread
@@ -32,7 +35,14 @@ export const ownedPriceText = (rarity) => {
 };
 
 // Numbers the cards name, read from config
-export const helpNumbers = () => ({ base: ARCOLOGY_BASE_BRICKS, common: ARCOLOGY_RENT.common, exotic: ARCOLOGY_RENT.exotic });
+export const helpNumbers = () => ({
+  base: ARCOLOGY_BASE_BRICKS,
+  common: ARCOLOGY_RENT.common,
+  exotic: ARCOLOGY_RENT.exotic,
+  coreSlots: Math.min(ARCOLOGY_CORE_SUPPLY.water / ARCOLOGY_SLOT_DEMAND.water, ARCOLOGY_CORE_SUPPLY.power / ARCOLOGY_SLOT_DEMAND.power),
+  sourceBricks: ARCOLOGY_SOURCE_BRICKS.water,
+  sourceSlots: ARCOLOGY_WATER_SUPPLY.tank / ARCOLOGY_SLOT_DEMAND.water,
+});
 
 // Rent by rarity under the residents card
 function rentTable() {

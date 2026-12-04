@@ -13,7 +13,7 @@ const show = (pop, id) => {
 };
 
 test('How the Arcology works: the perks card follows filing; plain half rent line; no price table on pieces', () => {
-  assert.deepEqual(ARCOLOGY_HELP_CARDS, ['residents', 'bricks', 'pieces', 'filing', 'perks', 'skins']);
+  assert.deepEqual(ARCOLOGY_HELP_CARDS, ['residents', 'bricks', 'pieces', 'supply', 'filing', 'perks', 'skins']);
   assert.ok(COPY.arcologyHelpCards.residents.text.includes('Unhappy residents pay half rent until a filing finds them happy.'));
   const pop = openArcologyHelp();
   assert.equal(show(pop, 'pieces').querySelector('.arcology-help-table'), null, 'no price table');
@@ -32,4 +32,15 @@ test('How the Arcology works: the perks card follows filing; plain half rent lin
 
 test('help copy has no dashes', () => {
   for (const card of Object.values(COPY.arcologyHelpCards)) assert.doesNotMatch(card.title + card.text, /[\u2013\u2014]/);
+});
+
+test('How the Arcology works: the Core and supply card names the draft numbers from config', async () => {
+  const { ARCOLOGY_CORE_SUPPLY, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_WATER_SUPPLY } = await import('../js/config.js');
+  const pop = openArcologyHelp();
+  const card = show(pop, 'supply');
+  assert.ok(card.textContent.includes(COPY.arcologyHelpCards.supply.title));
+  assert.ok(card.textContent.includes(`enough water and power for ${ARCOLOGY_CORE_SUPPLY.water} residents`));
+  assert.ok(card.textContent.includes(`(${ARCOLOGY_SOURCE_BRICKS.water} Bricks, enough for ${ARCOLOGY_WATER_SUPPLY.tank} residents each)`));
+  assert.doesNotMatch(card.textContent, /\{\w+\}/, 'every number filled in');
+  pop.close();
 });
