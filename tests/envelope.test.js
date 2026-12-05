@@ -41,3 +41,14 @@ test('the dap-up sits above the blur: the move-in page is never blurred', () => 
   assert.match(css, /body\.has-pop > :not\(\.sheet-page\):not\(\.toast\):not\(\.movein-page\)/);
   assert.match(css, /body\.has-sheet > [^{]*:not\(\.movein-page\) \{ filter: blur/);
 });
+
+// Ken, Run F4G: one flap line, the top flap's outline; the pocket draws no second edge or band, closed or open
+test('the envelope front has one V edge, the side flaps under the top flap; the pocket adds only the outer border', () => {
+  const rule = (selector) => (css.match(new RegExp(`^${selector.replace(/[.:]/g, '\$&')} \{[^}]*\}`, 'm')) || [''])[0];
+  assert.doesNotMatch(rule('.env-pocket'), /drop-shadow|clip-path/);
+  assert.equal(rule('.env-pocket::before'), '', 'no pocket paper layer');
+  assert.match(rule('.env-pocket::after'), /border-top: 0/);
+  const flapTip = rule('.env-flap').match(/height: (\d+)%/)[1];
+  assert.match(rule('.env-sides::before'), new RegExp(`50% ${flapTip}%`), 'the side flaps meet at the top flap\'s point');
+  assert.match(rule('.reward-envelope.is-open .env-flap'), /rotateX\(180deg\)/, 'the whole flap swings up');
+});

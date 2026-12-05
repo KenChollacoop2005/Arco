@@ -573,8 +573,7 @@ body.has-movein > :not(.movein-page):not(.toast):not(.debug-page) { filter: blur
 .env-seal-mark { fill: #7c1a1e; font: 800 15px/1 var(--font-wordmark); text-anchor: middle; }
 .env-sides { position: absolute; z-index: 1; inset: 0; filter: drop-shadow(0 -1px 0 rgba(111, 101, 83, 0.45)); }
 .env-sides::before { content: ''; position: absolute; inset: 0; background: var(--env-paper); clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%); }
-.env-pocket { position: absolute; z-index: 1; inset: 0; filter: drop-shadow(0 -1px 0 rgba(111, 101, 83, 0.45)); }
-.env-pocket::before { content: ''; position: absolute; inset: 0; background: var(--env-paper); clip-path: polygon(0 34%, 50% 58%, 100% 34%, 100% 100%, 0 100%); }
+.env-pocket { position: absolute; z-index: 1; inset: 0; }
 .env-pocket::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--env-edge); border-top: 0; }
 .env-label { position: absolute; z-index: 2; left: 9%; bottom: 11%; display: grid; gap: 2px; text-align: left; }
 .env-title { font: 800 clamp(15px, 1.3em, 20px)/1 var(--font-wordmark); letter-spacing: 0.06em; text-transform: uppercase; }
