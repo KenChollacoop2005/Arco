@@ -1,5 +1,6 @@
 import { CONNECTOR_CLEARANCE_MM } from '../config.js';
 import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SWAY, PANEL_GROUPS, PANEL_MARK } from './palette.js';
+import { panelFaces } from './panelfaces.js';
 import { buildRecipe } from './recipes.js';
 import { variantMounts } from './mounts.js';
 import { AMENITY_IDS } from './catalog.js';
@@ -135,7 +136,8 @@ export function createSolids(wasm) {
     let vertexTotal = 0;
     let indexTotal = 0;
     for (const [group, solid] of solids) {
-      const mesh = toMesh(solid);
+      // Panels split per face, so only the broad faces get the cell grid
+      const mesh = PANEL_GROUPS.includes(group) ? panelFaces(toMesh(solid)) : toMesh(solid);
       parts.push({ group, mesh });
       vertexTotal += mesh.positions.length / 3;
       indexTotal += mesh.index.length;
@@ -171,7 +173,7 @@ export function createSolids(wasm) {
           meta[at + 2] = nearest[1];
         } else if (kind === KIND_SWAY) {
           meta[at + 1] = 1;
-        } else if (panel) {
+        } else if (panel && mesh.broad[vertex]) {
           meta[at + 1] = PANEL_MARK;
         }
       }
