@@ -133,7 +133,7 @@ void main() {
   gl_FragColor = vec4(${PENCIL}, vLine.y * uAlpha);
 }
 `;
-// Soft light cone: bright down the middle, faded at its edges and both ends
+// Soft light cone, faded at edges and ends
 const BEAM_VERTEX = `
 varying float vAlong;
 varying float vFacing;
@@ -208,7 +208,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     tier = next;
     for (const set of tinted) set.tint(next);
   }
-  // Step share of a beat: 0 before the step, 1 after; a missing step counts as done
+  // Step share of a beat; a missing step is done
   const stepper = (beat) => (name, t) => (beat.steps && beat.steps[name] ? span(t, ...beat.steps[name]) : 1);
   const begins = (beat, name) => (beat.steps && beat.steps[name] ? beat.steps[name][0] : 0);
 
@@ -306,7 +306,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return ((band + ease(clamp((share * bands - band) / BAND_FILL))) / bands) * wallTop;
   }
 
-  // Stakes pop up together, then strings snap; on a wall-less piece they stand at the cloth corners
+  // Stakes pop, strings snap; cloth corners if wall-less
   function buildStakes() {
     const group = new THREE.Group();
     const middle = [size[0] / 2, size[1] / 2];
@@ -333,7 +333,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     group.add(strings);
     return {
       group,
-      // Posts rise to the cloth top so it has something to hang from
+      // Posts rise to the cloth top
       raise(share) {
         const tall = STAKE_MM[1] + (wallTop + POST_OVER_MM - STAKE_MM[1]) * ease(share);
         for (const post of posts) post.scale.z = tall / STAKE_MM[1];
@@ -402,7 +402,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return pencil(positions, meta);
   }
 
-  // Cloth panels that stand in for walls on a wall-less piece, closed at the corners
+  // Wall-less cloth panels, closed at the corners
   function buildCloth() {
     const group = new THREE.Group();
     const material = solid(CLOTH_COLOUR, { roughness: 1, side: THREE.DoubleSide, opacity: CLOTH_OPACITY, depthWrite: false });
@@ -419,7 +419,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return group;
   }
 
-  // Delivered bricks scattered into the walls, or sewn on the cloth as patches
+  // Delivered bricks in the walls, or cloth patches
   function buildWallBricks(seed) {
     const spots = brickSpots(outline, wallTop, bands, seed, walled ? BRICK_OUT_MM : CLOTH_OUT_MM + PATCH_OUT_MM);
     const set = brickSet(spots.length, walled ? BRICK_MM : PATCH_MM, (index) => {
@@ -445,7 +445,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // The pile: bricks heaped in the bed, then on the ground, used up band by band
+  // Brick pile, used up band by band
   function buildPile(seed) {
     const rng = makeRng(seed * 131 + 5);
     const heap = TRUCK_MM.bed[1] / 2 - 1;
@@ -482,7 +482,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // Truck from the bottom right: stops, tips, dumps, lowers the bed, drives off
+  // Truck from the bottom right tips the pile
   function buildTruck(seed, beat) {
     const step = stepper(beat);
     const group = new THREE.Group();
@@ -531,7 +531,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         bed.rotation.y = tip;
         const arrived = t >= begins(beat, 'enter');
         fade(truck, arrived ? 1 - span(leave, 0.85, 1) : 0);
-        // The load rides the bed, slides off the back as it dumps
+        // Load rides the bed, slides off the back
         const dump = step('dump', t);
         const slide = ease(span(dump, 0, 0.75));
         const local = TRUCK_MM.bed[0] / 2 - (TRUCK_MM.bed[0] / 2 + heap + 1) * slide;
@@ -588,7 +588,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       },
     };
   }
-  // A crew placed round the outline; out is how far outside, facing in or out
+  // Workers round an outline, facing in or out
   function crew(rng, count, out, z, facingIn, around = outline) {
     const sides = outlineSides(around);
     const group = new THREE.Group();
@@ -623,7 +623,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // A golden rim lip round the roof edge, in the tier colour
+  // Raised rim lip round the roof edge
   function buildRim(seed) {
     const group = new THREE.Group();
     const material = solid(RARITY_COLOURS.landmark, { metalness: RIM_METAL, roughness: 0.3, emissive: new THREE.Color(RARITY_COLOURS.landmark), emissiveIntensity: RIM_GLOW[0] });
@@ -662,7 +662,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // An ornamental statue for wall-less pieces: base, column, orb and ring
+  // Ornamental statue for wall-less pieces
   function buildStatue(seed) {
     const group = new THREE.Group();
     const material = solid(RARITY_COLOURS.landmark, { metalness: RIM_METAL, roughness: 0.3, emissive: new THREE.Color(RARITY_COLOURS.landmark), emissiveIntensity: RIM_GLOW[0] });
@@ -694,7 +694,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // The top: a clipped copy with a rim, or the statue for a wall-less piece
+  // Top copy with rim, or the statue
   function buildTop(gilded, seed) {
     const holder = new THREE.Group();
     const keepAbove = new THREE.Plane(new THREE.Vector3(0, 0, 1), -topCut);
@@ -731,7 +731,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return { holder, mesh, rim, statue, place };
   }
 
-  // Crane from the top right: swings the top in, lowers it slowly, workers hammer
+  // Crane from the top right lowers the top
   function buildCrane(seed, beat) {
     const step = stepper(beat);
     const rng = makeRng(seed * 31 + 7);
@@ -757,7 +757,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     jib.add(arm, weight, cable);
     tower.add(jib);
     const toward = Math.atan2(-base[1], -base[0]);
-    // Walled: workers on the roof; wall-less: on the ground outside the cloth, facing in
+    // Workers on the roof, or outside the cloth
     const workers = walled ? crew(rng, WORKERS, -2.5, frame.height, false) : crew(rng, WORKERS, CLOTH_OUT_MM + 2.2, 0, true);
     group.add(tower, workers.group);
     const swing = (amount) => { jib.rotation.z = toward + CRANE_SWING * amount; };
@@ -765,7 +765,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     tower.scale.z = 0.001;
     fade(tower, 0);
     const hookTop = walled ? frame.height + RIM_MM.tall : wallTop;
-    // Hook point for a hang height; the load rides it with a little sway
+    // Load hangs from the hook with a little sway
     function hang(lift, sway) {
       const point = new THREE.Vector3(reach, 0, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), jib.rotation.z);
       const top = parts.top;
@@ -877,7 +877,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // Spotlights fixed top left and top right, sources off screen: soft beams and real light pools
+  // Off screen spotlights: soft beams, real light pools
   function buildSpots() {
     const group = new THREE.Group();
     const top = Math.max(frame.height, crown, 1);
@@ -899,14 +899,14 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       const light = new THREE.SpotLight(SPOT_COLOUR, 0, 0, Math.atan(SPOT_POOL_MM / source.length()), SPOT_PENUMBRA, 0);
       light.position.copy(source);
       group.add(holder, light, light.target);
-      // First aim: well off the piece and off screen, away from the other light
+      // First aim is off screen
       const off = new THREE.Vector3(index === 0 ? -SPOT_OFF_MM * 0.3 : SPOT_OFF_MM, index === 0 ? -SPOT_OFF_MM : SPOT_OFF_MM * 0.3, 0);
       return { holder, cone, material, light, source, off, sway: index ? 1 : -1 };
     });
     const [x0, y0] = centre();
     return {
       group,
-      // settle: 0 aimed off screen, 1 on the piece; strength 0 to 1
+      // settle 0 off screen to 1 on the piece
       aim(settle, strength, now) {
         for (const beam of beams) {
           const drift = Math.sin((now / 1000) * 1.3 * beam.sway) * SPOT_SWAY_MM * settle;
@@ -923,7 +923,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // Unveil: props leave, the cloth drops, workers hit it, bursts, then it is pulled away
+  // Unveil: cloth drops, workers hit it, pulled away
   function buildUnveil(seed, beat) {
     const step = stepper(beat);
     const rng = makeRng(seed * 977 + 13);
@@ -941,7 +941,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       spots.setY(index, y + Math.sin(angle) * Math.sin(angle * VEIL_FOLDS) * VEIL_FOLD_MM * hang);
     }
     clothGeometry.computeVertexNormals();
-    // Pivot on the bottom edge toward the pull, so the cloth turns outward away from the centre
+    // Cloth turns outward on its bottom edge
     const pull = new THREE.Vector3(VEIL_PULL[0], VEIL_PULL[1], 0).normalize();
     const edge = (Math.abs(pull.x) * width[0]) / 2 + (Math.abs(pull.y) * width[1]) / 2;
     const tipAxis = new THREE.Vector3(0, 0, 1).cross(pull).normalize();
@@ -973,7 +973,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         pivot.position.z = VEIL_DROP_MM * (1 - fall) ** 2;
         cloth.scale.z = Math.max(0.001, 0.3 + 0.7 * ease(fall));
         cloth.position.z = (tall * cloth.scale.z) / 2 + tall * (1 - cloth.scale.z);
-        // Under the cloth the piece is finished and every prop goes
+        // Under the cloth: finished piece, props gone
         if (fall >= 1 && !swapped) {
           swapped = true;
           finishUnder();
@@ -989,7 +989,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         pivot.position.z += VEIL_PULL_MM[1] * Math.sin(Math.PI * 0.5 * pulled);
         fade(pivot, pivot.visible ? 1 - span(pulled, 0.6, 1) : 0);
         if (pulled >= 1) pivot.visible = false;
-        // Beams sweep in from off screen as the cloth comes down
+        // Beams sweep in as the cloth drops
         const lit = span(t, begins(beat, 'drop'), begins(beat, 'hits') + 400);
         if (spots3) spots3.aim(ease(lit), span(lit, 0, 0.3), now);
       },
@@ -999,7 +999,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // The finished piece in place of every build prop; bricks, rim and cloth fade (share 0 to 1)
+  // Finished piece in place of the build props
   function showFinished() {
     setPour(null);
     rise.constant = HIDE_MM;
@@ -1203,7 +1203,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       edges = arrays ? featureEdges(arrays) : [];
       groups = arrays ? featureGroups(arrays, FEATURE_POPS) : [];
       crown = 0;
-      // The piece's reach on the plinth, past its footprint where parts stick out
+      // Piece reach, past the footprint where parts stick out
       reach = [[0, 0], [size[0], size[1]]];
       if (arrays) {
         for (let index = 0; index + 2 < arrays.positions.length; index += 3) {
@@ -1213,7 +1213,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         }
       }
       wallTop = walled ? topCut : Math.max(frame.height, crown) + CLOTH_OVER_MM;
-      // Lights are added now, off, so the module shader is rebuilt before the build starts
+      // Lights added off now, so shaders rebuild early
       parts.spots = buildSpots();
       parts.spots.aim(0, 0, 0);
       root.add(parts.spots.group);

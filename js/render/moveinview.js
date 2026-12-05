@@ -85,7 +85,7 @@ export function createMoveInView(canvas, { left, right }) {
     const glide = 1 - (1 - span(t, 0, SLIDE_END_MS)) ** 3;
     const walk = span(t, SLIDE_END_MS, WALK_END_MS);
     const turn = ease(span(t, WALK_END_MS, TURN_END_MS));
-    // Wind up back and up, swing in faster and faster, bump, ease back a little
+    // Wind up, swing in, bump, ease back
     const wind = ease(span(t, TURN_END_MS, WINDUP_END_MS));
     const swing = span(t, WINDUP_END_MS, REACH_END_MS) ** 2;
     const settle = SETTLE_SHARE * ease(span(t, BUMP_MS, PULL_END_MS));
@@ -100,7 +100,7 @@ export function createMoveInView(canvas, { left, right }) {
       person.root.rotation.z = -side * (WALK_TURN + (FACE_TURN - WALK_TURN) * turn);
       person.root.updateMatrixWorld(true);
       meet.z = person.rest.z + height * REACH_UP_SHARE;
-      // World points: the hand at rest, wound up, and at the meeting point a little past on the bump
+      // Hand at rest, wound up and at the meeting point
       const rest = person.root.localToWorld(person.rest.clone());
       const wound = rest.clone().add(new THREE.Vector3(side * height * WINDUP_BACK_SHARE, 0, height * WINDUP_UP_SHARE));
       const met = meet.clone().add(new THREE.Vector3(-side * height * BUMP_SHARE * bump, 0, 0));

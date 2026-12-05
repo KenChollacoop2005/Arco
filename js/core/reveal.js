@@ -16,7 +16,7 @@ export const STEP_MS = {
   top: { settle: 450 }, // the plain top settles
   crane: { rise: 520, swing: 1250, lower: 1350, hammer: 1500, off: 450 }, // the Landmark crane lowers the top, workers hammer
   features: { pop: 800 }, // details pop on one by one
-  finish: { fade: 650 }, // bricks and rim fade into the real look, cloth walls go
+  finish: { fade: 650 }, // bricks, rim and cloth fade into the piece
   unveil: { leave: 650, drop: 750, hits: 2200, off: 500, rest: 500, pull: 950 }, // the Exotic cloth
   stamp: { land: 420 }, // rarity stamp slams down
   chance: { land: 520 }, // the chance stamp lands beside it
@@ -25,11 +25,11 @@ export const STEP_MS = {
 export const PACE_SPREAD = 0.06; // each beat runs up to this much shorter or longer
 export const STAMP_TILT_DEG = [0.8, 2.6]; // stamp tilt range either way
 export const CONFETTI = { common: 0, rare: 26, landmark: 52, exotic: 96 }; // confetti pieces; Commons get a dust puff
-export const REVEAL_MASK = 15; // every side a facade; a lookout stands free with rails all round
+export const REVEAL_MASK = 15; // every side a facade, lookout free standing
 const PACE_SALT = 0x2e7a; // pacing stream apart from the look seed
 const TILT_SALT = 0x5a3b; // tilt stream apart from pacing
 
-// The piece as the reveal builds it: full facades, a lookout free standing, debug heights kept
+// Reveal variant: full facades, debug height kept
 export function revealVariant(piece) {
   const plain = pieceVariant(piece);
   if (!plain) return null;
@@ -39,7 +39,7 @@ export function revealVariant(piece) {
 }
 
 // Reveal beats: build stages with checks inside, then stamps
-// Each beat has steps {name: [from, to]} in ms from its start; a check pauses, may charge, then pops
+// Each beat has steps {name: [from, to]} in ms
 export function revealBeats(rarity, seed = 1) {
   const rng = makeRng(mixSeed((Number.isInteger(seed) ? seed : 1) >>> 0, PACE_SALT));
   const top = Math.max(0, RESIDENT_RARITIES.indexOf(rarity));
@@ -60,7 +60,7 @@ export function revealBeats(rarity, seed = 1) {
     at += ms;
   };
   const plain = (table) => Object.entries(table);
-  // One check: passes while the real rarity is at or above the tier; only later passes charge up
+  // One check: pause, then a charge on later climbs
   const check = (tier) => {
     const pass = RESIDENT_RARITIES.indexOf(tier) <= top;
     const charge = pass && !first;
@@ -91,7 +91,7 @@ export function revealBeats(rarity, seed = 1) {
   return beats;
 }
 
-// When a check's glow pops, in ms from its beat start; null when it only holds
+// When a check's glow pops; null if it holds
 export function popAt(beat) {
   if (!beat.check || !beat.steps.pause) return null;
   const firstCheck = beat.check === CHECKS.walls;

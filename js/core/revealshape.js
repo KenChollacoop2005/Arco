@@ -187,7 +187,7 @@ export function featureGroups(geometry, count) {
   return groups;
 }
 
-// Brick spots scattered over the outline's sides, each with its wall band, low first
+// Brick spots on the outline sides, low first
 // out: how far outside the outline the bricks sit
 export function brickSpots(outline, top, bands, seed, out = 0) {
   const rng = makeRng(mixSeed(seed >>> 0, BRICK_SALT));
@@ -212,11 +212,11 @@ export function brickSpots(outline, top, bands, seed, out = 0) {
   return spots.sort((one, two) => one.z - two.z);
 }
 
-// Cloth panels out from the outline, closed at the corners, with a post at each corner
+// Cloth panels closed at the corners, corner posts
 export function clothPanels(outline, out) {
   const sides = outlineSides(outline);
   const direction = (side) => [(side.to[0] - side.from[0]) / side.size, (side.to[1] - side.from[1]) / side.size];
-  // A corner is convex when the side before turns away from the side after
+  // Convex corner: the sides turn away
   const convex = (before, after) => before.out[0] * direction(after)[0] + before.out[1] * direction(after)[1] < 0;
   const posts = sides.map((side, at) => {
     const before = sides[(at + sides.length - 1) % sides.length];

@@ -160,7 +160,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     actions.hidden = false;
     collection.focus();
   }
-  // A check: a held pause, a charge-up on later climbs, then the pop into the new colour
+  // A check: pause, charge on later climbs, pop
   function runCheck(beat) {
     const pop = popAt(beat);
     if (pop === null) return;
