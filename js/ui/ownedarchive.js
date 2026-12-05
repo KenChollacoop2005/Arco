@@ -28,7 +28,7 @@ export function pieceCard(piece, onPress) {
   card.dataset.id = String(piece.id);
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.append(node('strong', 'card-name', pieceName(piece)), rarityTag(pieceRarity(piece)), node('span', 'card-meta', fill(COPY.pieceFootprint, { fp: piece.fp })));
+  card.append(rarityTag(pieceRarity(piece)), node('strong', 'card-name', pieceName(piece)), node('span', 'card-meta', fill(COPY.pieceFootprint, { fp: piece.fp })));
   const quirk = quirkOf(piece);
   if (quirk) card.append(node('span', 'card-meta', COPY.quirkNames[quirk] || quirk));
   card.addEventListener('click', () => onPress(piece));

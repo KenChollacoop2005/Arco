@@ -85,8 +85,14 @@ test('an owned Arcology piece shows a Skin button in the inspector that opens th
   assert.equal(plain.querySelector('.inspector-skin'), null, 'basic pieces have no Skin button');
 });
 
-test('rare and up resident cards get a thin edge all round in their rarity colour', () => {
-  assert.match(css, /\.resident-card\[data-rarity='rare'\], \.resident-card\[data-rarity='landmark'\], \.resident-card\[data-rarity='exotic'\] \{ outline: 1\.5px solid var\(--rarity-edge\)/);
+// Ken, Run F4F: one thick left strip at every tier and no edge all round (was: Rare and up outlined)
+test('resident cards: a thick left strip in the rarity colour at every tier, no outline, the tag top left', () => {
+  assert.ok(css.includes('.resident-card, .owned-card { --card-strip: var(--rarity-strip);'));
+  assert.ok(css.includes(".resident-card[data-rarity='common'] { --rarity-edge: var(--resident-common); }"));
+  assert.ok(!/\.resident-card\[data-rarity[^{]*\{[^}]*outline:/.test(css), 'no rarity outline round a resident card');
+  assert.ok(css.includes('.resident-card .rarity-tag { position: absolute; z-index: 1; top: 5px;'));
+  assert.ok(css.includes('border-left: var(--rarity-strip) solid var(--card-edge);'), 'the File too');
+  assert.ok(css.includes('.rid-band { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: var(--rarity-strip);'), 'and the ID');
   const [rare] = cardsOf([record('r1', 'rare')], null);
   assert.equal(rare.dataset.rarity, 'rare');
 });

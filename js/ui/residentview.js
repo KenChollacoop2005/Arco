@@ -4,7 +4,6 @@ import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
-import { DEFAULT_RESIDENT_RARITY } from '../config.js';
 import { perkName, perkLine, perkDownside } from './perktext.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
@@ -129,15 +128,12 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     image.alt = '';
     image.src = portrait(record);
     applyFrame(image, record);
-    // Rarity: the card edge in its colour, and a tag above Common
+    // Rarity: a left strip in its colour and a small tag top left, every tier
     const rarity = rarityOf(record);
     card.dataset.rarity = rarity;
-    card.append(image, node('strong', 'card-name resident-name', record.name));
-    if (rarity !== DEFAULT_RESIDENT_RARITY) {
-      const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
-      tag.dataset.rarity = rarity;
-      card.append(tag);
-    }
+    const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
+    tag.dataset.rarity = rarity;
+    card.append(tag, image, node('strong', 'card-name resident-name', record.name));
     const extra = extraOf ? extraOf(record) : null;
     const perks = extra ? extra.perks : restingPerks(record);
     card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks), meter(record.home === null ? null : evaluation));

@@ -640,7 +640,7 @@ body.has-movein > :not(.movein-page):not(.toast):not(.debug-page) { filter: blur
 @keyframes help-hide { 0%, 46% { visibility: visible; } 47%, 92% { visibility: hidden; } 93%, 100% { visibility: visible; } }
 @keyframes help-bar { 0%, 46% { width: calc(var(--free) * 100%); } 50%, 92% { width: calc(var(--after) * 100%); } 93%, 100% { width: calc(var(--free) * 100%); } }
 .help-perks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-.help-card { display: grid; gap: 4px; padding: 8px 10px; border: 1.5px solid var(--resident-rare); background: var(--paper); }
+.help-card { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--hairline); border-left: var(--rarity-strip) solid var(--resident-rare); background: var(--paper); }
 .help-card-head { display: flex; align-items: center; gap: 8px; }
 .help-card-name { font: 800 15px/1 var(--font-wordmark); letter-spacing: 0.04em; text-transform: uppercase; }
 .help-card-label { font: 9px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }

@@ -107,7 +107,7 @@ function perksScene() {
   const scene = node('div', 'help-scene help-perks');
   const card = node('div', 'help-card');
   const head = node('div', 'help-card-head');
-  head.append(node('strong', 'help-card-name', example.name), rarityTag('rare'));
+  head.append(rarityTag('rare'), node('strong', 'help-card-name', example.name));
   const perk = node('div', 'help-card-perk');
   perk.append(node('strong', '', COPY.perkNameOf[example.perk]), node('span', '', perkText));
   card.append(head, node('span', 'help-card-label', COPY.perkTitle), perk);

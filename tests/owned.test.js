@@ -122,7 +122,8 @@ test('notice to vacate: a test card can carry it, and it covers at most 30% of t
   assert.equal([...plain.querySelector('.resident-id').children].some((child) => child.getAttribute && child.getAttribute('class') === 'rid-notice'), false, 'nothing gives notice by default');
 });
 
-test('puzzle resident cards show rarity in its colour, Commons plain', () => {
+// Run F4F: every tier gets a tag top left, Commons included (was: Commons plain)
+test('puzzle resident cards show rarity in its colour, a tag first at every tier', () => {
   const list = document.createElement('ul');
   const records = [residentRecord({ ...residents[0], needs: ['water', 'power'], wants: [], hates: [], dream: null, start: null }, null), residentRecord({ ...residents[1], needs: ['water', 'power'], wants: [], hates: [], dream: null, start: null }, null)];
   renderResidentCards(list, records, { evaluationOf: () => null, portrait: () => '', nameOf: (id) => id, onPress: () => {} });
@@ -130,7 +131,8 @@ test('puzzle resident cards show rarity in its colour, Commons plain', () => {
   assert.equal(rare.dataset.rarity, 'rare');
   assert.equal(rare.querySelector('.rarity-tag').textContent, COPY.rarityNames.rare);
   assert.equal(common.dataset.rarity, 'common');
-  assert.equal(common.querySelector('.rarity-tag'), null);
+  assert.equal(common.querySelector('.rarity-tag').textContent, COPY.rarityNames.common);
+  assert.equal(rare.children[0].className, 'rarity-tag', 'the tag leads the card');
 });
 
 test('Daily copies on a device are not visitors; owned pieces show family, rarity and footprint', () => {

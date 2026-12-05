@@ -215,8 +215,10 @@ function residentIdCard(record, origin, id, notice = false, perks = null) {
   if (id.holo) card.dataset.holo = 'true';
   card.setAttribute('aria-label', fill(COPY.idLabel, { name: record.name }));
   const head = node('header', 'rid-head');
-  head.append(node('span', 'rid-heading', COPY.idHeading), node('span', 'rid-number', id.number));
-  // Rarity band; .rid-band-holo is the hook for a later shimmer
+  const named = node('span', 'rid-title');
+  named.append(rarityTag(origin.rarity), node('span', 'rid-heading', COPY.idHeading));
+  head.append(named, node('span', 'rid-number', id.number));
+  // Rarity strip down the left edge; .rid-band-holo is the hook for a later shimmer
   const band = node('div', 'rid-band');
   band.setAttribute('aria-hidden', 'true');
   band.append(node('span', 'rid-band-holo'));
@@ -315,7 +317,7 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   file.dataset.rarity = origin.rarity;
   const head = node('header', 'id-card-head');
   const title = node('div', 'id-card-title');
-  title.append(node('h3', 'id-card-name', COPY.fileHeading), rarityTag(origin.rarity));
+  title.append(rarityTag(origin.rarity), node('h3', 'id-card-name', COPY.fileHeading));
   head.append(title, node('span', 'rid-number', id.number));
   const columns = node('div', 'id-card-cols');
   columns.append(personality(record, nameOf), buildColumn(spec));
