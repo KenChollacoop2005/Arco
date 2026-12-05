@@ -31,11 +31,15 @@ const SLAB_SIDES = 7; // flat rock outline corners
 const PANEL_MM = [7, 5.4, 0.45]; // slanted panel depth, width, thickness
 const PANEL_ALONG_MM = [-3.1, 3.1]; // panel centres along the edge from the rock centre
 const PANEL_TILT = 0.5; // panel slant toward the plinth edge, radians
-const PANEL_LEG_MM = [0.35, 1.4, 3.6]; // leg half width, front height, back height
+const PANEL_LEG_MM = [0.35, 1, 3.6]; // leg half width, front height, back height
+const PANEL_RISE_MM = 2.5; // panel centre height above the rock
+const PANEL_LEG_AT = 0.35; // legs stand this share of the depth from the centre
 const PANEL_CELLS = [4, 3]; // solar cells across a panel's depth and width
 const PANEL_TEXTURE_PX = 64; // panel texture size
 const PANEL_LINE_PX = 3; // cell line width in the texture
-const INVERTER_MM = [2.4, 2.6, 2.2]; // power box beside the pump, where the panels' cable ends
+const INVERTER_MM = [2.4, 2.6, 2.2]; // power box right of the pump, where the panels' cable ends
+const INVERTER_EAST_MM = 5.5; // power box this far east of the pump, under the panels
+const CABLE_START_MM = 0.7; // cable leaves the rock this share of its depth south of centre
 const INVERTER_COLOR = 0x8a8f93; // power box grey
 const CABLE_MM = 0.45; // panels' cable to the power box, on the grass
 const CABLE_COLOR = 0x2a2a2a; // cable black
@@ -55,6 +59,8 @@ const BENCH_AT_MM = [139, -33]; // bench south of the pond, facing it
 const BENCH_MM = [7.5, 2.4, 0.35, 2.1, 2.2]; // seat length, depth, slat thickness, seat height, back height
 const BENCH_COLOR = 0x8c6c4a; // timber slats
 const BENCH_LEG_COLOR = 0x4c4f52; // iron legs
+const BENCH_BACK_TILT = 0.18; // back planks lean back, away from the seat
+const BENCH_BACK_GAP_MM = 0.08; // back planks sit just clear of the iron posts' seat side
 const STONES = [[128.8, -26.5], [131.8, -29.5], [135.1, -31.6], [133.6, -36]]; // stepping stones to the bench
 const STONE_MM = [1.5, 0.22]; // stepping stone radius and height
 const DUCKS = [[137.2, -10.5, 0.6, 0x8a7a66, 0x2f6b45], [141.5, -18, 2.4, 0xf2efe6, 0xf2efe6]]; // ducks: x, y, heading, body, head
@@ -187,6 +193,15 @@ function cellTexture() {
   return panelTexture;
 }
 
+// Room left between each leg's top and the panel's top face over it, front then back, in mm
+export function panelLegRoom() {
+  const surface = (x) => PANEL_RISE_MM - x * Math.tan(PANEL_TILT) + PANEL_MM[2] / 2 / Math.cos(PANEL_TILT);
+  return [[1, PANEL_LEG_MM[1]], [-1, PANEL_LEG_MM[2]]].map(([side, tall]) => {
+    const corners = [side * PANEL_MM[0] * PANEL_LEG_AT - PANEL_LEG_MM[0], side * PANEL_MM[0] * PANEL_LEG_AT + PANEL_LEG_MM[0]];
+    return Math.min(...corners.map(surface)) - tall;
+  });
+}
+
 // Two slanted panels on legs, standing on a flat rock
 function solar(roll) {
   const group = new THREE.Group();
@@ -208,9 +223,9 @@ function solar(roll) {
   for (const along of PANEL_ALONG_MM) {
     const panel = shaded(new THREE.Mesh(new THREE.BoxGeometry(PANEL_MM[0], PANEL_MM[1], PANEL_MM[2]), [back, back, back, back, face, back]));
     panel.rotation.y = PANEL_TILT;
-    panel.position.set(0, along, top + (PANEL_LEG_MM[1] + PANEL_LEG_MM[2]) / 2);
+    panel.position.set(0, along, top + PANEL_RISE_MM);
     group.add(panel);
-    for (const [depth, tall] of [[PANEL_MM[0] * 0.35, PANEL_LEG_MM[1]], [-PANEL_MM[0] * 0.35, PANEL_LEG_MM[2]]]) {
+    for (const [depth, tall] of [[PANEL_MM[0] * PANEL_LEG_AT, PANEL_LEG_MM[1]], [-PANEL_MM[0] * PANEL_LEG_AT, PANEL_LEG_MM[2]]]) {
       const leg = shaded(new THREE.Mesh(new THREE.BoxGeometry(PANEL_LEG_MM[0] * 2, PANEL_LEG_MM[0] * 2, tall), back));
       leg.position.set(depth, along, top + tall / 2);
       group.add(leg);
@@ -228,15 +243,22 @@ export function laneGap() {
   return Math.abs(power.position[1] - water.position[1]);
 }
 
-// Power box beside the pump, one lane gap north, with the panels' cable running to it over the grass
+// Power box: right of the pump on the power lane, two lane gaps north, straight under the panels
+export const inverterAt = () => [PUMP_AT_MM[0] + INVERTER_EAST_MM, PUMP_AT_MM[1] + 2 * laneGap()];
+
+// The panels' cable over the grass: one straight run from the rock down to the power box
+export function panelCable() {
+  const at = inverterAt();
+  return [[at[0], SLAB_AT_MM[1] - SLAB_MM[1] * CABLE_START_MM], [at[0], at[1] + INVERTER_MM[1] / 2]];
+}
+
 function inverter() {
   const group = new THREE.Group();
-  const at = [PUMP_AT_MM[0], PUMP_AT_MM[1] + laneGap()];
+  const at = inverterAt();
   const box = shaded(new THREE.Mesh(new THREE.BoxGeometry(...INVERTER_MM), material(INVERTER_COLOR)));
   box.position.set(at[0], at[1], GRASS_MM + INVERTER_MM[2] / 2);
   group.add(box);
-  const bend = [SLAB_AT_MM[0] - SLAB_MM[0] * 0.55, at[1]];
-  const points = [[bend[0], SLAB_AT_MM[1] - SLAB_MM[1] * 0.7], bend, [at[0] + INVERTER_MM[0] / 2, at[1]]];
+  const points = panelCable();
   for (let index = 1; index < points.length; index++) {
     const [from, to] = [points[index - 1], points[index]];
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -282,9 +304,11 @@ function openGrass(point) {
   const slab = Math.hypot(x - SLAB_AT_MM[0], y - SLAB_AT_MM[1]) > Math.max(SLAB_MM[0], SLAB_MM[1]) + 1.5;
   const bench = Math.abs(x - BENCH_AT_MM[0]) > BENCH_MM[0] / 2 + 1.5 || Math.abs(y - BENCH_AT_MM[1]) > BENCH_MM[1] + 1.5;
   const stones = STONES.every(([stoneX, stoneY]) => Math.hypot(x - stoneX, y - stoneY) > STONE_MM[0] + 1);
-  const works = x > PUMP_AT_MM[0] + 5 || Math.abs(y - PUMP_AT_MM[1] - laneGap() / 2) > 7;
+  const box = inverterAt();
+  const works = x > box[0] + 3 || y < PUMP_AT_MM[1] - 3 || y > box[1] + 3;
+  const cable = Math.abs(x - box[0]) > 1.5 || y < box[1] || y > SLAB_AT_MM[1];
   const trees = TREES.every(([treeX, treeY]) => Math.hypot(x - treeX, y - treeY) > 2);
-  return pond && slab && bench && stones && works && trees;
+  return pond && slab && bench && stones && works && cable && trees;
 }
 
 // Wildflowers: small blooms on short stems over the grass
@@ -310,8 +334,8 @@ function flowers(roll) {
   return group;
 }
 
-// Bench: three seat slats, two back slats and iron ends, facing the pond
-function bench() {
+// Bench: three seat slats, two back slats on the seat side of the iron posts, facing the pond
+export function bench() {
   const group = new THREE.Group();
   const [length, depth, slat, seat, back] = BENCH_MM;
   const wood = material(BENCH_COLOR);
@@ -321,10 +345,12 @@ function bench() {
     board.position.set(0, -depth / 2 + (depth / 3) * (index + 0.5), seat);
     group.add(board);
   }
+  const postFront = -depth / 2 - slat / 2;
   for (let index = 0; index < 2; index++) {
     const board = shaded(new THREE.Mesh(new THREE.BoxGeometry(length, slat, depth / 3.4), wood));
-    board.position.set(0, -depth / 2 - slat, seat + back * (0.45 + index * 0.4));
-    board.rotation.x = -0.18;
+    board.position.set(0, postFront + slat / 2 + BENCH_BACK_GAP_MM + (depth / 6.8) * Math.sin(BENCH_BACK_TILT), seat + back * (0.45 + index * 0.4));
+    board.rotation.x = BENCH_BACK_TILT;
+    board.userData.backPlank = true;
     group.add(board);
   }
   for (const side of [-1, 1]) {
@@ -332,6 +358,7 @@ function bench() {
     leg.position.set(side * (length / 2 - 0.8), 0, seat / 2);
     const upright = shaded(new THREE.Mesh(new THREE.BoxGeometry(slat, slat, back + seat), iron));
     upright.position.set(side * (length / 2 - 0.8), -depth / 2 - slat, (back + seat) / 2);
+    upright.userData.post = true;
     group.add(leg, upright);
   }
   group.position.set(BENCH_AT_MM[0], BENCH_AT_MM[1], GRASS_MM);
@@ -434,22 +461,24 @@ function riser(port, color) {
   return strip;
 }
 
-// Plan routes of the pump's water and the power box's power to the Core's ports: one lane gap apart before,
-// at and after the turn, and never crossing
+// Plan routes to the Core's ports: water leaves the pump's north side toward the panels, meets the power
+// line one lane gap south of it, and the two run side by side, one gap apart before, at and after the turn
 export function utilityRoutes(cell) {
   const ports = instanceMounts(coreInstance(cell));
   const water = ports.find((port) => port.type === 'water-out');
   const power = ports.find((port) => port.type === 'power');
   const gap = laneGap();
-  const waterFrom = [PUMP_AT_MM[0] - PUMP_MM[0] / 2, PUMP_AT_MM[1]];
-  const powerFrom = [PUMP_AT_MM[0] - INVERTER_MM[0] / 2, PUMP_AT_MM[1] + gap];
+  const box = inverterAt();
+  const pumpSide = [PUMP_AT_MM[0], PUMP_AT_MM[1] + PUMP_MM[1] / 2];
+  const waterFrom = [PUMP_AT_MM[0], box[1] - gap];
+  const powerFrom = [box[0] - INVERTER_MM[0] / 2, box[1]];
   const face = Math.max(water.position[0], power.position[0]);
   const inner = Math.max(TURN_MM, face + TURN_PAST_FACE_MM);
   // The line on the inside of the bend turns first: water when the ports lie north of the lanes, else power
   const north = water.position[1] > waterFrom[1];
   const [waterTurn, powerTurn] = north ? [inner, inner + gap] : [inner + gap, inner];
   const path = (from, turn, port) => [from, [turn, from[1]], [turn, port.position[1]], [port.position[0], port.position[1]]];
-  return { water: { points: path(waterFrom, waterTurn, water), port: water }, power: { points: path(powerFrom, powerTurn, power), port: power } };
+  return { water: { points: [pumpSide, ...path(waterFrom, waterTurn, water)], port: water }, power: { points: path(powerFrom, powerTurn, power), port: power } };
 }
 
 // The Arcology's plinth: the starting scene at the east edge, its two buried lines to the Core; render only, never picked
