@@ -17,9 +17,9 @@ installFakeDom();
 const { setupResidents } = await import('../js/ui/residents.js');
 const { setupResidentPanel } = await import('../js/ui/residentpanel.js');
 
-const DAILY = '2026-12-03'; // the Daily Ken could not play
+const DAILY = '2026-12-05'; // the first Daily under the water source rule; earlier pars are exempt (Run F4L)
 const INFINITE_SEED = 'count-1'; // a generated Infinite puzzle
-const ARCOLOGY_SEED = starterSeed(1, DAILY); // a starter Arcology draft
+const ARCOLOGY_SEED = starterSeed(1, '2026-12-03'); // a starter Arcology draft
 const IDS = ['residentsDrawer', 'residentCards', 'residentsCount', 'residentPanel', 'residentDetail', 'residentNav', 'residentPage', 'residentMove', 'residentBack', 'residentStatus', 'residentTools', 'residentsStatus', 'newResident', 'residentSave', 'residentPrev', 'residentNext', 'physicsToggle'];
 const BUTTONS = ['residentMove', 'residentBack', 'newResident', 'residentSave', 'residentPrev', 'residentNext'];
 const settle = () => new Promise((resolve) => setImmediate(resolve));

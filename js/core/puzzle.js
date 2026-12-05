@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
-  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, SOURCE_FAMILIES, PUMP_KINDS, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
@@ -38,7 +38,7 @@ const EXOTIC_IDS = Object.keys(EXOTICS);
 const DREAM_PLACE_CELLS = 2; // cells around the Exotic's home tried for a dream piece
 const DREAM_PLACE_BUILDS = 24; // most new structures the dream step may score
 
-const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || (!!PUMP_KINDS[instance.family] && hasPump(instance) && instance.family !== 'smallpump');
+const isWaterSource = (instance) => WATER_SOURCE_FAMILIES.includes(instance.family);
 const isPowerSource = (instance) => (powerRole(instance) || {}).kind === 'source';
 const byOrder = (first, second) => first.z - second.z || first.y - second.y || first.x - second.x || first.id - second.id;
 
@@ -632,6 +632,8 @@ function puzzleTail({ seed, week, ids, rarities, presets, answer, answerLayout, 
     const residents = [];
     for (const [index, id] of ids.entries()) residents.push(name(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null, rarity: rarities[id] })));
     if (!residents.every((resident) => traitsOf(resident).length > 0)) continue;
+    // A count want needs enough other residents to be met
+    if (residents.some((resident) => resident.wants.some((want) => (WANT_OTHERS[want.id] || 0) > ids.length - 1))) continue;
     const added = missingPieces(makeRng(mixSeed(hashString(seed), attempt + ADDED_SALT)), residents, answer.modules);
     if (split.rest.length + added.length + PUZZLE_DECOYS[0] > PUZZLE_TRAY_PIECES[1]) continue;
     if (overCaps([...answer.modules, ...added], count).length > 0) continue;

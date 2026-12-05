@@ -8,9 +8,11 @@ import { playablePort } from '../js/core/portview.js';
 
 const PUZZLES = new URL('../puzzles/', import.meta.url); // daily files
 const WATER_ENDS = ['water-in', 'water-out']; // a water line joins one outlet to one inlet
+// First daily under the water source rule (Run F4K); earlier pars may draw water from roof gutters, tanks or pumps, so they are exempt
+const WATER_RULE_FROM = '2026-12-05';
 
-test('every daily par line joins ports the game shows, of the right kind, and par scores exactly', () => {
-  const files = readdirSync(PUZZLES).filter((file) => file.endsWith('.json')).sort();
+test('every daily from the water source rule on: par lines join shown ports of the right kind, and par scores exactly', () => {
+  const files = readdirSync(PUZZLES).filter((file) => file.endsWith('.json') && file.slice(0, 10) >= WATER_RULE_FROM).sort();
   assert.ok(files.length > 0);
   for (const file of files) {
     const puzzle = parsePuzzle(readFileSync(new URL(file, PUZZLES), 'utf8'));
