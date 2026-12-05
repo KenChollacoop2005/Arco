@@ -66,6 +66,7 @@ import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY 
 import { GUEST_SCOPE, scopeOf, scopedKey, sessionPlayer, moveSharedKeys, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
 import { setupResidentArchive, visitorsOf } from './ui/residentarchive.js';
 import { setupOwnedArchive } from './ui/ownedarchive.js';
+import { darkenScreen, REVEAL_DARK_MS } from './ui/revealview.js';
 import { setupPuzzle } from './ui/puzzle.js';
 import { setupScoreTab } from './ui/scoretab.js';
 import { setupResults } from './ui/results.js';
@@ -1178,10 +1179,15 @@ function openTenancy(reward, game = null, points = null, envelope = null) {
         return result;
       },
       moveIn: (row) => playMoveIn(row, puzzleRecord(row.id)).done,
-      openDelivery(id) {
-        results.close();
-        setMode('collection');
-        ownedArchive.openDelivery(id);
+      // Fades to black over the form, then opens the reveal
+      openDelivery(id, closeForm) {
+        darkenScreen();
+        setTimeout(() => {
+          if (closeForm) closeForm();
+          results.close();
+          setMode('collection');
+          ownedArchive.openDelivery(id);
+        }, reducedMotion ? 0 : REVEAL_DARK_MS);
       },
       reducedMotion: () => reducedMotion,
     },

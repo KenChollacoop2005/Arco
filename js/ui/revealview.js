@@ -16,6 +16,7 @@ const CONFETTI_SALT = 0xc0f7; // confetti stream apart from pacing
 const CONFETTI_SPREAD_VW = 46; // confetti drift either side of centre
 const CONFETTI_FALL_MS = [1600, 2800]; // confetti fall time range
 const CONFETTI_DELAY_MS = 500; // longest confetti start delay
+export const REVEAL_DARK_MS = 280; // fade to black before the reveal
 const PORT_COPY = { power: 'portPower', 'water-in': 'portWaterIn', 'water-out': 'portWaterOut', line: 'portLine' }; // port type to copy key
 
 function node(tag, className, text) {
@@ -26,6 +27,17 @@ function node(tag, className, text) {
 }
 
 const showing = new Set(); // close() of every reveal on screen
+
+// Fades the screen to black; returns a remover
+export function darkenScreen() {
+  let cover = document.querySelector('.reveal-cover');
+  if (!cover) {
+    cover = node('div', 'reveal-cover');
+    cover.style.setProperty('--dark', `${REVEAL_DARK_MS}ms`);
+    document.body.append(cover);
+  }
+  return () => cover.remove();
+}
 
 // Closes every reveal on screen
 export function closeReveals() {
@@ -128,6 +140,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   page.append(glow, slot, stamps, drawer, shut, actions);
   document.body.append(page);
   document.body.classList.add('has-reveal');
+  for (const cover of document.querySelectorAll('.reveal-cover')) cover.remove();
   showroom.stage({ zoom: REVEAL_ZOOM, spin: REVEAL_SPIN, headroom: REVEAL_HEADROOM_MM });
   showroom.setTurning(false);
   showroom.setPour(0);
@@ -173,6 +186,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     timers.push(later(() => {
       if (!open || done) return;
       setLevel(beat.pass ? RESIDENT_RARITIES.indexOf(beat.check) : 0);
+      page.dataset.lift = beat.steps.charge ? 'peak' : 'rest';
       setGlow('pop');
     }, pop));
   }

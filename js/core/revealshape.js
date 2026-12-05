@@ -205,6 +205,7 @@ export function brickSpots(outline, top, bands, seed, out = 0) {
       y: side.from[1] + direction[1] * along + side.out[1] * out,
       z,
       turn: Math.atan2(direction[1], direction[0]),
+      normal: side.out,
       band: Math.min(bands - 1, Math.floor((z / top) * bands)),
       shade: rng.next() < 0.5 ? 0 : 1,
     });

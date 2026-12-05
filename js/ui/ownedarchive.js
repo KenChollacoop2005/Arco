@@ -2,7 +2,7 @@ import { COPY } from './copy.js';
 import { FAMILIES } from '../core/catalog.js';
 import { pieceVariant, pieceRarity, quirkOf } from '../core/owned.js';
 import { applicationWaiting } from '../core/application.js';
-import { openReveal } from './revealview.js';
+import { openReveal, darkenScreen, REVEAL_DARK_MS } from './revealview.js';
 import { revealVariant } from '../core/reveal.js';
 import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
@@ -97,8 +97,12 @@ export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
   // Opens one Permit Delivery on the server, then plays its reveal
   async function openDelivery(id, status = null) {
     if (status) status.textContent = COPY.deliveryOpening;
-    const result = await api.openDelivery(id);
+    // The screen goes black while the server answers
+    const dark = !document.querySelector('.reveal-cover');
+    const lift = darkenScreen();
+    const [result] = await Promise.all([api.openDelivery(id), new Promise((done) => setTimeout(done, dark && !hooks.reducedMotion() ? REVEAL_DARK_MS : 0))]);
     if (!result.ok) {
+      lift();
       if (status) status.textContent = COPY.rewardErrors[result.error] || COPY.rewardErrors.server;
       return result;
     }

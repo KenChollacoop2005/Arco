@@ -103,7 +103,7 @@ function signatureMark(player, written) {
 }
 
 // Tenancy Application pop-up: itemised lines, stamps, Sign here, the clipped Permit Delivery slip
-// hooks: player() {name, playerId}, portrait(row), accept(id), openDelivery(id), moveIn(row) -> Promise, reducedMotion()
+// hooks: player() {name, playerId}, portrait(row), accept(id), openDelivery(id, closeForm), moveIn(row) -> Promise, reducedMotion()
 // envelope: the flying rewards envelope from swoopEnvelope, opened into the form first
 export function openApplication(reward, { points = null, hooks, envelope = null }) {
   const rows = applicationRows(reward);
@@ -226,10 +226,7 @@ export function openApplication(reward, { points = null, hooks, envelope = null 
     openNow.type = 'button';
     const later = node('button', 'plain', COPY.applicationKeep);
     later.type = 'button';
-    openNow.addEventListener('click', () => {
-      pop.close();
-      hooks.openDelivery(rows.delivery.id);
-    });
+    openNow.addEventListener('click', () => hooks.openDelivery(rows.delivery.id, () => pop.close()));
     later.addEventListener('click', () => slipActions.replaceChildren(node('span', 'app-moved', COPY.applicationKept)));
     slipActions.append(openNow, later);
   } else if (rows.delivery.approved && rows.delivery.opened) slipActions.append(node('span', 'app-moved', COPY.applicationOpened));

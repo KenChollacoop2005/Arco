@@ -42,20 +42,37 @@ const TRUCK_MM = { cab: [8, 9, 8], bed: [15, 9, 2.4], wheel: 2.3, side: 3 }; // 
 const TIP_DEG = 42; // bed tip angle
 const PILE_GAP_MM = 15; // the bed's back stops this far past the build
 const BRICK_MM = [2.6, 0.7, 1.2]; // a delivered brick in a wall
-const PATCH_MM = [2.3, 0.22, 2]; // a brick patch sewn on cloth
-const BRICK_OUT_MM = 0.12; // wall bricks sit this proud of the outline
-const PATCH_OUT_MM = 0.2; // patches sit this far outside the cloth
+const PATCH_MM = [2.3, 0.04, 2]; // a brick patch sewn on cloth, nearly flat
+const PATCH_SIZE = [0.55, 1.4]; // patch width and height spread
+const PATCH_TILT = 0.5; // patch turn on the cloth, radians either way
+const PATCH_TOP = 0.68; // patches stay below this share of the cloth
+const BRICK_FACE_MM = 0.03; // wall brick faces sit this proud of the wall
+const BRICK_PROUD = 0.12; // share of wall bricks that stick out
+const BRICK_PROUD_MM = 0.25; // how far those bricks stick out
+const PATCH_OUT_MM = 0.04; // patches sit this far outside the cloth
 const BRICK_POP_MM = 0.8; // a wall brick grows in over this much rise
 const PILE_BRICKS = 34; // bricks in the delivered pile
-const PILE_SCALE = 1.25; // pile bricks are this much bigger than wall bricks
-const PILE_LAYER = 9; // pile bricks per layer, fewer each layer up
+const PILE_HALF_MM = [5.5, 2.4]; // pile half length and half width
+const PILE_TALL = 1 / 3; // pile height cap, share of the module height
+const PILE_LAYERS = 4; // most brick layers in the pile
+const PILE_FALLOFF = 0.62; // each layer up holds this share of the one below
+const PILE_TURN = 0.6; // pile brick turn either way, radians
 const BRICK_SHADES = { rare: [0x3d6fd1, 0x5c8be3], landmark: [0xd99a1e, 0xf2c85a], exotic: [0xc4513a, 0xdf6c52] }; // two close shades per tier
 const SPARK_TINTS = { rare: 0xbfd8ff, landmark: 0xffd36a, exotic: 0xffa48c }; // sparkle colour per tier
-const SHEEN = [0.18, 0.55]; // brick and rim shimmer range
-const SHEEN_HZ = 1.8; // shimmer rate
+const PEARL_TINTS = { rare: [0x9fe3e6, 0xc8b6f2], landmark: [0xfff1bd, 0xf3c2a2], exotic: [0xffc4d6, 0xffdcaa] }; // two sheen tints per tier
+const PEARL_MIX = 0.45; // most a sheen tint takes over the brick colour
+const SHEEN_HZ = 0.12; // sheen drift rate, slow
+const SHEEN_WAVE_MM = 26; // sheen band width across the bricks
+const SHEEN_SLANT = [0.8, 0.6, 0.5]; // sheen drift direction
+const SHEEN_SECOND = [0.7, 1.3, 0.35]; // second tint: rate, width and offset shares
+const SHEEN_GLOW = 0.16; // steady self glow of bricks and rim
+const SHEEN_METAL = 0.3; // brick and rim metalness
+const SHEEN_ROUGH = 0.4; // brick and rim roughness
 const SPARKLES = 22; // sparkle particles per set
 const SPARKLE_PX = 4; // sparkle size on screen
-const SPARKLE_HZ = 2.6; // sparkle twinkle rate
+const SPARKLE_HZ = 0.6; // sparkle twinkle rate, slow
+const SPARKLE_SOFT = 3; // twinkle curve, low is softer
+const SPARKLE_PEAK = 0.6; // brightest sparkle
 const CRANE_COLOUR = 0xe0b23a; // tower crane yellow
 const CRANE_MM = { mast: 3.2, above: 30, jibBack: 14, weight: [6, 5, 4], jibSize: 2.4 }; // crane sizes
 const CRANE_SWING = 1.9; // jib start angle away from the build, radians
@@ -66,8 +83,6 @@ const HANG_MM = 22; // load height above its seat while swinging
 const LOAD_SWAY = 0.05; // load swing on its cable, radians
 const LOAD_SWAY_HZ = 0.9; // load swing rate
 const RIM_MM = { wide: 1.1, tall: 1.9, sink: 0.6, out: 0.15, cap: 0.4 }; // golden rim lip round the roof
-const RIM_METAL = 0.3; // rim sheen without an environment map
-const RIM_GLOW = [0.35, 1]; // rim self glow range, a strong shimmer
 const STATUE_MM = { base: [7, 7, 2], column: [1, 1.3, 9], orb: 2.6, ring: [3.4, 0.35] }; // ornamental statue
 const WORKERS = 3; // workers hammering on the top
 const VEIL_WORKERS = 4; // workers hitting the unveiling cloth
@@ -91,7 +106,7 @@ const VEIL_DROP_MM = 46; // the cloth falls from this high
 const VEIL_PULL = [1, 1]; // cloth pulled toward screen right, away from the centre
 const VEIL_TIP = 1.9; // cloth turns this far over as it is pulled, radians
 const VEIL_PULL_MM = [26, 10]; // cloth slides out and lifts this far
-const BURSTS = 11; // particle bursts round the cloth
+const BURSTS = 28; // particle bursts round the cloth
 const BURST_BITS = 18; // particles per burst
 const BURST_MS = 520; // one burst's life
 const BURST_MM = 7; // how far burst particles fly
@@ -109,6 +124,7 @@ const SPOT_PENUMBRA = 0.65; // soft pool edge
 const SPOT_COLOUR = 0xfff4d8; // warm stage light
 const ENTER_MM = 34; // trucks and cranes start this far off the plinth
 const HIDE_MM = 1e5; // clip height that shows the whole piece
+const ROOF_SKIN_MM = 0.05; // the carried top is cut just above the roof line
 
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const span = (share, from, to) => clamp((share - from) / (to - from));
@@ -241,48 +257,59 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       tick(now, strength, shown = () => true) {
         const colours = geometry.getAttribute('color');
         phases.forEach((phase, index) => {
-          const glint = shown(picks[index]) ? Math.max(0, Math.sin(((now / 1000) * SPARKLE_HZ + phase) * Math.PI * 2)) ** 6 * strength : 0;
+          const glint = shown(picks[index]) ? (0.5 + 0.5 * Math.sin(((now / 1000) * SPARKLE_HZ + phase) * Math.PI * 2)) ** SPARKLE_SOFT * SPARKLE_PEAK * strength : 0;
           colours.setXYZ(index, colour.r * glint, colour.g * glint, colour.b * glint);
         });
         colours.needsUpdate = true;
       },
     };
   }
-  // A shimmering material in the tier colour
-  function shimmer(extra = {}) {
-    const material = solid(0xffffff, { metalness: 0.3, roughness: 0.4, emissive: new THREE.Color(BRICK_SHADES[tier][0]), emissiveIntensity: SHEEN[0], ...extra });
+  // Pearl sheen: two soft tints drifting across, by spot
+  const tintColour = new THREE.Color();
+  function pearl(out, base, [x, y, z], now) {
+    const [one, two] = PEARL_TINTS[tier];
+    const drift = (now / 1000) * SHEEN_HZ;
+    const across = (x * SHEEN_SLANT[0] + y * SHEEN_SLANT[1] + z * SHEEN_SLANT[2]) / SHEEN_WAVE_MM;
+    const first = 0.5 + 0.5 * Math.sin((drift - across) * Math.PI * 2);
+    const second = 0.5 + 0.5 * Math.sin((drift * SHEEN_SECOND[0] - across * SHEEN_SECOND[1] + SHEEN_SECOND[2]) * Math.PI * 2);
+    out.setHex(base).lerp(tintColour.setHex(one), PEARL_MIX * first * first).lerp(tintColour.setHex(two), PEARL_MIX * second * second * 0.7);
+    return out;
+  }
+  // Brick and rim material: steady glow, colour set by the sheen
+  function gilt(colour = 0xffffff) {
+    const material = solid(colour, { metalness: SHEEN_METAL, roughness: SHEEN_ROUGH, emissive: new THREE.Color(BRICK_SHADES[tier][0]), emissiveIntensity: SHEEN_GLOW });
     const set = { tint: (next) => material.emissive.setHex(BRICK_SHADES[next][0]) };
     tinted.add(set);
-    material.userData.glow = (now, low = SHEEN[0], high = SHEEN[1]) => {
-      material.emissiveIntensity = low + (high - low) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2));
-    };
     return material;
   }
   // Instanced bricks: two close shades, each shown or hidden by scale
   function brickSet(count, dims, place) {
-    const material = shimmer();
+    const material = gilt();
     const mesh = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(...dims)), material, Math.max(1, count));
     mesh.count = count;
     mesh.frustumCulled = false;
     const shades = [];
     const rest = [];
     for (let index = 0; index < count; index++) {
-      const { position, turn, shade, scale = 1 } = place(index);
-      rest.push({ position, turn, scale });
+      const { position, turn, tilt = 0, shade, scale = 1 } = place(index);
+      rest.push({ position, turn, tilt, scale: Array.isArray(scale) ? scale : [scale, scale, scale] });
       shades.push(shade);
     }
     const matrix = new THREE.Matrix4();
     const turnAround = new THREE.Quaternion();
+    const tiltAround = new THREE.Quaternion();
     const zAxis = new THREE.Vector3(0, 0, 1);
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    const sized = new THREE.Vector3();
     const grown = new Array(count).fill(-1);
     // Grow one brick: 0 hidden, 1 full
     const grow = (index, share) => {
       if (grown[index] === share) return;
       grown[index] = share;
       const spot = rest[index];
-      turnAround.setFromAxisAngle(zAxis, spot.turn);
-      const scale = Math.max(0.001, share) * spot.scale;
-      matrix.compose(spot.position, turnAround, new THREE.Vector3(scale, scale, scale));
+      turnAround.setFromAxisAngle(zAxis, spot.turn).multiply(tiltAround.setFromAxisAngle(yAxis, spot.tilt));
+      const scale = Math.max(0.001, share);
+      matrix.compose(spot.position, turnAround, sized.set(spot.scale[0] * scale, spot.scale[1] * scale, spot.scale[2] * scale));
       mesh.setMatrixAt(index, matrix);
       mesh.instanceMatrix.needsUpdate = true;
     };
@@ -296,7 +323,13 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     tinted.add(set);
     set.tint(tier);
     for (let index = 0; index < count; index++) grow(index, 0);
-    return { mesh, material, grow, count };
+    const spot = [0, 0, 0];
+    // Sheen drifts across the bricks by their spots
+    function sheen(now) {
+      for (let index = 0; index < count; index++) mesh.setColorAt(index, pearl(colour, BRICK_SHADES[tier][shades[index]], rest[index].position.toArray(spot), now));
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    return { mesh, material, grow, count, sheen };
   }
 
   // Wall height for a rise share, band by band
@@ -419,54 +452,52 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return group;
   }
 
-  // Delivered bricks in the walls, or cloth patches
+  // Delivered bricks flush in the walls, or thin cloth patches
   function buildWallBricks(seed) {
-    const spots = brickSpots(outline, wallTop, bands, seed, walled ? BRICK_OUT_MM : CLOTH_OUT_MM + PATCH_OUT_MM);
+    const rng = makeRng(seed * 211 + 9);
+    const spots = brickSpots(outline, walled ? wallTop : wallTop * PATCH_TOP, bands, seed);
     const set = brickSet(spots.length, walled ? BRICK_MM : PATCH_MM, (index) => {
       const spot = spots[index];
-      return { position: new THREE.Vector3(...at(spot.x, spot.y, spot.z)), turn: spot.turn, shade: spot.shade };
+      const out = walled ? BRICK_FACE_MM - BRICK_MM[1] / 2 + (rng.next() < BRICK_PROUD ? BRICK_PROUD_MM : 0) : CLOTH_OUT_MM + PATCH_OUT_MM;
+      const position = new THREE.Vector3(...at(spot.x + spot.normal[0] * out, spot.y + spot.normal[1] * out, spot.z));
+      if (walled) return { position, turn: spot.turn, shade: spot.shade };
+      return { position, turn: spot.turn, tilt: rng.range(-PATCH_TILT, PATCH_TILT), shade: spot.shade, scale: [rng.range(...PATCH_SIZE), 1, rng.range(...PATCH_SIZE)] };
     });
-    const glints = sparkles(makeRng(seed * 211 + 9), spots.map((spot) => at(spot.x, spot.y, spot.z)));
     const group = new THREE.Group();
-    group.add(set.mesh, glints.points);
-    let height = 0;
+    group.add(set.mesh);
     return {
       group,
       material: set.material,
       // Bricks up to this height are in the wall
       fill(top) {
-        height = top;
         spots.forEach((spot, index) => set.grow(index, backOut(span(top, spot.z, spot.z + BRICK_POP_MM))));
       },
-      tick(now, strength) {
-        set.material.userData.glow(now);
-        glints.tick(now, strength, (spot) => spots[spot].z <= height);
-      },
+      tick: (now) => set.sheen(now),
     };
   }
 
-  // Brick pile, used up band by band
+  // Low wide brick pile, used up band by band
   function buildPile(seed) {
     const rng = makeRng(seed * 131 + 5);
-    const heap = TRUCK_MM.bed[1] / 2 - 1;
+    const layers = Math.max(1, Math.min(PILE_LAYERS, Math.floor((frame.height * PILE_TALL) / BRICK_MM[2])));
+    const weights = Array.from({ length: layers }, (unused, layer) => PILE_FALLOFF ** layer);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const counts = weights.map((weight) => Math.floor((PILE_BRICKS * weight) / total));
+    counts[0] += PILE_BRICKS - counts.reduce((sum, count) => sum + count, 0);
     const places = [];
-    for (let index = 0, layer = 0, inLayer = 0; index < PILE_BRICKS; index++) {
-      const room = Math.max(1, PILE_LAYER - layer * 2);
-      const ring = heap * (1 - layer / 5) * Math.sqrt(rng.next());
-      const angle = rng.next() * Math.PI * 2;
-      places.push({ position: new THREE.Vector3(Math.cos(angle) * ring, Math.sin(angle) * ring, BRICK_MM[2] * PILE_SCALE * (layer + 0.5)), turn: rng.next() * Math.PI, shade: rng.next() < 0.5 ? 0 : 1, scale: PILE_SCALE });
-      inLayer += 1;
-      if (inLayer >= room) {
-        layer += 1;
-        inLayer = 0;
+    counts.forEach((count, layer) => {
+      const shrink = 1 - layer / (layers + 1);
+      for (let index = 0; index < count; index++) {
+        const ring = Math.sqrt(rng.next()) * shrink;
+        const angle = rng.next() * Math.PI * 2;
+        places.push({ position: new THREE.Vector3(Math.cos(angle) * ring * PILE_HALF_MM[0], Math.sin(angle) * ring * PILE_HALF_MM[1], BRICK_MM[2] * (layer + 0.5)), turn: rng.range(-PILE_TURN, PILE_TURN), shade: rng.next() < 0.5 ? 0 : 1 });
       }
-    }
+    });
     // Top bricks go first
     const order = places.map((place, index) => index).sort((one, two) => places[two].position.z - places[one].position.z);
     const set = brickSet(PILE_BRICKS, BRICK_MM, (index) => places[index]);
-    const glints = sparkles(rng, places.map((place) => place.position.toArray()));
     const group = new THREE.Group();
-    group.add(set.mesh, glints.points);
+    group.add(set.mesh);
     for (let index = 0; index < PILE_BRICKS; index++) set.grow(index, 1);
     return {
       group,
@@ -475,10 +506,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         const gone = used * PILE_BRICKS;
         order.forEach((index, rank) => set.grow(index, 1 - clamp(gone - rank)));
       },
-      tick(now, strength) {
-        set.material.userData.glow(now);
-        glints.tick(now, strength);
-      },
+      tick: (now) => set.sheen(now),
     };
   }
 
@@ -511,7 +539,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     }
     truck.add(cab, bed);
     const pile = buildPile(seed);
-    const heap = TRUCK_MM.bed[1] / 2 - 1;
+    const heap = PILE_HALF_MM[0];
     const stop = size[0] / 2 + PILE_GAP_MM;
     const startX = SHOWROOM_RADIUS_MM + ENTER_MM;
     const rest = [stop - heap - 1.5, 0, 0];
@@ -542,7 +570,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         pile.group.position.set(onBed[0] + (rest[0] - onBed[0]) * drop, 0, onBed[2] + (rest[2] - onBed[2]) * drop);
         pile.group.rotation.y = angle * (1 - drop);
         pile.use(used);
-        pile.tick(now, arrived ? 1 - used : 0);
+        pile.tick(now);
       },
     };
   }
@@ -626,23 +654,17 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   // Raised rim lip round the roof edge
   function buildRim(seed) {
     const group = new THREE.Group();
-    const material = solid(RARITY_COLOURS.landmark, { metalness: RIM_METAL, roughness: 0.3, emissive: new THREE.Color(RARITY_COLOURS.landmark), emissiveIntensity: RIM_GLOW[0] });
-    const capMaterial = solid(0xffffff, { metalness: RIM_METAL, roughness: 0.25, emissive: new THREE.Color(BRICK_SHADES.landmark[1]), emissiveIntensity: RIM_GLOW[1] });
-    const set = {
-      tint(next) {
-        material.color.setHex(BRICK_SHADES[next][0]);
-        material.emissive.setHex(BRICK_SHADES[next][0]);
-        capMaterial.emissive.setHex(BRICK_SHADES[next][1]);
-      },
-    };
-    tinted.add(set);
+    const capMaterial = gilt();
+    const lips = [];
     const base = frame.height - RIM_MM.sink;
     const glintSpots = [];
     for (const side of outlineSides(outline)) {
       const length = side.size + 2 * (RIM_MM.wide + RIM_MM.out);
       const middle = [(side.from[0] + side.to[0]) / 2 + side.out[0] * (RIM_MM.out + RIM_MM.wide / 2), (side.from[1] + side.to[1]) / 2 + side.out[1] * (RIM_MM.out + RIM_MM.wide / 2)];
       const turn = Math.atan2(side.to[1] - side.from[1], side.to[0] - side.from[0]);
+      const material = gilt();
       const lip = box([length, RIM_MM.wide, RIM_MM.tall], material);
+      lips.push({ material, spot: at(...middle, base) });
       lip.rotation.z = turn;
       lip.position.set(...at(...middle, base + RIM_MM.tall / 2));
       const cap = box([length, RIM_MM.wide * 0.55, RIM_MM.cap], capMaterial);
@@ -655,8 +677,10 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     group.add(glints.points);
     return {
       group,
+      // The same sheen as the bricks, side by side
       tick(now, strength) {
-        material.emissiveIntensity = RIM_GLOW[0] + (RIM_GLOW[1] - RIM_GLOW[0]) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2)) * strength;
+        for (const lip of lips) pearl(lip.material.color, BRICK_SHADES[tier][0], lip.spot, now);
+        pearl(capMaterial.color, BRICK_SHADES[tier][1], centre(), now);
         glints.tick(now, strength);
       },
     };
@@ -665,9 +689,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   // Ornamental statue for wall-less pieces
   function buildStatue(seed) {
     const group = new THREE.Group();
-    const material = solid(RARITY_COLOURS.landmark, { metalness: RIM_METAL, roughness: 0.3, emissive: new THREE.Color(RARITY_COLOURS.landmark), emissiveIntensity: RIM_GLOW[0] });
-    const set = { tint: (next) => { material.color.setHex(BRICK_SHADES[next][0]); material.emissive.setHex(BRICK_SHADES[next][0]); } };
-    tinted.add(set);
+    const material = gilt();
     const [baseX, baseY, baseZ] = STATUE_MM.base;
     const plinth = box([baseX, baseY, baseZ], material);
     plinth.position.z = baseZ / 2;
@@ -688,23 +710,35 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       group,
       tall: statueTall,
       tick(now) {
-        material.emissiveIntensity = RIM_GLOW[0] + (RIM_GLOW[1] - RIM_GLOW[0]) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2));
+        pearl(material.color, BRICK_SHADES[tier][0], centre(), now);
         glints.tick(now, 1);
       },
     };
+  }
+
+  // Triangles of the shell only, details left for the features
+  function plainTriangles() {
+    const arrays = showroom.pieceArrays();
+    if (!arrays) return null;
+    const corners = arrays.index ? arrays.index.length : arrays.positions.length / 3;
+    const corner = (slot) => (arrays.index ? arrays.index[slot] : slot);
+    const firsts = [];
+    for (let first = 0; first + 2 < corners; first += 3) if (arrays.kinds[corner(first)] < 0.5) firsts.push(first);
+    return firsts;
   }
 
   // Top copy with rim, or the statue
   function buildTop(gilded, seed) {
     const holder = new THREE.Group();
     const keepAbove = new THREE.Plane(new THREE.Vector3(0, 0, 1), -topCut);
+    const keepBelow = new THREE.Plane(new THREE.Vector3(0, 0, -1), frame.height + ROOF_SKIN_MM);
     let mesh = null;
     let rim = null;
     let statue = null;
     if (walled) {
       const material = keep(createModuleMaterials().lit);
-      material.clippingPlanes = [keepAbove];
-      mesh = showroom.pieceCopy(material);
+      material.clippingPlanes = [keepAbove, keepBelow];
+      mesh = showroom.pieceCopy(material, plainTriangles());
       if (mesh) {
         mesh.userData.setPour(pour);
         keep({ dispose: mesh.userData.dispose });
@@ -725,6 +759,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       holder.position.set(x, y, lift);
       holder.rotation.set(sway, 0, turn);
       keepAbove.constant = -(topCut + lift);
+      keepBelow.constant = frame.height + ROOF_SKIN_MM + lift;
     };
     place(0, 0, HANG_MM);
     holder.visible = false;
@@ -795,8 +830,11 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         else {
           if (top && top.statue) top.holder.visible = false;
           else if (top) top.place(0, 0, 0);
+          // The line holds where it set down, then reels in
+          const landed = hookTop + (top && top.statue ? -wallTop : 0);
+          const reel = ease(top && top.statue ? step('off', t) : step('hammer', t));
           const cableEnd = cableGeometry.getAttribute('position');
-          cableEnd.setZ(1, hookTop + HANG_MM * ease(step('hammer', t)) - mastTall);
+          cableEnd.setZ(1, landed + (hookTop + HANG_MM - landed) * reel - mastTall);
           cableEnd.needsUpdate = true;
         }
         // The statue fades as it passes below the cloth top
@@ -1009,9 +1047,9 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   function fadeBuild(share, now) {
     const left = 1 - share;
     if (parts.bricks) {
-      parts.bricks.tick(now, left);
+      parts.bricks.tick(now);
       parts.bricks.material.opacity = left;
-      parts.bricks.material.emissiveIntensity *= left;
+      parts.bricks.material.emissiveIntensity = SHEEN_GLOW * left;
       parts.bricks.group.visible = left > 0.001;
     }
     if (parts.top && parts.top.rim) {
@@ -1087,10 +1125,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         rise.constant = Math.min(height, walled ? topCut : HIDE_MM);
         if (t >= begins(beat, 'rise')) setPour(WALL_POUR[0] + (WALL_POUR[1] - WALL_POUR[0]) * grown);
         if (parts.cloth) parts.cloth.scale.z = Math.max(0.001, height / Math.max(1, wallTop));
-        if (parts.stakes) {
-          if (walled) fade(parts.stakes.group, 1 - span(t / ms, 0, 0.3));
-          else parts.stakes.raise(step('pause', t));
-        }
+        if (parts.stakes && !walled) parts.stakes.raise(step('pause', t));
         if (parts.frame) parts.frame.alpha(1 - 0.6 * grown);
         if (parts.detail && walled) parts.detail.alpha(1 - 0.75 * grown);
         if (parts.truck) parts.truck.play(t, now, grown);
@@ -1102,7 +1137,6 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     } else if (phase === 'top') {
       settleActs();
       if (parts.truck) parts.truck.group.visible = false;
-      if (parts.stakes && walled) parts.stakes.group.visible = false;
       rise.constant = walled ? topCut : HIDE_MM;
       parts.top = buildTop(!!beat.pass, seed);
       root.add(parts.top.holder);
@@ -1113,6 +1147,8 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       const popped = onPop(beat, () => setTier('landmark'));
       timed(ms, (t, now) => {
         popped(t);
+        // The carried top keeps the walls' pour
+        if (parts.top.mesh) parts.top.mesh.userData.setPour(pour);
         const sketchLeft = 1 - span(t / ms, 0, 0.7);
         if (parts.frame) parts.frame.alpha(0.4 * sketchLeft);
         if (parts.detail) parts.detail.alpha((walled ? 0.25 : 1) * sketchLeft);
