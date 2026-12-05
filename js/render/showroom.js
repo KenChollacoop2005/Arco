@@ -41,6 +41,7 @@ export function createShowroom(canvas, reducedMotion) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   renderer.setClearColor(0x000000, 0);
+  renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   const fill = new THREE.HemisphereLight(SHOW_SKY, SHOW_GROUND, FILL_INTENSITY);
   fill.position.set(0, 0, 1);
@@ -153,12 +154,28 @@ export function createShowroom(canvas, reducedMotion) {
   }
 
   // Build animation start for a pour share: 0 hidden, 1 set; null for a finished piece
+  function startOf(share) {
+    return share === null ? DONE_START : share <= 0 ? HIDDEN_START : sharedUniforms.uTime.value - (SKETCH_END + (1 - SKETCH_END) * Math.min(1, share)) * sharedUniforms.uDuration.value;
+  }
   function setStart(share) {
     const anim = piece && piece.geometry && piece.geometry.getAttribute('aAnim');
     if (!anim) return;
-    const start = share === null ? DONE_START : share <= 0 ? HIDDEN_START : sharedUniforms.uTime.value - (SKETCH_END + (1 - SKETCH_END) * Math.min(1, share)) * sharedUniforms.uDuration.value;
-    anim.setX(0, start);
+    anim.setX(0, startOf(share));
     anim.needsUpdate = true;
+  }
+  // Instanced copy of a geometry with its own pour, for the reveal
+  function copyMesh(geometry, material) {
+    const anim = new THREE.InstancedBufferAttribute(new Float32Array(ANIM_SIZE), ANIM_SIZE);
+    anim.setXYZW(0, DONE_START, STATE_NORMAL, height, NEUTRAL_TONE);
+    geometry.setAttribute('aAnim', anim);
+    const mesh = new THREE.InstancedMesh(geometry, material, 1);
+    mesh.setMatrixAt(0, new THREE.Matrix4());
+    mesh.frustumCulled = false;
+    mesh.userData.setPour = (share) => {
+      anim.setX(0, startOf(share));
+      anim.needsUpdate = true;
+    };
+    return mesh;
   }
 
   function dropPiece() {
@@ -214,6 +231,53 @@ export function createShowroom(canvas, reducedMotion) {
     },
     // Where the piece sits: footprint offset in mm and height
     pieceFrame: () => ({ offset: frame0.slice(), height }),
+    // Reveal: the piece's arrays (positions, index, kinds per vertex), null without a piece
+    pieceArrays() {
+      const geometry = piece && piece.geometry;
+      const meta = geometry && geometry.getAttribute('aMeta');
+      if (!meta) return null;
+      const kinds = new Float32Array(meta.count);
+      for (let at = 0; at < meta.count; at++) kinds[at] = meta.getX(at);
+      const index = geometry.getIndex();
+      return { positions: geometry.getAttribute('position').array, index: index ? index.array : null, kinds };
+    },
+    // Reveal: clip planes on the piece; null clears them
+    clipPiece(planes) {
+      materials.lit.clippingPlanes = planes || [];
+      materials.lit.needsUpdate = true;
+    },
+    // Reveal: a copy of the piece, whole or picked triangles moved by -centre, own material, not in the scene
+    pieceCopy(material, triangles = null, centre = [0, 0, 0]) {
+      if (!piece || !piece.geometry.getAttribute('aMeta')) return null;
+      const source = piece.geometry;
+      const geometry = new THREE.BufferGeometry();
+      if (!triangles) {
+        for (const name of ['position', 'color', 'aMeta']) geometry.setAttribute(name, source.getAttribute(name));
+        geometry.setIndex(source.getIndex());
+      } else {
+        const index = source.getIndex();
+        const corner = (slot) => (index ? index.getX(slot) : slot);
+        for (const name of ['position', 'color', 'aMeta']) {
+          const from = source.getAttribute(name);
+          const values = new Float32Array(triangles.length * 3 * from.itemSize);
+          let write = 0;
+          for (const first of triangles) {
+            for (let offset = 0; offset < 3; offset++) {
+              const vertex = corner(first + offset);
+              for (let item = 0; item < from.itemSize; item++) values[write++] = from.array[vertex * from.itemSize + item] - (name === 'position' ? centre[item] : 0);
+            }
+          }
+          geometry.setAttribute(name, new THREE.BufferAttribute(values, from.itemSize));
+        }
+      }
+      const mesh = copyMesh(geometry, material);
+      mesh.position.set(frame0[0] + centre[0], frame0[1] + centre[1], centre[2]);
+      mesh.userData.dispose = () => {
+        geometry.deleteAttribute('aAnim');
+        if (triangles) geometry.dispose();
+      };
+      return mesh;
+    },
     scene,
     // Called every drawn frame with the time; returns a remover
     onFrame(callback) {

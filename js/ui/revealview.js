@@ -83,7 +83,7 @@ function burst(rarity, seed) {
   return layer;
 }
 
-// Permit Delivery reveal: a dark stage with a big plinth; survey, sketch, the earned acts, concrete, stamps, drawer
+// Permit Delivery reveal: a dark stage with a big plinth; the build stages, each check an upgrade inside its stage, stamps, drawer
 // stage: the showroom stage, borrowed and put back; props: the stage props; ready resolves once the piece is on the plinth
 export function openReveal({ stage, showroom, props, piece, name, seed, ready, reducedMotion, odds = DELIVERY_RARITY_ODDS, onClose, onCollection, onArcology }) {
   const rarity = pieceRarity(piece);
@@ -160,24 +160,28 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     actions.hidden = false;
     collection.focus();
   }
+  // A check inside a stage: the glow pulses, then flares up a tier or fades for good
+  function runCheck(beat) {
+    setGlow('pulse');
+    timers.push(later(() => {
+      if (!open || done) return;
+      if (beat.pass) {
+        setLevel(RESIDENT_RARITIES.indexOf(beat.check));
+        setGlow('flare');
+      } else setGlow('fade');
+    }, beat.pulse));
+  }
   function play(beat) {
     if (!open) return;
     page.dataset.phase = beat.phase;
-    if (beat.phase === 'pulse') setGlow('pulse');
-    else if (beat.phase === 'fade') setGlow('fade');
-    else if (beat.phase === 'flare') {
-      setLevel(RESIDENT_RARITIES.indexOf(beat.tier));
-      setGlow('flare');
-    } else if (beat.phase === 'fill') {
-      if (level === 0) setGlow('fade');
-      props.play('fill', beat.ms);
-    } else if (beat.phase === 'stamp') {
+    if (beat.check) runCheck(beat);
+    if (beat.phase === 'stamp') {
       setGlow('hold');
       land();
     } else if (beat.phase === 'chance') chance.hidden = false;
     else if (beat.phase === 'drawer') showDrawer();
-    else if (beat.phase === 'done') end();
-    else props.play(beat.phase, beat.ms, seed);
+    else if (beat.phase === 'done') return end();
+    props.play(beat.phase, beat.ms, { ...beat, seed });
   }
   // Straight to the end: the real rarity, finished piece, stamps, drawer
   function finish() {
