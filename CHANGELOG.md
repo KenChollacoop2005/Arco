@@ -53,6 +53,13 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - The ID card photo shows a resident's real look for their rarity. Your profile picture and your row on the boards wear a frame in your resident's rarity colour, set when you pick one of your own residents as your picture.
 - The Collection can filter residents by rarity, perk and where they are, sort them, and search perks by name.
 - Fixes: picking up a piece in the Arcology no longer leaves it invisible; Move then the residents tray sends the resident to the tray; a locked Submit says why; Daily progress is kept per player; Last 7 dailies runs newest first.
+- Basic Homes and Studios now have ports on three sides, like other modules. The Core is one story tall, with one water out and one power out facing east, and the space in front of it stays clear. Saved plans move their lines to the new ports, and any line that no longer fits is redrawn.
+- Every Arcology now has a small starting scene at the east edge: a pond with rocks, grass, bushes, trees, a pump and two solar panels on a rock. Two buried lines run from them to the Core.
+- Solar panels show their cell grid again, without changing the printed part.
+- Perks are easier to read: a perk symbol on each card (filled when active), a Perk section in the inspector with what it gives, what it needs and why it is off, and one line per perk in Active perks.
+- Plain Common residents no longer wear a frame. Rare and up keep their colour frame.
+- The envelope's flap sits on top when closed, the signature writes itself stroke by stroke, the dap-up figures turn a little toward you, and the paperclip holds the slip and the form together.
+- Opening a Permit Delivery is now its own moment: the screen dims, the module sketches itself on a plinth, a rarity ladder climbs to what you got, and it ends with the module turning and Keep or Close.
 
 ## 0.3.3 (Dec 2, 2026)
 
