@@ -1,33 +1,37 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { revealBeats, ladderOdds, chanceOf, stampTilt, BEAT_MS, PACE_SPREAD, STAMP_TILT_DEG, CONFETTI, REVEAL_ACTS, BUILD_STAGES } from '../js/core/reveal.js';
+import { revealBeats, revealVariant, popAt, ladderOdds, chanceOf, stampTilt, STEP_MS, CHECK_MS, PACE_SPREAD, STAMP_TILT_DEG, CONFETTI, REVEAL_ACTS, BUILD_STAGES, REVEAL_LOOKOUT_MASK } from '../js/core/reveal.js';
 import { portCounts, needsOf, pieceExtras } from '../js/core/piecefacts.js';
 import { pieceVariant } from '../js/core/owned.js';
+import { buildRecipe } from '../js/core/recipes.js';
+import { variantKey } from '../js/core/grid.js';
 import { RESIDENT_RARITIES, DELIVERY_RARITY_ODDS } from '../js/config.js';
 import { installFakeDom } from './fakedom.js';
 
 const phases = (beats) => beats.map((beat) => beat.phase);
 const SEEDS = [1, 2, 3, 77, 1234];
-const TARGET_S = { common: 4, rare: 5.5, landmark: 7, exotic: 9 }; // Ken, Run F4G: length per rarity
-const TARGET_SLACK_S = 0.5; // about: within half a second
+const F4G_S = { common: 4.02, rare: 5.57, landmark: 7.07, exotic: 8.96 }; // Run F4G lengths to the stamp
+const ENDINGS = { common: 'finish', rare: 'finish', landmark: 'finish', exotic: 'unveil' }; // the beat before the stamp
 
-// Ken, Run F4G: the rarity checks are upgrades inside the build stages, never stages of their own
+// Ken, Run F4G and F4H: the rarity checks sit inside the build stages; the last beat shows the finished piece
 test('the build stages run in order and every check sits inside its stage', () => {
   for (const [index, rarity] of RESIDENT_RARITIES.entries()) {
     for (const seed of SEEDS) {
       const beats = revealBeats(rarity, seed);
       assert.deepEqual(phases(beats).slice(0, 6), BUILD_STAGES, rarity);
-      assert.deepEqual(phases(beats).slice(-4), ['stamp', 'chance', 'drawer', 'done']);
+      assert.deepEqual(phases(beats).slice(-5), [ENDINGS[rarity], 'stamp', 'chance', 'drawer', 'done']);
       assert.ok(beats.slice(-4).every((beat) => beat.tier === rarity));
       const checks = beats.filter((beat) => beat.check);
       assert.deepEqual(checks.map((beat) => beat.check), RESIDENT_RARITIES.slice(1, Math.min(index + 2, RESIDENT_RARITIES.length)), rarity);
       assert.equal(checks.find((beat) => beat.check === 'rare').phase, 'walls');
       if (index >= 1) assert.equal(checks.find((beat) => beat.check === 'landmark').phase, 'top');
-      for (const check of checks) assert.ok(check.pulse > 0 && check.pulse < check.ms, 'the pulse fits inside its stage');
+      if (index >= 2) assert.equal(checks.find((beat) => beat.check === 'exotic').phase, 'check');
+      for (const check of checks) assert.ok(check.steps.pause[0] === 0 && check.steps.pause[1] <= check.ms, 'every check opens with a pause inside its stage');
     }
   }
-  assert.deepEqual(phases(revealBeats('common', 4)), [...BUILD_STAGES, 'stamp', 'chance', 'drawer', 'done']);
-  assert.deepEqual(phases(revealBeats('exotic', 4)), [...BUILD_STAGES, 'unveil', 'stamp', 'chance', 'drawer', 'done']);
+  assert.deepEqual(phases(revealBeats('common', 4)), [...BUILD_STAGES, 'finish', 'stamp', 'chance', 'drawer', 'done']);
+  assert.deepEqual(phases(revealBeats('landmark', 4)), [...BUILD_STAGES, 'check', 'finish', 'stamp', 'chance', 'drawer', 'done']);
+  assert.deepEqual(phases(revealBeats('exotic', 4)), [...BUILD_STAGES, 'check', 'unveil', 'stamp', 'chance', 'drawer', 'done']);
 });
 
 // Ken, Run F4F and F4G: never fake a step; a check that fades really is the end
@@ -46,30 +50,75 @@ test('every check passes up to the real rarity, the next one fades, and nothing 
   }
 });
 
-test('beats follow each other with no gap, pacing varies with the seed and replays the same for one seed', () => {
+// Ken, Run F4H: the first check always pops (grey or blue); a later check charges up only when it climbs, else the glow just stays
+test('the first check pops at once after its pause, later climbs charge up first, a final check only holds', () => {
+  for (const rarity of RESIDENT_RARITIES) {
+    const checks = revealBeats(rarity, 5).filter((beat) => beat.check);
+    const [first, ...later] = checks;
+    assert.equal(first.steps.charge, undefined, 'the first check never charges');
+    assert.equal(popAt(first), first.steps.pause[1], `${rarity} first pop right after the pause`);
+    for (const beat of later) {
+      if (beat.pass) {
+        assert.ok(beat.steps.charge[0] === beat.steps.pause[1], 'charge follows the pause');
+        assert.equal(popAt(beat), beat.steps.charge[1], 'the pop ends the charge');
+      } else {
+        assert.equal(beat.steps.charge, undefined);
+        assert.equal(popAt(beat), null, `${rarity}: the glow simply stays`);
+      }
+    }
+  }
+});
+
+test('beats follow each other with no gap, steps fill each beat, pacing varies with the seed and replays the same for one seed', () => {
   for (const seed of SEEDS) {
-    const beats = revealBeats('exotic', seed);
-    assert.equal(beats[0].at, 0);
-    for (let index = 1; index < beats.length; index++) assert.equal(beats[index].at, beats[index - 1].at + beats[index - 1].ms);
-    for (const beat of beats) {
-      const base = BEAT_MS[beat.phase];
-      if (beat.phase === 'done') continue;
-      const [low, high] = Array.isArray(base) ? [Math.min(...base), Math.max(...base)] : [base, base];
-      assert.ok(beat.ms >= Math.floor(low * (1 - PACE_SPREAD)) && beat.ms <= Math.ceil(high * (1 + PACE_SPREAD)), `${beat.phase} ${beat.ms}`);
+    for (const rarity of RESIDENT_RARITIES) {
+      const beats = revealBeats(rarity, seed);
+      assert.equal(beats[0].at, 0);
+      for (let index = 1; index < beats.length; index++) assert.equal(beats[index].at, beats[index - 1].at + beats[index - 1].ms);
+      for (const beat of beats) {
+        if (beat.phase === 'done') continue;
+        const ranges = Object.values(beat.steps);
+        assert.equal(ranges[0][0], 0);
+        for (let index = 1; index < ranges.length; index++) assert.equal(ranges[index][0], ranges[index - 1][1]);
+        assert.equal(ranges.at(-1)[1], beat.ms, `${beat.phase} steps fill the beat`);
+        for (const [name, [from, to]] of Object.entries(beat.steps)) {
+          const upgrade = beat.pass && { walls: STEP_MS.delivery, top: STEP_MS.crane }[beat.phase];
+          const base = name in CHECK_MS ? CHECK_MS[name] : (upgrade || STEP_MS[beat.phase])[name];
+          assert.ok(to - from >= Math.floor(base * (1 - PACE_SPREAD)) - 1 && to - from <= Math.ceil(base * (1 + PACE_SPREAD)) + 1, `${beat.phase} ${name} ${to - from}`);
+        }
+      }
     }
   }
   assert.deepEqual(revealBeats('landmark', 9), revealBeats('landmark', 9));
   assert.notDeepEqual(revealBeats('landmark', 9).map((beat) => beat.ms), revealBeats('landmark', 10).map((beat) => beat.ms));
 });
 
-// Ken, Run F4G: Common about 4 s, Rare 5.5, Landmark 7, Exotic 9, up to the stamp
-test('each rarity builds for about its target length before the stamp lands', () => {
-  for (const rarity of RESIDENT_RARITIES) {
-    for (const seed of SEEDS) {
-      const stamp = revealBeats(rarity, seed).find((beat) => beat.phase === 'stamp').at / 1000;
-      assert.ok(Math.abs(stamp - TARGET_S[rarity]) <= TARGET_SLACK_S, `${rarity} ${stamp}`);
-    }
+// Ken, Run F4H: slower, readable upgrades may run longer than Run F4G; Exotic stays the longest
+test('each rarity runs at least its Run F4G length before the stamp, rarer runs longer', () => {
+  for (const seed of SEEDS) {
+    const stamps = RESIDENT_RARITIES.map((rarity) => revealBeats(rarity, seed).find((beat) => beat.phase === 'stamp').at / 1000);
+    stamps.forEach((stamp, index) => assert.ok(stamp >= F4G_S[RESIDENT_RARITIES[index]], `${RESIDENT_RARITIES[index]} ${stamp}`));
+    for (let index = 1; index < stamps.length; index++) assert.ok(stamps[index] > stamps[index - 1]);
   }
+});
+
+// Ken, Run F4H: the reveal builds the real module with its windows and signature form, never a plain box
+test('the reveal builds the piece with full facades, the lookout as a balcony and debug heights kept', () => {
+  const glass = (variant) => buildRecipe(variant, 0.2, { dress: true, forms: true }).ops.filter((op) => op.group === 'glass').length;
+  for (const family of ['housing', 'studio', 'gym', 'foodstall']) {
+    const fp = family === 'studio' ? '1x2' : family === 'gym' ? '2x2' : '1x1';
+    const piece = { family, fp, seed: 8 };
+    assert.equal(glass(pieceVariant(piece)), 0, `${family}: the stored piece has no facade`);
+    assert.ok(glass(revealVariant(piece)) > 0, `${family}: the reveal shows windows`);
+    assert.equal(variantKey(pieceVariant(piece)), variantKey(pieceVariant({ ...piece })), 'stored keys are unchanged');
+  }
+  const lookout = revealVariant({ family: 'lookout', fp: '1x1', seed: 7 });
+  assert.equal(lookout.mask, REVEAL_LOOKOUT_MASK);
+  const steel = buildRecipe(lookout, 0.2, { dress: true, forms: true }).ops.filter((op) => op.group === 'steel').length;
+  assert.equal(steel, 3, 'rails on three sides, a wall pier on the fourth');
+  assert.equal(revealVariant({ family: 'foodstall', fp: '1x1', seed: 7, h: 2 }).h, 2);
+  assert.equal(revealVariant({ family: 'foodstall', fp: '1x1', seed: 7, h: 9 }).h, 1, 'a height outside the family range is ignored');
+  assert.equal(revealVariant({ family: 'nothing', fp: '1x1' }), null);
 });
 
 test('the stamp tilts a degree or two either way, differently per seed; confetti grows with rarity', () => {
@@ -152,7 +201,7 @@ test('reduced motion lands at the end: stamps, chance, drawer, Close and two bot
   assert.equal(document.body.classList.contains('has-reveal'), false);
 });
 
-test('the played reveal runs each build stage, the passed upgrades and the stamp, ending on the real rarity', async () => {
+test('the played reveal runs each build stage, the passed upgrades and the stamp, ending on the real rarity (Ken, Run F4H glow)', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const { page, played } = await openOne({ piece: { family: 'library', fp: '2x2', seed: 3, rarity: 'landmark' }, reducedMotion: false });
@@ -164,12 +213,32 @@ test('the played reveal runs each build stage, the passed upgrades and the stamp
       mock.timers.tick(50);
       if (glows.at(-1) !== page.dataset.glow) glows.push(page.dataset.glow);
     }
-    assert.deepEqual(played, ['begin', ...BUILD_STAGES, 'check', 'stamp', 'chance', 'drawer']);
+    assert.deepEqual(played, ['begin', ...BUILD_STAGES, 'check', 'finish', 'stamp', 'chance', 'drawer']);
     assert.equal(page.dataset.phase, 'done');
     assert.equal(page.dataset.tier, 'landmark');
     assert.equal(page.style['--level'], '2');
-    assert.deepEqual(glows.map((glow) => glow.replace('-again', '')), ['hold', 'pulse', 'flare', 'pulse', 'flare', 'pulse', 'fade', 'hold']);
+    assert.deepEqual(glows.map((glow) => glow.replace('-again', '')), ['none', 'pop', 'charge', 'pop'], 'no colour, blue pop, charge, marigold pop, then it stays');
     assert.ok(page.querySelector('.reveal-confetti').children.length === CONFETTI.landmark);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+// Ken, Run F4H: a Common's first check pops grey and nothing more
+test('a played Common pops grey once and never charges', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { page } = await openOne({ piece: { family: 'housing', fp: '1x1', seed: 3, rarity: 'common' }, reducedMotion: false });
+    await Promise.resolve();
+    await Promise.resolve();
+    const glows = [];
+    const last = revealBeats('common', 3).at(-1).at;
+    for (let at = 0; at <= last; at += 50) {
+      mock.timers.tick(50);
+      if (glows.at(-1) !== page.dataset.glow) glows.push(page.dataset.glow);
+    }
+    assert.deepEqual(glows, ['none', 'pop']);
+    assert.equal(page.dataset.tier, 'common');
   } finally {
     mock.timers.reset();
   }

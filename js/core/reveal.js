@@ -1,67 +1,103 @@
 import { RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY } from '../config.js';
 import { makeRng, mixSeed } from './rng.js';
+import { FAMILIES, normalizeVariant } from './catalog.js';
+import { pieceVariant } from './owned.js';
 
 export const REVEAL_ACTS = { rare: 'delivery', landmark: 'crane', exotic: 'unveil' }; // the upgrade each passed check plays
 export const BUILD_STAGES = ['stakes', 'frame', 'detail', 'walls', 'top', 'features']; // build stages in order
 export const CHECKS = { walls: 'rare', top: 'landmark' }; // the rarity each stage checks for
-export const BEAT_MS = {
-  stakes: 520, // posts pop up, a beat, strings snap
-  frame: 1000, // pillars sketch up, then the top outline
-  detail: 700, // the module's own edges sketch on
-  walls: [900, 2300], // walls rise band by band; plain, with the truck
-  top: [450, 600, 1600], // top settles; settles after a failed check; lowered by the crane
-  features: 450, // details pop on one by one
-  check: 500, // the Exotic check that fades
-  unveil: 2400, // props leave, cloth, spotlights, cloth whips away
-  stamp: 420, // rarity stamp slams down
-  chance: 520, // the chance stamp lands beside it
-  drawer: 450, // the details drawer slides in
+export const CHECK_MS = { pause: 450, charge: 950 }; // held pause at a check; charge-up before a later pop
+export const STEP_MS = {
+  stakes: { pop: 520 }, // posts pop up, a beat, strings snap
+  frame: { sketch: 1000 }, // pillars sketch up, then the top outline
+  detail: { sketch: 700 }, // the module's own edges sketch on
+  walls: { rise: 1100 }, // plain walls rise band by band
+  delivery: { enter: 700, stop: 300, tip: 420, dump: 500, lower: 380, leave: 460, rest: 400, rise: 1700 }, // the Rare truck, then the walls
+  top: { settle: 450 }, // the plain top settles
+  crane: { rise: 520, swing: 1250, lower: 1350, hammer: 1500, off: 450 }, // the Landmark crane lowers the top, workers hammer
+  features: { pop: 800 }, // details pop on one by one
+  finish: { fade: 650 }, // bricks and rim fade into the real look, cloth walls go
+  unveil: { leave: 650, drop: 750, hits: 2200, off: 500, rest: 500, pull: 950 }, // the Exotic cloth
+  stamp: { land: 420 }, // rarity stamp slams down
+  chance: { land: 520 }, // the chance stamp lands beside it
+  drawer: { slide: 450 }, // the details drawer slides in
 };
-export const PULSE_MS = [340, 420]; // a check's glow pulse before it flares or fades
 export const PACE_SPREAD = 0.06; // each beat runs up to this much shorter or longer
 export const STAMP_TILT_DEG = [0.8, 2.6]; // stamp tilt range either way
 export const CONFETTI = { common: 0, rare: 26, landmark: 52, exotic: 96 }; // confetti pieces; Commons get a dust puff
+export const REVEAL_LOOKOUT_MASK = 13; // the lookout's wall pier on the far side, rails on three
 const PACE_SALT = 0x2e7a; // pacing stream apart from the look seed
 const TILT_SALT = 0x5a3b; // tilt stream apart from pacing
 
+// The piece as the reveal builds it: full facades, a lookout as a balcony, debug heights kept
+export function revealVariant(piece) {
+  const plain = pieceVariant(piece);
+  if (!plain) return null;
+  const family = FAMILIES[piece.family];
+  const tall = Number.isInteger(piece.h) && piece.h >= family.minStories && piece.h <= family.maxStories ? piece.h : plain.h;
+  const mask = piece.family === 'lookout' ? REVEAL_LOOKOUT_MASK : 15;
+  return normalizeVariant({ ...plain, h: tall, mask });
+}
+
 // Reveal beats: build stages with checks inside, then stamps
-// A faded check ends the climb at the real rarity
+// Each beat has steps {name: [from, to]} in ms from its start; a check pauses, may charge, then pops
 export function revealBeats(rarity, seed = 1) {
   const rng = makeRng(mixSeed((Number.isInteger(seed) ? seed : 1) >>> 0, PACE_SALT));
   const top = Math.max(0, RESIDENT_RARITIES.indexOf(rarity));
   const beats = [];
   let at = 0;
   let climbing = true;
-  const add = (phase, base, extra = {}) => {
-    const ms = Math.round(base * (1 + (rng.next() * 2 - 1) * PACE_SPREAD));
-    beats.push({ phase, at: Math.round(at), ms, ...extra });
+  let first = true;
+  const add = (phase, list, extra = {}) => {
+    const pace = 1 + (rng.next() * 2 - 1) * PACE_SPREAD;
+    const steps = {};
+    let ms = 0;
+    for (const [name, base] of list) {
+      const length = Math.round(base * pace);
+      steps[name] = [ms, ms + length];
+      ms += length;
+    }
+    beats.push({ phase, at, ms, steps, ...extra });
     at += ms;
   };
-  const pulse = () => Math.round(PULSE_MS[0] + rng.next() * (PULSE_MS[1] - PULSE_MS[0]));
-  // One check: passes while the real rarity is at or above the tier
+  const plain = (table) => Object.entries(table);
+  // One check: passes while the real rarity is at or above the tier; only later passes charge up
   const check = (tier) => {
     const pass = RESIDENT_RARITIES.indexOf(tier) <= top;
+    const charge = pass && !first;
+    first = false;
     climbing = pass;
-    return { check: tier, pass, pulse: pulse(), ...(pass ? { act: REVEAL_ACTS[tier] } : {}) };
+    const lead = [['pause', CHECK_MS.pause], ...(charge ? [['charge', CHECK_MS.charge]] : [])];
+    return { lead, extra: { check: tier, pass, ...(pass ? { act: REVEAL_ACTS[tier] } : {}) } };
   };
-  add('stakes', BEAT_MS.stakes);
-  add('frame', BEAT_MS.frame);
-  add('detail', BEAT_MS.detail);
+  add('stakes', plain(STEP_MS.stakes));
+  add('frame', plain(STEP_MS.frame));
+  add('detail', plain(STEP_MS.detail));
   const walls = check(CHECKS.walls);
-  add('walls', BEAT_MS.walls[walls.pass ? 1 : 0], walls);
+  add('walls', [...walls.lead, ...plain(walls.extra.pass ? STEP_MS.delivery : STEP_MS.walls)], walls.extra);
   if (climbing) {
     const roof = check(CHECKS.top);
-    add('top', BEAT_MS.top[roof.pass ? 2 : 1], roof);
-  } else add('top', BEAT_MS.top[0]);
-  add('features', BEAT_MS.features);
+    add('top', [...roof.lead, ...plain(roof.extra.pass ? STEP_MS.crane : STEP_MS.top)], roof.extra);
+  } else add('top', plain(STEP_MS.top));
+  add('features', plain(STEP_MS.features));
   if (climbing) {
     const last = check('exotic');
-    add(last.pass ? 'unveil' : 'check', last.pass ? BEAT_MS.unveil : BEAT_MS.check, last);
+    add('check', last.lead, last.extra);
   }
+  if (climbing) add('unveil', plain(STEP_MS.unveil));
+  else add('finish', plain(STEP_MS.finish));
   const tier = RESIDENT_RARITIES[top];
-  for (const phase of ['stamp', 'chance', 'drawer']) add(phase, BEAT_MS[phase], { tier });
-  beats.push({ phase: 'done', at: Math.round(at), ms: 0, tier });
+  for (const phase of ['stamp', 'chance', 'drawer']) add(phase, plain(STEP_MS[phase]), { tier });
+  beats.push({ phase: 'done', at, ms: 0, steps: {}, tier });
   return beats;
+}
+
+// When a check's glow pops, in ms from its beat start; null when it only holds
+export function popAt(beat) {
+  if (!beat.check || !beat.steps.pause) return null;
+  const firstCheck = beat.check === CHECKS.walls;
+  if (!firstCheck && !beat.steps.charge) return null;
+  return (beat.steps.charge || beat.steps.pause)[1];
 }
 
 // Stamp tilt in degrees, a degree or two either way, different per seed

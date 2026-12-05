@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { DELIVERY_RARITY_ODDS, RESIDENT_RARITIES } from '../config.js';
-import { revealBeats, stampTilt, chanceOf, CONFETTI } from '../core/reveal.js';
+import { revealBeats, revealVariant, popAt, stampTilt, chanceOf, CONFETTI } from '../core/reveal.js';
 import { makeRng, mixSeed } from '../core/rng.js';
 import { pieceVariant, pieceRarity } from '../core/owned.js';
 import { portCounts, needsOf, pieceExtras } from '../core/piecefacts.js';
@@ -94,7 +94,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   page.setAttribute('aria-label', fill(COPY.revealLabel, { name }));
   page.dataset.phase = 'survey';
   page.dataset.tier = RESIDENT_RARITIES[0];
-  page.dataset.glow = 'hold';
+  page.dataset.glow = 'none';
   page.style.setProperty('--level', '0');
   const glow = node('div', 'reveal-glow');
   const slot = node('div', 'reveal-slot');
@@ -160,25 +160,28 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     actions.hidden = false;
     collection.focus();
   }
-  // A check: the glow pulses, then flares or fades
+  // A check: a held pause, a charge-up on later climbs, then the pop into the new colour
   function runCheck(beat) {
-    setGlow('pulse');
+    const pop = popAt(beat);
+    if (pop === null) return;
+    if (beat.steps.charge) {
+      page.style.setProperty('--charge', `${Math.round(beat.steps.charge[1] - beat.steps.charge[0])}ms`);
+      timers.push(later(() => {
+        if (open && !done) setGlow('charge');
+      }, beat.steps.charge[0]));
+    }
     timers.push(later(() => {
       if (!open || done) return;
-      if (beat.pass) {
-        setLevel(RESIDENT_RARITIES.indexOf(beat.check));
-        setGlow('flare');
-      } else setGlow('fade');
-    }, beat.pulse));
+      setLevel(beat.pass ? RESIDENT_RARITIES.indexOf(beat.check) : 0);
+      setGlow('pop');
+    }, pop));
   }
   function play(beat) {
     if (!open) return;
     page.dataset.phase = beat.phase;
     if (beat.check) runCheck(beat);
-    if (beat.phase === 'stamp') {
-      setGlow('hold');
-      land();
-    } else if (beat.phase === 'chance') chance.hidden = false;
+    if (beat.phase === 'stamp') land();
+    else if (beat.phase === 'chance') chance.hidden = false;
     else if (beat.phase === 'drawer') showDrawer();
     else if (beat.phase === 'done') return end();
     props.play(beat.phase, beat.ms, { ...beat, seed });
@@ -191,7 +194,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     props.clear();
     showroom.setPour(null);
     setLevel(top);
-    setGlow('hold');
+    page.dataset.glow = 'steady';
     if (stamp.hidden) land();
     chance.hidden = false;
     showDrawer();
@@ -232,7 +235,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   showing.add(shutOne);
   Promise.resolve(ready).then(() => {
     if (!open) return;
-    const shape = props.begin(pieceVariant(piece));
+    const shape = props.begin(revealVariant(piece));
     if (shape) page.dataset.walls = shape.walled ? 'solid' : 'cloth';
     if (reducedMotion) return finish();
     for (const beat of revealBeats(rarity, seed)) timers.push(later(() => play(beat), beat.at));

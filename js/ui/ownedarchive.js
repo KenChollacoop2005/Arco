@@ -3,6 +3,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { pieceVariant, pieceRarity, quirkOf } from '../core/owned.js';
 import { applicationWaiting } from '../core/application.js';
 import { openReveal } from './revealview.js';
+import { revealVariant } from '../core/reveal.js';
 import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
 import { later, motion } from './motionclock.js';
@@ -71,7 +72,7 @@ export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
     shownPiece = piece.id;
     render();
     const name = pieceName(piece);
-    const ready = archive.showPiece(pieceVariant(piece));
+    const ready = archive.showPiece(revealVariant(piece));
     const back = () => {
       revealing = null;
       shownPiece = null;

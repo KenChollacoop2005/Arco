@@ -1239,7 +1239,7 @@ export const COPY = {
   debugDap: 'Dap-up', // draft
   debugReveal: `${DELIVERY} reveal`, // draft
   debugPiece: 'Module', // draft: reveal test module picker
-  debugPieces: { small: '1x1 Home', long: '1x2 Studio', busy: 'Gym (busy)', open: 'Playground (no walls)', tall: 'Lookout (odd shape)' }, // draft: reveal test modules
+  debugPieces: { small: '1x1 Home', long: '1x2 Studio', busy: 'Gym (busy)', open: 'Playground (no walls)', tall: 'Lookout (odd shape)', noodle: 'Noodle stall 1x1', noodleTall: 'Noodle stall 1x1x2' }, // draft: reveal test modules
   debugResidents: 'Residents', // draft
   debugGallery: 'Resident gallery', // draft
   debugNotice: 'Notice to vacate', // draft

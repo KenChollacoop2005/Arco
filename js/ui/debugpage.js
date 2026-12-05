@@ -25,6 +25,8 @@ export const REVEAL_PIECES = {
   busy: { family: 'gym', fp: '2x2', seeds: [8, 9, 10, 11, 12, 14] }, // an amenity with many features; these seeds wear its forms
   open: { family: 'playground', fp: '1x2' }, // a wall-less piece
   tall: { family: 'lookout', fp: '1x1' }, // an oddly shaped piece
+  noodle: { family: 'foodstall', fp: '1x1' }, // a noodle stall
+  noodleTall: { family: 'foodstall', fp: '1x1', h: 2 }, // a 1x1x2 noodle stall
 }; // reveal test modules, each replayable at every rarity
 
 function node(tag, className, text) {

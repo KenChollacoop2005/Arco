@@ -65,3 +65,13 @@ test('the reveal test modules are a 1x1, a 1x2, a busy amenity, a wall-less piec
   assert.ok(AMENITY_KINDS.includes(REVEAL_PIECES.busy.family));
   assert.equal(REVEAL_PIECES.open.family, 'playground');
 });
+
+// Ken, Run F4H: a noodle stall and a 1x1x2 noodle stall join the reveal test modules
+test('the reveal test modules include a 1x1 noodle stall and a 1x1x2 one', async () => {
+  const { REVEAL_PIECES } = await import('../js/ui/debugpage.js');
+  const { revealVariant } = await import('../js/core/reveal.js');
+  assert.deepEqual([REVEAL_PIECES.noodle.family, REVEAL_PIECES.noodle.fp], ['foodstall', '1x1']);
+  assert.deepEqual([REVEAL_PIECES.noodleTall.family, REVEAL_PIECES.noodleTall.fp], ['foodstall', '1x1']);
+  assert.equal(revealVariant({ ...REVEAL_PIECES.noodleTall, seed: 7 }).h, 2);
+  assert.equal(revealVariant({ ...REVEAL_PIECES.noodle, seed: 7 }).h, 1);
+});

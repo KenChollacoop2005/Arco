@@ -1211,19 +1211,25 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page) { visibility: 
 .reveal-page[data-tier='rare'] { --tier: var(--resident-rare); }
 .reveal-page[data-tier='landmark'] { --tier: var(--resident-landmark); }
 .reveal-page[data-tier='exotic'] { --tier: var(--resident-exotic); }
-/* Edge glow: stronger at each step up; pulses, flares and fades are real beats */
-.reveal-glow { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0.8; box-shadow: inset 0 0 calc(60px + var(--level) * 42px) calc(8px + var(--level) * 12px) color-mix(in srgb, var(--tier) 88%, transparent); transition: box-shadow 500ms ease, opacity 450ms ease; }
-.reveal-page[data-glow='pulse'] .reveal-glow { animation: reveal-pulse-a 420ms ease-in-out; }
-.reveal-page[data-glow='pulse-again'] .reveal-glow { animation: reveal-pulse-b 420ms ease-in-out; }
-.reveal-page[data-glow='flare'] .reveal-glow { animation: reveal-flare-a 700ms ease-out; }
-.reveal-page[data-glow='flare-again'] .reveal-glow { animation: reveal-flare-b 700ms ease-out; }
-.reveal-page[data-glow^='fade'] .reveal-glow { opacity: 0.22; }
-.reveal-page[data-glow^='flare'][data-tier='rare'] .reveal-slot { animation: reveal-shake 320ms ease-out; }
-@keyframes reveal-pulse-a { 0%, 100% { opacity: 0.8; } 45% { opacity: 1; filter: brightness(1.5); } }
-@keyframes reveal-pulse-b { 0%, 100% { opacity: 0.8; } 45% { opacity: 1; filter: brightness(1.5); } }
-@keyframes reveal-flare-a { 0% { opacity: 1; filter: brightness(2.4); } 100% { opacity: 0.8; filter: none; } }
-@keyframes reveal-flare-b { 0% { opacity: 1; filter: brightness(2.4); } 100% { opacity: 0.8; filter: none; } }
-@keyframes reveal-shake { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 2px); } 45% { transform: translate(4px, -3px); } 70% { transform: translate(-2px, 1px); } }
+/* Edge glow: none at first; each check holds, a later climb charges up, then the glow pops into the new colour and stays */
+.reveal-glow { --glow-blur: calc(60px + var(--level) * 42px); --glow-spread: calc(8px + var(--level) * 12px); --glow-colour: color-mix(in srgb, var(--tier) 88%, transparent); position: absolute; inset: -18px; z-index: 2; pointer-events: none; opacity: 0.85; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); }
+.reveal-page[data-glow='none'] .reveal-glow { opacity: 0; }
+.reveal-page[data-glow='pop'] .reveal-glow { animation: reveal-pop-a 700ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.reveal-page[data-glow='pop-again'] .reveal-glow { animation: reveal-pop-b 700ms cubic-bezier(0.2, 0.8, 0.3, 1); }
+.reveal-page[data-glow^='charge'] .reveal-glow { animation: reveal-charge var(--charge, 950ms) ease-in forwards, reveal-shudder 90ms steps(2) infinite; }
+@keyframes reveal-pop-a { 0% { opacity: 1; filter: brightness(2.2); box-shadow: inset 0 0 calc(var(--glow-blur) + 150px) calc(var(--glow-spread) + 120px) var(--glow-colour); } 100% { opacity: 0.85; filter: none; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } }
+@keyframes reveal-pop-b { 0% { opacity: 1; filter: brightness(2.2); box-shadow: inset 0 0 calc(var(--glow-blur) + 150px) calc(var(--glow-spread) + 120px) var(--glow-colour); } 100% { opacity: 0.85; filter: none; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } }
+@keyframes reveal-charge {
+  0% { opacity: 0.85; filter: none; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); }
+  14% { box-shadow: inset 0 0 calc(var(--glow-blur) + 14px) calc(var(--glow-spread) + 10px) var(--glow-colour); }
+  24% { box-shadow: inset 0 0 calc(var(--glow-blur) + 6px) calc(var(--glow-spread) + 4px) var(--glow-colour); }
+  38% { box-shadow: inset 0 0 calc(var(--glow-blur) + 34px) calc(var(--glow-spread) + 26px) var(--glow-colour); filter: brightness(1.2); }
+  50% { box-shadow: inset 0 0 calc(var(--glow-blur) + 22px) calc(var(--glow-spread) + 18px) var(--glow-colour); }
+  64% { box-shadow: inset 0 0 calc(var(--glow-blur) + 62px) calc(var(--glow-spread) + 48px) var(--glow-colour); filter: brightness(1.4); }
+  76% { box-shadow: inset 0 0 calc(var(--glow-blur) + 50px) calc(var(--glow-spread) + 40px) var(--glow-colour); }
+  100% { opacity: 1; filter: brightness(1.8); box-shadow: inset 0 0 calc(var(--glow-blur) + 120px) calc(var(--glow-spread) + 96px) var(--glow-colour); }
+}
+@keyframes reveal-shudder { 0% { transform: translate(-3px, 2px); } 50% { transform: translate(3px, -2px); } 100% { transform: translate(-2px, -3px); } }
 @keyframes reveal-in { from { opacity: 0; } to { opacity: 1; } }
 .reveal-slot { position: absolute; inset: 0; z-index: 1; }
 .reveal-slot .showroom-stage { width: 100%; height: 100%; border: 0; background: none; }
