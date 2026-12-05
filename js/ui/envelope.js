@@ -59,7 +59,7 @@ function seal() {
   return wax;
 }
 
-// The sealed, stamped rewards envelope; the back holds the flap, the front the pocket and label
+// The sealed, stamped rewards envelope; the back holds the lining and flap, the front the side flaps, pocket and label
 export function makeEnvelope({ waiting = false } = {}) {
   const button = node('button', 'reward-envelope');
   button.type = 'button';
@@ -70,7 +70,7 @@ export function makeEnvelope({ waiting = false } = {}) {
   const front = node('span', 'env-front');
   const label = node('span', 'env-label');
   label.append(node('strong', 'env-title', COPY.rewardsEnvelope), node('span', 'env-note', waiting ? COPY.applicationWaiting : ''));
-  front.append(node('span', 'env-pocket'), label, postage());
+  front.append(node('span', 'env-sides'), node('span', 'env-pocket'), label, postage());
   button.append(back, front);
   button.setAttribute('aria-label', waiting ? `${COPY.rewardsEnvelope}, ${COPY.applicationWaiting}` : COPY.rewardsEnvelope);
   return button;
