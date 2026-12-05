@@ -179,6 +179,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   let edges = [];
   let groups = [];
   let crown = 0;
+  let reach = [[0, 0], [0, 0]];
   let pour = 0;
   let tier = 'rare';
   const rise = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
@@ -588,8 +589,8 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
   // A crew placed round the outline; out is how far outside, facing in or out
-  function crew(rng, count, out, z, facingIn) {
-    const sides = outlineSides(outline);
+  function crew(rng, count, out, z, facingIn, around = outline) {
+    const sides = outlineSides(around);
     const group = new THREE.Group();
     const people = Array.from({ length: count }, (unused, index) => {
       const side = sides[index % sides.length];
@@ -843,8 +844,8 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     const material = keep(new THREE.PointsMaterial({ size: BURST_PX, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     const points = new THREE.Points(geometry, material);
     points.renderOrder = 3;
-    const half = [size[0] / 2 + VEIL_MARGIN_MM, size[1] / 2 + VEIL_MARGIN_MM];
-    const [x0, y0] = centre();
+    const half = [(reach[1][0] - reach[0][0]) / 2 + VEIL_MARGIN_MM, (reach[1][1] - reach[0][1]) / 2 + VEIL_MARGIN_MM];
+    const [x0, y0] = at((reach[0][0] + reach[1][0]) / 2, (reach[0][1] + reach[1][1]) / 2);
     const bursts = Array.from({ length: BURSTS }, () => {
       const angle = rng.next() * Math.PI * 2;
       const reachOut = Math.min(half[0] / Math.max(1e-3, Math.abs(Math.cos(angle))), half[1] / Math.max(1e-3, Math.abs(Math.sin(angle))));
@@ -929,7 +930,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     const group = new THREE.Group();
     const top = Math.max(frame.height, crown, wallTop, 1) + (parts.top && parts.top.rim ? RIM_MM.tall : 0);
     const tall = top + 4;
-    const width = [size[0] + VEIL_MARGIN_MM * 2, size[1] + VEIL_MARGIN_MM * 2];
+    const width = [reach[1][0] - reach[0][0] + VEIL_MARGIN_MM * 2, reach[1][1] - reach[0][1] + VEIL_MARGIN_MM * 2];
     const clothGeometry = keep(new THREE.BoxGeometry(width[0], width[1], tall, 24, 24, 16));
     const spots = clothGeometry.getAttribute('position');
     for (let index = 0; index < spots.count; index++) {
@@ -948,11 +949,12 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     cloth.position.set(-pull.x * edge, -pull.y * edge, tall / 2);
     const pivot = new THREE.Group();
     pivot.add(cloth);
-    const [x0, y0] = centre();
+    const [x0, y0] = at((reach[0][0] + reach[1][0]) / 2, (reach[0][1] + reach[1][1]) / 2);
     const pivotHome = new THREE.Vector3(x0 + pull.x * edge, y0 + pull.y * edge, 0);
     pivot.position.copy(pivotHome);
     pivot.visible = false;
-    const helpers = crew(rng, VEIL_WORKERS, VEIL_MARGIN_MM + 2.2, 0, true);
+    const box2 = [reach[0], [reach[1][0], reach[0][1]], reach[1], [reach[0][0], reach[1][1]]];
+    const helpers = crew(rng, VEIL_WORKERS, VEIL_MARGIN_MM + 2.2, 0, true, box2);
     const bursts = buildBursts(rng, top, begins(beat, 'hits'), begins(beat, 'off'));
     const spots3 = parts.spots;
     group.add(pivot, helpers.group, bursts.points);
@@ -1201,7 +1203,15 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       edges = arrays ? featureEdges(arrays) : [];
       groups = arrays ? featureGroups(arrays, FEATURE_POPS) : [];
       crown = 0;
-      if (arrays) for (let index = 2; index < arrays.positions.length; index += 3) crown = Math.max(crown, arrays.positions[index]);
+      // The piece's reach on the plinth, past its footprint where parts stick out
+      reach = [[0, 0], [size[0], size[1]]];
+      if (arrays) {
+        for (let index = 0; index + 2 < arrays.positions.length; index += 3) {
+          const [x, y, z] = [arrays.positions[index], arrays.positions[index + 1], arrays.positions[index + 2]];
+          crown = Math.max(crown, z);
+          reach = [[Math.min(reach[0][0], x), Math.min(reach[0][1], y)], [Math.max(reach[1][0], x), Math.max(reach[1][1], y)]];
+        }
+      }
       wallTop = walled ? topCut : Math.max(frame.height, crown) + CLOTH_OVER_MM;
       // Lights are added now, off, so the module shader is rebuilt before the build starts
       parts.spots = buildSpots();

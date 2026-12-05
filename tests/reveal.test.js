@@ -1,6 +1,6 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { revealBeats, revealVariant, popAt, ladderOdds, chanceOf, stampTilt, STEP_MS, CHECK_MS, PACE_SPREAD, STAMP_TILT_DEG, CONFETTI, REVEAL_ACTS, BUILD_STAGES, REVEAL_LOOKOUT_MASK } from '../js/core/reveal.js';
+import { revealBeats, revealVariant, popAt, ladderOdds, chanceOf, stampTilt, STEP_MS, CHECK_MS, PACE_SPREAD, STAMP_TILT_DEG, CONFETTI, REVEAL_ACTS, BUILD_STAGES, REVEAL_MASK } from '../js/core/reveal.js';
 import { portCounts, needsOf, pieceExtras } from '../js/core/piecefacts.js';
 import { pieceVariant } from '../js/core/owned.js';
 import { buildRecipe } from '../js/core/recipes.js';
@@ -103,7 +103,7 @@ test('each rarity runs at least its Run F4G length before the stamp, rarer runs 
 });
 
 // Ken, Run F4H: the reveal builds the real module with its windows and signature form, never a plain box
-test('the reveal builds the piece with full facades, the lookout as a balcony and debug heights kept', () => {
+test('the reveal builds the piece with full facades, the lookout as a railed deck on its column and debug heights kept', () => {
   const glass = (variant) => buildRecipe(variant, 0.2, { dress: true, forms: true }).ops.filter((op) => op.group === 'glass').length;
   for (const family of ['housing', 'studio', 'gym', 'foodstall']) {
     const fp = family === 'studio' ? '1x2' : family === 'gym' ? '2x2' : '1x1';
@@ -113,9 +113,11 @@ test('the reveal builds the piece with full facades, the lookout as a balcony an
     assert.equal(variantKey(pieceVariant(piece)), variantKey(pieceVariant({ ...piece })), 'stored keys are unchanged');
   }
   const lookout = revealVariant({ family: 'lookout', fp: '1x1', seed: 7 });
-  assert.equal(lookout.mask, REVEAL_LOOKOUT_MASK);
+  assert.equal(lookout.mask, REVEAL_MASK);
   const steel = buildRecipe(lookout, 0.2, { dress: true, forms: true }).ops.filter((op) => op.group === 'steel').length;
-  assert.equal(steel, 3, 'rails on three sides, a wall pier on the fourth');
+  assert.equal(steel, 4, 'rails on all four sides, standing on its own column');
+  const stored = buildRecipe(pieceVariant({ family: 'lookout', fp: '1x1', seed: 7 }), 0.2, { dress: true, forms: true }).ops.filter((op) => op.group === 'steel').length;
+  assert.equal(stored, 0, 'the stored lookout has no rails: a deck walled in on every side');
   assert.equal(revealVariant({ family: 'foodstall', fp: '1x1', seed: 7, h: 2 }).h, 2);
   assert.equal(revealVariant({ family: 'foodstall', fp: '1x1', seed: 7, h: 9 }).h, 1, 'a height outside the family range is ignored');
   assert.equal(revealVariant({ family: 'nothing', fp: '1x1' }), null);

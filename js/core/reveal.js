@@ -25,18 +25,17 @@ export const STEP_MS = {
 export const PACE_SPREAD = 0.06; // each beat runs up to this much shorter or longer
 export const STAMP_TILT_DEG = [0.8, 2.6]; // stamp tilt range either way
 export const CONFETTI = { common: 0, rare: 26, landmark: 52, exotic: 96 }; // confetti pieces; Commons get a dust puff
-export const REVEAL_LOOKOUT_MASK = 13; // the lookout's wall pier on the far side, rails on three
+export const REVEAL_MASK = 15; // every side a facade; a lookout stands free with rails all round
 const PACE_SALT = 0x2e7a; // pacing stream apart from the look seed
 const TILT_SALT = 0x5a3b; // tilt stream apart from pacing
 
-// The piece as the reveal builds it: full facades, a lookout as a balcony, debug heights kept
+// The piece as the reveal builds it: full facades, a lookout free standing, debug heights kept
 export function revealVariant(piece) {
   const plain = pieceVariant(piece);
   if (!plain) return null;
   const family = FAMILIES[piece.family];
   const tall = Number.isInteger(piece.h) && piece.h >= family.minStories && piece.h <= family.maxStories ? piece.h : plain.h;
-  const mask = piece.family === 'lookout' ? REVEAL_LOOKOUT_MASK : 15;
-  return normalizeVariant({ ...plain, h: tall, mask });
+  return normalizeVariant({ ...plain, h: tall, mask: REVEAL_MASK });
 }
 
 // Reveal beats: build stages with checks inside, then stamps
