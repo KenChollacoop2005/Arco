@@ -46,7 +46,6 @@ export function revealBeats(rarity, seed = 1) {
   const beats = [];
   let at = 0;
   let climbing = true;
-  let first = true;
   const add = (phase, list, extra = {}) => {
     const pace = 1 + (rng.next() * 2 - 1) * PACE_SPREAD;
     const steps = {};
@@ -60,13 +59,11 @@ export function revealBeats(rarity, seed = 1) {
     at += ms;
   };
   const plain = (table) => Object.entries(table);
-  // One check: pause, then a charge on later climbs
+  // One check: pause, then a charge when it climbs
   const check = (tier) => {
     const pass = RESIDENT_RARITIES.indexOf(tier) <= top;
-    const charge = pass && !first;
-    first = false;
     climbing = pass;
-    const lead = [['pause', CHECK_MS.pause], ...(charge ? [['charge', CHECK_MS.charge]] : [])];
+    const lead = [['pause', CHECK_MS.pause], ...(pass ? [['charge', CHECK_MS.charge]] : [])];
     return { lead, extra: { check: tier, pass, ...(pass ? { act: REVEAL_ACTS[tier] } : {}) } };
   };
   add('stakes', plain(STEP_MS.stakes));
@@ -93,10 +90,8 @@ export function revealBeats(rarity, seed = 1) {
 
 // When a check's glow pops; null if it holds
 export function popAt(beat) {
-  if (!beat.check || !beat.steps.pause) return null;
-  const firstCheck = beat.check === CHECKS.walls;
-  if (!firstCheck && !beat.steps.charge) return null;
-  return (beat.steps.charge || beat.steps.pause)[1];
+  if (!beat.check || !beat.steps.charge) return null;
+  return beat.steps.charge[1];
 }
 
 // Stamp tilt in degrees, a degree or two either way, different per seed

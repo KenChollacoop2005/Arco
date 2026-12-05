@@ -1215,25 +1215,27 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .reveal-page[data-tier='rare'] { --tier: var(--resident-rare); }
 .reveal-page[data-tier='landmark'] { --tier: var(--resident-landmark); }
 .reveal-page[data-tier='exotic'] { --tier: var(--resident-exotic); }
-/* Edge glow: none at first; each check holds, a later climb charges up to the peak, then the glow eases into the new colour at rest */
-.reveal-glow { --glow-blur: calc(34px + var(--level) * 20px); --glow-spread: calc(2px + var(--level) * 4px); --peak-blur: calc(60px + var(--level) * 42px); --peak-spread: calc(8px + var(--level) * 12px); --glow-colour: color-mix(in srgb, var(--tier) 72%, transparent); position: absolute; inset: -18px; z-index: 2; pointer-events: none; opacity: 0.6; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); }
+/* Edge glow: grey rises with the sketch; each climb charges, pops a little past the next stage and settles there, further in and stronger */
+@property --at { syntax: '<number>'; inherits: false; initial-value: 0; }
+.reveal-glow { --at: var(--level); --glow-colour: color-mix(in srgb, var(--tier) 80%, transparent); position: absolute; inset: -18px; z-index: 2; pointer-events: none; opacity: calc(0.45 + var(--at) * 0.17); box-shadow: inset 0 0 calc(36px + var(--at) * 44px) calc(2px + var(--at) * 16px) var(--glow-colour); }
 .reveal-page[data-glow='none'] .reveal-glow { opacity: 0; }
-.reveal-page[data-glow='pop'] .reveal-glow { animation: reveal-pop-a 1100ms ease-in-out; }
-.reveal-page[data-glow='pop-again'] .reveal-glow { animation: reveal-pop-b 1100ms ease-in-out; }
-.reveal-page[data-lift='peak'][data-glow='pop'] .reveal-glow { animation: reveal-land-a 900ms ease-out; }
-.reveal-page[data-lift='peak'][data-glow='pop-again'] .reveal-glow { animation: reveal-land-b 900ms ease-out; }
-@keyframes reveal-land-a { from { opacity: 0.8; box-shadow: inset 0 0 var(--peak-blur) var(--peak-spread) var(--glow-colour); } to { opacity: 0.6; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } }
-@keyframes reveal-land-b { from { opacity: 0.8; box-shadow: inset 0 0 var(--peak-blur) var(--peak-spread) var(--glow-colour); } to { opacity: 0.6; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } }
-.reveal-page[data-glow^='charge'] .reveal-glow { animation: reveal-charge var(--charge, 950ms) ease-in-out forwards, reveal-shudder 140ms ease-in-out infinite alternate; }
-@keyframes reveal-pop-a { 0% { opacity: 0.25; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } 45% { opacity: 0.8; box-shadow: inset 0 0 var(--peak-blur) var(--peak-spread) var(--glow-colour); } 100% { opacity: 0.6; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } }
-@keyframes reveal-pop-b { 0% { opacity: 0.25; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } 45% { opacity: 0.8; box-shadow: inset 0 0 var(--peak-blur) var(--peak-spread) var(--glow-colour); } 100% { opacity: 0.6; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); } }
-@keyframes reveal-charge {
-  0% { opacity: 0.6; box-shadow: inset 0 0 var(--glow-blur) var(--glow-spread) var(--glow-colour); }
-  40% { opacity: 0.66; box-shadow: inset 0 0 calc((var(--glow-blur) * 2 + var(--peak-blur)) / 3) calc((var(--glow-spread) * 2 + var(--peak-spread)) / 3) var(--glow-colour); }
-  70% { opacity: 0.74; box-shadow: inset 0 0 calc((var(--glow-blur) + var(--peak-blur) * 2) / 3) calc((var(--glow-spread) + var(--peak-spread) * 2) / 3) var(--glow-colour); }
-  100% { opacity: 0.8; box-shadow: inset 0 0 var(--peak-blur) var(--peak-spread) var(--glow-colour); }
+.reveal-page[data-glow='rise'] .reveal-glow { animation: reveal-glow-in 2200ms ease-out; }
+.reveal-page[data-glow^='charge'] .reveal-glow { animation: reveal-charge var(--charge, 950ms) cubic-bezier(0.5, 0, 0.75, 0.6) forwards, reveal-shudder 160ms ease-in-out infinite alternate; }
+.reveal-page[data-glow='pop'] .reveal-glow { animation: reveal-pop-a 1000ms linear; }
+.reveal-page[data-glow='pop-again'] .reveal-glow { animation: reveal-pop-b 1000ms linear; }
+@keyframes reveal-glow-in { from { opacity: 0; } }
+@keyframes reveal-charge { from { --at: var(--level); } to { --at: calc(var(--level) + 0.45); } }
+@keyframes reveal-pop-a {
+  0% { --at: calc(var(--level) - 0.55); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  45% { --at: calc(var(--level) + 0.4); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  100% { --at: var(--level); }
 }
-@keyframes reveal-shudder { from { transform: translate(-1.5px, 1px); } to { transform: translate(1.5px, -1px); } }
+@keyframes reveal-pop-b {
+  0% { --at: calc(var(--level) - 0.55); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  45% { --at: calc(var(--level) + 0.4); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  100% { --at: var(--level); }
+}
+@keyframes reveal-shudder { from { transform: translate(-1px, 1px); } to { transform: translate(1px, -1px); } }
 @keyframes reveal-in { from { opacity: 0; } to { opacity: 1; } }
 .reveal-slot { position: absolute; inset: 0; z-index: 1; }
 .reveal-slot .showroom-stage { width: 100%; height: 100%; border: 0; background: none; }

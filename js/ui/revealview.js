@@ -173,7 +173,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     actions.hidden = false;
     collection.focus();
   }
-  // A check: pause, charge on later climbs, pop
+  // A check that climbs: pause, charge, pop to the next stage
   function runCheck(beat) {
     const pop = popAt(beat);
     if (pop === null) return;
@@ -185,14 +185,14 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     }
     timers.push(later(() => {
       if (!open || done) return;
-      setLevel(beat.pass ? RESIDENT_RARITIES.indexOf(beat.check) : 0);
-      page.dataset.lift = beat.steps.charge ? 'peak' : 'rest';
+      setLevel(RESIDENT_RARITIES.indexOf(beat.check));
       setGlow('pop');
     }, pop));
   }
   function play(beat) {
     if (!open) return;
     page.dataset.phase = beat.phase;
+    if (beat.phase === 'frame') setGlow('rise');
     if (beat.check) runCheck(beat);
     if (beat.phase === 'stamp') land();
     else if (beat.phase === 'chance') chance.hidden = false;

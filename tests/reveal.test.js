@@ -50,14 +50,11 @@ test('every check passes up to the real rarity, the next one fades, and nothing 
   }
 });
 
-// Ken, Run F4H: the first check always pops (grey or blue); a later check charges up only when it climbs, else the glow just stays
-test('the first check pops at once after its pause, later climbs charge up first, a final check only holds', () => {
+// Ken, Run F4I: every step up is one charge then pop; a check that does not climb only holds
+test('every climbing check charges up then pops, a check that does not climb only holds', () => {
   for (const rarity of RESIDENT_RARITIES) {
     const checks = revealBeats(rarity, 5).filter((beat) => beat.check);
-    const [first, ...later] = checks;
-    assert.equal(first.steps.charge, undefined, 'the first check never charges');
-    assert.equal(popAt(first), first.steps.pause[1], `${rarity} first pop right after the pause`);
-    for (const beat of later) {
+    for (const beat of checks) {
       if (beat.pass) {
         assert.ok(beat.steps.charge[0] === beat.steps.pause[1], 'charge follows the pause');
         assert.equal(popAt(beat), beat.steps.charge[1], 'the pop ends the charge');
@@ -203,7 +200,7 @@ test('reduced motion lands at the end: stamps, chance, drawer, Close and two bot
   assert.equal(document.body.classList.contains('has-reveal'), false);
 });
 
-test('the played reveal runs each build stage, the passed upgrades and the stamp, ending on the real rarity (Ken, Run F4H glow)', async () => {
+test('the played reveal runs each build stage, the passed upgrades and the stamp, ending on the real rarity (Ken, Run F4I glow)', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const { page, played } = await openOne({ piece: { family: 'library', fp: '2x2', seed: 3, rarity: 'landmark' }, reducedMotion: false });
@@ -219,15 +216,15 @@ test('the played reveal runs each build stage, the passed upgrades and the stamp
     assert.equal(page.dataset.phase, 'done');
     assert.equal(page.dataset.tier, 'landmark');
     assert.equal(page.style['--level'], '2');
-    assert.deepEqual(glows.map((glow) => glow.replace('-again', '')), ['none', 'pop', 'charge', 'pop'], 'no colour, blue pop, charge, marigold pop, then it stays');
+    assert.deepEqual(glows.map((glow) => glow.replace('-again', '')), ['none', 'rise', 'charge', 'pop', 'charge', 'pop'], 'grey rises, charge, blue pop, charge, marigold pop, then it stays');
     assert.ok(page.querySelector('.reveal-confetti').children.length === CONFETTI.landmark);
   } finally {
     mock.timers.reset();
   }
 });
 
-// Ken, Run F4H: a Common's first check pops grey and nothing more
-test('a played Common pops grey once and never charges', async () => {
+// Ken, Run F4I: a Common's grey glow rises with the sketch and nothing more
+test('a played Common rises grey once and never charges', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const { page } = await openOne({ piece: { family: 'housing', fp: '1x1', seed: 3, rarity: 'common' }, reducedMotion: false });
@@ -239,7 +236,7 @@ test('a played Common pops grey once and never charges', async () => {
       mock.timers.tick(50);
       if (glows.at(-1) !== page.dataset.glow) glows.push(page.dataset.glow);
     }
-    assert.deepEqual(glows, ['none', 'pop']);
+    assert.deepEqual(glows, ['none', 'rise']);
     assert.equal(page.dataset.tier, 'common');
   } finally {
     mock.timers.reset();
