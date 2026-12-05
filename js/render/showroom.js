@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { OrbitControls } from '../../vendor/three/OrbitControls.js';
 import { CELL_MM, STORY_MM, MAX_MODULE_STORIES, SHOWROOM_IDLE_MS, SHOWROOM_EASE_MS, SHOWROOM_SPIN } from '../config.js';
 import { FOOTPRINTS, footprintSize } from '../core/grid.js';
-import { createModuleMaterials, createPlinthMaterial, STATE_NORMAL } from './materials.js';
+import { createModuleMaterials, createPlinthMaterial, STATE_NORMAL, SKETCH_END, sharedUniforms } from './materials.js';
 import { timeLights } from './scene.js';
 
 const LIP_MM = 6; // showroom plinth past the largest footprint
@@ -26,7 +26,9 @@ const ANIM_SIZE = 4; // floats per instance: start, state, height, tone
 const NEUTRAL_TONE = 0.5; // concrete tone of the showroom piece
 const MAX_PIXEL_RATIO = 2; // render scale cap
 const FIGURE_FILL = 0.55; // resident figure share of the view height
-const DRAWN_MM = 1e5; // draw line far above any module
+const HIDDEN_START = 1e9; // build animation not started: nothing shows
+const TALL_SHARE = 0.6; // share of a height that must fit above the view centre
+const WIDTH_PAD = 1.05; // plinth width kept on screen when staged
 
 // Radius that fits any footprint turned any way, in mm
 const largest = Math.max(...Object.keys(FOOTPRINTS).map((id) => Math.hypot(...footprintSize(id, 0)))) * CELL_MM;
@@ -39,8 +41,6 @@ export function createShowroom(canvas, reducedMotion) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   renderer.setClearColor(0x000000, 0);
-  // Only the reveal's draw line clips here, never the main view's section cut
-  renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   const fill = new THREE.HemisphereLight(SHOW_SKY, SHOW_GROUND, FILL_INTENSITY);
   fill.position.set(0, 0, 1);
@@ -64,9 +64,12 @@ export function createShowroom(canvas, reducedMotion) {
   controls.autoRotate = !reducedMotion;
   controls.autoRotateSpeed = SHOWROOM_SPIN;
   const materials = createModuleMaterials();
-  const drawLine = new THREE.Plane(new THREE.Vector3(0, 0, -1), DRAWN_MM);
-  materials.lit.clippingPlanes = [drawLine];
+  materials.lit.clippingPlanes = [];
   let turning = true;
+  let staged = null;
+  let pour = null;
+  let frame0 = [0, 0];
+  const frameCallbacks = new Set();
   let piece = null;
   let active = false;
   let idleTimer = 0;
@@ -74,6 +77,15 @@ export function createShowroom(canvas, reducedMotion) {
   let height = 0;
   let homeZoom = 1;
   const reach = Math.max(SHOWROOM_RADIUS_MM, MAX_MODULE_STORIES * STORY_MM * 0.6) * FRAME_PAD;
+
+  // Staged zoom: the asked zoom, held down so the piece, its headroom and the plinth width fit
+  function stagedZoom() {
+    if (!staged) return 1;
+    const aspect = canvas.clientWidth && canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 1;
+    const tall = reach / ((height + staged.headroom) * TALL_SHARE);
+    const wide = (reach * Math.max(1, aspect)) / (SHOWROOM_RADIUS_MM * WIDTH_PAD);
+    return Math.min(staged.zoom, tall, wide);
+  }
 
   // Default angle around the model's middle
   function home() {
@@ -134,8 +146,19 @@ export function createShowroom(canvas, reducedMotion) {
         controls.autoRotate = turning && !reducedMotion;
       }
     }
+    if (piece && pour !== null) setStart(pour);
+    for (const callback of frameCallbacks) callback(now);
     controls.update();
     renderer.render(scene, camera);
+  }
+
+  // Build animation start for a pour share: 0 hidden, 1 set; null for a finished piece
+  function setStart(share) {
+    const anim = piece && piece.geometry && piece.geometry.getAttribute('aAnim');
+    if (!anim) return;
+    const start = share === null ? DONE_START : share <= 0 ? HIDDEN_START : sharedUniforms.uTime.value - (SKETCH_END + (1 - SKETCH_END) * Math.min(1, share)) * sharedUniforms.uDuration.value;
+    anim.setX(0, start);
+    anim.needsUpdate = true;
   }
 
   function dropPiece() {
@@ -151,9 +174,9 @@ export function createShowroom(canvas, reducedMotion) {
     // part from the module view cache, null to clear
     show(part, variant) {
       dropPiece();
-      homeZoom = 1;
-      controls.maxZoom = MAX_ZOOM;
       height = variant ? variant.h * STORY_MM : 0;
+      homeZoom = stagedZoom();
+      controls.maxZoom = Math.max(MAX_ZOOM, homeZoom);
       if (part && variant) {
         const geometry = new THREE.BufferGeometry();
         for (const name of ['position', 'color', 'aMeta']) geometry.setAttribute(name, part.geometry.getAttribute(name));
@@ -164,18 +187,38 @@ export function createShowroom(canvas, reducedMotion) {
         piece = new THREE.InstancedMesh(geometry, materials.lit, 1);
         // Centre the footprint on the plinth
         const box = part.geometry.boundingBox;
-        piece.setMatrixAt(0, new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2, 0));
+        frame0 = [-(box.min.x + box.max.x) / 2, -(box.min.y + box.max.y) / 2];
+        piece.setMatrixAt(0, new THREE.Matrix4().makeTranslation(frame0[0], frame0[1], 0));
         piece.frustumCulled = false;
         scene.add(piece);
+        setStart(pour);
       }
       clearTimeout(idleTimer);
       ease = null;
       controls.autoRotate = turning && !reducedMotion;
       settle();
     },
-    // Module drawn up to this share of its height, 1 for all of it
-    drawTo(share) {
-      drawLine.constant = share >= 1 ? DRAWN_MM : share * height;
+    // Concrete pour share of the piece: 0 hidden, 1 set, null finished
+    setPour(share) {
+      pour = share;
+      setStart(share);
+    },
+    // Reveal staging: zoom, spin share and headroom in mm, kept for the next piece; null ends it
+    stage(settings) {
+      staged = settings;
+      fit();
+      homeZoom = stagedZoom();
+      controls.maxZoom = Math.max(MAX_ZOOM, homeZoom);
+      controls.autoRotateSpeed = SHOWROOM_SPIN * (settings ? settings.spin : 1);
+      settle();
+    },
+    // Where the piece sits: footprint offset in mm and height
+    pieceFrame: () => ({ offset: frame0.slice(), height }),
+    scene,
+    // Called every drawn frame with the time; returns a remover
+    onFrame(callback) {
+      frameCallbacks.add(callback);
+      return () => frameCallbacks.delete(callback);
     },
     // Slow turn on or off; off also eases the view home
     setTurning(on) {

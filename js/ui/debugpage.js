@@ -17,6 +17,7 @@ const TIERS = ['common', 'rare', 'landmark', 'exotic']; // every resident tier
 const FAKE_PLAYER = { name: 'drafter', playerId: 4242 }; // the applicant on every fake form
 const FAKE_DATE = '2026-12-01'; // fake Daily date on the form
 const FAKE_NAMES = ['Ada Vance', 'Bo Lind', 'Cy Dorn', 'Di Marsh', 'Eli Root']; // fake applicants
+const FAKE_PIECE_SEED = 7; // first fake Delivery piece seed
 const EVENT_FIXTURE = 'fixture'; // an event id with no colour of its own: the plain event mark
 
 function node(tag, className, text) {
@@ -113,7 +114,9 @@ export function openDebugPage(hooks) {
     openDelivery: () => hooks.revealPiece(fakePiece('rare')),
     reducedMotion: hooks.reducedMotion,
   });
-  const fakePiece = (rarity) => ({ id: -1, family: 'library', fp: '2x2', seed: 7, rarity });
+  // A new seed each play, so pacing and stamp tilt vary like real openings
+  let plays = 0;
+  const fakePiece = (rarity) => ({ id: -1, family: 'library', fp: '2x2', seed: FAKE_PIECE_SEED + plays++, rarity });
 
   // The envelope sits on a stand-in results card; a press plays the swoop and the form
   function envelope(reward) {

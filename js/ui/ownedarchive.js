@@ -5,7 +5,8 @@ import { applicationWaiting } from '../core/application.js';
 import { openReveal } from './revealview.js';
 import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
-import { later } from './motionclock.js';
+import { later, motion } from './motionclock.js';
+import { createRevealProps } from '../render/revealprops.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
 
@@ -40,7 +41,7 @@ export function pieceCard(piece, onPress) {
 }
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
-// hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward), reducedMotion()
+// hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward), reducedMotion(), goArcology()
 export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
   const query = (selector) => document.querySelector(selector);
   const stage = query('#showroomStage');
@@ -63,7 +64,7 @@ export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
     return archive.showPiece(pieceVariant(piece));
   }
 
-  // The reveal over the app; Keep leaves the module on the plinth, Close goes back to what was shown
+  // The reveal over the app; See in Collection leaves the piece on the plinth, Close goes back, or on to the Arcology
   function reveal(piece) {
     clearReveal();
     hooks.leaveResident();
@@ -71,17 +72,23 @@ export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
     render();
     const name = pieceName(piece);
     const ready = archive.showPiece(pieceVariant(piece));
+    const back = () => {
+      revealing = null;
+      shownPiece = null;
+      render();
+      archive.reshow();
+    };
     revealing = openReveal({
-      stage, showroom, name, rarity: pieceRarity(piece), seed: piece.seed, ready, reducedMotion: hooks.reducedMotion(),
-      onKeep() {
+      stage, showroom, piece, name, seed: piece.seed, ready, reducedMotion: hooks.reducedMotion(),
+      props: createRevealProps(showroom, { rate: () => motion.rate }),
+      onCollection() {
         revealing = null;
         query('#archiveStatus').textContent = fill(COPY.revealKept, { name });
       },
-      onClose() {
-        revealing = null;
-        shownPiece = null;
-        render();
-        archive.reshow();
+      onClose: back,
+      onArcology() {
+        back();
+        hooks.goArcology();
       },
     });
   }

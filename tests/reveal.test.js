@@ -1,83 +1,159 @@
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { revealBeats, ladderOdds, gapRange, FIRST_TIER_MS } from '../js/core/reveal.js';
+import { revealBeats, ladderOdds, chanceOf, stampTilt, BEAT_MS, PACE_SPREAD, STAMP_TILT_DEG, CONFETTI, REVEAL_ACTS } from '../js/core/reveal.js';
+import { portCounts, needsOf, pieceExtras } from '../js/core/piecefacts.js';
+import { pieceVariant } from '../js/core/owned.js';
 import { RESIDENT_RARITIES, DELIVERY_RARITY_ODDS } from '../js/config.js';
 import { installFakeDom } from './fakedom.js';
 
-const tiersOf = (beats) => beats.filter((beat) => beat.phase === 'tier').map((beat) => beat.tier);
+const phases = (beats) => beats.map((beat) => beat.phase);
+const ACTS = Object.values(REVEAL_ACTS);
+const SEEDS = [1, 2, 3, 77, 1234];
 
-test('the rarity climbs one rung at a time and stops at the real rarity, never past it', () => {
+// Ken, Run F4F: survey, sketch, a pulse, then one act per step up, never past the server's rarity
+test('the acts play in tier order up to the real rarity and never past it', () => {
   for (const [index, rarity] of RESIDENT_RARITIES.entries()) {
-    const beats = revealBeats(rarity, 77);
-    assert.deepEqual(tiersOf(beats), RESIDENT_RARITIES.slice(0, index + 1), rarity);
-    assert.deepEqual(beats.slice(-2).map((beat) => beat.phase), ['stamp', 'turn']);
-    assert.ok(beats.slice(-2).every((beat) => beat.tier === rarity));
+    for (const seed of SEEDS) {
+      const beats = revealBeats(rarity, seed);
+      assert.deepEqual(beats.filter((beat) => ACTS.includes(beat.phase)).map((beat) => beat.tier), RESIDENT_RARITIES.slice(1, index + 1), rarity);
+      assert.deepEqual(beats.filter((beat) => beat.phase === 'flare').map((beat) => beat.tier), RESIDENT_RARITIES.slice(1, index + 1));
+      assert.deepEqual(phases(beats).slice(0, 2), ['survey', 'sketch']);
+      assert.deepEqual(phases(beats).slice(-5), ['fill', 'stamp', 'chance', 'drawer', 'done']);
+      assert.ok(beats.slice(-5).every((beat) => beat.tier === rarity));
+    }
+  }
+  assert.deepEqual(phases(revealBeats('common', 4)), ['survey', 'sketch', 'pulse', 'fade', 'fill', 'stamp', 'chance', 'drawer', 'done']);
+});
+
+// Ken, Run F4F: never fake a step; a pulse that fades really is the end
+test('every pulse leads to a flare except the last, which fades, and nothing climbs after a fade', () => {
+  for (const rarity of RESIDENT_RARITIES) {
+    const list = phases(revealBeats(rarity, 9));
+    const top = RESIDENT_RARITIES.indexOf(rarity);
+    const pulses = list.flatMap((phase, index) => (phase === 'pulse' ? [index] : []));
+    const atTop = top === RESIDENT_RARITIES.length - 1;
+    assert.equal(pulses.length, top + (atTop ? 0 : 1), rarity);
+    pulses.forEach((at, index) => assert.equal(list[at + 1], index < top ? 'flare' : 'fade', `${rarity} pulse ${index}`));
+    assert.equal(list.includes('fade'), !atTop);
+    if (!atTop) assert.ok(list.slice(list.indexOf('fade')).every((phase) => phase !== 'flare' && !ACTS.includes(phase)));
   }
 });
 
-// Ken, Run F4E: plinth, then the pencil sketch, then linework, then the climb
-test('plinth, sketch and linework come first, in order, and every beat is later than the one before', () => {
-  const beats = revealBeats('exotic', 5);
-  assert.deepEqual(beats.slice(0, 3).map((beat) => beat.phase), ['plinth', 'sketch', 'firm']);
-  assert.equal(beats[0].at, 0);
-  for (let index = 1; index < beats.length; index++) assert.ok(beats[index].at > beats[index - 1].at);
-  assert.equal(beats.find((beat) => beat.phase === 'tier').at, FIRST_TIER_MS);
-});
-
-test('pacing varies with the seed, slows at each rung, and replays the same for one seed', () => {
-  const gaps = (seed) => {
-    const times = revealBeats('exotic', seed).filter((beat) => beat.phase === 'tier').map((beat) => beat.at);
-    return times.slice(1).map((at, index) => at - times[index]);
-  };
-  assert.deepEqual(gaps(9), gaps(9));
-  assert.notDeepEqual(gaps(9), gaps(10));
-  const top = RESIDENT_RARITIES.length - 1;
-  for (const seed of [1, 2, 3, 99, 1234]) {
-    gaps(seed).forEach((gap, index) => {
-      const [low, high] = gapRange(index + 1, top);
-      assert.ok(gap >= low - 1 && gap <= high + 1, `gap ${gap}`);
-    });
+test('beats follow each other with no gap, pacing varies with the seed and replays the same for one seed', () => {
+  for (const seed of SEEDS) {
+    const beats = revealBeats('exotic', seed);
+    assert.equal(beats[0].at, 0);
+    for (let index = 1; index < beats.length; index++) assert.equal(beats[index].at, beats[index - 1].at + beats[index - 1].ms);
+    for (const beat of beats) {
+      const base = BEAT_MS[beat.phase];
+      if (beat.phase === 'done') continue;
+      const [low, high] = Array.isArray(base) ? base : [base, base];
+      assert.ok(beat.ms >= Math.floor(low * (1 - PACE_SPREAD)) && beat.ms <= Math.ceil(high * (1 + PACE_SPREAD)), `${beat.phase} ${beat.ms}`);
+    }
   }
-  for (let index = 2; index <= top; index++) assert.ok(gapRange(index, top)[0] > gapRange(index - 1, top)[0], 'each rung waits longer');
+  assert.deepEqual(revealBeats('landmark', 9), revealBeats('landmark', 9));
+  assert.notDeepEqual(revealBeats('landmark', 9).map((beat) => beat.ms), revealBeats('landmark', 10).map((beat) => beat.ms));
 });
 
-test('the ladder shows each tier with its chance from the module rarity odds, Common taking the rest', () => {
+test('the stamp tilts a degree or two either way, differently per seed; confetti grows with rarity', () => {
+  const tilts = Array.from({ length: 40 }, (unused, seed) => stampTilt(seed + 1));
+  for (const tilt of tilts) assert.ok(Math.abs(tilt) >= STAMP_TILT_DEG[0] - 0.05 && Math.abs(tilt) <= STAMP_TILT_DEG[1] + 0.05, String(tilt));
+  assert.ok(tilts.some((tilt) => tilt < 0) && tilts.some((tilt) => tilt > 0));
+  assert.ok(new Set(tilts).size > 20);
+  assert.equal(CONFETTI.common, 0, 'Commons get a dust puff');
+  for (let index = 1; index < RESIDENT_RARITIES.length; index++) assert.ok(CONFETTI[RESIDENT_RARITIES[index]] > CONFETTI[RESIDENT_RARITIES[index - 1]]);
+});
+
+test('the chance stamp reads each tier from the module rarity odds, Common taking the rest', () => {
   const rungs = ladderOdds(DELIVERY_RARITY_ODDS);
   assert.deepEqual(rungs.map((rung) => rung.rarity), RESIDENT_RARITIES);
-  assert.equal(rungs.find((rung) => rung.rarity === 'rare').chance, DELIVERY_RARITY_ODDS.rare);
   assert.ok(Math.abs(rungs.reduce((sum, rung) => sum + rung.chance, 0) - 1) < 1e-9);
+  assert.equal(chanceOf(DELIVERY_RARITY_ODDS, 'landmark'), DELIVERY_RARITY_ODDS.landmark);
 });
 
-test('the overlay borrows the stage, ends on the real rarity with Keep and Close, and puts the stage back', async () => {
+test('the drawer facts: ports by type, what a piece needs, specials and quirks', () => {
+  const variant = (family) => pieceVariant({ family, fp: '1x1', seed: 7 });
+  assert.deepEqual(portCounts(variant('tank')), [{ type: 'water-in', count: 1 }, { type: 'water-out', count: 1 }]);
+  assert.deepEqual(needsOf(variant('housing')), ['water', 'power']);
+  assert.deepEqual(needsOf(variant('generator')), []);
+  assert.deepEqual(needsOf(variant('tank')), [], 'a tank holds water, it does not need it');
+  assert.deepEqual(pieceExtras({ family: 'library', seed: 7, rarity: 'rare' }), { special: null, amenity: 'library', quirk: null });
+  assert.equal(pieceExtras({ family: 'tank', seed: 7, quirk: 'patched' }).quirk, 'patched');
+});
+
+function fakeStage() {
+  const calls = [];
+  const showroom = {
+    setPour: (share) => calls.push(['pour', share]),
+    setTurning: (on) => calls.push(['turn', on]),
+    stage: (settings) => calls.push(['stage', settings && settings.spin]),
+  };
+  const played = [];
+  const props = { begin: () => played.push('begin'), play: (phase) => played.push(phase), clear: () => played.push('clear'), dispose: () => played.push('dispose') };
+  return { calls, showroom, props, played };
+}
+
+async function openOne(options) {
   installFakeDom();
-  globalThis.requestAnimationFrame ??= () => 0;
-  globalThis.cancelAnimationFrame ??= () => {};
-  const { openReveal, revealLadder, lightRungs, oddsText } = await import('../js/ui/revealview.js');
-  assert.equal(oddsText(0.73), '73%');
-  const ladder = revealLadder();
-  lightRungs(ladder, 1);
-  assert.deepEqual(ladder.children.map((rung) => [rung.classList.contains('is-lit'), rung.classList.contains('is-current')]), [[true, false], [true, true], [false, false], [false, false]]);
+  const { openReveal } = await import('../js/ui/revealview.js');
   const holder = document.createElement('div');
   const stage = document.createElement('div');
   holder.append(stage);
   document.body.append(holder);
-  const calls = [];
-  const showroom = { drawTo: (share) => calls.push(['draw', share]), setTurning: (on) => calls.push(['turn', on]) };
-  let kept = false;
-  const view = openReveal({ stage, showroom, name: 'Library', rarity: 'landmark', seed: 3, ready: null, reducedMotion: true, onKeep: () => { kept = true; } });
-  await Promise.resolve();
-  await Promise.resolve();
+  const fake = fakeStage();
+  const view = openReveal({ stage, showroom: fake.showroom, props: fake.props, name: 'Library', seed: 3, ready: null, ...options });
   const page = document.body.children.find((child) => child.className === 'reveal-page');
-  assert.ok(page, 'overlay open');
-  assert.equal(page.dataset.phase, 'turn');
+  return { ...fake, view, page, holder, stage };
+}
+
+test('reduced motion lands at the end: stamps, chance, drawer, Close and two bottom buttons, no Keep', async () => {
+  let arcology = 0;
+  const { page, view, calls, played, holder, stage } = await openOne({ piece: { family: 'tank', fp: '1x1', seed: 7, rarity: 'landmark' }, reducedMotion: true, onArcology: () => { arcology++; } });
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(page.dataset.phase, 'done');
   assert.equal(page.dataset.tier, 'landmark');
-  assert.ok(document.body.classList.contains('has-reveal'));
-  assert.deepEqual(calls.slice(0, 2), [['turn', false], ['draw', 0]]);
-  assert.deepEqual(calls.slice(-1), [['turn', true]]);
-  const keep = page.querySelector('.reveal-actions').children[0];
-  keep.click();
-  assert.equal(kept, true);
+  assert.equal(page.querySelector('.reveal-stamp').hidden, false);
+  assert.equal(page.querySelector('.reveal-chance').textContent, '6%');
+  assert.ok(page.querySelector('.reveal-drawer').classList.contains('is-open'));
+  const facts = page.querySelector('.reveal-facts').children.map((item) => item.textContent);
+  assert.deepEqual(facts, ['Rarity', 'Landmark', 'Special', 'None', 'Ports', '1 Water in, 1 Water out', 'Needs', 'Nothing']);
+  const buttons = page.querySelector('.reveal-actions').children.map((button) => button.textContent);
+  assert.deepEqual(buttons, ['See in Collection', 'Go to Arcology']);
+  assert.ok(page.querySelector('.reveal-close'));
+  assert.ok(!JSON.stringify(page.all.map((element) => element.textContent)).includes('Keep'));
+  assert.ok(!page.querySelector('.reveal-ladder'), 'no rarity bar');
+  assert.equal(page.querySelector('.reveal-confetti'), null, 'no confetti with reduced motion');
+  assert.deepEqual(calls.slice(0, 3), [['stage', 0.75], ['turn', false], ['pour', 0]]);
+  assert.deepEqual(played, ['begin', 'clear']);
+  page.querySelector('.reveal-actions').children[1].click();
+  assert.equal(arcology, 1);
   assert.equal(view.isOpen(), false);
   assert.equal(stage.parentNode, holder, 'stage put back');
+  assert.deepEqual(calls.slice(-3), [['pour', null], ['stage', null], ['turn', true]]);
+  assert.ok(played.includes('dispose'));
   assert.equal(document.body.classList.contains('has-reveal'), false);
+});
+
+test('the played reveal runs survey, sketch, each earned act, then the fill, ending on the real rarity', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { page, played } = await openOne({ piece: { family: 'library', fp: '2x2', seed: 3, rarity: 'landmark' }, reducedMotion: false });
+    await Promise.resolve();
+    await Promise.resolve();
+    const glows = [];
+    const last = revealBeats('landmark', 3).at(-1).at;
+    for (let at = 0; at <= last; at += 50) {
+      mock.timers.tick(50);
+      if (glows.at(-1) !== page.dataset.glow) glows.push(page.dataset.glow);
+    }
+    assert.deepEqual(played, ['begin', 'survey', 'sketch', 'delivery', 'crane', 'fill']);
+    assert.equal(page.dataset.phase, 'done');
+    assert.equal(page.dataset.tier, 'landmark');
+    assert.equal(page.style['--level'], '2');
+    assert.deepEqual(glows.map((glow) => glow.replace('-again', '')), ['hold', 'pulse', 'flare', 'pulse', 'flare', 'pulse', 'fade', 'hold']);
+    assert.ok(page.querySelector('.reveal-confetti').children.length === CONFETTI.landmark);
+  } finally {
+    mock.timers.reset();
+  }
 });

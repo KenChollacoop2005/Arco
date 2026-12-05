@@ -1100,8 +1100,17 @@ export const COPY = {
   deliveryOpened: '{name} added to Owned pieces.',
   revealLabel: `${DELIVERY}: {name}`, // draft
   revealOdds: '{percent}%', // draft
-  revealKeep: 'Keep', // draft
   revealClose: 'Close', // draft
+  revealCollection: 'See in Collection', // draft
+  revealArcology: 'Go to Arcology', // draft
+  revealRarity: 'Rarity', // draft
+  revealSpecial: 'Special', // draft
+  revealPorts: 'Ports', // draft
+  revealNeeds: 'Needs', // draft
+  revealNone: 'None', // draft
+  revealAmenity: '{name} function', // draft
+  revealNothing: 'Nothing', // draft
+  revealPortCount: '{count} {port}', // draft
   revealKept: '{name} is in Owned pieces.', // draft
   pieceFootprint: 'Footprint {fp}',
   perkLine: '{type} +{size}',

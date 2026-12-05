@@ -208,7 +208,7 @@ export function consumerStatus(node, solved, inLinks, noLink) {
 const pushed = (node) => node.kind === 'source' && node.head !== null && node.head !== undefined;
 
 // Source, pump, main and consumer roles of one module
-function rolesOf(instance, roofOpen, powered, extra = {}) {
+export function rolesOf(instance, roofOpen, powered, extra = {}) {
   const roles = [];
   const fx = fxOf(instance);
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;

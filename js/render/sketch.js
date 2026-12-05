@@ -42,6 +42,36 @@ void main() {
 }
 `;
 
+// Pencil strokes of a footprint frame: base outline, corner pillars, top outline
+// place(x, y, z) maps local mm to the scene; add(from, to, slot, nextSlot, weight) takes each piece
+export function sketchStrokes(outline, height, rng, place, add) {
+  const edges = [];
+  outline.forEach((corner, index) => {
+    const next = outline[(index + 1) % outline.length];
+    edges.push([[corner[0], corner[1], LIFT_MM], [next[0], next[1], LIFT_MM]]);
+    edges.push([[corner[0], corner[1], 0], [corner[0], corner[1], height]]);
+    edges.push([[corner[0], corner[1], height], [next[0], next[1], height]]);
+  });
+  edges.forEach(([from, to], edgeIndex) => {
+    const strokes = rng.chance(SECOND_STROKE) ? 2 : 1;
+    for (let stroke = 0; stroke < strokes; stroke++) {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+      const direction = [(to[0] - from[0]) / length, (to[1] - from[1]) / length, (to[2] - from[2]) / length];
+      const before = rng.range(OVERSHOOT_MM[0], OVERSHOOT_MM[1]);
+      const after = rng.range(OVERSHOOT_MM[0], OVERSHOOT_MM[1]);
+      const weight = rng.range(WEIGHT[0], WEIGHT[1]);
+      const shift = stroke * STROKE_SHIFT_MM;
+      const points = [];
+      for (let piece = 0; piece <= PIECES; piece++) {
+        const along = -before + ((length + before + after) * piece) / PIECES;
+        const drift = () => rng.range(-WOBBLE_MM, WOBBLE_MM) + shift;
+        points.push(place(from[0] + direction[0] * along + drift(), from[1] + direction[1] * along + drift(), Math.max(LIFT_MM, from[2] + direction[2] * along + drift())));
+      }
+      for (let piece = 0; piece < PIECES; piece++) add(points[piece], points[piece + 1], (edgeIndex + piece / PIECES) / edges.length, (edgeIndex + (piece + 1) / PIECES) / edges.length, weight);
+    }
+  });
+}
+
 export function createSketch(view) {
   const material = new THREE.ShaderMaterial({
     uniforms: { uTime: sharedUniforms.uTime, uDuration: sharedUniforms.uDuration },
@@ -67,40 +97,10 @@ export function createSketch(view) {
     const positions = [];
     const meta = [];
     for (const { instance, start } of entries) {
-      const rng = makeRng(instance.id * 7919 + 17);
       const pose = instancePose(instance);
-      const outline = footprintOutline(instance.fp);
-      const height = instance.h * STORY_MM;
-      const edges = [];
-      outline.forEach((corner, index) => {
-        const next = outline[(index + 1) % outline.length];
-        edges.push([[corner[0], corner[1], LIFT_MM], [next[0], next[1], LIFT_MM]]);
-        edges.push([[corner[0], corner[1], 0], [corner[0], corner[1], height]]);
-        edges.push([[corner[0], corner[1], height], [next[0], next[1], height]]);
-      });
-      edges.forEach(([from, to], edgeIndex) => {
-        const strokes = rng.chance(SECOND_STROKE) ? 2 : 1;
-        for (let stroke = 0; stroke < strokes; stroke++) {
-          const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-          const direction = [(to[0] - from[0]) / length, (to[1] - from[1]) / length, (to[2] - from[2]) / length];
-          const before = rng.range(OVERSHOOT_MM[0], OVERSHOOT_MM[1]);
-          const after = rng.range(OVERSHOOT_MM[0], OVERSHOOT_MM[1]);
-          const weight = rng.range(WEIGHT[0], WEIGHT[1]);
-          const shift = stroke * STROKE_SHIFT_MM;
-          const points = [];
-          for (let piece = 0; piece <= PIECES; piece++) {
-            const along = -before + ((length + before + after) * piece) / PIECES;
-            const drift = () => rng.range(-WOBBLE_MM, WOBBLE_MM) + shift;
-            const local = [from[0] + direction[0] * along + drift(), from[1] + direction[1] * along + drift(), Math.max(LIFT_MM, from[2] + direction[2] * along + drift())];
-            points.push(poseApply(pose, local[0], local[1], local[2]));
-          }
-          for (let piece = 0; piece < PIECES; piece++) {
-            const slot = (edgeIndex + piece / PIECES) / edges.length;
-            const nextSlot = (edgeIndex + (piece + 1) / PIECES) / edges.length;
-            positions.push(...points[piece], ...points[piece + 1]);
-            meta.push(start, slot, weight, start, nextSlot, weight);
-          }
-        }
+      sketchStrokes(footprintOutline(instance.fp), instance.h * STORY_MM, makeRng(instance.id * 7919 + 17), (x, y, z) => poseApply(pose, x, y, z), (from, to, slot, nextSlot, weight) => {
+        positions.push(...from, ...to);
+        meta.push(start, slot, weight, start, nextSlot, weight);
       });
       endTime = Math.max(endTime, start + sharedUniforms.uDuration.value * (FADE[1] + 0.1));
     }
