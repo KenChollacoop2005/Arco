@@ -29,8 +29,8 @@ function face(a, b, c) {
   return { normal: size ? normal.map((value) => value / size) : [0, 0, 0], area: size / 2 };
 }
 
-// Real edges of a piece: creases and open borders, longest kept, bottom to top
-// geometry: {positions, index}; each edge is [ax, ay, az, bx, by, bz], low end first
+// Fold and border edges of a mesh, bottom to top
+// Each edge is [ax, ay, az, bx, by, bz], low end first
 export function featureEdges(geometry, { crease = CREASE_DEG, limit = MAX_EDGES } = {}) {
   const { positions } = geometry;
   const list = corners(geometry);
@@ -63,7 +63,7 @@ export function featureEdges(geometry, { crease = CREASE_DEG, limit = MAX_EDGES 
   return chosen.sort((one, two) => Math.min(one[2], one[5]) - Math.min(two[2], two[5]));
 }
 
-// Sides of a footprint outline: start, end, outward normal, length
+// Outline sides: ends, outward normal, length
 export function outlineSides(outline) {
   const area = outline.reduce((sum, [x, y], at) => sum + x * outline[(at + 1) % outline.length][1] - outline[(at + 1) % outline.length][0] * y, 0);
   const turn = area >= 0 ? 1 : -1;
@@ -75,8 +75,8 @@ export function outlineSides(outline) {
   });
 }
 
-// Share of the outline's side area covered by outward wall faces up to the height
-// geometry: {positions, index, kinds}: kinds per vertex
+// Share of the outline's sides covered by outward walls
+// kinds: one per vertex
 export function wallShare(geometry, outline, height) {
   const { positions, kinds } = geometry;
   const list = corners(geometry);
@@ -104,8 +104,7 @@ export function wallShare(geometry, outline, height) {
 
 export const isWalled = (geometry, outline, height) => wallShare(geometry, outline, height) >= WALLED_SHARE;
 
-// Each side's view of the edges, flattened onto a plane just outside that side
-// Only edges on the half of the piece facing the side are drawn on it
+// Each side's flat view of the edges facing it
 export function sideViews(edges, outline, out) {
   const sides = outlineSides(outline);
   const centre = outline.reduce((sum, [x, y]) => [sum[0] + x / outline.length, sum[1] + y / outline.length], [0, 0]);
@@ -128,8 +127,8 @@ export function sideViews(edges, outline, out) {
   return views;
 }
 
-// Detail triangles grouped into features that pop one by one, bottom to top
-// geometry: {positions, index, kinds}; returns [{triangles: [first corner slots], centre}]
+// Detail triangles in pop groups, bottom to top
+// Returns [{triangles: first corner slots, centre}]
 export function featureGroups(geometry, count) {
   const { positions, kinds } = geometry;
   const list = corners(geometry);

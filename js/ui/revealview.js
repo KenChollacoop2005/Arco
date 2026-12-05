@@ -83,7 +83,7 @@ function burst(rarity, seed) {
   return layer;
 }
 
-// Permit Delivery reveal: a dark stage with a big plinth; the build stages, each check an upgrade inside its stage, stamps, drawer
+// Permit Delivery reveal: the build, its checks, stamps, drawer
 // stage: the showroom stage, borrowed and put back; props: the stage props; ready resolves once the piece is on the plinth
 export function openReveal({ stage, showroom, props, piece, name, seed, ready, reducedMotion, odds = DELIVERY_RARITY_ODDS, onClose, onCollection, onArcology }) {
   const rarity = pieceRarity(piece);
@@ -160,7 +160,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     actions.hidden = false;
     collection.focus();
   }
-  // A check inside a stage: the glow pulses, then flares up a tier or fades for good
+  // A check: the glow pulses, then flares or fades
   function runCheck(beat) {
     setGlow('pulse');
     timers.push(later(() => {

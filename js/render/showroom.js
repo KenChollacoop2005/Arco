@@ -246,7 +246,7 @@ export function createShowroom(canvas, reducedMotion) {
       materials.lit.clippingPlanes = planes || [];
       materials.lit.needsUpdate = true;
     },
-    // Reveal: a copy of the piece, whole or picked triangles moved by -centre, own material, not in the scene
+    // Reveal: a piece copy, whole or picked triangles
     pieceCopy(material, triangles = null, centre = [0, 0, 0]) {
       if (!piece || !piece.geometry.getAttribute('aMeta')) return null;
       const source = piece.geometry;

@@ -24,8 +24,8 @@ export const CONFETTI = { common: 0, rare: 26, landmark: 52, exotic: 96 }; // co
 const PACE_SALT = 0x2e7a; // pacing stream apart from the look seed
 const TILT_SALT = 0x5a3b; // tilt stream apart from pacing
 
-// Beats of one reveal: the build stages, each check an upgrade inside its stage, then stamps and drawer
-// A check that fades is the real end of the climb; nothing passes the server's rarity
+// Reveal beats: build stages with checks inside, then stamps
+// A faded check ends the climb at the real rarity
 export function revealBeats(rarity, seed = 1) {
   const rng = makeRng(mixSeed((Number.isInteger(seed) ? seed : 1) >>> 0, PACE_SALT));
   const top = Math.max(0, RESIDENT_RARITIES.indexOf(rarity));

@@ -193,7 +193,7 @@ function cellTexture() {
   return panelTexture;
 }
 
-// Room left between each leg's top and the panel's top face over it, front then back, in mm
+// Room under each panel top over its leg, mm
 export function panelLegRoom() {
   const surface = (x) => PANEL_RISE_MM - x * Math.tan(PANEL_TILT) + PANEL_MM[2] / 2 / Math.cos(PANEL_TILT);
   return [[1, PANEL_LEG_MM[1]], [-1, PANEL_LEG_MM[2]]].map(([side, tall]) => {
@@ -243,10 +243,10 @@ export function laneGap() {
   return Math.abs(power.position[1] - water.position[1]);
 }
 
-// Power box: right of the pump on the power lane, two lane gaps north, straight under the panels
+// Power box right of the pump, under the panels
 export const inverterAt = () => [PUMP_AT_MM[0] + INVERTER_EAST_MM, PUMP_AT_MM[1] + 2 * laneGap()];
 
-// The panels' cable over the grass: one straight run from the rock down to the power box
+// Panels' cable: one straight run to the power box
 export function panelCable() {
   const at = inverterAt();
   return [[at[0], SLAB_AT_MM[1] - SLAB_MM[1] * CABLE_START_MM], [at[0], at[1] + INVERTER_MM[1] / 2]];
@@ -334,7 +334,7 @@ function flowers(roll) {
   return group;
 }
 
-// Bench: three seat slats, two back slats on the seat side of the iron posts, facing the pond
+// Bench facing the pond, back planks before the posts
 export function bench() {
   const group = new THREE.Group();
   const [length, depth, slat, seat, back] = BENCH_MM;
@@ -461,8 +461,8 @@ function riser(port, color) {
   return strip;
 }
 
-// Plan routes to the Core's ports: water leaves the pump's north side toward the panels, meets the power
-// line one lane gap south of it, and the two run side by side, one gap apart before, at and after the turn
+// Buried line routes to the Core, side by side
+// Water leaves the pump north to meet the power lane
 export function utilityRoutes(cell) {
   const ports = instanceMounts(coreInstance(cell));
   const water = ports.find((port) => port.type === 'water-out');

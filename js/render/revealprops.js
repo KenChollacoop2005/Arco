@@ -105,7 +105,7 @@ void main() {
 }
 `;
 
-// Stage props of the Permit Delivery reveal in the showroom scene; every stage is timed by the caller
+// Reveal stage props in the showroom, timed by the caller
 // rate() reads the reward clock speed
 export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   const root = new THREE.Group();
@@ -158,7 +158,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     lines.renderOrder = 2;
     return { group: lines, draw: (share) => { material.uniforms.uDraw.value = share; }, alpha: (value) => { material.uniforms.uAlpha.value = value; } };
   }
-  // Twinkling points in one colour around a few spots; returns points and a tick
+  // Twinkling points in one colour
   function sparkles(rng, colour, spread) {
     const geometry = keep(new THREE.BufferGeometry());
     const spots = Array.from({ length: SPARKLES }, () => [rng.range(-spread[0], spread[0]), rng.range(-spread[1], spread[1]), rng.range(0, spread[2])]);
@@ -180,14 +180,14 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       },
     };
   }
-  // Wall height for a rise share: floor band by floor band, bottom to top
+  // Wall height for a rise share, band by band
   function bandRise(share) {
     if (share >= 1) return topCut;
     const band = Math.floor(share * bands);
     return ((band + ease(clamp((share * bands - band) / BAND_FILL))) / bands) * topCut;
   }
 
-  // Stakes: every post pops up at once, a beat, then the strings snap tight
+  // Stakes pop up together, then strings snap
   function buildStakes() {
     const group = new THREE.Group();
     const centre = [size[0] / 2, size[1] / 2];
@@ -232,7 +232,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // Frame: the pillars sketch up together at their own rates, then the top outline sketches across
+  // Frame: pillars sketch up, then the top outline
   function buildFrame(seed) {
     const rng = makeRng(seed * 7919 + 17);
     const positions = [];
@@ -261,7 +261,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return pencil(positions, meta);
   }
 
-  // Detail: the module's own edges, bottom to top; wall-less pieces draw each side's view on the cloth
+  // Detail: the mesh's edges, or side views on cloth
   function buildDetail(seed) {
     const rng = makeRng(seed * 4241 + 3);
     const strokes = walled ? edges : sideViews(edges, outline, CLOTH_OUT_MM + 0.2);
@@ -293,7 +293,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return group;
   }
 
-  // Truck from the bottom right; the load slides out of the tipped bed into a pile that feeds the walls
+  // Truck from the bottom right tips a shrinking pile
   function buildTruck(seed) {
     const rng = makeRng(seed * 131 + 5);
     const group = new THREE.Group();
@@ -342,7 +342,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     group.add(truck, load);
     return {
       group,
-      // share of the stage; p: where the check ends; left: rise share for the pile
+      // p: check end share; left: walls risen share
       play(share, now, p, left) {
         const enter = ease(span(share, p, p + 0.16));
         const leave = span(share, p + 0.42, p + 0.62);
@@ -350,7 +350,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         const tip = -THREE.MathUtils.degToRad(TIP_DEG) * (ease(span(share, p + 0.16, p + 0.26)) - ease(span(share, p + 0.34, p + 0.42)));
         bed.rotation.y = tip;
         fade(truck, span(share, p, p + 0.04) * (1 - span(share, p + 0.56, p + 0.62)));
-        // On the bed the load rides the bed frame; past the back it drops to the pile
+        // Load rides the bed, then drops off the back
         const slide = ease(span(share, p + 0.2, p + 0.3));
         const local = TRUCK_MM.bed[0] / 2 - (TRUCK_MM.bed[0] / 2 + heap + 1) * slide;
         const angle = share < p + 0.3 ? tip : 0;
@@ -406,7 +406,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     };
   }
 
-  // The top: a copy of the piece above the cut, in a holder that settles or rides the crane hook
+  // The top: a clipped copy that settles or rides the hook
   function buildTop(gilded, seed) {
     const holder = new THREE.Group();
     const keepAbove = new THREE.Plane(new THREE.Vector3(0, 0, 1), -topCut);
@@ -535,7 +535,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return { group, pops };
   }
 
-  // Unveiling: cloth drops over the finished piece, spotlights sweep in, the cloth whips away
+  // Unveil: cloth drops, spotlights sweep in, cloth whips away
   function buildUnveil() {
     const group = new THREE.Group();
     const top = Math.max(frame.height, crown, 1);
@@ -619,7 +619,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     acts.length = 0;
   }
 
-  // Starts one stage; beat carries seed, and for a check: pass and pulse (ms)
+  // Starts one stage; beat has seed, pass, pulse
   function play(phase, ms, beat = {}) {
     const seed = beat.seed || 1;
     const p = beat.pulse ? clamp(beat.pulse / Math.max(1, ms)) : 0;
