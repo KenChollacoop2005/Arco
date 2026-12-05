@@ -1238,6 +1238,8 @@ export const COPY = {
   debugSign: 'Sign here', // draft
   debugDap: 'Dap-up', // draft
   debugReveal: `${DELIVERY} reveal`, // draft
+  debugPiece: 'Module', // draft: reveal test module picker
+  debugPieces: { small: '1x1 Home', long: '1x2 Studio', busy: 'Gym (busy)', open: 'Playground (no walls)', tall: 'Lookout (odd shape)' }, // draft: reveal test modules
   debugResidents: 'Residents', // draft
   debugGallery: 'Resident gallery', // draft
   debugNotice: 'Notice to vacate', // draft

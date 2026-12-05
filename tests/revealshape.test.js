@@ -79,3 +79,21 @@ test('detail triangles group into separate features from the bottom up, concrete
   assert.equal(groups.reduce((sum, group) => sum + group.triangles.length, 0), 48);
   assert.equal(featureGroups(geometry, 2).length, 2, 'held to the asked count');
 });
+
+// Ken, Run F4G: the debug page's test modules show what each case needs
+test('the reveal test modules: the busy gym has many features at every seed, only the playground is wall-less', async () => {
+  const { getSolids } = await import('./helpers.js');
+  const { REVEAL_PIECES } = await import('../js/ui/debugpage.js');
+  const { pieceVariant } = await import('../js/core/owned.js');
+  const { footprintOutline } = await import('../js/core/grid.js');
+  const { STORY_MM } = await import('../js/config.js');
+  const solids = await getSolids();
+  const shapeOf = (piece, seed) => {
+    const variant = pieceVariant({ ...piece, seed });
+    const render = solids.buildVariant(variant, { connectors: true }).render;
+    const geometry = { positions: render.positions, index: render.index, kinds: Float32Array.from({ length: render.meta.length / 3 }, (unused, at) => render.meta[at * 3]) };
+    return { walled: isWalled(geometry, footprintOutline(variant.fp), variant.h * STORY_MM), features: featureGroups(geometry, 10).length };
+  };
+  for (const seed of REVEAL_PIECES.busy.seeds) assert.ok(shapeOf(REVEAL_PIECES.busy, seed).features >= 8, `gym ${seed}`);
+  for (const [key, piece] of Object.entries(REVEAL_PIECES)) assert.equal(shapeOf(piece, 9).walled, key !== 'open', key);
+});

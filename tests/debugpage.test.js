@@ -49,3 +49,19 @@ test('clearing the moments closes every open pop-up and lifts the blur', async (
   assert.equal(second.isOpen(), false);
   assert.equal(document.body.classList.contains('has-pop'), false);
 });
+
+// Ken, Run F4G: the reveal picker's test modules are real Delivery pieces of the asked kinds
+test('the reveal test modules are a 1x1, a 1x2, a busy amenity, a wall-less piece and an odd one', async () => {
+  const { REVEAL_PIECES } = await import('../js/ui/debugpage.js');
+  const { DELIVERY_FAMILIES } = await import('../js/config.js');
+  const { FAMILIES } = await import('../js/core/catalog.js');
+  const { AMENITY_KINDS } = await import('../js/core/amenities.js');
+  for (const piece of Object.values(REVEAL_PIECES)) {
+    assert.ok(DELIVERY_FAMILIES.includes(piece.family), piece.family);
+    assert.ok(FAMILIES[piece.family].footprints.includes(piece.fp), `${piece.family} ${piece.fp}`);
+  }
+  assert.equal(REVEAL_PIECES.small.fp, '1x1');
+  assert.equal(REVEAL_PIECES.long.fp, '1x2');
+  assert.ok(AMENITY_KINDS.includes(REVEAL_PIECES.busy.family));
+  assert.equal(REVEAL_PIECES.open.family, 'playground');
+});

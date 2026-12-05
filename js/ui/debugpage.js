@@ -19,6 +19,13 @@ const FAKE_DATE = '2026-12-01'; // fake Daily date on the form
 const FAKE_NAMES = ['Ada Vance', 'Bo Lind', 'Cy Dorn', 'Di Marsh', 'Eli Root']; // fake applicants
 const FAKE_PIECE_SEED = 7; // first fake Delivery piece seed
 const EVENT_FIXTURE = 'fixture'; // an event id with no colour of its own: the plain event mark
+export const REVEAL_PIECES = {
+  small: { family: 'housing', fp: '1x1' }, // a 1x1
+  long: { family: 'studio', fp: '1x2' }, // a 1x2
+  busy: { family: 'gym', fp: '2x2', seeds: [8, 9, 10, 11, 12, 14] }, // an amenity with many features; these seeds wear its forms
+  open: { family: 'playground', fp: '1x2' }, // a wall-less piece
+  tall: { family: 'lookout', fp: '1x1' }, // an oddly shaped piece
+}; // reveal test modules, each replayable at every rarity
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -116,7 +123,13 @@ export function openDebugPage(hooks) {
   });
   // A new seed each play, so pacing and stamp tilt vary like real openings
   let plays = 0;
-  const fakePiece = (rarity) => ({ id: -1, family: 'library', fp: '2x2', seed: FAKE_PIECE_SEED + plays++, rarity });
+  let pick = 'busy';
+  const fakePiece = (rarity, which = pick) => {
+    const { seeds, ...piece } = REVEAL_PIECES[which];
+    const seed = seeds ? seeds[plays % seeds.length] : FAKE_PIECE_SEED + plays;
+    plays++;
+    return { id: -1, ...piece, seed, rarity };
+  };
 
   // The envelope sits on a stand-in results card; a press plays the swoop and the form
   function envelope(reward) {
@@ -148,8 +161,21 @@ export function openDebugPage(hooks) {
   choice.addEventListener('change', () => { motion.rate = Number(choice.value); });
   speed.append(node('span', '', COPY.debugSpeed), choice);
 
+  const picker = node('label', 'debug-speed');
+  const pieces = node('select', 'debug-piece');
+  for (const key of Object.keys(REVEAL_PIECES)) {
+    const option = node('option', '', COPY.debugPieces[key] || key);
+    option.value = key;
+    option.selected = key === pick;
+    pieces.append(option);
+  }
+  pieces.addEventListener('change', () => { pick = pieces.value; });
+  picker.append(node('span', '', COPY.debugPiece), pieces);
   const reveals = node('div', 'debug-row');
-  reveals.append(...TIERS.map((rarity) => button(COPY.rarityNames[rarity] || rarity, replayable(`${COPY.debugReveal} ${rarity}`, () => hooks.revealPiece(fakePiece(rarity))))));
+  reveals.append(...TIERS.map((rarity) => button(COPY.rarityNames[rarity] || rarity, () => {
+    const which = pick;
+    replayable(`${COPY.debugReveal} ${COPY.debugPieces[which]} ${rarity}`, () => hooks.revealPiece(fakePiece(rarity, which)))();
+  })));
   panel.append(
     node('h2', 'debug-title', COPY.debugTitle),
     speed,
@@ -164,7 +190,7 @@ export function openDebugPage(hooks) {
     button(COPY.debugSlip, replayable(COPY.debugSlip, slip)),
     button(COPY.debugSign, replayable(COPY.debugSign, sign)),
     button(COPY.debugDap, replayable(COPY.debugDap, dap)),
-    node('h3', 'debug-heading', COPY.debugReveal), reveals,
+    node('h3', 'debug-heading', COPY.debugReveal), picker, reveals,
     node('h3', 'debug-heading', COPY.debugResidents),
     button(COPY.debugGallery, () => openGallery(hooks)),
     status,
