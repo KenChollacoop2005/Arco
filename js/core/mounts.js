@@ -420,6 +420,11 @@ const portCache = new Map();
 
 // The Arcology Core: one water out and one power port, both on its port side
 const HUB_PORTS = [
+  { type: 'water-out', sides: 'facade', each: 'module', zMm: [8.75, 8.75], along: [0.375, 0.375], capacity: ARCOLOGY_CORE_PORT_CAPACITY },
+  { type: 'power', sides: 'facade', each: 'module', zMm: [8.75, 8.75], along: [0.625, 0.625], capacity: ARCOLOGY_CORE_PORT_CAPACITY },
+];
+// The Core's ports in plan port version 2 (Run F4E), for plan migration only
+export const V2_HUB_PORTS = [
   { type: 'water-out', sides: 'facade', each: 'module', zMm: [4, 9], along: [0.25, 0.4], capacity: ARCOLOGY_CORE_PORT_CAPACITY },
   { type: 'power', sides: 'facade', each: 'module', zMm: [14, 21], along: [0.6, 0.75], capacity: ARCOLOGY_CORE_PORT_CAPACITY },
 ];

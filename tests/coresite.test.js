@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { utilityRoutes } from '../js/render/coresite.js';
+import { utilityRoutes, laneGap } from '../js/render/coresite.js';
 import { plinthCells } from '../js/core/grid.js';
 import { CELL_MM } from '../js/config.js';
 
@@ -34,5 +34,19 @@ test('the two buried lines run from the scene to the Core\'s two ports apart, ne
       assert.ok(points[0][0] > 6 * CELL_MM - CELL_MM, `${type} starts in the scene, past the last cells`);
       assert.deepEqual(points.at(-1), [routes[type].port.position[0], routes[type].port.position[1]]);
     }
+  }
+});
+
+// Ken, Run F4F: the two buried lines run closer together, with the same gap before and after their turn
+test('the buried lines keep one gap, the Core port gap, before, at and after their turn', () => {
+  const gapMm = laneGap();
+  assert.ok(gapMm > LINE_GAP_MM && gapMm < 10, `lane gap ${gapMm}`);
+  for (const [cellX, cellY] of plinthCells()) {
+    const { water, power } = utilityRoutes([cellX, cellY]);
+    const [waterPoints, powerPoints] = [water.points, power.points];
+    assert.equal(waterPoints.length, 4);
+    assert.ok(Math.abs(Math.abs(powerPoints[0][1] - waterPoints[0][1]) - gapMm) < 1e-6, 'before the turn');
+    assert.ok(Math.abs(Math.abs(powerPoints[1][0] - waterPoints[1][0]) - gapMm) < 1e-6, 'at the turn');
+    assert.ok(Math.abs(Math.abs(powerPoints[3][1] - waterPoints[3][1]) - gapMm) < 1e-6, 'after the turn');
   }
 });

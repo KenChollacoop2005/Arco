@@ -2,7 +2,6 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { instanceMounts } from '../core/mounts.js';
 import { coreInstance } from '../core/arcology.js';
 import { sectionPlanes } from './materials.js';
-import { flowMaterial, STREAM_COLOR, STREAM_OPACITY } from './waterworks.js';
 
 // The starting scene sits east of the cells, in the free ring at the plinth edge, the same for everyone
 const SCENE_EDGE_MM = 127; // inner edge of the scene, just past the last cells
@@ -13,8 +12,12 @@ const GRASS_MM = 0.3; // grass patch thickness
 const KEEP_OUT_MM = 0.2; // grass middle over the plinth, clear of its surface
 const POND_AT_MM = [139, -14]; // pond centre
 const POND_RADIUS_MM = [7.5, 12.5]; // pond half sizes across and along the edge
-const POND_SINK_MM = 0.1; // water surface under the grass top
+const POND_SINK_MM = 0.04; // water surface just under the grass top, well over the plinth
 const GRASS_TOP_MM = KEEP_OUT_MM + GRASS_MM / 2; // grass top over the plinth
+const POND_BED_MM = 0.08; // dark pond bed over the plinth, under the water
+const POND_COLOR = 0x6fa7bd; // still pond water
+const POND_BED_COLOR = 0x3f5a5e; // pond bed seen through the edge
+const POND_ROUGHNESS = 0.18; // still water shine
 const POND_ROCKS = 9; // rocks round the pond
 const ROCK_MM = [1.1, 2.1]; // pond rock sizes, smallest and largest
 const ROCK_FLAT = 0.55; // rocks squashed to this share of their height
@@ -22,7 +25,7 @@ const PUMP_AT_MM = [130.5, -4]; // pump at the pond's west edge, toward the Core
 const PUMP_MM = [3, 3, 2.6]; // pump housing size
 const PUMP_CAP_MM = [1.1, 1.2]; // motor cap radius and height
 const PUMP_PIPE_MM = [0.45, 4]; // pipe radius and length into the pond
-const SLAB_AT_MM = [138, 30]; // flat rock the panels stand on
+const SLAB_AT_MM = [140, 21]; // flat rock the panels stand on
 const SLAB_MM = [9, 8.5, 2.2]; // flat rock half sizes and height
 const SLAB_SIDES = 7; // flat rock outline corners
 const PANEL_MM = [7, 5.4, 0.45]; // slanted panel depth, width, thickness
@@ -32,15 +35,37 @@ const PANEL_LEG_MM = [0.35, 1.4, 3.6]; // leg half width, front height, back hei
 const PANEL_CELLS = [4, 3]; // solar cells across a panel's depth and width
 const PANEL_TEXTURE_PX = 64; // panel texture size
 const PANEL_LINE_PX = 3; // cell line width in the texture
+const INVERTER_MM = [2.4, 2.6, 2.2]; // power box beside the pump, where the panels' cable ends
+const INVERTER_COLOR = 0x8a8f93; // power box grey
+const CABLE_MM = 0.45; // panels' cable to the power box, on the grass
+const CABLE_COLOR = 0x2a2a2a; // cable black
 const BUSHES = [[146.5, 6, 3], [131.5, 46, 3]]; // bush clusters: x, y, spheres
 const BUSH_MM = [1.5, 2.3]; // bush sphere sizes
-const TREES = [[142, -38, 1], [147.5, 17, 0.8]]; // small trees: x, y, scale
+const TREES = [[142, -38, 1], [145, 40, 0.8]]; // small trees: x, y, scale
+const REEDS = [[145.5, -5, 8], [133.2, -22, 7], [144, -24, 5]]; // reed clumps at the pond edge: x, y, stems
+const REED_MM = [0.14, 2.6, 4.6, 0.9]; // stem radius, shortest and tallest, clump spread
+const REED_HEAD_MM = [0.32, 1.1]; // seed head radius and length
+const REED_COLORS = [0x6f8a4a, 0x7d9655, 0x5f7a40]; // reed greens
+const REED_HEAD_COLOR = 0x6b4a2e; // seed head brown
+const FLOWERS = 34; // wildflowers over the grass
+const FLOWER_MM = [0.32, 0.7, 1.4]; // bloom radius, shortest and tallest stem
+const FLOWER_COLORS = [0xf4f1e6, 0xe9c74a, 0xb9a1d6, 0xe48d7a]; // white, yellow, lilac, coral
+const STEM_COLOR = 0x5f8247; // flower stems
+const BENCH_AT_MM = [139, -33]; // bench south of the pond, facing it
+const BENCH_MM = [7.5, 2.4, 0.35, 2.1, 2.2]; // seat length, depth, slat thickness, seat height, back height
+const BENCH_COLOR = 0x8c6c4a; // timber slats
+const BENCH_LEG_COLOR = 0x4c4f52; // iron legs
+const STONES = [[128.8, -26.5], [131.8, -29.5], [135.1, -31.6], [133.6, -36]]; // stepping stones to the bench
+const STONE_MM = [1.5, 0.22]; // stepping stone radius and height
+const DUCKS = [[137.2, -10.5, 0.6, 0x8a7a66, 0x2f6b45], [141.5, -18, 2.4, 0xf2efe6, 0xf2efe6]]; // ducks: x, y, heading, body, head
+const DUCK_MM = [1.05, 0.55, 0.4]; // body radius, head radius, beak length
+const DUCK_BEAK_COLOR = 0xe0a43a; // orange beak
 const TRUNK_MM = [0.55, 5.5]; // trunk radius and height
 const CANOPY_MM = [3.6, 2.6]; // canopy sphere sizes, main and second
 const INLAY_MM = [1.1, 0.12]; // buried line width, height over the plinth
 const RISER_MM = 0.5; // buried line's riser out from the Core's face
-const TURN_MM = [126, 122]; // where the two lines turn toward the Core, outer and inner
-const TURN_PAST_FACE_MM = [4.5, 1.5]; // turns stay at least this far past the Core's face, outer and inner
+const TURN_MM = 120; // where the inner line turns toward the Core
+const TURN_PAST_FACE_MM = 1.5; // the inner turn stays at least this far past the Core's face
 const GRASS_COLOR = 0x95ad70; // grass, a soft green
 const ROCK_COLORS = [0xa9a49b, 0x9a958d, 0xb6b1a7]; // rock greys
 const SLAB_COLOR = 0xaaa59c; // the flat rock
@@ -109,11 +134,15 @@ function rock(size, color, roll) {
 // Pond: still water in the grass, ringed with rocks
 function pond(roll) {
   const group = new THREE.Group();
-  const water = new THREE.Mesh(new THREE.CircleGeometry(1, SEGMENTS), flowMaterial(STREAM_COLOR, STREAM_OPACITY, true));
-  water.scale.set(POND_RADIUS_MM[0], POND_RADIUS_MM[1], 1);
+  // Still water on a dark bed, both over the plinth so the surface shows
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(1, SEGMENTS), material(POND_BED_COLOR));
+  bed.scale.set(POND_RADIUS_MM[0], POND_RADIUS_MM[1], 1);
+  bed.position.set(POND_AT_MM[0], POND_AT_MM[1], POND_BED_MM);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, SEGMENTS), material(POND_COLOR, { roughness: POND_ROUGHNESS, transparent: true, opacity: 0.82 }));
+  water.scale.set(POND_RADIUS_MM[0] * 1.02, POND_RADIUS_MM[1] * 1.02, 1);
   water.position.set(POND_AT_MM[0], POND_AT_MM[1], GRASS_TOP_MM - POND_SINK_MM);
-  water.renderOrder = 1;
-  group.add(water);
+  water.receiveShadow = true;
+  group.add(bed, water);
   for (let index = 0; index < POND_ROCKS; index++) {
     const angle = (index / POND_ROCKS) * Math.PI * 2 + roll() * 0.4;
     const size = ROCK_MM[0] + roll() * (ROCK_MM[1] - ROCK_MM[0]);
@@ -191,6 +220,161 @@ function solar(roll) {
   return group;
 }
 
+// Gap between the Core's two ports, and so between the two buried lines all the way
+export function laneGap() {
+  const ports = instanceMounts(coreInstance([0, 0]));
+  const water = ports.find((port) => port.type === 'water-out');
+  const power = ports.find((port) => port.type === 'power');
+  return Math.abs(power.position[1] - water.position[1]);
+}
+
+// Power box beside the pump, one lane gap north, with the panels' cable running to it over the grass
+function inverter() {
+  const group = new THREE.Group();
+  const at = [PUMP_AT_MM[0], PUMP_AT_MM[1] + laneGap()];
+  const box = shaded(new THREE.Mesh(new THREE.BoxGeometry(...INVERTER_MM), material(INVERTER_COLOR)));
+  box.position.set(at[0], at[1], GRASS_MM + INVERTER_MM[2] / 2);
+  group.add(box);
+  const bend = [SLAB_AT_MM[0] - SLAB_MM[0] * 0.55, at[1]];
+  const points = [[bend[0], SLAB_AT_MM[1] - SLAB_MM[1] * 0.7], bend, [at[0] + INVERTER_MM[0] / 2, at[1]]];
+  for (let index = 1; index < points.length; index++) {
+    const [from, to] = [points[index - 1], points[index]];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const cable = new THREE.Mesh(new THREE.BoxGeometry(length + CABLE_MM, CABLE_MM, CABLE_MM), material(CABLE_COLOR));
+    cable.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, GRASS_TOP_MM + CABLE_MM / 2);
+    cable.rotation.z = Math.atan2(to[1] - from[1], to[0] - from[0]);
+    group.add(cable);
+  }
+  return group;
+}
+
+// Reeds: thin stems at the pond edge, some with seed heads
+function reeds(roll) {
+  const group = new THREE.Group();
+  const stemMaterials = REED_COLORS.map((color) => material(color));
+  const headMaterial = material(REED_HEAD_COLOR);
+  for (const [atX, atY, count] of REEDS) {
+    for (let index = 0; index < count; index++) {
+      const tall = REED_MM[1] + roll() * (REED_MM[2] - REED_MM[1]);
+      const stem = new THREE.Group();
+      const blade = shaded(new THREE.Mesh(new THREE.CylinderGeometry(REED_MM[0] * 0.5, REED_MM[0], tall, 5), stemMaterials[index % stemMaterials.length]));
+      blade.rotation.x = Math.PI / 2;
+      blade.position.z = tall / 2;
+      stem.add(blade);
+      if (index % 3 === 0) {
+        const head = shaded(new THREE.Mesh(new THREE.CylinderGeometry(REED_HEAD_MM[0], REED_HEAD_MM[0], REED_HEAD_MM[1], 7), headMaterial));
+        head.rotation.x = Math.PI / 2;
+        head.position.z = tall - REED_HEAD_MM[1];
+        stem.add(head);
+      }
+      stem.position.set(atX + (roll() - 0.5) * 2 * REED_MM[3], atY + (roll() - 0.5) * 2 * REED_MM[3], GRASS_MM);
+      stem.rotation.set((roll() - 0.5) * 0.25, (roll() - 0.5) * 0.25, 0);
+      group.add(stem);
+    }
+  }
+  return group;
+}
+
+// A spot on the grass clear of the pond, the panels, the bench, the stones and the pump
+function openGrass(point) {
+  const [x, y] = point;
+  const pond = ((x - POND_AT_MM[0]) / (POND_RADIUS_MM[0] + 2.5)) ** 2 + ((y - POND_AT_MM[1]) / (POND_RADIUS_MM[1] + 2.5)) ** 2 > 1;
+  const slab = Math.hypot(x - SLAB_AT_MM[0], y - SLAB_AT_MM[1]) > Math.max(SLAB_MM[0], SLAB_MM[1]) + 1.5;
+  const bench = Math.abs(x - BENCH_AT_MM[0]) > BENCH_MM[0] / 2 + 1.5 || Math.abs(y - BENCH_AT_MM[1]) > BENCH_MM[1] + 1.5;
+  const stones = STONES.every(([stoneX, stoneY]) => Math.hypot(x - stoneX, y - stoneY) > STONE_MM[0] + 1);
+  const works = x > PUMP_AT_MM[0] + 5 || Math.abs(y - PUMP_AT_MM[1] - laneGap() / 2) > 7;
+  const trees = TREES.every(([treeX, treeY]) => Math.hypot(x - treeX, y - treeY) > 2);
+  return pond && slab && bench && stones && works && trees;
+}
+
+// Wildflowers: small blooms on short stems over the grass
+function flowers(roll) {
+  const group = new THREE.Group();
+  const stemMaterial = material(STEM_COLOR);
+  const blooms = FLOWER_COLORS.map((color) => material(color));
+  let placed = 0;
+  for (let tries = 0; placed < FLOWERS && tries < FLOWERS * 20; tries++) {
+    const y = -SCENE_SPAN_MM + 3 + roll() * (2 * SCENE_SPAN_MM - 6);
+    const outer = Math.sqrt(SCENE_RADIUS_MM * SCENE_RADIUS_MM - y * y) - 2;
+    const x = SCENE_EDGE_MM + 2 + roll() * Math.max(0, outer - SCENE_EDGE_MM - 2);
+    if (!openGrass([x, y])) continue;
+    const tall = FLOWER_MM[1] + roll() * (FLOWER_MM[2] - FLOWER_MM[1]);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, tall, 4), stemMaterial);
+    stem.rotation.x = Math.PI / 2;
+    stem.position.set(x, y, GRASS_MM + tall / 2);
+    const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(FLOWER_MM[0], 0), blooms[placed % blooms.length]);
+    bloom.position.set(x, y, GRASS_MM + tall);
+    group.add(stem, bloom);
+    placed++;
+  }
+  return group;
+}
+
+// Bench: three seat slats, two back slats and iron ends, facing the pond
+function bench() {
+  const group = new THREE.Group();
+  const [length, depth, slat, seat, back] = BENCH_MM;
+  const wood = material(BENCH_COLOR);
+  const iron = material(BENCH_LEG_COLOR);
+  for (let index = 0; index < 3; index++) {
+    const board = shaded(new THREE.Mesh(new THREE.BoxGeometry(length, depth / 3.4, slat), wood));
+    board.position.set(0, -depth / 2 + (depth / 3) * (index + 0.5), seat);
+    group.add(board);
+  }
+  for (let index = 0; index < 2; index++) {
+    const board = shaded(new THREE.Mesh(new THREE.BoxGeometry(length, slat, depth / 3.4), wood));
+    board.position.set(0, -depth / 2 - slat, seat + back * (0.45 + index * 0.4));
+    board.rotation.x = -0.18;
+    group.add(board);
+  }
+  for (const side of [-1, 1]) {
+    const leg = shaded(new THREE.Mesh(new THREE.BoxGeometry(slat, depth, seat), iron));
+    leg.position.set(side * (length / 2 - 0.8), 0, seat / 2);
+    const upright = shaded(new THREE.Mesh(new THREE.BoxGeometry(slat, slat, back + seat), iron));
+    upright.position.set(side * (length / 2 - 0.8), -depth / 2 - slat, (back + seat) / 2);
+    group.add(leg, upright);
+  }
+  group.position.set(BENCH_AT_MM[0], BENCH_AT_MM[1], GRASS_MM);
+  return group;
+}
+
+// Stepping stones across the grass to the bench
+function stones(roll) {
+  const group = new THREE.Group();
+  STONES.forEach(([atX, atY], index) => {
+    const stone = shaded(new THREE.Mesh(new THREE.CylinderGeometry(STONE_MM[0], STONE_MM[0] * 1.05, STONE_MM[1], 9), material(ROCK_COLORS[index % ROCK_COLORS.length], { flatShading: true })));
+    stone.rotation.x = Math.PI / 2;
+    stone.scale.set(1 + roll() * 0.25, 1, 0.85 + roll() * 0.25);
+    stone.position.set(atX, atY, GRASS_TOP_MM + STONE_MM[1] / 2 - 0.05);
+    group.add(stone);
+  });
+  return group;
+}
+
+// Two small ducks on the water
+function ducks() {
+  const group = new THREE.Group();
+  const [body, head, beak] = DUCK_MM;
+  for (const [atX, atY, heading, bodyColor, headColor] of DUCKS) {
+    const duck = new THREE.Group();
+    const hull = shaded(new THREE.Mesh(new THREE.SphereGeometry(body, 12, 8), material(bodyColor)));
+    hull.scale.set(1.5, 1, 0.75);
+    hull.position.z = body * 0.45;
+    const crown = shaded(new THREE.Mesh(new THREE.SphereGeometry(head, 10, 8), material(headColor)));
+    crown.position.set(body * 1.15, 0, body * 1.25);
+    const bill = new THREE.Mesh(new THREE.BoxGeometry(beak, head * 0.7, head * 0.35), material(DUCK_BEAK_COLOR));
+    bill.position.set(body * 1.15 + head + beak * 0.3, 0, body * 1.15);
+    const tail = shaded(new THREE.Mesh(new THREE.ConeGeometry(body * 0.45, body * 0.9, 6), material(bodyColor)));
+    tail.rotation.z = Math.PI / 2;
+    tail.position.set(-body * 1.5, 0, body * 0.75);
+    duck.add(hull, crown, bill, tail);
+    duck.rotation.z = heading;
+    duck.position.set(atX, atY, GRASS_TOP_MM - POND_SINK_MM);
+    group.add(duck);
+  }
+  return group;
+}
+
 // Bushes: a few round clumps
 function bushes(roll) {
   const group = new THREE.Group();
@@ -250,18 +434,20 @@ function riser(port, color) {
   return strip;
 }
 
-// Plan routes of the pump's water and the panels' power to the Core's ports, side by side and never crossing
+// Plan routes of the pump's water and the power box's power to the Core's ports: one lane gap apart before,
+// at and after the turn, and never crossing
 export function utilityRoutes(cell) {
   const ports = instanceMounts(coreInstance(cell));
   const water = ports.find((port) => port.type === 'water-out');
   const power = ports.find((port) => port.type === 'power');
+  const gap = laneGap();
   const waterFrom = [PUMP_AT_MM[0] - PUMP_MM[0] / 2, PUMP_AT_MM[1]];
-  const powerFrom = [SLAB_AT_MM[0] - SLAB_MM[0] * 0.8, SLAB_AT_MM[1]];
-  // The line whose lane lies past the other's start turns further out, so neither crosses the other
-  const below = Math.max(water.position[1], power.position[1]) < waterFrom[1];
+  const powerFrom = [PUMP_AT_MM[0] - INVERTER_MM[0] / 2, PUMP_AT_MM[1] + gap];
   const face = Math.max(water.position[0], power.position[0]);
-  const turns = TURN_MM.map((turn, index) => Math.max(turn, face + TURN_PAST_FACE_MM[index]));
-  const [waterTurn, powerTurn] = below ? turns : [turns[1], turns[0]];
+  const inner = Math.max(TURN_MM, face + TURN_PAST_FACE_MM);
+  // The line on the inside of the bend turns first: water when the ports lie north of the lanes, else power
+  const north = water.position[1] > waterFrom[1];
+  const [waterTurn, powerTurn] = north ? [inner, inner + gap] : [inner + gap, inner];
   const path = (from, turn, port) => [from, [turn, from[1]], [turn, port.position[1]], [port.position[0], port.position[1]]];
   return { water: { points: path(waterFrom, waterTurn, water), port: water }, power: { points: path(powerFrom, powerTurn, power), port: power } };
 }
@@ -272,7 +458,7 @@ export function createCoreSite(view) {
   group.visible = false;
   view.scene.add(group);
   const roll = sceneRng();
-  group.add(grass(roll), pond(roll), pump(), solar(roll), bushes(roll), trees());
+  group.add(grass(roll), pond(roll), pump(), inverter(), solar(roll), bushes(roll), trees(), reeds(roll), flowers(roll), bench(), stones(roll), ducks());
   const lines = new THREE.Group();
   group.add(lines);
   let shownAt = null;

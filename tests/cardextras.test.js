@@ -132,3 +132,15 @@ test('the Active perks panel is one tidy line per active perk: "<Perk> from <Res
   assert.equal(panel.querySelector('.perk-kind'), null, 'no kind headings');
   assert.equal(panel.querySelector('.perk-row-down'), null, 'details live in the inspector');
 });
+
+// Ken, Run F4F: the perk symbol takes the colour of its perk's tier
+test('each perk symbol carries its perk tier, and every tier has its rarity colour in the styles', async () => {
+  const { PERKS, PERK_TIERS } = await import('../js/config.js');
+  const ids = PERK_TIERS.map((tier) => Object.keys(PERKS).find((id) => PERKS[id].tier === tier));
+  const extraOf = () => ({ rent: null, perks: ids.map((id) => ({ id, values: {}, active: true, reason: null })) });
+  const [card] = cardsOf([record('o9', 'exotic', 1001)], extraOf);
+  const symbols = card.querySelector('.trait-icons').children.filter((icon) => icon.getAttribute('class').includes('trait-perk'));
+  assert.deepEqual(symbols.map((icon) => icon.dataset.tier), PERK_TIERS);
+  for (const tier of ['rare', 'landmark', 'exotic']) assert.ok(css.includes(`.trait-perk[data-tier='${tier}'] { --icon: var(--resident-${tier}); }`), tier);
+  assert.ok(css.includes('.trait-perk { --icon: var(--resident-common); }'), 'general perks in the Common grey');
+});

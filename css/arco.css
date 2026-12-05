@@ -616,7 +616,10 @@ body[data-mode='collection'] .legend { display: none; }
 .trait-want { --icon: var(--pass); }
 .trait-hate { --icon: var(--fail); }
 .trait-dream { --icon: var(--power); }
-.trait-perk { --icon: var(--ink); }
+.trait-perk { --icon: var(--resident-common); }
+.trait-perk[data-tier='rare'] { --icon: var(--resident-rare); }
+.trait-perk[data-tier='landmark'] { --icon: var(--resident-landmark); }
+.trait-perk[data-tier='exotic'] { --icon: var(--resident-exotic); }
 .trait-icons .trait-perk { margin-left: auto; }
 .trait-icons .trait-perk + .trait-perk { margin-left: 0; }
 .trait-icon .icon-shape, .trait-icon .icon-mark { stroke: var(--icon); }

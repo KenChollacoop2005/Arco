@@ -7,6 +7,7 @@ import { addJetties } from './jetty.js';
 import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
 import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
 import { formAmenity } from './amenityforms.js';
+import { coreLook } from './corelook.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -467,6 +468,8 @@ function verticalRotor(kit) {
 
 const RECIPES = {
   core(kit) {
+    // The Arcology Core has its own look
+    if (kit.variant.hub) return coreLook(kit);
     mass(kit);
     styled(kit, ['slit', 'blank', 'oct'], 0, facadeTop(kit));
     if (kit.roof) roofGear(kit);

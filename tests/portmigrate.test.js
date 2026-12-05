@@ -62,6 +62,32 @@ test('migration: the stored plans get the new keys and ports, nothing is dropped
   });
 });
 
+const V2_PLANS = JSON.parse(readFileSync(new URL('./fixtures/v2-ports-plans.json', import.meta.url), 'utf8')); // a stored draft at port version 2 (Dec 4, Run F4F)
+const V2_SERVED_BEFORE = [{ water: { 1003: 'full', 1004: 'full' }, power: { 1003: 'full' } }]; // measured with the code before Run F4F
+
+// Ken, Run F4F: the Core's ports sit side by side; version 2 plans move their Core lines and keep everything served
+test('migration: a version 2 plan with Core lines is old, moves to the side by side ports and keeps every line and home served', () => {
+  V2_PLANS.forEach(({ seed, plan }, index) => {
+    assert.equal(plan.ports, 2);
+    assert.equal(cleanPlan(plan).ports, 2, 'an older version is kept when cleaned, so the right migration runs');
+    assert.ok(oldPorts(cleanPlan(plan)));
+    const result = migratePorts(plan, seed);
+    assert.deepEqual(result.dropped, []);
+    assert.equal(result.plan.ports, ARCOLOGY_PLAN_PORTS);
+    assert.deepEqual(result.plan.pieces, plan.pieces, 'no keys change from version 2');
+    assert.equal(result.plan.wires.connections.length, plan.wires.connections.length);
+    assert.deepEqual(statusOf(result.plan, seed), V2_SERVED_BEFORE[index]);
+    assert.equal(oldPorts(result.plan), false);
+  });
+});
+
+test("the Core's two ports are side by side: one face, one height", () => {
+  const ports = variantMounts(coreInstance());
+  assert.equal(new Set(ports.map((port) => port.side)).size, 1);
+  assert.equal(ports[0].position[2], ports[1].position[2]);
+  assert.ok(Math.abs(ports[0].position[1] - ports[1].position[1]) > 4);
+});
+
 test('migration: a line whose old port has no match is dropped and listed', () => {
   const { seed, plan } = PLANS[0];
   // Five power lines on the Core's old power ports: its one new port takes four
@@ -79,12 +105,13 @@ test('new plans are made with the new ports; an unmarked plan without old keys o
   assert.equal(upgradePlan(plan, 11).plan.ports, ARCOLOGY_PLAN_PORTS);
 });
 
-test('migrate-ports tool: one guarded UPDATE per plan with the old ports; a moved plan is left alone', () => {
-  const rows = PLANS.map(({ seed, plan }, index) => ({ user_id: index + 1, seed, draft: JSON.stringify(plan), filed: null }));
+// Run F4F: version 2 plans are older too, so the guard reads the version, not only a missing one
+test('migrate-ports tool: one guarded UPDATE per plan with older ports; a moved plan is left alone', () => {
+  const rows = [...PLANS, ...V2_PLANS].map(({ seed, plan }, index) => ({ user_id: index + 1, seed, draft: JSON.stringify(plan), filed: null }));
   const migrated = portRows(rows);
   const sql = portSql(migrated);
-  assert.equal(sql.split('\n').length, 2);
-  assert.ok(sql.split('\n').every((line) => line.includes("json_extract(draft, '$.ports') IS NULL")));
+  assert.equal(sql.split('\n').length, 3);
+  assert.ok(sql.split('\n').every((line) => line.includes(`IFNULL(json_extract(draft, '$.ports'), 1) < ${ARCOLOGY_PLAN_PORTS}`)));
   const again = portRows(migrated.map((row) => ({ user_id: row.userId, seed: 1, draft: JSON.stringify(row.plans.draft.plan), filed: null })));
   assert.equal(portSql(again), '');
 });

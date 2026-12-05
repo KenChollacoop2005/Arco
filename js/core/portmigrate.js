@@ -1,7 +1,7 @@
 import { ARCOLOGY_BASIC, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, PIECE_ID_BASE } from '../config.js';
 import { normalizeVariant } from './catalog.js';
 import { variantKey } from './grid.js';
-import { instanceMounts, OLD_HUB_PORTS } from './mounts.js';
+import { instanceMounts, OLD_HUB_PORTS, V2_HUB_PORTS } from './mounts.js';
 import { cleanPlan, planModules, basicById, coreCellOf, withArcologyRules, arcologySeedText, chainFrom, migratePlan } from './arcology.js';
 import { serviceBase, checkWiring, endKey, pairKey } from './wiring.js';
 import { structureResults } from './residents.js';
@@ -9,11 +9,16 @@ import { prewire } from './prewire.js';
 
 const FULL_FACADE = 15; // mask with every side a facade
 const OLD_CORE_STORIES = 2; // the Core's height before Run F4E
+const FIRST_VERSION = 1; // port version of a plan that has none
+const F4E_VERSION = 2; // port version from Run F4E: new basic keys, the one story Core
 
 // Old key of each basic piece whose ports changed in Run F4E, to its id
 const oldKeys = () => new Map(ARCOLOGY_BASIC.filter((entry) => entry.ports).map((entry) => [variantKey(normalizeVariant({ family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed, mask: entry.mask ?? FULL_FACADE, roof: false })), entry.id]));
 
-// True when a plan still has the ports from before Run F4E
+// Port version of a plan
+const versionOf = (plan) => plan.ports || FIRST_VERSION;
+
+// True when a plan has older ports than the current version
 export const needsPorts = (plan) => !!plan && plan.ports !== ARCOLOGY_PLAN_PORTS;
 
 // The two story Core of a plan, as it was before Run F4E
@@ -25,7 +30,7 @@ function oldCore(cell) {
 const gap = (first, second) => Math.hypot(...first.position.map((value, axis) => value - second.position[axis]));
 
 // Old and new world ports of every module whose ports changed, by id
-function changedPorts(plan, modules, keys) {
+function changedPorts(plan, modules, keys, version) {
   const changed = new Map();
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   plan.pieces.forEach((piece, index) => {
@@ -36,7 +41,9 @@ function changedPorts(plan, modules, keys) {
     changed.set(id, { before: instanceMounts(before), after: instanceMounts(now) });
   });
   const cell = coreCellOf(plan);
-  if (cell) changed.set(ARCOLOGY_CORE.id, { before: instanceMounts(oldCore(cell), OLD_HUB_PORTS), after: instanceMounts(byId.get(ARCOLOGY_CORE.id)) });
+  if (!cell) return changed;
+  const before = version < F4E_VERSION ? instanceMounts(oldCore(cell), OLD_HUB_PORTS) : instanceMounts(byId.get(ARCOLOGY_CORE.id), V2_HUB_PORTS);
+  changed.set(ARCOLOGY_CORE.id, { before, after: instanceMounts(byId.get(ARCOLOGY_CORE.id)) });
   return changed;
 }
 
@@ -101,10 +108,11 @@ function repairLines(plan, seed, groups, touched) {
 
 // Line ends moved to the new ports and old keys renamed; lines with no matching port are dropped
 function remapPorts(plan, groups) {
-  const keys = oldKeys();
+  const version = versionOf(plan);
+  const keys = version < F4E_VERSION ? oldKeys() : new Map();
   const pieces = plan.pieces.map((piece) => (keys.has(piece.key) ? { ...piece, key: basicById(keys.get(piece.key)).key } : piece));
   const next = { ...plan, pieces, ports: ARCOLOGY_PLAN_PORTS };
-  const changed = changedPorts(plan, planModules(next, groups), keys);
+  const changed = changedPorts(plan, planModules(next, groups), keys, version);
   const used = new Map();
   const gone = [];
   const connections = [];
@@ -126,7 +134,7 @@ const portedTouch = (plan) => {
   return (line) => ids.has(line.a.module) || ids.has(line.b.module);
 };
 
-// A plan with the Run F4E ports: basic homes renamed to their new keys, line ends moved to the matching new port,
+// A plan with the current ports: basic homes renamed to their Run F4E keys, line ends moved to the matching new port,
 // lines that no longer pass redrawn by the planner. Returns {plan, moved, redrawn, dropped} or null; dropped lists lines not rejoined
 export function migratePorts(raw, seed, groups = []) {
   const plan = cleanPlan(raw);
@@ -137,7 +145,7 @@ export function migratePorts(raw, seed, groups = []) {
   return { plan: repaired.plan, moved: remapped.touched - repaired.failed, redrawn: repaired.redrawn, dropped: [...remapped.gone, ...repaired.dropped] };
 }
 
-// True when a plan without the port version holds something from before Run F4E: an old basic key or a line on the Core
+// True when a plan with older ports holds something they change: an old basic key or a line on the Core
 export function oldPorts(plan) {
   if (!needsPorts(plan)) return false;
   const keys = oldKeys();

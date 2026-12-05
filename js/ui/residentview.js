@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { HAPPY_SEGMENTS } from '../config.js';
+import { HAPPY_SEGMENTS, PERKS } from '../config.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
@@ -29,6 +29,8 @@ const ICON_PATHS = {
 const restingPerks = (record) => (record.perks && Array.isArray(record.perks.perks) ? record.perks.perks.map((perk) => ({ id: perk.id, values: perk.values, active: false, reason: 'outside' })) : []);
 export const perkReason = (perk) => COPY.perkReasons[perk.reason] || perk.reason || '';
 // Short label of a perk symbol: name and whether it is at work
+// Tier of a perk, for its symbol's colour
+export const perkTier = (perk) => (PERKS[perk.id] && PERKS[perk.id].tier) || 'general';
 const perkLabel = (perk) => `${perkName(perk.id)}: ${perk.active ? COPY.perkActive : fill(COPY.perkInactive, { reason: perkReason(perk) })}`;
 
 function node(tag, className, text) {
@@ -75,6 +77,13 @@ export function traitIcon(kind, solid, label) {
   return svg;
 }
 
+// A perk's symbol in its tier's colour
+function perkIcon(perk) {
+  const icon = traitIcon('perk', perk.active, perkLabel(perk));
+  icon.dataset.tier = perkTier(perk);
+  return icon;
+}
+
 // Wants, hates, the dream, then a symbol per perk, packed tight
 function iconRow(record, evaluation, nameOf, perks = []) {
   const row = node('span', 'trait-icons');
@@ -88,7 +97,7 @@ function iconRow(record, evaluation, nameOf, perks = []) {
     row.append(traitIcon('hate', !placed || triggered, traitText('hate', trait, nameOf)));
   });
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
-  for (const perk of perks) row.append(traitIcon('perk', perk.active, perkLabel(perk)));
+  for (const perk of perks) row.append(perkIcon(perk));
   return row;
 }
 
@@ -206,7 +215,7 @@ export function perkDetail(perks) {
     const item = node('li', 'trait-line perk-detail-item');
     item.dataset.kind = 'perk';
     const name = perkName(perk.id);
-    item.append(traitIcon('perk', perk.active, perkLabel(perk)), node('span', 'trait-label', name), node('span', `chip ${perk.active ? 'chip-full' : 'chip-partial'}`, perk.active ? COPY.perkActive : COPY.perkOff));
+    item.append(perkIcon(perk), node('span', 'trait-label', name), node('span', `chip ${perk.active ? 'chip-full' : 'chip-partial'}`, perk.active ? COPY.perkActive : COPY.perkOff));
     const gives = perkLine(perk.id, perk.values);
     if (gives) item.append(node('p', 'perk-detail-gives', gives));
     const costs = perkDownside(perk.id);
