@@ -25,9 +25,10 @@ function statusOf(plan, seed) {
   return Object.fromEntries(['water', 'power'].map((need) => [need, Object.fromEntries(Object.entries(services[need].consumers).map(([id, report]) => [id, report.status]))]));
 }
 
-test('basic Home and Studio have a generated home\'s port count: 2 power, 2 line hooks, a water in and a gutter', () => {
+// Water source rule (Run F4L): the gutter is now a second water inlet
+test('basic Home and Studio have a generated home\'s port count: 2 power, 2 line hooks, a water in and a high inlet', () => {
   for (const id of ['home', 'studio']) {
-    assert.equal(typesOf(basicById(id).variant), 'line,line,power,power,water-in,water-out', id);
+    assert.equal(typesOf(basicById(id).variant), 'line,line,power,power,water-in,water-in', id);
     assert.equal(basicById(id).variant.mask, 15, `${id} keeps four facades, so it still sits against every basic piece`);
   }
 });
