@@ -164,3 +164,23 @@ export function upgradePlan(raw, seed) {
   const repaired = repairLines(cored.plan, seed, [], portedTouch(cored.plan));
   return { ...cored, plan: repaired.plan, redrawn: cored.redrawn + repaired.redrawn, dropped: [...remapped.gone, ...repaired.dropped] };
 }
+
+// True when a water line's outlet end is no longer an outlet: a roof gutter before the water source rule (Run F4L)
+const onGutter = (portsById) => (line) => {
+  if (line.type !== 'water' || !portsById.has(line.a.module) || !portsById.has(line.b.module)) return false;
+  const port = portsById.get(line.a.module)[line.a.index];
+  return !port || port.type !== 'water-out';
+};
+
+// A plan without lines from old gutter outlets, rejoined by the planner where it can. Returns {plan, removed, redrawn, dropped} or null
+export function migrateGutters(raw, seed, groups = []) {
+  const plan = cleanPlan(raw);
+  if (!plan) return null;
+  const modules = planModules(plan, groups);
+  const gutter = onGutter(new Map(modules.map((instance) => [instance.id, instanceMounts(instance)])));
+  const removed = plan.wires.connections.filter(gutter).map((line) => ({ a: line.a.module, b: line.b.module, type: line.type }));
+  if (removed.length === 0) return { plan, removed, redrawn: 0, dropped: [] };
+  const wires = { connections: plan.wires.connections.filter((line) => !gutter(line)), cuts: plan.wires.cuts.filter((cut) => !gutter({ type: 'water', ...cut })) };
+  const fresh = redrawn(modules, wires, removed, seed);
+  return { plan: { ...plan, wires: { connections: [...wires.connections, ...fresh.added], cuts: wires.cuts } }, removed, redrawn: fresh.added.length, dropped: fresh.missed };
+}

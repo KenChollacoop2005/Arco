@@ -80,8 +80,9 @@ test('supply: a home short of water or power has that need unmet; the Arcology s
   const met = (need) => scored.evaluations.filter((evaluation) => evaluation.needs.find((entry) => entry.id === need).met).length;
   // 4 units feed at most two 2 room Homes in full
   for (const need of ['water', 'power']) assert.ok(met(need) <= 2, `${need} met for ${met(need)}`);
-  // Two residents sharing one Home: both fully served
-  const shared = scorePuzzleLayout(puzzle, planLayout({ pieces, residents: { o1: PIECE_ID_BASE + 1, o2: PIECE_ID_BASE + 1 }, wires }));
+  // Two residents sharing one Home, its water drawn to it alone: both fully served
+  const toShared = { ...wires, connections: wires.connections.filter((line) => line.type !== 'water' || line.b.module === PIECE_ID_BASE + 1) };
+  const shared = scorePuzzleLayout(puzzle, planLayout({ pieces, residents: { o1: PIECE_ID_BASE + 1, o2: PIECE_ID_BASE + 1 }, wires: toShared }));
   const housed = shared.evaluations.filter((evaluation) => evaluation.home !== null);
   assert.ok(housed.every((evaluation) => evaluation.needs.every((need) => need.met)), JSON.stringify(housed.map((evaluation) => evaluation.needs)));
 });
