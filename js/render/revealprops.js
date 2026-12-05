@@ -76,7 +76,7 @@ const VEIL_FOLD_MM = 2.2; // fold depth
 const VEIL_DROP_MM = 46; // the cloth falls from this high
 const SPOT_OUT_MM = 190; // spotlight sources, far off screen
 const SPOT_HIGH_MM = 170; // spotlight source height
-const SPOT_RADIUS_MM = 13; // spotlight pool size
+const SPOT_RADIUS_MM = 13; // spotlight pool size at the source's distance
 const SPOT_OPACITY = 0.17; // spotlight beam strength
 const SPOT_FROM_MM = 120; // spotlights first aim this far off the piece
 const SPOT_SWAY_MM = 7; // spotlight drift over the piece
@@ -127,6 +127,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   let walled = true;
   let edges = [];
   let groups = [];
+  let crown = 0;
   let pour = 0;
   const rise = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 
@@ -537,7 +538,7 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   // Unveiling: cloth drops over the finished piece, spotlights sweep in, the cloth whips away
   function buildUnveil() {
     const group = new THREE.Group();
-    const top = Math.max(frame.height, 1);
+    const top = Math.max(frame.height, crown, 1);
     const clothGeometry = keep(new THREE.BoxGeometry(size[0] + VEIL_MARGIN_MM * 2, size[1] + VEIL_MARGIN_MM * 2, top + 4, 24, 24, 16));
     const spots = clothGeometry.getAttribute('position');
     for (let index = 0; index < spots.count; index++) {
@@ -558,24 +559,27 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       const source = new THREE.Vector3(x * SPOT_OUT_MM, y * SPOT_OUT_MM, top + SPOT_HIGH_MM);
       const material = keep(new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: SPOT_OPACITY, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       material.userData.opacity = SPOT_OPACITY;
-      const tall = source.length() + SPOT_FROM_MM;
-      const geometry = keep(new THREE.ConeGeometry(SPOT_RADIUS_MM * (tall / source.length()), tall, 28, 1, true));
+      const geometry = keep(new THREE.ConeGeometry(SPOT_RADIUS_MM / source.length(), 1, 28, 1, true));
       geometry.rotateX(-Math.PI / 2);
-      geometry.translate(0, 0, tall / 2);
+      geometry.translate(0, 0, 0.5);
       const holder = new THREE.Group();
       holder.add(new THREE.Mesh(geometry, material));
       holder.position.copy(source);
       holder.visible = false;
       // First aim: well off the piece, away from the other light
       const from = new THREE.Vector3(index === 0 ? 0 : SPOT_FROM_MM, index === 0 ? -SPOT_FROM_MM : 0, 0);
-      return { holder, from, sway: index ? 1 : -1 };
+      return { holder, source, from, sway: index ? 1 : -1 };
     });
     for (const beam of beams) group.add(beam.holder);
     group.add(drape);
     const aimAt = (beam, share, now) => {
       const settle = ease(span(share, 0.3, 0.55));
       const drift = Math.sin((now / 1000) * 1.3 * beam.sway) * SPOT_SWAY_MM;
-      beam.holder.lookAt(beam.from.x * (1 - settle) + drift * settle, beam.from.y * (1 - settle) - drift * settle, top * 0.4);
+      const aim = new THREE.Vector3(beam.from.x * (1 - settle) + drift * settle, beam.from.y * (1 - settle) - drift * settle, top * 0.4);
+      beam.holder.lookAt(aim);
+      // The beam ends where it meets the plinth top
+      const reach = beam.source.z / Math.max(1e-3, beam.source.z - aim.z);
+      beam.holder.scale.setScalar(aim.sub(beam.source).length() * reach);
     };
     return {
       group,
@@ -752,6 +756,8 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       walled = arrays ? isWalled(arrays, outline, frame.height) : true;
       edges = arrays ? featureEdges(arrays) : [];
       groups = arrays ? featureGroups(arrays, FEATURE_POPS) : [];
+      crown = 0;
+      if (arrays) for (let at = 2; at < arrays.positions.length; at += 3) crown = Math.max(crown, arrays.positions[at]);
       rise.constant = 0;
       showroom.clipPiece([rise]);
       return { walled, edges: edges.length, features: groups.length };
