@@ -1,4 +1,4 @@
-import { RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY } from '../config.js';
+import { RESIDENT_RARITIES, DEFAULT_RESIDENT_RARITY, REVEAL_GLOW } from '../config.js';
 import { makeRng, mixSeed } from './rng.js';
 import { FAMILIES, normalizeVariant } from './catalog.js';
 import { pieceVariant } from './owned.js';
@@ -6,7 +6,7 @@ import { pieceVariant } from './owned.js';
 export const REVEAL_ACTS = { rare: 'delivery', landmark: 'crane', exotic: 'unveil' }; // the upgrade each passed check plays
 export const BUILD_STAGES = ['stakes', 'frame', 'detail', 'walls', 'top', 'features']; // build stages in order
 export const CHECKS = { walls: 'rare', top: 'landmark' }; // the rarity each stage checks for
-export const CHECK_MS = { pause: 450, charge: 950 }; // held pause at a check; charge-up before a later pop
+export const CHECK_MS = { pause: 450, charge: REVEAL_GLOW.chargeMs }; // held pause at a check; charge-up before each pop
 export const STEP_MS = {
   stakes: { pop: 520 }, // posts pop up, a beat, strings snap
   frame: { sketch: 1000 }, // pillars sketch up, then the top outline

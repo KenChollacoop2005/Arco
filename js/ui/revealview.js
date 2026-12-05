@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { DELIVERY_RARITY_ODDS, RESIDENT_RARITIES } from '../config.js';
+import { DELIVERY_RARITY_ODDS, RESIDENT_RARITIES, REVEAL_GLOW } from '../config.js';
 import { revealBeats, revealVariant, popAt, stampTilt, chanceOf, CONFETTI } from '../core/reveal.js';
 import { makeRng, mixSeed } from '../core/rng.js';
 import { pieceVariant, pieceRarity } from '../core/owned.js';
@@ -27,6 +27,37 @@ function node(tag, className, text) {
 }
 
 const showing = new Set(); // close() of every reveal on screen
+const SVG = 'http://www.w3.org/2000/svg'; // namespace for the bubble filter
+const BUBBLE_ID = 'reveal-bubble'; // charge edge filter id
+
+// Noise filter that bubbles the glow edge during a charge
+function bubbleFilter() {
+  const make = (tag, attributes) => {
+    const element = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+    return element;
+  };
+  const svg = make('svg', { class: 'reveal-defs', width: 0, height: 0, 'aria-hidden': 'true' });
+  const filter = make('filter', { id: BUBBLE_ID, x: '-5%', y: '-5%', width: '110%', height: '110%' });
+  const noise = make('feTurbulence', { type: 'fractalNoise', baseFrequency: REVEAL_GLOW.bubbleScale, numOctaves: 2, seed: 7 });
+  const low = REVEAL_GLOW.bubbleScale * 0.8;
+  const high = REVEAL_GLOW.bubbleScale * 1.25;
+  noise.append(make('animate', { attributeName: 'baseFrequency', values: `${low};${high};${low}`, dur: `${(1 / REVEAL_GLOW.bubbleHz).toFixed(2)}s`, repeatCount: 'indefinite' }));
+  const shift = make('feDisplacementMap', { in: 'SourceGraphic', scale: 0, xChannelSelector: 'R', yChannelSelector: 'G' });
+  const grow = make('animate', { attributeName: 'scale', from: 0, to: 0, dur: `${REVEAL_GLOW.chargeMs}ms`, begin: 'indefinite', fill: 'freeze' });
+  shift.append(grow);
+  filter.append(noise, shift);
+  svg.append(filter);
+  // Grows the bubbling from none over the charge
+  const start = (ms) => {
+    const short = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+    grow.setAttribute('to', String(2 * REVEAL_GLOW.wobble * short));
+    grow.setAttribute('dur', `${Math.round(ms)}ms`);
+    if (grow.beginElement) grow.beginElement();
+  };
+  return { svg, start };
+}
+const vmin = (share) => `${(share * PERCENT).toFixed(2)}vmin`;
 
 // Fades the screen to black; returns a remover
 export function darkenScreen() {
@@ -109,6 +140,11 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   page.dataset.glow = 'none';
   page.style.setProperty('--level', '0');
   const glow = node('div', 'reveal-glow');
+  const bubble = bubbleFilter();
+  const glowTimes = { '--rise-ms': REVEAL_GLOW.riseMs, '--snap-ms': REVEAL_GLOW.snapMs, '--settle-ms': REVEAL_GLOW.settleMs, '--shake-ms': REVEAL_GLOW.shakeMs };
+  for (const [name, ms] of Object.entries(glowTimes)) page.style.setProperty(name, `${ms}ms`);
+  for (const [name, value] of Object.entries({ '--creep': REVEAL_GLOW.creep, '--brighten': REVEAL_GLOW.brighten, '--snap-over': REVEAL_GLOW.snapOver, '--settle-under': REVEAL_GLOW.settleUnder, '--spread': REVEAL_GLOW.shadowSpread })) page.style.setProperty(name, String(value));
+  page.style.setProperty('--shake-px', `${REVEAL_GLOW.shakePx}px`);
   const slot = node('div', 'reveal-slot');
   const stamps = node('div', 'reveal-stamps');
   const stamp = node('span', 'reveal-stamp', COPY.rarityNames[rarity] || rarity);
@@ -137,7 +173,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   home.hidden = true;
   stage.before(home);
   slot.append(stage);
-  page.append(glow, slot, stamps, drawer, shut, actions);
+  page.append(bubble.svg, glow, slot, stamps, drawer, shut, actions);
   document.body.append(page);
   document.body.classList.add('has-reveal');
   for (const cover of document.querySelectorAll('.reveal-cover')) cover.remove();
@@ -148,11 +184,17 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   let open = true;
   let done = false;
   let level = 0;
+  setStage('stage', 0);
 
   function setLevel(index) {
     level = index;
     page.dataset.tier = RESIDENT_RARITIES[index];
     page.style.setProperty('--level', String(index));
+  }
+  // Glow width and strength of a stage, and the one it came from or heads to
+  function setStage(prefix, index) {
+    page.style.setProperty(`--${prefix}-w`, vmin(REVEAL_GLOW.width[index]));
+    page.style.setProperty(`--${prefix}-a`, String(REVEAL_GLOW.opacity[index]));
   }
   // Glow states retrigger their animation by swapping between two names
   function setGlow(state) {
@@ -177,17 +219,26 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   function runCheck(beat) {
     const pop = popAt(beat);
     if (pop === null) return;
-    if (beat.steps.charge) {
-      page.style.setProperty('--charge', `${Math.round(beat.steps.charge[1] - beat.steps.charge[0])}ms`);
-      timers.push(later(() => {
-        if (open && !done) setGlow('charge');
-      }, beat.steps.charge[0]));
-    }
+    const next = RESIDENT_RARITIES.indexOf(beat.check);
+    const chargeMs = beat.steps.charge[1] - beat.steps.charge[0];
+    page.style.setProperty('--charge', `${Math.round(chargeMs)}ms`);
+    page.style.setProperty('--shake-at', `${Math.round(Math.max(0, chargeMs - REVEAL_GLOW.shakeMs))}ms`);
     timers.push(later(() => {
       if (!open || done) return;
-      setLevel(RESIDENT_RARITIES.indexOf(beat.check));
+      setStage('next', next);
+      setGlow('charge');
+      bubble.start(chargeMs);
+    }, beat.steps.charge[0]));
+    // Snap out, new colour at the peak, spring back
+    timers.push(later(() => {
+      if (!open || done) return;
+      setStage('prev', level);
+      setStage('stage', next);
       setGlow('pop');
     }, pop));
+    timers.push(later(() => {
+      if (open && !done) setLevel(next);
+    }, pop + REVEAL_GLOW.snapMs));
   }
   function play(beat) {
     if (!open) return;
@@ -208,6 +259,7 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
     props.clear();
     showroom.setPour(null);
     setLevel(top);
+    setStage('stage', top);
     page.dataset.glow = 'steady';
     if (stamp.hidden) land();
     chance.hidden = false;

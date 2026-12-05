@@ -579,6 +579,25 @@ export const COMMON_TEMPERAMENT = 'threshold'; // Commons leave below a share of
 export const COMMON_DEPART_SHARE = 0.5; // draft: share of needs and wants a Common must have met, rounded down
 export const COMMON_DEPART_MIN = 1; // fewest needs and wants a Common must have met
 export const DELIVERY_RARITY_ODDS = { rare: 0.2, landmark: 0.06, exotic: 0.01 }; // draft: rarity of the module in a Delivery
+// Reveal edge glow, stage by stage: grey, blue, marigold, red
+export const REVEAL_GLOW = {
+  width: [0.06, 0.09, 0.12, 0.16], // glow width, share of the screen's short side
+  opacity: [0.35, 0.45, 0.55, 0.7], // glow strength per stage
+  riseMs: 800, // grey glow fade in as the sketch starts
+  chargeMs: 1000, // charge-up before each pop
+  wobble: 0.02, // charge edge bubbling at its end, share of the short side
+  bubbleHz: 0.8, // how fast the bubbling shape changes
+  bubbleScale: 0.012, // bubble noise detail
+  brighten: 0.4, // charge brightens by up to this share
+  creep: 0.4, // charge creeps this share of the way to the next width
+  shakeMs: 300, // screen shake over the end of the charge
+  shakePx: 3, // strongest shake
+  snapMs: 120, // pop snaps out in this long
+  snapOver: 1.2, // pop peak, times the next stage's width
+  settleMs: 450, // spring back to the next stage
+  settleUnder: 0.96, // the spring's one small overshoot, times the next width
+  shadowSpread: 0.3, // glow spread, share of its width
+};
 export const DELIVERY_FAMILIES = [
   'core', 'pilotis', 'transfer', 'strut', 'pier', 'buttress', 'housing', 'studio', 'hall', 'penthouse', 'shacks', 'flared', 'shop',
   'walkway', 'bridge', 'stair', 'ramp', 'deck', 'balcony', 'terrace', 'patio', 'garden', 'tank', 'plant', 'vent', 'skylight', 'antenna',
