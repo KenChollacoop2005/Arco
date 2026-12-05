@@ -1,13 +1,14 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { figureBones } from './figure.js';
 
-export const MOVE_IN_MS = 2950; // whole moment, slide, walk, dap and hold
+export const MOVE_IN_MS = 3250; // whole moment, slide, walk, wind-up, dap and hold
 const SLIDE_END_MS = 700; // both glide in from the screen edges
 const WALK_END_MS = 1500; // the last few steps, then both have arrived
 const TURN_END_MS = 1800; // turned to face each other
-const REACH_END_MS = 2100; // hands meet
-const BUMP_MS = 2200; // the dap lands
-const PULL_END_MS = 2500; // hands settle after the bump
+const WINDUP_END_MS = 2200; // hands pulled back and up
+const REACH_END_MS = 2400; // hands swing in and meet
+const BUMP_MS = 2500; // the dap lands
+const PULL_END_MS = 2800; // hands settle after the bump
 const SETTLE_SHARE = 0.12; // how far hands ease back after the bump
 const STEP_MS = 260; // one stride of the walk
 const BOB_MM_SHARE = 0.035; // walk bounce, share of height
@@ -18,6 +19,8 @@ const FIGURE_PX = 368; // figure height on screen, twice the old card's
 const FIGURE_VIEW_SHARE = 0.46; // short windows: figure height share of the window
 const REACH_UP_SHARE = 0.12; // hands meet this much above hand height
 const BUMP_SHARE = 0.03; // hands push past the meeting point
+const WINDUP_BACK_SHARE = 0.16; // wind-up: hand pulled back, in heights
+const WINDUP_UP_SHARE = 0.2; // wind-up: hand raised, in heights
 const VIEW_LIFT_SHARE = 0.5; // framed centre above the floor, in heights
 const WALK_TURN = Math.PI / 5; // three-quarter turn while walking
 const FACE_TURN = Math.PI * 0.3; // three-quarter view: facing the other, turned a little toward the camera
@@ -82,8 +85,10 @@ export function createMoveInView(canvas, { left, right }) {
     const glide = 1 - (1 - span(t, 0, SLIDE_END_MS)) ** 3;
     const walk = span(t, SLIDE_END_MS, WALK_END_MS);
     const turn = ease(span(t, WALK_END_MS, TURN_END_MS));
-    // Hands meet, bump, ease back a little and stay together for the last frame
-    const reach = ease(span(t, TURN_END_MS, REACH_END_MS)) * (1 - SETTLE_SHARE * ease(span(t, BUMP_MS, PULL_END_MS)));
+    // Wind up back and up, swing in faster and faster, bump, ease back a little
+    const wind = ease(span(t, TURN_END_MS, WINDUP_END_MS));
+    const swing = span(t, WINDUP_END_MS, REACH_END_MS) ** 2;
+    const settle = SETTLE_SHARE * ease(span(t, BUMP_MS, PULL_END_MS));
     const bump = Math.sin(Math.PI * span(t, REACH_END_MS, BUMP_MS));
     const meet = new THREE.Vector3(0, -height * 0.05, 0);
     people.forEach((person, index) => {
@@ -95,11 +100,14 @@ export function createMoveInView(canvas, { left, right }) {
       person.root.rotation.z = -side * (WALK_TURN + (FACE_TURN - WALK_TURN) * turn);
       person.root.updateMatrixWorld(true);
       meet.z = person.rest.z + height * REACH_UP_SHARE;
-      // Near hand to the meeting point, a little past it on the bump
-      local.copy(meet).add(new THREE.Vector3(-side * height * BUMP_SHARE * bump, 0, 0));
+      // World points: the hand at rest, wound up, and at the meeting point a little past on the bump
+      const rest = person.root.localToWorld(person.rest.clone());
+      const wound = rest.clone().add(new THREE.Vector3(side * height * WINDUP_BACK_SHARE, 0, height * WINDUP_UP_SHARE));
+      const met = meet.clone().add(new THREE.Vector3(-side * height * BUMP_SHARE * bump, 0, 0));
+      local.copy(rest).lerp(wound, wind).lerp(met, swing).lerp(rest, settle);
       person.root.worldToLocal(local);
       const hand = person.bones[person.hand];
-      hand.position.copy(local.sub(person.rest).multiplyScalar(reach));
+      hand.position.copy(local.sub(person.rest));
     });
     renderer.render(scene, camera);
     lastMeet.copy(meet);
