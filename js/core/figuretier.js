@@ -24,6 +24,13 @@ const BEAK = 0xd9a400; // bird beak and feet
 const RAT = 0x7a7266; // rat fur
 const RAT_PINK = 0xd99a9a; // rat ears, nose and tail
 
+// Exotic fits in head radii, clear of the head
+const HOOD_AT = [0, 0.22, 0.3]; // Hermit hood centre from the head centre: back, up
+const HOOD_RADII = [1.08, 1, 1.58]; // Hermit hood half sizes: wide, deep, tall; wraps crown, back and sides, face open
+const HOOD_PEAK = [[0, 0.4, 1.4], [0, 0.75, 2.3], 0.45]; // hood peak base, tip and base radius
+const GOGGLE_STRAP = [1.1, 0.12]; // Alchemist strap radius and forward tilt
+const CROWN_RING = 0.9; // Rat King crown band radius
+
 // Hand-made Exotic looks: base params, the part that carries the finish, how the hands hold
 export const EXOTIC_LOOKS = {
   mentor: { params: { height: 1.8, profile: 'straight', build: 'slim', headSize: 1.05, headShape: [0.94, 0.94, 1.14], accent: 0x8e5aa8, bottom: 0x3b4250, item: 0xd9a400, feature: 'glasses', side: 1 }, finish: 'woven' },
@@ -129,8 +136,9 @@ export function tierParts(params, joints, body) {
   }
   if (ex === 'hermit') {
     put('hips', { kind: 'cone', a: [0, 0, 0.02], b: add(neck, [0, 0, -0.03]), r1: body.baseR * 1.35, r2: body.topR * 1.05 }, finishOf());
-    put('head', { kind: 'dome', c: add(head, [0, R * 0.3, -R * 0.12]), r: R * 1.18, h: R * 1.3 }, finishOf());
-    put('head', { kind: 'cone', a: add(head, [0, R * 0.42, R * 0.9]), b: add(head, [0, R * 0.7, R * 1.9]), r1: R * 0.55, r2: 0.01 }, finishOf());
+    const inR = (point) => point.map((value) => value * R);
+    put('head', { kind: 'sphere', name: 'hood', c: add(head, inR(HOOD_AT)), r: R, squash: HOOD_RADII }, finishOf());
+    put('head', { kind: 'cone', a: add(head, inR(HOOD_PEAK[0])), b: add(head, inR(HOOD_PEAK[1])), r1: R * HOOD_PEAK[2], r2: 0.01 }, finishOf());
     const loop = add(hand, [0, -0.04, -0.16]);
     for (let bead = 0; bead < 12; bead++) {
       const angle = (bead / 12) * Math.PI * 2;
@@ -140,7 +148,7 @@ export function tierParts(params, joints, body) {
   }
   if (ex === 'alchemist') {
     const ring = add(head, [0, 0, R * 0.42]);
-    put('head', { kind: 'ring', c: ring, r: R * 1.03, tube: R * 0.07, axis: [0, 0.25, 1] }, { hex: IRON });
+    put('head', { kind: 'ring', c: ring, r: R * GOGGLE_STRAP[0], tube: R * 0.07, axis: [0, GOGGLE_STRAP[1], 1] }, { hex: IRON });
     for (const sign of [-1, 1]) put('head', { kind: 'cone', a: add(head, [sign * R * 0.36, -R * 0.78, R * 0.55]), b: add(head, [sign * R * 0.42, -R * 1.08, R * 0.58]), r1: R * 0.26, r2: R * 0.24 }, { hex: BRASS, gloss: true });
     const top = z(0.95);
     const low = z(0.2);
@@ -167,11 +175,11 @@ export function tierParts(params, joints, body) {
     put('hips', { kind: 'cone', a: [0, 0.02, 0.03], b: add(neck, [0, 0.02, -0.02]), r1: body.baseR * 1.4, r2: body.topR * 1.12 }, { color: 'top', pattern: true });
     const crown = add(head, [0, 0, R * 0.62]);
     const scrap = { ...finishOf(), color: 'item' };
-    put('head', { kind: 'ring', c: crown, r: R * 0.82, tube: R * 0.09, axis: [0.08, 0, 1] }, scrap);
+    put('head', { kind: 'ring', c: crown, r: R * CROWN_RING, tube: R * 0.09, axis: [0.08, 0, 1] }, scrap);
     const heights = [0.5, 0.3, 0.62, 0.36, 0.55, 0.28, 0.46];
     heights.forEach((rise, index) => {
       const angle = (index / heights.length) * Math.PI * 2 + 0.3;
-      const base = add(crown, [Math.cos(angle) * R * 0.82, Math.sin(angle) * R * 0.82, R * 0.05]);
+      const base = add(crown, [Math.cos(angle) * R * CROWN_RING, Math.sin(angle) * R * CROWN_RING, R * 0.05]);
       if (index % 2 === 0) put('head', { kind: 'cone', a: base, b: add(base, [0, 0, R * rise]), r1: R * 0.14, r2: R * 0.02 }, scrap);
       else put('head', { kind: 'box', c: add(base, [0, 0, R * rise * 0.5]), size: [R * 0.18, R * 0.08, R * rise] }, scrap);
     });

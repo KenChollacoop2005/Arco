@@ -115,3 +115,54 @@ test('owned residents get their look from stored rarity, Exotic and seed; nothin
   assert.deepEqual(makeResidentFigure(back).parts, makeResidentFigure(record).parts);
   assert.equal(parseResident({ ...record, exotic: 'nobody' }).exotic, undefined, 'unknown Exotic names are dropped');
 });
+
+// Head ellipsoid value of a point: under 1 is inside the head
+function inHead(figure, point) {
+  const head = figure.parts.find((part) => part.name === 'head');
+  const radii = (head.squash || [1, 1, 1]).map((value) => value * head.r);
+  return point.reduce((sum, value, axis) => sum + ((value - head.c[axis]) / radii[axis]) ** 2, 0);
+}
+
+// Points on a ring's centre line
+function ringLine(part, count = 48) {
+  const length = Math.hypot(...part.axis);
+  const along = part.axis.map((value) => value / length);
+  const seed = Math.abs(along[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const dot = seed.reduce((sum, value, axis) => sum + value * along[axis], 0);
+  const across = seed.map((value, axis) => value - dot * along[axis]);
+  const size = Math.hypot(...across);
+  const unitAcross = across.map((value) => value / size);
+  const second = [along[1] * unitAcross[2] - along[2] * unitAcross[1], along[2] * unitAcross[0] - along[0] * unitAcross[2], along[0] * unitAcross[1] - along[1] * unitAcross[0]];
+  const [start, arc] = [part.start || 0, part.arc || Math.PI * 2];
+  return Array.from({ length: count }, (unused, index) => {
+    const angle = start + (index / count) * arc;
+    return part.c.map((value, axis) => value + (unitAcross[axis] * Math.cos(angle) + second[axis] * Math.sin(angle)) * part.r);
+  });
+}
+
+// Ken, Run F4F: the Hermit Saint's hood wraps the head; no Exotic part cuts into the head
+test('Exotic fits: head bands and crowns run outside the head, and the Hermit hood covers crown, back and sides with the face open', () => {
+  for (const exotic of EXOTIC_IDS) {
+    const figure = makeResidentFigure({ looks: 1, rarity: 'exotic', exotic });
+    for (const part of figure.parts.filter((each) => each.bone === 'head' && each.kind === 'ring')) {
+      assert.ok(Math.min(...ringLine(part).map((point) => inHead(figure, point))) > 1, `${exotic} ring stays outside the head`);
+    }
+  }
+  const hermit = makeResidentFigure({ looks: 1, rarity: 'exotic', exotic: 'hermit' });
+  const head = hermit.parts.find((part) => part.name === 'head');
+  const hood = hermit.parts.find((part) => part.name === 'hood');
+  assert.ok(hood, 'the hood is one closed shape round the head');
+  const headRadii = (head.squash || [1, 1, 1]).map((value) => value * head.r);
+  const hoodRadii = hood.squash.map((value) => value * hood.r);
+  const inHood = (point) => point.reduce((sum, value, axis) => sum + ((value - hood.c[axis]) / hoodRadii[axis]) ** 2, 0);
+  for (let row = 0; row <= 24; row++) {
+    for (let step = 0; step < 36; step++) {
+      const [phi, theta] = [(row / 24) * Math.PI, (step / 36) * Math.PI * 2];
+      const unit = [Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)];
+      const point = unit.map((value, axis) => head.c[axis] + value * headRadii[axis]);
+      const face = unit[1] < -0.4 && unit[2] > -0.3 && unit[2] < 0.27 && Math.abs(unit[0]) < 0.45;
+      if (face) assert.ok(inHood(point) > 1, 'the face shows in front of the hood');
+      else if (unit[1] > -0.1 || unit[2] > 0.64) assert.ok(inHood(point) < 1, 'crown, back and sides stay inside the hood');
+    }
+  }
+});

@@ -4,6 +4,7 @@ import { rasterThumb, viewBasis } from './thumb.js';
 const LEAF_COLOR = 0x6f8f5e; // plant leaves
 const PAPER_COLOR = 0xf2efe8; // cups and newspapers
 const ROUND = { head: [28, 18], sphere: [14, 10], cone: 28, ring: [8, 24], capsule: [12, 6] }; // segments per shape
+const SMOOTH_PARTS = ['head', 'hood']; // spheres drawn with the head's finer grid
 const STRIPES = 6; // stripe bands along a patterned part
 const DOTS_AROUND = 9; // dot columns around a patterned part
 const DOT_ROWS = 4; // dot rows along a patterned part
@@ -205,7 +206,7 @@ function box(batch, part, color) {
 function tessellate(batch, part, color) {
   if (part.kind === 'sphere') {
     const squash = part.squash || [1, 1, 1];
-    ellipsoid(batch, part.c, squash.map((value) => value * part.r), part.name === 'head' ? ROUND.head : ROUND.sphere, color);
+    ellipsoid(batch, part.c, squash.map((value) => value * part.r), SMOOTH_PARTS.includes(part.name) ? ROUND.head : ROUND.sphere, color);
   } else if (part.kind === 'dome') ellipsoid(batch, part.c, [part.r, part.r, part.h], ROUND.head, color, 0.5);
   else if (part.kind === 'bowl') ellipsoid(batch, part.c, [part.r, part.r, part.h], ROUND.head, color, 0, 0.5);
   else if (part.kind === 'cone') cone(batch, part.a, part.b, part.r1, part.r2, color);
