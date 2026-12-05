@@ -732,6 +732,8 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     const holder = new THREE.Group();
     const keepAbove = new THREE.Plane(new THREE.Vector3(0, 0, 1), -topCut);
     const keepBelow = new THREE.Plane(new THREE.Vector3(0, 0, -1), frame.height + ROOF_SKIN_MM);
+    const restAbove = keepAbove.clone();
+    const restBelow = keepBelow.clone();
     let mesh = null;
     let rim = null;
     let statue = null;
@@ -758,8 +760,10 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     const place = (x, y, lift, turn = 0, sway = 0) => {
       holder.position.set(x, y, lift);
       holder.rotation.set(sway, 0, turn);
-      keepAbove.constant = -(topCut + lift);
-      keepBelow.constant = frame.height + ROOF_SKIN_MM + lift;
+      // Cuts move and tilt with the carried top
+      holder.updateWorldMatrix(true, false);
+      keepAbove.copy(restAbove).applyMatrix4(holder.matrixWorld);
+      keepBelow.copy(restBelow).applyMatrix4(holder.matrixWorld);
     };
     place(0, 0, HANG_MM);
     holder.visible = false;
