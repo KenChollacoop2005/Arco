@@ -1,7 +1,7 @@
-import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_RELAYS, SOURCE_FAMILIES, PUMP_KINDS } from '../config.js';
-import { hasPump } from './catalog.js';
+import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_RELAYS, WATER_SOURCE_FAMILIES } from '../config.js';
 import { endKey, stringTypeOf } from './wiring.js';
 import { frontFace } from './mounts.js';
+import { isBasicTank } from './fx.js';
 
 export const HIDDEN_PORT_TYPES = ['line']; // decoration hooks: never shown, hovered or pressed
 
@@ -97,7 +97,8 @@ export function portSkin(port, instance) {
     return POWER_SUPPLY[family] ? 'power-source' : 'power';
   }
   if (port.type === 'water-out') {
-    const supplied = port.roof || !!SOURCE_FAMILIES[family] || (!!PUMP_KINDS[family] && !!instance && hasPump(instance));
+    // Only wells, rain catchers, the Arcology Core and its basic tank make water
+    const supplied = WATER_SOURCE_FAMILIES.includes(family) || (!!instance && !!instance.hub) || isBasicTank(instance);
     return supplied && !port.pass ? 'water-source' : 'water-out';
   }
   return port.type;

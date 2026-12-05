@@ -36,7 +36,7 @@ function facts(skin, port, services, instance) {
     return report && !report.relay ? [{ key: 'demand', value: round(report.demand), unit: 'units' }, { key: 'status', value: report.status }] : [{ key: 'status', value: 'none' }];
   }
   if (skin === 'water-source') {
-    const node = nodeOf(water.nodes, (entry) => (port.roof ? entry.id === `${port.module}:roof` : ['source', 'pump'].includes(entry.kind) && !String(entry.id).endsWith(':roof')));
+    const node = nodeOf(water.nodes, (entry) => ['source', 'pump'].includes(entry.kind));
     if (!node) return [];
     const head = node.head === null || node.head === undefined ? GRAVITY_HEAD : node.head;
     return [{ key: 'units', value: round(node.supply), unit: 'units' }, { key: 'head', value: head, gravity: node.head === null || node.head === undefined }];

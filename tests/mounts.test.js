@@ -137,9 +137,9 @@ test('no active port is inside another module, ports on touching faces are off',
     if (port.type === 'water-out') assert.equal(port.reason, port.active ? null : port.reason);
     else assert.equal(port.reason, 'neighbour', `${port.module} ${port.type}`);
   }
-  // A gutter goes dark under a module on its roof
+  // A gutter goes dark under a module on its roof; under the water source rule (Run F4L) it is a high inlet
   const tower = [part(1, 'housing', '1x1', 2, 0, 0, 0, 0, 15)];
-  const gutter = (list) => structureMounts(list).find((port) => port.module === 1 && port.type === 'water-out');
+  const gutter = (list) => structureMounts(list).find((port) => port.module === 1 && port.roof);
   assert.equal(gutter(tower).active, true);
   assert.equal(gutter([...tower, part(2, 'core', '1x1', 1, 0, 0, 2, 0, 0)]).reason, 'roofed');
 });

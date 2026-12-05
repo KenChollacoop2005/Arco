@@ -14,10 +14,10 @@ import { worldFromModules } from '../js/core/grid.js';
 
 // Pump room feeding 8 units of beds from 6, a garden, houses, a turbine and a generator
 const SERVICES_FIXTURE = [
-  [1, 'pumproom', '1x1', 1, 0, 0, 0], [2, 'generator', '1x1', 1, 0, 1, 0],
+  [1, 'well', '1x1', 1, 0, 0, 0], [2, 'generator', '1x1', 1, 0, 1, 0],
   [3, 'farm', '2x3', 1, 1, 0, 0], [4, 'farm', '2x3', 1, -3, 0, 0], [5, 'farm', '2x2', 1, 0, -2, 0],
   [7, 'garden', '1x1', 1, 3, -4, 0], [8, 'housing', '1x1', 2, 0, 3, 0], [9, 'turbine', '1x1', 2, 0, 3, 2],
-  [10, 'housing', '1x1', 2, 1, 3, 0], [11, 'housing', '1x1', 1, -4, 3, 0], [12, 'housing', '1x1', 1, 3, 3, 0],
+  [10, 'housing', '1x1', 2, 1, 3, 0], [6, 'raincatcher', '1x1', 1, 1, 3, 2], [11, 'housing', '1x1', 1, -4, 3, 0], [12, 'housing', '1x1', 1, 3, 3, 0],
   [13, 'housing', '1x1', 1, -4, -3, 0], [14, 'housing', '1x1', 3, -1, -2, 0],
 ];
 
@@ -71,7 +71,7 @@ const pointsIn = (lines, from, to) => lines.positions.slice(from * 6, to * 6);
 
 test('services overlay draws strings, dashed blocked attempts and dry or partial consumers', () => {
   assert.deepEqual(serviceLines(null), { positions: [], statuses: [] });
-  // Hand built: a pump room short for three crop beds, a garden, houses and a turbine
+  // Hand built: a well and a rain catcher short for three crop beds, a garden, houses and a turbine
   const structure = { modules: SERVICES_FIXTURE.map(([id, family, fp, h, x, y, z]) => ({ ...normalizeVariant({ family, fp, h, seed: 3, mask: 15, roof: false }), id, x, y, z, rot: 0 })) };
   assert.deepEqual(validateStructure(worldFromModules(structure.modules)), []);
   // Seed whose consumer order leaves the pump short mid bed

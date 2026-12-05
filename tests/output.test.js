@@ -14,7 +14,9 @@ test('a turbine shows its floor supply and the height against the standard', () 
 });
 
 test('water sources show output, pumps their head, relays reach and throughput', () => {
-  assert.deepEqual(serviceOutput(placed('spring', 0)).water, { supply: 2, head: null });
+  assert.deepEqual(serviceOutput(placed('raincatcher', 0)).water, { supply: 1, head: null });
+  // Water source rule: a spring makes none
+  assert.equal(serviceOutput(placed('spring', 0)).water, null);
   assert.deepEqual(serviceOutput(placed('smallpump', 0)).water, { supply: 0, head: 9 });
   assert.deepEqual(serviceOutput(placed('powerroom', 0)).relay, { reach: 12, carries: 8 });
   assert.deepEqual(serviceOutput(placed('housing', 0, { jb: 1 })).relay, { reach: 6, carries: 3 });

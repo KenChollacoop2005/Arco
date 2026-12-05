@@ -167,7 +167,8 @@ test('a water pass-through spends head from inlet to outlet and never refills it
 test('solver and validator carry water through a water pass-through', () => {
   let found = null;
   for (let seed = 1; seed <= 30 && !found; seed++) {
-    const modules = [part(1, 'pumptank', 0, 0), part(2, 'core', 2, 0, { seed, pt: PT_WATER }), part(3, 'housing', 4, 0), part(4, 'generator', 0, -2)];
+    // Water source rule (Run F4L): a well, since a pumped tank makes no water; its lower head needs the house a cell nearer
+    const modules = [part(1, 'well', 0, 0, { seed: 3 }), part(2, 'core', 2, 0, { seed, pt: PT_WATER }), part(3, 'housing', 3, 0), part(4, 'generator', 0, -2)];
     const base = serviceBase(modules);
     const ports = base.mounts.filter((port) => port.active);
     const passIn = ports.find((port) => port.module === 2 && port.pass && port.type === 'water-in');

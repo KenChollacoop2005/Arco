@@ -33,13 +33,13 @@ const SPREAD_SHARE = 0.618034; // golden ratio step spreads scan visits
 const SCAN_COARSE_MM = [1, 1]; // grid along and up, over the whole wall
 
 // Rule presets: type, sides, each, height share (z) or mm (zMm), along, capacity, roof
-const GUTTER = { type: 'water-out', sides: 'facade', each: 'module', z: [0.86, 0.96], roof: true };
+const TOP_IN = { type: 'water-in', sides: 'facade', each: 'module', z: [0.86, 0.96], roof: true }; // a home's high inlet where its gutter was, dark when roofed
 const LIT = { type: 'power', sides: 'facade', each: 'module', z: [0.55, 0.9] };
 const HOME = [
   { type: 'power', sides: 'facade', each: 'side', z: [0.55, 0.9] },
   { type: 'water-in', sides: 'facade', each: 'module', z: [0.15, 0.45] },
   { type: 'line', sides: 'facade', each: 'side', z: [0.5, 0.85] },
-  GUTTER,
+  TOP_IN,
 ];
 const BED = (low, high) => [
   { type: 'water-in', sides: 'any', each: 'module', zMm: [low, high], along: [0.3, 0.7] },
@@ -59,8 +59,8 @@ export const MOUNT_PORTS = {
   penthouse: HOME,
   shacks: HOME,
   flared: HOME,
-  hall: [LIT, GUTTER],
-  shop: [LIT, GUTTER],
+  hall: [LIT],
+  shop: [LIT],
   deck: [{ type: 'line', sides: 'facade', each: 'module', z: [0.5, 0.85] }],
   spout: [{ type: 'water-out', sides: 'facade', each: 'module', z: [0.3, 0.7] }],
   balcony: [{ type: 'line', sides: 'any', each: 'module', zMm: [3, 7.5] }],
@@ -100,7 +100,10 @@ export const MOUNT_PORTS = {
     ...MACHINE(1.5, 3.5),
   ],
   generator: [{ type: 'power', sides: 'any', each: 'side', z: [0.2, 0.5], along: [0.3, 0.7], capacity: 4 }],
-  spring: [{ type: 'water-out', sides: 'any', each: 'module', zMm: [5.3, 5.8], along: [0.35, 0.65] }],
+  spring: [
+    { type: 'water-out', sides: 'any', each: 'module', zMm: [5.3, 5.8], along: [0.35, 0.65] },
+    { type: 'water-in', sides: 'any', each: 'module', zMm: [5.3, 5.8], along: [0.35, 0.65] },
+  ],
   raincatcher: [{ type: 'water-out', sides: 'any', each: 'module', zMm: [3, 9], along: [0.4, 0.6] }],
   well: [
     { type: 'water-out', sides: 'any', each: 'module', zMm: [1.5, 5.5], along: [0.4, 0.6] },

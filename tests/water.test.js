@@ -12,6 +12,7 @@ const EPS = 1e-9; // rounding slack on unit sums
 // Graph helpers: gravity nodes have head null
 const source = (id, supply, level = 0, extra = {}) => ({ id, kind: 'source', supply, head: null, level, ...extra });
 const pump = (id, row, level = 0, extra = {}) => ({ id, kind: 'pump', supply: WATER_SOURCES[row][0], head: WATER_SOURCES[row][1], throughput: WATER_SOURCES[row][2], level, ...extra });
+const OWN = { pumproom: 6, pumptank: 3 }; // graph supply on pump nodes; the rule sets it in roles, not the solver
 const consumer = (id, demand, level = 0, extra = {}) => ({ id, kind: 'consumer', supply: 0, demand, head: null, level, ...extra });
 const link = (id, from, to, flat, up, length = 10, port = 0) => ({ id, from, to, flat, up, length, port });
 const balanced = (totals) => Math.abs(totals.supplied - (totals.delivered + totals.overflow + totals.unused)) < EPS;
@@ -45,7 +46,7 @@ test('a split is even in half units, capped by want, with odd halves to the shor
 
 test('a 6 unit pump room splits two ways into 3 and 3', () => {
   const solved = solveWater({
-    nodes: [pump('room', 'pumproom'), consumer('a', 5), consumer('b', 5)],
+    nodes: [pump('room', 'pumproom', 0, { supply: OWN.pumproom }), consumer('a', 5), consumer('b', 5)],
     links: [link(0, 'room', 'a', 1, 0, 25, 0), link(1, 'room', 'b', 2, 0, 50, 1)],
   });
   assert.equal(solved.nodes.a.taken, 3);
@@ -59,7 +60,7 @@ test('a 6 unit pump room splits two ways into 3 and 3', () => {
 test('an uneven split sends the odd half to the shortest branch', () => {
   // 1.5 in plus the room's own 6 is 7.5 units
   const solved = solveWater({
-    nodes: [source('s', 1.5), pump('room', 'pumproom'), consumer('long', 5), consumer('short', 5)],
+    nodes: [source('s', 1.5), pump('room', 'pumproom', 0, { supply: OWN.pumproom }), consumer('long', 5), consumer('short', 5)],
     links: [link(0, 's', 'room', 1, 0), link(1, 'room', 'long', 3, 0, 75, 0), link(2, 'room', 'short', 1, 0, 25, 1)],
   });
   assert.equal(solved.nodes.room.received, 1.5);
@@ -100,7 +101,7 @@ test('a 9 head pump lifts water 4 stories with 1 left, and the farm above stays 
 
 test('flows merge at a small pump: 3 and 4 in, 6 out at full pump head', () => {
   const solved = solveWater({
-    nodes: [pump('pumped', 'pumptank'), source('tank', 4), pump('small', 'smallpump'), consumer('farm', 10, 3)],
+    nodes: [pump('pumped', 'pumptank', 0, { supply: OWN.pumptank }), source('tank', 4), pump('small', 'smallpump'), consumer('farm', 10, 3)],
     links: [link(0, 'pumped', 'small', 1, 0, 10, 0), link(1, 'tank', 'small', 1, 0, 10, 1), link(2, 'small', 'farm', 1, 2, 30, 0)],
   });
   assert.equal(solved.links[0].units + solved.links[1].units, 6);
@@ -117,7 +118,7 @@ test('flows merge at a small pump: 3 and 4 in, 6 out at full pump head', () => {
 test('a merge at a basin keeps the lowest head, and water passes through it', () => {
   const solved = solveWater({
     // Rain goes first, so both flows reach the basin
-    nodes: [source('rain', 1), pump('room', 'pumproom'), consumer('basin', 0.5, 1), consumer('next', 1.5, 1)],
+    nodes: [source('rain', 1), pump('room', 'pumproom', 0, { supply: OWN.pumproom }), consumer('basin', 0.5, 1), consumer('next', 1.5, 1)],
     links: [link(0, 'room', 'basin', 2, 0), link(1, 'rain', 'basin', 1, 0), link(2, 'basin', 'next', 1, 0)],
   });
   assert.equal(solved.links[1].units, 1);
@@ -159,36 +160,37 @@ const seedFacing = (family, type, normal) => {
   throw new Error('no seed');
 };
 
-test('a tank feeds a farm two cells away over one gap span, with the head its drawn pipe leaves', () => {
+// Water source rule (Run F4L): a rain catcher stands in for the tank, which no longer makes water
+test('a rain catcher feeds a farm two cells away over one gap span, with the head its drawn pipe leaves', () => {
   const modules = [
     part(1, 'core', '1x1', 3, 0, 0, 0),
-    part(2, 'tank', '1x1', 1, 0, 0, 3, seedFacing('tank', 'water-out', [1, 0, 0])),
+    part(2, 'raincatcher', '1x1', 1, 0, 0, 3, seedFacing('raincatcher', 'water-out', [1, 0, 0])),
     part(3, 'core', '1x1', 3, 2, 0, 0),
     part(4, 'farm', '1x1', 1, 2, 0, 3, seedFacing('farm', 'water-in', [-1, 0, 0])),
   ];
   const plan = planWater(modules, 'seed');
   assert.equal(plan.links.length, 1);
   const [pipe] = plan.links;
-  // By hand: stub to the tank body plane (20.7 mm), span to the farm bed plane (54.5 mm), stub in
+  // By hand: stub to the rain catcher body plane (17.5 mm), span to the farm bed plane (54.5 mm), stub in
   const [from, to] = [pipe.points[0], pipe.points[pipe.points.length - 1]];
   const off = PIPE_RADIUS_MM + PIPE_GAP_MM;
-  assert.deepEqual(pipe.points, [from, [20.7 + off, from[1], from[2]], [54.5 - off, to[1], to[2]], to]);
+  assert.deepEqual(pipe.points, [from, [17.5 + off, from[1], from[2]], [54.5 - off, to[1], to[2]], to]);
   assert.deepEqual(pipe.spans, [1]);
-  const flat = (20.7 + off - from[0] + Math.hypot(54.5 - 20.7 - 2 * off, to[1] - from[1]) + off) / 25;
+  const flat = (17.5 + off - from[0] + Math.hypot(54.5 - 17.5 - 2 * off, to[1] - from[1]) + off) / 25;
   assert.ok(to[2] < from[2] && Math.abs(pipe.flat - flat) < 1e-6 && pipe.up === 0, `${pipe.flat} against ${flat}`);
   assert.deepEqual([pipe.from, pipe.to], ['2', '4']);
   const farm = plan.consumers[4];
   assert.deepEqual([farm.received, farm.status, farm.reason], [0.5, 'full', null]);
   assert.ok(Math.abs(farm.headLeft - (GRAVITY_HEAD - pipe.flat)) < 1e-9);
-  // The tank pushes the rest over its edge
-  assert.deepEqual(plan.solved.totals, { supplied: 4, delivered: 0.5, overflow: 3.5, unused: 0 });
+  // The rain catcher pushes the rest over its edge
+  assert.deepEqual(plan.solved.totals, { supplied: 1, delivered: 0.5, overflow: 0.5, unused: 0 });
   assert.ok(pipe.points.every((point) => point[2] >= 3 * 25));
 });
 
-test('a gravity tank never pushes water up to a higher farm', () => {
+test('a gravity source never pushes water up to a higher farm', () => {
   const modules = [
     part(1, 'core', '1x1', 1, 0, 0, 0),
-    part(2, 'tank', '1x1', 1, 0, 0, 1, seedFacing('tank', 'water-out', [1, 0, 0])),
+    part(2, 'raincatcher', '1x1', 1, 0, 0, 1, seedFacing('raincatcher', 'water-out', [1, 0, 0])),
     part(3, 'core', '1x1', 3, 1, 0, 0),
     part(4, 'farm', '1x1', 1, 1, 0, 3, seedFacing('farm', 'water-in', [-1, 0, 0])),
   ];
@@ -199,7 +201,7 @@ test('a gravity tank never pushes water up to a higher farm', () => {
   assert.equal(farm.reason, 'out of head');
   assert.ok(farm.short >= 2);
   assert.ok(WATER_REASONS.includes(farm.reason));
-  assert.equal(plan.solved.totals.unused, 4);
+  assert.equal(plan.solved.totals.unused, 1);
 });
 
 test('generated networks balance, keep head and throughput, and repeat for a seed', () => {

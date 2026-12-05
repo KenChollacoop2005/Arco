@@ -1,12 +1,12 @@
 import {
   CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS, WATER_QUARTERS, WATER_STEP, GRAVITY_HEAD, HEAD_PER_CELL, HEAD_PER_STORY_UP,
-  WATER_SOURCES, SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON, ARCOLOGY_CORE_SUPPLY,
+  WATER_SOURCES, SOURCE_FAMILIES, STORE_FAMILIES, WATER_SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON, ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
 import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './grid.js';
-import { FAMILIES, hasPump, PT_WATER, residentCapacity } from './catalog.js';
+import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
-import { fxOf, pumpHead, demandWith, sourceUnits, slotDemand } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -22,7 +22,6 @@ const SHORT_REACH = 4; // shortfalls past this much head are reported without a 
 const SEARCHES_KEPT = 2000; // pipe searches kept per structure
 export const WATER_REASONS = ['out of head', 'no route', 'no wall route', 'source empty', 'no free port'];
 export const NO_FALL = 'no clear fall'; // overflow with no straight drop beside it
-const UNPOWERED_TANKS = ['pumptank']; // pumped tanks that drain by gravity when off
 const WHEEL_JUNCTIONS = ['wheelup']; // families water passes through to turn a wheel
 
 const toQuarters = (units) => Math.round(units * WATER_QUARTERS);
@@ -208,7 +207,7 @@ export function consumerStatus(node, solved, inLinks, noLink) {
 const pushed = (node) => node.kind === 'source' && node.head !== null && node.head !== undefined;
 
 // Source, pump, main and consumer roles of one module
-export function rolesOf(instance, roofOpen, powered, extra = {}) {
+export function rolesOf(instance, powered, extra = {}) {
   const roles = [];
   const fx = fxOf(instance);
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
@@ -217,17 +216,22 @@ export function rolesOf(instance, roofOpen, powered, extra = {}) {
   if (instance.hub) {
     // The Arcology Core pushes its fixed share at its own head, no power needed
     roles.push({ kind: 'source', supply: ARCOLOGY_CORE_SUPPLY.water + fx.supply, head: ARCOLOGY_CORE_SUPPLY.head + fx.head, row: 'core' });
-  } else if (pump && !live && UNPOWERED_TANKS.includes(instance.family)) {
-    // An unpowered pumped tank still drains its own water by gravity
-    roles.push({ kind: 'source', supply: units(pump), head: null, row: pump, pumpOff: true });
   } else if (pump && !live) {
     roles.push({ kind: 'main', supply: 0, head: null, row: pump, pumpOff: true });
   } else if (pump) {
     const [, , throughput] = WATER_SOURCES[pump];
-    roles.push({ kind: 'pump', supply: units(pump) + fx.supply, head: pumpHead(instance, pump), throughput, row: pump });
+    // Only a well makes water; other pumps push on what reaches them
+    const own = WATER_SOURCE_FAMILIES.includes(instance.family) ? units(pump) : 0;
+    roles.push({ kind: 'pump', supply: own + fx.supply, head: pumpHead(instance, pump), throughput, row: pump });
   } else if (SOURCE_FAMILIES[instance.family]) {
     // A lifted source pushes like a pump at gravity head, so it may climb a story
     roles.push({ kind: 'source', supply: units(SOURCE_FAMILIES[instance.family]) + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: SOURCE_FAMILIES[instance.family] });
+  } else if (arcOf(instance) && isBasicTank(instance)) {
+    // The Arcology's basic tank is a paid, finite source
+    roles.push({ kind: 'source', supply: units('tank') + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: 'tank' });
+  } else if (STORE_FAMILIES[instance.family]) {
+    // Tanks and springs pass water on and make none
+    roles.push({ kind: 'main', supply: 0, head: null });
   } else if (fx.rain > 0) {
     roles.push({ kind: 'source', supply: fx.rain, head: null, row: 'rain' });
   }
@@ -238,8 +242,6 @@ export function rolesOf(instance, roofOpen, powered, extra = {}) {
   const perSlot = slotDemand(instance, 'water', residentCapacity(instance));
   const demand = demandWith(perSlot !== null ? perSlot : (DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0), extra[instance.id] || 0);
   if (demand > 0) roles.push({ kind: 'consumer', supply: 0, head: null, demand });
-  // A flat roof with nothing on it sheds rain from its gutter
-  if (roofOpen && FAMILIES[instance.family].stack && units('roof') > 0 && roles.every((role) => role.kind === 'consumer')) roles.push({ kind: 'source', supply: units('roof'), head: null, row: 'roof', roof: true });
   // A water pass-through carries water on and never refills head
   if (instance.pt === PT_WATER) roles.push({ kind: 'main', supply: 0, head: null, pass: true });
   return roles;
@@ -343,14 +345,11 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
   for (const instance of modules) {
     if (mainOf.has(instance.id) && mainOf.get(instance.id) !== instance.id) continue;
     const members = mainOf.has(instance.id) ? modules.filter((other) => mainOf.get(other.id) === instance.id) : [instance];
-    const roofOpen = instanceCells(instance).every(([cellX, cellY]) => !moduleAt(world, cellX, cellY, instance.z + instance.h));
     const level = Math.max(...members.map((member) => member.z + member.h));
-    for (const role of rolesOf(instance, roofOpen, powered, extra)) {
+    for (const role of rolesOf(instance, powered, extra)) {
       const own = members.flatMap((member) => portsOf.get(member.id) || []);
-      const gutter = role.roof ? own.filter((port) => port.type === 'water-out' && port.roof) : own.filter((port) => !port.roof);
-      const node = { id: role.roof ? `${instance.id}:roof` : String(instance.id), module: instance.id, members: members.map((member) => member.id), level, ...role, ins: gutter.filter((port) => port.type === 'water-in'), outs: gutter.filter((port) => port.type === 'water-out') };
-      if (role.pass) Object.assign(node, passPorts(gutter));
-      if (role.roof && node.outs.length === 0) continue;
+      const node = { id: String(instance.id), module: instance.id, members: members.map((member) => member.id), level, ...role, ins: own.filter((port) => port.type === 'water-in'), outs: own.filter((port) => port.type === 'water-out') };
+      if (role.pass) Object.assign(node, passPorts(own));
       nodes.push(node);
       if (role.kind === 'consumer') consumerAt.set(instance.id, node.id);
     }

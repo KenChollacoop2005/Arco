@@ -36,7 +36,7 @@ const HOME_B = at(2, 'housing', 1, 0);
 const HOME_C = at(3, 'housing', 8, 0);
 const PUMP = at(4, 'smallpump', 0, 1);
 const RELAY = at(5, 'powerroom', -1, 0);
-const TANK = at(6, 'tank', 0, -1);
+const TANK = at(6, 'tank', 0, -1, 0, { seed: 4110 }); // the Arcology's basic tank, a paid water source
 const FARM = at(7, 'farm', 2, 1);
 const BLOCK = at(8, 'core', 1, 1);
 const FAR_PUMP = at(9, 'smallpump', 8, 5);
@@ -401,7 +401,8 @@ test('plan checks on the server: wards make room, perk rent raises capacity, dis
 });
 
 test('the Daily is unchanged: no effects, the stored par scores the same', () => {
-  const puzzle = parsePuzzle(readFileSync(new URL('../puzzles/2026-11-19.json', import.meta.url), 'utf8'));
+  // The first Daily under the water source rule; earlier pars are exempt (Run F4L)
+  const puzzle = parsePuzzle(readFileSync(new URL('../puzzles/2026-12-05.json', import.meta.url), 'utf8'));
   assert.equal(puzzle.effects, undefined);
   const scored = scorePuzzleLayout(puzzle, puzzle.par.layout);
   assert.equal(scored.effects, undefined);

@@ -199,23 +199,26 @@ export const WATER_STEP = 0.5; // water and power split between branches in step
 export const GRAVITY_HEAD = 3; // head of gravity water, which cannot climb
 export const HEAD_PER_CELL = 1; // head spent per cell of level pipe
 export const HEAD_PER_STORY_UP = 2; // head spent per story of rise; falling is free
-// Water sources: own supply in units, head (null is gravity), throughput (null is none)
+// Water rows: own supply in units (only wells and rain make water), head (null is gravity), throughput (null is none)
 export const WATER_SOURCES = {
   rain: [1, null, null],
-  spring: [2, null, null],
-  tank: [4, null, null],
-  roof: [0.25, null, null],
-  pumptank: [3, 8, 6],
+  spring: [0, null, null],
+  tank: [0, null, null],
+  roof: [0, null, null],
+  pumptank: [0, 8, 6],
   smallpump: [0, 9, 6],
   plantpump: [0, 9, 6],
-  pumproom: [6, 20, 12],
+  pumproom: [0, 20, 12],
   well: [3, 6, 3],
 };
 export const SOURCE_FAMILIES = {
   raincatcher: "rain",
+}; // families that are gravity sources
+export const STORE_FAMILIES = {
   spring: "spring",
   tank: "tank",
-}; // families that are gravity sources
+}; // families that pass water on and make none
+export const WATER_SOURCE_FAMILIES = ["well", "raincatcher"]; // the only modules that make water; the Arcology Core too
 export const PUMP_KINDS = {
   pumptank: "pumptank",
   smallpump: "smallpump",
@@ -485,7 +488,7 @@ export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
 export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
-export const PUZZLE_GENERATOR_VERSION = 7; // puzzle generator rules; 6 adds Daily rarity, 7 the farm want and named Exotics
+export const PUZZLE_GENERATOR_VERSION = 8; // puzzle generator rules; 6 adds Daily rarity, 7 the farm want and named Exotics, 8 the water source rule
 export const DAILY_GRACE_MS = 3600000; // yesterday's Daily is still ranked this long after midnight
 
 // Accounts server: local wrangler dev, or the deployed Worker
@@ -509,7 +512,8 @@ export const PUZZLE_ANSWER = {
   theme: 1,
   services: "high",
   categories: ["nature", "industrial", "walled", "utilities"],
-}; // Generate choices for the answer; amenities come only from traits
+  waterRule: true,
+}; // Generate choices for the answer; amenities come only from traits; water from wells and rain catchers only
 export const PUZZLE_RESIDENTS = [2, 4]; // residents per puzzle
 export const PUZZLE_PRESET_RESIDENTS = [0, 2]; // residents already living in locked homes
 export const PUZZLE_REMOVED = [3, 5]; // answer pieces taken off the site into the tray

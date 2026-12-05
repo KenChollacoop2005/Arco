@@ -1,5 +1,5 @@
 import {
-  MAX_MODULES, OPENING_UNIT_MIN, OPENING_UNIT_MAX, BUDGET_HARD_CAP, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND, DEMAND_PER_CELL, DEMAND_PER_MODULE, SOURCE_FAMILIES, PUMP_KINDS, WATER_SOURCES,
+  MAX_MODULES, OPENING_UNIT_MIN, OPENING_UNIT_MAX, BUDGET_HARD_CAP, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND, DEMAND_PER_CELL, DEMAND_PER_MODULE, PUMP_KINDS,
 } from '../config.js';
 import {
   SIDES,
@@ -144,6 +144,12 @@ const PLANNER_PUMP_ROOM_SHARE = 0.5; // share of water fixes that try a pump roo
 const PLANNER_ROOF_WATER = [['raincatcher', 3], ['pumptank', 1]]; // roof water fixes, weighted
 const PLANNER_GROUND_WATER = [['pumproom', 3], ['well', 1]]; // ground water fixes, weighted
 const PLANNER_TANK_SHARE = 0.25; // share of dry consumers given a pumped tank before power is planned
+const RULE_ROOF_WATER = [['raincatcher', 1]]; // roof water fixes under the water source rule
+const RULE_GROUND_WATER = [['well', 1]]; // ground water fixes under the water source rule
+const RULE_OWN_WATER = { rain: 1, well: 3 }; // water the planner counts under the rule, by row
+// Planner water per row, as before the source rule
+const PLANNER_OWN_WATER = { rain: 1, spring: 2, tank: 4, pumptank: 3, smallpump: 0, plantpump: 0, pumproom: 6, well: 3 };
+const PLANNER_SOURCE_FAMILIES = { raincatcher: 'rain', spring: 'spring', tank: 'tank' }; // families the planner counts as sources
 const PLANNER_ROUTE_FACTOR = 1.6; // real wire and pipe routes run about this much longer than a straight guess
 const PLANNER_TRIES = 6; // nearest roof cells tried per piece
 const PLANNER_WHEEL_GUESS = 1; // power guessed for a raised wheel before the water runs
@@ -1398,9 +1404,10 @@ function groundNear(ctx, rng, family, target, reach) {
 }
 
 // Water a module holds of its own, in units, from the source table
-function ownWater(instance) {
-  if (SOURCE_FAMILIES[instance.family]) return WATER_SOURCES[SOURCE_FAMILIES[instance.family]][0];
-  return hasPump(instance) && PUMP_KINDS[instance.family] ? WATER_SOURCES[PUMP_KINDS[instance.family]][0] : 0;
+function ownWaterOf(instance, rule = false) {
+  if (rule) return instance.family === 'raincatcher' ? RULE_OWN_WATER.rain : instance.family === 'well' && hasPump(instance) ? RULE_OWN_WATER.well : 0;
+  if (PLANNER_SOURCE_FAMILIES[instance.family]) return PLANNER_OWN_WATER[PLANNER_SOURCE_FAMILIES[instance.family]];
+  return hasPump(instance) && PUMP_KINDS[instance.family] ? PLANNER_OWN_WATER[PUMP_KINDS[instance.family]] : 0;
 }
 
 // Greedy cover: each consumer takes from the nearest source in reach that has enough left
@@ -1431,6 +1438,11 @@ function fillServices(ctx) {
     const family = rng.weighted(allowedIn(ctx, opts.services === 'high' ? PLANNER_SOURCES_HIGH : PLANNER_SOURCES));
     return keep(roofNear(ctx, rng, family, target, PLANNER_POWER_REACH)) || keep(groundNear(ctx, rng, family, target, PLANNER_POWER_REACH));
   };
+  // Under the water source rule only wells and rain catchers are added or counted
+  const rule = !!opts.waterRule;
+  const ownWater = (instance) => ownWaterOf(instance, rule);
+  const groundWater = rule ? RULE_GROUND_WATER : PLANNER_GROUND_WATER;
+  const roofWater = rule ? RULE_ROOF_WATER : PLANNER_ROOF_WATER;
   // Water first: pump rooms beside dry consumers
   const order = rng.shuffle(all().filter((instance) => thirst(instance) > 0));
   const waterLeft = new Map(all().map((instance) => [instance.id, ownWater(instance)]));
@@ -1438,7 +1450,7 @@ function fillServices(ctx) {
   const stillDry = [];
   for (const consumer of cover(order, all().filter((instance) => ownWater(instance) > 0), thirst, waterReach, waterLeft)) {
     if (!rng.chance(share)) continue;
-    const piece = rng.chance(PLANNER_PUMP_ROOM_SHARE) ? keep(groundNear(ctx, rng, rng.weighted(PLANNER_GROUND_WATER), consumer, PLANNER_PUMP_REACH)) : null;
+    const piece = rng.chance(PLANNER_PUMP_ROOM_SHARE) ? keep(groundNear(ctx, rng, rng.weighted(groundWater), consumer, PLANNER_PUMP_REACH)) : null;
     if (!piece) {
       stillDry.push(consumer);
       continue;
@@ -1449,7 +1461,7 @@ function fillServices(ctx) {
   }
   // Power: pumps first, then the rest; each source serves up to its supply
   // A copy, since served consumers leave the list
-  for (const consumer of [...stillDry]) {
+  for (const consumer of rule ? [] : [...stillDry]) {
     const piece = rng.chance(PLANNER_TANK_SHARE) ? keep(roofNear(ctx, rng, 'pumptank', consumer, PLANNER_WATER_REACH, consumer.z + consumer.h)) : null;
     if (piece) stillDry.splice(stillDry.indexOf(consumer), 1);
   }
@@ -1473,8 +1485,8 @@ function fillServices(ctx) {
   }
   // Rain catchers on the roofs left, above consumers still dry
   for (const consumer of stillDry) {
-    const piece = keep(roofNear(ctx, rng, rng.weighted(PLANNER_ROOF_WATER), consumer, PLANNER_WATER_REACH, consumer.z + consumer.h));
-    if (!piece) keep(groundNear(ctx, rng, rng.weighted(PLANNER_GROUND_WATER), consumer, PLANNER_PUMP_REACH));
+    const piece = keep(roofNear(ctx, rng, rng.weighted(roofWater), consumer, PLANNER_WATER_REACH, consumer.z + consumer.h));
+    if (!piece) keep(groundNear(ctx, rng, rng.weighted(groundWater), consumer, PLANNER_PUMP_REACH));
   }
   if (opts.unstable || added.length === 0) return;
   // New parts go again until the structure passes, as the services pass does
@@ -1558,6 +1570,8 @@ export function normalizeOptions(options = {}) {
     locked: options.locked || [],
     // Grow here: {center, radius} in mm, new modules stay inside
     zone: options.zone && options.zone.center && options.zone.radius > 0 ? { center: options.zone.center.map(Number), radius: Number(options.zone.radius) } : null,
+    // Puzzles plan water under the source rule; Sandbox keeps its old pieces
+    ...(options.waterRule ? { waterRule: true } : {}),
   };
 }
 

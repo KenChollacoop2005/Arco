@@ -8,7 +8,7 @@ import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
 import { groupAt, instanceMounts } from './mounts.js';
 import { shapeBounds } from './wires.js';
-import { fxOf, pumpHead, wireBudget } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, wireBudget } from './fx.js';
 
 // Budgets per string type: length in cells, pivots, how deep a graze may go
 export const DRAW_RULES = {
@@ -327,7 +327,7 @@ export function headAt(modules, lines, port, seen = new Set()) {
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
   if (pump) return { head: pumpHead(instance, pump), gravity: false };
   if (instance.hub) return { head: ARCOLOGY_CORE_SUPPLY.head + fxOf(instance).head, gravity: false };
-  if (SOURCE_FAMILIES[instance.family]) return { head: GRAVITY_HEAD, gravity: !fxOf(instance).lift };
+  if (SOURCE_FAMILIES[instance.family] || (arcOf(instance) && isBasicTank(instance))) return { head: GRAVITY_HEAD, gravity: !fxOf(instance).lift };
   let best = null;
   const next = new Set([...seen, instance.id]);
   const inner = passInner(instance);

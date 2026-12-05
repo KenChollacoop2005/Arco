@@ -44,13 +44,14 @@ test('a relay card gives the reach it hands on and what it carries of its throug
 });
 
 test('water cards: a source gives units and head, an inlet what it received, an outlet what flows', () => {
-  const modules = [part(1, 'tank', 0, 0), part(2, 'housing', 2, 0)];
+  // Water source rule (Run F4L): a rain catcher, since a tank makes no water
+  const modules = [part(1, 'raincatcher', 0, 0), part(2, 'housing', 2, 0)];
   const services = planServices(modules, 'card');
   const ports = structureMounts(modules).filter(playablePort);
   const outlet = ports.find((port) => port.module === 1 && port.type === 'water-out');
   const sourceCard = portCard(outlet, { modules, services });
   assert.equal(sourceCard.skin, 'water-source');
-  assert.equal(fact(sourceCard, 'units').value, WATER_SOURCES.tank[0]);
+  assert.equal(fact(sourceCard, 'units').value, WATER_SOURCES.rain[0]);
   assert.deepEqual([fact(sourceCard, 'head').value, fact(sourceCard, 'head').gravity], [GRAVITY_HEAD, true]);
   const inlet = ports.find((port) => port.module === 2 && port.type === 'water-in');
   const inletCard = portCard(inlet, { modules, services });

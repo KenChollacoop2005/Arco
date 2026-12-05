@@ -108,8 +108,9 @@ test('six port skins by role', () => {
   assert.equal(skin('power', 'housing', { relay: true }), 'power-relay', 'junction box');
   assert.equal(skin('power', 'core', { relay: true, pass: true }, { pt: PT_POWER }), 'power-relay', 'power pass-through');
   assert.equal(skin('power', 'housing'), 'power');
-  assert.deepEqual(['tank', 'raincatcher', 'spring', 'well', 'smallpump', 'pumptank', 'pumproom'].map((family) => skin('water-out', family)), Array(7).fill('water-source'));
-  assert.equal(skin('water-out', 'core', { roof: true }), 'water-source', 'a roof gutter supplies head');
+  // Water source rule (Run F4L): only wells and rain catchers make water; tanks, springs and pumps pass it on
+  assert.deepEqual(['tank', 'raincatcher', 'spring', 'well', 'smallpump', 'pumptank', 'pumproom'].map((family) => skin('water-out', family)), ['water-out', 'water-source', 'water-out', 'water-source', 'water-out', 'water-out', 'water-out']);
+  assert.equal(skin('water-out', 'core', { roof: true }), 'water-out', 'a roof gutter is no source');
   assert.equal(skin('water-out', 'core', { pass: true }, { pt: PT_WATER }), 'water-out', 'a pass-through exit passes water on');
   assert.equal(skin('water-out', 'watermain'), 'water-out');
   assert.equal(skin('water-in', 'housing'), 'water-in');

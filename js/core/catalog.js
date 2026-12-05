@@ -3,7 +3,7 @@ import { makeRng, mixSeed } from './rng.js';
 import { amenityCapped } from './amenitystyle.js';
 import {
   EXTRA_PORT_SHARES, EXTRA_POWER_SHARE, PASS_THROUGH_SHARE, PASS_POWER_SHARE, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND,
-  SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE,
+  SOURCE_FAMILIES, STORE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE,
 } from '../config.js';
 
 const ANY = ['1x1', '1x2', '2x2', '2x3', 'L3', 'L4'];
@@ -200,7 +200,7 @@ const WATER_ROLE_FAMILIES = ['watermain', 'runoff', 'disposal', 'spout'];
 // Families with a water or power demand, or a source or relay role
 const SERVICE_FAMILIES = new Set([
   ...Object.keys(POWER_SUPPLY), ...Object.keys(POWER_RELAYS), ...Object.keys(POWER_DEMAND), ...Object.keys(LIGHT_DEMAND),
-  ...Object.keys(SOURCE_FAMILIES), ...Object.keys(PUMP_KINDS), ...Object.keys(DEMAND_PER_CELL), ...Object.keys(DEMAND_PER_MODULE),
+  ...Object.keys(SOURCE_FAMILIES), ...Object.keys(STORE_FAMILIES), ...Object.keys(PUMP_KINDS), ...Object.keys(DEMAND_PER_CELL), ...Object.keys(DEMAND_PER_MODULE),
   ...WATER_ROLE_FAMILIES, ...BEACON_FAMILIES,
 ]);
 // Families that may carry a pass-through: no service role of their own

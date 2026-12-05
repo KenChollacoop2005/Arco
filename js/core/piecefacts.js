@@ -17,7 +17,7 @@ export function portCounts(variant) {
 export function needsOf(variant) {
   const instance = { ...variant, id: 0, x: 0, y: 0, z: 0, rot: 0 };
   const needs = [];
-  if (rolesOf(instance, false, null).some((role) => role.kind === 'consumer')) needs.push('water');
+  if (rolesOf(instance, null).some((role) => role.kind === 'consumer')) needs.push('water');
   const role = powerRole(instance);
   if (role && role.kind === 'consumer') needs.push('power');
   return needs;

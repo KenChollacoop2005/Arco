@@ -218,9 +218,9 @@ test('new families are reachable from Build and save as parts, junction boxes in
   }
 });
 
-test('springs, rain catchers and wells feed water; a well only with full power', () => {
-  // Gravity sources by the numbers in the table
-  assert.deepEqual(WATER_SOURCES.spring.slice(0, 2), [2, null]);
+test('rain catchers and wells feed water, springs make none; a well only with full power', () => {
+  // Gravity rows by the numbers in the table; a spring makes none under the water source rule (Run F4L)
+  assert.deepEqual(WATER_SOURCES.spring.slice(0, 2), [0, null]);
   assert.deepEqual(WATER_SOURCES.rain.slice(0, 2), [1, null]);
   assert.deepEqual(WATER_SOURCES.well, [3, 6, 3]);
   // A well beside a farm: water only when the well is powered
@@ -234,11 +234,12 @@ test('springs, rain catchers and wells feed water; a well only with full power',
   assert.equal(off.consumers[2].received, 0);
   assert.equal(on.consumers[2].status, 'full');
   assert.equal(on.solved.totals.supplied, 3);
-  // A spring and a rain catcher are gravity sources of 2 and 1
+  // A spring passes water on and makes none; a rain catcher is a gravity source of 1
   const springs = [part(1, 'spring', '1x1', 1, 0, 0, 0), part(2, 'raincatcher', '1x1', 1, 3, 0, 0)];
   const fed = planWater(springs, 'spring', { ports: structureMounts(springs), context: stringContext(springs), powered: new Set() });
   const sourceOf = (id) => fed.nodes.find((node) => node.module === id && node.kind === 'source');
-  assert.deepEqual([sourceOf(1).supply, sourceOf(1).head], [2, null]);
+  assert.equal(sourceOf(1), undefined);
+  assert.deepEqual(fed.nodes.filter((node) => node.module === 1).map((node) => [node.kind, node.supply]), [['main', 0]]);
   assert.deepEqual([sourceOf(2).supply, sourceOf(2).head], [1, null]);
   // The spout no longer stands in for a rain catcher
   const spout = [part(1, 'spout', '1x1', 1, 0, 0, 0)];

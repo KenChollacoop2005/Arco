@@ -7,6 +7,7 @@ import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
 import { boostedValues, luckTotal, wholeOf } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
+import { isBasicTank } from './fx.js';
 
 const PERCENT = 100; // perk shares are stored in percent
 const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
@@ -42,7 +43,7 @@ function geometry(modules) {
 
 const isPump = (instance) => !!PUMP_KINDS[instance.family] && hasPump(instance);
 const isRelay = (instance) => !!POWER_RELAYS[instance.family];
-const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || !!instance.hub;
+const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || !!instance.hub || isBasicTank(instance);
 const isIndustry = (instance) => !!FAMILIES[instance.family] && FAMILIES[instance.family].categories.includes('industrial');
 const isFarm = (instance) => FARM_FAMILIES.includes(instance.family);
 
