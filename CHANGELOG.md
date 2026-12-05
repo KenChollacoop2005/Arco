@@ -60,6 +60,15 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Plain Common residents no longer wear a frame. Rare and up keep their colour frame.
 - The envelope's flap sits on top when closed, the signature writes itself stroke by stroke, the dap-up figures turn a little toward you, and the paperclip holds the slip and the form together.
 - Opening a Permit Delivery is now its own moment: the screen dims, the module sketches itself on a plinth, a rarity ladder climbs to what you got, and it ends with the module turning and Keep or Close.
+- Opening a Permit Delivery now plays on a dark stage. The site is surveyed and sketched, then each step up in rarity earns its own scene: a truck delivers a Rare, a crane lifts a Landmark into place, and an Exotic is unveiled under spotlights. The rarity and its chance are stamped, confetti falls, and a drawer lists the module's rarity, ports, needs and anything special. From there you can go to the Collection or the Arcology.
+- Solar panels show their cell grid on the top only, never on their sides.
+- The Core looks like a building of its own: an inlet where the buried lines come in, ARCO lettered on its face, a door and an office window. Its water and power ports now sit side by side, and existing lines move to them.
+- An Arcology with nothing built yet can have its Core moved to the middle of the plinth.
+- The starting scene's pond shows its water, with reeds, wildflowers, a bench, stepping stones and ducks. The two buried lines run closer together and keep the same gap round their turn.
+- The perk symbol takes its tier's colour.
+- The closed envelope is one even paper colour, and its inside is one colour, so no stripe shows as the form slides out.
+- The Hermit Saint's hood wraps the head. The Alchemist's goggle strap and the Rat King's crown no longer cut into the head.
+- Resident and owned piece cards show rarity the same way everywhere: a small tag at the top left and one thick strip down the left edge in the rarity colour, Commons included.
 
 ## 0.3.3 (Dec 2, 2026)
 
