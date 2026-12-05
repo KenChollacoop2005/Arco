@@ -78,6 +78,7 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - The Hermit Saint's hood wraps the head. The Alchemist's goggle strap and the Rat King's crown no longer cut into the head.
 - Resident and owned piece cards show rarity the same way everywhere: a small tag at the top left and one thick strip down the left edge in the rarity colour, Commons included.
 - The delivery reveal is calmer: it fades in through black, the survey stakes stay up until the end, the brick pile is low and wide, delivered bricks sit flush in the walls with a slow pearly sheen (gold for a Landmark, matching the roof rim), the roof is carried plain and gets its details after it lands, a grey edge glow rises with the sketch and each step up charges, then pops a little past and settles further in, in the new colour, cloth patches are thin and varied, and the Exotic unveil has more bursts.
+- Only wells and rain catchers make water, plus the Arcology Core and the Arcology's basic water tank. Other tanks, springs and pumps pass water on and show plain outlets. Roof gutters no longer give water: on homes they are now a second water inlet, and halls and shops lost theirs. Sandbox builds the same buildings as before, so some of its homes may now be dry. Daily puzzles from tomorrow on follow this rule, and Arcology lines from old gutters are redrawn.
 
 ## 0.3.3 (Dec 2, 2026)
 
