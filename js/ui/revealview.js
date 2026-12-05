@@ -232,7 +232,8 @@ export function openReveal({ stage, showroom, props, piece, name, seed, ready, r
   showing.add(shutOne);
   Promise.resolve(ready).then(() => {
     if (!open) return;
-    props.begin(pieceVariant(piece));
+    const shape = props.begin(pieceVariant(piece));
+    if (shape) page.dataset.walls = shape.walled ? 'solid' : 'cloth';
     if (reducedMotion) return finish();
     for (const beat of revealBeats(rarity, seed)) timers.push(later(() => play(beat), beat.at));
   });
