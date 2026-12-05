@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { featureEdges, featureGroups, wallShare, isWalled, sideViews, outlineSides, MAX_EDGES } from '../js/core/revealshape.js';
+import { featureEdges, featureGroups, wallShare, isWalled, sideViews, outlineSides, brickSpots, clothPanels, MAX_EDGES, MAX_BRICKS, BRICK_DENSITY } from '../js/core/revealshape.js';
 
 // A box as triangles, each face two triangles, every vertex one kind
 function boxTriangles([x0, y0, z0], [x1, y1, z1], kind = 0, faces = ['-x', '+x', '-y', '+y', '-z', '+z']) {
@@ -96,4 +96,37 @@ test('the reveal test modules: the busy gym has many features at every seed, onl
   };
   for (const seed of REVEAL_PIECES.busy.seeds) assert.ok(shapeOf(REVEAL_PIECES.busy, seed).features >= 8, `gym ${seed}`);
   for (const [key, piece] of Object.entries(REVEAL_PIECES)) assert.equal(shapeOf(piece, 9).walled, key !== 'open', key);
+});
+
+// Ken, Run F4H: delivered bricks go into the walls band by band
+test('brick spots sit on the outline sides, spread over every band, low first, same for one seed', () => {
+  const spots = brickSpots(SQUARE, 20, 3, 7, 0.1);
+  assert.equal(spots.length, Math.round(4 * 25 * 20 * BRICK_DENSITY));
+  for (const spot of spots) {
+    const onSide = [Math.abs(spot.x + 0.1), Math.abs(spot.x - 25.1), Math.abs(spot.y + 0.1), Math.abs(spot.y - 25.1)].some((gap) => gap < 1e-6);
+    assert.ok(onSide, `${spot.x} ${spot.y}`);
+    assert.ok(spot.z > 0 && spot.z < 20);
+    assert.equal(spot.band, Math.floor((spot.z / 20) * 3));
+  }
+  for (let index = 1; index < spots.length; index++) assert.ok(spots[index].z >= spots[index - 1].z);
+  assert.deepEqual(new Set(spots.map((spot) => spot.band)), new Set([0, 1, 2]));
+  assert.deepEqual(brickSpots(SQUARE, 20, 3, 7, 0.1), spots);
+  assert.equal(brickSpots([[0, 0], [100, 0], [100, 100], [0, 100]], 100, 3, 1).length, MAX_BRICKS);
+});
+
+// Ken, Run F4H: the cloth hangs from posts and its corners are closed
+test('cloth panels meet at every corner post, also round an L footprint', () => {
+  const ell = [[0, 0], [50, 0], [50, 25], [25, 25], [25, 50], [0, 50]];
+  for (const outline of [SQUARE, ell]) {
+    const { panels, posts } = clothPanels(outline, 1.4);
+    assert.equal(panels.length, outline.length);
+    panels.forEach((panel, index) => {
+      const along = [Math.cos(panel.turn), Math.sin(panel.turn)];
+      const start = [panel.centre[0] - (along[0] * panel.size) / 2, panel.centre[1] - (along[1] * panel.size) / 2];
+      const end = [panel.centre[0] + (along[0] * panel.size) / 2, panel.centre[1] + (along[1] * panel.size) / 2];
+      assert.ok(Math.hypot(start[0] - posts[index][0], start[1] - posts[index][1]) < 1e-6, `panel ${index} starts at its post`);
+      const next = posts[(index + 1) % posts.length];
+      assert.ok(Math.hypot(end[0] - next[0], end[1] - next[1]) < 1e-6, `panel ${index} ends at the next post`);
+    });
+  }
 });

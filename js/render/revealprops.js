@@ -2,12 +2,15 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { RARITY_COLOURS, STORY_MM } from '../config.js';
 import { footprintOutline } from '../core/grid.js';
 import { makeRng } from '../core/rng.js';
-import { featureEdges, featureGroups, isWalled, outlineSides, sideViews } from '../core/revealshape.js';
+import { popAt } from '../core/reveal.js';
+import { brickSpots, clothPanels, featureEdges, featureGroups, isWalled, outlineSides, sideViews } from '../core/revealshape.js';
 import { createModuleMaterials } from './materials.js';
 import { SHOWROOM_RADIUS_MM } from './showroom.js';
 
 const STAKE_MM = [0.9, 7]; // survey stake width and height
 const STAKE_OUT_MM = 1.6; // stakes sit this far outside each corner
+const POST_MM = 1.1; // cloth post width on a wall-less piece
+const POST_OVER_MM = 0.6; // cloth posts stand this far above the cloth
 const STRING_Z_MM = 4.2; // string line height
 const STRING_SNAP_MM = 1.1; // string twang when it snaps tight
 const STRING_HZ = 9; // string twang rate
@@ -28,8 +31,9 @@ const BAND_FILL = 0.8; // share of a band's turn spent filling
 const WALL_POUR = [0.3, 0.55]; // concrete pour share as the walls rise
 const FEATURE_POUR = [0.6, 0.74]; // pour share while features pop, details still hidden
 const CLOTH_OUT_MM = 1.4; // wall-less cloth panels sit this far outside
+const CLOTH_OVER_MM = 1; // wall-less cloth stands this far above the piece
 const CLOTH_COLOUR = 0xe8e1d2; // wall-less cloth panels
-const CLOTH_OPACITY = 0.86; // wall-less cloth panels let a little through
+const CLOTH_OPACITY = 0.9; // wall-less cloth panels let a little through
 const SETTLE_LIFT_MM = 7; // the plain top drops from this high
 const TRUCK_COLOUR = 0xdcd6c8; // truck body
 const TRUCK_BED_COLOUR = 0x8f8a80; // tipper bed
@@ -37,28 +41,38 @@ const WHEEL_COLOUR = 0x26262a; // tyres
 const TRUCK_MM = { cab: [8, 9, 8], bed: [15, 9, 2.4], wheel: 2.3, side: 3 }; // truck parts
 const TIP_DEG = 42; // bed tip angle
 const PILE_GAP_MM = 15; // the bed's back stops this far past the build
-const LOAD_CHUNKS = 11; // material blocks in the load
-const LOAD_MM = [3.6, 2.4]; // material block size range
-const LOAD_COLOUR = 0xb9c3d3; // material with a slight blue sheen
-const SHEEN = [0.12, 0.42]; // material sheen range
-const SHEEN_HZ = 1.8; // material sheen rate
-const SPARKLES = 16; // sparkle particles over the material and the beam frame
+const BRICK_MM = [2.6, 0.7, 1.2]; // a delivered brick in a wall
+const PATCH_MM = [2.3, 0.22, 2]; // a brick patch sewn on cloth
+const BRICK_OUT_MM = 0.12; // wall bricks sit this proud of the outline
+const PATCH_OUT_MM = 0.2; // patches sit this far outside the cloth
+const BRICK_POP_MM = 0.8; // a wall brick grows in over this much rise
+const PILE_BRICKS = 34; // bricks in the delivered pile
+const PILE_SCALE = 1.25; // pile bricks are this much bigger than wall bricks
+const PILE_LAYER = 9; // pile bricks per layer, fewer each layer up
+const BRICK_SHADES = { rare: [0x3d6fd1, 0x5c8be3], landmark: [0xd99a1e, 0xf2c85a], exotic: [0xc4513a, 0xdf6c52] }; // two close shades per tier
+const SPARK_TINTS = { rare: 0xbfd8ff, landmark: 0xffd36a, exotic: 0xffa48c }; // sparkle colour per tier
+const SHEEN = [0.18, 0.55]; // brick and rim shimmer range
+const SHEEN_HZ = 1.8; // shimmer rate
+const SPARKLES = 22; // sparkle particles per set
 const SPARKLE_PX = 4; // sparkle size on screen
 const SPARKLE_HZ = 2.6; // sparkle twinkle rate
-const GOLD_SPARK = 0xffd36a; // golden sparkles
-const BLUE_SPARK = 0xbfd8ff; // blue sparkles
 const CRANE_COLOUR = 0xe0b23a; // tower crane yellow
 const CRANE_MM = { mast: 3.2, above: 30, jibBack: 14, weight: [6, 5, 4], jibSize: 2.4 }; // crane sizes
 const CRANE_SWING = 1.9; // jib start angle away from the build, radians
+const SWING_OVER = 0.05; // the jib runs this far past, then settles
 const CRANE_RING = 0.86; // crane foot, share of the plinth radius
 const CRANE_ANGLE = Math.PI / 2; // crane stands top right on screen
-const HANG_MM = 22; // slab height above its seat while swinging
-const GILT_COLOUR = 0xf0c24f; // gilded beam frame
-const GILT_METAL = 0.25; // beam sheen without an environment map
-const GILT_GLOW = [0.3, 0.7]; // beam self glow range so it shimmers gold
-const BEAM_MM = 1.6; // beam frame size
+const HANG_MM = 22; // load height above its seat while swinging
+const LOAD_SWAY = 0.05; // load swing on its cable, radians
+const LOAD_SWAY_HZ = 0.9; // load swing rate
+const RIM_MM = { wide: 1.1, tall: 1.9, sink: 0.6, out: 0.15, cap: 0.4 }; // golden rim lip round the roof
+const RIM_METAL = 0.3; // rim sheen without an environment map
+const RIM_GLOW = [0.35, 1]; // rim self glow range, a strong shimmer
+const STATUE_MM = { base: [7, 7, 2], column: [1, 1.3, 9], orb: 2.6, ring: [3.4, 0.35] }; // ornamental statue
 const WORKERS = 3; // workers hammering on the top
+const VEIL_WORKERS = 4; // workers hitting the unveiling cloth
 const WORKER_MM = { body: 0.9, tall: 3.2, head: 0.75 }; // worker sizes
+const WORKER_WALK_MM = 6; // workers walk this far as they leave
 const HAT_COLOUR = 0xf2b134; // worker hard hat
 const WORKER_COLOUR = 0x41505e; // worker overalls
 const SKIN_COLOUR = 0xd9b08c; // worker face
@@ -74,17 +88,32 @@ const VEIL_MARGIN_MM = 4; // unveiling cloth past the piece
 const VEIL_FOLDS = 9; // folds round the unveiling cloth
 const VEIL_FOLD_MM = 2.2; // fold depth
 const VEIL_DROP_MM = 46; // the cloth falls from this high
+const VEIL_PULL = [1, 1]; // cloth pulled toward screen right, away from the centre
+const VEIL_TIP = 1.9; // cloth turns this far over as it is pulled, radians
+const VEIL_PULL_MM = [26, 10]; // cloth slides out and lifts this far
+const BURSTS = 11; // particle bursts round the cloth
+const BURST_BITS = 18; // particles per burst
+const BURST_MS = 520; // one burst's life
+const BURST_MM = 7; // how far burst particles fly
+const BURST_PX = 5; // burst particle size on screen
+const BURST_COLOURS = [RARITY_COLOURS.common, RARITY_COLOURS.rare, RARITY_COLOURS.landmark, RARITY_COLOURS.exotic]; // one picked per burst
 const SPOT_OUT_MM = 190; // spotlight sources, far off screen
 const SPOT_HIGH_MM = 170; // spotlight source height
-const SPOT_RADIUS_MM = 13; // spotlight pool size at the source's distance
-const SPOT_OPACITY = 0.17; // spotlight beam strength
-const SPOT_FROM_MM = 120; // spotlights first aim this far off the piece
-const SPOT_SWAY_MM = 7; // spotlight drift over the piece
+const SPOT_RADIUS_MM = 13; // beam width at the piece
+const SPOT_OPACITY = 0.2; // beam strength
+const SPOT_OFF_MM = 320; // beams first aim this far off the piece, off screen
+const SPOT_SWAY_MM = 5; // beam drift over the piece
+const SPOT_LIGHT = 3.2; // spotlight strength on the piece
+const SPOT_POOL_MM = 24; // light pool radius on the piece
+const SPOT_PENUMBRA = 0.65; // soft pool edge
+const SPOT_COLOUR = 0xfff4d8; // warm stage light
 const ENTER_MM = 34; // trucks and cranes start this far off the plinth
+const HIDE_MM = 1e5; // clip height that shows the whole piece
 
 const clamp = (value) => Math.min(1, Math.max(0, value));
 const span = (share, from, to) => clamp((share - from) / (to - from));
 const ease = (share) => share * share * (3 - 2 * share);
+const easeOut = (share) => 1 - (1 - share) ** 3;
 const backOut = (share) => 1 + 2.7 * (share - 1) ** 3 + 1.7 * (share - 1) ** 2;
 
 const PENCIL_VERTEX = `
@@ -102,6 +131,27 @@ varying vec2 vLine;
 void main() {
   if (vLine.x > uDraw) discard;
   gl_FragColor = vec4(${PENCIL}, vLine.y * uAlpha);
+}
+`;
+// Soft light cone: bright down the middle, faded at its edges and both ends
+const BEAM_VERTEX = `
+varying float vAlong;
+varying float vFacing;
+void main() {
+  vAlong = position.z;
+  vec4 view = modelViewMatrix * vec4(position, 1.0);
+  vFacing = abs(dot(normalize(normalMatrix * normal), normalize(-view.xyz)));
+  gl_Position = projectionMatrix * view;
+}
+`;
+const BEAM_FRAGMENT = `
+uniform vec3 uColour;
+uniform float uAlpha;
+varying float vAlong;
+varying float vFacing;
+void main() {
+  float ends = smoothstep(0.0, 0.2, vAlong) * (1.0 - smoothstep(0.5, 1.0, vAlong));
+  gl_FragColor = vec4(uColour * uAlpha * ends * pow(vFacing, 1.6), 1.0);
 }
 `;
 
@@ -123,17 +173,21 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   let outline = [];
   let size = [0, 0];
   let topCut = 0;
+  let wallTop = 0;
   let bands = 1;
   let walled = true;
   let edges = [];
   let groups = [];
   let crown = 0;
   let pour = 0;
+  let tier = 'rare';
   const rise = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+  const tinted = new Set(); // sets that follow the tier colour
 
   const solid = (colour, extra = {}) => keep(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8, transparent: true, ...extra }));
   const box = (dims, material) => new THREE.Mesh(keep(new THREE.BoxGeometry(...dims)), material);
   const at = (x, y, z = 0) => [x + frame.offset[0], y + frame.offset[1], z];
+  const centre = () => at(size[0] / 2, size[1] / 2);
   // Opacity of every material under a group
   function fade(group, alpha) {
     group.visible = alpha > 0.001;
@@ -146,8 +200,17 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   function setPour(share) {
     pour = share;
     showroom.setPour(share);
-    if (parts.top) parts.top.mesh.userData.setPour(share);
+    if (parts.top && parts.top.mesh) parts.top.mesh.userData.setPour(share);
   }
+  // Every tinted set takes the new tier colour at once
+  function setTier(next) {
+    tier = next;
+    for (const set of tinted) set.tint(next);
+  }
+  // Step share of a beat: 0 before the step, 1 after; a missing step counts as done
+  const stepper = (beat) => (name, t) => (beat.steps && beat.steps[name] ? span(t, ...beat.steps[name]) : 1);
+  const begins = (beat, name) => (beat.steps && beat.steps[name] ? beat.steps[name][0] : 0);
+
   // Pencil strokes; meta per vertex is [draw time, weight]
   function pencil(positions, meta) {
     const geometry = keep(new THREE.BufferGeometry());
@@ -158,46 +221,102 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     lines.renderOrder = 2;
     return { group: lines, draw: (share) => { material.uniforms.uDraw.value = share; }, alpha: (value) => { material.uniforms.uAlpha.value = value; } };
   }
-  // Twinkling points in one colour
-  function sparkles(rng, colour, spread) {
+  // Twinkling points at given spots, in the tier colour
+  function sparkles(rng, spots) {
     const geometry = keep(new THREE.BufferGeometry());
-    const spots = Array.from({ length: SPARKLES }, () => [rng.range(-spread[0], spread[0]), rng.range(-spread[1], spread[1]), rng.range(0, spread[2])]);
-    const phases = spots.map(() => rng.next());
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots.flat(), 3));
+    const picks = Array.from({ length: SPARKLES }, () => Math.floor(rng.next() * spots.length));
+    const phases = picks.map(() => rng.next());
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(picks.flatMap((pick) => spots[pick] || [0, 0, 0]), 3));
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(SPARKLES * 3).fill(0), 3));
     const material = keep(new THREE.PointsMaterial({ size: SPARKLE_PX, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     const points = new THREE.Points(geometry, material);
-    const tint = new THREE.Color(colour);
+    points.renderOrder = 3;
+    const colour = new THREE.Color(SPARK_TINTS[tier]);
+    const set = { tint: (next) => colour.setHex(SPARK_TINTS[next]) };
+    tinted.add(set);
     return {
       points,
-      tick(now, strength) {
+      // shown(spot) says whether the spot's brick is up
+      tick(now, strength, shown = () => true) {
         const colours = geometry.getAttribute('color');
         phases.forEach((phase, index) => {
-          const glint = Math.max(0, Math.sin(((now / 1000) * SPARKLE_HZ + phase) * Math.PI * 2)) ** 6 * strength;
-          colours.setXYZ(index, tint.r * glint, tint.g * glint, tint.b * glint);
+          const glint = shown(picks[index]) ? Math.max(0, Math.sin(((now / 1000) * SPARKLE_HZ + phase) * Math.PI * 2)) ** 6 * strength : 0;
+          colours.setXYZ(index, colour.r * glint, colour.g * glint, colour.b * glint);
         });
         colours.needsUpdate = true;
       },
     };
   }
-  // Wall height for a rise share, band by band
-  function bandRise(share) {
-    if (share >= 1) return topCut;
-    const band = Math.floor(share * bands);
-    return ((band + ease(clamp((share * bands - band) / BAND_FILL))) / bands) * topCut;
+  // A shimmering material in the tier colour
+  function shimmer(extra = {}) {
+    const material = solid(0xffffff, { metalness: 0.3, roughness: 0.4, emissive: new THREE.Color(BRICK_SHADES[tier][0]), emissiveIntensity: SHEEN[0], ...extra });
+    const set = { tint: (next) => material.emissive.setHex(BRICK_SHADES[next][0]) };
+    tinted.add(set);
+    material.userData.glow = (now, low = SHEEN[0], high = SHEEN[1]) => {
+      material.emissiveIntensity = low + (high - low) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2));
+    };
+    return material;
+  }
+  // Instanced bricks: two close shades, each shown or hidden by scale
+  function brickSet(count, dims, place) {
+    const material = shimmer();
+    const mesh = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(...dims)), material, Math.max(1, count));
+    mesh.count = count;
+    mesh.frustumCulled = false;
+    const shades = [];
+    const rest = [];
+    for (let index = 0; index < count; index++) {
+      const { position, turn, shade, scale = 1 } = place(index);
+      rest.push({ position, turn, scale });
+      shades.push(shade);
+    }
+    const matrix = new THREE.Matrix4();
+    const turnAround = new THREE.Quaternion();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const grown = new Array(count).fill(-1);
+    // Grow one brick: 0 hidden, 1 full
+    const grow = (index, share) => {
+      if (grown[index] === share) return;
+      grown[index] = share;
+      const spot = rest[index];
+      turnAround.setFromAxisAngle(zAxis, spot.turn);
+      const scale = Math.max(0.001, share) * spot.scale;
+      matrix.compose(spot.position, turnAround, new THREE.Vector3(scale, scale, scale));
+      mesh.setMatrixAt(index, matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    const colour = new THREE.Color();
+    const set = {
+      tint(next) {
+        for (let index = 0; index < count; index++) mesh.setColorAt(index, colour.setHex(BRICK_SHADES[next][shades[index]]));
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      },
+    };
+    tinted.add(set);
+    set.tint(tier);
+    for (let index = 0; index < count; index++) grow(index, 0);
+    return { mesh, material, grow, count };
   }
 
-  // Stakes pop up together, then strings snap
+  // Wall height for a rise share, band by band
+  function bandRise(share) {
+    if (share >= 1) return wallTop;
+    const band = Math.floor(share * bands);
+    return ((band + ease(clamp((share * bands - band) / BAND_FILL))) / bands) * wallTop;
+  }
+
+  // Stakes pop up together, then strings snap; on a wall-less piece they stand at the cloth corners
   function buildStakes() {
     const group = new THREE.Group();
-    const centre = [size[0] / 2, size[1] / 2];
-    const stakes = outline.map(([x, y]) => {
-      const out = Math.hypot(x - centre[0], y - centre[1]) || 1;
-      return [x + ((x - centre[0]) / out) * STAKE_OUT_MM, y + ((y - centre[1]) / out) * STAKE_OUT_MM];
-    });
+    const middle = [size[0] / 2, size[1] / 2];
+    const stakes = walled ? outline.map(([x, y]) => {
+      const out = Math.hypot(x - middle[0], y - middle[1]) || 1;
+      return [x + ((x - middle[0]) / out) * STAKE_OUT_MM, y + ((y - middle[1]) / out) * STAKE_OUT_MM];
+    }) : clothPanels(outline, CLOTH_OUT_MM).posts;
     const stakeMaterial = solid(STAKE_COLOUR);
+    const width = walled ? STAKE_MM[0] : POST_MM;
     const posts = stakes.map(([x, y]) => {
-      const post = box([STAKE_MM[0], STAKE_MM[0], STAKE_MM[1]], stakeMaterial);
+      const post = box([width, width, STAKE_MM[1]], stakeMaterial);
       post.geometry.translate(0, 0, STAKE_MM[1] / 2);
       post.position.set(...at(x, y));
       post.scale.z = 0.001;
@@ -213,7 +332,13 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     group.add(strings);
     return {
       group,
-      play(share, now) {
+      // Posts rise to the cloth top so it has something to hang from
+      raise(share) {
+        const tall = STAKE_MM[1] + (wallTop + POST_OVER_MM - STAKE_MM[1]) * ease(share);
+        for (const post of posts) post.scale.z = tall / STAKE_MM[1];
+      },
+      play(t, now, ms) {
+        const share = t / ms;
         for (const post of posts) post.scale.z = Math.max(0.001, backOut(span(share, 0, 0.35)));
         strings.visible = share >= 0.62;
         if (!strings.visible) return;
@@ -221,10 +346,10 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
         const twang = STRING_SNAP_MM * Math.exp(-STRING_DAMP * since) * Math.cos((now / 1000) * STRING_HZ * Math.PI * 2);
         const spots = geometry.getAttribute('position');
         ends.forEach(([from, to], index) => {
-          const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, from[2] + twang];
+          const half = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, from[2] + twang];
           spots.setXYZ(index * 4, ...from);
-          spots.setXYZ(index * 4 + 1, ...middle);
-          spots.setXYZ(index * 4 + 2, ...middle);
+          spots.setXYZ(index * 4 + 1, ...half);
+          spots.setXYZ(index * 4 + 2, ...half);
           spots.setXYZ(index * 4 + 3, ...to);
         });
         spots.needsUpdate = true;
@@ -276,26 +401,89 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return pencil(positions, meta);
   }
 
-  // Cloth panels that stand in for walls on a wall-less piece
+  // Cloth panels that stand in for walls on a wall-less piece, closed at the corners
   function buildCloth() {
     const group = new THREE.Group();
     const material = solid(CLOTH_COLOUR, { roughness: 1, side: THREE.DoubleSide, opacity: CLOTH_OPACITY, depthWrite: false });
     material.userData.opacity = CLOTH_OPACITY;
-    for (const side of outlineSides(outline)) {
-      const panel = new THREE.Mesh(keep(new THREE.PlaneGeometry(side.size, topCut)), material);
-      panel.geometry.rotateX(Math.PI / 2);
-      panel.geometry.translate(0, 0, topCut / 2);
-      panel.rotation.z = Math.atan2(side.to[1] - side.from[1], side.to[0] - side.from[0]);
-      panel.position.set(...at((side.from[0] + side.to[0]) / 2 + side.out[0] * CLOTH_OUT_MM, (side.from[1] + side.to[1]) / 2 + side.out[1] * CLOTH_OUT_MM));
-      group.add(panel);
+    for (const panel of clothPanels(outline, CLOTH_OUT_MM).panels) {
+      const sheet = new THREE.Mesh(keep(new THREE.PlaneGeometry(panel.size, wallTop)), material);
+      sheet.geometry.rotateX(Math.PI / 2);
+      sheet.geometry.translate(0, 0, wallTop / 2);
+      sheet.rotation.z = panel.turn;
+      sheet.position.set(...at(...panel.centre));
+      group.add(sheet);
     }
     group.scale.z = 0.001;
     return group;
   }
 
-  // Truck from the bottom right tips a shrinking pile
-  function buildTruck(seed) {
+  // Delivered bricks scattered into the walls, or sewn on the cloth as patches
+  function buildWallBricks(seed) {
+    const spots = brickSpots(outline, wallTop, bands, seed, walled ? BRICK_OUT_MM : CLOTH_OUT_MM + PATCH_OUT_MM);
+    const set = brickSet(spots.length, walled ? BRICK_MM : PATCH_MM, (index) => {
+      const spot = spots[index];
+      return { position: new THREE.Vector3(...at(spot.x, spot.y, spot.z)), turn: spot.turn, shade: spot.shade };
+    });
+    const glints = sparkles(makeRng(seed * 211 + 9), spots.map((spot) => at(spot.x, spot.y, spot.z)));
+    const group = new THREE.Group();
+    group.add(set.mesh, glints.points);
+    let height = 0;
+    return {
+      group,
+      material: set.material,
+      // Bricks up to this height are in the wall
+      fill(top) {
+        height = top;
+        spots.forEach((spot, index) => set.grow(index, backOut(span(top, spot.z, spot.z + BRICK_POP_MM))));
+      },
+      tick(now, strength) {
+        set.material.userData.glow(now);
+        glints.tick(now, strength, (spot) => spots[spot].z <= height);
+      },
+    };
+  }
+
+  // The pile: bricks heaped in the bed, then on the ground, used up band by band
+  function buildPile(seed) {
     const rng = makeRng(seed * 131 + 5);
+    const heap = TRUCK_MM.bed[1] / 2 - 1;
+    const places = [];
+    for (let index = 0, layer = 0, inLayer = 0; index < PILE_BRICKS; index++) {
+      const room = Math.max(1, PILE_LAYER - layer * 2);
+      const ring = heap * (1 - layer / 5) * Math.sqrt(rng.next());
+      const angle = rng.next() * Math.PI * 2;
+      places.push({ position: new THREE.Vector3(Math.cos(angle) * ring, Math.sin(angle) * ring, BRICK_MM[2] * PILE_SCALE * (layer + 0.5)), turn: rng.next() * Math.PI, shade: rng.next() < 0.5 ? 0 : 1, scale: PILE_SCALE });
+      inLayer += 1;
+      if (inLayer >= room) {
+        layer += 1;
+        inLayer = 0;
+      }
+    }
+    // Top bricks go first
+    const order = places.map((place, index) => index).sort((one, two) => places[two].position.z - places[one].position.z);
+    const set = brickSet(PILE_BRICKS, BRICK_MM, (index) => places[index]);
+    const glints = sparkles(rng, places.map((place) => place.position.toArray()));
+    const group = new THREE.Group();
+    group.add(set.mesh, glints.points);
+    for (let index = 0; index < PILE_BRICKS; index++) set.grow(index, 1);
+    return {
+      group,
+      // used: share of the pile taken into the walls
+      use(used) {
+        const gone = used * PILE_BRICKS;
+        order.forEach((index, rank) => set.grow(index, 1 - clamp(gone - rank)));
+      },
+      tick(now, strength) {
+        set.material.userData.glow(now);
+        glints.tick(now, strength);
+      },
+    };
+  }
+
+  // Truck from the bottom right: stops, tips, dumps, lowers the bed, drives off
+  function buildTruck(seed, beat) {
+    const step = stepper(beat);
     const group = new THREE.Group();
     const truck = new THREE.Group();
     const bodyMaterial = solid(TRUCK_COLOUR);
@@ -321,48 +509,39 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       }
     }
     truck.add(cab, bed);
-    // The load: a heap of blocks resting on the bed floor
-    const loadMaterial = solid(LOAD_COLOUR, { emissive: new THREE.Color(RARITY_COLOURS.rare), emissiveIntensity: SHEEN[0], metalness: 0.35, roughness: 0.35 });
-    const load = new THREE.Group();
+    const pile = buildPile(seed);
     const heap = TRUCK_MM.bed[1] / 2 - 1;
-    for (let index = 0; index < LOAD_CHUNKS; index++) {
-      const chunk = box([rng.range(...LOAD_MM), rng.range(...LOAD_MM), rng.range(...LOAD_MM)], loadMaterial);
-      const ring = index === 0 ? 0 : rng.range(0.3, 1) * heap;
-      const angle = rng.next() * Math.PI * 2;
-      chunk.position.set(Math.cos(angle) * ring, Math.sin(angle) * ring, LOAD_MM[0] / 2 + (index === 0 ? LOAD_MM[0] * 0.8 : 0));
-      chunk.rotation.z = rng.next() * Math.PI;
-      load.add(chunk);
-    }
-    const glints = sparkles(rng, BLUE_SPARK, [heap, heap, LOAD_MM[0] * 2.5]);
-    load.add(glints.points);
     const stop = size[0] / 2 + PILE_GAP_MM;
     const startX = SHOWROOM_RADIUS_MM + ENTER_MM;
-    const floorBed = TRUCK_MM.bed[2]; // load sits on the bed floor
     const rest = [stop - heap - 1.5, 0, 0];
-    group.add(truck, load);
+    group.add(truck, pile.group);
+    truck.position.x = startX;
+    fade(truck, 0);
+    pile.group.visible = false;
     return {
       group,
-      // p: check end share; left: walls risen share
-      play(share, now, p, left) {
-        const enter = ease(span(share, p, p + 0.16));
-        const leave = span(share, p + 0.42, p + 0.62);
-        truck.position.x = startX + (stop - startX) * enter + (startX - stop) * leave * leave;
-        const tip = -THREE.MathUtils.degToRad(TIP_DEG) * (ease(span(share, p + 0.16, p + 0.26)) - ease(span(share, p + 0.34, p + 0.42)));
+      pile,
+      // used: share of the pile taken into the walls
+      play(t, now, used) {
+        const enter = easeOut(step('enter', t));
+        const leave = step('leave', t) ** 2;
+        truck.position.x = startX + (stop - startX) * enter + (startX - stop) * leave;
+        const tip = -THREE.MathUtils.degToRad(TIP_DEG) * (ease(step('tip', t)) - ease(step('lower', t)));
         bed.rotation.y = tip;
-        fade(truck, span(share, p, p + 0.04) * (1 - span(share, p + 0.56, p + 0.62)));
-        // Load rides the bed, then drops off the back
-        const slide = ease(span(share, p + 0.2, p + 0.3));
+        const arrived = t >= begins(beat, 'enter');
+        fade(truck, arrived ? 1 - span(leave, 0.85, 1) : 0);
+        // The load rides the bed, slides off the back as it dumps
+        const dump = step('dump', t);
+        const slide = ease(span(dump, 0, 0.75));
         const local = TRUCK_MM.bed[0] / 2 - (TRUCK_MM.bed[0] / 2 + heap + 1) * slide;
-        const angle = share < p + 0.3 ? tip : 0;
-        const onBed = [truck.position.x + local * Math.cos(angle) + floorBed * Math.sin(angle), 0, TRUCK_MM.wheel - local * Math.sin(angle) + floorBed * Math.cos(angle)];
-        const drop = ease(span(share, p + 0.29, p + 0.33));
-        load.position.set(onBed[0] + (rest[0] - onBed[0]) * drop, 0, onBed[2] + (rest[2] - onBed[2]) * drop);
-        load.rotation.y = angle * (1 - drop);
-        const shrink = 1 - 0.95 * clamp(left);
-        load.scale.setScalar(Math.max(0.001, shrink));
-        fade(load, span(share, p, p + 0.04) * (left >= 1 ? 0 : 1));
-        loadMaterial.emissiveIntensity = SHEEN[0] + (SHEEN[1] - SHEEN[0]) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2));
-        glints.tick(now, share > p ? shrink : 0);
+        const angle = dump < 0.75 ? tip : 0;
+        const onBed = [truck.position.x + local * Math.cos(angle) + TRUCK_MM.bed[2] * Math.sin(angle), 0, TRUCK_MM.wheel - local * Math.sin(angle) + TRUCK_MM.bed[2] * Math.cos(angle)];
+        const drop = ease(span(dump, 0.7, 1));
+        pile.group.visible = arrived && used < 1;
+        pile.group.position.set(onBed[0] + (rest[0] - onBed[0]) * drop, 0, onBed[2] + (rest[2] - onBed[2]) * drop);
+        pile.group.rotation.y = angle * (1 - drop);
+        pile.use(used);
+        pile.tick(now, arrived ? 1 - used : 0);
       },
     };
   }
@@ -393,7 +572,10 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     const phase = rng.next();
     return {
       figure,
-      quiet() { sparkMaterial.opacity = 0; },
+      quiet() {
+        sparkMaterial.opacity = 0;
+        arm.rotation.y = 0;
+      },
       strike(now) {
         const stroke = ((now / 1000) * HAMMER_HZ + phase) % 1;
         arm.rotation.y = -1.6 + 1.9 * (stroke < 0.7 ? stroke / 0.7 : 1 - (stroke - 0.7) / 0.3);
@@ -405,52 +587,156 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       },
     };
   }
+  // A crew placed round the outline; out is how far outside, facing in or out
+  function crew(rng, count, out, z, facingIn) {
+    const sides = outlineSides(outline);
+    const group = new THREE.Group();
+    const people = Array.from({ length: count }, (unused, index) => {
+      const side = sides[index % sides.length];
+      const along = count > sides.length ? 0.25 + 0.5 * (Math.floor(index / sides.length) % 2) : 0.5;
+      const spot = [side.from[0] + (side.to[0] - side.from[0]) * along + side.out[0] * out, side.from[1] + (side.to[1] - side.from[1]) * along + side.out[1] * out];
+      const one = worker(rng);
+      one.figure.position.set(...at(...spot, z));
+      one.figure.rotation.z = Math.atan2(side.out[1], side.out[0]) + (facingIn ? Math.PI : 0);
+      one.home = one.figure.position.clone();
+      one.away = new THREE.Vector3(side.out[0], side.out[1], 0).multiplyScalar(WORKER_WALK_MM);
+      group.add(one.figure);
+      return one;
+    });
+    fade(group, 0);
+    return {
+      group,
+      people,
+      hammer(now) {
+        fade(group, 1);
+        for (const one of people) one.strike(now);
+      },
+      // Workers walk outward and fade
+      leave(share) {
+        for (const one of people) {
+          one.quiet();
+          one.figure.position.copy(one.home).addScaledVector(one.away, ease(share));
+        }
+        fade(group, 1 - span(share, 0.4, 1));
+      },
+    };
+  }
 
-  // The top: a clipped copy that settles or rides the hook
+  // A golden rim lip round the roof edge, in the tier colour
+  function buildRim(seed) {
+    const group = new THREE.Group();
+    const material = solid(RARITY_COLOURS.landmark, { metalness: RIM_METAL, roughness: 0.3, emissive: new THREE.Color(RARITY_COLOURS.landmark), emissiveIntensity: RIM_GLOW[0] });
+    const capMaterial = solid(0xffffff, { metalness: RIM_METAL, roughness: 0.25, emissive: new THREE.Color(BRICK_SHADES.landmark[1]), emissiveIntensity: RIM_GLOW[1] });
+    const set = {
+      tint(next) {
+        material.color.setHex(BRICK_SHADES[next][0]);
+        material.emissive.setHex(BRICK_SHADES[next][0]);
+        capMaterial.emissive.setHex(BRICK_SHADES[next][1]);
+      },
+    };
+    tinted.add(set);
+    const base = frame.height - RIM_MM.sink;
+    const glintSpots = [];
+    for (const side of outlineSides(outline)) {
+      const length = side.size + 2 * (RIM_MM.wide + RIM_MM.out);
+      const middle = [(side.from[0] + side.to[0]) / 2 + side.out[0] * (RIM_MM.out + RIM_MM.wide / 2), (side.from[1] + side.to[1]) / 2 + side.out[1] * (RIM_MM.out + RIM_MM.wide / 2)];
+      const turn = Math.atan2(side.to[1] - side.from[1], side.to[0] - side.from[0]);
+      const lip = box([length, RIM_MM.wide, RIM_MM.tall], material);
+      lip.rotation.z = turn;
+      lip.position.set(...at(...middle, base + RIM_MM.tall / 2));
+      const cap = box([length, RIM_MM.wide * 0.55, RIM_MM.cap], capMaterial);
+      cap.rotation.z = turn;
+      cap.position.set(...at(...middle, base + RIM_MM.tall + RIM_MM.cap / 2));
+      group.add(lip, cap);
+      for (let step = 0; step <= 6; step++) glintSpots.push(at(side.from[0] + ((side.to[0] - side.from[0]) * step) / 6 + side.out[0] * RIM_MM.out, side.from[1] + ((side.to[1] - side.from[1]) * step) / 6 + side.out[1] * RIM_MM.out, base + RIM_MM.tall + 0.4));
+    }
+    const glints = sparkles(makeRng(seed * 59 + 1), glintSpots);
+    group.add(glints.points);
+    return {
+      group,
+      tick(now, strength) {
+        material.emissiveIntensity = RIM_GLOW[0] + (RIM_GLOW[1] - RIM_GLOW[0]) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2)) * strength;
+        glints.tick(now, strength);
+      },
+    };
+  }
+
+  // An ornamental statue for wall-less pieces: base, column, orb and ring
+  function buildStatue(seed) {
+    const group = new THREE.Group();
+    const material = solid(RARITY_COLOURS.landmark, { metalness: RIM_METAL, roughness: 0.3, emissive: new THREE.Color(RARITY_COLOURS.landmark), emissiveIntensity: RIM_GLOW[0] });
+    const set = { tint: (next) => { material.color.setHex(BRICK_SHADES[next][0]); material.emissive.setHex(BRICK_SHADES[next][0]); } };
+    tinted.add(set);
+    const [baseX, baseY, baseZ] = STATUE_MM.base;
+    const plinth = box([baseX, baseY, baseZ], material);
+    plinth.position.z = baseZ / 2;
+    const [low, high, tall] = STATUE_MM.column;
+    const column = new THREE.Mesh(keep(new THREE.CylinderGeometry(low, high, tall, 14)), material);
+    column.rotation.x = Math.PI / 2;
+    column.position.z = baseZ + tall / 2;
+    const orb = new THREE.Mesh(keep(new THREE.SphereGeometry(STATUE_MM.orb, 18, 12)), material);
+    orb.position.z = baseZ + tall + STATUE_MM.orb;
+    const ring = new THREE.Mesh(keep(new THREE.TorusGeometry(STATUE_MM.ring[0], STATUE_MM.ring[1], 8, 28)), material);
+    ring.position.z = orb.position.z;
+    ring.rotation.x = Math.PI / 2.6;
+    group.add(plinth, column, orb, ring);
+    const statueTall = orb.position.z + STATUE_MM.orb;
+    const glints = sparkles(makeRng(seed * 61 + 3), [[0, 0, statueTall], [STATUE_MM.ring[0], 0, orb.position.z], [-STATUE_MM.ring[0], 0, orb.position.z], [0, 0, baseZ], [baseX / 2, baseY / 2, baseZ]]);
+    group.add(glints.points);
+    return {
+      group,
+      tall: statueTall,
+      tick(now) {
+        material.emissiveIntensity = RIM_GLOW[0] + (RIM_GLOW[1] - RIM_GLOW[0]) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2));
+        glints.tick(now, 1);
+      },
+    };
+  }
+
+  // The top: a clipped copy with a rim, or the statue for a wall-less piece
   function buildTop(gilded, seed) {
     const holder = new THREE.Group();
     const keepAbove = new THREE.Plane(new THREE.Vector3(0, 0, 1), -topCut);
-    const material = keep(createModuleMaterials().lit);
-    material.clippingPlanes = [keepAbove];
-    const mesh = showroom.pieceCopy(material);
-    if (mesh) {
-      mesh.userData.setPour(pour);
-      keep({ dispose: mesh.userData.dispose });
-      holder.add(mesh);
-    }
-    let gilt = null;
-    let glints = null;
-    if (gilded) {
-      gilt = new THREE.Group();
-      const giltMaterial = solid(GILT_COLOUR, { metalness: GILT_METAL, roughness: 0.35, emissive: new THREE.Color(GILT_COLOUR), emissiveIntensity: GILT_GLOW[0] });
-      for (const side of outlineSides(outline)) {
-        const beam = box([side.size + BEAM_MM, BEAM_MM, BEAM_MM], giltMaterial);
-        beam.rotation.z = Math.atan2(side.to[1] - side.from[1], side.to[0] - side.from[0]);
-        beam.position.set(...at((side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2, topCut + BEAM_MM / 2));
-        gilt.add(beam);
+    let mesh = null;
+    let rim = null;
+    let statue = null;
+    if (walled) {
+      const material = keep(createModuleMaterials().lit);
+      material.clippingPlanes = [keepAbove];
+      mesh = showroom.pieceCopy(material);
+      if (mesh) {
+        mesh.userData.setPour(pour);
+        keep({ dispose: mesh.userData.dispose });
+        holder.add(mesh);
       }
-      glints = sparkles(makeRng(seed * 59 + 1), GOLD_SPARK, [size[0] / 2 + 2, size[1] / 2 + 2, TOP_SLAB_MM + 4]);
-      glints.points.position.set(...at(size[0] / 2, size[1] / 2, topCut));
-      holder.add(gilt, glints.points);
-      gilt.userData.material = giltMaterial;
+      if (gilded) {
+        rim = buildRim(seed);
+        holder.add(rim.group);
+      }
+    } else if (gilded) {
+      statue = buildStatue(seed);
+      const [x, y] = centre();
+      statue.group.position.set(x, y, wallTop);
+      holder.add(statue.group);
     }
     // Lift of the holder; the clip follows so only the top shows
-    const place = (x, y, lift, turn = 0) => {
+    const place = (x, y, lift, turn = 0, sway = 0) => {
       holder.position.set(x, y, lift);
-      holder.rotation.z = turn;
+      holder.rotation.set(sway, 0, turn);
       keepAbove.constant = -(topCut + lift);
     };
     place(0, 0, HANG_MM);
     holder.visible = false;
-    return { holder, mesh, gilt, glints, place };
+    return { holder, mesh, rim, statue, place };
   }
 
-  // Crane from the top right: lowers the gilded top, workers hammer it home
-  function buildCrane(seed) {
+  // Crane from the top right: swings the top in, lowers it slowly, workers hammer
+  function buildCrane(seed, beat) {
+    const step = stepper(beat);
     const rng = makeRng(seed * 31 + 7);
     const group = new THREE.Group();
     const base = [Math.cos(CRANE_ANGLE) * SHOWROOM_RADIUS_MM * CRANE_RING, Math.sin(CRANE_ANGLE) * SHOWROOM_RADIUS_MM * CRANE_RING];
-    const mastTall = frame.height + HANG_MM + CRANE_MM.above;
+    const mastTall = Math.max(frame.height, crown) + HANG_MM + CRANE_MM.above;
     const craneMaterial = solid(CRANE_COLOUR);
     const mast = box([CRANE_MM.mast, CRANE_MM.mast, mastTall], craneMaterial);
     mast.geometry.translate(0, 0, mastTall / 2);
@@ -470,47 +756,60 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     jib.add(arm, weight, cable);
     tower.add(jib);
     const toward = Math.atan2(-base[1], -base[0]);
-    const crew = Array.from({ length: WORKERS }, () => worker(rng));
-    const workers = new THREE.Group();
-    outlineSides(outline).slice(0, WORKERS).forEach((side, index) => {
-      const middle = [(side.from[0] + side.to[0]) / 2 - side.out[0] * 2.5, (side.from[1] + side.to[1]) / 2 - side.out[1] * 2.5];
-      crew[index].figure.position.set(...at(...middle, frame.height));
-      crew[index].figure.rotation.z = Math.atan2(side.out[1], side.out[0]);
-      workers.add(crew[index].figure);
-    });
-    group.add(tower, workers);
-    fade(workers, 0);
+    // Walled: workers on the roof; wall-less: on the ground outside the cloth, facing in
+    const workers = walled ? crew(rng, WORKERS, -2.5, frame.height, false) : crew(rng, WORKERS, CLOTH_OUT_MM + 2.2, 0, true);
+    group.add(tower, workers.group);
     const swing = (amount) => { jib.rotation.z = toward + CRANE_SWING * amount; };
-    // Hook point for a hang height above the seat; the top rides it
-    function hang(lift) {
+    swing(1);
+    tower.scale.z = 0.001;
+    fade(tower, 0);
+    const hookTop = walled ? frame.height + RIM_MM.tall : wallTop;
+    // Hook point for a hang height; the load rides it with a little sway
+    function hang(lift, sway) {
       const point = new THREE.Vector3(reach, 0, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), jib.rotation.z);
-      if (parts.top) parts.top.place(base[0] + point.x, base[1] + point.y, lift, jib.rotation.z - toward);
+      const top = parts.top;
+      const loadTop = top && top.statue ? top.statue.tall : 0;
+      if (top) top.place(base[0] + point.x, base[1] + point.y, lift, jib.rotation.z - toward, sway);
       const cableEnd = cableGeometry.getAttribute('position');
-      cableEnd.setZ(1, frame.height + lift + BEAM_MM - mastTall);
+      cableEnd.setZ(1, hookTop + loadTop + lift - mastTall);
       cableEnd.needsUpdate = true;
     }
     return {
       group,
-      play(share, now, p) {
-        tower.scale.z = Math.max(0.001, ease(span(share, p, p + 0.12)));
-        fade(tower, span(share, p, p + 0.05));
-        swing(1 - ease(span(share, p + 0.06, p + 0.3)));
-        if (share < p) return;
-        if (parts.top) parts.top.holder.visible = true;
-        const lower = ease(span(share, p + 0.3, p + 0.52));
-        if (share < p + 0.56) hang(HANG_MM * (1 - lower));
+      workers,
+      play(t, now) {
+        const up = step('rise', t);
+        tower.scale.z = Math.max(0.001, ease(up));
+        fade(tower, span(up, 0, 0.4));
+        if (t < begins(beat, 'rise')) return;
+        // Swing in with a small run past, then settle
+        const turn = step('swing', t);
+        swing(1 - ease(turn) - SWING_OVER * Math.sin(Math.PI * span(turn, 0.75, 1)));
+        const top = parts.top;
+        if (top) top.holder.visible = up >= 1;
+        const lower = step('lower', t);
+        const sway = LOAD_SWAY * Math.sin((now / 1000) * LOAD_SWAY_HZ * Math.PI * 2) * (span(turn, 0.3, 1) - span(turn, 0.95, 1) * 0.5) * (1 - ease(span(lower, 0, 0.7)));
+        const statueDrop = top && top.statue ? top.statue.tall + wallTop : 0;
+        if (lower < 1) hang(HANG_MM * (1 - ease(lower)) - statueDrop * ease(lower), sway);
         else {
-          if (parts.top) parts.top.place(0, 0, 0);
+          if (top && top.statue) top.holder.visible = false;
+          else if (top) top.place(0, 0, 0);
           const cableEnd = cableGeometry.getAttribute('position');
-          cableEnd.setZ(1, frame.height + BEAM_MM - mastTall + (mastTall - frame.height) * ease(span(share, 0.56, 0.8)) * 0.7);
+          cableEnd.setZ(1, hookTop + HANG_MM * ease(step('hammer', t)) - mastTall);
           cableEnd.needsUpdate = true;
         }
-        fade(workers, span(share, p + 0.52, p + 0.58));
-        if (share > p + 0.56) for (const one of crew) one.strike(now);
+        // The statue fades as it passes below the cloth top
+        if (top && top.statue) {
+          top.statue.tick(now);
+          fade(top.statue.group, 1 - span(lower, 0.55, 0.9));
+        }
+        if (top && top.rim) top.rim.tick(now, 1);
+        const hammer = step('hammer', t);
+        if (t >= begins(beat, 'hammer') && hammer < 1) workers.hammer(now);
+        if (hammer >= 1) workers.leave(step('off', t));
       },
       leave(share) {
-        for (const one of crew) one.quiet();
-        fade(workers, 1 - span(share, 0, 0.3));
+        workers.leave(1);
         swing(ease(span(share, 0, 0.5)));
         tower.scale.z = Math.max(0.001, 1 - ease(span(share, 0.3, 0.9)));
         fade(tower, 1 - span(share, 0.6, 1));
@@ -535,203 +834,346 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
     return { group, pops };
   }
 
-  // Unveil: cloth drops, spotlights sweep in, cloth whips away
-  function buildUnveil() {
+  // Bursts of particles round the cloth, each one colour
+  function buildBursts(rng, top, from, to) {
+    const count = BURSTS * BURST_BITS;
+    const geometry = keep(new THREE.BufferGeometry());
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Array(count * 3).fill(0), 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(count * 3).fill(0), 3));
+    const material = keep(new THREE.PointsMaterial({ size: BURST_PX, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const points = new THREE.Points(geometry, material);
+    points.renderOrder = 3;
+    const half = [size[0] / 2 + VEIL_MARGIN_MM, size[1] / 2 + VEIL_MARGIN_MM];
+    const [x0, y0] = centre();
+    const bursts = Array.from({ length: BURSTS }, () => {
+      const angle = rng.next() * Math.PI * 2;
+      const reachOut = Math.min(half[0] / Math.max(1e-3, Math.abs(Math.cos(angle))), half[1] / Math.max(1e-3, Math.abs(Math.sin(angle))));
+      const origin = new THREE.Vector3(x0 + Math.cos(angle) * reachOut, y0 + Math.sin(angle) * reachOut, rng.range(top * 0.15, top));
+      const colour = new THREE.Color(BURST_COLOURS[Math.floor(rng.next() * BURST_COLOURS.length)]);
+      const flights = Array.from({ length: BURST_BITS }, () => new THREE.Vector3(rng.range(-1, 1), rng.range(-1, 1), rng.range(-0.4, 1)).normalize().multiplyScalar(rng.range(0.4, 1) * BURST_MM));
+      return { at: rng.range(from, Math.max(from, to - BURST_MS)), origin, colour, flights };
+    });
+    return {
+      points,
+      // t in ms from the unveil start
+      tick(t) {
+        const spots = geometry.getAttribute('position');
+        const colours = geometry.getAttribute('color');
+        bursts.forEach((burst, index) => {
+          const age = (t - burst.at) / BURST_MS;
+          const live = age >= 0 && age <= 1;
+          const strength = live ? (1 - age) ** 1.5 : 0;
+          burst.flights.forEach((flight, bit) => {
+            const slot = index * BURST_BITS + bit;
+            const travel = live ? easeOut(age) : 0;
+            spots.setXYZ(slot, burst.origin.x + flight.x * travel, burst.origin.y + flight.y * travel, burst.origin.z + flight.z * travel);
+            colours.setXYZ(slot, burst.colour.r * strength, burst.colour.g * strength, burst.colour.b * strength);
+          });
+        });
+        spots.needsUpdate = true;
+        colours.needsUpdate = true;
+      },
+    };
+  }
+
+  // Spotlights fixed top left and top right, sources off screen: soft beams and real light pools
+  function buildSpots() {
     const group = new THREE.Group();
     const top = Math.max(frame.height, crown, 1);
-    const clothGeometry = keep(new THREE.BoxGeometry(size[0] + VEIL_MARGIN_MM * 2, size[1] + VEIL_MARGIN_MM * 2, top + 4, 24, 24, 16));
+    const beams = [[-1, 0], [0, 1]].map(([x, y], index) => {
+      const source = new THREE.Vector3(x * SPOT_OUT_MM, y * SPOT_OUT_MM, top + SPOT_HIGH_MM);
+      const material = keep(new THREE.ShaderMaterial({
+        uniforms: { uColour: { value: new THREE.Color(SPOT_COLOUR) }, uAlpha: { value: 0 } },
+        vertexShader: BEAM_VERTEX, fragmentShader: BEAM_FRAGMENT,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
+      }));
+      const geometry = keep(new THREE.ConeGeometry(1, 1, 36, 1, true));
+      geometry.rotateX(-Math.PI / 2);
+      geometry.translate(0, 0, 0.5);
+      const cone = new THREE.Mesh(geometry, material);
+      cone.renderOrder = 4;
+      const holder = new THREE.Group();
+      holder.add(cone);
+      holder.position.copy(source);
+      const light = new THREE.SpotLight(SPOT_COLOUR, 0, 0, Math.atan(SPOT_POOL_MM / source.length()), SPOT_PENUMBRA, 0);
+      light.position.copy(source);
+      group.add(holder, light, light.target);
+      // First aim: well off the piece and off screen, away from the other light
+      const off = new THREE.Vector3(index === 0 ? -SPOT_OFF_MM * 0.3 : SPOT_OFF_MM, index === 0 ? -SPOT_OFF_MM : SPOT_OFF_MM * 0.3, 0);
+      return { holder, cone, material, light, source, off, sway: index ? 1 : -1 };
+    });
+    const [x0, y0] = centre();
+    return {
+      group,
+      // settle: 0 aimed off screen, 1 on the piece; strength 0 to 1
+      aim(settle, strength, now) {
+        for (const beam of beams) {
+          const drift = Math.sin((now / 1000) * 1.3 * beam.sway) * SPOT_SWAY_MM * settle;
+          const aim = new THREE.Vector3(x0 + beam.off.x * (1 - settle) + drift, y0 + beam.off.y * (1 - settle) - drift, top * 0.45 * settle);
+          beam.holder.lookAt(aim);
+          const length = aim.distanceTo(beam.source);
+          beam.holder.scale.set(SPOT_RADIUS_MM, SPOT_RADIUS_MM, length);
+          beam.material.uniforms.uAlpha.value = SPOT_OPACITY * strength;
+          beam.light.target.position.copy(aim);
+          beam.light.intensity = SPOT_LIGHT * strength * settle;
+          beam.holder.visible = strength > 0.001;
+        }
+      },
+    };
+  }
+
+  // Unveil: props leave, the cloth drops, workers hit it, bursts, then it is pulled away
+  function buildUnveil(seed, beat) {
+    const step = stepper(beat);
+    const rng = makeRng(seed * 977 + 13);
+    const group = new THREE.Group();
+    const top = Math.max(frame.height, crown, wallTop, 1) + (parts.top && parts.top.rim ? RIM_MM.tall : 0);
+    const tall = top + 4;
+    const width = [size[0] + VEIL_MARGIN_MM * 2, size[1] + VEIL_MARGIN_MM * 2];
+    const clothGeometry = keep(new THREE.BoxGeometry(width[0], width[1], tall, 24, 24, 16));
     const spots = clothGeometry.getAttribute('position');
     for (let index = 0; index < spots.count; index++) {
       const [x, y, z] = [spots.getX(index), spots.getY(index), spots.getZ(index)];
       const angle = Math.atan2(y, x);
-      const hang = 0.5 - z / (top + 4);
+      const hang = 0.5 - z / tall;
       spots.setX(index, x + Math.cos(angle) * Math.sin(angle * VEIL_FOLDS) * VEIL_FOLD_MM * hang);
       spots.setY(index, y + Math.sin(angle) * Math.sin(angle * VEIL_FOLDS) * VEIL_FOLD_MM * hang);
     }
-    clothGeometry.translate(0, 0, -(top + 4) / 2);
     clothGeometry.computeVertexNormals();
+    // Pivot on the bottom edge toward the pull, so the cloth turns outward away from the centre
+    const pull = new THREE.Vector3(VEIL_PULL[0], VEIL_PULL[1], 0).normalize();
+    const edge = (Math.abs(pull.x) * width[0]) / 2 + (Math.abs(pull.y) * width[1]) / 2;
+    const tipAxis = new THREE.Vector3(0, 0, 1).cross(pull).normalize();
     const cloth = new THREE.Mesh(clothGeometry, solid(VEIL_COLOUR, { roughness: 1, side: THREE.DoubleSide }));
-    const drape = new THREE.Group();
-    drape.add(cloth);
-    drape.visible = false;
-    // Spotlights fixed top left and top right on screen, sources off screen
-    const beams = [[-1, 0], [0, 1]].map(([x, y], index) => {
-      const source = new THREE.Vector3(x * SPOT_OUT_MM, y * SPOT_OUT_MM, top + SPOT_HIGH_MM);
-      const material = keep(new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: SPOT_OPACITY, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      material.userData.opacity = SPOT_OPACITY;
-      const geometry = keep(new THREE.ConeGeometry(SPOT_RADIUS_MM / source.length(), 1, 28, 1, true));
-      geometry.rotateX(-Math.PI / 2);
-      geometry.translate(0, 0, 0.5);
-      const holder = new THREE.Group();
-      holder.add(new THREE.Mesh(geometry, material));
-      holder.position.copy(source);
-      holder.visible = false;
-      // First aim: well off the piece, away from the other light
-      const from = new THREE.Vector3(index === 0 ? 0 : SPOT_FROM_MM, index === 0 ? -SPOT_FROM_MM : 0, 0);
-      return { holder, source, from, sway: index ? 1 : -1 };
-    });
-    for (const beam of beams) group.add(beam.holder);
-    group.add(drape);
-    const aimAt = (beam, share, now) => {
-      const settle = ease(span(share, 0.3, 0.55));
-      const drift = Math.sin((now / 1000) * 1.3 * beam.sway) * SPOT_SWAY_MM;
-      const aim = new THREE.Vector3(beam.from.x * (1 - settle) + drift * settle, beam.from.y * (1 - settle) - drift * settle, top * 0.4);
-      beam.holder.lookAt(aim);
-      // The beam ends where it meets the plinth top
-      const reach = beam.source.z / Math.max(1e-3, beam.source.z - aim.z);
-      beam.holder.scale.setScalar(aim.sub(beam.source).length() * reach);
-    };
+    cloth.position.set(-pull.x * edge, -pull.y * edge, tall / 2);
+    const pivot = new THREE.Group();
+    pivot.add(cloth);
+    const [x0, y0] = centre();
+    const pivotHome = new THREE.Vector3(x0 + pull.x * edge, y0 + pull.y * edge, 0);
+    pivot.position.copy(pivotHome);
+    pivot.visible = false;
+    const helpers = crew(rng, VEIL_WORKERS, VEIL_MARGIN_MM + 2.2, 0, true);
+    const bursts = buildBursts(rng, top, begins(beat, 'hits'), begins(beat, 'off'));
+    const spots3 = parts.spots;
+    group.add(pivot, helpers.group, bursts.points);
+    let swapped = false;
     return {
       group,
-      beams,
-      play(share, now) {
-        const fall = span(share, 0.12, 0.3);
-        drape.visible = share >= 0.12 && share < 0.95;
-        const whip = ease(span(share, 0.78, 0.93));
-        drape.position.set(whip * 40, -whip * 12, top + 4 + VEIL_DROP_MM * (1 - fall) ** 2 + whip * 34);
-        drape.scale.z = Math.max(0.001, 0.3 + 0.7 * ease(fall));
-        drape.rotation.set(whip * 1.1, -whip * 0.8, whip * 0.6);
-        fade(drape, 1 - span(share, 0.86, 0.95));
-        for (const beam of beams) {
-          aimAt(beam, share, now);
-          fade(beam.holder, span(share, 0.3, 0.38));
+      play(t, now) {
+        const leave = step('leave', t);
+        if (parts.crane) parts.crane.leave(leave);
+        if (parts.stakes && walled) fade(parts.stakes.group, 1 - leave);
+        // The cloth drops from above
+        const fall = step('drop', t);
+        pivot.visible = t >= begins(beat, 'drop');
+        const pulled = step('pull', t);
+        pivot.position.copy(pivotHome);
+        pivot.position.z = VEIL_DROP_MM * (1 - fall) ** 2;
+        cloth.scale.z = Math.max(0.001, 0.3 + 0.7 * ease(fall));
+        cloth.position.z = (tall * cloth.scale.z) / 2 + tall * (1 - cloth.scale.z);
+        // Under the cloth the piece is finished and every prop goes
+        if (fall >= 1 && !swapped) {
+          swapped = true;
+          finishUnder();
         }
+        // Workers hit the cloth; bursts go off round it
+        const hits = step('hits', t);
+        if (t >= begins(beat, 'hits') && hits < 1) helpers.hammer(now);
+        if (hits >= 1) helpers.leave(step('off', t));
+        bursts.tick(t);
+        // Pulled away: slides out, lifts and turns over outward
+        pivot.quaternion.setFromAxisAngle(tipAxis, VEIL_TIP * ease(pulled));
+        pivot.position.addScaledVector(pull, VEIL_PULL_MM[0] * ease(pulled));
+        pivot.position.z += VEIL_PULL_MM[1] * Math.sin(Math.PI * 0.5 * pulled);
+        fade(pivot, pivot.visible ? 1 - span(pulled, 0.6, 1) : 0);
+        if (pulled >= 1) pivot.visible = false;
+        // Beams sweep in from off screen as the cloth comes down
+        const lit = span(t, begins(beat, 'drop'), begins(beat, 'hits') + 400);
+        if (spots3) spots3.aim(ease(lit), span(lit, 0, 0.3), now);
       },
       dim(share, now) {
-        for (const beam of beams) {
-          aimAt(beam, 1, now);
-          fade(beam.holder, 1 - share);
-        }
+        if (spots3) spots3.aim(1, 1 - share, now);
       },
     };
+  }
+
+  // The finished piece in place of every build prop; bricks, rim and cloth fade (share 0 to 1)
+  function showFinished() {
+    setPour(null);
+    rise.constant = HIDE_MM;
+    if (parts.features) parts.features.group.visible = false;
+    if (parts.top && parts.top.mesh) parts.top.mesh.visible = false;
+  }
+  function fadeBuild(share, now) {
+    const left = 1 - share;
+    if (parts.bricks) {
+      parts.bricks.tick(now, left);
+      parts.bricks.material.opacity = left;
+      parts.bricks.material.emissiveIntensity *= left;
+      parts.bricks.group.visible = left > 0.001;
+    }
+    if (parts.top && parts.top.rim) {
+      fade(parts.top.rim.group, left);
+      parts.top.rim.tick(now, left);
+    }
+    if (parts.cloth) fade(parts.cloth, left);
+    if (parts.stakes) fade(parts.stakes.group, left);
+  }
+  function finishUnder() {
+    showFinished();
+    fadeBuild(1, 0);
+    if (parts.crane) parts.crane.group.visible = false;
   }
 
   function tick(now) {
     clock += last ? (now - last) * rate() : 0;
     last = now;
-    for (const act of acts) act.run(clamp((clock - act.start) / Math.max(1, act.ms)), clock);
+    for (const act of acts) act.run(Math.min(act.ms, Math.max(0, clock - act.start)), clock, act.ms);
   }
   const stopFrames = showroom.onFrame(tick);
-  const timed = (ms, run) => acts.push({ start: clock, ms, run });
+  const timed = (ms, run) => acts.push({ start: clock, ms: Math.max(1, ms), run });
   // Ends every running act at its last frame, then forgets it
   function settleActs() {
-    for (const act of acts) act.run(1, clock);
+    for (const act of acts) act.run(act.ms, clock, act.ms);
     acts.length = 0;
   }
+  // Tier change at a check's pop
+  function onPop(beat, run) {
+    const pop = popAt(beat);
+    let popped = false;
+    return (t) => {
+      if (popped || pop === null || t < pop) return;
+      popped = true;
+      run();
+    };
+  }
 
-  // Starts one stage; beat has seed, pass, pulse
+  // Starts one stage; beat has seed, steps, check and pass
   function play(phase, ms, beat = {}) {
     const seed = beat.seed || 1;
-    const p = beat.pulse ? clamp(beat.pulse / Math.max(1, ms)) : 0;
+    const step = stepper(beat);
     if (phase === 'stakes') {
       parts.stakes = buildStakes();
       root.add(parts.stakes.group);
-      timed(ms, parts.stakes.play);
+      timed(ms, (t, now) => parts.stakes.play(t, now, ms));
     } else if (phase === 'frame') {
       parts.frame = buildFrame(seed);
       root.add(parts.frame.group);
-      timed(ms, parts.frame.draw);
+      timed(ms, (t) => parts.frame.draw(t / ms));
     } else if (phase === 'detail') {
       parts.detail = buildDetail(seed);
       root.add(parts.detail.group);
-      timed(ms, parts.detail.draw);
+      timed(ms, (t) => parts.detail.draw(t / ms));
     } else if (phase === 'walls') {
       settleActs();
-      const start = beat.pass ? p + 0.28 : p;
       if (!walled) {
         parts.cloth = buildCloth();
         root.add(parts.cloth);
       }
       if (beat.pass) {
-        parts.truck = buildTruck(seed);
+        setTier('rare');
+        parts.truck = buildTruck(seed, beat);
         root.add(parts.truck.group);
+        parts.bricks = buildWallBricks(seed);
+        root.add(parts.bricks.group);
       }
       setPour(WALL_POUR[0]);
       rise.constant = 0;
-      timed(ms, (share, now) => {
-        const grown = span(share, start, 0.98);
+      timed(ms, (t, now) => {
+        const grown = step('rise', t);
         const height = bandRise(grown);
-        rise.constant = height;
-        if (share >= start) setPour(WALL_POUR[0] + (WALL_POUR[1] - WALL_POUR[0]) * grown);
-        if (parts.cloth) parts.cloth.scale.z = Math.max(0.001, height / Math.max(1, topCut));
-        if (parts.stakes) fade(parts.stakes.group, 1 - span(share, 0, 0.4));
+        rise.constant = Math.min(height, walled ? topCut : HIDE_MM);
+        if (t >= begins(beat, 'rise')) setPour(WALL_POUR[0] + (WALL_POUR[1] - WALL_POUR[0]) * grown);
+        if (parts.cloth) parts.cloth.scale.z = Math.max(0.001, height / Math.max(1, wallTop));
+        if (parts.stakes) {
+          if (walled) fade(parts.stakes.group, 1 - span(t / ms, 0, 0.3));
+          else parts.stakes.raise(step('pause', t));
+        }
         if (parts.frame) parts.frame.alpha(1 - 0.6 * grown);
         if (parts.detail && walled) parts.detail.alpha(1 - 0.75 * grown);
-        if (parts.truck) parts.truck.play(share, now, p, grown);
+        if (parts.truck) parts.truck.play(t, now, grown);
+        if (parts.bricks) {
+          parts.bricks.fill(height);
+          parts.bricks.tick(now, 1);
+        }
       });
     } else if (phase === 'top') {
       settleActs();
       if (parts.truck) parts.truck.group.visible = false;
-      if (parts.stakes) parts.stakes.group.visible = false;
-      rise.constant = topCut;
-      parts.top = buildTop(beat.pass, seed);
+      if (parts.stakes && walled) parts.stakes.group.visible = false;
+      rise.constant = walled ? topCut : HIDE_MM;
+      parts.top = buildTop(!!beat.pass, seed);
       root.add(parts.top.holder);
       if (beat.pass) {
-        parts.crane = buildCrane(seed);
+        parts.crane = buildCrane(seed, beat);
         root.add(parts.crane.group);
       }
-      const start = beat.check ? p : 0;
-      timed(ms, (share, now) => {
-        const sketchLeft = 1 - span(share, 0, 0.7);
+      const popped = onPop(beat, () => setTier('landmark'));
+      timed(ms, (t, now) => {
+        popped(t);
+        const sketchLeft = 1 - span(t / ms, 0, 0.7);
         if (parts.frame) parts.frame.alpha(0.4 * sketchLeft);
         if (parts.detail) parts.detail.alpha((walled ? 0.25 : 1) * sketchLeft);
-        if (parts.cloth) fade(parts.cloth, 1 - span(share, 0, 0.6));
-        if (parts.crane) {
-          parts.crane.play(share, now, p);
-          const { gilt, glints } = parts.top;
-          gilt.userData.material.emissiveIntensity = GILT_GLOW[0] + (GILT_GLOW[1] - GILT_GLOW[0]) * (0.5 + 0.5 * Math.sin((now / 1000) * SHEEN_HZ * Math.PI * 2));
-          glints.tick(now, share > p ? 1 : 0);
-          return;
-        }
-        if (share < start) return;
+        if (parts.bricks) parts.bricks.tick(now, 1);
+        if (parts.crane) return parts.crane.play(t, now);
+        if (t < begins(beat, 'settle') || !walled) return;
         parts.top.holder.visible = true;
-        const drop = span(share, start, 1);
-        parts.top.place(0, 0, SETTLE_LIFT_MM * (1 - backOut(drop)));
+        parts.top.place(0, 0, SETTLE_LIFT_MM * (1 - backOut(step('settle', t))));
       });
     } else if (phase === 'features') {
       settleActs();
-      const { top, crane } = parts;
+      const { top } = parts;
       if (top) {
-        top.place(0, 0, 0);
+        if (top.statue) top.holder.visible = false;
+        else top.place(0, 0, 0);
         if (top.mesh) top.mesh.visible = false;
       }
-      rise.constant = 1e5;
-      for (const part of ['frame', 'detail', 'cloth']) if (parts[part]) (parts[part].group || parts[part]).visible = false;
+      rise.constant = HIDE_MM;
+      for (const part of ['frame', 'detail']) if (parts[part]) parts[part].group.visible = false;
       parts.features = buildFeatures();
       root.add(parts.features.group);
       const { pops } = parts.features;
-      let set = false;
-      timed(ms, (share, now) => {
-        if (!set) setPour(FEATURE_POUR[0] + (FEATURE_POUR[1] - FEATURE_POUR[0]) * share);
+      timed(ms, (t, now) => {
+        const share = t / ms;
+        setPour(FEATURE_POUR[0] + (FEATURE_POUR[1] - FEATURE_POUR[0]) * share);
         pops.forEach((mesh, index) => {
           const from = (index / Math.max(1, pops.length)) * POP_SPREAD;
           const grow = span(share, from, from + POP_MS_SHARE);
           mesh.visible = grow > 0;
           mesh.scale.setScalar(Math.max(0.001, backOut(grow)));
         });
-        if (crane) crane.leave(share);
-        if (top && top.gilt) {
-          fade(top.gilt, 1 - span(share, 0, 0.7));
-          top.glints.tick(now, 1 - share);
-        }
-        // The real piece takes over once every feature is on
-        if (share >= 1 && !set) {
-          set = true;
-          setPour(null);
-          parts.features.group.visible = false;
-          if (top) top.holder.visible = false;
-        }
+        if (parts.bricks) parts.bricks.tick(now, 1);
+        if (top && top.rim) top.rim.tick(now, 1);
+      });
+    } else if (phase === 'check') {
+      settleActs();
+      const popped = onPop(beat, () => setTier('exotic'));
+      timed(ms, (t, now) => {
+        popped(t);
+        if (parts.bricks) parts.bricks.tick(now, 1);
+        if (parts.top && parts.top.rim) parts.top.rim.tick(now, 1);
+      });
+    } else if (phase === 'finish') {
+      settleActs();
+      showFinished();
+      timed(ms, (t, now) => {
+        const share = step('fade', t);
+        fadeBuild(ease(share), now);
+        if (parts.crane) parts.crane.leave(share);
       });
     } else if (phase === 'unveil') {
       settleActs();
-      if (parts.crane) parts.crane.group.visible = false;
-      parts.unveil = buildUnveil();
+      parts.unveil = buildUnveil(seed, beat);
       root.add(parts.unveil.group);
-      timed(ms, parts.unveil.play);
+      timed(ms, (t, now) => {
+        if (parts.bricks && t < begins(beat, 'pull')) parts.bricks.tick(now, 1);
+        if (parts.top && parts.top.rim && t < begins(beat, 'pull')) parts.top.rim.tick(now, 1);
+        parts.unveil.play(t, now);
+      });
     } else if (phase === 'drawer' && parts.unveil) {
       settleActs();
       const { unveil } = parts;
-      timed(ms, (share, now) => unveil.dim(share, now));
+      timed(ms, (t, now) => unveil.dim(t / ms, now));
     }
   }
 
@@ -739,14 +1181,16 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
   function clear() {
     acts.length = 0;
     for (const name of Object.keys(parts)) delete parts[name];
+    tinted.clear();
     root.clear();
-    rise.constant = 1e5;
+    rise.constant = HIDE_MM;
   }
 
   return {
     // Shape of the piece now on the plinth: outline, edges, walls, feature groups
     begin(variant) {
       clear();
+      tier = 'rare';
       frame = showroom.pieceFrame();
       outline = footprintOutline(variant.fp);
       size = [Math.max(...outline.map((point) => point[0])), Math.max(...outline.map((point) => point[1]))];
@@ -757,7 +1201,12 @@ export function createRevealProps(showroom, { rate = () => 1 } = {}) {
       edges = arrays ? featureEdges(arrays) : [];
       groups = arrays ? featureGroups(arrays, FEATURE_POPS) : [];
       crown = 0;
-      if (arrays) for (let at = 2; at < arrays.positions.length; at += 3) crown = Math.max(crown, arrays.positions[at]);
+      if (arrays) for (let index = 2; index < arrays.positions.length; index += 3) crown = Math.max(crown, arrays.positions[index]);
+      wallTop = walled ? topCut : Math.max(frame.height, crown) + CLOTH_OVER_MM;
+      // Lights are added now, off, so the module shader is rebuilt before the build starts
+      parts.spots = buildSpots();
+      parts.spots.aim(0, 0, 0);
+      root.add(parts.spots.group);
       rise.constant = 0;
       showroom.clipPiece([rise]);
       return { walled, edges: edges.length, features: groups.length };

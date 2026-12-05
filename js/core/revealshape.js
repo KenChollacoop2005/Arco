@@ -1,3 +1,5 @@
+import { makeRng, mixSeed } from './rng.js';
+
 const KEY_MM = 0.05; // vertex weld grid for edges and groups
 const CREASE_DEG = 28; // fold angle that counts as an edge
 const BASE_SKIP_MM = 0.3; // edges lying on the plinth are skipped
@@ -8,6 +10,11 @@ const WALL_FACING = 0.8; // least facing share toward the outline side
 const WALL_KINDS = [0, 2]; // concrete and glass make a wall
 export const WALLED_SHARE = 0.45; // outline sides covered this much count as walled
 const MIN_PROJECTED_MM = 0.4; // shorter projected strokes are dropped
+export const BRICK_DENSITY = 1 / 40; // delivered bricks per square mm of wall
+export const MAX_BRICKS = 140; // most bricks scattered into the walls
+const BRICK_END_MM = 1.6; // bricks keep off the side ends
+const BRICK_EDGE_MM = 0.8; // bricks keep off the wall bottom and top
+const BRICK_SALT = 0xb71c; // brick stream apart from the look seed
 
 const keyOf = (x, y, z) => `${Math.round(x / KEY_MM)},${Math.round(y / KEY_MM)},${Math.round(z / KEY_MM)}`;
 
@@ -178,4 +185,56 @@ export function featureGroups(geometry, count) {
     groups.push({ triangles: chunk.flatMap((part) => part.triangles), centre });
   }
   return groups;
+}
+
+// Brick spots scattered over the outline's sides, each with its wall band, low first
+// out: how far outside the outline the bricks sit
+export function brickSpots(outline, top, bands, seed, out = 0) {
+  const rng = makeRng(mixSeed(seed >>> 0, BRICK_SALT));
+  const sides = outlineSides(outline);
+  const area = sides.reduce((sum, side) => sum + side.size, 0) * top;
+  const count = Math.min(MAX_BRICKS, Math.max(sides.length, Math.round(area * BRICK_DENSITY)));
+  const spots = [];
+  for (let index = 0; index < count; index++) {
+    const side = sides[index % sides.length];
+    const along = rng.range(Math.min(BRICK_END_MM, side.size / 2), Math.max(side.size / 2, side.size - BRICK_END_MM));
+    const z = rng.range(Math.min(BRICK_EDGE_MM, top / 2), Math.max(top / 2, top - BRICK_EDGE_MM));
+    const direction = [(side.to[0] - side.from[0]) / side.size, (side.to[1] - side.from[1]) / side.size];
+    spots.push({
+      x: side.from[0] + direction[0] * along + side.out[0] * out,
+      y: side.from[1] + direction[1] * along + side.out[1] * out,
+      z,
+      turn: Math.atan2(direction[1], direction[0]),
+      band: Math.min(bands - 1, Math.floor((z / top) * bands)),
+      shade: rng.next() < 0.5 ? 0 : 1,
+    });
+  }
+  return spots.sort((one, two) => one.z - two.z);
+}
+
+// Cloth panels out from the outline, closed at the corners, with a post at each corner
+export function clothPanels(outline, out) {
+  const sides = outlineSides(outline);
+  const direction = (side) => [(side.to[0] - side.from[0]) / side.size, (side.to[1] - side.from[1]) / side.size];
+  // A corner is convex when the side before turns away from the side after
+  const convex = (before, after) => before.out[0] * direction(after)[0] + before.out[1] * direction(after)[1] < 0;
+  const posts = sides.map((side, at) => {
+    const before = sides[(at + sides.length - 1) % sides.length];
+    return [side.from[0] + (before.out[0] + side.out[0]) * out, side.from[1] + (before.out[1] + side.out[1]) * out];
+  });
+  const panels = sides.map((side, at) => {
+    const before = sides[(at + sides.length - 1) % sides.length];
+    const after = sides[(at + 1) % sides.length];
+    const start = convex(before, side) ? out : -out;
+    const end = convex(side, after) ? out : -out;
+    const along = direction(side);
+    const size = side.size + start + end;
+    const middle = (side.size + end - start) / 2;
+    return {
+      centre: [side.from[0] + along[0] * middle + side.out[0] * out, side.from[1] + along[1] * middle + side.out[1] * out],
+      size,
+      turn: Math.atan2(along[1], along[0]),
+    };
+  });
+  return { panels, posts };
 }
