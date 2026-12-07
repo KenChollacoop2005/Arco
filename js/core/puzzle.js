@@ -156,11 +156,12 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
   const modules = layoutModules(puzzle, layout);
   const effects = effectsOf ? effectsOf(modules) : null;
   if (effects) attachFx(modules, effects);
-  const world = worldFromModules(modules);
   const stream = streamFrom(puzzle.stream);
   // Pieces and moved site pieces first, then site
   const moved = (instance) => instance.id >= PIECE_ID_BASE || !!(layout.site && layout.site[instance.id]);
   const ordered = [...modules.filter(moved), ...modules.filter((instance) => !moved(instance))];
+  // Site pieces indexed last keep their cells, so an overlap is the new piece's fault
+  const world = worldFromModules(ordered);
   // Details name the failing check's module or line for the Submit message
   const details = {};
   const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok);
