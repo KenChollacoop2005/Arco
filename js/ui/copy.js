@@ -470,6 +470,7 @@ export const COPY = {
   needPower: 'Power',
   needMet: 'Met',
   needNotMet: 'Not met',
+  needSupplyOf: '{got} of {need}', // draft: a resident's water or power in the Arcology
   traitMet: 'Met',
   traitNotMet: 'Not met',
   traitTriggered: 'Triggered',
@@ -687,7 +688,7 @@ export const COPY = {
   arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example
   arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
-  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator', water: 'Water tank' },
+  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher' },
   arcologyFile: 'File plans',
   arcologyRevert: 'Revert to last filed',
   arcologyHow: 'How the Arcology works',
@@ -705,9 +706,9 @@ export const COPY = {
   arcologySupplyingPower: 'Supplying {sent} of {supply} power',
   arcologyGetsWater: 'Gets {got} of {need} water',
   arcologyGetsPower: 'Gets {got} of {need} power',
-  arcologySupplyWater: 'Water {needed} / {supply}',
-  arcologySupplyPower: 'Power {needed} / {supply}',
-  arcologySupplyTitle: 'Needed by your homes and farms, of what your sources supply',
+  arcologySupplyWater: 'Water needed {needed}, supplied {supply}',
+  arcologySupplyPower: 'Power needed {needed}, supplied {supply}',
+  arcologySupplyTitle: 'Needed: what your homes and farms use. Supplied: what your sources make. Red means your sources make less than your homes and farms need.',
   arcologyCoreRefused: 'The Core is fixed to the plinth.',
   arcologyLoadFailed: "Couldn't load your Arcology. Try again in a moment.",
   arcologyScoring: 'Checking residents',

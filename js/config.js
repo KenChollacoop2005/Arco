@@ -653,7 +653,9 @@ export const ARCOLOGY_BASIC = [
   { id: 'relay', family: 'powerroom', fp: '1x1', h: 1, seed: 4108 },
   { id: 'power', family: 'generator', fp: '1x1', h: 1, seed: 4109 },
   { id: 'water', family: 'tank', fp: '1x1', h: 1, seed: 4110 },
-]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask
+  { id: 'scrapsolar', family: 'solar', fp: '1x1', h: 1, seed: 4112, scrappy: true },
+  { id: 'scrapwater', family: 'raincatcher', fp: '1x1', h: 1, seed: 4113, scrappy: true },
+]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair
@@ -670,14 +672,16 @@ export const HOME_DEMAND_FLOOR = 0.25; // least water or power a home needs afte
 
 // Arcology supply (0.4, Run F4D): every value is a draft; units are resident slots, the Daily and Infinite keep their own
 export const ARCOLOGY_SLOT_DEMAND = { water: 1, power: 1 }; // draft: water and power a home needs per resident slot
-export const ARCOLOGY_WATER_SUPPLY = { tank: 2, rain: 3, spring: 3, roof: 0, pumptank: 3, pumproom: 4, well: 3 }; // draft: units per water source row
-export const ARCOLOGY_POWER_SUPPLY = { generator: 2, turbine: 3, solar: 3, wheel: 3 }; // draft: units per power source family
+export const ARCOLOGY_WATER_SUPPLY = { tank: 3, rain: 3, spring: 3, roof: 0, pumptank: 3, pumproom: 4, well: 3 }; // draft: units per water source row
+export const ARCOLOGY_POWER_SUPPLY = { generator: 3, turbine: 3, solar: 3, wheel: 3 }; // draft: units per power source family
 export const ARCOLOGY_CORE = { family: 'core', fp: '1x1', h: 1, seed: 4111, id: 1, cell: [0, 0], rot: 0, ports: 1 }; // the fixed Core piece, its home cell and port side (1: side 0, east, toward the starting scene)
 export const ARCOLOGY_CORE_PORT_CAPACITY = 4; // lines the Core's one water and one power port each take
 export const ARCOLOGY_PLAN_PORTS = 3; // plan port version: 2 since basic homes and the Core got fewer ports (Run F4E), 3 since the Core's ports sit side by side (Run F4F)
 export const ARCOLOGY_FIRST_PORTS = 2; // oldest port version a plan keeps when cleaned
 export const ARCOLOGY_CORE_SUPPLY = { water: 4, power: 4, head: 6 }; // draft: Core water and power units, pump head of its water
-export const ARCOLOGY_SOURCE_BRICKS = { water: 6, power: 6 }; // draft: Bricks of the basic tank and generator
+export const ARCOLOGY_SOURCE_BRICKS = { water: 14, power: 14 }; // draft: Bricks of the water main and generator, late pieces
+export const ARCOLOGY_SCRAPPY_SUPPLY = 1; // draft: units a scrappy solar panel or water catcher supplies
+export const ARCOLOGY_SCRAPPY_BRICKS = 3; // draft: Bricks of a scrappy source
 export const ARCOLOGY_CORE_SEARCH = 6; // rings searched for a free Core cell in an older Arcology
 export const ARCOLOGY_CORE_TRIES = 8; // free cells an older Arcology's Core is tried on before the best is kept
 

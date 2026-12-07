@@ -1,4 +1,4 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC } from '../config.js';
+import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY } from '../config.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
 const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, heads: Object.freeze({}), baseBudget: null, arc: null });
@@ -44,9 +44,14 @@ const BASIC_TANK = ARCOLOGY_BASIC.find((entry) => entry.id === 'water'); // the 
 // The Arcology's basic tank, by its fixed family, size and seed
 export const isBasicTank = (instance) => !!instance && ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === BASIC_TANK[field]);
 
+const SCRAPPY = ARCOLOGY_BASIC.filter((entry) => entry.scrappy); // makeshift tier 1 sources
+// A scrappy basic source, by its fixed family, size and seed
+export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]));
+
 // Units a source supplies: the Arcology's fixed number when it sets one, else the world's own
 export function sourceUnits(instance, table, row, fallback) {
   const arc = arcOf(instance);
+  if (arc && isScrappy(instance)) return ARCOLOGY_SCRAPPY_SUPPLY;
   return arc && arc.supply[table][row] !== undefined ? arc.supply[table][row] : fallback;
 }
 

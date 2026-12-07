@@ -1,4 +1,5 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND } from '../config.js';
+import { residentCapacity } from '../core/catalog.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
@@ -116,7 +117,19 @@ export function setupArcology(app, hooks) {
       return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
     });
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
-    return { rent: record.home !== null ? rentText(record, cardEffects.effects) : null, perks: [...rolled, ...extra] };
+    return { rent: record.home !== null ? rentText(record, cardEffects.effects) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
+  }
+  // A resident's own water and power: the home's supply shared over its slots, live from the flows
+  function supplyOf(record) {
+    const flows = hooks.flows ? hooks.flows() : null;
+    const home = record.home === null ? null : modulesNow().find((instance) => instance.id === record.home) || null;
+    const slots = home ? Math.max(1, residentCapacity(home)) : 1;
+    const amounts = (need) => {
+      const report = home && flows && flows.services && flows.services[need] && flows.services[need].consumers ? flows.services[need].consumers[home.id] : null;
+      const demand = report ? report.demand / slots : ARCOLOGY_SLOT_DEMAND[need];
+      return { got: roundUnits(report ? Math.min(report.received, report.demand) / slots : 0), need: roundUnits(demand) };
+    };
+    return { water: amounts('water'), power: amounts('power') };
   }
   const costOf = (variant) => bricksOfKey(variantKey(variant), groups);
   // Bricks with perk discounts, from the plan on show

@@ -169,14 +169,16 @@ export function withReason(line, text) {
   return line;
 }
 
-// Needs as chips on one line, each with its reason
-function needChips(record, evaluation, placed) {
+// Needs as chips on one line, each with its reason; supply: amounts per need in the Arcology, or null
+function needChips(record, evaluation, placed, supply = null) {
   const line = node('div', 'need-chips');
   const reasons = [];
   record.needs.forEach((need, index) => {
     const judged = placed ? evaluation.needs[index] : null;
     const label = need === 'water' ? COPY.needWater : COPY.needPower;
-    const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${!placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet}`);
+    const amounts = supply && supply[need];
+    const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet;
+    const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${status}`);
     chip.dataset.need = need;
     if (judged) {
       chip.title = reasonText(judged.reason);
@@ -244,7 +246,7 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   head.append(image, title);
   body.append(head);
   if (actions) body.append(actions);
-  if (!stored) body.append(needChips(record, evaluation, placed));
+  if (!stored) body.append(needChips(record, evaluation, placed, extra && extra.supply ? extra.supply : null));
   const items = node('ul', 'trait-list');
   record.wants.forEach((trait, index) => items.append(traitLine('want', trait, placed ? evaluation.wants[index] : {}, nameOf, placed, index)));
   record.hates.forEach((trait, index) => items.append(traitLine('hate', trait, placed ? evaluation.hates[index] : {}, nameOf, placed, index)));

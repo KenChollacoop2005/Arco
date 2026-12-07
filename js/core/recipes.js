@@ -9,6 +9,7 @@ import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
 import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
+import { isScrappy, isBasicTank } from './fx.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cut overshoot past a face
@@ -1251,6 +1252,30 @@ Object.assign(RECIPES, PIECE_RECIPES, AMENITY_RECIPES, LAMP_RECIPES);
 
 export const RECIPE_IDS = Object.keys(RECIPES);
 
+const SCRAP_PROPS_MM = { block: 1.6, plank: [9, 1.4, 0.5], tilt: 0.7, bucket: [1.3, 2.2], tape: 0.25 }; // makeshift props: ballast block, plank, its lift, bucket, tape band
+const MAIN_BANDS = [0.3, 0.62]; // water main painted bands, shares of its height
+const MAIN_BAND_MM = 0.6; // band height and how far it stands out
+
+// Makeshift dressing: ballast blocks, a leaning plank, a bucket and taped joints
+function scrappyDress(kit) {
+  const { block, plank, tilt, bucket, tape } = SCRAP_PROPS_MM;
+  const low = kit.clear + 0.5;
+  const high = kit.W - kit.clear - 0.5;
+  kit.add('concrete', box(low, low, 0, low + block, low + block, block));
+  kit.add('concrete', box(high - block, high - block * 1.2, 0, high, high, block * 0.8));
+  kit.add('wood', prismY([[low + block, 0], [low + block + plank[0], tilt], [low + block + plank[0], tilt + plank[2]], [low + block, plank[2]]], high - plank[1], high));
+  kit.add('rust', cyl(high - bucket[0] - 0.3, low + bucket[0] + 0.3, 0, bucket[1], bucket[0] * 0.85, bucket[0], 8));
+  kit.add('tarpMustard', box(low, kit.D / 2 - tape, block, high, kit.D / 2 + tape, block + tape));
+}
+
+// Water main: two painted bands round the tank
+function mainDress(kit) {
+  for (const share of MAIN_BANDS) {
+    const level = kit.H * share;
+    kit.add('tarpTeal', box(kit.clear - MAIN_BAND_MM / 2, kit.clear - MAIN_BAND_MM / 2, level, kit.W - kit.clear + MAIN_BAND_MM / 2, kit.D - kit.clear + MAIN_BAND_MM / 2, level + MAIN_BAND_MM));
+  }
+}
+
 // Options: dress adds render-only accents
 export function buildRecipe(worn, clearance, options = {}) {
   // A skin's or a basic piece's look seed shapes the body; the piece's own seed stays for ports
@@ -1265,6 +1290,9 @@ export function buildRecipe(worn, clearance, options = {}) {
   addBalconies(kit);
   addJetties(kit);
   if (options.dress) dressAmenity(kit);
+  // Render accents: scrappy sources look makeshift, the water main gets painted bands
+  if (options.dress && isScrappy(worn)) scrappyDress(kit);
+  if (options.dress && isBasicTank(worn)) mainDress(kit);
   if (isDocked(variant)) lift(kit.ops, DOCK_LIP_MM);
   return { ops: kit.ops, anchors: kit.anchors, kit };
 }
