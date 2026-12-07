@@ -70,8 +70,10 @@ const TRUNK_MM = [0.55, 5.5]; // trunk radius and height
 const CANOPY_MM = [3.6, 2.6]; // canopy sphere sizes, main and second
 const INLAY_MM = [1.1, 0.12]; // buried line width, height over the plinth
 const RISER_MM = 0.5; // buried line's riser out from the Core's face
-const TURN_MM = 120; // where the inner line turns toward the Core
+const TURN_MM = 120; // where the inner line turns, when a straight run cannot fit
 const TURN_PAST_FACE_MM = 1.5; // the inner turn stays at least this far past the Core's face
+const ROUTE_CLEAR_MM = 2; // a straight run keeps this far from the other line and the pump
+const ROUTE_STUB_MM = 1; // water rises at least this far north out of the pump
 const GRASS_COLOR = 0x95ad70; // grass, a soft green
 const ROCK_COLORS = [0xa9a49b, 0x9a958d, 0xb6b1a7]; // rock greys
 const SLAB_COLOR = 0xaaa59c; // the flat rock
@@ -461,24 +463,54 @@ function riser(port, color) {
   return strip;
 }
 
+// Shortest distance between two plan segments, 0 when they cross
+function segmentGap([a, b], [c, d]) {
+  const near = (point, [from, to]) => {
+    const along = [to[0] - from[0], to[1] - from[1]];
+    const length = along[0] * along[0] + along[1] * along[1];
+    const share = length === 0 ? 0 : Math.max(0, Math.min(1, ((point[0] - from[0]) * along[0] + (point[1] - from[1]) * along[1]) / length));
+    return Math.hypot(point[0] - from[0] - along[0] * share, point[1] - from[1] - along[1] * share);
+  };
+  const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const crosses = Math.sign(cross(a, b, c)) !== Math.sign(cross(a, b, d)) && Math.sign(cross(c, d, a)) !== Math.sign(cross(c, d, b));
+  return crosses ? 0 : Math.min(near(a, [c, d]), near(b, [c, d]), near(c, [a, b]), near(d, [a, b]));
+}
+const segmentsOf = (points) => points.slice(1).map((point, index) => [points[index], point]);
+
+// Least space between two plan lines
+export function linesGap(one, other) {
+  return Math.min(...segmentsOf(one).flatMap((a) => segmentsOf(other).map((b) => segmentGap(a, b))));
+}
+
+// Old route with turns, for a Core the straight line cannot reach cleanly
+function turnedRoutes(water, power, powerFrom, pumpSide) {
+  const gap = laneGap();
+  const waterFrom = [PUMP_AT_MM[0], powerFrom[1] - gap];
+  const face = Math.max(water.position[0], power.position[0]);
+  const inner = Math.max(TURN_MM, face + TURN_PAST_FACE_MM);
+  const north = water.position[1] > waterFrom[1];
+  const [waterTurn, powerTurn] = north ? [inner, inner + gap] : [inner + gap, inner];
+  const path = (from, turn, port) => [from, [turn, from[1]], [turn, port.position[1]], [port.position[0], port.position[1]]];
+  return { water: { points: [pumpSide, ...path(waterFrom, waterTurn, water)], port: water }, power: { points: path(powerFrom, powerTurn, power), port: power }, straight: false };
+}
+
 // Buried line routes to the Core, side by side
-// Water leaves the pump north to meet the power lane
+// Power runs straight from the box; water leaves the pump north, then runs parallel one gap south
 export function utilityRoutes(cell) {
   const ports = instanceMounts(coreInstance(cell));
   const water = ports.find((port) => port.type === 'water-out');
   const power = ports.find((port) => port.type === 'power');
-  const gap = laneGap();
   const box = inverterAt();
-  const pumpSide = [PUMP_AT_MM[0], PUMP_AT_MM[1] + PUMP_MM[1] / 2];
-  const waterFrom = [PUMP_AT_MM[0], box[1] - gap];
   const powerFrom = [box[0] - INVERTER_MM[0] / 2, box[1]];
-  const face = Math.max(water.position[0], power.position[0]);
-  const inner = Math.max(TURN_MM, face + TURN_PAST_FACE_MM);
-  // The line on the inside of the bend turns first: water when the ports lie north of the lanes, else power
-  const north = water.position[1] > waterFrom[1];
-  const [waterTurn, powerTurn] = north ? [inner, inner + gap] : [inner + gap, inner];
-  const path = (from, turn, port) => [from, [turn, from[1]], [turn, port.position[1]], [port.position[0], port.position[1]]];
-  return { water: { points: [pumpSide, ...path(waterFrom, waterTurn, water)], port: water }, power: { points: path(powerFrom, powerTurn, power), port: power } };
+  const pumpSide = [PUMP_AT_MM[0], PUMP_AT_MM[1] + PUMP_MM[1] / 2];
+  const end = (port) => [port.position[0], port.position[1]];
+  const [toX, toY] = end(water);
+  const slope = (toY - powerFrom[1] + laneGap()) / (toX - powerFrom[0]);
+  const waterFrom = [PUMP_AT_MM[0], powerFrom[1] - laneGap() + slope * (PUMP_AT_MM[0] - powerFrom[0])];
+  const routes = { water: { points: [pumpSide, waterFrom, end(water)], port: water }, power: { points: [powerFrom, end(power)], port: power }, straight: true };
+  const pump = [[PUMP_AT_MM[0] - PUMP_MM[0] / 2, PUMP_AT_MM[1] + PUMP_MM[1] / 2], [PUMP_AT_MM[0] + PUMP_MM[0] / 2, PUMP_AT_MM[1] + PUMP_MM[1] / 2]];
+  const clear = waterFrom[1] - pumpSide[1] >= ROUTE_STUB_MM && linesGap(routes.water.points, routes.power.points) >= ROUTE_CLEAR_MM && linesGap(pump, routes.power.points) >= ROUTE_CLEAR_MM;
+  return clear ? routes : turnedRoutes(water, power, powerFrom, pumpSide);
 }
 
 // The Arcology's plinth: the starting scene at the east edge, its two buried lines to the Core; render only, never picked

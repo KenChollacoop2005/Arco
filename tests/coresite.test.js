@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { utilityRoutes, laneGap, panelCable, inverterAt, panelLegRoom, bench } from '../js/render/coresite.js';
+import { ARCOLOGY_CORE } from '../js/config.js';
 import { plinthCells } from '../js/core/grid.js';
 import { CELL_MM } from '../js/config.js';
 
@@ -18,6 +19,8 @@ function gap([a, b], [c, d]) {
   const crosses = Math.sign(cross(a, b, c)) !== Math.sign(cross(a, b, d)) && Math.sign(cross(c, d, a)) !== Math.sign(cross(c, d, b));
   return crosses ? 0 : Math.min(near(a, [c, d]), near(b, [c, d]), near(c, [a, b]), near(d, [a, b]));
 }
+// Plan y of a line at x: along its first run
+const straightY = ([from, to], x) => (to[0] === from[0] || to[1] === from[1] ? from[1] : from[1] + ((to[1] - from[1]) * (x - from[0])) / (to[0] - from[0]));
 const segments = (points) => points.slice(1).map((point, index) => [points[index], point]);
 
 test('the two buried lines run from the scene to the Core\'s two ports apart, never crossing, wherever the Core stands', () => {
@@ -38,17 +41,35 @@ test('the two buried lines run from the scene to the Core\'s two ports apart, ne
 });
 
 // Ken, Run F4F: the two buried lines run closer together, with the same gap before and after their turn
-test('the buried lines keep one gap, the Core port gap, before, at and after their turn', () => {
+// Ken, Run F4M: the power line runs straight to the Core; the turned route stays only where a straight run would cross
+test('the buried lines keep one gap, the Core port gap, before, at and after their turn, where they turn', () => {
   const gapMm = laneGap();
   assert.ok(gapMm > LINE_GAP_MM && gapMm < 10, `lane gap ${gapMm}`);
   for (const [cellX, cellY] of plinthCells()) {
-    const { water, power } = utilityRoutes([cellX, cellY]);
+    const { water, power, straight } = utilityRoutes([cellX, cellY]);
+    if (straight) continue;
     const [waterPoints, powerPoints] = [water.points.slice(-4), power.points];
     assert.equal(waterPoints.length, 4);
     assert.equal(powerPoints.length, 4);
     assert.ok(Math.abs(Math.abs(powerPoints[0][1] - waterPoints[0][1]) - gapMm) < 1e-6, 'before the turn');
     assert.ok(Math.abs(Math.abs(powerPoints[1][0] - waterPoints[1][0]) - gapMm) < 1e-6, 'at the turn');
     assert.ok(Math.abs(Math.abs(powerPoints[3][1] - waterPoints[3][1]) - gapMm) < 1e-6, 'after the turn');
+  }
+});
+
+const RING_STRAIGHT = 2; // every Core cell this near home gets a straight power line
+test('the power line runs in one straight piece from the box to the Core, at home and nearby', () => {
+  for (const [cellX, cellY] of plinthCells()) {
+    const near = Math.max(Math.abs(cellX - ARCOLOGY_CORE.cell[0]), Math.abs(cellY - ARCOLOGY_CORE.cell[1])) <= RING_STRAIGHT;
+    const { water, power, straight } = utilityRoutes([cellX, cellY]);
+    if (near) assert.ok(straight, `Core at ${cellX},${cellY} gets a straight line`);
+    if (!straight) continue;
+    assert.equal(power.points.length, 2, 'no turns');
+    assert.equal(water.points.length, 3);
+    const [, join, port] = water.points;
+    const [from, to] = power.points;
+    const across = (one, other) => (one[0] - other[0]) * (to[1] - from[1]) - (one[1] - other[1]) * (to[0] - from[0]);
+    assert.ok(Math.abs(across([port[0] - join[0], port[1] - join[1]], [0, 0])) < 1e-6, 'water runs parallel to power');
   }
 });
 
@@ -64,7 +85,8 @@ test('the panel cable has no turns, and the water line leaves the pump toward th
     const [out, join] = water.points;
     assert.equal(out[0], join[0], 'leaves the pump sideways');
     assert.ok(join[1] > out[1], 'toward the panels');
-    assert.ok(Math.abs(power.points[0][1] - join[1] - laneGap()) < 1e-6, 'meets the power line one gap south of it');
+    const powerAt = straightY(power.points, join[0]);
+    assert.ok(Math.abs(powerAt - join[1] - laneGap()) < 1e-6, 'meets the power line one gap south of it');
     assert.ok(power.points[0][0] > out[0], 'the power box is right of the pump');
   }
 });

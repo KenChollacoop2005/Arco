@@ -7,7 +7,6 @@ const INLET_BACK_MM = 0.4; // dark plate at the back of the inlet
 const SIGN_TEXT = 'ARCO'; // lettered across the east face
 const SIGN_UNIT_MM = 0.82; // one letter grid unit
 const SIGN_LOW_MM = 15.2; // sign bottom height
-const SIGN_SHIFT_MM = 0.3; // sign nudged right along the face, about a pixel, to look centred
 const SIGN_DEEP_MM = [0.75, 0.45]; // letters cut this deep, dark fill this far back from the face
 const LETTER_UNITS = [5, 7, 1]; // letter width, height and gap in units
 const SOUTH_SETBACK_MM = 1.8; // south wall set back so the office bay stands proud inside the footprint
@@ -34,6 +33,13 @@ export function signStrokes(text = SIGN_TEXT) {
 // Word width in units
 export const signWidth = (text = SIGN_TEXT) => text.length * LETTER_UNITS[0] + (text.length - 1) * LETTER_UNITS[2];
 
+// Sign start along the east face: centred on the face left showing past the south setback
+export function signStart(depth, inset, text = SIGN_TEXT) {
+  const faceFrom = inset + SOUTH_SETBACK_MM;
+  const faceTo = depth - inset;
+  return (faceFrom + faceTo - signWidth(text) * SIGN_UNIT_MM) / 2;
+}
+
 // The Arcology Core: plain mass, an inlet where the buried lines come in and ARCO on the east face, a door and office bay on the south
 // Ports and routing read the plain mass; the features are mesh builds only
 export function coreLook(kit) {
@@ -47,7 +53,7 @@ export function coreLook(kit) {
   kit.add('darkStub', box(east - INLET_MM.deep - SINK_MM, inletFrom, 0, east - INLET_MM.deep + INLET_BACK_MM, inletTo, INLET_MM.high));
   // ARCO cut into the east face above the ports, dark at the back
   if (kit.H >= SIGN_LOW_MM + LETTER_UNITS[1] * SIGN_UNIT_MM) {
-    const start = (kit.D - signWidth() * SIGN_UNIT_MM) / 2 + SIGN_SHIFT_MM;
+    const start = signStart(kit.D, kit.inset);
     for (const [x0, y0, x1, y1] of signStrokes()) {
       const [along0, along1, low, high] = [start + x0 * SIGN_UNIT_MM, start + x1 * SIGN_UNIT_MM, SIGN_LOW_MM + y0 * SIGN_UNIT_MM, SIGN_LOW_MM + y1 * SIGN_UNIT_MM];
       kit.cut(box(east - SIGN_DEEP_MM[0], along0, low, east + CUT_PAST_MM, along1, high));
