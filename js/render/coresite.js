@@ -74,6 +74,8 @@ const TURN_MM = 120; // where the inner line turns, when a straight run cannot f
 const TURN_PAST_FACE_MM = 1.5; // the inner turn stays at least this far past the Core's face
 const ROUTE_CLEAR_MM = 2; // a straight run keeps this far from the other line and the pump
 const ROUTE_STUB_MM = 1; // water rises at least this far north out of the pump
+const GRASS_STEPS = 16; // grass inner edge points, one roll each
+const LINE_DROP_MM = 0.9; // a line slopes down off the grass over this run
 const GRASS_COLOR = 0x95ad70; // grass, a soft green
 const ROCK_COLORS = [0xa9a49b, 0x9a958d, 0xb6b1a7]; // rock greys
 const SLAB_COLOR = 0xaaa59c; // the flat rock
@@ -107,18 +109,57 @@ const shaded = (mesh) => {
   return mesh;
 };
 
+// Grass inner edge as plan points, south to north; the scene's first rolls
+export function grassEdge(roll = sceneRng()) {
+  const points = [];
+  for (let step = 0; step <= GRASS_STEPS; step++) points.push([SCENE_EDGE_MM + roll() * SCENE_WOBBLE_MM, -SCENE_SPAN_MM + (2 * SCENE_SPAN_MM * step) / GRASS_STEPS]);
+  return points;
+}
+
+// Grass inner edge x at plan y, or Infinity off the patch
+function edgeAt(edge, y) {
+  if (y < edge[0][1] || y > edge.at(-1)[1]) return Infinity;
+  const index = Math.min(edge.length - 2, Math.floor(((y - edge[0][1]) / (edge.at(-1)[1] - edge[0][1])) * (edge.length - 1)));
+  const [[x0, y0], [x1, y1]] = [edge[index], edge[index + 1]];
+  return x0 + ((x1 - x0) * (y - y0)) / (y1 - y0);
+}
+
+// Ground height under a plan point: the grass top on the patch, else the plinth
+export function groundAt(point, edge = grassEdge()) {
+  return point[0] >= edgeAt(edge, point[1]) && Math.hypot(point[0], point[1]) <= SCENE_RADIUS_MM ? GRASS_TOP_MM : 0;
+}
+
+// A buried line's points with heights: along the grass, then down its edge onto the plinth
+export function linePath(points, edge = grassEdge()) {
+  const path = [[...points[0], groundAt(points[0], edge)]];
+  for (let index = 1; index < points.length; index++) {
+    const [from, to] = [points[index - 1], points[index]];
+    const [fromZ, toZ] = [groundAt(from, edge), groundAt(to, edge)];
+    if (fromZ !== toZ) {
+      let [low, high] = [0, 1];
+      const at = (share) => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+      for (let step = 0; step < 30; step++) {
+        const middle = (low + high) / 2;
+        if (groundAt(at(middle), edge) === fromZ) low = middle;
+        else high = middle;
+      }
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const drop = Math.min(1 - low, LINE_DROP_MM / Math.max(length, 1e-9));
+      // The slope always sits on the plinth side of the edge
+      if (fromZ > toZ) path.push([...at(low), fromZ], [...at(low + drop), toZ]);
+      else path.push([...at(Math.max(0, low - drop)), fromZ], [...at(low), toZ]);
+    }
+    path.push([...to, toZ]);
+  }
+  return path;
+}
+
 // Grass: the scene's ground, an irregular patch inside the plinth edge
 function grass(roll) {
   const shape = new THREE.Shape();
-  const steps = 16;
-  for (let step = 0; step <= steps; step++) {
-    const along = -SCENE_SPAN_MM + (2 * SCENE_SPAN_MM * step) / steps;
-    const inner = SCENE_EDGE_MM + roll() * SCENE_WOBBLE_MM;
-    if (step === 0) shape.moveTo(inner, along);
-    else shape.lineTo(inner, along);
-  }
-  for (let step = steps; step >= 0; step--) {
-    const along = -SCENE_SPAN_MM + (2 * SCENE_SPAN_MM * step) / steps;
+  grassEdge(roll).forEach(([inner, along], step) => (step === 0 ? shape.moveTo(inner, along) : shape.lineTo(inner, along)));
+  for (let step = GRASS_STEPS; step >= 0; step--) {
+    const along = -SCENE_SPAN_MM + (2 * SCENE_SPAN_MM * step) / GRASS_STEPS;
     shape.lineTo(Math.sqrt(SCENE_RADIUS_MM * SCENE_RADIUS_MM - along * along), along);
   }
   // The pond is a hole in the grass
@@ -438,17 +479,20 @@ function trees() {
   return group;
 }
 
-// A flat strip along plan points, just over the plinth
+// A flat strip along plan points, lying on the grass or the plinth under them
 function inlay(points, color) {
   const group = new THREE.Group();
-  for (let index = 1; index < points.length; index++) {
-    const [fromX, fromY] = points[index - 1];
-    const [toX, toY] = points[index];
-    const length = Math.hypot(toX - fromX, toY - fromY);
+  const path = linePath(points);
+  for (let index = 1; index < path.length; index++) {
+    const [from, to] = [new THREE.Vector3(...path[index - 1]), new THREE.Vector3(...path[index])];
+    const length = from.distanceTo(to);
     if (length <= 0) continue;
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(length + INLAY_MM[0], INLAY_MM[0], INLAY_MM[1]), material(color));
-    strip.position.set((fromX + toX) / 2, (fromY + toY) / 2, INLAY_MM[1] / 2);
-    strip.rotation.z = Math.atan2(toY - fromY, toX - fromX);
+    const flat = from.z === to.z;
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(length + (flat ? INLAY_MM[0] : 0), INLAY_MM[0], INLAY_MM[1]), material(color));
+    const along = to.clone().sub(from).normalize();
+    const side = new THREE.Vector3(-along.y, along.x, 0).normalize();
+    strip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, side, along.clone().cross(side)));
+    strip.position.copy(from.clone().add(to).multiplyScalar(0.5)).add(new THREE.Vector3(0, 0, INLAY_MM[1] / 2));
     strip.receiveShadow = true;
     group.add(strip);
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { utilityRoutes, laneGap, panelCable, inverterAt, panelLegRoom, bench } from '../js/render/coresite.js';
+import { utilityRoutes, laneGap, panelCable, inverterAt, panelLegRoom, bench, linePath, groundAt } from '../js/render/coresite.js';
 import { ARCOLOGY_CORE } from '../js/config.js';
 import { plinthCells } from '../js/core/grid.js';
 import { CELL_MM } from '../js/config.js';
@@ -113,5 +113,22 @@ test('the bench back planks sit on the seat side of the posts, clear of them, an
       assert.ok(box.min.y > front, `plank ${box.min.y.toFixed(2)} in front of post face ${front.toFixed(2)}`);
     }
     assert.ok(plank.rotation.x > 0, 'tops lean back, away from the seat');
+  }
+});
+
+test('the buried lines lie on the grass while over it, then slope down onto the plinth, never under the ground', () => {
+  for (const cell of [ARCOLOGY_CORE.cell, [0, 0], [-4, 3], [2, -2]]) {
+    const routes = utilityRoutes(cell);
+    for (const type of ['water', 'power']) {
+      const path = linePath(routes[type].points);
+      assert.ok(path[0][2] > 0, `${type} starts on the grass top`);
+      assert.equal(path.at(-1)[2], 0, `${type} ends on the plinth`);
+      for (const segment of segments(path)) {
+        for (const share of [0, 0.25, 0.5, 0.75, 1]) {
+          const point = segment[0].map((value, axis) => value + (segment[1][axis] - value) * share);
+          assert.ok(point[2] >= groundAt(point) - 1e-9, `${type} at ${point.map((v) => v.toFixed(2))} is under the ground`);
+        }
+      }
+    }
   }
 });
