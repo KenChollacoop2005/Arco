@@ -6,6 +6,7 @@ import { buildRecipe } from './recipes.js';
 import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
+import { basicSourceId } from './fx.js';
 
 export { inShape, groupAt };
 
@@ -159,7 +160,7 @@ function sideEdges(cells, side) {
 // Cell edges a rule may use, grouped as the rule repeats
 function edgeGroups(rule, variant, cells) {
   const facade = variant.ps ? variant.ps & variant.mask : variant.mask;
-  const sides = [0, 1, 2, 3].filter((side) => rule.sides === 'any' || ((facade >> side) & 1) === 1);
+  const sides = [0, 1, 2, 3].filter((side) => (rule.sides === 'any' || ((facade >> side) & 1) === 1) && (!rule.only || rule.only.includes(side)));
   const edges = sides.flatMap((side) => sideEdges(cells, side).map((cell) => ({ side, cell })));
   if (rule.each === 'module') return edges.length > 0 ? [edges] : [];
   if (rule.each === 'side') return sides.map((side) => edges.filter((edge) => edge.side === side)).filter((group) => group.length > 0);
@@ -439,8 +440,16 @@ export const OLD_HUB_PORTS = [
 const NO_PORTS = []; // families without string ports
 const COVER_FIRST_MM = 0.1; // nearest depth checked for a neighbour's solid
 const COVER_PAST_MM = 1; // checked this far past the port's front space
-// Port rules of a variant: the Core's own, else its family's
-export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : MOUNT_PORTS[variant.family] || NO_PORTS);
+// Arcology sources: three outlets on sides east, north and west, or one on the east for a scrappy source
+const THREE_SIDES = [0, 1, 2]; // local sides of a late source's outlets
+export const SOURCE_PORTS = {
+  power: [{ type: 'power', sides: 'any', each: 'side', only: THREE_SIDES, z: [0.2, 0.5], along: [0.3, 0.7], capacity: 4 }],
+  water: [{ type: 'water-out', sides: 'any', each: 'side', only: THREE_SIDES, zMm: [5, 6], along: [0.46, 0.54] }],
+  scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [2, 4.5], along: [0.4, 0.6], capacity: 4 }],
+  scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
+};
+// Port rules of a variant: the Core's own, an Arcology source's, else its family's
+export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : SOURCE_PORTS[basicSourceId(variant)] || MOUNT_PORTS[variant.family] || NO_PORTS);
 
 // String ports of a variant in its local mesh frame, from its seed
 export function variantMounts(variant, rules = portRulesOf(variant)) {

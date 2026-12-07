@@ -1,6 +1,7 @@
 import { groupCarried } from './supports.js';
 import { streamReason } from './stream.js';
 import { MAX_MODULES } from '../config.js';
+import { basicSourceId } from './fx.js';
 import {
   SIDES,
   claimedCells,
@@ -281,6 +282,8 @@ export function checkPlacement(world, instance, options = {}) {
   const reserve = reserveConflict(world, instance, cells) || coreFrontConflict(world, instance, cells);
   if (reserve) return { ok: false, reason: reserve };
   if (family.ground && instance.z !== 0 && !family.raises) return { ok: false, reason: 'Ground level only' };
+  // The Arcology's water main runs into the ground, so it sits only on the plinth
+  if (options.arcology && basicSourceId(instance) === 'water' && instance.z !== 0) return { ok: false, reason: 'Plinth only' };
   const docked = isDocked(instance);
   const supports = supportsUnder(world, instance);
   if (docked && !overGap(world, instance)) return { ok: false, reason: GAP_REASON };

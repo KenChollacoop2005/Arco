@@ -3,6 +3,7 @@ import { footprintSize } from '../core/grid.js';
 import { COPY } from './copy.js';
 import { floorOf, topFloorOf } from '../core/residents.js';
 import { confirmAt } from './confirm.js';
+import { basicSourceId } from '../core/fx.js';
 
 // Category to copy key, base for families outside every category
 export const CATEGORY_COPY = { base: 'catBase', social: 'catSocial', nature: 'catNature', industrial: 'catIndustrial', walled: 'catWalled', utilities: 'catUtilities' };
@@ -32,6 +33,9 @@ function node(tag, className, text) {
   return element;
 }
 
+// Shown name: an Arcology source's own, else its family's
+export const pieceName = (variant) => COPY.arcologyBasicNames[basicSourceId(variant)] || FAMILIES[variant.family].label;
+
 function cardShell(entry) {
   const family = FAMILIES[entry.variant.family];
   const card = node('li', 'card');
@@ -39,7 +43,7 @@ function cardShell(entry) {
   const image = node('img');
   image.alt = '';
   if (entry.thumb) image.src = entry.thumb;
-  card.append(image, node('strong', 'card-name', family.label), node('small', 'card-size', footprintText(entry.variant)));
+  card.append(image, node('strong', 'card-name', pieceName(entry.variant)), node('small', 'card-size', footprintText(entry.variant)));
   return { card, family };
 }
 

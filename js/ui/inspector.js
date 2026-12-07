@@ -7,7 +7,7 @@ import { portUse } from '../core/services.js';
 import { variantMounts } from '../core/mounts.js';
 import { COPY } from './copy.js';
 import { bindDrawer } from './drawers.js';
-import { footprintText, floorText, categoryLabel } from './cards.js';
+import { footprintText, floorText, categoryLabel, pieceName } from './cards.js';
 import { pairKey } from '../core/wiring.js';
 import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
@@ -316,7 +316,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null) {
     const top = node('div', 'inspector-head');
     const core = !!variant.hub;
-    const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : family.label);
+    const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : pieceName(variant));
     if (core) {
       const lock = node('span', 'anchor-chip', COPY.arcologyCoreChip);
       lock.title = COPY.arcologyCoreNote;

@@ -45,6 +45,10 @@ const BASIC_TANK = ARCOLOGY_BASIC.find((entry) => entry.id === 'water'); // the 
 export const isBasicTank = (instance) => !!instance && ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === BASIC_TANK[field]);
 
 const SCRAPPY = ARCOLOGY_BASIC.filter((entry) => entry.scrappy); // makeshift tier 1 sources
+const SOURCE_IDS = ['power', 'water', 'scrapsolar', 'scrapwater']; // basic pieces with their own body and fixed ports
+const SOURCES = ARCOLOGY_BASIC.filter((entry) => SOURCE_IDS.includes(entry.id));
+// Basic source id of a piece by its fixed family, size and seed, or null
+export const basicSourceId = (instance) => (instance && SOURCES.find((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]))?.id) || null;
 // A scrappy basic source, by its fixed family, size and seed
 export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]));
 

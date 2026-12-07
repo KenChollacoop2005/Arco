@@ -170,7 +170,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   // Manual connections and cuts, kept in the same history as the modules
   let wiring = emptyWiring();
   // Puzzle rules: locked ids, kept masks, cut lines
-  let rules = { locked: new Set(), keepMasks: false, idBase: 0, cutLines: false };
+  let rules = { locked: new Set(), keepMasks: false, idBase: 0, cutLines: false, arcology: false };
   // Module picked up to move; placement checks leave it out
   let lifted = null;
   // Wiring from before a pick-up cut the lifted module's lines
@@ -215,7 +215,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
   }
 
   function check(instance) {
-    return allowed(worldFromModules(modules), instance, { cap: placeCap, stream: placeStream });
+    return allowed(worldFromModules(modules), instance, { cap: placeCap, stream: placeStream, arcology: rules.arcology });
   }
 
   // True when a change turns a facing piece that was fine into a bad one
@@ -281,13 +281,13 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
       if (FAMILIES[instance.family].disabled) return { instance, ok: false, reason: DISABLED_REASON };
       if (lifted !== null && isSite(lifted) && instance.z === 0 && !onOwnSpot(lifted, instance)) return { instance, ok: false, reason: SITE_PLINTH_REASON };
-      let result = allowed(world, instance, { cap: placeCap, stream: placeStream });
+      let result = allowed(world, instance, { cap: placeCap, stream: placeStream, arcology: rules.arcology });
       // Steps and struts turn to face what they climb to or lean on
-      if (!result.ok && FACING_FAMILIES.includes(instance.family) && checkPlacement(world, instance, { cap: placeCap, stream: placeStream, freeSides: true }).ok) {
+      if (!result.ok && FACING_FAMILIES.includes(instance.family) && checkPlacement(world, instance, { cap: placeCap, stream: placeStream, freeSides: true, arcology: rules.arcology }).ok) {
         for (let step = 1; step < 4; step++) {
           const turned = { ...instance, rot: (turn + step) & 3 };
           turned.z = level === null && shift === 0 ? restLevel(world, variant.fp, turned.rot, originX, originY) : instance.z;
-          if (allowed(world, turned, { cap: placeCap, stream: placeStream }).ok) return { instance: turned, ok: true, reason: '' };
+          if (allowed(world, turned, { cap: placeCap, stream: placeStream, arcology: rules.arcology }).ok) return { instance: turned, ok: true, reason: '' };
         }
       }
       if (result.ok && blocksFacing([...standing(), { ...instance, id: -1 }], -1)) result = { ok: false, reason: BLOCKS_REASON };
@@ -411,8 +411,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       wiring = state.wiring || emptyWiring();
     },
     // Puzzle rules; locked ids can be selected but never moved or removed
-    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false } = {}) {
-      rules = { locked: new Set(locked), keepMasks, idBase, cutLines };
+    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false, arcology = false } = {}) {
+      rules = { locked: new Set(locked), keepMasks, idBase, cutLines, arcology };
     },
     isLocked: (id) => rules.locked.has(id),
     // What a removal takes with it: struts and buttresses that lean on it

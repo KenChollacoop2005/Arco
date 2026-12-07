@@ -5,6 +5,8 @@ import { basicById, starterPlan, starterSeed } from '../js/core/arcology.js';
 import { isScrappy, sourceUnits } from '../js/core/fx.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { variantMounts } from '../js/core/mounts.js';
+import { checkPlacement } from '../js/core/placement.js';
+import { worldFromModules } from '../js/core/grid.js';
 import { refundPlan } from '../tools/refund-sources.js';
 
 const arc = { supply: { water: ARCOLOGY_WATER_SUPPLY, power: ARCOLOGY_POWER_SUPPLY }, slot: { water: 1, power: 1 } };
@@ -22,13 +24,37 @@ test('scrappy sources: 1 unit each for 3 Bricks; the generator room and water ma
   assert.equal(isScrappy(basicById('power').variant), false);
 });
 
-test('scrappy sources: a makeshift look in the mesh only, ports from the plain piece', () => {
+test('Arcology sources: each has its own body, not the family look; the generator room and water main have 3 outlets, scrappy ones 1', () => {
+  const counts = { power: ['power', 3], water: ['water-out', 3], scrapsolar: ['power', 1], scrapwater: ['water-out', 1] };
+  for (const [id, [type, count]] of Object.entries(counts)) {
+    const variant = basicById(id).variant;
+    const ports = variantMounts(variant);
+    assert.equal(ports.length, count, `${id} ports`);
+    assert.ok(ports.every((port) => port.type === type), `${id} ports are ${type}`);
+    assert.equal(new Set(ports.map((port) => port.side)).size, count, `${id} one outlet per side`);
+    if (id === 'power') continue;
+    const family = buildRecipe({ ...variant, seed: variant.seed + 1 }).ops;
+    assert.notDeepEqual(buildRecipe(variant).ops.map((op) => op.group).sort(), family.map((op) => op.group).sort(), `${id} is a new module`);
+  }
+});
+
+test('scrappy sources: the look changes with where the piece is placed, its ports never move', () => {
   for (const id of ['scrapsolar', 'scrapwater']) {
     const variant = basicById(id).variant;
-    assert.ok(buildRecipe(variant, undefined, { dress: true }).ops.length > buildRecipe(variant, undefined, { dress: false }).ops.length, id);
-    assert.ok(variantMounts(variant).length > 0, `${id} has a port`);
+    const looks = new Set();
+    for (let lk = 1; lk <= 12; lk++) {
+      looks.add(JSON.stringify(buildRecipe({ ...variant, lk }).ops));
+      assert.deepEqual(variantMounts({ ...variant, lk }), variantMounts(variant), `${id} look ${lk} keeps its port`);
+    }
+    assert.ok(looks.size >= 10, `${id} has ${looks.size} looks in 12 placements`);
   }
-  assert.ok(buildRecipe(basicById('water').variant, undefined, { dress: true }).ops.length > buildRecipe(basicById('water').variant, undefined, { dress: false }).ops.length, 'the water main looks different');
+});
+
+test('the water main sits only on the plinth in the Arcology', () => {
+  const variant = basicById('water').variant;
+  const world = worldFromModules([{ ...variant, id: 2, x: 0, y: 0, z: 0, rot: 0, mask: 15 }]);
+  assert.equal(checkPlacement(worldFromModules([]), { ...variant, id: 1, x: 0, y: 0, z: 0, rot: 0 }, { arcology: true }).ok, true);
+  assert.equal(checkPlacement(world, { ...variant, id: 1, x: 0, y: 0, z: 1, rot: 0 }, { arcology: true }).reason, 'Plinth only');
 });
 
 test('refund tool: takes out the generator room and water main, drops their lines, keeps homes and ids in step', () => {
