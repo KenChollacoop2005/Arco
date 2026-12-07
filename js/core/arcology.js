@@ -15,7 +15,7 @@ import { serviceBase, emptyWiring, parseWiring, mapWiring, checkWiring } from '.
 import { structureResults } from './residents.js';
 import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
-import { attachFx, isScrappy } from './fx.js';
+import { attachFx, isScrappy, basicSourceId } from './fx.js';
 import { specialOf } from './specials.js';
 
 const PERCENT = 100; // perk rent shares are in percent
@@ -175,16 +175,43 @@ export function skinVariant(variant, design) {
 // The plain variant a skinned piece reads its ports from
 export const portVariant = (variant) => (variant.sk === undefined ? variant : normalizeVariant({ ...variant, sk: undefined, mask: 0 }));
 
-// Skin button for a selected Arcology piece: 'owned' wears skins, 'basic' cannot, null shows none
+// Basic pieces that may wear a saved design: all but the sources, which have bodies of their own
+export function skinnableBasic(key) {
+  const basic = basicByKey(key);
+  return basic && !basicSourceId(basic.variant) ? basic : null;
+}
+
+// A basic piece as a skin group: every copy on the plinth wears one design, by look only
+export function basicSkinGroup(key, skins = {}) {
+  const basic = skinnableBasic(key);
+  return basic ? { base: key, key, plain: basic.variant, variant: basic.variant, skin: skins[key] || null, basic: true, id: basic.id } : null;
+}
+
+// Skin button for a selected Arcology piece: 'owned' or 'basic' wear skins, null shows none
 export function skinRole(selected, groups) {
   if (!selected || selected.hub) return null;
   const key = variantKey(selected);
   if (groups.some((group) => group.key === key)) return 'owned';
-  return basicByKey(key) ? 'basic' : null;
+  return skinnableBasic(key) ? 'basic' : null;
 }
 
-// Owned groups a saved design fits: same family and footprint
-export const skinTargetsOf = (design, groups) => (design ? groups.filter((group) => group.plain.family === design.family && group.plain.fp === design.fp) : []);
+// Groups a saved design fits, same family and footprint: owned groups, then basic pieces on the plinth
+export function skinTargetsOf(design, groups, placedKeys = [], skins = {}) {
+  if (!design) return [];
+  const fits = (plain) => plain.family === design.family && plain.fp === design.fp;
+  const basics = [...new Set(placedKeys)].map((key) => basicSkinGroup(key, skins)).filter((group) => group && fits(group.plain));
+  return [...groups.filter((group) => fits(group.plain)), ...basics];
+}
+
+// Every skin sits on an owned group that wears it, or on a basic piece whose family and size the design fits
+export function skinsOk(skins, groups, designs) {
+  return Object.entries(skins).every(([base, id]) => groups.some((group) => group.skin === id) || (!!skinnableBasic(base) && !!skinVariant(skinnableBasic(base).variant, designs[id])));
+}
+
+// Look seeds basic pieces wear from their skins, by basic key
+export function basicLookSeeds(skins, designs) {
+  return Object.fromEntries(Object.entries(skins).filter(([base, id]) => skinnableBasic(base) && skinVariant(skinnableBasic(base).variant, designs[id])).map(([base, id]) => [base, designs[id].seed >>> 0]));
+}
 
 // Owned pieces grouped by their plain key: copies, ids and the variant worn now
 // skins: plain key to design id; designs: design id to {family, fp, seed, faces}
@@ -439,7 +466,7 @@ function servedStarter(seed, build) {
 const starterBuild = () => {
   const core = coreInstance();
   const build = createBuild([core], { cap: Infinity });
-  build.setRules({ locked: new Set([core.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
+  build.setRules({ locked: new Set([core.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true });
   return build;
 };
 

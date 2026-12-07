@@ -502,16 +502,16 @@ export const COPY = {
   puzzleLoadFailed: 'The puzzle failed to load. Try again.',
   puzzleSubmit: 'Submit',
   arcologySkinButton: 'Change skin', // draft: action row button that opens the skin drawer for an owned piece
-  arcologySkinBasic: 'Skins go on pieces you own. This is a basic piece.', // draft: why Change skin is off
   residentInArcology: 'In Arcology', // draft: marker on an owned resident card while they live there
   perksView: 'Perks', // draft: Collection button, a card per perk
   perksViewBack: 'Residents', // draft: back to the resident cards
   perksViewEmpty: 'No perks among these residents yet.', // draft
   applySkin: 'Apply as skin', // draft: Collection button, a saved design onto an owned Arcology piece
-  applySkinNone: 'You own no {family} piece of this size yet.', // draft
+  applySkinNone: 'No {family} piece of this size is in your Arcology yet.', // draft
   applySkinSignIn: 'Sign in to put skins on your Arcology pieces.', // draft
   applySkinPick: 'Wear it on:', // draft: heading over the owned pieces to choose from
   applySkinGroup: '{family}, {rarity}, {copies} built or held', // draft: one owned piece choice
+  applySkinBasic: '{name}, every basic one on your plinth', // draft: a basic piece choice
   idPerks: 'Perks', // draft: label read out for the perk tags on the ID card front
   residentRent: 'Rent {rent}', // draft: a deployed Arcology resident's rent on their card
   puzzleSubmitBlocked: "Can't submit: {reason}", // draft: a locked Submit says which check fails
@@ -688,7 +688,7 @@ export const COPY = {
     residents: { title: 'Residents pay rent', text: 'Move residents from your Collection into homes. Each one housed pays rent in Bricks, more for rarer residents. Unhappy residents pay half rent until a filing finds them happy.' },
     bricks: { title: 'Bricks', text: 'Bricks are space to build, not money. You start with {base}, rent adds more, and nothing piles up over time. Every piece uses Bricks while it stands, by its size in cells. Homes use 3 more for each resident they hold.' },
     pieces: { title: 'Owned and basic pieces', text: `Basic pieces are always there and always cost the same. Each one looks a little different where it stands, but never gains ports. Pieces from ${DELIVERIES} are yours, and the rarer they are, the more they cost. Every tray card shows its price.` },
-    supply: { title: 'The Core and supply', text: 'The Core in the middle of your plinth is fixed, fed by the pump and solar panels at the east edge. Its water and power ports face them, and the space in front of them stays clear. It gives enough water and power for {coreSlots} residents. Each home needs 1 of each for every resident it holds, sent along the lines you draw. A home that gets less counts as having none. For more, place a tank or generator ({sourceBricks} Bricks, enough for {sourceSlots} residents each), or a wind turbine, solar array or rain catcher, and draw a line to it.' },
+    supply: { title: 'The Core and supply', text: 'The Core in the middle of your plinth is fixed, fed by the pump and solar panels at the east edge. Its water and power ports face them, and the space in front of them stays clear. It gives enough water and power for {coreSlots} residents. Each home needs 1 of each for every resident it holds, sent along the lines you draw. A home that gets less counts as having none. For more, place a water main or generator room ({sourceBricks} Bricks, enough for {sourceSlots} residents each), each with three outlets, and draw a line to it. A water main sits only on the plinth; its water needs a pump to climb. A scrappy solar panel or water catcher is cheap, gives 1 and has one outlet.' },
     filing: { title: 'Filing plans', text: 'Everything is a draft until you file it. Filing checks each resident against their wants and hates. One who is unhappy gets a notice and leaves at midnight Eastern, whatever you change after.' },
     perks: { title: 'New perks', text: 'Some residents come with a perk: Common ones sometimes, Rare ones usually, Landmark and Exotic always. A perk starts working once that resident is housed in plans you have filed, and shows as a tag on their card. The Active perks list shows each one at work and who it comes from.' },
     skins: { title: 'Skins', text: 'Pick an owned piece and press Change skin to wear one of your saved designs of the same kind and size, or press Apply as skin on a saved design in the Collection. A skin changes the look and which faces join, never the ports or what the piece does.' },
@@ -698,7 +698,7 @@ export const COPY = {
   arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example
   arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
-  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher' },
+  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher' },
   arcologyFile: 'File plans',
   arcologyRevert: 'Revert to last filed',
   arcologyHow: 'How the Arcology works',
@@ -1082,6 +1082,16 @@ export const COPY = {
   idStampVisitor: 'Visitor',
   idLabel: 'Resident ID of {name}',
   fileHeading: 'File',
+  permitHeading: 'Arcology works permit', // draft: perk card title
+  permitLabel: 'Works permit of {name}', // draft: read out for the perk card
+  permitClass: 'Class {tier}', // draft: tier letter from the rarity
+  permitHolder: 'Holder', // draft
+  permitNumber: 'Permit no.', // draft
+  permitValid: 'Valid', // draft
+  permitValidWhere: 'In the Arcology', // draft
+  permitEndorsements: 'Endorsements', // draft: heading over the perks
+  permitRestriction: 'Restriction: {text}', // draft: a perk's downside
+  permitOffice: 'Issued by the Arcology housing office. Not transferable.', // draft: small print
   cardEquipDone: 'Now your profile picture.',
   deliveryName: DELIVERY,
   rewardTitle: 'Offers',

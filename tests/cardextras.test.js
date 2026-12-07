@@ -9,7 +9,7 @@ const { COPY } = await import('../js/ui/copy.js');
 const { renderResidentCards, renderResidentDetail } = await import('../js/ui/residentview.js');
 const { renderResidentCard } = await import('../js/ui/residentcard.js');
 const { createInspector } = await import('../js/ui/inspector.js');
-const { perkName } = await import('../js/ui/perktext.js');
+const { perkName, perkLine } = await import('../js/ui/perktext.js');
 const { normalizeVariant } = await import('../js/core/catalog.js');
 
 const css = readFileSync(new URL('../css/arco.css', import.meta.url), 'utf8');
@@ -146,4 +146,28 @@ test('each perk symbol carries its perk tier, and every tier has its rarity colo
   assert.deepEqual(symbols.map((icon) => icon.dataset.tier), PERK_TIERS);
   for (const tier of ['rare', 'landmark', 'exotic']) assert.ok(css.includes(`.trait-perk[data-tier='${tier}'] { --icon: var(--resident-${tier}); }`), tier);
   assert.ok(css.includes('.trait-perk { --icon: var(--resident-common); }'), 'general perks in the Common grey');
+});
+
+// Ken, round 2: perks move out of the File onto a works permit card under the ID; Equip comes last
+test('a resident with perks gets a works permit card between the ID and Equip, with the full perk text; none without perks', () => {
+  const body = document.createElement('div');
+  const perks = { perks: [{ id: 'steady', values: { rent: 4 } }], prefers: null };
+  renderResidentCard(body, record('p1', 'rare'), { nameOf: (id) => id, equipped: () => false, equip: async () => ({ ok: true }), perks });
+  const column = body.querySelector('.resident-id-col');
+  assert.deepEqual([...column.children].map((child) => child.className.split(' ')[0]), ['resident-id', 'resident-permit', 'id-card-actions']);
+  const permit = column.querySelector('.resident-permit');
+  assert.equal(permit.querySelector('.permit-perk-name').textContent, perkName('steady'));
+  assert.equal(permit.querySelector('.permit-perk-up').textContent, perkLine('steady', { rent: 4 }));
+  assert.equal(body.querySelector('.resident-file .id-card-perk-list'), null, 'the File no longer lists perks');
+  const plain = document.createElement('div');
+  renderResidentCard(plain, record('p2', 'common'), { nameOf: (id) => id, equipped: () => false, equip: async () => ({ ok: true }) });
+  assert.equal(plain.querySelector('.resident-permit'), null);
+  assert.deepEqual([...plain.querySelector('.resident-id-col').children].map((child) => child.className.split(' ')[0]), ['resident-id', 'id-card-actions']);
+});
+
+// Ken, round 2: Rotate and Change skin share the first row; Return to tray spans the second
+test('in the Arcology, Change skin comes before Return to tray, which then spans the row', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="buildRotate"') < html.indexOf('id="changeSkin"') && html.indexOf('id="changeSkin"') < html.indexOf('id="buildReturn"'));
+  assert.ok(css.includes("body[data-mode='arcology'] #changeSkin:not([hidden]) ~ #buildReturn { grid-column: 1 / -1; }"));
 });

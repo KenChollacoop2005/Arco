@@ -125,7 +125,8 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
     if (targets.length === 1) return applySkin(targets[0].base, entry.key);
     pick.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: COPY.applySkinPick }));
     for (const group of targets) {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: fill(COPY.applySkinGroup, { family: FAMILIES[group.plain.family].label, rarity: COPY.rarityNames[group.rarity] || group.rarity, copies: group.copies }) });
+      const label = group.basic ? fill(COPY.applySkinBasic, { name: COPY.arcologyBasicNames[group.id] || FAMILIES[group.plain.family].label }) : fill(COPY.applySkinGroup, { family: FAMILIES[group.plain.family].label, rarity: COPY.rarityNames[group.rarity] || group.rarity, copies: group.copies });
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: label });
       button.addEventListener('click', () => {
         pick.hidden = true;
         applySkin(group.base, entry.key);

@@ -3,7 +3,7 @@ import { renderResidentCard } from './residentcard.js';
 import { cardPortraitOf } from './portrait.js';
 import { confirmAt } from './confirm.js';
 import { makeResidentFigure, figureKey } from '../core/figure.js';
-import { collectionFilterBar, filterOwned } from './collectionfilter.js';
+import { collectionFilterBar, filterOwned, withPlaces } from './collectionfilter.js';
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
 import { temperamentLines } from './perktext.js';
@@ -17,7 +17,7 @@ export const visitorsOf = (records) => records.filter((record) => residentOrigin
 
 // Residents sections of the Collection page: owned residents and visitors, the turning figure and their traits
 // account: user() and setAvatar(avatar), read only while a resident is shown; owned(): {residents, caps} from the server
-export function setupResidentArchive(app, { store, showroom, archive, account, owned = () => ({ residents: [], caps: null }) }) {
+export function setupResidentArchive(app, { store, showroom, archive, account, owned = () => ({ residents: [], caps: null }), housed = () => new Set() }) {
   const query = (selector) => document.querySelector(selector);
   const page = query('#archive');
   const section = query('#archiveResidents');
@@ -29,7 +29,9 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   // Owned records get their row id, since puzzle ids like r1 repeat across days
   // Perks ride along so the cards show their symbols; deployed marks those in the Arcology
   const ownedRecord = (entry) => ({ ...entry.record, id: `owned-${entry.id}`, perks: entry.perks || entry.record.perks || null, deployed: entry.status === 'arcology' });
-  const ownedRecords = () => owned().residents.map(ownedRecord);
+  // In the Arcology: filed there, or housed in its draft (a draft is not filed yet)
+  const placedResidents = () => withPlaces(owned().residents, housed(() => render()));
+  const ownedRecords = () => placedResidents().map(ownedRecord);
   const perkList = query('#ownedPerkList');
   const perkToggle = query('#ownedPerksToggle');
   let perkView = false;
@@ -69,7 +71,7 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
     // Owned residents through the filter bar; the count stays the full Collection
     filters.bar.hidden = owned().residents.length === 0;
     filters.setPerks(owned().residents);
-    const mine = filterOwned(owned().residents, filters.choice()).map(ownedRecord);
+    const mine = filterOwned(placedResidents(), filters.choice()).map(ownedRecord);
     // Perks view: each perk of the filtered residents, with its value and owner
     perkToggle.hidden = owned().residents.length === 0;
     perkToggle.setAttribute('aria-pressed', String(perkView));

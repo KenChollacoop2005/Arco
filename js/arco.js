@@ -257,7 +257,6 @@ function refreshSkinButton(selected) {
   skinOpen = open;
   button.hidden = !role;
   button.disabled = !open;
-  button.title = role === 'basic' ? COPY.arcologySkinBasic : '';
 }
 query('#changeSkin').addEventListener('click', () => skinOpen && skinOpen());
 
@@ -956,7 +955,7 @@ const archive = setupArchive(app, {
     return builder.pickKey(entry.key);
   },
 });
-const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, owned: ownedState, account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
+const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, owned: ownedState, housed: (onReady) => (arcology ? arcology.housedKeys(onReady) : new Set()), account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
 archive.render();
 
 // Puzzle tab: daily files and live puzzles come from their own worker

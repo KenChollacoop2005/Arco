@@ -9,7 +9,7 @@ import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
-import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces } from '../../js/core/arcology.js';
+import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk } from '../../js/core/arcology.js';
 import { oldPorts } from '../../js/core/portmigrate.js';
 import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf, coreKept } from './arcology.js';
 import { blockedName } from './blocklist.js';
@@ -701,8 +701,9 @@ async function filePlans(request, env) {
   if (!found.results[0]) throw new Refusal(404, 'no-arcology');
   if (!coreKept(plan, found.results[0])) throw new Refusal(400, 'core-moved');
   if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
-  const context = filingContext(plan, pieceRows.results, residentRows.results, designsOf(designRows.results), found.results[0].facts);
-  if (Object.values(plan.skins).some((id) => !context.groups.some((group) => group.skin === id))) throw new Refusal(400, 'bad-skin');
+  const designs = designsOf(designRows.results);
+  const context = filingContext(plan, pieceRows.results, residentRows.results, designs, found.results[0].facts);
+  if (!skinsOk(plan.skins, context.groups, designs)) throw new Refusal(400, 'bad-skin');
   const checked = planProblems(plan, context);
   if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
   const claims = body.facts && typeof body.facts === 'object' ? body.facts : {};

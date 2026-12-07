@@ -9,6 +9,10 @@ const SORTS = ['newest', 'oldest', 'rarity', 'perk', 'place']; // sort choices, 
 const perkIdsOf = (entry) => ((entry.perks && entry.perks.perks) || []).map((perk) => perk.id);
 const rarityRank = (entry) => RESIDENT_RARITIES.indexOf(entry.rarity);
 
+// Owned residents with their place: one housed in the Arcology's draft counts as there before it is filed
+// housed: resident keys (o + id) with a home in the draft
+export const withPlaces = (entries, housed) => entries.map((entry) => (entry.status !== 'arcology' && housed.has(`o${entry.id}`) ? { ...entry, status: 'arcology' } : entry));
+
 // Owned residents that pass the filters, in the chosen order
 // choice: {rarity, perk, place, search, sort}; search matches perk names, any case
 export function filterOwned(entries, choice) {

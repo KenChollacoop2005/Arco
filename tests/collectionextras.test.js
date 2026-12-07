@@ -8,6 +8,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 const { COPY } = await import('../js/ui/copy.js');
 const { renderResidentCards, renderPerkCards } = await import('../js/ui/residentview.js');
 const { perkName, perkValue } = await import('../js/ui/perktext.js');
+const { withPlaces, filterOwned } = await import('../js/ui/collectionfilter.js');
 
 const css = readFileSync(new URL('../css/arco.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -68,4 +69,13 @@ test('the Controls drawer sits over the columns, scrolls inside the window, and 
   assert.ok(legendZ > columnZ, `legend ${legendZ} over column ${columnZ}`);
   assert.ok(/\.legend \{[^}]*max-height:[^}]*overflow-y: auto/.test(css));
   assert.ok(/\.legend summary \{ position: sticky; top: 0;/.test(css));
+});
+
+// Ken, round 2: residents housed in the Arcology draft show under In Arcology before any filing
+test('the In Arcology filter finds residents housed in the draft as well as filed ones', () => {
+  const entries = [1, 2, 3, 4, 5].map((id) => ({ id, status: id === 5 ? 'arcology' : 'collection', rarity: 'common', acquired: id, perks: null }));
+  const placed = withPlaces(entries, new Set(['o2', 'o3', 'o4']));
+  const shown = filterOwned(placed, { rarity: '', perk: '', place: 'arcology', search: '', sort: 'oldest' });
+  assert.deepEqual(shown.map((entry) => entry.id), [2, 3, 4, 5]);
+  assert.deepEqual(filterOwned(placed, { place: 'collection', sort: 'oldest' }).map((entry) => entry.id), [1]);
 });

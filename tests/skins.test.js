@@ -4,7 +4,8 @@ import { normalizeVariant } from '../js/core/catalog.js';
 import { variantKey } from '../js/core/grid.js';
 import { instanceMounts } from '../js/core/mounts.js';
 import { designOf, pieceVariant } from '../js/core/owned.js';
-import { ownedGroups, skinVariant, skinRole, skinTargetsOf, basicPieces } from '../js/core/arcology.js';
+import { ownedGroups, skinVariant, skinRole, skinTargetsOf, basicPieces, skinsOk, basicLookSeeds } from '../js/core/arcology.js';
+import { wearBasic, withLooks } from '../js/core/basiclooks.js';
 import { FAMILIES } from '../js/core/catalog.js';
 
 const placed = (variant) => ({ ...variant, id: 1000, x: 0, y: 0, z: 0, rot: 0 });
@@ -57,4 +58,26 @@ test('Ken\'s saved housing design fits an owned 1x1 housing piece, keeps its por
   assert.deepEqual(portsOf(worn.variant), portsOf(worn.plain));
   assert.equal(skinRole(placed(worn.variant), [worn]), 'owned');
   assert.notEqual(variantKey(worn.variant), variantKey(kenHome.variant));
+});
+
+// Ken, round 2: his housing design goes on the basic housing units in his Arcology; ports never change
+test('basic skins: the housing design Ken saved goes on every basic housing unit by look only; sources take none; the Worker check accepts it', () => {
+  const kenHome = basicPieces().find((entry) => entry.key === 'housing:1x1:1:4101:15:0:s3');
+  const design = designOf(KEN_HOUSING);
+  const targets = skinTargetsOf(design, [], [kenHome.key, kenHome.key, 'farm:1x1:1:4103:15:1']);
+  assert.equal(targets.length, 1);
+  assert.ok(targets[0].basic && targets[0].base === kenHome.key);
+  assert.ok(skinsOk({ [kenHome.key]: 'ken' }, [], { ken: design }));
+  assert.equal(skinsOk({ [kenHome.key]: 'ken' }, [], {}), false, 'a design the player does not have is refused');
+  const water = basicPieces().find((entry) => entry.id === 'water');
+  assert.equal(skinsOk({ [water.key]: 'ken' }, [], { ken: { ...design, family: water.variant.family, fp: water.variant.fp } }), false, 'sources keep their own body');
+  assert.equal(skinRole(placed(water.variant), []), null);
+  const seeds = basicLookSeeds({ [kenHome.key]: 'ken' }, { ken: design });
+  assert.deepEqual(seeds, { [kenHome.key]: design.seed >>> 0 });
+  wearBasic(seeds);
+  const [shown] = withLooks([placed(kenHome.variant)]);
+  wearBasic({});
+  assert.equal(shown.lk, design.seed >>> 0);
+  assert.deepEqual(portsOf(shown), portsOf(kenHome.variant));
+  assert.notEqual(withLooks([placed(kenHome.variant)])[0].lk, design.seed >>> 0, 'cleared outside the Arcology');
 });

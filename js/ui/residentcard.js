@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
-import { traitText, traitIcon } from './residentview.js';
+import { traitText, traitIcon, perkTier } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
 import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_VIEW } from '../core/residentid.js';
@@ -21,6 +21,10 @@ const VISITOR_SOURCES = ['infinite']; // sources stamped Visitor in green
 const NOTICE_FRAMES = [[4, 4.5], [10, 1.4]]; // notice frame inset and line weight, units
 const NOTICE_INK_SCALE = 3.2; // ragged ink edge strength, units
 const two = (value) => Math.round(value * 100) / 100;
+const PERMIT_PHOTO_SIZE = 58; // ghost photo on the works permit, px
+const BARCODE_BARS = 46; // bars in the permit barcode
+const BARCODE_VIEW = [200, 28]; // barcode view box, units
+const PERMIT_SALT = 0x7065; // keeps permit numbers apart from the ID number
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -278,31 +282,84 @@ function equipRow(record, equipped, equip) {
   return actions;
 }
 
-// Perks, temperament and housing preference in the File, for owned residents
-function perkSection(perks, rarity, temperament) {
+// Temperament in the File, for Rare and up
+function temperamentSection(temperament) {
   const section = node('section', 'id-card-perks');
-  if (temperament) {
-    section.append(node('h4', 'id-card-heading', COPY.temperamentTitle));
-    const facts = node('dl', 'id-card-facts');
-    metaRow(facts, temperament.word, temperament.rule);
-    section.append(facts);
-  }
-  if (perks) {
-    section.append(node('h4', 'id-card-heading', COPY.perkTitle));
-    const list = node('ul', 'id-card-perk-list');
-    for (const perk of perks.perks) {
-      const item = node('li', 'id-card-perk-item');
-      item.dataset.kind = PERKS[perk.id] ? PERKS[perk.id].kind : '';
-      item.append(node('strong', 'id-card-perk-name', perkName(perk.id)), node('p', 'id-card-perk-up', perkLine(perk.id, perk.values)));
-      if (perkDownside(perk.id)) item.append(node('p', 'id-card-perk-down', perkDownside(perk.id)));
-      for (const line of perkRangeLines(perk, rarity)) item.append(node('p', 'id-card-perk-range', line));
-      list.append(item);
-    }
-    section.append(list);
-    if (perks.prefers) section.append(node('p', 'id-card-perk-prefers', preferenceLine(perks.prefers)));
-  }
+  section.append(node('h4', 'id-card-heading', COPY.temperamentTitle));
+  const facts = node('dl', 'id-card-facts');
+  metaRow(facts, temperament.word, temperament.rule);
+  section.append(facts);
   return section;
 }
+
+// Barcode bars from a text, the same every time
+function barcodeSvg(text) {
+  const svg = svgNode('svg', { class: 'permit-barcode', viewBox: `0 0 ${BARCODE_VIEW[0]} ${BARCODE_VIEW[1]}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  let state = PERMIT_SALT;
+  for (const char of text) state = (state * 31 + char.charCodeAt(0)) >>> 0;
+  const roll = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const step = BARCODE_VIEW[0] / BARCODE_BARS;
+  for (let bar = 0; bar < BARCODE_BARS; bar++) {
+    const width = step * (0.25 + roll() * 0.55);
+    svg.append(svgNode('rect', { x: two(bar * step), y: 0, width: two(width), height: BARCODE_VIEW[1] }));
+  }
+  return svg;
+}
+
+// Permit number from the ID number: same digits, own order and prefix
+const permitNumber = (number) => `WP ${String(number).replace(/\D/g, '').split('').reverse().join('').padStart(6, '0').slice(0, 6)}`;
+
+// Works permit: the resident's perks in full, styled as a work licence under the ID
+function permitCard(record, origin, id, perks) {
+  const card = node('article', 'resident-permit');
+  card.dataset.rarity = origin.rarity;
+  card.setAttribute('aria-label', fill(COPY.permitLabel, { name: record.name }));
+  const head = node('header', 'permit-head');
+  head.append(node('span', 'permit-title', COPY.permitHeading), node('span', 'permit-class', fill(COPY.permitClass, { tier: (COPY.rarityNames[origin.rarity] || origin.rarity).charAt(0) })));
+  const side = node('div', 'permit-side');
+  const chip = node('span', 'permit-chip');
+  chip.setAttribute('aria-hidden', 'true');
+  const ghost = node('div', 'permit-photo');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.append(avatarFigureEl({ ...record, rarity: origin.rarity }, `permit:${record.looks}`, PERMIT_PHOTO_SIZE, idPhotoFigure(record, origin.rarity)));
+  const seal = node('span', 'permit-seal');
+  seal.setAttribute('aria-hidden', 'true');
+  side.append(chip, ghost, seal);
+  const main = node('div', 'permit-main');
+  const facts = node('dl', 'permit-facts');
+  field(facts, COPY.permitHolder, record.name, 'permit-holder');
+  field(facts, COPY.permitNumber, permitNumber(id.number));
+  field(facts, COPY.permitValid, COPY.permitValidWhere);
+  main.append(facts);
+  main.append(node('h4', 'permit-label', COPY.permitEndorsements));
+  const list = node('ul', 'permit-perks');
+  for (const perk of perks.perks) {
+    const item = node('li', 'permit-perk');
+    item.dataset.kind = PERKS[perk.id] ? PERKS[perk.id].kind : '';
+    item.dataset.tier = perkTier(perk);
+    const icon = traitIcon('perk', true, perkName(perk.id));
+    icon.dataset.tier = perkTier(perk);
+    const text = node('div', 'permit-perk-text');
+    text.append(node('strong', 'permit-perk-name', perkName(perk.id)), node('p', 'permit-perk-up', perkLine(perk.id, perk.values)));
+    if (perkDownside(perk.id)) text.append(node('p', 'permit-perk-down', fill(COPY.permitRestriction, { text: perkDownside(perk.id) })));
+    for (const line of perkRangeLines(perk, origin.rarity)) text.append(node('p', 'permit-perk-range', line));
+    item.append(icon, text);
+    list.append(item);
+  }
+  main.append(list);
+  if (perks.prefers) main.append(node('p', 'permit-prefers', preferenceLine(perks.prefers)));
+  const body = node('div', 'permit-body');
+  body.append(side, main);
+  const foot = node('footer', 'permit-foot');
+  foot.append(barcodeSvg(id.number), node('span', 'permit-office', COPY.permitOffice));
+  card.append(head, body, foot);
+  return card;
+}
+
+const hasPerks = (perks) => !!perks && Array.isArray(perks.perks) && perks.perks.length > 0;
 
 // A saved resident's ID card and File; perk {type, size} shows under the card, notice stamps the card
 // perks: rolled perks {perks, prefers}; temperament: {word, rule} for Rare and up
@@ -311,7 +368,8 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   const spec = residentSpec(record.looks);
   const id = residentId(record, origin.rarity);
   const idColumn = node('div', 'resident-id-col');
-  idColumn.append(residentIdCard(record, origin, id, notice, perks), equipRow(record, equipped, equip));
+  // ID, then the works permit when the resident has perks, then Equip
+  idColumn.append(residentIdCard(record, origin, id, notice, perks), ...(hasPerks(perks) ? [permitCard(record, origin, id, perks)] : []), equipRow(record, equipped, equip));
   if (perk && !perks) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
   const file = node('article', 'id-card resident-file');
   file.dataset.rarity = origin.rarity;
@@ -321,7 +379,7 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   head.append(title, node('span', 'rid-number', id.number));
   const columns = node('div', 'id-card-cols');
   columns.append(personality(record, nameOf), buildColumn(spec));
-  file.append(head, columns, ...(perks || temperament ? [perkSection(perks, origin.rarity, temperament)] : []), detailsDrawer(spec));
+  file.append(head, columns, ...(temperament ? [temperamentSection(temperament)] : []), detailsDrawer(spec));
   const pair = node('div', 'resident-pair');
   pair.append(idColumn, file);
   body.replaceChildren(pair);
