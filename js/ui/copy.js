@@ -503,6 +503,10 @@ export const COPY = {
   puzzleSubmit: 'Submit',
   arcologySkinButton: 'Change skin', // draft: action row button that opens the skin drawer for an owned piece
   arcologySkinBasic: 'Skins go on pieces you own. This is a basic piece.', // draft: why Change skin is off
+  residentInArcology: 'In Arcology', // draft: marker on an owned resident card while they live there
+  perksView: 'Perks', // draft: Collection button, a card per perk
+  perksViewBack: 'Residents', // draft: back to the resident cards
+  perksViewEmpty: 'No perks among these residents yet.', // draft
   applySkin: 'Apply as skin', // draft: Collection button, a saved design onto an owned Arcology piece
   applySkinNone: 'You own no {family} piece of this size yet.', // draft
   applySkinSignIn: 'Sign in to put skins on your Arcology pieces.', // draft

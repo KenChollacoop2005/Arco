@@ -4,7 +4,7 @@ import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
-import { perkName, perkLine, perkDownside } from './perktext.js';
+import { perkName, perkLine, perkDownside, perkValue } from './perktext.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
@@ -100,6 +100,28 @@ function iconRow(record, evaluation, nameOf, perks = []) {
   return row;
 }
 
+// Perks view: a card per perk with its value and who has it; rows: [{perk, record}]
+export function renderPerkCards(list, rows, { onPress }) {
+  list.replaceChildren();
+  for (const { perk, record } of rows) {
+    const card = node('li', 'card perk-card');
+    card.dataset.tier = perkTier(perk);
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    const icon = traitIcon('perk', true, perkName(perk.id));
+    icon.dataset.tier = perkTier(perk);
+    card.append(icon, node('strong', 'card-name', perkName(perk.id)), node('span', 'perk-card-value', perkValue(perk.id, perk.values)), node('small', 'perk-card-owner', record.name));
+    card.addEventListener('click', () => onPress(record));
+    card.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      onPress(record);
+    });
+    list.append(card);
+  }
+  if (rows.length === 0) list.append(node('li', 'hint', COPY.perksViewEmpty));
+}
+
 // Segmented happiness meter
 export function meter(evaluation) {
   const state = happiness(evaluation);
@@ -134,6 +156,8 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
     tag.dataset.rarity = rarity;
     card.append(tag, image, node('strong', 'card-name resident-name', record.name));
+    // An owned resident living in the Arcology says so
+    if (record.deployed) card.append(node('span', 'card-deployed', COPY.residentInArcology));
     const extra = extraOf ? extraOf(record) : null;
     const perks = extra ? extra.perks : restingPerks(record);
     card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks), meter(record.home === null ? null : evaluation));

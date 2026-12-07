@@ -1,4 +1,4 @@
-import { renderResidentCards } from './residentview.js';
+import { renderResidentCards, renderPerkCards } from './residentview.js';
 import { renderResidentCard } from './residentcard.js';
 import { cardPortraitOf } from './portrait.js';
 import { confirmAt } from './confirm.js';
@@ -27,7 +27,16 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   // Shown resident as group and looks, so an owned and a visitor copy never mix
   let shown = null;
   // Owned records get their row id, since puzzle ids like r1 repeat across days
-  const ownedRecords = () => owned().residents.map((entry) => ({ ...entry.record, id: `owned-${entry.id}` }));
+  // Perks ride along so the cards show their symbols; deployed marks those in the Arcology
+  const ownedRecord = (entry) => ({ ...entry.record, id: `owned-${entry.id}`, perks: entry.perks || entry.record.perks || null, deployed: entry.status === 'arcology' });
+  const ownedRecords = () => owned().residents.map(ownedRecord);
+  const perkList = query('#ownedPerkList');
+  const perkToggle = query('#ownedPerksToggle');
+  let perkView = false;
+  perkToggle.addEventListener('click', () => {
+    perkView = !perkView;
+    render();
+  });
   const filters = collectionFilterBar(() => render());
   document.querySelector('#ownedResidentList').before(filters.bar);
   // Former residents left on a notice; their cards keep the stamp
@@ -60,7 +69,14 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
     // Owned residents through the filter bar; the count stays the full Collection
     filters.bar.hidden = owned().residents.length === 0;
     filters.setPerks(owned().residents);
-    const mine = filterOwned(owned().residents, filters.choice()).map((entry) => ({ ...entry.record, id: `owned-${entry.id}` }));
+    const mine = filterOwned(owned().residents, filters.choice()).map(ownedRecord);
+    // Perks view: each perk of the filtered residents, with its value and owner
+    perkToggle.hidden = owned().residents.length === 0;
+    perkToggle.setAttribute('aria-pressed', String(perkView));
+    perkToggle.textContent = perkView ? COPY.perksViewBack : COPY.perksView;
+    ownedList.hidden = perkView;
+    perkList.hidden = !perkView;
+    if (perkView) renderPerkCards(perkList, mine.flatMap((record) => ((record.perks && record.perks.perks) || []).map((perk) => ({ perk, record }))), { onPress: (record) => choose(record, 'owned') });
     const caps = owned().caps;
     section.hidden = false;
     query('#archiveResidentCount').textContent = fill(COPY.sectionCount, { count: records.length, cap: SYNC_CAPS.residents });
