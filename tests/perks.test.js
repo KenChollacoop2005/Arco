@@ -275,6 +275,16 @@ test('housing preference: housed in the preferred type adds happiness and +10% t
   assert.equal(elsewhere.residents.a.boost, 0);
 });
 
+// Ken, round 3: a housing preference only comes with a perk; stored ones without a perk are dropped on read
+test('a resident without a perk has no housing preference, rolled, stored or housed', () => {
+  assert.deepEqual(cleanPerks({ v: 1, perks: [], prefers: 'studios' }), { v: 1, perks: [], prefers: null });
+  assert.equal(perksOfRow({ perks: JSON.stringify({ v: 1, perks: [], prefers: 'studios' }) }).prefers, null);
+  assert.equal(rollPerks(3905610652, 'rare').prefers, null, 'Abigail Ward: no perk, so no preference');
+  const studio = at(1, 'studio', 0, 0);
+  const bare = { ...resident('a', 1), perks: { v: 1, perks: [], prefers: 'studios' } };
+  assert.equal(computeEffects({ modules: [studio], residents: [bare], arcology: true }).residents.a.boost, 0);
+});
+
 test('amenity functions: Commons by a seeded chance, rarer ones stronger; library, clinic, school, shrine and bathhouse', () => {
   let weak = 0;
   for (const seed of SEEDS) if (amenityFunction({ family: 'library', rarity: 'common', seed })) weak += 1;
@@ -434,14 +444,16 @@ test('perk chance by rarity for newly acquired residents; the drawn perk itself 
         got += 1;
         assert.deepEqual(chanced, always, 'a resident who gets one gets the same perk as before');
       } else assert.deepEqual(chanced.perks, always.perks.slice(0, rarity === 'exotic' ? 1 : 0));
-      assert.equal(chanced.prefers, always.prefers, 'the housing preference is not moved');
+      // Ken, round 3: no perk, no preference (was: the preference stayed without a perk)
+      if (drawn.length > 0 || rarity === 'exotic') assert.equal(chanced.prefers, always.prefers, 'the housing preference is not moved');
+      else assert.equal(chanced.prefers, null, 'no perk, no preference');
       if (rarity === 'exotic') assert.ok(UNIQUE_PERKS.includes(chanced.perks[0].id), 'an Exotic always keeps its unique perk');
     }
     assert.ok(Math.abs(got / SEEDS.length - PERK_CHANCE[rarity]) < TOLERANCE, `${rarity}: ${got / SEEDS.length}`);
   }
 });
 
-test('clear-legacy-perks tool: legacy residents lose their perks, keep their preference, and are never set back to unrolled', async () => {
+test('clear-legacy-perks tool: legacy residents lose their perks and their preference, and are never set back to unrolled', async () => {
   const { clearedRows, clearSql, SELECT_SQL } = await import('../tools/clear-legacy-perks.js');
   const rows = [
     { id: 1, name: 'Jonas Hall', rarity: 'common', perks: JSON.stringify({ v: 1, perks: [{ id: 'musician', values: { serves: 1 } }], prefers: null }) },
@@ -449,7 +461,8 @@ test('clear-legacy-perks tool: legacy residents lose their perks, keep their pre
   ];
   const cleared = clearedRows(rows);
   assert.deepEqual(cleared.map((row) => row.removed), [['musician'], ['pipefitter']]);
-  assert.deepEqual(cleared[1].perks, { v: 1, perks: [], prefers: 'studios' });
+  // Ken, round 3: a preference only comes with a perk (was: kept)
+  assert.deepEqual(cleared[1].perks, { v: 1, perks: [], prefers: null });
   const sql = clearSql(cleared).split('\n');
   assert.equal(sql.length, 2);
   assert.ok(sql.every((line) => line.includes('legacy = 1') && !line.includes('NULL')));

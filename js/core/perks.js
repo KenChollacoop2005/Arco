@@ -60,7 +60,8 @@ export function rollPerks(seed, rarity, exotic = null, { chance = true } = {}) {
     if (open.length > 0 && gets) perks.push(rollOne(rng, rng.pick(open), tier));
   }
   const prefer = makeRng(mixSeed(seed >>> 0, PREFERENCE_SALT));
-  const prefers = prefer.next() < PREFERENCE_CHANCE ? prefer.pick(PREFERENCE_TYPES) : null;
+  // A housing preference only comes with a perk (Ken)
+  const prefers = perks.length > 0 && prefer.next() < PREFERENCE_CHANCE ? prefer.pick(PREFERENCE_TYPES) : null;
   return { v: PERKS_VERSION, perks, prefers };
 }
 
@@ -77,7 +78,7 @@ export function cleanPerks(raw) {
     }
     perks.push({ id: perk.id, values });
   }
-  return { v: PERKS_VERSION, perks, prefers: PREFERENCE_TYPES.includes(raw.prefers) ? raw.prefers : null };
+  return { v: PERKS_VERSION, perks, prefers: perks.length > 0 && PREFERENCE_TYPES.includes(raw.prefers) ? raw.prefers : null };
 }
 
 // Stored perks of a row; none until rolled (at acquisition, or by tools/roll-perks.js for older rows)

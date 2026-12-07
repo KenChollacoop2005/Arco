@@ -103,6 +103,7 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - The Change skin button is gone again: select a piece and use the Skin drawer, which now sits under the Rotate and Return to tray box.
 - In the Collection, a resident living in your Arcology has a small green home in the top right corner instead of an In Arcology label.
 - The works permit is easier to read: a lighter background pattern, darker text, the photo at the top beside the holder's name, and the chip in the top right corner.
+- A housing preference now only comes with a perk. Residents without a perk, including ones you already have, no longer have one.
 
 ## 0.3.3 (Dec 2, 2026)
 

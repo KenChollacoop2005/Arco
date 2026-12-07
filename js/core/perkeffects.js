@@ -62,7 +62,7 @@ function conditionOf(id, resident, ctx) {
 // Housed in the preferred type
 function preferred(resident, geo) {
   const type = resident.perks && resident.perks.prefers;
-  if (!type) return false;
+  if (!type || !(resident.perks.perks || []).length) return false;
   if (type === 'penthouse') return geo.penthouse(resident.at);
   return (PREFERENCE_FAMILIES[type] || []).includes(resident.at.family);
 }

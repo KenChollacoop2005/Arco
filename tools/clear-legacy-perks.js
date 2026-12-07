@@ -8,7 +8,7 @@ export const SELECT_SQL = "SELECT id, user_id, rarity, json_extract(data, '$.nam
 // Each row's perks emptied; the housing preference stays, and NULL is never written (it means not rolled yet)
 export const clearedRows = (rows) => rows.map((row) => {
   const perks = perksOfRow(row) || { v: 1, perks: [], prefers: null };
-  return { id: row.id, name: row.name, removed: perks.perks.map((perk) => perk.id), perks: { ...perks, perks: [] } };
+  return { id: row.id, name: row.name, removed: perks.perks.map((perk) => perk.id), perks: { ...perks, perks: [], prefers: null } };
 });
 
 // One UPDATE per row, only while it is still a legacy row with perks
