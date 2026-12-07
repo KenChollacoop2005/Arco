@@ -1505,7 +1505,7 @@ function connectPower(ctx) {
   if (opts.scale !== 'block' || !PLANNER_POWER_SHARE[opts.services] || !opts.categories.includes(UTILITIES) || ctx.locked.size > 0) return;
   const rng = makeRng(mixSeed(hashString(opts.seed), CONNECT_SEED));
   for (let round = 0; round < CONNECT_TRIES; round++) {
-    const modules = reopenSides([...world.modules.values()]);
+    const modules = reopenSides([...world.modules.values()], { keepMade: false });
     const consumers = modules.filter((instance) => (powerRole(instance) || {}).kind === 'consumer');
     if (consumers.length === 0) return;
     const plan = planPower(modules, opts.seed, { ports: structureMounts(modules), context: stringContext(modules) });
@@ -1660,6 +1660,6 @@ export function generate(options) {
   // Platforms open toward walls, railed where they face out, locked ones too
   const modules = reopenSides([...world.modules.values()].sort(
     (first, second) => first.z - second.z || first.y - second.y || first.x - second.x || first.id - second.id
-  ));
+  ), { keepMade: false });
   return { modules, seed: opts.seed, options: opts, capped: ctx.capped, hash: structureHash(modules), stream: streamRecord(ctx.stream) };
 }

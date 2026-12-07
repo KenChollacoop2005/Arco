@@ -39,15 +39,23 @@ export function outwardMask(world, instance) {
 }
 
 // Fresh platform masks for a module list; others kept as they are
-export function reopenSides(modules) {
+// keepMade: a built piece keeps its made mask for ports; the generator makes them
+export function reopenSides(modules, { keepMade = true } = {}) {
   const world = worldFromModules(modules);
   return modules.map((instance) => {
     if (!OPEN_SIDE_FAMILIES.includes(instance.family)) return instance;
     const mask = outwardMask(world, instance);
     if (mask === instance.mask) return instance;
-    const fresh = { ...instance, mask };
-    // A platform that loses the wall its pass-through needs drops it
-    if (fresh.pt && !passEligible(fresh.family, mask)) delete fresh.pt;
+    if (!keepMade) {
+      const fresh = { ...instance, mask };
+      // A platform that loses the wall its pass-through needs drops it
+      if (fresh.pt && !passEligible(fresh.family, mask)) delete fresh.pt;
+      return fresh;
+    }
+    // Ports keep the mask the piece was made with (pm), so they never move
+    const made = instance.pm === undefined ? instance.mask : instance.pm;
+    const fresh = { ...instance, mask, pm: made };
+    if (mask === made) delete fresh.pm;
     return fresh;
   });
 }
@@ -104,7 +112,7 @@ const CLOSE_REASON = 'That would close the gap under a docked bridge';
 const CAP_REASON = 'A roof piece needs a top under every cell';
 
 // Reason two facing sides cannot meet, or ''
-function facingReason(first, rawFirst, second, rawSecond) {
+function facingReason(first, rawFirst, second, rawSecond, freeSides = false) {
   // Open faces meet as facades do
   const firstType = facadeLike(rawFirst) ? 'facade' : rawFirst;
   const secondType = facadeLike(rawSecond) ? 'facade' : rawSecond;
@@ -112,6 +120,8 @@ function facingReason(first, rawFirst, second, rawSecond) {
   const types = [firstType, secondType];
   if (types.includes('plug')) return types.includes('dock') && first.z === second.z ? '' : PLUG_REASON;
   if (firstType === secondType) return '';
+  // Placed pieces turn freely: facades and connectors may meet
+  if (freeSides && !types.includes('dock')) return '';
   if (!types.includes('dock')) return SIDE_REASON;
   if (types.includes('facade')) return SIDE_REASON;
   // A rail may only run above the lip
@@ -120,7 +130,7 @@ function facingReason(first, rawFirst, second, rawSecond) {
   return railed.z > dock.z ? '' : DOCK_REASON;
 }
 
-function sideConflict(world, instance) {
+function sideConflict(world, instance, freeSides = false) {
   const cells = instanceCells(instance);
   const own = (cellX, cellY) => cells.some((cell) => cell[0] === cellX && cell[1] === cellY);
   for (const [cellX, cellY] of cells) {
@@ -133,7 +143,7 @@ function sideConflict(world, instance) {
           if (mine === 'plug') return PLUG_REASON;
           continue;
         }
-        const reason = facingReason(instance, mine, other, sideType(other, (side + 2) & 3));
+        const reason = facingReason(instance, mine, other, sideType(other, (side + 2) & 3), freeSides);
         if (reason) return reason;
       }
     }
@@ -248,7 +258,7 @@ function reserveConflict(world, instance, cells) {
   return '';
 }
 
-// Reason text is draft UI copy; strictCaps: lights too keep everything off their column (the generator)
+// Reason text is draft UI copy; strictCaps: lights too keep everything off their column (the generator); freeSides: facades and connectors may meet
 export function checkPlacement(world, instance, options = {}) {
   const family = FAMILIES[instance.family];
   const cells = instanceCells(instance);
@@ -303,16 +313,16 @@ export function checkPlacement(world, instance, options = {}) {
     }
   }
   if (closesGap(world, instance, cells)) return { ok: false, reason: CLOSE_REASON };
-  const sides = sideConflict(world, instance);
+  const sides = sideConflict(world, instance, !!options.freeSides);
   if (sides) return { ok: false, reason: sides };
   return { ok: true, reason: '' };
 }
 
 // Rule violations across a finished structure
-export function validateStructure(world) {
+export function validateStructure(world, options = {}) {
   const problems = [];
   for (const instance of world.modules.values()) {
-    const result = checkPlacement(world, instance);
+    const result = checkPlacement(world, instance, options);
     if (!result.ok) problems.push({ id: instance.id, reason: result.reason });
   }
   return problems;

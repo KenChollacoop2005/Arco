@@ -31,7 +31,7 @@ const FACING_FAMILIES = [...CLIMB_FAMILIES, ...LEAN_FAMILIES];
 
 // Placement rules plus the facing of steps, ramps, struts and buttresses
 function allowed(world, instance, options) {
-  const result = checkPlacement(world, instance, options);
+  const result = checkPlacement(world, instance, { ...options, freeSides: true });
   if (!result.ok) return result;
   const reason = facingProblem(world, instance);
   return reason ? { ok: false, reason } : result;
@@ -99,7 +99,7 @@ export function pickLevel(levels, wanted, shift = 0) {
 // Lowest level where a docked bridge meets two docks
 export function dockLevel(world, instance, cap = MAX_MODULES) {
   for (let level = instance.z; level <= worldHeight(world); level++) {
-    if (checkPlacement(world, { ...instance, z: level }, { cap }).ok) return level;
+    if (checkPlacement(world, { ...instance, z: level }, { cap, freeSides: true }).ok) return level;
   }
   return instance.z;
 }
@@ -203,7 +203,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
     wiring = nextWiring;
   }
 
-  const problemIds = (list) => new Set(validateStructure(worldFromModules(list)).map((problem) => problem.id));
+  const problemIds = (list) => new Set(validateStructure(worldFromModules(list), { freeSides: true }).map((problem) => problem.id));
 
   // True when a change breaks a module that was fine
   function breaksOthers(next, skipId) {
@@ -283,7 +283,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (lifted !== null && isSite(lifted) && instance.z === 0 && !onOwnSpot(lifted, instance)) return { instance, ok: false, reason: SITE_PLINTH_REASON };
       let result = allowed(world, instance, { cap: placeCap, stream: placeStream });
       // Steps and struts turn to face what they climb to or lean on
-      if (!result.ok && FACING_FAMILIES.includes(instance.family) && checkPlacement(world, instance, { cap: placeCap, stream: placeStream }).ok) {
+      if (!result.ok && FACING_FAMILIES.includes(instance.family) && checkPlacement(world, instance, { cap: placeCap, stream: placeStream, freeSides: true }).ok) {
         for (let step = 1; step < 4; step++) {
           const turned = { ...instance, rot: (turn + step) & 3 };
           turned.z = level === null && shift === 0 ? restLevel(world, variant.fp, turned.rot, originX, originY) : instance.z;

@@ -5,7 +5,7 @@ import { normalizeVariant, FAMILIES, hasPump } from '../js/core/catalog.js';
 import { variantOf } from '../js/core/collection.js';
 import { instancePose, poseApply } from '../js/core/grid.js';
 import { PORT_TYPES, STRING_PORT_TYPES } from '../js/core/ports.js';
-import { MOUNT_PORTS, MOUNT_EACH, variantMounts, instanceMounts, structureMounts, worldColliders, groupAt } from '../js/core/mounts.js';
+import { MOUNT_PORTS, MOUNT_EACH, variantMounts, instanceMounts, structureMounts, worldColliders, groupAt, coveredBy } from '../js/core/mounts.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { generate } from '../js/core/generator.js';
 import { getSolids, sampleVariants } from './helpers.js';
@@ -105,7 +105,7 @@ test('every family with rules gets each port type on a full facade variant', () 
   }
 });
 
-test('no active port is inside another module, ports on touching faces are off', () => {
+test('ports go dark only where the solid of a neighbour covers them; touching facades are off', () => {
   let active = 0;
   let off = 0;
   for (const seed of SEEDS) {
@@ -116,14 +116,16 @@ test('no active port is inside another module, ports on touching faces are off',
         const front = port.position.map((value, axis) => value + port.normal[axis] * PORT_FRONT_MM);
         const others = boxes.filter((shape) => shape.module !== port.module);
         const buried = others.some((shape) => insideBox(shape, port.position) || insideBox(shape, front));
+        const byId = new Map(modules.map((instance) => [instance.id, instance]));
+        const covered = others.some((shape) => insideBox(shape, front) && coveredBy(port, byId.get(shape.module)));
         if (port.active) {
           active++;
-          assert.ok(!buried, `${seed} port ${port.module}:${port.index} inside a module`);
+          assert.ok(!covered, `${seed} port ${port.module}:${port.index} under a neighbour's solid`);
           assert.ok(port.position[2] >= 0);
         } else {
           off++;
-          assert.ok(['neighbour', 'roofed'].includes(port.reason));
-          if (port.reason === 'neighbour') assert.ok(buried);
+          assert.equal(port.reason, 'neighbour');
+          assert.ok(buried && covered);
         }
       }
     }
@@ -137,11 +139,11 @@ test('no active port is inside another module, ports on touching faces are off',
     if (port.type === 'water-out') assert.equal(port.reason, port.active ? null : port.reason);
     else assert.equal(port.reason, 'neighbour', `${port.module} ${port.type}`);
   }
-  // A gutter goes dark under a module on its roof; under the water source rule (Run F4L) it is a high inlet
+  // A home's high inlet sits on a wall, so a module on the roof never hides it (Run F4M)
   const tower = [part(1, 'housing', '1x1', 2, 0, 0, 0, 0, 15)];
   const gutter = (list) => structureMounts(list).find((port) => port.module === 1 && port.roof);
   assert.equal(gutter(tower).active, true);
-  assert.equal(gutter([...tower, part(2, 'core', '1x1', 1, 0, 0, 2, 0, 0)]).reason, 'roofed');
+  assert.equal(gutter([...tower, part(2, 'core', '1x1', 1, 0, 0, 2, 0, 0)]).active, true);
 });
 
 test('port positions reproduce from the seed, through saving and turning', () => {

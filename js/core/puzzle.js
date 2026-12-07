@@ -159,7 +159,7 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
   // Pieces and moved site pieces first, then site
   const moved = (instance) => instance.id >= PIECE_ID_BASE || !!(layout.site && layout.site[instance.id]);
   const ordered = [...modules.filter(moved), ...modules.filter((instance) => !moved(instance))];
-  const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true }).ok);
+  const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok);
   if (broken) problems.push(moved(broken) ? 'placement' : 'site-broken');
   if (problems.length === 0 && checkStability(modules.map(toBody)).status !== 'pass') problems.push('unstable');
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
@@ -438,7 +438,7 @@ function mutate(rng, puzzle, layout) {
     const rot = rng.int(0, 3);
     const z = restLevel(world, variant.fp, rot, x, y);
     const instance = { ...variant, id: PIECE_ID_BASE + next.pieces.length, x, y, z, rot };
-    if (!checkPlacement(world, instance, { stream, ignoreCap: true }).ok || facingProblem(world, instance)) continue;
+    if (!checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok || facingProblem(world, instance)) continue;
     next.pieces.push({ key, cell: [x, y, z], rot });
     return next;
   }
@@ -506,7 +506,7 @@ function dreamPar(puzzle, best, ids, cache) {
         const rot = 0;
         const z = restLevel(world, entry.variant.fp, rot, x, y);
         const instance = { ...entry.variant, id: PIECE_ID_BASE + best.layout.pieces.length, x, y, z, rot };
-        if (!checkPlacement(world, instance, { stream, ignoreCap: true }).ok || facingProblem(world, instance)) continue;
+        if (!checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok || facingProblem(world, instance)) continue;
         const layout = { ...best.layout, pieces: [...best.layout.pieces, { key: entry.key, cell: [x, y, z], rot }] };
         if (!validateLayout(puzzle, layout).ok) continue;
         builds += 1;

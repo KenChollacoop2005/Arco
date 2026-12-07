@@ -437,6 +437,8 @@ export const OLD_HUB_PORTS = [
   { type: 'power', sides: 'any', each: 'side', zMm: [33, 42], along: [0.4, 0.6], capacity: 4 },
 ];
 const NO_PORTS = []; // families without string ports
+const COVER_FIRST_MM = 0.1; // nearest depth checked for a neighbour's solid
+const COVER_PAST_MM = 1; // checked this far past the port's front space
 // Port rules of a variant: the Core's own, else its family's
 export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : MOUNT_PORTS[variant.family] || NO_PORTS);
 
@@ -448,6 +450,11 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
   if (variant.lk !== undefined) {
     const { lk, ...plain } = variant;
     return variantMounts(plain, rules);
+  }
+  // A reopened platform keeps the ports of the mask it was made with
+  if (variant.pm !== undefined) {
+    const { pm, ...rest } = variant;
+    return variantMounts({ ...rest, mask: pm }, rules);
   }
   const key = variantKey(variant);
   if (rules === portRulesOf(variant) && portCache.has(key)) return portCache.get(key);
@@ -519,21 +526,49 @@ export function worldColliders(modules) {
   return boxes;
 }
 
-// True when a module has nothing on any of its top cells
-function roofOpen(world, instance) {
-  return instanceCells(instance).every(([cellX, cellY]) => !moduleAt(world, cellX, cellY, instance.z + instance.h));
+// The plain piece a module's ports and cover come from
+function plainOf(variant) {
+  if (variant.sk !== undefined) return normalizeVariant({ ...variant, sk: undefined, mask: 0 });
+  if (variant.lk === undefined) return variant;
+  const { lk, ...plain } = variant;
+  return plain;
 }
 
-// Every string port of a structure, with active false when blocked
+const coverCache = new Map();
+// Solid recipe ops of a module's plain piece, cached by key
+function coverOps(instance) {
+  const plain = plainOf(instance);
+  const key = variantKey(plain);
+  if (!coverCache.has(key)) coverCache.set(key, buildRecipe(plain).ops);
+  return coverCache.get(key);
+}
+
+// World point in a module's local mesh frame
+function localPoint(instance, point) {
+  const pose = instancePose(instance);
+  const turns = [[1, 0], [0, 1], [-1, 0], [0, -1]][pose.turns];
+  const shiftX = point[0] - pose.x;
+  const shiftY = point[1] - pose.y;
+  return [shiftX * turns[0] + shiftY * turns[1], -shiftX * turns[1] + shiftY * turns[0], point[2] - pose.z];
+}
+
+// Covered wall to wall: the neighbour's real solid fills the space in front of the whole port
+export function coveredBy(port, neighbour) {
+  const ops = coverOps(neighbour);
+  const depths = clearSteps(COVER_FIRST_MM, PORT_FRONT_MM + COVER_PAST_MM);
+  const solidAt = (point) => !!groupAt(ops, localPoint(neighbour, point));
+  return ringPoints(port.position, port.normal, [0, PORT_SKIN_MM / 2], [0]).every((column) => depths.some((depth) => solidAt(column.map((value, axis) => value + port.normal[axis] * depth))));
+}
+
+// Every string port of a structure, with active false when a neighbour covers it; spots never move
 export function structureMounts(modules, boxes = worldColliders(modules)) {
-  const world = worldFromModules(modules);
+  const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const ports = [];
   for (const instance of modules) {
-    const open = roofOpen(world, instance);
     for (const port of instanceMounts(instance)) {
       const front = port.position.map((value, axis) => value + port.normal[axis] * PORT_FRONT_MM);
-      const blocker = boxes.find((shape) => shape.module !== instance.id && inBox(shape, front));
-      const reason = blocker ? 'neighbour' : port.roof && !open ? 'roofed' : null;
+      const blocker = boxes.find((shape) => shape.module !== instance.id && inBox(shape, front) && coveredBy(port, byId.get(shape.module)));
+      const reason = blocker ? 'neighbour' : null;
       ports.push({ ...port, active: !reason, reason });
     }
   }
