@@ -704,6 +704,7 @@ export const COPY = {
   arcologyCoreRefused: 'The Core is fixed to the plinth.',
   arcologyLoadFailed: "Couldn't load your Arcology. Try again in a moment.",
   arcologyScoring: 'Checking residents',
+  arcologyScoreFailed: 'Could not check residents. Move any piece and file again.',
   arcologyDraft: 'Draft, not filed yet',
   arcologyFiledAt: 'Filed {date}',
   arcologyFiled: 'Plans filed.',

@@ -142,6 +142,11 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       refreshMarks();
     },
     setRecords,
+    // Scores the current state now and gives the report
+    async scoreNow() {
+      await evaluate();
+      return report;
+    },
     // Moves one resident into a home with room, or out with null
     assign(id, home) {
       if (refuse(id, home)) return false;

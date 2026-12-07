@@ -25,6 +25,10 @@ const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
 const DATE_STYLE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; // filed time
 const UNIT_ROUND = 100; // supply units shown to two places
 const roundUnits = (value) => String(Math.round(value * UNIT_ROUND) / UNIT_ROUND);
+const FILE_SCORE_MS = 8000; // longest wait for a fresh score when filing
+const FILE_SEND_MS = 15000; // longest wait for the server to file
+// A promise's value, or null once the time runs out
+const withinTime = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => null), new Promise((resolve) => { setTimeout(() => resolve(null), ms); })]);
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -346,14 +350,22 @@ export function setupArcology(app, hooks) {
 
   // File plans: the browser's happiness goes with them; the server checks the rest and gives notices
   async function file() {
-    const report = hooks.residents.report();
+    if (filing) return;
     const plan = currentPlan();
     const housedText = (map) => JSON.stringify(Object.fromEntries(Object.entries(map).filter(([, home]) => home !== null)));
     const same = (first, second) => JSON.stringify(first) === JSON.stringify(second);
-    const fresh = report && report.puzzle === app.puzzle && same(report.layout.pieces, plan.pieces) && housedText(report.layout.residents) === housedText(plan.residents) && same(report.layout.wires || emptyWiring(), plan.wires);
-    if (!fresh) {
+    const isFresh = (given) => !!given && given.puzzle === app.puzzle && same(given.layout.pieces, plan.pieces) && housedText(given.layout.residents) === housedText(plan.residents) && same(given.layout.wires || emptyWiring(), plan.wires);
+    let report = hooks.residents.report();
+    // No current score: score now, within a time limit
+    if (!isFresh(report)) {
+      filing = true;
       say(COPY.arcologyScoring);
-      return;
+      report = await withinTime(hooks.residents.scoreNow(), FILE_SCORE_MS);
+      filing = false;
+      if (!isFresh(report)) {
+        say(COPY.arcologyScoreFailed);
+        return;
+      }
     }
     if (!report.valid) {
       say(COPY.puzzleProblems[report.problems[0]] || report.problems[0]);
@@ -372,7 +384,7 @@ export function setupArcology(app, hooks) {
     const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, residentFacts(evaluation, happiness(evaluation).segments)]));
     filing = true;
     render();
-    const result = await hooks.api.fileArcology(plan, facts);
+    const result = (await withinTime(hooks.api.fileArcology(plan, facts).catch(() => null), FILE_SEND_MS)) || { ok: false, error: 'server' };
     filing = false;
     if (!result.ok) {
       say(COPY.arcologyErrors[result.error] || COPY.arcologyErrors.server);

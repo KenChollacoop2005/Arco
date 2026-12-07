@@ -139,7 +139,7 @@ function looseScore(puzzle, layout, cache) {
     cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments);
-  return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par.points, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) }), evaluations };
+  return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par ? puzzle.par.points : 0, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) }), evaluations };
 }
 
 // Live score for play: validity, score, evaluations, and raw points per candidate home
