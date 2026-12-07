@@ -1,10 +1,10 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
-  PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
+  PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
   PAR_POINTS, PAR_START_SHARE, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
-import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
+import { variantKey, worldFromModules, toBody, plinthCells, instanceCells } from './grid.js';
 import { checkPlacement, supportsUnder, validateStructure } from './placement.js';
 import { computeEffects, homeFits, mergeExtra, effectsKey } from './perkeffects.js';
 import { attachFx } from './fx.js';
@@ -205,7 +205,7 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
       details['bad-wire'] = lines[0];
     }
   }
-  return { ok: problems.length === 0, problems: [...new Set(problems)], details, ...(effects ? { effects } : {}) };
+  return { ok: problems.length === 0, problems: [...new Set(problems)], ...(Object.keys(details).length > 0 ? { details } : {}), ...(effects ? { effects } : {}) };
 }
 
 // Perk and amenity effects of a layout; puzzle.effects: {arcology, residents: {id: {rarity, perks, notice}}, owned: {pieceKey: {rarity, seed, special}}, previous}
@@ -478,22 +478,160 @@ const facingSound = (modules) => {
   return modules.every((instance) => !facingProblem(world, instance));
 };
 
-// Par: the answer improved by a short seeded hill-climb; only so many new structures are scored
+// Every resident tried in every home with room, then pairs swapped, until nothing scores higher
+function residentPass(search, best, replanLimit = PAR_REPLANS) {
+  const { puzzle, sound } = search;
+  let replans = 0;
+  for (let round = 0; round < PAR_RESIDENT_ROUNDS; round++) {
+    let improved = false;
+    const modules = layoutModules(puzzle, best.layout);
+    const ids = puzzle.residents.map((resident) => resident.id);
+    const tries = [];
+    for (const id of ids) for (const home of roomyHomes(modules, { ...best.layout.residents, [id]: null })) tries.push({ ...best.layout.residents, [id]: home });
+    for (let first = 0; first < ids.length; first++) {
+      for (let second = first + 1; second < ids.length; second++) tries.push({ ...best.layout.residents, [ids[first]]: best.layout.residents[ids[second]], [ids[second]]: best.layout.residents[ids[first]] });
+    }
+    for (const residents of tries) {
+      let layout = { ...best.layout, residents };
+      let scored = search.score(layout);
+      // A move the lines do not serve gets lines planned for it
+      if (scored && scored.valid && !sound(scored) && replans < replanLimit) {
+        replans += 1;
+        layout = plannedLines(puzzle, layout);
+        scored = search.score(layout);
+      }
+      if (sound(scored) && scored.score.points > best.points) {
+        best = { layout, points: scored.score.points };
+        improved = true;
+      }
+    }
+    if (!improved) break;
+  }
+  return best;
+}
+
+// Same pieces and site moves: only residents differ
+const sameStructure = (first, second) => JSON.stringify([first.pieces, first.site || null]) === JSON.stringify([second.pieces, second.site || null]);
+
+// A new structure gets its lines from the planner that wired the answer
+function plannedLines(puzzle, layout) {
+  const modules = layoutModules(puzzle, layout);
+  const base = serviceBase(modules);
+  const extra = residentExtras(puzzle.residents, assignmentsOf(puzzle, layout));
+  const wires = prewire(base, structureResults(modules, puzzle.seed, extra, { base }).services, puzzle.seed);
+  const next = { ...layout };
+  if (wiringEmpty(wires)) delete next.wires;
+  else next.wires = wires;
+  return next;
+}
+
+// Each placed piece taken away in turn, residents rehoused and lines planned again; kept when par rises
+function prunePass(search, best) {
+  const { puzzle, sound } = search;
+  for (let round = 0; round < PAR_PRUNE_ROUNDS; round++) {
+    let improved = false;
+    for (let index = best.layout.pieces.length - 1; index >= 0 && search.left() > 0; index--) {
+      const goneId = PIECE_ID_BASE + index;
+      const pieces = best.layout.pieces.filter((piece, at) => at !== index);
+      const residents = Object.fromEntries(Object.entries(best.layout.residents).map(([id, home]) => [id, home === goneId ? null : home !== null && home > goneId ? home - 1 : home]));
+      const bare = { ...best.layout, pieces, residents };
+      delete bare.wires;
+      if (!validateLayout(puzzle, bare).ok || !facingSound(layoutModules(puzzle, bare))) continue;
+      // Residents who lost their home take the first home with room
+      const modules = layoutModules(puzzle, bare);
+      for (const [id, home] of Object.entries(bare.residents)) {
+        if (home !== null) continue;
+        const homes = roomyHomes(modules, bare.residents);
+        if (homes.length > 0) bare.residents[id] = homes[0];
+      }
+      const candidate = plannedLines(puzzle, bare);
+      const scored = search.score(candidate);
+      const settled = residentPass(search, { layout: candidate, points: sound(scored) ? scored.score.points : -Infinity }, 0);
+      if (settled.points > best.points) {
+        best = settled;
+        improved = true;
+        break;
+      }
+    }
+    if (!improved) break;
+  }
+  return best;
+}
+
+// Spare tray pieces tried on and beside residents' homes, lines planned again; kept when par rises
+function nearPass(search, best) {
+  const { puzzle, sound } = search;
+  let builds = 0;
+  for (let round = 0; round < PAR_NEAR_ROUNDS && builds < PAR_NEAR_BUILDS; round++) {
+    let improved = false;
+    const modules = layoutModules(puzzle, best.layout);
+    const world = worldFromModules(modules);
+    const stream = streamFrom(puzzle.stream);
+    const used = new Map();
+    for (const piece of best.layout.pieces) used.set(piece.key, (used.get(piece.key) || 0) + 1);
+    const spare = puzzle.tray.filter((entry) => (used.get(entry.key) || 0) < entry.count);
+    const homes = [...new Set(Object.values(best.layout.residents).filter((home) => home !== null))].map((id) => modules.find((instance) => instance.id === id)).filter(Boolean);
+    const spots = [];
+    for (const home of homes) for (const [x, y] of instanceCells(home)) for (const [stepX, stepY] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) spots.push([x + stepX, y + stepY]);
+    search: for (const entry of spare) {
+      for (const [x, y] of spots) {
+        for (let rot = 0; rot < 4; rot++) {
+          if (builds >= PAR_NEAR_BUILDS || search.left() <= 0) break search;
+          const z = restLevel(world, entry.variant.fp, rot, x, y);
+          const instance = { ...entry.variant, id: PIECE_ID_BASE + best.layout.pieces.length, x, y, z, rot };
+          if (!checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok || facingProblem(world, instance)) continue;
+          const bare = { ...best.layout, pieces: [...best.layout.pieces, { key: entry.key, cell: [x, y, z], rot }] };
+          delete bare.wires;
+          if (!validateLayout(puzzle, bare).ok) continue;
+          builds += 1;
+          const candidate = plannedLines(puzzle, bare);
+          const scored = search.score(candidate);
+          if (sound(scored) && scored.score.points > best.points) {
+            best = { layout: candidate, points: scored.score.points };
+            improved = true;
+            break search;
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return best;
+}
+
+// Par: a seeded hill-climb from the answer, then resident moves, pieces taken away and pieces added by homes
+// Every resident housed with water and power; at most PAR_MAX_BUILDS new layouts scored in all
 export function findPar(puzzle, start, cache = new Map()) {
   const rng = makeRng(mixSeed(hashString(puzzle.seed), PAR_SALT));
+  let left = PAR_MAX_BUILDS;
+  const search = {
+    puzzle,
+    sound: (scored) => !!scored && scored.valid && needsMet(scored.evaluations),
+    left: () => left,
+    // A layout not scored before uses one of the budget, or is skipped once it runs out
+    score(layout) {
+      if (!cache.has(keyOf(puzzle, layout))) {
+        if (left <= 0) return null;
+        left -= 1;
+      }
+      return scorePuzzleLayout(puzzle, layout, { cache, par: 0 });
+    },
+  };
   let best = { layout: start, points: scorePuzzleLayout(puzzle, start, { cache, par: 0 }).score.points };
   let builds = 0;
   for (let step = 0; step < PAR_STEPS; step++) {
-    const candidate = mutate(rng, puzzle, best.layout);
+    let candidate = mutate(rng, puzzle, best.layout);
     if (!candidate) continue;
-    if (!cache.has(keyOf(puzzle, candidate))) {
-      if (builds >= PAR_MAX_BUILDS || !validateLayout(puzzle, candidate).ok || !facingSound(layoutModules(puzzle, candidate))) continue;
+    if (!sameStructure(candidate, best.layout)) {
+      if (builds >= PAR_CLIMB_BUILDS || !validateLayout(puzzle, { ...candidate, wires: undefined }).ok || !facingSound(layoutModules(puzzle, candidate))) continue;
       builds += 1;
+      candidate = plannedLines(puzzle, candidate);
     }
-    const scored = scorePuzzleLayout(puzzle, candidate, { cache, par: 0 });
-    if (scored.valid && scored.score.points > best.points) best = { layout: candidate, points: scored.score.points };
+    const scored = search.score(candidate);
+    if (search.sound(scored) && scored.score.points > best.points) best = { layout: candidate, points: scored.score.points };
   }
-  return best;
+  const pruned = prunePass(search, residentPass(search, best));
+  return residentPass(search, nearPass(search, pruned));
 }
 
 // Par for named Exotics: the climb's best, improved by moving the Exotic or placing a dream piece by their home
