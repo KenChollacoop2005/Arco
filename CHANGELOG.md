@@ -79,6 +79,19 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Resident and owned piece cards show rarity the same way everywhere: a small tag at the top left and one thick strip down the left edge in the rarity colour, Commons included.
 - The delivery reveal is calmer: it fades in through black, the survey stakes stay up until the end, the brick pile is low and wide, delivered bricks sit flush in the walls with a slow pearly sheen (gold for a Landmark, matching the roof rim), the roof is carried plain and gets its details after it lands, a grey edge glow rises with the sketch and each step up charges, then pops a little past and settles further in, in the new colour, cloth patches are thin and varied, and the Exotic unveil has more bursts.
 - Only wells and rain catchers make water, plus the Arcology Core and the Arcology's basic water tank. Other tanks, springs and pumps pass water on and show plain outlets. Roof gutters no longer give water: on homes they are now a second water inlet, and halls and shops lost theirs. Sandbox builds the same buildings as before, so some of its homes may now be dry. Daily puzzles from tomorrow on follow this rule, and Arcology lines from old gutters are redrawn.
+- Fixed: filing your Arcology plans no longer sticks on "Checking residents". If the check cannot finish it says so, and a plan that breaks a rule names the rule.
+- Ports stay where they are. Moving a neighbour can only hide a port that its wall fully covers, and open pieces such as decks never hide one. Every piece can now turn all four ways where it fits.
+- From Dec 8, the "two or more neighbours" want counts people next door, so two roommates in one neighbouring home count as two.
+- When a drawn line joins a source that is short, it gets only what is left; lines drawn earlier keep their share.
+- When Submit or Filing is blocked, the message names the rule and the line or module that breaks it, and the line lights up.
+- Par is stricter: the par search now tries moving residents, taking pieces away and adding pieces beside homes. Future Dailies were made again with it.
+- In Drawing mode a quick right click undoes the last bend; holding or dragging the right button only moves the camera. Lines snap to edges a little later, and wires lie closer to the wall.
+- New Arcology pieces: a Scrappy solar panel and a Scrappy water catcher, 1 unit each for 3 Bricks. The generator room and the water main (once the basic tank) now give 3 units for 14 Bricks.
+- The Arcology shows water and power needed against supplied, red when short, and each resident's card shows their own water and power.
+- In the starting scene the power line runs straight to the Core, and ARCO sits in the middle of the wall you can see.
+- A Change skin button sits with Rotate and Remove for owned pieces, and saved designs have Apply as skin.
+- Residents living in your Arcology are marked In Arcology in the Collection, their cards show their perk symbols, and a Perks view lists every perk with its value and owner.
+- The Collection's sort and filter lists are readable, and the Controls box opens over the side panels and closes from its title.
 
 ## 0.3.3 (Dec 2, 2026)
 
