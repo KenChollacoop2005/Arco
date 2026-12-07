@@ -111,7 +111,7 @@ export const WANTS = {
   alone: { test: (ctx, home) => verdict(ctx.occupants(home.id).length === 1, 'alone', 'shares-home') },
   roommate: { test: (ctx, home) => verdict(ctx.occupants(home.id).length >= 2, 'has-roommate', 'lives-alone') },
   neighbour: { test: (ctx, home) => verdict(adjacentHomes(ctx, home).some((other) => ctx.occupants(other.id).length > 0), 'has-neighbour', 'no-neighbour') },
-  community: { test: (ctx, home, resident, trait) => verdict((trait.homes ? adjacentHomes(ctx, home).filter((other) => ctx.occupants(other.id).length > 0).length : neighboursOf(ctx, home)) >= COMMUNITY_NEIGHBOURS, 'in-community', 'too-few-neighbours') },
+  community: { test: (ctx, home, resident, trait) => verdict((trait.homes ? adjacentHomes(ctx, home).filter((other) => ctx.occupants(other.id).length > 0).length : neighboursOf(ctx, home)) >= COMMUNITY_NEIGHBOURS, 'in-community', trait.homes ? 'too-few-homes' : 'too-few-neighbours') },
   nextto: { needs: 'others', roll: (rng, setup) => ({ resident: rng.pick(setup.others) }), test: (ctx, home, resident, trait) => ({ met: nextHome(ctx, home, ctx.homeOf(trait.resident)), reason: friendReason(ctx, home, ctx.homeOf(trait.resident)) }) },
   water: { test: (ctx, home) => verdict(ctx.waterIn(home) >= waterBase(home) + EXTRA_SUPPLY, 'extra-water', 'no-extra-water') },
   power: { test: (ctx, home) => verdict(ctx.powerIn(home) >= ctx.powerBase(home) + EXTRA_SUPPLY, 'extra-power', 'no-extra-power') },
