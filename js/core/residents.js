@@ -318,6 +318,9 @@ export function rollResident(seed, id, setup = {}) {
   };
 }
 
+// Hates a resident may have on a day: the week's range, plus the extra hates its rarity brings (Ken)
+export const hateRange = (week, rarity) => [week.hates[0], week.hates[1] + ((RARITY_EXTRAS[rarity] || RARITY_EXTRAS[DEFAULT_RESIDENT_RARITY]).hates || 0)];
+
 // Every trait of a resident, tagged by kind
 export function traitsOf(resident) {
   return [...resident.wants.map((trait) => ({ kind: 'want', ...trait })), ...resident.hates.map((trait) => ({ kind: 'hate', ...trait })), ...(resident.dream ? [{ kind: 'dream', ...resident.dream }] : [])];

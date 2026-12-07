@@ -489,7 +489,7 @@ export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
 export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
-export const PUZZLE_GENERATOR_VERSION = 8; // puzzle generator rules; 6 adds Daily rarity, 7 the farm want and named Exotics, 8 the water source rule
+export const PUZZLE_GENERATOR_VERSION = 9; // puzzle generator rules; 6 adds Daily rarity, 7 the farm want and named Exotics, 8 the water source rule, 9 par as a weekday share of the best
 export const DAILY_GRACE_MS = 3600000; // yesterday's Daily is still ranked this long after midnight
 
 // Accounts server: local wrangler dev, or the deployed Worker
@@ -568,6 +568,9 @@ export const PAR_PIECE_SHARE = 0.45; // share of steps that move a tray piece
 export const PAR_PLACE_TRIES = 16; // spots tried when placing a piece
 export const PAR_POINTS = [60, 700]; // healthy par range
 export const PAR_START_SHARE = 0.5; // the empty tray scores at most this share of par
+export const PAR_SHARE = [0.85, 0.85, 0.9, 0.9, 0.9, 0.95, 0.95]; // draft: par is the lowest sound layout found at or over this share of the search's best, by weekday, Monday first
+export const PAR_HATE_EASE = 0.02; // draft: share taken off par per extra hate a rarer resident brings
+export const PAR_SHARE_FLOOR = 0.8; // lowest share par may fall to
 export const PIECE_ID_BASE = 1000; // ids of placed tray pieces start here
 
 // Collection and Arcology (0.4): every value below is a draft for Ken to tune

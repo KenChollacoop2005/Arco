@@ -3,7 +3,7 @@ import { PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_WEEK, PUZZLE_RES
 import { generatePuzzle, scorePuzzleLayout } from '../js/core/puzzle.js';
 import { overCaps, capCounts, puzzleParts, weekIndex } from '../js/core/puzzlecaps.js';
 import { datesFrom } from '../js/core/daily.js';
-import { traitsOf } from '../js/core/residents.js';
+import { traitsOf, hateRange } from '../js/core/residents.js';
 import { FAMILIES } from '../js/core/catalog.js';
 
 export const FIRST_DAY = '2027-01-04'; // a Monday, so every weekday comes up evenly
@@ -26,8 +26,11 @@ export function checkPuzzles(count, first = FIRST_DAY) {
     // Caps over site and tray
     const parts = puzzleParts(puzzle);
     assert.deepEqual(overCaps(parts, residents), [], `${name} caps ${JSON.stringify(capCounts(parts))}`);
-    // The ramp: hates in the week's range, no dream when its chance is 0, at least one when it is 1
-    for (const resident of puzzle.residents) assert.ok(resident.hates.length >= week.hates[0] && resident.hates.length <= week.hates[1], `${name} ${resident.id} hates`);
+    // The ramp: hates in the week's range plus the rarity's extra hates (Ken, Run F4M round 2), no dream when its chance is 0, at least one when it is 1
+    for (const resident of puzzle.residents) {
+      const [fewest, most] = hateRange(week, resident.rarity);
+      assert.ok(resident.hates.length >= fewest && resident.hates.length <= most, `${name} ${resident.id} hates`);
+    }
     if (week.dream === 0) assert.ok(puzzle.residents.every((resident) => !resident.dream), `${name} no dream`);
     if (week.dream === 1) assert.ok(puzzle.residents.some((resident) => resident.dream), `${name} a dream`);
     // Everything a trait names is there, and amenities only where a trait names them

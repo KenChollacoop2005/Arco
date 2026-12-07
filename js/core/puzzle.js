@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
-  PAR_POINTS, PAR_START_SHARE, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells, instanceCells } from './grid.js';
@@ -164,10 +164,11 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
   const world = worldFromModules([...ordered.filter((instance) => instance.hub), ...ordered.filter((instance) => !instance.hub)]);
   // Details name the failing check's module or line for the Submit message
   const details = {};
-  const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok);
+  const arcology = puzzle.id === 'arcology';
+  const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true, arcology }).ok);
   if (broken) {
     problems.push(moved(broken) ? 'placement' : 'site-broken');
-    details[moved(broken) ? 'placement' : 'site-broken'] = { module: broken.id, family: broken.family, reason: checkPlacement(world, broken, { stream, ignoreCap: true, freeSides: true }).reason };
+    details[moved(broken) ? 'placement' : 'site-broken'] = { module: broken.id, family: broken.family, reason: checkPlacement(world, broken, { stream, ignoreCap: true, freeSides: true, arcology }).reason };
   }
   if (problems.length === 0) {
     const stability = checkStability(modules.map(toBody));
@@ -606,6 +607,8 @@ function nearPass(search, best) {
 export function findPar(puzzle, start, cache = new Map()) {
   const rng = makeRng(mixSeed(hashString(puzzle.seed), PAR_SALT));
   let left = PAR_MAX_BUILDS;
+  // Sound layouts seen on the way, for a stated par under the best
+  const found = [];
   const search = {
     puzzle,
     sound: (scored) => !!scored && scored.valid && needsMet(scored.evaluations),
@@ -616,7 +619,9 @@ export function findPar(puzzle, start, cache = new Map()) {
         if (left <= 0) return null;
         left -= 1;
       }
-      return scorePuzzleLayout(puzzle, layout, { cache, par: 0 });
+      const scored = scorePuzzleLayout(puzzle, layout, { cache, par: 0 });
+      if (search.sound(scored)) found.push({ layout, points: scored.score.points });
+      return scored;
     },
   };
   let best = { layout: start, points: scorePuzzleLayout(puzzle, start, { cache, par: 0 }).score.points };
@@ -633,7 +638,21 @@ export function findPar(puzzle, start, cache = new Map()) {
     if (search.sound(scored) && scored.score.points > best.points) best = { layout: candidate, points: scored.score.points };
   }
   const pruned = prunePass(search, residentPass(search, best));
-  return residentPass(search, nearPass(search, pruned));
+  return { ...residentPass(search, nearPass(search, pruned)), found };
+}
+
+// Share of the best par states on a day: the weekday's, eased for each extra hate rarer residents bring
+export function parShare(weekIndex, residents) {
+  const extraHates = residents.reduce((sum, resident) => sum + ((RARITY_EXTRAS[resident.rarity] || {}).hates || 0), 0);
+  return Math.max(PAR_SHARE_FLOOR, (PAR_SHARE[weekIndex] ?? PAR_SHARE.at(-1)) - extraHates * PAR_HATE_EASE);
+}
+
+// Stated par: the lowest sound layout the search saw at or over the share of its best, so par never drops under it; the best when none is
+// keep(layout) must hold too, such as a named Exotic's dream being met
+export function statedPar(best, found, share, keep = () => true) {
+  const target = best.points * share;
+  const pick = [...found].sort((first, second) => first.points - second.points).find((entry) => entry.points >= target && entry.points <= best.points && keep(entry.layout));
+  return pick ? { layout: pick.layout, points: pick.points } : { layout: best.layout, points: best.points };
 }
 
 // Par for named Exotics: the climb's best, improved by moving the Exotic or placing a dream piece by their home
@@ -831,14 +850,19 @@ function puzzleTail({ seed, week, ids, rarities, presets, answer, answerLayout, 
   if (decoys < PUZZLE_DECOYS[0]) return { problems: ['decoys'] };
   if (trayPieces() < PUZZLE_TRAY_PIECES[0] || trayPieces() > PUZZLE_TRAY_PIECES[1]) return { problems: ['tray-size'] };
   const puzzle = { ...base, tray, residents: chosen.residents };
-  const par = choices ? dreamPar(puzzle, findPar(puzzle, answerLayout, cache), Object.keys(choices), cache) : findPar(puzzle, answerLayout, cache);
+  const searched = findPar(puzzle, answerLayout, cache);
+  const best = choices ? dreamPar(puzzle, searched, Object.keys(choices), cache) : searched;
+  // Par states a share of the best by weekday, so a strong day is beatable and Monday more so
+  const dreamsKept = (layout) => !choices || scorePuzzleLayout(puzzle, layout, { cache, par: 0 }).evaluations.every((result) => !choices[result.id] || (result.dream && result.dream.met));
+  const par = statedPar(best, searched.found, parShare(PUZZLE_WEEK.indexOf(week), chosen.residents), dreamsKept);
   const parEvaluations = scorePuzzleLayout(puzzle, par.layout, { cache, par: 0 }).evaluations;
   if (!needsMet(parEvaluations)) return { problems: ['par-needs'] };
   // A named Exotic's dream must be one par meets
   if (choices && !parEvaluations.every((result) => !choices[result.id] || (result.dream && result.dream.met))) return { problems: ['exotic-dream'] };
   const startLayout = { pieces: [], residents: Object.fromEntries(chosen.residents.filter((resident) => resident.start !== null).map((resident) => [resident.id, resident.start])), ...(siteWires.connections.length > 0 ? { wires: siteWires } : {}) };
   const startPoints = scorePuzzleLayout(puzzle, startLayout, { cache, par: 0 }).score.points;
-  if (par.points < PAR_POINTS[0] || par.points > PAR_POINTS[1]) return { problems: ['par-range'] };
+  // The healthy range reads the search's best; the empty tray stays under half of the stated par
+  if (best.points < PAR_POINTS[0] || best.points > PAR_POINTS[1]) return { problems: ['par-range'] };
   if (startPoints > par.points * PAR_START_SHARE) return { problems: ['start-too-close'] };
   return { puzzle: { ...puzzle, par: { layout: par.layout, points: par.points }, start: { points: startPoints }, decoys } };
 }

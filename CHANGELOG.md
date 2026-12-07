@@ -92,6 +92,15 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - A Change skin button sits with Rotate and Remove for owned pieces, and saved designs have Apply as skin.
 - Residents living in your Arcology are marked In Arcology in the Collection, their cards show their perk symbols, and a Perks view lists every perk with its value and owner.
 - The Collection's sort and filter lists are readable, and the Controls box opens over the side panels and closes from its title.
+- In the Arcology scene, the buried water and power lines lie on the grass and slope down onto the plinth where the grass ends, instead of running under it.
+- The scrappy solar panel and scrappy water catcher are new modules: salvaged panels propped on a pallet with a taped battery box, and a tarp on poles draining into an open drum. Each one is put together a little differently depending on where you place it. Each has one outlet.
+- The water main is a new module: a banded steel tank on a pad with flanged outlets on three sides and its main line going down into the ground. It sits only on the plinth. The generator room and the water main each have exactly three outlets.
+- Tray cards and the inspector use these pieces' own names.
+- In the Arcology, Rotate and Change skin share the top row and Return to tray takes the whole second row.
+- Basic pieces such as the Home can wear your saved designs too. Every basic piece of that kind on your plinth takes the look; its ports, price and what it does stay the same. Apply as skin in the Collection lists them.
+- The In Arcology filter now finds residents housed in your Arcology before you file.
+- A resident with perks has a works permit card under their ID, with each perk written out in full. Perks no longer sit in the File.
+- Par is now a layout the search finds at a set share of its top score: about 85% on Monday and Tuesday, 90% midweek and 95% at the weekend, a little lower for each extra hate a rarer resident brings. Future Daily puzzles were made again; today's and earlier puzzles are unchanged.
 
 ## 0.3.3 (Dec 2, 2026)
 
