@@ -187,7 +187,7 @@ export function basicSkinGroup(key, skins = {}) {
   return basic ? { base: key, key, plain: basic.variant, variant: basic.variant, skin: skins[key] || null, basic: true, id: basic.id } : null;
 }
 
-// Skin button for a selected Arcology piece: 'owned' or 'basic' wear skins, null shows none
+// Skin role for a selected Arcology piece: 'owned' or 'basic' wear skins, null shows none
 export function skinRole(selected, groups) {
   if (!selected || selected.hub) return null;
   const key = variantKey(selected);

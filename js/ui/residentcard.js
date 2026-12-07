@@ -327,13 +327,16 @@ function permitCard(record, origin, id, perks) {
   ghost.append(avatarFigureEl({ ...record, rarity: origin.rarity }, `permit:${record.looks}`, PERMIT_PHOTO_SIZE, idPhotoFigure(record, origin.rarity)));
   const seal = node('span', 'permit-seal');
   seal.setAttribute('aria-hidden', 'true');
-  side.append(chip, ghost, seal);
+  side.append(ghost, seal);
   const main = node('div', 'permit-main');
   const facts = node('dl', 'permit-facts');
   field(facts, COPY.permitHolder, record.name, 'permit-holder');
   field(facts, COPY.permitNumber, permitNumber(id.number));
   field(facts, COPY.permitValid, COPY.permitValidWhere);
-  main.append(facts);
+  // Chip top right, across from the photo, like a smart card
+  const top = node('div', 'permit-top');
+  top.append(facts, chip);
+  main.append(top);
   main.append(node('h4', 'permit-label', COPY.permitEndorsements));
   const list = node('ul', 'permit-perks');
   for (const perk of perks.perks) {

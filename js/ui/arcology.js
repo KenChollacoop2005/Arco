@@ -8,7 +8,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
-  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinRole, skinTargetsOf, basicSkinGroup, basicLookSeeds,
+  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, basicSkinGroup, basicLookSeeds,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -479,12 +479,6 @@ export function setupArcology(app, hooks) {
   const groupOf = (selected) => groups.find((item) => item.key === variantKey(selected)) || basicSkinGroup(variantKey(selected), skins);
   const groupByBase = (base) => groups.find((item) => item.base === base) || basicSkinGroup(base, skins);
 
-  // Action row Change skin: {role, open}; owned and basic pieces open the drawer
-  function skinButton(selected) {
-    const role = here() ? skinRole(selected, groups) : null;
-    return { role, open: role ? skinOpener(selected) : null };
-  }
-
   // Groups a saved design can go on, owned or basic pieces in the plan, loading the Arcology quietly when needed
   async function skinTargets(designKey) {
     if (!hooks.api.user()) return [];
@@ -500,19 +494,6 @@ export function setupArcology(app, hooks) {
     if (group) wear(group, designKey);
     else pendingSkin = { base, key: designKey };
     hooks.goArcology();
-  }
-
-  // Skin drawer opener for a selected owned or basic piece, else null
-  function skinOpener(selected) {
-    if (!here() || !selected || !groupOf(selected)) return null;
-    return () => {
-      renderSkins();
-      skinPanel.hidden = false;
-      skinPanel.open = true;
-      skinPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      const first = skinPanel.querySelector('#skinCards [role="button"]');
-      if (first) first.focus();
-    };
   }
 
   // Every copy of the group wears the design; ids, spots and lines stay
@@ -637,5 +618,5 @@ export function setupArcology(app, hooks) {
     return new Set(plan ? Object.entries(plan.residents).filter(([, home]) => home !== null).map(([key]) => key) : []);
   }
 
-  return { refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinButton, skinTargets, skinFromCollection, housedKeys, refreshSupply: () => here() && renderSupply(), state: () => data };
+  return { refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, refreshSupply: () => here() && renderSupply(), state: () => data };
 }

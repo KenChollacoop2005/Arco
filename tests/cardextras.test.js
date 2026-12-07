@@ -70,12 +70,12 @@ test('the ID card front carries a perk tag per perk; none without perks', () => 
   assert.equal(plain.querySelector('.resident-id .perk-tag'), null);
 });
 
-// Ken, Run F4M: the skin button moves to the main button row as Change skin (was: a Skin button in the inspector head)
-test('Change skin sits in the main action row, Arcology only, and the inspector head has no skin button', () => {
+// Ken, round 3: the Skin drawer is the way in, so the action row is Rotate and Return to tray again (was: a Change skin button)
+test('the action row has no Change skin button and the inspector head has no skin button', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const row = html.slice(html.indexOf('<div class="button-grid">', html.indexOf('id="buildRotate"') - 200), html.indexOf('id="actionNote"'));
-  assert.ok(/id="changeSkin"[^>]*data-copy="arcologySkinButton"/.test(row) && row.includes('arcology-only" id="changeSkin"'));
-  assert.equal(COPY.arcologySkinButton, 'Change skin');
+  assert.ok(!html.includes('id="changeSkin"'));
+  assert.equal(COPY.arcologySkinButton, undefined);
+  assert.ok(!css.includes('#changeSkin'));
   const body = document.createElement('div');
   const variant = { ...normalizeVariant({ family: 'housing', fp: '1x1', h: 1, seed: 5, mask: 15, roof: false }), id: 1000, x: 0, y: 0, z: 0, rot: 0 };
   createInspector(body, 'test.inspector', { fresh: () => true }).render({ structure: { modules: [variant], seed: 's' }, bricks: 9, printOf: () => null, socketsOf: () => null }, variant);
@@ -165,9 +165,18 @@ test('a resident with perks gets a works permit card between the ID and Equip, w
   assert.deepEqual([...plain.querySelector('.resident-id-col').children].map((child) => child.className.split(' ')[0]), ['resident-id', 'id-card-actions']);
 });
 
-// Ken, round 2: Rotate and Change skin share the first row; Return to tray spans the second
-test('in the Arcology, Change skin comes before Return to tray, which then spans the row', () => {
+// Ken, round 3: the photo leads the permit's side column and the chip sits top right beside the facts
+test('the works permit puts the photo at the top of its side and the chip after the facts', () => {
+  const body = document.createElement('div');
+  renderResidentCard(body, record('p3', 'rare'), { nameOf: (id) => id, equipped: () => false, equip: async () => ({ ok: true }), perks: { perks: [{ id: 'steady', values: { rent: 4 } }], prefers: null } });
+  const permit = body.querySelector('.resident-permit');
+  assert.deepEqual([...permit.querySelector('.permit-side').children].map((child) => child.className), ['permit-photo', 'permit-seal']);
+  assert.deepEqual([...permit.querySelector('.permit-top').children].map((child) => child.className), ['permit-facts', 'permit-chip']);
+});
+
+// Ken, round 3: the action box sits above the Skin drawer
+test('the action box comes before the Skin drawer in the side panel', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(html.indexOf('id="buildRotate"') < html.indexOf('id="changeSkin"') && html.indexOf('id="changeSkin"') < html.indexOf('id="buildReturn"'));
-  assert.ok(css.includes("body[data-mode='arcology'] #changeSkin:not([hidden]) ~ #buildReturn { grid-column: 1 / -1; }"));
+  assert.ok(html.indexOf('class="panel action-panel"') < html.indexOf('id="skinPanel"'));
+  assert.ok(html.indexOf('id="skinPanel"') < html.indexOf('id="residentPanel"'));
 });

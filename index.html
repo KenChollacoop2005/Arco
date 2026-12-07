@@ -341,6 +341,17 @@
       </div>
     </details>
     </section>
+    <!-- Action box, then the Skin drawer and the Resident drawer last on the right -->
+    <section class="panel action-panel" aria-label="Module actions">
+      <div class="button-grid">
+        <button type="button" class="plain" id="buildRotate" data-copy="rotate" disabled></button>
+        <button type="button" class="plain sandbox-only" id="buildDelete" data-copy="remove" disabled></button>
+        <button type="button" class="plain puzzle-only" id="buildReturn" data-copy="returnToTray" disabled></button>
+        <button type="button" class="plain sandbox-only" id="duplicateModule" data-copy="duplicate" disabled></button>
+        <button type="button" class="primary sandbox-only" id="saveModule" data-copy="save" disabled></button>
+      </div>
+      <p class="hint action-note" id="actionNote" hidden></p>
+    </section>
     <!-- Skin drawer: an owned piece in the Arcology wears a saved design -->
     <details class="panel skin-panel arcology-only" id="skinPanel" data-drawer-key="arco.drawer.skin" data-drawer-default="open" hidden>
       <summary data-copy="arcologySkin"></summary>
@@ -349,18 +360,6 @@
         <p class="hint" data-copy="arcologySkinNote"></p>
       </div>
     </details>
-    <!-- Action box, then the Resident drawer last on the right -->
-    <section class="panel action-panel" aria-label="Module actions">
-      <div class="button-grid">
-        <button type="button" class="plain" id="buildRotate" data-copy="rotate" disabled></button>
-        <button type="button" class="plain sandbox-only" id="buildDelete" data-copy="remove" disabled></button>
-        <button type="button" class="plain arcology-only" id="changeSkin" data-copy="arcologySkinButton" hidden></button>
-        <button type="button" class="plain puzzle-only" id="buildReturn" data-copy="returnToTray" disabled></button>
-        <button type="button" class="plain sandbox-only" id="duplicateModule" data-copy="duplicate" disabled></button>
-        <button type="button" class="primary sandbox-only" id="saveModule" data-copy="save" disabled></button>
-      </div>
-      <p class="hint action-note" id="actionNote" hidden></p>
-    </section>
     <section class="panel resident-panel" id="residentPanel" aria-label="Resident" hidden>
       <div class="drawer-body">
         <div class="resident-nav" id="residentNav">

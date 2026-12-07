@@ -501,8 +501,7 @@ export const COPY = {
   puzzleLoadingInfinite: 'Making a puzzle. This takes a few seconds.',
   puzzleLoadFailed: 'The puzzle failed to load. Try again.',
   puzzleSubmit: 'Submit',
-  arcologySkinButton: 'Change skin', // draft: action row button that opens the skin drawer for an owned piece
-  residentInArcology: 'In Arcology', // draft: marker on an owned resident card while they live there
+  residentInArcology: 'In Arcology', // draft: label of the home icon on an owned resident card while they live there
   perksView: 'Perks', // draft: Collection button, a card per perk
   perksViewBack: 'Residents', // draft: back to the resident cards
   perksViewEmpty: 'No perks among these residents yet.', // draft

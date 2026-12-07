@@ -22,11 +22,16 @@ const cards = (records) => {
   return list.children;
 };
 
-// Ken, Run F4M: deployed residents carry an In Arcology marker in the Collection
-test('owned resident cards say In Arcology while deployed, and only then', () => {
+// Ken, round 3: a small green home top right while in the Arcology (was: an In Arcology text tag)
+test('owned resident cards show a green home icon while in the Arcology, and only then', () => {
   const [deployed, resting] = cards([record('a', { deployed: true }), record('b')]);
-  assert.equal(deployed.querySelector('.card-deployed').textContent, COPY.residentInArcology);
-  assert.equal(resting.querySelector('.card-deployed'), null);
+  const homes = (card) => card.all.filter((child) => (child.getAttribute('class') || '').split(' ').includes('trait-home'));
+  assert.equal(homes(deployed).length, 1);
+  assert.equal(homes(deployed)[0].getAttribute('aria-label'), COPY.residentInArcology);
+  assert.equal(homes(resting).length, 0);
+  assert.equal(deployed.querySelector('.card-deployed'), null);
+  assert.ok(css.includes('.trait-home { --icon: var(--pass); }'));
+  assert.ok(css.includes('.resident-card > .trait-home { position: absolute; z-index: 1; top: 5px; right: 5px;'));
 });
 
 // Ken, Run F4M: Collection cards show the same perk symbol as the Arcology tray

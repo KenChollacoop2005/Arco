@@ -22,6 +22,7 @@ const ICON_PATHS = {
   hate: { shape: 'M8 1.8l6.8 12.2H1.2z', mark: 'M8 6.2v3.6M8 11.6v0.2' },
   dream: { shape: 'M8 1.2l2 4.3l4.7 0.6l-3.4 3.3l0.8 4.7L8 11.9l-4.1 2.2l0.8-4.7L1.3 6.1L6 5.5z', mark: '' },
   perk: { shape: 'M8 1.3l5.8 3.35v6.7L8 14.7l-5.8-3.35v-6.7z', mark: 'M8 5.4v5.2M5.4 8h5.2' },
+  home: { shape: 'M8 1.6L1.4 7.4h2v7h9.2v-7h2z', mark: 'M6.5 14.4v-4.2h3v4.2' },
 };
 
 // Perks of a record away from the Arcology: rolled, never at work
@@ -156,8 +157,8 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
     tag.dataset.rarity = rarity;
     card.append(tag, image, node('strong', 'card-name resident-name', record.name));
-    // An owned resident living in the Arcology says so
-    if (record.deployed) card.append(node('span', 'card-deployed', COPY.residentInArcology));
+    // An owned resident living in the Arcology: a small green home top right
+    if (record.deployed) card.append(traitIcon('home', true, COPY.residentInArcology));
     const extra = extraOf ? extraOf(record) : null;
     const perks = extra ? extra.perks : restingPerks(record);
     card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks), meter(record.home === null ? null : evaluation));
