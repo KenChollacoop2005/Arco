@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
+import { PIVOT_OFF_MM, WIRE_PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd } from '../core/wiring.js';
 import { attachFx } from '../core/fx.js';
@@ -211,7 +211,8 @@ export function setupLines(app, hooks) {
     if (corner && (drawing.type !== 'water' || pipeOk(corner.point))) {
       return { point: corner.point, port: null, wrap: corner.point.map((value, axis) => value + corner.round[axis] * CORNER_STUB_MM) };
     }
-    const raw = surface.point.map((value, axis) => value + surface.normal[axis] * PIVOT_OFF_MM);
+    // Wires lie close on the wall; pipes keep their standoff
+    const raw = surface.point.map((value, axis) => value + surface.normal[axis] * (drawing.type === 'water' ? PIVOT_OFF_MM : WIRE_PIVOT_OFF_MM));
     if (drawing.type !== 'water') return { point: raw, port: null };
     // Straight runs when the cursor is close to one, else a slant along the wall
     const runs = pipeRuns(last, raw);

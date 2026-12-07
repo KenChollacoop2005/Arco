@@ -1,4 +1,5 @@
 import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
+import { quickClick } from './core/pointer.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
 import { COPY } from './ui/copy.js';
@@ -156,6 +157,7 @@ const TIME_SETTING = 'arco.timeOfDay'; // time of day stop, one for every tab
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const PIN_HIT_PX = 12; // right-click reach around a resident pin
 const RIGHT_CLICK_SLOP_PX = 5; // a right press that moves further is a pan
+const RIGHT_TAP_MS = 200; // a right press released sooner, unmoved, is a click
 
 const generator = createWorkerClient(new URL('./workers/generate.worker.js', import.meta.url));
 const solids = createWorkerClient(new URL('./workers/solids.worker.js', import.meta.url));
@@ -716,7 +718,7 @@ const residentPanel = setupResidentPanel(app, residents, {
 // Right-click picks up; Shift removes; drag pans
 let rightDown = null;
 canvas.addEventListener('pointerdown', (event) => {
-  if (event.button === 2) rightDown = [event.clientX, event.clientY];
+  if (event.button === 2) rightDown = { x: event.clientX, y: event.clientY, time: performance.now() };
 });
 // Housed resident whose pin is under the pointer
 function pinAt(event) {
@@ -737,13 +739,14 @@ canvas.addEventListener('contextmenu', (event) => {
   const start = rightDown;
   rightDown = null;
   if (lineTool.drawing()) {
-    lineTool.rightClick();
+    // A quick still click undoes a bend; a held or dragged right button only moves the camera
+    if (quickClick(start, [event.clientX, event.clientY], performance.now(), RIGHT_TAP_MS, RIGHT_CLICK_SLOP_PX)) lineTool.rightClick();
     event.preventDefault();
     event.stopPropagation();
     return;
   }
   if (builder.holding() || residentPanel.placing() !== null || app.mode === 'drawing' || app.mode === 'collection') return;
-  if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > RIGHT_CLICK_SLOP_PX) return;
+  if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > RIGHT_CLICK_SLOP_PX) return;
   // Shift takes the module away at once instead of carrying it
   if (event.shiftKey) {
     const id = picker.idAt(event);
