@@ -8,6 +8,7 @@ import { PROGRESS_KEY, progressRecord, parseProgress, progressFor, restoreProgre
 import { assignmentsOf } from '../core/roster.js';
 import { easternDate } from '../core/daily.js';
 import { layoutModules, anchorIds } from '../core/puzzle.js';
+import { FAMILIES } from '../core/catalog.js';
 import { emptyWiring, parseWiring } from '../core/wiring.js';
 
 // The site's own lines, as the puzzle arrives
@@ -46,6 +47,18 @@ const EMPTY_BUILD = { modules: [], undoStack: [], redoStack: [], cap: Infinity, 
 // Puzzle tab: Daily and Infinite worlds parked beside the sandbox
 // hooks: builder, residents, moduleView, showBuild(list), loader({kind, seed}, onPart), readSetting, writeSetting, storage, onEmptySandbox(),
 // onLoad(phase, value): open with the kind, tries while generating, arrived with the game, failed
+// A blocked check in words: the rule and the line or module it fails on
+export function problemText(state) {
+  if (!state || !state.problem) return '';
+  const plain = COPY.puzzleProblems[state.problem] || state.problem;
+  const template = COPY.puzzleProblemDetails[state.problem];
+  const detail = state.detail;
+  if (!template || !detail) return plain;
+  const name = detail.family && FAMILIES[detail.family] ? FAMILIES[detail.family].label.toLowerCase() : '';
+  const rule = (COPY.wireReasons[detail.reason] || detail.reason || '').toLowerCase();
+  return template.replace(/\{(\w+)\}/g, (match, key) => String({ type: COPY.wireTypes[detail.type] || COPY.wireTypes.line, number: (detail.index || 0) + 1, rule, name, reason: (detail.reason || '').toLowerCase() }[key] ?? match));
+}
+
 // Submit's label: plain, or why it is locked, naming the failing check
 export function submitLabel(report, showingPar = false) {
   const problem = report && !report.valid && !showingPar ? submitStatus(report).problem : null;
@@ -189,7 +202,9 @@ export function setupPuzzle(app, hooks) {
     else if (!current) check.textContent = loading.has(app.world) ? '' : COPY.puzzleScoring;
     else {
       const state = submitStatus(report);
-      check.textContent = state.ready ? COPY.puzzleReady : COPY.puzzleProblems[state.problem] || state.problem || '';
+      check.textContent = state.ready ? COPY.puzzleReady : problemText(state);
+      // The line a blocked Submit names is lit in the scene
+      if (hooks.flagLine) hooks.flagLine(!state.ready && state.problem === 'bad-wire' && state.detail ? state.detail.points : null);
     }
     const label = submitLabel(current ? report : null, app.showingPar);
     submit.textContent = label.text;

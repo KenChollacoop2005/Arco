@@ -126,6 +126,8 @@ export function layoutModules(puzzle, layout) {
 export const sameSpot = (instance, move) => !!instance && move.cell[0] === instance.x && move.cell[1] === instance.y && move.cell[2] === instance.z;
 const cellOk = (entry) => Array.isArray(entry.cell) && entry.cell.length === 3 && entry.cell.every(Number.isInteger) && Number.isInteger(entry.rot);
 
+const byIdOf = (modules, id) => modules.find((instance) => instance.id === id) || null;
+
 // Validity of a submitted layout: anchors kept, tray counts, placement, stability, homes with room
 // baseOf: makes or finds the serviceBase of the layout's modules
 // effectsOf(modules): perk and amenity effects for this layout (Arcology and Infinite), or none
@@ -159,9 +161,22 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
   // Pieces and moved site pieces first, then site
   const moved = (instance) => instance.id >= PIECE_ID_BASE || !!(layout.site && layout.site[instance.id]);
   const ordered = [...modules.filter(moved), ...modules.filter((instance) => !moved(instance))];
+  // Details name the failing check's module or line for the Submit message
+  const details = {};
   const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok);
-  if (broken) problems.push(moved(broken) ? 'placement' : 'site-broken');
-  if (problems.length === 0 && checkStability(modules.map(toBody)).status !== 'pass') problems.push('unstable');
+  if (broken) {
+    problems.push(moved(broken) ? 'placement' : 'site-broken');
+    details[moved(broken) ? 'placement' : 'site-broken'] = { module: broken.id, family: broken.family, reason: checkPlacement(world, broken, { stream, ignoreCap: true, freeSides: true }).reason };
+  }
+  if (problems.length === 0) {
+    const stability = checkStability(modules.map(toBody));
+    if (stability.status !== 'pass') {
+      problems.push('unstable');
+      const fallen = [...stability.modules].find(([, entry]) => entry.status === 'fail');
+      const id = fallen ? Number(fallen[0]) : null;
+      if (id !== null && byIdOf(modules, id)) details.unstable = { module: id, family: byIdOf(modules, id).family };
+    }
+  }
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const known = new Map(puzzle.residents.map((resident) => [resident.id, resident]));
   const count = new Map();
@@ -184,9 +199,13 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
   if (!unsound && !wiringEmpty(wiring)) {
     const base = baseOf(modules);
     if (effects) attachFx(base.modules, effects);
-    if (wiringProblems(base, wiring).length > 0) problems.push('bad-wire');
+    const lines = wiringProblems(base, wiring);
+    if (lines.length > 0) {
+      problems.push('bad-wire');
+      details['bad-wire'] = lines[0];
+    }
   }
-  return { ok: problems.length === 0, problems: [...new Set(problems)], ...(effects ? { effects } : {}) };
+  return { ok: problems.length === 0, problems: [...new Set(problems)], details, ...(effects ? { effects } : {}) };
 }
 
 // Perk and amenity effects of a layout; puzzle.effects: {arcology, residents: {id: {rarity, perks, notice}}, owned: {pieceKey: {rarity, seed, special}}, previous}
@@ -230,7 +249,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
   // The Daily has no effects; the Arcology and Infinite set puzzle.effects
   const effectsOf = puzzle.effects ? (modules) => layoutEffects(puzzle, layout, modules) : null;
   const validity = validateLayout(puzzle, layout, { baseOf, effectsOf });
-  if (!validity.ok) return { valid: false, problems: validity.problems, score: null, evaluations: [] };
+  if (!validity.ok) return { valid: false, problems: validity.problems, details: validity.details || {}, score: null, evaluations: [] };
   const effects = validity.effects || null;
   const modules = attachFx(layoutModules(puzzle, layout), effects);
   const base = layout.wires ? baseOf(modules) : null;

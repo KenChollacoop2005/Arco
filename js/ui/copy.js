@@ -523,6 +523,13 @@ export const COPY = {
     'home-full': 'A home has too many residents',
     'unknown-resident': 'Someone here is not part of this puzzle',
   },
+  // Draft: a blocked Submit names the rule and the line or module it fails on
+  puzzleProblemDetails: {
+    'bad-wire': '{type} {number} breaks a line rule: {rule}',
+    placement: 'Placement check failed on the {name}: {reason}',
+    'site-broken': 'Placement check failed on the site {name}: {reason}',
+    unstable: 'Stability check failed: the {name} does not stand',
+  },
   scoreLabel: 'Points',
   scoreTitle: 'Score',
   scorePts: 'pts',

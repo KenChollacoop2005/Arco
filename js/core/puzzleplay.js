@@ -154,7 +154,7 @@ export function playScore(puzzle, layout, { preview = null, cache = new Map() } 
       previews[home] = looseScore(puzzle, moved, cache).score.raw;
     }
   }
-  return { valid: checked.valid, problems: checked.problems, score, evaluations, previews };
+  return { valid: checked.valid, problems: checked.problems, details: checked.details || {}, score, evaluations, previews };
 }
 
 // Problems in the order a player should fix them
@@ -165,5 +165,5 @@ export function submitStatus(report) {
   if (!report) return { ready: false, problem: null };
   if (report.valid) return { ready: true, problem: null };
   const ranked = [...report.problems].sort((first, second) => PROBLEM_ORDER.indexOf(first) - PROBLEM_ORDER.indexOf(second));
-  return { ready: false, problem: ranked[0] || null };
+  return { ready: false, problem: ranked[0] || null, detail: (report.details || {})[ranked[0]] || null };
 }

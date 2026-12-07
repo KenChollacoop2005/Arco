@@ -313,5 +313,12 @@ export function checkWiring(base, wiring) {
 // Manual connections that break the rules, as indices, for the validator
 export function wiringProblems(base, wiring) {
   if (wiringEmpty(wiring)) return [];
-  return checkWiring(base, wiring).connections.map((result, index) => (result.ok ? null : { index, reason: result.reason })).filter(Boolean);
+  const portAt = (end) => base.mounts.find((port) => port.module === end.module && port.index === end.index) || null;
+  // Points for a highlight: the two ports and the bends between
+  const pointsOf = (result) => {
+    const ends = [portAt(result.a), portAt(result.b)];
+    if (ends.some((port) => !port)) return result.points || [];
+    return [ends[0].position, ...(result.pivots || []), ends[1].position];
+  };
+  return checkWiring(base, wiring).connections.map((result, index) => (result.ok ? null : { index, reason: result.reason, type: result.type, a: result.a, b: result.b, points: pointsOf(result) })).filter(Boolean);
 }

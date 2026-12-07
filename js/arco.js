@@ -662,7 +662,8 @@ async function scoreResidents(payload) {
   const back = (home) => (home === null ? null : fromLayout.get(home) || home);
   const previews = Object.fromEntries(Object.entries(report.previews).map(([home, value]) => [back(Number(home)), value]));
   const evaluations = report.evaluations.map((entry) => ({ ...entry, home: back(entry.home) }));
-  return { ...report, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
+  const details = Object.fromEntries(Object.entries(report.details || {}).map(([problem, detail]) => [problem, detail.module !== undefined ? { ...detail, module: back(detail.module) } : detail]));
+  return { ...report, details, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
 }
 // The Arcology refuses taking out a resident whose rent the build needs
 // The Arcology's homes take wards and packed rooms
@@ -948,7 +949,19 @@ app.modeListeners.push((mode) => loadingCard.setTab(mode === 'puzzle'));
 app.analysisListeners.push(() => {
   if (app.puzzle && app.mode === 'puzzle') loadingCard.built(app.puzzle);
 });
+// A blocked Submit lights the line it names; null clears only that light
+let lineFlagged = false;
+function flagLine(points) {
+  if (points && points.length > 1) {
+    portMarks.setSelected(points);
+    lineFlagged = true;
+  } else if (lineFlagged) {
+    portMarks.setSelected(null);
+    lineFlagged = false;
+  }
+}
 const puzzle = setupPuzzle(app, {
+  flagLine,
   builder,
   residents,
   moduleView: modules,
@@ -1072,6 +1085,7 @@ const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (t
 ownedArchive = setupOwnedArchive(app, { api, archive, showroom, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward), reducedMotion: () => reducedMotion, goArcology: () => setMode('arcology') } });
 // Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
 arcology = setupArcology(app, {
+  flagLine,
   api,
   puzzleUi: puzzle,
   builder,

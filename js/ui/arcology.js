@@ -11,7 +11,8 @@ import {
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
-import { trayLeft, layoutOf } from '../core/puzzleplay.js';
+import { trayLeft, layoutOf, submitStatus } from '../core/puzzleplay.js';
+import { problemText } from './puzzle.js';
 import { layoutModules } from '../core/puzzle.js';
 import { assignmentsOf, happiness } from '../core/roster.js';
 import { rarityOf } from '../core/rarity.js';
@@ -368,7 +369,9 @@ export function setupArcology(app, hooks) {
       }
     }
     if (!report.valid) {
-      say(COPY.puzzleProblems[report.problems[0]] || report.problems[0]);
+      const state = submitStatus(report);
+      say(problemText(state));
+      if (hooks.flagLine && state.problem === 'bad-wire' && state.detail) hooks.flagLine(state.detail.points);
       return;
     }
     const spec = ownedSpec();
