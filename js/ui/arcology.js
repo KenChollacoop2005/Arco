@@ -8,7 +8,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
-  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart,
+  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinRole, skinTargetsOf,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -74,6 +74,7 @@ export function setupArcology(app, hooks) {
   let message = '';
   let entered = false;
   let coreCell = ARCOLOGY_CORE.cell;
+  let pendingSkin = null;
 
   const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
   const liveResidents = () => (data ? data.residents : []);
@@ -174,6 +175,10 @@ export function setupArcology(app, hooks) {
   function install(raw) {
     const plan = cleanPlan(raw) || { pieces: [], residents: {}, wires: emptyWiring(), skins: {} };
     skins = { ...plan.skins };
+    // A design picked in the Collection goes on as the world opens
+    const picked = pendingSkin;
+    if (picked) skins[picked.base] = picked.key;
+    pendingSkin = null;
     coreCell = coreCellOf(plan) || ARCOLOGY_CORE.cell;
     const records = recordsFor(plan);
     makePuzzle(records);
@@ -183,8 +188,9 @@ export function setupArcology(app, hooks) {
     const homes = recordsFor(kept);
     hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring()), records: homes });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
-    lastSaved = JSON.stringify(kept);
+    lastSaved = picked ? '' : JSON.stringify(kept);
     render();
+    if (picked) queueSave();
   }
 
   // The plans on show now, as the server stores them
@@ -467,7 +473,28 @@ export function setupArcology(app, hooks) {
     if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
   }
 
-  // Inspector Skin button: opens the skin drawer for a selected owned piece, else null
+  // Action row Change skin: {role, open}; owned pieces open the drawer, basic pieces say why not
+  function skinButton(selected) {
+    const role = here() ? skinRole(selected, groups) : null;
+    return { role, open: role === 'owned' ? skinOpener(selected) : null };
+  }
+
+  // Owned groups a saved design can go on, loading the Arcology quietly when needed
+  async function skinTargets(designKey) {
+    if (!hooks.api.user()) return [];
+    if (!data) await load({ show: false });
+    return data ? skinTargetsOf(designs()[designKey], ownedGroups(data.pieces, skins, designs())) : [];
+  }
+
+  // Collection Apply as skin: the group wears the design and the Arcology opens on it
+  function skinFromCollection(base, designKey) {
+    const group = here() ? groups.find((item) => item.base === base) : null;
+    if (group) wear(group, designKey);
+    else pendingSkin = { base, key: designKey };
+    hooks.goArcology();
+  }
+
+  // Skin drawer opener for a selected owned piece, else null
   function skinOpener(selected) {
     if (!here() || !selected || !groups.some((item) => item.key === variantKey(selected))) return null;
     return () => {
@@ -525,6 +552,13 @@ export function setupArcology(app, hooks) {
     // A parked Arcology comes back as it was, undo included
     if (!data) load();
     else if (!hooks.puzzleUi.showWorld(WORLD)) install(data.arcology.draft || data.arcology.filed);
+    // A parked world takes a design picked in the Collection now
+    const picked = pendingSkin && here() ? groups.find((item) => item.base === pendingSkin.base) : null;
+    if (picked) {
+      const key = pendingSkin.key;
+      pendingSkin = null;
+      wear(picked, key);
+    }
     render();
   });
   app.structureListeners.push((result, phase) => {
@@ -573,5 +607,5 @@ export function setupArcology(app, hooks) {
     return homeFits({ ...instance, id: layoutId }, occupants.map((record) => rarityOf(record)), effects.homes);
   }
 
-  return { refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinOpener, refreshSupply: () => here() && renderSupply(), state: () => data };
+  return { refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinButton, skinTargets, skinFromCollection, refreshSupply: () => here() && renderSupply(), state: () => data };
 }

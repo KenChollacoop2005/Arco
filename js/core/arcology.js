@@ -175,6 +175,17 @@ export function skinVariant(variant, design) {
 // The plain variant a skinned piece reads its ports from
 export const portVariant = (variant) => (variant.sk === undefined ? variant : normalizeVariant({ ...variant, sk: undefined, mask: 0 }));
 
+// Skin button for a selected Arcology piece: 'owned' wears skins, 'basic' cannot, null shows none
+export function skinRole(selected, groups) {
+  if (!selected || selected.hub) return null;
+  const key = variantKey(selected);
+  if (groups.some((group) => group.key === key)) return 'owned';
+  return basicByKey(key) ? 'basic' : null;
+}
+
+// Owned groups a saved design fits: same family and footprint
+export const skinTargetsOf = (design, groups) => (design ? groups.filter((group) => group.plain.family === design.family && group.plain.fp === design.fp) : []);
+
 // Owned pieces grouped by their plain key: copies, ids and the variant worn now
 // skins: plain key to design id; designs: design id to {family, fp, seed, faces}
 export function ownedGroups(pieces, skins = {}, designs = {}) {

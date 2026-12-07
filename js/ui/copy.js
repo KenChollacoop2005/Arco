@@ -501,7 +501,13 @@ export const COPY = {
   puzzleLoadingInfinite: 'Making a puzzle. This takes a few seconds.',
   puzzleLoadFailed: 'The puzzle failed to load. Try again.',
   puzzleSubmit: 'Submit',
-  arcologySkinButton: 'Skin', // draft: inspector button that opens the skin drawer for an owned piece
+  arcologySkinButton: 'Change skin', // draft: action row button that opens the skin drawer for an owned piece
+  arcologySkinBasic: 'Skins go on pieces you own. This is a basic piece.', // draft: why Change skin is off
+  applySkin: 'Apply as skin', // draft: Collection button, a saved design onto an owned Arcology piece
+  applySkinNone: 'You own no {family} piece of this size yet.', // draft
+  applySkinSignIn: 'Sign in to put skins on your Arcology pieces.', // draft
+  applySkinPick: 'Wear it on:', // draft: heading over the owned pieces to choose from
+  applySkinGroup: '{family}, {rarity}, {copies} built or held', // draft: one owned piece choice
   idPerks: 'Perks', // draft: label read out for the perk tags on the ID card front
   residentRent: 'Rent {rent}', // draft: a deployed Arcology resident's rent on their card
   puzzleSubmitBlocked: "Can't submit: {reason}", // draft: a locked Submit says which check fails

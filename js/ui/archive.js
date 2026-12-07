@@ -26,7 +26,7 @@ const SORTS = {
 const asModules = (entries) => entries.map((entry, index) => ({ ...entry.variant, id: index + 1, x: index * EXPORT_SPACING_CELLS, y: 0, z: 0, rot: 0 }));
 
 // Collection page: inventory grid, showroom and the shared inspector
-export function setupArchive(app, { collectionPanel, moduleView, showroom, exporter, onPlace, readSetting, writeSetting, residentCount = () => 0, onModule = () => {} }) {
+export function setupArchive(app, { collectionPanel, moduleView, showroom, exporter, onPlace, readSetting, writeSetting, residentCount = () => 0, onModule = () => {}, skinTargets = async () => [], applySkin = () => {}, signedIn = () => false }) {
   const query = (selector) => document.querySelector(selector);
   const list = query('#collectionList');
   const search = query('#archiveSearch');
@@ -59,7 +59,8 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
   // Shows one saved module on the showroom plinth
   function show(entry) {
     shownKey = entry ? entry.key : '';
-    for (const id of ['#archivePlace', '#archiveStl', '#archiveDelete']) query(id).disabled = !entry;
+    for (const id of ['#archivePlace', '#archiveStl', '#archiveDelete', '#archiveSkin']) query(id).disabled = !entry;
+    query('#archiveSkinPick').hidden = true;
     refreshInspector();
     if (!entry) {
       showroom.show(null, null);
@@ -113,6 +114,26 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
     const entry = shownEntry();
     if (entry && !onPlace(entry)) showToast(COPY.placeRefused);
   });
+  // Apply as skin: one matching owned piece wears it at once; several give a short pick list
+  query('#archiveSkin').addEventListener('click', async () => {
+    const entry = shownEntry();
+    const pick = query('#archiveSkinPick');
+    if (!entry) return;
+    if (!signedIn()) return showToast(COPY.applySkinSignIn);
+    const targets = await skinTargets(entry.key);
+    if (targets.length === 0) return showToast(fill(COPY.applySkinNone, { family: FAMILIES[entry.variant.family].label }));
+    if (targets.length === 1) return applySkin(targets[0].base, entry.key);
+    pick.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: COPY.applySkinPick }));
+    for (const group of targets) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: fill(COPY.applySkinGroup, { family: FAMILIES[group.plain.family].label, rarity: COPY.rarityNames[group.rarity] || group.rarity, copies: group.copies }) });
+      button.addEventListener('click', () => {
+        pick.hidden = true;
+        applySkin(group.base, entry.key);
+      });
+      pick.append(button);
+    }
+    pick.hidden = false;
+  });
   query('#archiveDelete').addEventListener('click', async (event) => {
     const entry = shownEntry();
     if (entry && (await confirmAt(event.currentTarget, COPY.confirmDeleteModule))) collectionPanel.remove(entry.key);
@@ -136,7 +157,8 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
   // An owned piece on the showroom plinth; saved design actions stay off
   async function showPiece(variant) {
     shownKey = '';
-    for (const id of ['#archivePlace', '#archiveStl', '#archiveDelete']) query(id).disabled = true;
+    for (const id of ['#archivePlace', '#archiveStl', '#archiveDelete', '#archiveSkin']) query(id).disabled = true;
+    query('#archiveSkinPick').hidden = true;
     inspector.render({ printOf: () => null, socketsOf: () => null, fit: app.fit }, variant);
     render();
     if (app.mode !== 'collection') return;

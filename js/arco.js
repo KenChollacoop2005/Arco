@@ -249,6 +249,18 @@ const selectedModule = () => {
   return app.structure && lastId ? app.structure.modules.find((instance) => instance.id === lastId) || null : null;
 };
 
+// Change skin: owned Arcology pieces open the skin drawer; basic pieces show it off with the reason
+let skinOpen = null;
+function refreshSkinButton(selected) {
+  const button = query('#changeSkin');
+  const { role, open } = arcology ? arcology.skinButton(selected) : { role: null, open: null };
+  skinOpen = open;
+  button.hidden = !role;
+  button.disabled = !open;
+  button.title = role === 'basic' ? COPY.arcologySkinBasic : '';
+}
+query('#changeSkin').addEventListener('click', () => skinOpen && skinOpen());
+
 // Duplicate reads Unselect while a copy is held
 function refreshDuplicate() {
   const button = query('#duplicateModule');
@@ -261,7 +273,8 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, skin: arcology ? arcology.skinOpener(selected) : null }, selected);
+  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null }, selected);
+  refreshSkinButton(selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -934,6 +947,9 @@ const archive = setupArchive(app, {
   exporter,
   readSetting,
   writeSetting,
+  skinTargets: (key) => (arcology ? arcology.skinTargets(key) : Promise.resolve([])),
+  applySkin: (base, key) => arcology && arcology.skinFromCollection(base, key),
+  signedIn: () => !!api.user(),
   onPlace(entry) {
     setMode('generate');
     query('#buildDrawer').open = true;
@@ -1100,6 +1116,7 @@ arcology = setupArcology(app, {
   flows: () => (app.analysis ? app.analysis.flows : null),
   select: (id) => select(id, false),
   selected: selectedModule,
+  goArcology: () => setMode('arcology'),
 });
 app.analysisListeners.push(() => arcology.refreshSupply());
 // The account's Daily stats; device days it never stored are dropped

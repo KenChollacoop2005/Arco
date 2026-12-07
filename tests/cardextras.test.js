@@ -70,19 +70,16 @@ test('the ID card front carries a perk tag per perk; none without perks', () => 
   assert.equal(plain.querySelector('.resident-id .perk-tag'), null);
 });
 
-test('an owned Arcology piece shows a Skin button in the inspector that opens the drawer', () => {
+// Ken, Run F4M: the skin button moves to the main button row as Change skin (was: a Skin button in the inspector head)
+test('Change skin sits in the main action row, Arcology only, and the inspector head has no skin button', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const row = html.slice(html.indexOf('<div class="button-grid">', html.indexOf('id="buildRotate"') - 200), html.indexOf('id="actionNote"'));
+  assert.ok(/id="changeSkin"[^>]*data-copy="arcologySkinButton"/.test(row) && row.includes('arcology-only" id="changeSkin"'));
+  assert.equal(COPY.arcologySkinButton, 'Change skin');
   const body = document.createElement('div');
-  const inspector = createInspector(body, 'test.inspector', { fresh: () => true });
   const variant = { ...normalizeVariant({ family: 'housing', fp: '1x1', h: 1, seed: 5, mask: 15, roof: false }), id: 1000, x: 0, y: 0, z: 0, rot: 0 };
-  let opened = 0;
-  inspector.render({ structure: { modules: [variant], seed: 's' }, bricks: 9, printOf: () => null, socketsOf: () => null, skin: () => { opened += 1; } }, variant);
-  const button = body.querySelector('.inspector-skin');
-  assert.equal(button.textContent, COPY.arcologySkinButton);
-  button.click();
-  assert.equal(opened, 1);
-  const plain = document.createElement('div');
-  createInspector(plain, 'test.inspector', { fresh: () => true }).render({ structure: { modules: [variant], seed: 's' }, bricks: 9, printOf: () => null, socketsOf: () => null }, variant);
-  assert.equal(plain.querySelector('.inspector-skin'), null, 'basic pieces have no Skin button');
+  createInspector(body, 'test.inspector', { fresh: () => true }).render({ structure: { modules: [variant], seed: 's' }, bricks: 9, printOf: () => null, socketsOf: () => null }, variant);
+  assert.equal(body.querySelector('.inspector-skin'), null);
 });
 
 // Ken, Run F4F: one thick left strip at every tier and no edge all round (was: Rare and up outlined)
