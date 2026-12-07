@@ -42,6 +42,15 @@ export function linkHead(head, gravity, link) {
 export function splitWater(available, branches) {
   const given = branches.map(() => 0);
   let left = available;
+  // Drawn lines fill in the order drawn, so a new line takes only what is left
+  if (branches.length > 0 && branches.every((branch) => branch.order !== undefined)) {
+    const drawn = branches.map((branch, index) => index).sort((first, second) => branches[first].order - branches[second].order);
+    for (const index of drawn) {
+      given[index] = Math.max(0, Math.min(branches[index].want, left));
+      left -= given[index];
+    }
+    return given;
+  }
   const order = branches.map((branch, index) => index).sort((first, second) => branches[first].length - branches[second].length || branches[first].port - branches[second].port);
   const room = (index) => branches[index].want - given[index];
   for (let guard = 0; guard < SPLIT_ROUNDS_MAX && left > 0; guard++) {
@@ -138,7 +147,7 @@ export function solveWater({ nodes: given, links }) {
       const after = linkHead(head, gravity, link);
       const runnable = available > 0 && after.left >= 0;
       linkState.set(link.id, { units: 0, headLeft: after.left, short: after.short, runs: runnable });
-      if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length || 0, port: link.port || 0 });
+      if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length || 0, port: link.port || 0, order: link.order });
     }
     const given = splitWater(available, runs);
     runs.forEach((run, index) => {
@@ -484,6 +493,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
   // Manual pipes first, as given; dropped ones say why
   const dropped = [];
   const byPort = new Map(waterPorts.map((port) => [portKeyOf(port), port]));
+  let drawnCount = 0;
   for (const pin of pinned) {
     const out = byPort.get(portKeyOf(pin.out));
     const inlet = byPort.get(portKeyOf(pin.in));
@@ -498,6 +508,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     const size = from.pass ? { flat: pin.size.flat + inner.flat, up: pin.size.up + inner.up } : pin.size;
     addLink({ from, out, inlet, size, route: pin.route, need: to.kind === 'consumer' ? to.demand : Infinity }, to);
     links[links.length - 1].manual = true;
+    links[links.length - 1].order = drawnCount++;
   }
   // Hubs first, lowest first, then consumers in a seeded order
   const hubs = !auto ? [] : nodes.filter((node) => (node.kind === 'pump' || node.kind === 'main') && node.ins.length > 0).sort((first, second) => first.level - second.level || first.module - second.module);

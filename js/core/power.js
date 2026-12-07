@@ -120,7 +120,7 @@ export function solvePower({ nodes, links }) {
       const left = roundReach(reach - link.length);
       const runnable = available > 0 && left >= 0;
       linkState.set(link.id, { units: 0, reachLeft: left, short: Math.max(0, roundReach(link.length - reach)), runs: runnable });
-      if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length, port: link.port || 0 });
+      if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length, port: link.port || 0, order: link.order });
     }
     const given = splitWater(available, runs);
     runs.forEach((run, index) => {
@@ -356,7 +356,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
       found.fromPort.left--;
       found.toPort.left--;
     }
-    const link = { id: links.length, from: from.id, to: to.id, length: roundReach(found.cells), port: found.toPort.module * 1000 + found.toPort.index, fromPort: found.fromPort, toPort: found.toPort, route: found.route, ...(found.pin ? { manual: true } : {}), ...(found.internal ? { internal: true } : {}) };
+    const link = { id: links.length, from: from.id, to: to.id, length: roundReach(found.cells), port: found.toPort.module * 1000 + found.toPort.index, fromPort: found.fromPort, toPort: found.toPort, route: found.route, ...(found.pin ? { manual: true, order: found.pin.order } : {}), ...(found.internal ? { internal: true } : {}) };
     if (found.pin) found.pin.linked = true;
     links.push(link);
     from.out.push(link);
@@ -385,7 +385,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     }
     first.left--;
     second.left--;
-    pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn });
+    pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn, order: pins.length });
   }
   // A module and its box: one unit
   function joinOwnBoxes() {
