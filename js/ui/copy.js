@@ -982,7 +982,7 @@ export const COPY = {
     'lives-alone': 'Nobody else lives here.',
     'has-neighbour': 'Someone lives next door.',
     'no-neighbour': 'Nobody lives next door.',
-    'in-community': 'Two or more homes next door are lived in.',
+    'in-community': 'Two or more people live next door.',
     'too-few-neighbours': 'Fewer than two homes next door are lived in.',
     'next-to-friend': 'They live in the next home.',
     'friend-same-home': 'They share this home, not the next one.',

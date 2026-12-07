@@ -222,3 +222,22 @@ test('straight-line cells between modules use the nearest voxels', () => {
   assert.ok(Math.abs(cellDistance(part(1, 'housing', '1x1', 1, 0, 0, 0), part(2, 'clinic', '1x1', 1, 3, 4, 0)) - 5) < 1e-9);
 });
 
+
+test('counting wants count people: two roommates next door are two neighbours, three in one home are roommates', () => {
+  assert.equal(want(STACK, { id: 'community' }, { home: 1, assignments: { b: 3, c: 3 }, others: ['b', 'c'] }).met, true, 'two people in one home next door');
+  assert.equal(want(STACK, { id: 'community', homes: true }, { home: 1, assignments: { b: 3, c: 3 }, others: ['b', 'c'] }).met, false, 'Dailies before the change count homes');
+  assert.equal(want(STACK, { id: 'community' }, { home: 1, assignments: { b: 1, c: 3 }, others: ['b', 'c'] }).met, false, 'a roommate is not next door');
+  assert.equal(want(STACK, { id: 'roommate' }, { home: 1, assignments: { b: 1, c: 1 }, others: ['b', 'c'] }).met, true);
+  assert.equal(want(STACK, { id: 'alone' }, { home: 1, assignments: { b: 3, c: 3 }, others: ['b', 'c'] }).met, true);
+  assert.equal(want(STACK, { id: 'neighbour' }, { home: 1, assignments: { b: 3, c: 3 }, others: ['b', 'c'] }).met, true);
+  assert.equal(want(STACK, { id: 'nextto', resident: 'c' }, { home: 1, assignments: { b: 3, c: 3 }, others: ['b', 'c'] }).met, true);
+});
+
+test('Daily dates: before the people count the community want counts homes, from it on people', async () => {
+  const { scoringResidents } = await import('../js/core/puzzle.js');
+  const residents = [{ id: 'r1', wants: [{ id: 'community' }, { id: 'roommate' }], hates: [], needs: [] }];
+  assert.equal(scoringResidents({ date: '2026-12-06', residents })[0].wants[0].homes, true);
+  assert.equal(scoringResidents({ date: '2026-12-06', residents })[0].wants[1].homes, undefined);
+  assert.equal(scoringResidents({ date: '2026-12-08', residents }), residents);
+  assert.equal(scoringResidents({ residents }), residents, 'Infinite and the Arcology');
+});

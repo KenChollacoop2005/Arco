@@ -21,6 +21,7 @@ import { lightPlan } from './lights.js';
 const LOOKS_SALT = 0x10c5; // keeps the looks seed apart from the trait rolls
 const RARITY_TRAIT_SALT = 0x7a3f; // keeps rarity trait rolls apart from the base roll
 const SIDE_DIRS = 4; // analysis face dirs below this are walls
+const COMMUNITY_NEIGHBOURS = 2; // people next door the community want needs
 
 // Families counted as industry
 export const INDUSTRY_FAMILIES = Object.keys(FAMILIES).filter((id) => FAMILIES[id].categories.includes('industrial'));
@@ -83,6 +84,8 @@ const sameOrNext = (ctx, home, otherHome) => otherHome !== null && otherHome !==
 const nextHome = (ctx, home, otherHome) => otherHome !== null && otherHome !== undefined && otherHome !== home.id && ctx.adjacent(home.id).includes(otherHome);
 const friendReason = (ctx, home, otherHome) => (nextHome(ctx, home, otherHome) ? 'next-to-friend' : otherHome === home.id ? 'friend-same-home' : 'friend-away');
 const verdict = (met, yes, no) => ({ met: !!met, reason: met ? yes : no });
+// People living in the homes next door, roommates there each counted
+const neighboursOf = (ctx, home) => adjacentHomes(ctx, home).reduce((sum, other) => sum + ctx.occupants(other.id).length, 0);
 
 // Base water demand of a home, from the same tables the solver reads
 function waterBase(home) {
@@ -108,7 +111,7 @@ export const WANTS = {
   alone: { test: (ctx, home) => verdict(ctx.occupants(home.id).length === 1, 'alone', 'shares-home') },
   roommate: { test: (ctx, home) => verdict(ctx.occupants(home.id).length >= 2, 'has-roommate', 'lives-alone') },
   neighbour: { test: (ctx, home) => verdict(adjacentHomes(ctx, home).some((other) => ctx.occupants(other.id).length > 0), 'has-neighbour', 'no-neighbour') },
-  community: { test: (ctx, home) => verdict(adjacentHomes(ctx, home).filter((other) => ctx.occupants(other.id).length > 0).length >= 2, 'in-community', 'too-few-neighbours') },
+  community: { test: (ctx, home, resident, trait) => verdict((trait.homes ? adjacentHomes(ctx, home).filter((other) => ctx.occupants(other.id).length > 0).length : neighboursOf(ctx, home)) >= COMMUNITY_NEIGHBOURS, 'in-community', 'too-few-neighbours') },
   nextto: { needs: 'others', roll: (rng, setup) => ({ resident: rng.pick(setup.others) }), test: (ctx, home, resident, trait) => ({ met: nextHome(ctx, home, ctx.homeOf(trait.resident)), reason: friendReason(ctx, home, ctx.homeOf(trait.resident)) }) },
   water: { test: (ctx, home) => verdict(ctx.waterIn(home) >= waterBase(home) + EXTRA_SUPPLY, 'extra-water', 'no-extra-water') },
   power: { test: (ctx, home) => verdict(ctx.powerIn(home) >= ctx.powerBase(home) + EXTRA_SUPPLY, 'extra-power', 'no-extra-power') },

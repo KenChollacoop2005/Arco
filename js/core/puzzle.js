@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES,
-  PAR_POINTS, PAR_START_SHARE, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
 import { variantKey, worldFromModules, toBody, plinthCells } from './grid.js';
@@ -216,6 +216,14 @@ export const layoutKey = (layout, extra) => JSON.stringify([layout.pieces, layou
 export const structureKey = (layout) => JSON.stringify([layout.pieces, layout.site || null]);
 const keyOf = (puzzle, layout) => layoutKey(layout, residentExtras(puzzle.residents, assignmentsOf(puzzle, layout)));
 
+// Dailies before the people count keep counting lived-in homes for the community want
+const legacyCache = new WeakMap();
+export function scoringResidents(puzzle) {
+  if (!puzzle.date || puzzle.date >= COMMUNITY_PEOPLE_FROM) return puzzle.residents;
+  if (!legacyCache.has(puzzle)) legacyCache.set(puzzle, puzzle.residents.map((resident) => ({ ...resident, wants: resident.wants.map((want) => (want.id === 'community' ? { ...want, homes: true } : want)) })));
+  return legacyCache.get(puzzle);
+}
+
 // Scores a layout; cache maps a structure and extras key to its results
 export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.par ? puzzle.par.points : 0 } = {}) {
   const baseOf = (modules) => baseFrom(cache, structureKey(layout), modules);
@@ -235,7 +243,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
     results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false });
     if (cache) cache.set(key, results);
   }
-  const evaluations = evaluateResidents(modules, results, puzzle.residents, assignments, effects);
+  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects);
   const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
   return { valid: true, problems: [], score, evaluations, ...(effects ? { effects } : {}) };
 }

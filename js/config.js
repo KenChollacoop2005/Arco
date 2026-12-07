@@ -554,6 +554,7 @@ export const PUZZLE_DIFFICULTY = ["easy", "easy", "medium", "medium", "medium", 
 export const PUZZLE_TRAIT_SHARE = [0.45, 0.85]; // share of traits the answer satisfies
 export const PUZZLE_TRAIT_TRIES = 12; // resident rolls tried per answer
 export const PUZZLE_REROLLS = 48; // seeds tried before giving up
+export const COMMUNITY_PEOPLE_FROM = '2026-12-08'; // first Daily whose community want counts people
 export const PAR_STEPS = 40; // hill-climb steps for par
 export const PAR_MAX_BUILDS = 2; // most new structures the climb may score, its main cost
 export const PAR_PIECE_SHARE = 0.45; // share of steps that move a tray piece
