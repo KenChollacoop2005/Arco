@@ -160,8 +160,8 @@ export function validateLayout(puzzle, layout, { baseOf = serviceBase, effectsOf
   // Pieces and moved site pieces first, then site
   const moved = (instance) => instance.id >= PIECE_ID_BASE || !!(layout.site && layout.site[instance.id]);
   const ordered = [...modules.filter(moved), ...modules.filter((instance) => !moved(instance))];
-  // Site pieces indexed last keep their cells, so an overlap is the new piece's fault
-  const world = worldFromModules(ordered);
+  // Site pieces indexed last keep their cells, so an overlap is the new piece's fault; the Core, an anchor, breaks instead
+  const world = worldFromModules([...ordered.filter((instance) => instance.hub), ...ordered.filter((instance) => !instance.hub)]);
   // Details name the failing check's module or line for the Submit message
   const details = {};
   const broken = ordered.find((instance) => !checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok);
@@ -583,7 +583,8 @@ function nearPass(search, best) {
           if (!checkPlacement(world, instance, { stream, ignoreCap: true, freeSides: true }).ok || facingProblem(world, instance)) continue;
           const bare = { ...best.layout, pieces: [...best.layout.pieces, { key: entry.key, cell: [x, y, z], rot }] };
           delete bare.wires;
-          if (!validateLayout(puzzle, bare).ok) continue;
+          // A new piece may not block a climb or a lean already standing
+          if (!validateLayout(puzzle, bare).ok || !facingSound(layoutModules(puzzle, bare))) continue;
           builds += 1;
           const candidate = plannedLines(puzzle, bare);
           const scored = search.score(candidate);
