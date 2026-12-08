@@ -119,6 +119,7 @@ export const COPY = {
   confirmDeleteModule: 'Delete this module?',
   clear: 'Clear',
   confirmClear: 'Clear everything you placed? Locked pieces stay.',
+  confirmClearArcology: 'Clear every piece off the plinth? The Core stays, and Ctrl Z brings them back.', // draft
   backToGenerated: 'Back to generated',
   resetPuzzle: 'Reset puzzle',
   loadingPuzzle: 'Making the puzzle...',
@@ -210,6 +211,8 @@ export const COPY = {
   duplicate: 'Duplicate',
   showLines: 'Show lines',
   showLinesTitle: 'Show every port and line (L)',
+  plainLines: 'Plain lines', // draft: Arcology build drawer toggle
+  plainLinesTitle: 'Plain lines: no colours or stripes on lines, ports only on the piece you point at (L)', // draft
   wireCut: 'Cut',
   lineHintDrawing: 'Click to bend the line, click a lit port to finish. Backspace or right-click takes back a bend, Esc cancels.',
   lineHintDrawn: 'Cut removes this line. Delete works too.',

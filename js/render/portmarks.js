@@ -53,6 +53,7 @@ const SELECTED_COLOR = 0xd3302a; // glow round the selected line
 const SELECTED_MM = 2.4; // selected glow radius
 const SELECTED_OPACITY = 0.38; // selected glow see-through
 const TILT_COLORS = { up: 0xd08a2a, down: 0x4f86b0, side: 0x8b9296 }; // pipe segment cost tint; climbs also striped
+const PLAIN_PIPE_COLOR = 0x8b9296; // every pipe segment with plain lines on
 const WIRE_DRAW_COLOR = 0x2b2a27; // placed wire segments
 const LINE_DRAW_COLOR = 0x5d554b; // placed plain line segments
 const BUILD_PACE = 1.5; // build animation slowed by this factor
@@ -256,8 +257,10 @@ export function createPortMarks(view, still = () => false) {
     mesh.visible = !!geometry;
   }
 
+  // Plain lines: one colour per kind, no cost tints or climb stripes
+  let plainLines = false;
   function colorOf(segment) {
-    if (segment.type === 'water') return TILT_COLORS[segment.tilt] || TILT_COLORS.side;
+    if (segment.type === 'water') return plainLines ? PLAIN_PIPE_COLOR : TILT_COLORS[segment.tilt] || TILT_COLORS.side;
     return segment.type === 'line' ? LINE_DRAW_COLOR : WIRE_DRAW_COLOR;
   }
 
@@ -421,7 +424,7 @@ export function createPortMarks(view, still = () => false) {
           continue;
         }
         const plain = tubeMaterial(colorOf(segment));
-        const climb = climbs(segment) ? withCaution(tubeMaterial(colorOf(segment))) : null;
+        const climb = climbs(segment) && !plainLines ? withCaution(tubeMaterial(colorOf(segment))) : null;
         const mesh = new THREE.Mesh(new THREE.BufferGeometry(), plain);
         mesh.frustumCulled = false;
         mesh.renderOrder = MARK_ORDER;
@@ -446,6 +449,9 @@ export function createPortMarks(view, still = () => false) {
     setSelected(points) {
       setTube(selected, points, SELECTED_MM);
       view.requestRender();
+    },
+    setPlain(on) {
+      plainLines = !!on;
     },
     colors: { power: POWER_COLOR, water: WATER_COLOR, tilt: TILT_COLORS },
   };

@@ -225,10 +225,12 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     }
   }
 
-  // Clear asks first; one undo step brings everything back
+  // Clear asks first, beside the pointer (at the button from the keyboard); one undo step brings everything back
   const clearButton = query('#buildClear');
-  clearButton.addEventListener('click', async () => {
-    if (build.modules.length === 0 || !(await confirmAt(clearButton, COPY.confirmClear, COPY.clear))) return;
+  clearButton.addEventListener('click', async (event) => {
+    const at = event.detail > 0 ? { x: event.clientX, y: event.clientY } : clearButton;
+    const text = document.body.dataset.mode === 'arcology' ? COPY.confirmClearArcology : COPY.confirmClear;
+    if (build.modules.length === 0 || !(await confirmAt(at, text, COPY.clear))) return;
     if (build.clear()) step(true);
   });
   // Back to the last generated or grown structure, as one undo step

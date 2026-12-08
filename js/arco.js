@@ -555,6 +555,8 @@ app.structureListeners.push((result, phase) => {
 query('#physicsToggle').addEventListener('change', refreshDecor);
 
 // Lines show with Show lines, while drawing, and always in a puzzle
+// Plain lines (Arcology): no line colours, stripes or idle port rings
+const plainLines = () => app.mode === 'arcology' && !!toggles.get('plainLines');
 function linesShown() {
   return !!toggles.get('flows') || app.tool === 'line' || playing();
 }
@@ -583,10 +585,11 @@ function refreshFlows() {
   const services = still ? app.analysis.flows.services : null;
   const { pipes, wires, lines, sheets, laundry, tarps } = services || {};
   const tipped = (list) => (list || []).map((string) => tipEnds(string, stemOf));
-  strings.set(services ? { pipes: tipped(pipes), wires: tipped(wires), lines: tipped(lines), sheets, laundry, tarps } : {}, toggles.light);
+  strings.set(services ? { pipes: tipped(pipes), wires: tipped(wires), lines: tipped(lines), sheets, laundry, tarps } : {}, toggles.light, plainLines());
   strings.setShown(linesShown() && app.mode !== 'drawing' && !query('#physicsToggle').checked);
 }
 bindToggle(toggles, query('#flowsToggle'), { id: 'flows', on: false, remember: false });
+toggles.register({ id: 'plainLines', on: false });
 toggles.watch('flows', refreshFlows);
 app.analysisListeners.push(refreshFlows);
 app.modeListeners.push(refreshFlows);
@@ -818,6 +821,7 @@ const lineTool = setupLines(app, {
   // Puzzles always show ports; the sandbox only with Ports or Show lines on
   portsShown: () => playing() || !!toggles.get('ports'),
   linesShown,
+  plainLines,
   // Carrying a resident or a module: lines and ports stand aside
   blocked: () => residentPanel.placing() !== null || builder.carrying(),
   // Refused lines light their blocker; null puts every module back
@@ -835,15 +839,23 @@ const lineTool = setupLines(app, {
     refreshFlows();
   },
 });
-// Show lines: every port and line, from the action box or the L key
+// Show lines: every port and line, from the action box or the L key; in the Arcology the same button is Plain lines
 const showLinesButton = query('#showLines');
+const lineToggle = () => (app.mode === 'arcology' ? 'plainLines' : 'flows');
 function refreshShowLines() {
-  showLinesButton.setAttribute('aria-pressed', String(!!toggles.get('flows')));
+  const arc = app.mode === 'arcology';
+  showLinesButton.textContent = arc ? COPY.plainLines : COPY.showLines;
+  showLinesButton.title = arc ? COPY.plainLinesTitle : COPY.showLinesTitle;
+  showLinesButton.setAttribute('aria-pressed', String(!!toggles.get(lineToggle())));
 }
 showLinesButton.addEventListener('click', () => {
-  toggles.set('flows', !toggles.get('flows'));
+  toggles.set(lineToggle(), !toggles.get(lineToggle()));
 });
 toggles.watch('flows', refreshShowLines);
+toggles.watch('plainLines', refreshShowLines);
+toggles.watch('plainLines', refreshFlows);
+toggles.watch('plainLines', () => lineTool.render());
+app.modeListeners.push(refreshShowLines);
 toggles.watch('flows', () => lineTool.render());
 bindToggle(toggles, query('#portsToggle'), { id: 'ports', on: false, remember: false });
 toggles.watch('ports', () => lineTool.render());
@@ -864,7 +876,7 @@ refreshShowLines();
 window.addEventListener('keydown', (event) => {
   if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
   if (app.mode !== 'generate' && !playing()) return;
-  toggles.set('flows', !toggles.get('flows'));
+  toggles.set(lineToggle(), !toggles.get(lineToggle()));
   event.preventDefault();
 });
 function cutFromInspector(group) {

@@ -27,6 +27,7 @@ const TARP_SAG_MM = 3; // tarp middle hangs this far below its corners
 const TARP_OPACITY = 0.9; // tarps let a little light through
 const TARP_LIGHT = 2; // most tarps on weak devices
 const PIPE_TILT_COLORS = { down: 0x5f87a6, side: 0x737d82 }; // pipe tint by cost; climbs are striped
+const PIPE_PLAIN_COLOR = 0x737d82; // every pipe piece with plain lines on
 const ARROW_EVERY_MM = 0.9 * CELL_MM; // flow arrow spacing along a pipe
 const ARROW_MM = [0.75, 1.5]; // flow arrow radius and length, past the pipe
 const ARROW_COLOR = 0xf4f1ea; // flow arrow tint
@@ -102,7 +103,8 @@ export function createStrings(view) {
   }
 
   // Strings of one type as tubes, with brackets and collars on pipes
-  function setStrings(type, strings, light) {
+  // plain: no cost tints, climb stripes or flow arrows
+  function setStrings(type, strings, light, plain = false) {
     const radius = STRING_LOOK[type][light ? 2 : 1];
     const pieces = [];
     const fixings = [];
@@ -134,15 +136,15 @@ export function createStrings(view) {
       }
     }
     // Pipe pieces that climb get caution stripes
-    const climbs = type === 'pipe' ? pieces.filter(([from, to]) => segmentTilt(from, to) === 'up') : [];
-    const level = type === 'pipe' ? pieces.filter(([from, to]) => segmentTilt(from, to) !== 'up') : pieces;
+    const climbs = type === 'pipe' && !plain ? pieces.filter(([from, to]) => segmentTilt(from, to) === 'up') : [];
+    const level = type === 'pipe' && !plain ? pieces.filter(([from, to]) => segmentTilt(from, to) !== 'up') : pieces;
     addMesh(tube, looks[type], level.length, (mesh) => level.forEach(([from, to], order) => {
       mesh.setMatrixAt(order, tubeMatrix(from, to, radius));
-      if (type === 'pipe') mesh.setColorAt(order, tint.setHex(PIPE_TILT_COLORS[segmentTilt(from, to)]));
+      if (type === 'pipe') mesh.setColorAt(order, tint.setHex(plain ? PIPE_PLAIN_COLOR : PIPE_TILT_COLORS[segmentTilt(from, to)]));
     }));
     addMesh(tube, climbing, climbs.length, (mesh) => climbs.forEach(([from, to], order) => mesh.setMatrixAt(order, tubeMatrix(from, to, radius))));
     // Small arrows show which way the water runs
-    if (type === 'pipe' && !light) {
+    if (type === 'pipe' && !light && !plain) {
       const arrows = [];
       for (const [from, to] of pieces) {
         const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
@@ -237,13 +239,13 @@ export function createStrings(view) {
   return {
     group,
     warm: [...instanced, { material: water, kind: 'mesh' }, { material: canvas, kind: 'mesh' }],
-    // Strings from the services plan; light draws fewer and thinner
-    set({ pipes = [], wires = [], lines = [], sheets = [], laundry = [], tarps = [] } = {}, light = false) {
+    // Strings from the services plan; light draws fewer and thinner; plain drops the cost colours and stripes
+    set({ pipes = [], wires = [], lines = [], sheets = [], laundry = [], tarps = [] } = {}, light = false, plain = false) {
       clear();
       const keep = (list) => (light ? list.slice(0, Math.ceil(list.length * LIGHT_SHARE)) : list);
-      setStrings('pipe', keep(pipes), light);
-      setStrings('wire', keep(wires), light);
-      setStrings('line', keep(lines), light);
+      setStrings('pipe', keep(pipes), light, plain);
+      setStrings('wire', keep(wires), light, plain);
+      setStrings('line', keep(lines), light, plain);
       setSheets(sheets);
       falling = sheets.length > 0;
       setLaundry(keep(laundry));

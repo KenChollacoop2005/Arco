@@ -128,8 +128,10 @@ export function setupLines(app, hooks) {
   function render() {
     const byId = new Map(hooks.modules().map((instance) => [instance.id, instance]));
     const ports = portStates(shownPorts(), { ...viewNow(), drawing }).map((port) => ({ ...port, stem: hooks.stemOf(port), skin: portSkin(port, byId.get(port.module)) }));
-    // Sandbox rings only on hovered or selected modules; puzzles keep every ring
-    hooks.marks.setPorts(ports, { idleRings: app.mode === 'puzzle' || app.mode === 'arcology' });
+    // Sandbox rings only on hovered or selected modules; puzzles keep every ring, plain lines none
+    const plain = !!hooks.plainLines && hooks.plainLines();
+    if (hooks.marks.setPlain) hooks.marks.setPlain(plain);
+    hooks.marks.setPorts(ports, { idleRings: (app.mode === 'puzzle' || app.mode === 'arcology') && !plain });
   }
 
   function say(message) {
