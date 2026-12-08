@@ -843,7 +843,7 @@ export const SPECIAL_CHANCE = { common: 0, rare: 0.5, landmark: 0.75, exotic: 1 
 export const PLANTED_QUIRK_CHANCE = 0.25; // draft: chance a Delivery support is planted
 
 // Release
-export const VERSION = "0.3.3"; // shown on the title stamp and the profile menu
+export const VERSION = "0.3.4"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card
 
 // Amenity colours by category, life layer only (render, never printed)

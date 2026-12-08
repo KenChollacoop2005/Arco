@@ -2,7 +2,7 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
-## 0.4 (in progress)
+## 0.3.4 (Dec 8, 2026)
 
 - Daily residents can now be Rare, Landmark or Exotic. Rarer residents bring extra wants and hates, and an Exotic dreams of a very tall building. They show up more often later in the week. Par counts them. Today's and earlier puzzles are unchanged.
 - After a ranked Daily, each resident may agree to move in, and you may win a Permit Delivery. Your Tenancy Application shows the maths for each resident: base chance, happiness bonus, any perks and your score against par. You may accept one approved resident a day by midnight Eastern; the rest lapse. A Permit Delivery is a separate bonus and never lapses.
@@ -111,6 +111,8 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - A skin now goes on the one piece you have selected, not every piece of that kind. Housing units that already wore your design keep it.
 - In the Arcology, a resident pays rent only once their home has both water and power. They do not need to be filed first.
 - The Active perks panel is open by default and has a minus button to close it. Each perk shows its name in bold with a coloured rule, and lines are separated.
+- Clear asks first in a small box next to your pointer, and in the Arcology it says the Core stays and Ctrl Z brings the pieces back.
+- In the Arcology, Show lines is now Plain lines. Turned on, lines lose their cost colours, climb stripes and flow arrows, and ports show no coloured ring until you point at or select their piece.
 
 ## 0.3.3 (Dec 2, 2026)
 
