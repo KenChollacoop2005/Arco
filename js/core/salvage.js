@@ -100,9 +100,11 @@ function scrapsolar(kit) {
     kit.add(kit.rng.pick(FRAME_GROUPS), prismY(tilt(-PANEL_FRAME_MM / 2), y, y + width));
     kit.add(kit.rng.pick(PANEL_GROUPS), prismY(tilt(PANEL_FRAME_MM / 2), y + PANEL_FRAME_MM, y + width - PANEL_FRAME_MM));
     // A stick or a brick stack holds the high edge
+    // Each prop stops at the panel's underside over its far edge, so it never pokes through
     const propY = y + width * kit.rng.range(0.3, 0.7);
-    if (kit.rng.chance(0.5)) kit.add('wood', box(from + 0.4, propY - STICK_MM, base, from + 0.4 + STICK_MM * 2, propY + STICK_MM, base + rise + SINK_MM));
-    else kit.add('concrete', box(from + 0.2, propY - 1.2, base, from + 2.2, propY + 1.2, base + rise - 0.2));
+    const under = (x) => base - PANEL_FRAME_MM / 2 + (rise * (to - x)) / depth + SINK_MM;
+    if (kit.rng.chance(0.5)) kit.add('wood', box(from + 0.4, propY - STICK_MM, base, from + 0.4 + STICK_MM * 2, propY + STICK_MM, under(from + 0.4 + STICK_MM * 2)));
+    else kit.add('concrete', box(from + 0.2, propY - 1.2, base, from + 2.2, propY + 1.2, under(from + 2.2)));
     y += width + kit.rng.range(0.4, 1.6);
   }
   // Cable to the box, laid over the pallet
