@@ -1,4 +1,4 @@
-import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, planEffects, coreCellOf } from '../../js/core/arcology.js';
+import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, planEffects, coreCellOf, planSkinIds } from '../../js/core/arcology.js';
 import { perksOfRow } from '../../js/core/perks.js';
 import { luckShares } from '../../js/core/rewards.js';
 import { designOf } from '../../js/core/owned.js';
@@ -83,5 +83,5 @@ export function coreKept(plan, row) {
 // Saved design ids a stored plan's skins name
 export function skinIdsOf(row) {
   const plan = row ? cleanPlan(parsed(row.filed)) : null;
-  return plan ? Object.values(plan.skins) : [];
+  return plan ? planSkinIds(plan) : [];
 }

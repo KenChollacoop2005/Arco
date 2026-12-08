@@ -208,9 +208,23 @@ export function skinsOk(skins, groups, designs) {
   return Object.entries(skins).every(([base, id]) => groups.some((group) => group.skin === id) || (!!skinnableBasic(base) && !!skinVariant(skinnableBasic(base).variant, designs[id])));
 }
 
-// Look seeds basic pieces wear from their skins, by basic key
-export function basicLookSeeds(skins, designs) {
-  return Object.fromEntries(Object.entries(skins).filter(([base, id]) => skinnableBasic(base) && skinVariant(skinnableBasic(base).variant, designs[id])).map(([base, id]) => [base, designs[id].seed >>> 0]));
+// Plain variant a piece's own skin goes on: a skinnable basic piece or an owned group's plain piece
+const skinBaseOf = (key, groups) => (skinnableBasic(key) || {}).variant || (groups.find((group) => group.key === key) || {}).plain || null;
+
+// Each piece's own skin is a design the player has, of the piece's family and footprint
+export function pieceSkinsOk(pieces, groups, designs) {
+  return pieces.every((piece) => piece.skin === undefined || !!skinVariant(skinBaseOf(piece.key, groups), designs[piece.skin]));
+}
+
+// Design ids a plan's skins name, old type-wide ones and each piece's own
+export const planSkinIds = (plan) => [...new Set([...Object.values(plan.skins || {}), ...plan.pieces.filter((piece) => piece.skin).map((piece) => piece.skin)])];
+
+// Older plans skinned every basic piece of a kind; each such piece now carries the skin itself
+export function liftBasicSkins(plan) {
+  const lifted = Object.fromEntries(Object.entries(plan.skins || {}).filter(([base]) => skinnableBasic(base)));
+  if (Object.keys(lifted).length === 0) return plan;
+  const skins = Object.fromEntries(Object.entries(plan.skins).filter(([base]) => !lifted[base]));
+  return { ...plan, skins, pieces: plan.pieces.map((piece) => (lifted[piece.key] && piece.skin === undefined ? { ...piece, skin: lifted[piece.key] } : piece)) };
 }
 
 // Owned pieces grouped by their plain key: copies, ids and the variant worn now
@@ -278,6 +292,9 @@ export function knownPart(plan, known) {
 }
 
 // Checked plan or null: pieces, residents to homes, drawn lines, skins
+// A locked piece look: a whole number that fits in 32 bits
+const lookOk = (look) => Number.isInteger(look) && look >= 0 && look <= 0xffffffff;
+
 export function cleanPlan(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pieces) || raw.pieces.length > ARCOLOGY_PLAN_PIECES || !raw.pieces.every(cellOk)) return null;
   const residents = raw.residents && typeof raw.residents === 'object' ? raw.residents : {};
@@ -290,7 +307,7 @@ export function cleanPlan(raw) {
   const core = raw.core === undefined ? null : raw.core;
   if (core !== null && !(Array.isArray(core) && core.length === 2 && core.every(Number.isInteger) && cellInPlinth(core[0], core[1]))) return null;
   return {
-    pieces: raw.pieces.map((piece) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3 })),
+    pieces: raw.pieces.map((piece) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}) })),
     residents: Object.fromEntries(Object.entries(residents).filter(([, home]) => home !== null)),
     wires,
     skins: { ...skins },
@@ -301,7 +318,8 @@ export function cleanPlan(raw) {
 
 // Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, half, perk, perks}, previous facts
 // Returns the problems, Bricks used and capacity, with the perk effects and the Bricks breakdown
-export function planProblems(plan, { groups, residents, previous = {} }) {
+// served: keys whose water and power are met, the only ones paying rent; none given counts every resident
+export function planProblems(plan, { groups, residents, previous = {}, served = null }) {
   const problems = [];
   const left = new Map(groups.map((group) => [group.key, group.copies]));
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
@@ -337,13 +355,16 @@ export function planProblems(plan, { groups, residents, previous = {} }) {
   // Wards and packed rooms add room; wards take Commons only
   for (const [home, { variant, rarities }] of room) if (!homeFits({ ...variant, id: home }, rarities, effects.homes)) problems.push('home-full');
   const bricks = bricksBreakdown(plan.pieces, groups, effects);
-  const capacity = capacityOf(deployed.map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null })));
+  const capacity = capacityOf(deployed.filter((key) => !served || served.has(key)).map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null })));
   if (bricks.used > capacity.total) problems.push('over-bricks');
   return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks };
 }
 
 // Plan layout for the shared puzzle scorer
 export const planLayout = (plan) => ({ pieces: plan.pieces, residents: { ...plan.residents }, ...(plan.wires && plan.wires.connections.length + plan.wires.cuts.length > 0 ? { wires: plan.wires } : {}) });
+
+// Water and power both met at home: only then does a resident pay rent (Ken)
+export const servedBy = (evaluation) => !!evaluation && evaluation.needs.every((need) => need.met);
 
 // What a filing claims per resident: needs and wants asked and met, hates triggered, perfectly happy, meter
 export function residentFacts(evaluation, segments) {
@@ -360,11 +381,14 @@ export function cleanFacts(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const { asked, met, hates, happy, segments } = raw;
   if (![asked, met, hates, segments].every((value) => Number.isInteger(value) && value >= 0) || met > asked || segments > HAPPY_SEGMENTS || typeof happy !== 'boolean') return null;
-  if (raw.boost === undefined && raw.wants === undefined) return { asked, met, hates, happy, segments };
+  // needs: water and power met; filings from before it leave it out
+  if (raw.needs !== undefined && typeof raw.needs !== 'boolean') return null;
+  const needs = raw.needs === undefined ? {} : { needs: raw.needs };
+  if (raw.boost === undefined && raw.wants === undefined) return { asked, met, hates, happy, segments, ...needs };
   const boost = raw.boost === undefined ? 0 : raw.boost;
   if (!Number.isFinite(boost) || Math.abs(boost) > HAPPY_BOOST_MAX) return null;
   if (raw.wants !== undefined && typeof raw.wants !== 'boolean') return null;
-  return { asked, met, hates, happy, segments, boost, wants: raw.wants === undefined ? happy : raw.wants };
+  return { asked, met, hates, happy, segments, boost, wants: raw.wants === undefined ? happy : raw.wants, ...needs };
 }
 
 // Needs and wants a Common must have met: half, rounded down, at least one

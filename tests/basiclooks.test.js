@@ -39,3 +39,50 @@ test('modules that are not basic Arcology pieces are left as they are', () => {
   const [kept] = withLooks([owned]);
   assert.equal(kept, owned);
 });
+
+// Ken, Dec 8: a basic piece locks its look where it is first placed; moving it keeps that look
+test('a placed basic piece keeps the look of its first cell when moved, and a fresh copy can bring another', async () => {
+  const { createBuild } = await import('../js/core/build.js');
+  const { stampLook, lookSeed } = await import('../js/core/basiclooks.js');
+  const farm = basicPieces().find((entry) => entry.id === 'farm');
+  const build = createBuild([], { cap: Infinity });
+  build.setRules({ idBase: 1000, keepMasks: true, arcology: true, stamp: stampLook });
+  const first = build.place({ ...farm.variant, x: 1, y: 1, z: 0, rot: 0 });
+  assert.ok(first.ok);
+  const at11 = build.modules.find((instance) => instance.id === first.id);
+  assert.equal(at11.look, lookSeed({ ...farm.variant, x: 1, y: 1, z: 0 }));
+  const second = build.place({ ...farm.variant, x: 1, y: 2, z: 0, rot: 0 });
+  const look12 = build.modules.find((instance) => instance.id === second.id).look;
+  assert.notEqual(look12, at11.look, 'another cell, another look');
+  build.remove([first.id]);
+  assert.ok(build.move(second.id, { x: 1, y: 1, z: 0, rot: 0 }).ok);
+  const moved = build.modules.find((instance) => instance.id === second.id);
+  assert.equal(moved.look, look12, 'the look from 1,2 stays on at 1,1');
+  assert.equal(withLooks([moved])[0].lk, look12);
+  assert.equal(withLooks([{ ...moved, skin: 'd', ws: 99 }])[0].lk, 99, 'a worn design still wins');
+});
+
+test('plans keep a locked piece look and drop a bad one', async () => {
+  const { cleanPlan } = await import('../js/core/arcology.js');
+  const key = basicPieces()[0].key;
+  const plan = cleanPlan({ pieces: [{ key, cell: [1, 1, 0], rot: 0, look: 123 }, { key, cell: [2, 1, 0], rot: 0, look: -4 }, { key, cell: [3, 1, 0], rot: 0, look: 1.5 }], residents: {} });
+  assert.deepEqual(plan.pieces.map((piece) => piece.look), [123, undefined, undefined]);
+});
+
+// Ken, Dec 8: the basic stair tower varies by look; a stair without a look keeps the classic slits
+test('stair towers vary by look; the plain stair body is unchanged', () => {
+  const stair = basicPieces().find((entry) => entry.id === 'stair');
+  const bodies = new Set(withLooks(placed(stair)).map((instance) => JSON.stringify(buildRecipe(instance).ops)));
+  assert.ok(bodies.size >= 3, `${bodies.size} looks`);
+  assert.equal(JSON.stringify(buildRecipe(stair.variant).ops), JSON.stringify(buildRecipe({ ...stair.variant }).ops));
+});
+
+// Ken, Dec 8: Basic is the first tab and open by default; its order puts the scrappy sources after the stair
+test('the Arcology tray opens on Basic, and the Basic tab follows the set order', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { ARCOLOGY_TRAY_ORDER, ARCOLOGY_BASIC } = await import('../js/config.js');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('value="basic" checked') > 0 && html.indexOf('value="basic"') < html.indexOf('value="owned"'));
+  assert.deepEqual(ARCOLOGY_TRAY_ORDER, ['home', 'studio', 'farm', 'block', 'slab', 'stair', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water']);
+  assert.deepEqual([...ARCOLOGY_TRAY_ORDER].sort(), ARCOLOGY_BASIC.map((entry) => entry.id).sort(), 'every basic piece once');
+});

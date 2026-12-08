@@ -1,7 +1,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec, coreCellOf } from '../js/core/arcology.js';
+import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec, coreCellOf, servedBy } from '../js/core/arcology.js';
 import { perksOfRow } from '../js/core/perks.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { happiness } from '../js/core/roster.js';
@@ -50,9 +50,9 @@ export function verifyFiling(row, residentRows, pieceRows, designs = {}) {
   const scored = scorePuzzleLayout(puzzle, planLayout(plan), { par: 0 });
   if (!scored.valid) return { userId: row.user_id, verified: MISMATCH, reason: scored.problems[0], residents: [] };
   const report = scored.evaluations.map((evaluation) => {
-    const scoredFacts = residentFacts(evaluation, happiness(evaluation).segments);
+    const scoredFacts = { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) };
     const claimed = claims[evaluation.id] || null;
-    const fields = claimed && claimed.boost !== undefined ? [...FACT_FIELDS, 'boost'] : FACT_FIELDS;
+    const fields = [...FACT_FIELDS, ...(claimed && claimed.boost !== undefined ? ['boost'] : []), ...(claimed && claimed.needs !== undefined ? ['needs'] : [])];
     const same = !!claimed && fields.every((field) => claimed[field] === scoredFacts[field]);
     // Would the true facts have given a notice the claim avoided
     const owed = !staysOn(byKey.get(evaluation.id).temperament, scoredFacts) && !!claimed && staysOn(byKey.get(evaluation.id).temperament, claimed);

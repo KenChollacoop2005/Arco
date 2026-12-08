@@ -7,19 +7,15 @@ const LOOK_SALT = 0x6c6f6f6b; // basic piece look seeds, apart from every other 
 // Look seed of a basic piece at its cell; its key, price and ports stay the plain piece's
 export const lookSeed = (instance) => mixSeed(instance.seed >>> 0, LOOK_SALT + hashString(`${instance.x},${instance.y},${instance.z}`)) >>> 0;
 
-let worn = new Map(); // basic piece key to the design seed it wears, set by the Arcology
+// Look a basic piece locks in where it is first placed; moving it keeps this
+export const stampLook = (instance) => (basicByKey(variantKey(instance)) ? { look: lookSeed(instance) } : {});
 
-// Arcology basic skins: {basic key: design seed}; an empty object clears them
-export function wearBasic(seeds) {
-  worn = new Map(Object.entries(seeds || {}));
-}
-
-// Basic Arcology pieces each get a seeded look where they stand, or the design they wear; every other module is left as is
+// A piece wearing a skin shows that design (ws: its seed); basic pieces else their locked look, or one from their cell
 export function withLooks(modules) {
   return modules.map((instance) => {
     if (instance.lk !== undefined) return instance;
-    const key = variantKey(instance);
-    if (!basicByKey(key)) return instance;
-    return { ...instance, lk: worn.has(key) ? worn.get(key) : lookSeed(instance) };
+    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0 };
+    if (!basicByKey(variantKey(instance))) return instance;
+    return { ...instance, lk: Number.isInteger(instance.look) ? instance.look : lookSeed(instance) };
   });
 }

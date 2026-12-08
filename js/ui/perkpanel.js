@@ -1,5 +1,6 @@
 import { COPY } from './copy.js';
 import { FAMILIES } from '../core/catalog.js';
+import { PERKS } from '../config.js';
 import { perkName, perkValue } from './perktext.js';
 
 function node(tag, className, text) {
@@ -11,13 +12,32 @@ function node(tag, className, text) {
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
-// One tidy line: what, from whom, and its value; a muted note after
-function perkLine({ name, source, value = '', note = '' }) {
+const COLLAPSED_KEY = 'arco.perks.collapsed'; // remembers the Active perks panel closed
+
+// One tidy line: the perk name in bold, from whom, and its value; a muted note after; tier: its rule colour
+function perkLine({ name, source, value = '', note = '', tier = 'piece' }) {
   const item = node('li', `perk-line${note ? ' is-draft' : ''}`);
-  item.append(node('span', 'perk-line-text', fill(COPY.perkFromLine, { perk: name, name: source }) + (value ? `, ${value}` : '')));
+  item.dataset.tier = tier;
+  const text = node('span', 'perk-line-text');
+  const rest = fill(COPY.perkFromLine, { perk: '', name: source }) + (value ? `, ${value}` : '');
+  text.append(node('strong', 'perk-line-name', name), node('span', 'perk-line-from', rest));
+  item.append(text);
   if (note) item.append(node('span', 'perk-line-note', note));
   return item;
 }
+
+const storedCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const storeCollapsed = (value) => {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
+  } catch {}
+};
 
 // Amenity function and special module lines, from the pieces placed
 function pieceLines(effects, moduleOf) {
@@ -39,11 +59,30 @@ export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed }
   const lines = effects.perks.filter((perk) => perk.active).map((perk) => perkLine({
     name: perkName(perk.id),
     source: nameOfKey(perk.key),
+    tier: (PERKS[perk.id] && PERKS[perk.id].tier) || 'general',
     value: perkValue(perk.id, perk.values),
     note: !filed.has(perk.key) ? COPY.perkNextFilingShort : perk.notice ? COPY.perkUntilMidnightShort : '',
   }));
   lines.push(...pieceLines(effects, moduleOf));
-  const parts = [node('h3', 'perk-panel-title', COPY.activePerksTitle)];
+  // Open by default; the minus button closes it and the choice is kept
+  const collapsed = storedCollapsed();
+  const head = node('div', 'perk-panel-head');
+  const toggle = node('button', 'plain perk-panel-toggle');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.setAttribute('aria-label', collapsed ? COPY.perksShow : COPY.perksHide);
+  toggle.title = collapsed ? COPY.perksShow : COPY.perksHide;
+  toggle.addEventListener('click', () => {
+    storeCollapsed(!collapsed);
+    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed });
+  });
+  head.append(node('h3', 'perk-panel-title', COPY.activePerksTitle), toggle);
+  const parts = [head];
+  panel.classList.toggle('is-collapsed', collapsed);
+  if (collapsed) {
+    panel.replaceChildren(...parts);
+    return;
+  }
   if (lines.length > 0) {
     const list = node('ul', 'perk-lines');
     list.append(...lines);

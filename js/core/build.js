@@ -317,6 +317,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (!result.ok) return { ok: false, reason: result.reason };
       instance.id = Math.max(0, rules.idBase - 1, ...modules.map((placed) => placed.id)) + 1;
       if (blocksFacing([...modules, instance], instance.id)) return { ok: false, reason: BLOCKS_REASON };
+      // A new piece may lock in extra fields, such as an Arcology look
+      if (rules.stamp) Object.assign(instance, rules.stamp(instance));
       // The placed module keeps its saved mask; neighbours adapt
       commit(near([...modules, instance], [instance], [instance.id]));
       return { ok: true, reason: '', id: instance.id };
@@ -411,8 +413,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       wiring = state.wiring || emptyWiring();
     },
     // Puzzle rules; locked ids can be selected but never moved or removed
-    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false, arcology = false } = {}) {
-      rules = { locked: new Set(locked), keepMasks, idBase, cutLines, arcology };
+    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false, arcology = false, stamp = null } = {}) {
+      rules = { locked: new Set(locked), keepMasks, idBase, cutLines, arcology, stamp };
     },
     isLocked: (id) => rules.locked.has(id),
     // What a removal takes with it: struts and buttresses that lean on it

@@ -136,6 +136,31 @@ test('the Active perks panel is one tidy line per active perk: "<Perk> from <Res
   assert.equal(panel.querySelector('.perk-row-down'), null, 'details live in the inspector');
 });
 
+// Ken, Dec 8: the Active perks panel opens by default, a minus button closes it, and each perk stands apart
+test('Active perks: open by default with a toggle; each line has its perk name in bold and its tier for the rule colour', async () => {
+  const { renderActivePerks } = await import('../js/ui/perkpanel.js');
+  const store = new Map();
+  const saved = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: (key) => store.delete(key) };
+  const panel = document.createElement('div');
+  const effects = { perks: [{ key: 'o1', id: 'siphon', values: { farms: 2 }, active: true, notice: false }, { key: 'o2', id: 'hermit', values: {}, active: true, notice: false }], amenities: {}, specials: {} };
+  const draw = () => renderActivePerks(panel, effects, { nameOfKey: (key) => ({ o1: 'Finn Brown', o2: 'Petra Berg' })[key], moduleOf: () => null, filed: new Set(['o1', 'o2']) });
+  draw();
+  const toggle = panel.querySelector('.perk-panel-toggle');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(panel.querySelectorAll('.perk-line-name').map((name) => name.textContent), [perkName('siphon'), perkName('hermit')]);
+  assert.ok(panel.querySelectorAll('.perk-line').every((line) => line.dataset.tier));
+  toggle.click();
+  assert.equal(panel.querySelector('.perk-lines'), null, 'closed');
+  assert.equal(panel.querySelector('.perk-panel-toggle').getAttribute('aria-expanded'), 'false');
+  draw();
+  assert.equal(panel.querySelector('.perk-lines'), null, 'stays closed');
+  panel.querySelector('.perk-panel-toggle').click();
+  assert.ok(panel.querySelector('.perk-lines'));
+  assert.ok(css.includes('.perk-line + .perk-line { border-top: 1px solid var(--hairline); }'));
+  globalThis.localStorage = saved;
+});
+
 // Ken, Run F4F: the perk symbol takes the colour of its perk's tier
 test('each perk symbol carries its perk tier, and every tier has its rarity colour in the styles', async () => {
   const { PERKS, PERK_TIERS } = await import('../js/config.js');

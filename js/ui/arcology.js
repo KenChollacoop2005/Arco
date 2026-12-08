@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER } from '../config.js';
 import { residentCapacity } from '../core/catalog.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
@@ -7,8 +7,8 @@ import { showNote } from './toast.js';
 import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js';
 import { makeThumb } from './collection.js';
 import {
-  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan,
-  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, basicSkinGroup, basicLookSeeds,
+  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
+  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -19,7 +19,7 @@ import { assignmentsOf, happiness } from '../core/roster.js';
 import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
-import { wearBasic } from '../core/basiclooks.js';
+import { stampLook } from '../core/basiclooks.js';
 import { emptyWiring, parseWiring } from '../core/wiring.js';
 import { supplyTotals } from '../core/services.js';
 
@@ -50,7 +50,7 @@ const buildState = (modules, wiring) => ({
   redoStack: [],
   cap: Infinity,
   stream: null,
-  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true },
+  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, stamp: stampLook },
 });
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
@@ -94,11 +94,14 @@ export function setupArcology(app, hooks) {
   }
   // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects
   const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null });
+  // Only residents with water and power met at home pay rent, filed or not
+  const served = (record) => servedBy(hooks.residents.evaluation(record.id));
   const capacity = (records = hooks.residents.list()) => {
     const { effects } = effectsFor(records);
-    return capacityOf(housed(records).map((record) => payerOf(record, effects)));
+    return capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
   };
   const rentText = (record, effects) => {
+    if (!served(record)) return COPY.arcologyNoRentYet;
     const payer = payerOf(record, effects);
     const text = `+${bricksText(rentOf(payer.rarity, payer))}`;
     return payer.half ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
@@ -155,6 +158,12 @@ export function setupArcology(app, hooks) {
     return puzzle;
   }
 
+  // Basic tab order from config; owned pieces keep theirs, ahead of it
+  const trayRank = (key) => {
+    const basic = basicByKey(key);
+    return basic ? 1 + ARCOLOGY_TRAY_ORDER.indexOf(basic.id) : 0;
+  };
+
   // Tray: owned pieces with their copies and Bricks, basic pieces with their Bricks; a piece that will not fit says so
   function trayEntries(modules) {
     if (!puzzle) return [];
@@ -169,37 +178,65 @@ export function setupArcology(app, hooks) {
         return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
       }
       return { ...entry, tab: 'basic', countLabel: bricksText(cost), refused, thumb };
-    });
+    }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
+
+  // Plan pieces' locked looks onto their modules; older basic pieces lock the look of the cell they stand on
+  const withPlanLooks = (modules, pieces) => modules.map((instance) => {
+    const piece = instance.id >= PIECE_ID_BASE ? pieces[instance.id - PIECE_ID_BASE] : null;
+    if (!piece) return instance;
+    const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance) };
+    return piece.skin ? dressed(looked, piece.skin) : looked;
+  });
+
+  // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
+  const dressed = (instance, designKey) => {
+    const { skin, ws, ...plain } = instance;
+    if (!designKey) return plain;
+    const design = designs()[designKey];
+    return { ...plain, skin: designKey, ...(design && Number.isInteger(design.seed) ? { ws: design.seed >>> 0 } : {}) };
+  };
 
   // Puts a plan on the plinth as the Arcology world
   function install(raw) {
-    const plan = cleanPlan(raw) || { pieces: [], residents: {}, wires: emptyWiring(), skins: {} };
+    const cleaned = cleanPlan(raw);
+    const plan = cleaned ? liftBasicSkins(cleaned) : { pieces: [], residents: {}, wires: emptyWiring(), skins: {} };
     skins = { ...plan.skins };
-    // A design picked in the Collection goes on as the world opens
+    // A design picked in the Collection goes on one piece of its kind as the world opens
     const picked = pendingSkin;
-    if (picked) skins[picked.base] = picked.key;
     pendingSkin = null;
-    wearBasic(basicLookSeeds(skins, designs()));
+    const pickedAt = picked ? plan.pieces.findIndex((piece) => piece.key === picked.base) : -1;
+    if (pickedAt >= 0) plan.pieces = plan.pieces.map((piece, index) => (index === pickedAt ? { ...piece, skin: picked.key } : piece));
     coreCell = coreCellOf(plan) || ARCOLOGY_CORE.cell;
     const records = recordsFor(plan);
     makePuzzle(records);
     const known = new Set(puzzle.tray.map((entry) => entry.key));
     const kept = knownPart(plan, known);
-    const modules = layoutModules(puzzle, planLayout(kept));
+    const modules = withPlanLooks(layoutModules(puzzle, planLayout(kept)), kept.pieces);
     const homes = recordsFor(kept);
     hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring()), records: homes });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
-    lastSaved = picked ? '' : JSON.stringify(kept);
+    lastSaved = pickedAt >= 0 ? '' : JSON.stringify(kept);
     render();
-    if (picked) queueSave();
+    if (pickedAt >= 0) {
+      hooks.select(PIECE_ID_BASE + kept.pieces.findIndex((piece) => piece.key === picked.base));
+      queueSave();
+    }
   }
 
   // The plans on show now, as the server stores them
   function currentPlan() {
-    const { layout } = layoutOf(modulesNow(), assignmentsOf(hooks.residents.list()), [], hooks.builder.wiring());
+    const { layout, toLayout } = layoutOf(modulesNow(), assignmentsOf(hooks.residents.list()), [], hooks.builder.wiring());
     const residents = Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null));
-    return { pieces: layout.pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS };
+    // Locked looks ride along with their pieces
+    const pieces = layout.pieces.map((piece) => ({ ...piece }));
+    for (const instance of modulesNow()) {
+      if (!toLayout.has(instance.id)) continue;
+      const piece = pieces[toLayout.get(instance.id) - PIECE_ID_BASE];
+      if (Number.isInteger(instance.look)) piece.look = instance.look;
+      if (instance.skin) piece.skin = instance.skin;
+    }
+    return { pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS };
   }
 
   // The draft follows every change, a moment after the last one; taken now, so leaving the tab still saves it
@@ -400,12 +437,12 @@ export function setupArcology(app, hooks) {
       const key = residentKey(entry.id);
       return [key, { ...payerOf({ ...entry.record, rarity: entry.rarity, id: key }), ...spec[key] }];
     }));
-    const local = planProblems(plan, { groups, residents: people, previous: previousFacts() });
+    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)) });
     if (local.problems.length > 0) {
       say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
       return;
     }
-    const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, residentFacts(evaluation, happiness(evaluation).segments)]));
+    const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) }]));
     filing = true;
     render();
     const result = (await withinTime(hooks.api.fileArcology(plan, facts).catch(() => null), FILE_SEND_MS)) || { ok: false, error: 'server' };
@@ -469,15 +506,15 @@ export function setupArcology(app, hooks) {
       return item;
     };
     const plainPart = hooks.moduleView.partOf(variantKey(group.plain));
-    const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart) : '', !group.skin, () => wear(group, null), plainPart ? '' : 'card-default')];
-    choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, group.skin === entry.key, () => wear(group, entry.key))));
+    // Only the selected piece changes; others of its kind keep their own look
+    const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart) : '', !selected.skin, () => wear(selected.id, null), plainPart ? '' : 'card-default')];
+    choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, selected.skin === entry.key, () => wear(selected.id, entry.key))));
     list.replaceChildren(...items);
     if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
   }
 
   // Skin group of a selected piece: its owned group, or the basic piece it is
-  const groupOf = (selected) => groups.find((item) => item.key === variantKey(selected)) || basicSkinGroup(variantKey(selected), skins);
-  const groupByBase = (base) => groups.find((item) => item.base === base) || basicSkinGroup(base, skins);
+  const groupOf = (selected) => groups.find((item) => item.key === variantKey(selected)) || (skinRole(selected, groups) === 'basic' ? { plain: basicByKey(variantKey(selected)).variant } : null);
 
   // Groups a saved design can go on, owned or basic pieces in the plan, loading the Arcology quietly when needed
   async function skinTargets(designKey) {
@@ -485,42 +522,34 @@ export function setupArcology(app, hooks) {
     if (!data) await load({ show: false });
     if (!data) return [];
     const plan = here() ? currentPlan() : cleanPlan(data.arcology.draft || data.arcology.filed);
-    return skinTargetsOf(designs()[designKey], ownedGroups(data.pieces, skins, designs()), plan ? plan.pieces.map((piece) => piece.key) : [], skins);
+    return skinTargetsOf(designs()[designKey], ownedGroups(data.pieces, skins, designs()), plan ? plan.pieces.map((piece) => piece.key) : []);
   }
 
-  // Collection Apply as skin: the group wears the design and the Arcology opens on it
+  // Collection Apply as skin: the selected piece of that kind wears it, else the first one; the Arcology opens on it
   function skinFromCollection(base, designKey) {
-    const group = here() ? groupByBase(base) : null;
-    if (group) wear(group, designKey);
-    else pendingSkin = { base, key: designKey };
+    if (!here()) {
+      pendingSkin = { base, key: designKey };
+      hooks.goArcology();
+      return;
+    }
+    skinOneOf(base, designKey);
     hooks.goArcology();
   }
 
-  // Every copy of the group wears the design; ids, spots and lines stay
-  function wear(group, designKey) {
+  // The selected piece of a kind wears the design, else the first one placed
+  function skinOneOf(base, designKey) {
     const selected = hooks.selected();
-    if (designKey) skins[group.base] = designKey;
-    else delete skins[group.base];
-    // A basic piece keeps its key and price; only its look changes
-    if (group.basic) {
-      wearBasic(basicLookSeeds(skins, designs()));
-      hooks.builder.swap(modulesNow().map((instance) => ({ ...instance })));
-      if (selected) hooks.select(selected.id);
-      renderSkins();
-      queueSave();
-      return;
-    }
-    const oldKey = group.key;
-    makePuzzle(hooks.residents.list());
-    hooks.puzzleUi.setWorldPuzzle(WORLD, puzzle);
-    const worn = groups.find((item) => item.base === group.base);
-    const list = modulesNow().map((instance) => (variantKey(instance) === oldKey ? { ...worn.variant, id: instance.id, x: instance.x, y: instance.y, z: instance.z, rot: instance.rot } : instance));
-    hooks.moduleView.prepare([worn.variant]).then(() => {
-      if (!here()) return;
-      hooks.builder.swap(list);
-      if (selected) hooks.select(selected.id);
-      queueSave();
-    }, () => {});
+    const pieces = modulesNow().filter((instance) => instance.id >= PIECE_ID_BASE && variantKey(instance) === base).sort((first, second) => first.id - second.id);
+    const target = selected && variantKey(selected) === base ? selected : pieces[0];
+    if (target) wear(target.id, designKey);
+  }
+
+  // Only this piece wears the design (or none); its key, price, ports and lines stay
+  function wear(id, designKey) {
+    hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? dressed(instance, designKey) : { ...instance })));
+    hooks.select(id);
+    renderSkins();
+    queueSave();
   }
 
   fileButton.addEventListener('click', file);
@@ -541,10 +570,8 @@ export function setupArcology(app, hooks) {
   app.modeListeners.push((mode) => {
     if (mode !== WORLD) {
       skinPanel.hidden = true;
-      wearBasic({});
       return;
     }
-    wearBasic(basicLookSeeds(skins, designs()));
     if (!hooks.api.user()) return;
     // The tray is the main tool here, so Build opens on the first visit
     if (!entered) query('#buildDrawer').open = true;
@@ -553,11 +580,10 @@ export function setupArcology(app, hooks) {
     if (!data) load();
     else if (!hooks.puzzleUi.showWorld(WORLD)) install(data.arcology.draft || data.arcology.filed);
     // A parked world takes a design picked in the Collection now
-    const picked = pendingSkin && here() ? groupByBase(pendingSkin.base) : null;
-    if (picked) {
-      const key = pendingSkin.key;
+    if (pendingSkin && here()) {
+      const { base, key } = pendingSkin;
       pendingSkin = null;
-      wear(picked, key);
+      skinOneOf(base, key);
     }
     render();
   });

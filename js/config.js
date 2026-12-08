@@ -659,6 +659,7 @@ export const ARCOLOGY_BASIC = [
   { id: 'scrapsolar', family: 'solar', fp: '1x1', h: 1, seed: 4112, scrappy: true },
   { id: 'scrapwater', family: 'raincatcher', fp: '1x1', h: 1, seed: 4113, scrappy: true },
 ]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source
+export const ARCOLOGY_TRAY_ORDER = ['home', 'studio', 'farm', 'block', 'slab', 'stair', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water']; // Basic tab order by piece id (Ken)
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair

@@ -510,9 +510,10 @@ export const COPY = {
   applySkinSignIn: 'Sign in to put skins on your Arcology pieces.', // draft
   applySkinPick: 'Wear it on:', // draft: heading over the owned pieces to choose from
   applySkinGroup: '{family}, {rarity}, {copies} built or held', // draft: one owned piece choice
-  applySkinBasic: '{name}, every basic one on your plinth', // draft: a basic piece choice
+  applySkinBasic: '{name}: the selected one, or the first on your plinth', // draft: a basic piece choice; one piece wears it
   idPerks: 'Perks', // draft: label read out for the perk tags on the ID card front
   residentRent: 'Rent {rent}', // draft: a deployed Arcology resident's rent on their card
+  arcologyNoRentYet: '0 until water and power are on', // draft: rent slot on a housed resident's card while a need is unmet
   puzzleSubmitBlocked: "Can't submit: {reason}", // draft: a locked Submit says which check fails
   puzzleScoring: 'Scoring.',
   puzzleReady: 'Ready to submit',
@@ -765,7 +766,7 @@ export const COPY = {
   arcologySkin: 'Skin',
   arcologySkinDefault: 'Default',
   arcologySkinNone: 'No saved designs of this kind and size yet.',
-  arcologySkinNote: 'Changes the look and which faces join; ports and use stay.',
+  arcologySkinNote: 'Changes the look of this piece only; ports and use stay.', // draft
   arcologyFormerTitle: 'Former residents',
   tutorialResidentTray: 'Residents',
   tutorialResidentNames: ['M. Okafor', 'J. Lind', 'R. Sato'],
@@ -1220,6 +1221,8 @@ export const COPY = {
   perkUntilMidnight: 'Until midnight (notice).',
   perksNone: 'No perks at work yet.',
   activePerksTitle: 'Active perks',
+  perksHide: 'Hide active perks', // draft: minus button on the Active perks panel
+  perksShow: 'Show active perks', // draft: plus button on the closed panel
   perkPreference: { shacks: 'stacked shacks', studios: 'a studio', penthouse: 'a penthouse' },
   perkPreferenceLine: 'Prefers {type}.',
   perkTraits: { 'want:chatterbox': 'Company: 2 or more residents within 2 cells', 'hate:recluse': 'Any resident within 2 cells', 'hate:celebrity': 'More than 4 residents within 2 cells', 'hate:musician': 'A musician nearby', 'want:earlyriser': 'An outward-facing wall' },

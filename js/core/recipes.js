@@ -42,6 +42,11 @@ const STAIR_SLITS = 3; // stair windows per bay
 const STAIR_STEP_MM = 5.5; // stair window spacing
 const STAIR_RISE_MM = 5; // stair window rise
 const STAIR_SLIT_MM = [3, 6.5, 2.4]; // stair window width, height, depth
+const STAIR_LOOKS = ['slits', 'slits', 'ribbon', 'bands', 'steps']; // window patterns a looked stair tower picks from
+const STAIR_RIBBON_MM = [3.4, 4]; // ribbon window width, gap left at top and bottom of a story
+const STAIR_BAND_MM = [4, 2.2]; // band window height, its sill share of the story in eighths
+const STAIR_STEPS = 2; // square windows climbing each bay
+const STAIR_SQUARE_MM = [5, 7, 9]; // square window size, spacing along, rise between
 const GALLERY_DEPTH_MM = 5.2; // deck access gallery depth
 const GALLERY_FLOOR_MM = 2.5; // gallery floor above story line
 const GALLERY_HEAD_MM = 4.5; // gallery beam depth
@@ -684,6 +689,13 @@ const RECIPES = {
 
   stair(kit) {
     mass(kit);
+    // Basic and skinned towers take a seeded window pattern; others keep the classic slits
+    const pattern = kit.looked ? kit.rng.pick(STAIR_LOOKS) : 'slits';
+    if (pattern !== 'slits') stairWindows(kit, pattern);
+    if (pattern !== 'slits') {
+      if (kit.roof) roofGear(kit);
+      return;
+    }
     const [slitWidth, slitHeight, slitDepth] = STAIR_SLIT_MM;
     for (const run of kit.facades) {
       for (let story = 0; story < kit.stories; story++) {
@@ -1249,6 +1261,41 @@ const RECIPES = {
   },
 };
 
+// Stair tower windows other than the slits: a tall ribbon, a band per story, or squares climbing the bay
+function stairWindows(kit, pattern) {
+  const depth = STAIR_SLIT_MM[2];
+  for (const run of kit.facades) {
+    for (let story = 0; story < kit.stories; story++) {
+      const floor = story * STORY_MM;
+      if (pattern === 'bands') {
+        const low = floor + (STORY_MM * STAIR_BAND_MM[1]) / 8;
+        kit.cut(recess(run, run.inLo, run.inHi, low, low + STAIR_BAND_MM[0], depth));
+        glassPane(kit, run, run.inLo, run.inHi, low, low + STAIR_BAND_MM[0], depth);
+        continue;
+      }
+      for (let bay = 0; bay < run.cells; bay++) {
+        const middle = run.bayStart(bay) + CELL_MM / 2;
+        if (pattern === 'ribbon') {
+          const [width, gap] = STAIR_RIBBON_MM;
+          const from = Math.max(run.inLo, middle - width / 2);
+          const to = Math.min(run.inHi, middle + width / 2);
+          kit.cut(recess(run, from, to, floor + gap, floor + STORY_MM - gap, depth));
+          glassPane(kit, run, from, to, floor + gap, floor + STORY_MM - gap, depth);
+          continue;
+        }
+        const [size, along, rise] = STAIR_SQUARE_MM;
+        for (let step = 0; step < STAIR_STEPS; step++) {
+          const from = middle - (along + size) / 2 + step * along;
+          if (from < run.inLo || from + size > run.inHi) continue;
+          const low = floor + STAIR_RISE_MM + step * rise;
+          kit.cut(recess(run, from, from + size, low, low + size, depth));
+          glassPane(kit, run, from, from + size, low, low + size, depth);
+        }
+      }
+    }
+  }
+}
+
 Object.assign(RECIPES, PIECE_RECIPES, AMENITY_RECIPES, LAMP_RECIPES);
 
 export const RECIPE_IDS = Object.keys(RECIPES);
@@ -1257,12 +1304,13 @@ const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', wate
 
 // Options: dress adds render-only accents
 export function buildRecipe(worn, clearance, options = {}) {
-  // A skin's or a basic piece's look seed shapes the body; the piece's own seed stays for ports
-  const look = worn.sk !== undefined ? worn.sk : worn.lk;
+  // A piece's own look or skin seed shapes the body, then an older group skin; the piece's own seed stays for ports
+  const look = worn.lk !== undefined ? worn.lk : worn.sk;
   const variant = look === undefined ? worn : { ...worn, seed: look };
   const kit = createKit(variant, clearance);
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;
+  kit.looked = look !== undefined;
   const body = SOURCE_BODIES[basicSourceId(worn)];
   (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body

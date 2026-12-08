@@ -104,6 +104,13 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - In the Collection, a resident living in your Arcology has a small green home in the top right corner instead of an In Arcology label.
 - The works permit is easier to read: a lighter background pattern, darker text, the photo at the top beside the holder's name, and the chip in the top right corner.
 - A housing preference now only comes with a perk. Residents without a perk, including ones you already have, no longer have one.
+- In the Arcology build drawer, Basic is now the first tab and opens by default. The Basic tab lists the Home, Studio, Rooftop farm, Core, Deck access and Stair tower first, then the scrappy solar panel and water catcher, the small pump and power room, and the generator room and water main.
+- The scrappy solar panel's props no longer poke through its panels.
+- A basic piece keeps the look it got where you first placed it, even after you move it. Place another copy somewhere else to get a different look.
+- The basic stair tower now comes in a few window patterns.
+- A skin now goes on the one piece you have selected, not every piece of that kind. Housing units that already wore your design keep it.
+- In the Arcology, a resident pays rent only once their home has both water and power. They do not need to be filed first.
+- The Active perks panel is open by default and has a minus button to close it. Each perk shows its name in bold with a coloured rule, and lines are separated.
 
 ## 0.3.3 (Dec 2, 2026)
 

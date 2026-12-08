@@ -7,7 +7,7 @@ import {
 } from '../js/config.js';
 import {
   basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, unhappyKeys, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
-  cleanPlan, cleanFacts, residentFacts, staysOn, newNotices, skinVariant, residentKey, ownedIdOf,
+  cleanPlan, cleanFacts, residentFacts, staysOn, newNotices, skinVariant, residentKey, ownedIdOf, servedBy,
 } from '../js/core/arcology.js';
 import { scorePuzzleLayout, layoutModules } from '../js/core/puzzle.js';
 import { residentCapacity, normalizeVariant, sideType } from '../js/core/catalog.js';
@@ -69,6 +69,24 @@ test('capacity: a plan over its Bricks is refused, rent from deployed residents 
   assert.deepEqual(housed.problems, [], `${housed.used} of ${housed.capacity.total}`);
   const left = planProblems({ pieces, residents: { o1: PIECE_ID_BASE } }, { groups: [], residents: { o1: { rarity: 'common', status: 'former' } } });
   assert.deepEqual(left.problems.sort(), ['not-owned', 'over-bricks']);
+});
+
+// Ken, Dec 8: a housed resident pays rent only once their water and power are met; filing is not needed
+test('rent: only residents with water and power met pay it; the filing fact says so and older filings leave it out', () => {
+  const home = basicById('home');
+  const block = basicById('block');
+  const pieces = [{ key: home.key, cell: [0, 0, 0], rot: 0 }, ...Array.from({ length: ARCOLOGY_BASE_BRICKS }, (unused, index) => ({ key: block.key, cell: [index, 1, 0], rot: 0 }))];
+  const ctx = { groups: [], residents: { o1: { rarity: 'common', status: 'collection' } } };
+  const plan = { pieces, residents: { o1: PIECE_ID_BASE } };
+  assert.deepEqual(planProblems(plan, { ...ctx, served: new Set(['o1']) }).problems, []);
+  assert.deepEqual(planProblems(plan, { ...ctx, served: new Set() }).problems, ['over-bricks'], 'unserved, no rent');
+  assert.equal(servedBy({ needs: [{ id: 'water', met: true }, { id: 'power', met: true }] }), true);
+  assert.equal(servedBy({ needs: [{ id: 'water', met: true }, { id: 'power', met: false }] }), false);
+  assert.equal(servedBy(null), false);
+  const base = { asked: 2, met: 1, hates: 0, happy: false, segments: 2 };
+  assert.equal(cleanFacts({ ...base, needs: false }).needs, false);
+  assert.equal(cleanFacts(base).needs, undefined);
+  assert.equal(cleanFacts({ ...base, needs: 'yes' }), null);
 });
 
 test('rent: half while unhappy at the last filing; a perk moves it within its limit', () => {

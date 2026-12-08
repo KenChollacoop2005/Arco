@@ -9,7 +9,7 @@ import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
-import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk } from '../../js/core/arcology.js';
+import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds } from '../../js/core/arcology.js';
 import { oldPorts } from '../../js/core/portmigrate.js';
 import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf, coreKept } from './arcology.js';
 import { blockedName } from './blocklist.js';
@@ -696,17 +696,19 @@ async function filePlans(request, env) {
     env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
     env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
     env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
-    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(Object.values(plan.skins))),
+    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(planSkinIds(plan))),
   ]);
   if (!found.results[0]) throw new Refusal(404, 'no-arcology');
   if (!coreKept(plan, found.results[0])) throw new Refusal(400, 'core-moved');
   if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
   const designs = designsOf(designRows.results);
   const context = filingContext(plan, pieceRows.results, residentRows.results, designs, found.results[0].facts);
-  if (!skinsOk(plan.skins, context.groups, designs)) throw new Refusal(400, 'bad-skin');
-  const checked = planProblems(plan, context);
-  if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
+  if (!skinsOk(plan.skins, context.groups, designs) || !pieceSkinsOk(plan.pieces, context.groups, designs)) throw new Refusal(400, 'bad-skin');
   const claims = body.facts && typeof body.facts === 'object' ? body.facts : {};
+  // Rent only from residents whose water and power are met; older clients leave the fact out
+  const served = new Set(Object.entries(claims).filter(([, fact]) => fact && fact.needs !== false).map(([key]) => key));
+  const checked = planProblems(plan, { ...context, served });
+  if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
   const facts = Object.fromEntries(checked.deployed.map((key) => [key, cleanFacts(claims[key])]));
   if (Object.values(facts).some((entry) => !entry)) throw new Refusal(400, 'bad-facts');
   const deployed = checked.deployed.map((key) => ({ key, ...context.residents[key] }));
