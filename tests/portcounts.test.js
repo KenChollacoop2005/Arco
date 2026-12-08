@@ -31,8 +31,9 @@ test('generated structures get the same ports per seed as before the 0.4 series'
 test('the Core has one water out and one power port (Run F4E); the basic sources keep exactly the ports Run F4D gave them', () => {
   assert.equal(listOf(coreInstance()), 'water-out/4,power/4');
   const basic = Object.fromEntries(basicPieces().map((entry) => [entry.id, listOf(entry.variant)]));
-  assert.equal(basic.water, 'water-out/2,water-in/2');
-  assert.equal(basic.power, 'power/4,power/4,power/4,power/4');
+  // Ken, Run F4M round 2: the generator room and water main have exactly 3 outlets (was: water out and in; four power)
+  assert.equal(basic.water, 'water-out/2,water-out/2,water-out/2');
+  assert.equal(basic.power, 'power/4,power/4,power/4');
   assert.equal(basic.pump, 'water-in/2,water-out/2,power/2');
   assert.equal(basic.block, '');
 });
