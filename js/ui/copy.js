@@ -461,6 +461,13 @@ export const COPY = {
   residentSave: 'Save',
   residentBack: 'Back to tray',
   residentBackDone: 'is back in the Residents box.',
+  residentsCleared: 'Everyone is back in the Residents box.', // draft
+  residentSearch: 'Search by name', // draft
+  residentRarityLabel: 'Rarity', // draft
+  residentRarityAll: 'All', // draft
+  residentChecks: { perk: 'Has a perk', hates: 'Has hates', like: 'Has a like', in: 'In the Arcology', out: 'Not in the Arcology' }, // draft
+  residentPins: 'Pins', // draft
+  residentPinsTitle: 'Show the name of each resident over their home', // draft
   residentSaved: 'Saved to the Collection.',
   residentAlreadySaved: 'Already in the Collection.',
   residentStoreCapped: 'You can keep 100 residents. Remove one to save another.',
@@ -852,6 +859,7 @@ export const COPY = {
   arcologyNoBricks: 'Needs {cost}, {spare} spare',
   arcologyOwnedEmpty: `No owned pieces yet. Open a ${DELIVERY} in the Collection.`,
   arcologyKeepRent: '{name} pays {rent} of rent. Taking them out would leave {used} used of {total}.',
+  arcologyClearRent: 'The build needs their rent. Taking everyone out would leave {used} used of {total}.', // draft
   arcologyBricksLabel: 'Bricks',
   arcologyHoused: '{count} housed',
   arcologyPending: '{count} on notice',

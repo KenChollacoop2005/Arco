@@ -6,12 +6,14 @@ import { isHome } from '../core/residents.js';
 import { traitFocus } from '../core/focus.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_ROOM, STATE_FULL } from '../render/materials.js';
 import { COPY } from './copy.js';
+import { setupResidentFilters } from './residentfilters.js';
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 
 // Residents box on the left, Resident drawer on the right
 // hooks: select(module id), face(module id), idAt(event), setState(id, state), canvas, carry(record), drop(), save(record)
 // extraOf(record): {rent, perks} for the open world, or null
+// Arcology: traitsOf(record) -> {perk, like}, frame(module id), clearAll() -> status text
 export function setupResidentPanel(app, residents, hooks) {
   const query = (selector) => document.querySelector(selector);
   const box = query('#residentsDrawer');
@@ -43,11 +45,21 @@ export function setupResidentPanel(app, residents, hooks) {
   peek.hidden = true;
   document.body.append(peek);
 
+  // The Arcology tray narrows by name, rarity and tick boxes; other worlds show everyone
+  const filters = setupResidentFilters(query('#residentFilters'), { onChange: () => renderBox() });
+  const arcology = () => app.mode === 'arcology' && !!hooks.traitsOf;
+  function shownRecords() {
+    if (!arcology()) return records();
+    const kept = filters.apply(records(), hooks.traitsOf);
+    return filters.marksHoused() ? kept.map((record) => (record.home !== null ? { ...record, deployed: true } : record)) : kept;
+  }
+
   function renderBox() {
     // In the sandbox the box shows once someone exists
     box.hidden = records().length === 0;
-    count.textContent = records().length > 0 ? String(records().length) : '';
-    renderResidentCards(list, records(), { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected(), extraOf: hooks.extraOf || null });
+    const shown = shownRecords();
+    count.textContent = records().length === 0 ? '' : arcology() && filters.filtering() ? `${shown.length} / ${records().length}` : String(records().length);
+    renderResidentCards(list, shown, { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected(), extraOf: hooks.extraOf || null });
   }
 
   function renderDrawer() {
@@ -76,7 +88,9 @@ export function setupResidentPanel(app, residents, hooks) {
     residents.select(record.id);
     if (record.home === null) return;
     hooks.select(record.home);
-    hooks.face(record.home);
+    // In the Arcology the camera frames their home
+    if (app.mode === 'arcology' && hooks.frame) hooks.frame(record.home);
+    else hooks.face(record.home);
   }
 
   const modulesNow = () => (app.structure ? app.structure.modules : []);
@@ -195,6 +209,11 @@ export function setupResidentPanel(app, residents, hooks) {
     const record = residents.roll();
     box.open = true;
     boxStatus.textContent = `${record.name} ${COPY.newResidentAdded}`;
+  });
+  // Clear: every deployed resident back in the tray, refused like one would be when rent is needed
+  query('#residentsClear').addEventListener('click', () => {
+    if (placing || !hooks.clearAll) return;
+    boxStatus.textContent = hooks.clearAll();
   });
   query('#residentSave').addEventListener('click', () => {
     const record = recordOf(residents.selected());

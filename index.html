@@ -261,6 +261,11 @@
       <details class="panel residents-panel" id="residentsDrawer" data-drawer-key="arco.drawer.residents" data-drawer-default="open" hidden>
         <summary><span data-copy="residentsTitle"></span><span class="panel-count" id="residentsCount"></span></summary>
         <div class="drawer-body">
+          <div class="button-grid arcology-only">
+            <button type="button" class="plain" id="residentsClear" data-copy="clear"></button>
+            <button type="button" class="plain" id="residentPins" aria-pressed="false" data-copy="residentPins" data-copy-title="residentPinsTitle"></button>
+          </div>
+          <div class="resident-filters arcology-only" id="residentFilters"></div>
           <ul class="cards resident-cards" id="residentCards"></ul>
           <p class="status" id="residentsStatus" role="status"></p>
         </div>

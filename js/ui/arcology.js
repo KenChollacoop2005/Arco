@@ -7,7 +7,7 @@ import { showNote } from './toast.js';
 import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js';
 import { makeThumb } from './collection.js';
 import {
-  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
+  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, clearAllCheck, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
   planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
@@ -436,6 +436,27 @@ export function setupArcology(app, hooks) {
     return true;
   }
 
+  // Clear: every resident back in the tray, refused when the build then costs more than rent covers
+  function clearResidents() {
+    if (!here()) return '';
+    const records = hooks.residents.list();
+    if (housed(records).length === 0) return '';
+    const moved = records.map((entry) => ({ ...entry, home: null }));
+    const { plan, effects } = effectsFor(moved);
+    const check = clearAllCheck(plan.pieces, groups, effects);
+    if (check.refused) {
+      showNote(fill(COPY.arcologyClearRent, { used: bricksText(check.used), total: bricksText(check.total) }));
+      return '';
+    }
+    hooks.residents.setRecords(moved);
+    return COPY.residentsCleared;
+  }
+  // Tray filter traits: a rolled perk, a liked crop
+  function traitsOf(record) {
+    const entry = residentByKey(record.id);
+    return { perk: !!entry && !!entry.perks && (entry.perks.perks || []).length > 0, like: !!entry && !!likeOf(entry.likes) };
+  }
+
   // File plans: the browser's happiness goes with them; the server checks the rest and gives notices
   async function file() {
     if (filing) return;
@@ -720,7 +741,7 @@ export function setupArcology(app, hooks) {
   setInterval(growTick, GARDEN_TICK_MS);
 
   return {
-    refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    refuseMove, clearResidents, traitsOf, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;

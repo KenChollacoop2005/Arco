@@ -105,6 +105,13 @@ export function capacityOf(payers) {
   return { base: ARCOLOGY_BASE_BRICKS, rent, total: ARCOLOGY_BASE_BRICKS + rent };
 }
 
+// Clear takes every resident out: only the base allowance is left to cover the bricks
+export function clearAllCheck(pieces, groups = [], effects = null) {
+  const used = bricksBreakdown(pieces, groups, effects).used;
+  const total = capacityOf([]).total;
+  return { refused: used > total, used, total };
+}
+
 // Bricks a piece key uses: basic by its price, owned by its group's
 export function bricksOfKey(key, groups = []) {
   const basic = basicByKey(key);

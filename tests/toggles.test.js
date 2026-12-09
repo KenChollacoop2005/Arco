@@ -85,3 +85,13 @@ test('few cores or little memory count as a weak device', () => {
   assert.equal(isLightDevice({ cores: 16 }), false);
   assert.equal(isLightDevice({}), false);
 });
+
+test('resident pins start off and come back as last set, like plain lines', () => {
+  const store = fakeStore();
+  const first = createToggles(store);
+  assert.equal(first.register({ id: 'residentPins', on: false }), false);
+  first.set('residentPins', true);
+  const reloaded = createToggles(store);
+  assert.equal(reloaded.register({ id: 'residentPins', on: false }), true);
+  assert.deepEqual(store.values, { 'arco.toggle.residentPins': 'on' });
+});

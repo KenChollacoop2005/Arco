@@ -66,6 +66,8 @@ import { createResidentMarks } from './render/residents.js';
 import { createHighlight } from './render/highlight.js';
 import { setupResidents } from './ui/residents.js';
 import { setupResidentPanel } from './ui/residentpanel.js';
+import { setupResidentPins } from './ui/residentpins.js';
+import { rarityOf } from './core/rarity.js';
 import { createRagdoll } from './ui/ragdoll.js';
 import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY } from './core/roster.js';
 import { GUEST_SCOPE, scopeOf, scopedKey, sessionPlayer, moveSharedKeys, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
@@ -693,6 +695,13 @@ const residentPanel = setupResidentPanel(app, residents, {
     const box = modules.boxOf(id);
     if (box) rig.face(box);
   },
+  // Arcology tray: frame a home, filter traits, Clear
+  frame: (id) => {
+    const box = modules.boxOf(id);
+    if (box) rig.frame(box);
+  },
+  traitsOf: (record) => (arcology ? arcology.traitsOf(record) : { perk: false, like: false }),
+  clearAll: () => (arcology ? arcology.clearResidents() : ''),
   idAt: (event) => picker.idAt(event),
   setState: (id, state) => modules.setState(id, state),
   canvas,
@@ -724,6 +733,53 @@ const residentPanel = setupResidentPanel(app, residents, {
     if (result.full) return COPY.residentStoreCapped;
     return result.added ? COPY.residentSaved : COPY.residentAlreadySaved;
   },
+});
+
+// Arcology name pins over homes, saved like the lines toggle
+const stage = query('#stage');
+const pinsButton = query('#residentPins');
+toggles.register({ id: 'residentPins', on: false });
+let pinsDirty = true;
+let pinsView = '';
+const residentPins = setupResidentPins({
+  stage,
+  spots: () => residents.pinSpots(),
+  nameOf: (id) => residentPanel.nameOf(id),
+  rarityOf: (id) => {
+    const record = residents.list().find((entry) => entry.id === id);
+    return record ? rarityOf(record) : 'common';
+  },
+  toScreen: (point) => {
+    const ndc = new THREE.Vector3(...point).project(rig.camera);
+    if (ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return null;
+    const rect = canvas.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    return [rect.left - box.left + ((ndc.x + 1) / 2) * rect.width, rect.top - box.top + ((1 - ndc.y) / 2) * rect.height];
+  },
+  shown: () => app.mode === 'arcology' && !!toggles.get('residentPins') && !(garden && garden.active()),
+});
+const markPins = () => {
+  pinsDirty = true;
+};
+function refreshPinsButton() {
+  pinsButton.setAttribute('aria-pressed', String(!!toggles.get('residentPins')));
+  markPins();
+}
+pinsButton.addEventListener('click', () => toggles.set('residentPins', !toggles.get('residentPins')));
+toggles.watch('residentPins', refreshPinsButton);
+refreshPinsButton();
+residents.onChange(markPins);
+app.modeListeners.push(markPins);
+app.structureListeners.push(markPins);
+app.analysisListeners.push(markPins);
+// Redraws only when the camera moved or something changed
+view.onFrame(() => {
+  const camera = `${rig.camera.matrixWorld.elements.join(',')}|${rig.camera.projectionMatrix.elements[0]}|${canvas.clientWidth}x${canvas.clientHeight}`;
+  if (!pinsDirty && camera === pinsView) return false;
+  pinsDirty = false;
+  pinsView = camera;
+  residentPins.render();
+  return false;
 });
 
 // Right-click picks up; Shift removes; drag pans
