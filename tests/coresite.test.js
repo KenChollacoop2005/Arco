@@ -132,3 +132,15 @@ test('the buried lines lie on the grass while over it, then slope down onto the 
     }
   }
 });
+
+test('pond scene grass: a soft blob whose inner edge stays past the cells, with every fixed piece on it', async () => {
+  const { grassEdge, SCENE_EDGE_MM, BUSHES, TREES, REEDS, STONES } = await import('../js/render/coresite.js');
+  const edge = grassEdge();
+  assert.ok(edge.every(([x]) => x > SCENE_EDGE_MM), 'never over a cell');
+  const [tipSouth, tipNorth] = [edge[0], edge.at(-1)];
+  for (const [x, y] of [tipSouth, tipNorth]) assert.ok(Math.abs(Math.hypot(x, y) - 151) < 1e-6, 'tips meet the plinth edge');
+  const middle = edge.slice(10, -10).map(([x]) => x);
+  assert.ok(Math.max(...middle) - Math.min(...middle) > 0.3, 'the inner edge waves');
+  for (let index = 11; index < edge.length - 10; index++) assert.ok(Math.abs(edge[index][0] - edge[index - 1][0]) < 0.5, 'smooth along the cells');
+  for (const [x, y] of [...BUSHES, ...TREES, ...REEDS, ...STONES]) assert.ok(groundAt([x, y]) > 0, `${x},${y} on the grass`);
+});

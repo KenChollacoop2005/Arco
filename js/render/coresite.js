@@ -4,7 +4,7 @@ import { coreInstance } from '../core/arcology.js';
 import { sectionPlanes } from './materials.js';
 
 // The starting scene sits east of the cells, in the free ring at the plinth edge, the same for everyone
-const SCENE_EDGE_MM = 127; // inner edge of the scene, just past the last cells
+export const SCENE_EDGE_MM = 127; // inner edge of the scene, just past the last cells
 const SCENE_RADIUS_MM = 151; // outer edge, inside the plinth's bevel
 const SCENE_SPAN_MM = 56; // scene half length along the edge
 const SCENE_WOBBLE_MM = 1.4; // irregular inner edge of the grass
@@ -43,10 +43,10 @@ const CABLE_START_MM = 0.7; // cable leaves the rock this share of its depth sou
 const INVERTER_COLOR = 0x8a8f93; // power box grey
 const CABLE_MM = 0.45; // panels' cable to the power box, on the grass
 const CABLE_COLOR = 0x2a2a2a; // cable black
-const BUSHES = [[146.5, 6, 3], [131.5, 46, 3]]; // bush clusters: x, y, spheres
+export const BUSHES = [[146.5, 6, 3], [131.5, 46, 3]]; // bush clusters: x, y, spheres
 const BUSH_MM = [1.5, 2.3]; // bush sphere sizes
-const TREES = [[142, -38, 1], [145, 40, 0.8]]; // small trees: x, y, scale
-const REEDS = [[145.5, -5, 8], [133.2, -22, 7], [144, -24, 5]]; // reed clumps at the pond edge: x, y, stems
+export const TREES = [[142, -38, 1], [145, 40, 0.8]]; // small trees: x, y, scale
+export const REEDS = [[145.5, -5, 8], [133.2, -22, 7], [144, -24, 5]]; // reed clumps at the pond edge: x, y, stems
 const REED_MM = [0.14, 2.6, 4.6, 0.9]; // stem radius, shortest and tallest, clump spread
 const REED_HEAD_MM = [0.32, 1.1]; // seed head radius and length
 const REED_COLORS = [0x6f8a4a, 0x7d9655, 0x5f7a40]; // reed greens
@@ -61,7 +61,7 @@ const BENCH_COLOR = 0x8c6c4a; // timber slats
 const BENCH_LEG_COLOR = 0x4c4f52; // iron legs
 const BENCH_BACK_TILT = 0.18; // back planks lean back, away from the seat
 const BENCH_BACK_GAP_MM = 0.08; // back planks sit just clear of the iron posts' seat side
-const STONES = [[128.8, -26.5], [131.8, -29.5], [135.1, -31.6], [133.6, -36]]; // stepping stones to the bench
+export const STONES = [[128.8, -26.5], [131.8, -29.5], [135.1, -31.6], [133.6, -36]]; // stepping stones to the bench
 const STONE_MM = [1.5, 0.22]; // stepping stone radius and height
 const DUCKS = [[137.2, -10.5, 0.6, 0x8a7a66, 0x2f6b45], [141.5, -18, 2.4, 0xf2efe6, 0xf2efe6]]; // ducks: x, y, heading, body, head
 const DUCK_MM = [1.05, 0.55, 0.4]; // body radius, head radius, beak length
@@ -74,7 +74,12 @@ const TURN_MM = 120; // where the inner line turns, when a straight run cannot f
 const TURN_PAST_FACE_MM = 1.5; // the inner turn stays at least this far past the Core's face
 const ROUTE_CLEAR_MM = 2; // a straight run keeps this far from the other line and the pump
 const ROUTE_STUB_MM = 1; // water rises at least this far north out of the pump
-const GRASS_STEPS = 16; // grass inner edge points, one roll each
+const GRASS_STEPS = 16; // rolls the grass edge takes, so later rolls stay put
+const BLOB_STEPS = 72; // grass outline points along each side
+const BLOB_SPAN_MM = 58; // grass half length along the edge, tips included
+const BLOB_ROUND_MM = 12; // the grass ends round off over this run
+const BLOB_EDGE_MM = 0.2; // the inner edge stays at least this far past the cells
+const BLOB_WAVES = [[1.5, 0.5], [4, 0.32], [9, 0.18]]; // inner edge waves: per length, share of the wobble
 const LINE_DROP_MM = 0.9; // a line slopes down off the grass over this run
 const GRASS_COLOR = 0x95ad70; // grass, a soft green
 const ROCK_COLORS = [0xa9a49b, 0x9a958d, 0xb6b1a7]; // rock greys
@@ -109,10 +114,20 @@ const shaded = (mesh) => {
   return mesh;
 };
 
-// Grass inner edge as plan points, south to north; the scene's first rolls
+// Grass inner edge as plan points, south to north: soft waves past the cells, ends curving round to the plinth edge
 export function grassEdge(roll = sceneRng()) {
+  const rolls = Array.from({ length: GRASS_STEPS + 1 }, () => roll());
   const points = [];
-  for (let step = 0; step <= GRASS_STEPS; step++) points.push([SCENE_EDGE_MM + roll() * SCENE_WOBBLE_MM, -SCENE_SPAN_MM + (2 * SCENE_SPAN_MM * step) / GRASS_STEPS]);
+  for (let step = 0; step <= BLOB_STEPS; step++) {
+    const along = -BLOB_SPAN_MM + (2 * BLOB_SPAN_MM * step) / BLOB_STEPS;
+    const share = step / BLOB_STEPS;
+    const wave = BLOB_WAVES.reduce((sum, [count, part], index) => sum + part * (0.5 + 0.5 * Math.sin(Math.PI * 2 * (count * share + rolls[index]))), 0);
+    let inner = SCENE_EDGE_MM + BLOB_EDGE_MM + wave * SCENE_WOBBLE_MM;
+    const outer = Math.sqrt(SCENE_RADIUS_MM * SCENE_RADIUS_MM - along * along);
+    const past = Math.abs(along) - (BLOB_SPAN_MM - BLOB_ROUND_MM);
+    if (past > 0) inner = Math.max(inner, outer - (outer - inner) * Math.sqrt(Math.max(0, 1 - (past / BLOB_ROUND_MM) ** 2)));
+    points.push([inner, along]);
+  }
   return points;
 }
 
@@ -154,12 +169,14 @@ export function linePath(points, edge = grassEdge()) {
   return path;
 }
 
-// Grass: the scene's ground, an irregular patch inside the plinth edge
+// Grass: the scene's ground, a soft blob inside the plinth edge
 function grass(roll) {
   const shape = new THREE.Shape();
-  grassEdge(roll).forEach(([inner, along], step) => (step === 0 ? shape.moveTo(inner, along) : shape.lineTo(inner, along)));
-  for (let step = GRASS_STEPS; step >= 0; step--) {
-    const along = -SCENE_SPAN_MM + (2 * SCENE_SPAN_MM * step) / GRASS_STEPS;
+  const edge = grassEdge(roll);
+  edge.forEach(([inner, along], step) => (step === 0 ? shape.moveTo(inner, along) : shape.lineTo(inner, along)));
+  // Back along the plinth edge; the tips already meet it
+  for (let step = edge.length - 2; step >= 1; step--) {
+    const along = edge[step][1];
     shape.lineTo(Math.sqrt(SCENE_RADIUS_MM * SCENE_RADIUS_MM - along * along), along);
   }
   // The pond is a hole in the grass
@@ -351,7 +368,8 @@ function openGrass(point) {
   const works = x > box[0] + 3 || y < PUMP_AT_MM[1] - 3 || y > box[1] + 3;
   const cable = Math.abs(x - box[0]) > 1.5 || y < box[1] || y > SLAB_AT_MM[1];
   const trees = TREES.every(([treeX, treeY]) => Math.hypot(x - treeX, y - treeY) > 2);
-  return pond && slab && bench && stones && works && cable && trees;
+  const grassy = groundAt([x - 1, y]) > 0 && groundAt([x + 1, y + Math.sign(y)]) > 0;
+  return grassy && pond && slab && bench && stones && works && cable && trees;
 }
 
 // Wildflowers: small blooms on short stems over the grass
