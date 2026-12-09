@@ -216,6 +216,8 @@ From the repo root:
 
 `node bench/arcology.js` (from `server/`) times the Arcology happiness check (services on the drawn lines, then the resident evaluation) on five starters, three runs each after a warm-up.
 
+`node bench/claims.js` (from `server/`) times a crop claim (garden check, server stamping, light, height, neighbours and the chance) on five starters with 24 planted farm plots each.
+
 `node bench/cpu.js` (from `server/`) seeds 500 players with 90 days of results and times the Worker's own JavaScript for each new endpoint, leaving out the time spent in SQLite (D1 runs queries outside the Worker).
 
 `node bench/rows.js` (from `server/`) seeds the same data into a fresh local D1 in a temporary folder and prints rows read and written per request, through a small local Worker (`bench/rowsworker.js`), because `wrangler d1 execute` leaves rows read out of its output. Pass the path of an older `src/stats.js` to compare against it.

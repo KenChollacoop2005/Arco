@@ -9,10 +9,12 @@ import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
-import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds } from '../../js/core/arcology.js';
+import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds, ownedGroups } from '../../js/core/arcology.js';
 import { oldPorts } from '../../js/core/portmigrate.js';
 import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf, coreKept } from './arcology.js';
 import { blockedName } from './blocklist.js';
+import { DISCOVERIES_SQL, FOUND_SQL, MISSED_SQL, cropsView, gardenCheck, storedPlan, claimOutcome } from './farming.js';
+import { stampGardens } from '../../js/core/garden.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
 import { planSync, itemView, SYNCED_ROW_SQL } from './sync.js';
@@ -260,7 +262,7 @@ async function deleteAccount(request, env) {
   if (!(await checkPassword(password, user.salt, user.password_hash, pepperOf(env)))) throw new Refusal(401, 'wrong-password');
   // One batch, so a failure leaves nothing half deleted
   await env.DB.batch([
-    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'owned_residents', 'owned_pieces', 'deliveries', 'daily_rewards', 'reward_picks', 'arcologies', 'users'].map((table) =>
+    ...['sessions', 'results', 'user_stats', 'sync_items', 'user_badges', 'owned_residents', 'owned_pieces', 'deliveries', 'daily_rewards', 'reward_picks', 'arcologies', 'crop_discoveries', 'users'].map((table) =>
       env.DB.prepare(`DELETE FROM ${table} WHERE ${table === 'users' ? 'id' : 'user_id'} = ?1`).bind(user.id)),
     env.DB.prepare('DELETE FROM friends WHERE user_id = ?1 OR friend_id = ?1').bind(user.id),
     env.DB.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?1').bind(user.id),
@@ -654,14 +656,15 @@ const arcologyRules = () => ({ base: capacityOf([]).base, rent: Object.fromEntri
 async function readArcology(request, env) {
   const user = await needUser(request, env);
   const now = nowOf(env);
-  const [, , found, residents, pieces] = await env.DB.batch([
+  const [, , found, residents, pieces, crops] = await env.DB.batch([
     env.DB.prepare(LEAVING_SQL).bind(user.id, now.getTime()),
     env.DB.prepare(NEW_ARCOLOGY_SQL).bind(...newArcology(user.id, today(env), now.getTime())),
     env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
     env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
     env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+    env.DB.prepare(DISCOVERIES_SQL).bind(user.id),
   ]);
-  return { status: 200, body: { arcology: arcologyView(found.results[0], residents.results), residents: residents.results.map(ownedResidentView), pieces: pieces.results.map(pieceView), rules: arcologyRules() } };
+  return { status: 200, body: { arcology: arcologyView(found.results[0], residents.results), residents: residents.results.map(ownedResidentView), pieces: pieces.results.map(pieceView), rules: arcologyRules(), crops: cropsView(crops.results), now: now.getTime() } };
 }
 
 // A plan from a body, or a refusal
@@ -673,34 +676,79 @@ function planOf(body) {
 }
 
 // Draft plans, kept so a reload finds them; nothing is checked against capacity until filing
+// Plants are stamped with server time here; only known crops may be planted
 async function saveDraft(request, env) {
   const user = await needUser(request, env);
   const plan = planOf(await readBody(request));
-  const stored = await env.DB.prepare('SELECT draft, filed FROM arcologies WHERE user_id = ?1').bind(user.id).first();
+  const now = nowOf(env).getTime();
+  const [storedRows, cropRows] = await env.DB.batch([
+    env.DB.prepare('SELECT draft, filed FROM arcologies WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare(DISCOVERIES_SQL).bind(user.id),
+  ]);
+  const stored = storedRows.results[0];
   if (!stored) throw new Refusal(404, 'no-arcology');
   if (!coreKept(plan, stored)) throw new Refusal(400, 'core-moved');
   if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
-  const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(plan), nowOf(env).getTime(), user.id).first();
+  const garden = gardenCheck(plan, cropRows.results);
+  if (garden.length > 0) throw new Refusal(400, garden[0]);
+  const { plan: stamped, times } = stampGardens(plan, storedPlan(stored.draft), now);
+  const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(stamped), now, user.id).first();
   if (!row) throw new Refusal(404, 'no-arcology');
-  return { status: 200, body: { ok: true } };
+  return { status: 200, body: { ok: true, now, times } };
 }
 
-// Filing: copies, Bricks and residents checked here; happiness is the browser's claim, stored unverified
-async function filePlans(request, env) {
+// A grown "?" seedling recorded: the draft is saved and stamped first, then the claim is checked against it
+async function claimCrop(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
   const plan = planOf(body);
+  const [pid, index] = [Number(body.pid), Number(body.index)];
+  if (!Number.isInteger(pid) || !Number.isInteger(index)) throw new Refusal(400, 'bad-claim');
   const now = nowOf(env).getTime();
-  const [, found, residentRows, pieceRows, designRows] = await env.DB.batch([
+  const [storedRows, cropRows, pieceRows, designRows] = await env.DB.batch([
+    env.DB.prepare('SELECT draft, filed FROM arcologies WHERE user_id = ?1').bind(user.id),
+    env.DB.prepare(DISCOVERIES_SQL).bind(user.id),
+    env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(planSkinIds(plan))),
+  ]);
+  const stored = storedRows.results[0];
+  if (!stored) throw new Refusal(404, 'no-arcology');
+  if (!coreKept(plan, stored)) throw new Refusal(400, 'core-moved');
+  if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
+  const garden = gardenCheck(plan, cropRows.results);
+  if (garden.length > 0) throw new Refusal(400, garden[0]);
+  const { plan: stamped, times } = stampGardens(plan, storedPlan(stored.draft), now);
+  const groups = ownedGroups(pieceRows.results, stamped.skins, designsOf(designRows.results));
+  const outcome = claimOutcome({ plan: stamped, groups, rows: cropRows.results, pid, index, playerId: user.id, now });
+  if (outcome.refused) throw new Refusal(400, outcome.refused);
+  const statements = [env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3').bind(JSON.stringify(outcome.plan), now, user.id)];
+  if (!outcome.already) statements.push(outcome.found ? env.DB.prepare(FOUND_SQL).bind(user.id, outcome.crop, now, outcome.key) : env.DB.prepare(MISSED_SQL).bind(user.id, outcome.crop, outcome.key));
+  statements.push(env.DB.prepare(DISCOVERIES_SQL).bind(user.id));
+  const results = await env.DB.batch(statements);
+  return { status: 200, body: { ok: true, now, times, crop: outcome.crop, found: outcome.found, slot: outcome.slot, crops: cropsView(results.at(-1).results) } };
+}
+
+// Filing: copies, Bricks and residents checked here; happiness is the browser's claim, stored unverified
+// Plants keep their server times through a filing
+async function filePlans(request, env) {
+  const user = await needUser(request, env);
+  const body = await readBody(request);
+  const sent = planOf(body);
+  const now = nowOf(env).getTime();
+  const [, found, residentRows, pieceRows, designRows, cropRows] = await env.DB.batch([
     env.DB.prepare(LEAVING_SQL).bind(user.id, now),
     env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
     env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
     env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
-    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(planSkinIds(plan))),
+    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(planSkinIds(sent))),
+    env.DB.prepare(DISCOVERIES_SQL).bind(user.id),
   ]);
   if (!found.results[0]) throw new Refusal(404, 'no-arcology');
-  if (!coreKept(plan, found.results[0])) throw new Refusal(400, 'core-moved');
-  if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
+  if (!coreKept(sent, found.results[0])) throw new Refusal(400, 'core-moved');
+  if (oldPorts(sent)) throw new Refusal(400, 'old-ports');
+  const garden = gardenCheck(sent, cropRows.results);
+  if (garden.length > 0) throw new Refusal(400, garden[0]);
+  const plan = stampGardens(sent, storedPlan(found.results[0].draft), now).plan;
   const designs = designsOf(designRows.results);
   const context = filingContext(plan, pieceRows.results, residentRows.results, designs, found.results[0].facts);
   if (!skinsOk(plan.skins, context.groups, designs) || !pieceSkinsOk(plan.pieces, context.groups, designs)) throw new Refusal(400, 'bad-skin');
@@ -763,6 +811,7 @@ const ROUTES = {
   'POST /deliveries/open': openDelivery,
   'GET /arcology': readArcology,
   'POST /arcology/draft': saveDraft,
+  'POST /arcology/claim': claimCrop,
   'POST /arcology/file': filePlans,
   'POST /arcology/seen': arcologySeen,
   'POST /sync': syncWrite,
