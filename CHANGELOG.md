@@ -2,6 +2,18 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.1 (Dec 9, 2026)
+
+- Farming in the Arcology. Farms are now plots with slots: the planter (the old farm), a farm plot dug into the plinth, and a hydroponic planter that opens after 5 discoveries. Daily, Infinite and the Sandbox are unchanged.
+- Plant starter seeds (wheat, runner bean, mint) in empty slots. Plants grow on the server's clock, so a reload or a changed computer clock never speeds them up. A plot short of water pauses and picks up where it left off; nothing wilts or dies. Moving a plot keeps its plants.
+- Garden mode, from the Garden button, the G key or Tend on a selected plot: only plots answer clicks, the camera moves from plot to plot, and a seed strip sits under the plot with tiers, recent seeds and a search. Click a slot then a seed, drag a seed onto a plot to fill it, right-click or Clear to take a plant out. Arrows or Tab move between plots; Esc leaves.
+- New crops come from breeding. When the grown plants around an empty slot match a recipe, a "?" seedling appears there. Some recipes also need open, partial or shaded light, a height, or a plot type. Record a grown seedling and the crop joins your Field Journal. The rarest crops (tiers 4 and 5) take on half of tries, and the third try always works.
+- Field Journal: a button in the Arcology and a section in the Collection, with every crop by tier. Discoveries unlock pieces: 5 the hydroponic planter, 10 a pergola, 20 a trellis fin, 30 garden stairs.
+- New Decor tab with plain blocks, slabs and the stair, bridges of 1 to 3 cells, stairs, fins, a curved support, a brise-soleil, a textured panel and pilotis, 1 Brick each.
+- Some residents like a crop. A grown plant of it near their home makes them a little happier, in the Arcology only. Crops never pay rent or Bricks.
+- The water and power lines show what plots use apart from buildings.
+- The grass by the pond is a softer shape.
+
 ## 0.3.4 (Dec 8, 2026)
 
 - Daily residents can now be Rare, Landmark or Exotic. Rarer residents bring extra wants and hates, and an Exotic dreams of a very tall building. They show up more often later in the week. Par counts them. Today's and earlier puzzles are unchanged.
