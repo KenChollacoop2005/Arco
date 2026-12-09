@@ -8,7 +8,7 @@ import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
 import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
 import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
-import { basicPlotOf, drawsBed } from './plots.js';
+import { basicPlotOf } from './plots.js';
 import { plotBed } from './plotbeds.js';
 import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
@@ -1126,9 +1126,9 @@ const RECIPES = {
   },
 
   farm(kit) {
-    // Basic plots draw their own seeded bed; plain planters keep the farm bed their ports were read from
+    // Basic plots draw their own seeded bed with port fittings
     const plot = basicPlotOf({ ...kit.variant, seed: kit.baseSeed });
-    if (plot && drawsBed(plot.plot, kit.looked)) {
+    if (plot) {
       plotBed(kit, plot.plot, kit.variant.seed, { mask: kit.variant.jn || 0, seed: kit.variant.js || 0 });
       return;
     }

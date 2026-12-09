@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM, ARCOLOGY_CORE_PORT_CAPACITY } from '../config.js';
+import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM, ARCOLOGY_CORE_PORT_CAPACITY, ARCOLOGY_BASIC, PLOT_FITTING } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
 import { FAMILIES, normalizeVariant, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
@@ -7,7 +7,7 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots } from './plots.js';
 
 export { inShape, groupAt };
 
@@ -449,13 +449,12 @@ export const SOURCE_PORTS = {
   scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [2, 4.5], along: [0.4, 0.6], capacity: 4 }],
   scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
 };
-// Basic plots with their own bed: a farm plot's low rim, a tray's water and power
-const TAP = { sides: 'any', each: 'module', only: [2] }; // a plot's tap post on its low x side
-const PLOT_PORTS = {
-  plot: [{ ...TAP, type: 'water-in', zMm: [3.5, 5.5], along: [0.36, 0.42] }, { ...TAP, type: 'water-out', zMm: [3.5, 5.5], along: [0.58, 0.64] }],
-  hydro: [{ ...TAP, type: 'water-in', zMm: [3.5, 4.5], along: [0.36, 0.42] }, { ...TAP, type: 'water-out', zMm: [3.5, 4.5], along: [0.58, 0.64] }, { ...TAP, type: 'power', zMm: [8.6, 9.2], along: [0.47, 0.53] }],
-};
-PLOT_PORTS.hydrofull = PLOT_PORTS.hydro; // the full hydroponic takes its lines at the same tap post
+// Basic plots: water, and power on hydroponics, on fittings on every side at one height
+function plotRules(type) {
+  const { z } = PLOT_FITTING[type];
+  return plotPortSpots(type).map(([kind, side, along]) => ({ type: kind, sides: 'any', each: 'side', only: [side], zMm: [z, z], along: [along, along] }));
+}
+const PLOT_PORTS = Object.fromEntries(ARCOLOGY_BASIC.filter((entry) => entry.plot).map((entry) => [entry.id, plotRules(entry.plot)]));
 // Port rules of a variant: the Core's own, an Arcology source's or plot's, else its family's
 export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : SOURCE_PORTS[basicSourceId(variant)] || PLOT_PORTS[(basicPlotOf(variant) || {}).id] || MOUNT_PORTS[variant.family] || NO_PORTS);
 
@@ -577,17 +576,65 @@ export function coveredBy(port, neighbour) {
   return ringPoints(port.position, port.normal, [0, PORT_SKIN_MM / 2], [0]).every((column) => depths.some((depth) => solidAt(column.map((value, axis) => value + port.normal[axis] * depth))));
 }
 
+const TOUCH_RADII = [0, PORT_STEM_MM, PORT_SKIN_MM]; // stem and skin rings a neighbour may not reach, Arcology
+
+// Arcology: a neighbour's solid anywhere in the space in front of the port, so a shown port never clips
+export function touchedBy(port, neighbour) {
+  const ops = coverOps(neighbour);
+  const depths = clearSteps(COVER_FIRST_MM, PORT_FRONT_MM + COVER_PAST_MM);
+  return ringPoints(port.position, port.normal, TOUCH_RADII, depths).some((point) => !!groupAt(ops, localPoint(neighbour, point)));
+}
+
+// Box round the space in front of a port, out to the cover check's reach
+function frontBox(port) {
+  const reach = PORT_FRONT_MM + COVER_PAST_MM;
+  const far = port.position.map((value, axis) => value + port.normal[axis] * reach);
+  return { min: [0, 1, 2].map((axis) => Math.min(port.position[axis], far[axis]) - (port.normal[axis] ? 0 : PORT_SKIN_MM)), max: [0, 1, 2].map((axis) => Math.max(port.position[axis], far[axis]) + (port.normal[axis] ? 0 : PORT_SKIN_MM)) };
+}
+const overlaps = (first, second) => [0, 1, 2].every((axis) => first.min[axis] <= second.max[axis] && second.min[axis] <= first.max[axis]);
+
+// A plot's port on a side another plot joins: the bed runs on through it
+function joinedOver(port, instance, other) {
+  if (!joinsWith(instance, other)) return false;
+  const [stepX, stepY] = SIDES[port.side];
+  const ahead = [Math.floor(port.position[0] / CELL_MM) + stepX, Math.floor(port.position[1] / CELL_MM) + stepY];
+  return instanceCells(other).some(([cellX, cellY]) => cellX === ahead[0] && cellY === ahead[1]);
+}
+
+// Why a port is covered, or null; strict (the Arcology) counts any touch and joined plots
+function coverOf(port, instance, boxes, byId, strict) {
+  if (!strict) {
+    const front = port.position.map((value, axis) => value + port.normal[axis] * PORT_FRONT_MM);
+    return boxes.some((shape) => shape.module !== instance.id && inBox(shape, front) && coveredBy(port, byId.get(shape.module))) ? 'neighbour' : null;
+  }
+  const space = frontBox(port);
+  for (const other of byId.values()) if (other.id !== instance.id && joinedOver(port, instance, other)) return 'joined';
+  return boxes.some((shape) => shape.module !== instance.id && overlaps(shape, space) && touchedBy(port, byId.get(shape.module))) ? 'neighbour' : null;
+}
+
 // Every string port of a structure, with active false when a neighbour covers it; spots never move
-export function structureMounts(modules, boxes = worldColliders(modules)) {
+// strict: the Arcology's rule, on wherever its Core stands, so the Daily and the Sandbox keep theirs
+export function structureMounts(modules, boxes = worldColliders(modules), { strict = modules.some((instance) => instance.hub) } = {}) {
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const ports = [];
   for (const instance of modules) {
     for (const port of instanceMounts(instance)) {
-      const front = port.position.map((value, axis) => value + port.normal[axis] * PORT_FRONT_MM);
-      const blocker = boxes.find((shape) => shape.module !== instance.id && inBox(shape, front) && coveredBy(port, byId.get(shape.module)));
-      const reason = blocker ? 'neighbour' : null;
+      const reason = coverOf(port, instance, boxes, byId, strict);
       ports.push({ ...port, active: !reason, reason });
     }
   }
   return ports;
+}
+
+// Ports of the named modules covered now, as module:index keys (the Arcology's rule)
+export function coveredEnds(modules, ids) {
+  const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  const covered = new Set();
+  const listed = modules.filter((instance) => ids.has(instance.id));
+  if (listed.length === 0) return covered;
+  const boxes = worldColliders(modules);
+  for (const instance of listed) {
+    for (const port of instanceMounts(instance)) if (coverOf(port, instance, boxes, byId, true)) covered.add(`${instance.id}:${port.index}`);
+  }
+  return covered;
 }

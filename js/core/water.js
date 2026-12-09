@@ -6,6 +6,7 @@ import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './g
 import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
+import { plotBeds } from './plots.js';
 import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand, plotDemand, coreUnits } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
@@ -353,16 +354,23 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
   const parts = shared.parts;
   const nodes = [];
   const consumerAt = new Map();
+  // Joined plots share water: one consumer per bed, each plot's own use reported after
+  const bedOf = new Map();
+  for (const bed of plotBeds(modules)) if (bed.length > 1) for (const instance of bed) bedOf.set(instance.id, bed);
+  const ownDemand = (instance) => (rolesOf(instance, powered, extra).find((role) => role.kind === 'consumer') || { demand: 0 }).demand;
   for (const instance of modules) {
     if (mainOf.has(instance.id) && mainOf.get(instance.id) !== instance.id) continue;
-    const members = mainOf.has(instance.id) ? modules.filter((other) => mainOf.get(other.id) === instance.id) : [instance];
+    const bed = bedOf.get(instance.id) || null;
+    if (bed && bed[0].id !== instance.id) continue;
+    const members = mainOf.has(instance.id) ? modules.filter((other) => mainOf.get(other.id) === instance.id) : bed || [instance];
     const level = Math.max(...members.map((member) => member.z + member.h));
     for (const role of rolesOf(instance, powered, extra)) {
       const own = members.flatMap((member) => portsOf.get(member.id) || []);
-      const node = { id: String(instance.id), module: instance.id, members: members.map((member) => member.id), level, ...role, ins: own.filter((port) => port.type === 'water-in'), outs: own.filter((port) => port.type === 'water-out') };
+      const shared = bed && role.kind === 'consumer' ? { demand: bed.reduce((sum, member) => sum + ownDemand(member), 0) } : {};
+      const node = { id: String(instance.id), module: instance.id, members: members.map((member) => member.id), level, ...role, ...shared, ins: own.filter((port) => port.type === 'water-in'), outs: own.filter((port) => port.type === 'water-out') };
       if (role.pass) Object.assign(node, passPorts(own));
       nodes.push(node);
-      if (role.kind === 'consumer') consumerAt.set(instance.id, node.id);
+      if (role.kind === 'consumer') for (const member of members) consumerAt.set(member.id, node.id);
     }
   }
   // Trickle off: surplus stays unused, nothing falls
@@ -548,6 +556,14 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     if (node.kind !== 'consumer') continue;
     const fail = noLink.get(node.id);
     report[node.module] = consumerStatus(node, solved, links.filter((link) => link.to === node.id), fail && { reason: fail.reason, short: fail.short === undefined ? 0 : fail.short });
+    // A shared bed's water split by each plot's own use
+    const bed = bedOf.get(node.module);
+    if (!bed) continue;
+    const whole = report[node.module];
+    for (const member of bed) {
+      const demand = ownDemand(member);
+      report[member.id] = { ...whole, demand, received: whole.demand > 0 ? (whole.received * demand) / whole.demand : 0 };
+    }
   }
   // Pumps say whether they run
   const pumps = {};

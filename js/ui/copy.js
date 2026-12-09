@@ -1385,6 +1385,8 @@ export const COPY = {
   debugGallery: 'Resident gallery', // draft
   debugNotice: 'Notice to vacate', // draft
   debugClose: 'Close', // draft
+  linesCoveredOne: '1 line removed: its port was covered', // draft: a neighbour covered a port with a line
+  linesCovered: '{count} lines removed: their ports were covered', // draft
   moduleTestTitle: 'Module test', // draft: module test page, linked from nowhere
   moduleTestNote: 'Nothing here is saved or sent.', // draft
   moduleTestReset: 'Reset plinth', // draft

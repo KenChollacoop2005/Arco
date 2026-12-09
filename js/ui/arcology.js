@@ -21,7 +21,7 @@ import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
-import { emptyWiring, parseWiring } from '../core/wiring.js';
+import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js';
 import { supplyTotals } from '../core/services.js';
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
@@ -47,14 +47,14 @@ function node(tag, className, text) {
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
 // Build state for a plan: the Core locked, kept masks, pieces from 1000, drawn lines cut with their pieces
-const buildState = (modules, wiring, stamp) => ({
+const buildState = (modules, wiring, stamp, covered) => ({
   modules,
   wiring,
   undoStack: [],
   redoStack: [],
   cap: Infinity,
   stream: null,
-  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, stamp },
+  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, stamp, covered },
 });
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
@@ -86,6 +86,8 @@ export function setupArcology(app, hooks) {
   const farm = createFarm({ instant: () => !!test && test.instant });
   // A new piece locks its look; a new plot takes the next plot id
   const stampPiece = (instance) => ({ ...stampLook(instance), ...(isPlot(instance) ? { pid: farm.newPlotId(modulesNow()) } : {}) });
+  // Lines taken out because a neighbour covered their port
+  const coveredNote = (count) => showNote(fill(count === 1 ? COPY.linesCoveredOne : COPY.linesCovered, { count }));
 
   const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
   const liveResidents = () => (data ? data.residents : []);
@@ -241,10 +243,13 @@ export function setupArcology(app, hooks) {
     const modules = withPlanLooks(layoutModules(puzzle, planLayout(kept)), kept.pieces);
     const newPlots = farm.load(modules, kept.pieces);
     const homes = recordsFor(kept);
-    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring(), stampPiece), records: homes });
+    // A line on a port a neighbour covers comes out as the plan opens
+    const checked = withoutCoveredLines(parseWiring(kept.wires) || emptyWiring(), modules);
+    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote), records: homes });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
-    lastSaved = pickedAt >= 0 || newPlots ? '' : JSON.stringify(kept);
-    if (newPlots && pickedAt < 0) queueSave();
+    lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 ? '' : JSON.stringify(kept);
+    if ((newPlots || checked.removed > 0) && pickedAt < 0) queueSave();
+    if (checked.removed > 0) coveredNote(checked.removed);
     render();
     if (pickedAt >= 0) {
       hooks.select(PIECE_ID_BASE + kept.pieces.findIndex((piece) => piece.key === picked.base));

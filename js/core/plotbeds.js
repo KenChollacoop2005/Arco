@@ -1,6 +1,6 @@
-import { CELL_MM, PLOT_JOIN } from '../config.js';
+import { CELL_MM, PLOT_JOIN, PLOT_FITTING, PLOT_FITTING_HALF } from '../config.js';
 import { box, prismZ } from './kit.js';
-import { plotLook } from './plots.js';
+import { plotLook, plotPortSpots } from './plots.js';
 import { makeRng } from './rng.js';
 
 // Basic plot bodies: planter, farm plot, Scrappy hydroponic and hydroponic tray, from the seeded bed look
@@ -12,7 +12,6 @@ const NOTCH_MM = [1.2, 2.6, 0.7]; // worn notch length range and depth
 const SOIL_DOME_MM = 0.5; // farm plot soil heaps this much in the middle
 const TRAY_LIP_MM = 0.4; // hydroponic rim over its water
 const FRAME_MM = [0.5, 4.2]; // hydroponic leg half width and leg height
-const TAP_MM = [2.2, 11, 0.3, 0.7]; // tap post depth, height, and its span along the low x side as shares
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // local sides east, north, west, south
 const JOIN_EDGE_MM = CELL_MM / 2; // joined sides run to the cell edge (render only)
 const SEAM_IN_MM = 0.6; // seam details sit this far inside the cell edge
@@ -356,14 +355,32 @@ function joinedBed(kit, type, look, centerX, centerY, rng, join) {
   for (let side = 0; side < 4; side++) if (ownsSeam(join, side)) seamDetails(kit, look, centerX, centerY, side, edge, low, look.tone, seamRng);
 }
 
+// Small fittings holding a plot's ports, on each open side at one height
+function fittings(kit, type, open) {
+  const { face, depth, z } = PLOT_FITTING[type];
+  const [halfWide, halfHigh] = PLOT_FITTING_HALF;
+  const outer = CELL_MM / 2 - face;
+  const middle = outer - depth / 2;
+  for (const [centerX, centerY] of kit.cellCenters()) {
+    for (const [, side, share] of plotPortSpots(type)) {
+      if (!open.includes(side)) continue;
+      const [normalX, normalY] = SIDES[side];
+      {
+        const along = (share - 0.5) * CELL_MM;
+        const [x, y] = [centerX + normalX * middle - normalY * along, centerY + normalY * middle + normalX * along];
+        const [spanX, spanY] = normalX !== 0 ? [depth / 2, halfWide] : [halfWide, depth / 2];
+        kit.add('steel', box(x - spanX, y - spanY, z - halfHigh, x + spanX, y + spanY, z + halfHigh));
+      }
+    }
+  }
+}
+
 // A basic plot body from its look seed: paving, then one bed per footprint cell; join (render only) opens sides onto neighbours
 export function plotBed(kit, type, seed, join = { mask: 0, seed: 0 }) {
   const look = plotLook(type, seed);
   const rng = makeRng(look.wearSeed);
   if (type !== 'farmplot') kit.slab('concrete', kit.clear, 0, PAVE_MM);
   for (const [centerX, centerY] of kit.cellCenters()) bed(kit, type, look, centerX, centerY, rng, join);
-  // Farm plots and trays take their lines at a tap post on the low x end
-  if (type === 'planter') return;
-  const [depth, height, from, to] = TAP_MM;
-  kit.add('concrete', box(kit.clear, kit.D * from, 0, kit.clear + depth, kit.D * to, height));
+  // Ports sit on fittings on every side a neighbour does not join
+  fittings(kit, type, [0, 1, 2, 3].filter((side) => !joinedOn(join, side)));
 }

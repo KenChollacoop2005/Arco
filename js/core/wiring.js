@@ -1,5 +1,5 @@
 import { CELL_MM, AXIS_TOL_MM, PIPE_MAX_MM, MAX_WIRES_PER_PAIR, MAX_PIPES_PER_PAIR, MAX_LINES_PER_PAIR, PIPE_HOP_SAG, WIRE_SAG, CURVE_STEPS } from '../config.js';
-import { structureMounts } from './mounts.js';
+import { structureMounts, coveredEnds } from './mounts.js';
 import { stringContext, pathBlocked, sagPoints, makeString } from './strings.js';
 import { pipeSearch, pipePath, pathHead } from './pipes.js';
 import { layCable, cablePoints } from './wires.js';
@@ -51,6 +51,16 @@ export function parseWiring(raw) {
   });
   if (connections.includes(null) || cuts.includes(null)) return null;
   return { connections, cuts };
+}
+
+// Lines whose port a neighbour now covers come out (the Arcology's rule); removed: how many
+export function withoutCoveredLines(wiring, modules) {
+  if (!wiring || wiring.connections.length === 0) return { wiring, removed: 0 };
+  const covered = coveredEnds(modules, new Set(wiring.connections.flatMap((connection) => [connection.a.module, connection.b.module])));
+  if (covered.size === 0) return { wiring, removed: 0 };
+  const connections = wiring.connections.filter((connection) => !covered.has(endKey(connection.a)) && !covered.has(endKey(connection.b)));
+  const removed = wiring.connections.length - connections.length;
+  return removed > 0 ? { wiring: { ...wiring, connections }, removed } : { wiring, removed: 0 };
 }
 
 // Pivots: a list of finite [x, y, z] points in mm

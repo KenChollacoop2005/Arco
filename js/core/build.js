@@ -1,4 +1,4 @@
-import { emptyWiring, keepWiring, mapWiring } from './wiring.js';
+import { emptyWiring, keepWiring, mapWiring, withoutCoveredLines } from './wiring.js';
 import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
 import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, moduleAt, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
@@ -195,12 +195,15 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
 
   // Wiring follows the modules it names; a strict keep also needs them unmoved
   function commit(next, nextWiring = keepWiring(wiring, modules, next)) {
+    // The Arcology drops lines whose port a neighbour now covers, in the same undo step
+    const checked = rules.arcology ? withoutCoveredLines(nextWiring, next) : { wiring: nextWiring, removed: 0 };
     undoStack.push({ modules, wiring: liftedWiring || wiring });
     liftedWiring = null;
     if (undoStack.length > UNDO_LIMIT) undoStack.shift();
     redoStack = [];
     modules = next;
-    wiring = nextWiring;
+    wiring = checked.wiring;
+    if (checked.removed > 0 && rules.covered) rules.covered(checked.removed);
   }
 
   const problemIds = (list) => new Set(validateStructure(worldFromModules(list), { freeSides: true, arcology: rules.arcology }).map((problem) => problem.id));
@@ -413,8 +416,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       wiring = state.wiring || emptyWiring();
     },
     // Puzzle rules; locked ids can be selected but never moved or removed
-    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false, arcology = false, stamp = null } = {}) {
-      rules = { locked: new Set(locked), keepMasks, idBase, cutLines, arcology, stamp };
+    setRules({ locked = [], keepMasks = false, idBase = 0, cutLines = false, arcology = false, stamp = null, covered = null } = {}) {
+      rules = { locked: new Set(locked), keepMasks, idBase, cutLines, arcology, stamp, covered };
     },
     isLocked: (id) => rules.locked.has(id),
     // What a removal takes with it: struts and buttresses that lean on it

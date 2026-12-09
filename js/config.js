@@ -688,10 +688,22 @@ export const PLOT_TYPES = {
   hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 3, water: 0.5, power: 0.5, unlock: 5 },
   hydrofull: { slots: 3, rule: 'cap', roof: true, wet: true, bricks: 6, water: 1, power: 1, unlock: 15, joins: true, kind: 'hydro' },
 }; // draft: plot types (hydro is the Scrappy hydroponic); unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed; kind: the plot type recipes read it as
+export const PLOT_FITTING = {
+  planter: { face: 4.5, depth: 2.0, z: 3.9 },
+  farmplot: { face: 0.4, depth: 2.2, z: 1.9 },
+  hydro: { face: 3.4, depth: 3.6, z: 4.8 },
+  hydrofull: { face: 2.2, depth: 1.6, z: 4.9 },
+}; // draft: port fittings on a plot's sides: face inset from the cell edge, depth into the bed, centre height, mm
+export const PLOT_FITTING_HALF = [1.7, 1.6]; // fitting half width along its side and half height, mm
+export const PLOT_PORT_ALONG = { 'water-in': 0.28, power: 0.5, 'water-out': 0.72 }; // where each port type sits along a plot side, share
+export const PLOT_PORT_KINDS = { planter: ['water-in', 'water-out'], farmplot: ['water-in', 'water-out'], hydro: ['water-in', 'water-out', 'power'], hydrofull: ['water-in', 'water-out', 'power'] }; // port types on every side of a plot
+export const PLOT_PORT_SPOTS = {
+  planter: [['water-in', 2, 0.332], ['water-out', 3, 0.444], ['water-in', 0, 0.3], ['water-in', 1, 0.36], ['water-in', 3, 0.66], ['water-out', 0, 0.52], ['water-out', 1, 0.58], ['water-out', 2, 0.56]],
+}; // ports placed by hand: type, side, share along; the planter's first two stay where its lines were drawn before Run G1G
 export const PLOT_OWNED_SLOTS = { ground: 3, raised: 2 }; // owned farm slots per cell, across, on the plinth or raised
 export const PLOT_MAX_SLOTS = 54; // most slots one plot stores: a 2x3 owned farm at 3x3 a cell
 export const PLOT_LOOK = {
-  planter: { half: [7.2, 8.6], wall: [1.1, 1.6], top: [5.6, 7.4], soil: [3.8, 5.0] },
+  planter: { half: [7.2, 8.0], wall: [1.1, 1.6], top: [5.6, 7.4], soil: [3.8, 5.0] },
   farmplot: { half: [10.4, 11.6], wall: [0.9, 1.3], top: [2.8, 3.8], soil: [1.9, 2.7] },
   hydro: { half: [7.4, 8.4], wall: [0.6, 0.9], top: [5.4, 6.6], soil: [4.6, 5.4] },
   hydrofull: { half: [9.4, 9.9], wall: [0.5, 0.7], top: [5.6, 6.2], soil: [4.8, 5.2] },

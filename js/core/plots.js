@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -21,6 +21,13 @@ export function plotTypeOf(instance) {
   return FARM_FAMILIES.includes(instance.family) ? (instance.z > 0 ? 'planter' : 'farmplot') : null;
 }
 export const isPlot = (instance) => plotTypeOf(instance) !== null;
+
+// Port spots of a plot type in index order: [type, side, share along]; the low x side first, so older lines keep a port of their type
+export function plotPortSpots(type) {
+  if (PLOT_PORT_SPOTS[type]) return PLOT_PORT_SPOTS[type];
+  const kinds = PLOT_PORT_KINDS[type] || [];
+  return [...kinds.map((kind) => [kind, 2, PLOT_PORT_ALONG[kind]]), ...kinds.flatMap((kind) => [0, 1, 3].map((side) => [kind, side, PLOT_PORT_ALONG[kind]]))];
+}
 
 // True for a plot type that holds water, where wet crops grow
 export const isWetType = (type) => !!type && !!PLOT_TYPES[type] && PLOT_TYPES[type].wet;
@@ -54,16 +61,12 @@ export function plotLook(type, seed) {
 // Look seed a placed basic piece shows: its render seed, a worn design's, its locked look, or none
 const lookOf = (instance) => (instance.lk !== undefined ? instance.lk : Number.isInteger(instance.ws) ? instance.ws : Number.isInteger(instance.look) ? instance.look : null);
 
-// True when a basic plot draws its own bed: every looked plot, and plain farm plots and trays
-export function drawsBed(type, looked) {
-  return looked || type !== 'planter';
-}
 
 // Bed of a placed plot: inner half width and soil top, matching the body the recipe draws
 export function bedOf(instance) {
   const basic = basicPlotOf(instance);
   const look = basic ? lookOf(instance) : null;
-  if (!basic || !drawsBed(basic.plot, look !== null)) return { inner: OWNED_BED.half, soil: OWNED_BED.soil };
+  if (!basic) return { inner: OWNED_BED.half, soil: OWNED_BED.soil };
   const shown = plotLook(basic.plot, look !== null ? look : instance.seed);
   return { inner: shown.half - shown.wall, soil: shown.soil };
 }
@@ -101,6 +104,40 @@ const joinTypeOf = (instance) => {
   const basic = basicPlotOf(instance);
   return basic && PLOT_TYPES[basic.plot].joins ? basic.plot : null;
 };
+
+// True when two plots join: the same joining type at the same level
+export const joinsWith = (first, second) => first.id !== second.id && first.z === second.z && !!joinTypeOf(first) && joinTypeOf(first) === joinTypeOf(second);
+
+// Touching plots of one joining type at one level, as beds (lists of plots), each in id order
+export function plotBeds(modules) {
+  const joins = plotJoins(modules);
+  const byCell = new Map();
+  for (const instance of modules) if (joinTypeOf(instance)) for (const [cellX, cellY] of instanceCells(instance)) byCell.set(`${cellX},${cellY},${instance.z}`, instance);
+  const seen = new Set();
+  const beds = [];
+  for (const start of modules) {
+    if (!joinTypeOf(start) || seen.has(start.id)) continue;
+    const bed = [];
+    const queue = [start];
+    seen.add(start.id);
+    while (queue.length > 0) {
+      const instance = queue.shift();
+      bed.push(instance);
+      if (!joins.has(instance.id)) continue;
+      for (const [cellX, cellY] of instanceCells(instance)) {
+        for (const [stepX, stepY] of SIDE_STEPS) {
+          const other = byCell.get(`${cellX + stepX},${cellY + stepY},${instance.z}`);
+          if (other && !seen.has(other.id) && joinsWith(instance, other)) {
+            seen.add(other.id);
+            queue.push(other);
+          }
+        }
+      }
+    }
+    beds.push(bed.sort((first, second) => first.id - second.id));
+  }
+  return beds;
+}
 
 // World sides of each joining plot that touch a plot of its own type at its level, by id
 export function plotJoins(modules) {
