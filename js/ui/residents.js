@@ -9,7 +9,8 @@ import { RARITY_COLOURS, PIN_RISE_MM } from '../config.js';
 // wiring: the build's manual connections and cuts now
 // refuse(id, home): true when a move is not allowed here; it says why itself
 // fits(instance, occupants): the Arcology's room rule, or null for capacity
-export function setupResidents(app, { marks, scorer, wiring = () => null, refuse = () => false, fits = () => null }) {
+// pinsOn: false while the player has hidden the pins
+export function setupResidents(app, { marks, scorer, wiring = () => null, refuse = () => false, fits = () => null, pinsOn = () => true }) {
   let records = [];
   let places = {};
   let evaluations = new Map();
@@ -29,7 +30,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     return figures.get(figureKey(record));
   };
   const physics = document.querySelector('#physicsToggle');
-  const shown = () => app.mode !== 'drawing' && !physics.checked && app.tool !== 'garden';
+  const shown = () => app.mode !== 'drawing' && !physics.checked && app.tool !== 'garden' && pinsOn();
 
   function notify() {
     for (const listener of listeners) listener();
@@ -124,6 +125,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       return record && record.home !== null ? byId(record.home) : null;
     },
     selected: () => selected,
+    // Redraws the pins after a show or hide
+    refresh: refreshMarks,
     // Pin points of housed residents, while pins show
     pinSpots: () => (shown() ? spots : []),
     // A home moved by Build keeps its residents

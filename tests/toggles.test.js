@@ -86,12 +86,12 @@ test('few cores or little memory count as a weak device', () => {
   assert.equal(isLightDevice({}), false);
 });
 
-test('resident pins start off and come back as last set, like plain lines', () => {
+test('Arcology pins start on and come back as last set, like plain lines', () => {
   const store = fakeStore();
   const first = createToggles(store);
-  assert.equal(first.register({ id: 'residentPins', on: false }), false);
-  first.set('residentPins', true);
+  assert.equal(first.register({ id: 'arcologyPins', on: true }), true);
+  first.set('arcologyPins', false);
   const reloaded = createToggles(store);
-  assert.equal(reloaded.register({ id: 'residentPins', on: false }), true);
-  assert.deepEqual(store.values, { 'arco.toggle.residentPins': 'on' });
+  assert.equal(reloaded.register({ id: 'arcologyPins', on: true }), false);
+  assert.deepEqual(store.values, { 'arco.toggle.arcologyPins': 'off' });
 });

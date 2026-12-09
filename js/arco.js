@@ -66,8 +66,6 @@ import { createResidentMarks } from './render/residents.js';
 import { createHighlight } from './render/highlight.js';
 import { setupResidents } from './ui/residents.js';
 import { setupResidentPanel } from './ui/residentpanel.js';
-import { setupResidentPins } from './ui/residentpins.js';
-import { rarityOf } from './core/rarity.js';
 import { createRagdoll } from './ui/ragdoll.js';
 import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY } from './core/roster.js';
 import { GUEST_SCOPE, scopeOf, scopedKey, sessionPlayer, moveSharedKeys, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
@@ -683,7 +681,10 @@ async function scoreResidents(payload) {
 const fitsHome = (instance, occupants) => (arcology ? arcology.fits(instance, occupants) : null);
 // Arcology likes: a liked crop grown near home adds to the boost after scoring
 const scoreWithLikes = (payload) => scoreResidents(payload).then((report) => (arcology && app.mode === 'arcology' ? arcology.withLikes(report, payload.modules) : report));
-const residents = setupResidents(app, { marks: residentMarks, scorer: scoreWithLikes, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home), fits: fitsHome });
+// Arcology Pins button hides or shows the home pins, on by default
+toggles.register({ id: 'arcologyPins', on: true });
+const pinsOn = () => app.mode !== 'arcology' || !!toggles.get('arcologyPins');
+const residents = setupResidents(app, { marks: residentMarks, scorer: scoreWithLikes, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home), fits: fitsHome, pinsOn });
 app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
@@ -735,52 +736,15 @@ const residentPanel = setupResidentPanel(app, residents, {
   },
 });
 
-// Arcology name pins over homes, saved like the lines toggle
-const stage = query('#stage');
+// Pins button state follows the saved toggle
 const pinsButton = query('#residentPins');
-toggles.register({ id: 'residentPins', on: false });
-let pinsDirty = true;
-let pinsView = '';
-const residentPins = setupResidentPins({
-  stage,
-  spots: () => residents.pinSpots(),
-  nameOf: (id) => residentPanel.nameOf(id),
-  rarityOf: (id) => {
-    const record = residents.list().find((entry) => entry.id === id);
-    return record ? rarityOf(record) : 'common';
-  },
-  toScreen: (point) => {
-    const ndc = new THREE.Vector3(...point).project(rig.camera);
-    if (ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return null;
-    const rect = canvas.getBoundingClientRect();
-    const box = stage.getBoundingClientRect();
-    return [rect.left - box.left + ((ndc.x + 1) / 2) * rect.width, rect.top - box.top + ((1 - ndc.y) / 2) * rect.height];
-  },
-  shown: () => app.mode === 'arcology' && !!toggles.get('residentPins') && !(garden && garden.active()),
-});
-const markPins = () => {
-  pinsDirty = true;
-};
 function refreshPinsButton() {
-  pinsButton.setAttribute('aria-pressed', String(!!toggles.get('residentPins')));
-  markPins();
+  pinsButton.setAttribute('aria-pressed', String(!!toggles.get('arcologyPins')));
+  residents.refresh();
 }
-pinsButton.addEventListener('click', () => toggles.set('residentPins', !toggles.get('residentPins')));
-toggles.watch('residentPins', refreshPinsButton);
+pinsButton.addEventListener('click', () => toggles.set('arcologyPins', !toggles.get('arcologyPins')));
+toggles.watch('arcologyPins', refreshPinsButton);
 refreshPinsButton();
-residents.onChange(markPins);
-app.modeListeners.push(markPins);
-app.structureListeners.push(markPins);
-app.analysisListeners.push(markPins);
-// Redraws only when the camera moved or something changed
-view.onFrame(() => {
-  const camera = `${rig.camera.matrixWorld.elements.join(',')}|${rig.camera.projectionMatrix.elements[0]}|${canvas.clientWidth}x${canvas.clientHeight}`;
-  if (!pinsDirty && camera === pinsView) return false;
-  pinsDirty = false;
-  pinsView = camera;
-  residentPins.render();
-  return false;
-});
 
 // Right-click picks up; Shift removes; drag pans
 let rightDown = null;
@@ -1209,7 +1173,7 @@ garden = setupGarden(app, {
   busy: () => builder.holding() || builder.carrying() || residentPanel.placing() !== null || lineTool.drawing(),
   // Spotlight on: fades in on the plot's box; off: fades out, then restore runs
   dim: (on, box, restore) => {
-    residentMarks.setShown(!on && app.mode !== 'drawing');
+    residentMarks.setShown(!on && app.mode !== 'drawing' && pinsOn());
     lineTool.render();
     if (box) box.getCenter(sharedUniforms.uFocusAt.value);
     focusGoal = on ? 1 : 0;

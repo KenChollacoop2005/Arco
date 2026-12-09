@@ -2,13 +2,17 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.3 (Dec 9, 2026)
+
+- The Pins button in the Arcology Residents tray now hides and shows the pins over residents' homes. Pins are on by default. The name tags it used to add are gone.
+
 ## 0.4.2 (Dec 9, 2026)
 
 - Placing a plot no longer wipes the water and power lines.
 - Touching plots of the same type now join into one bed with a hand-made look.
 - Garden mode now puts a soft spotlight on the plot you are tending and dims the rest.
 - The hydroponic now comes in two tiers. The Scrappy hydroponic is a rough home-made vessel with 4 slots and opens at 5 discoveries; existing hydroponic planters become this one. The full Hydroponic is a clean tray with 9 slots that joins its neighbours and opens at 15. Locked pieces show a small lock and when they unlock.
-- The Residents tray in the Arcology has a Clear button, name pins over homes, a name search, rarity chips and tick boxes to narrow the list. Click a housed resident to frame their home.
+- The Residents tray in the Arcology has a Clear button, a name search, rarity chips and tick boxes to narrow the list. Click a housed resident to frame their home.
 
 ## 0.4.1 (Dec 9, 2026)
 

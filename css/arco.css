@@ -1530,8 +1530,3 @@ body.is-garden #scene { cursor: pointer; }
 #residentPins[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* Name pins over homes: no pointer, rarity strip on the left */
-.resident-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.resident-pin { --tag: var(--resident-common); position: absolute; left: 0; top: 0; translate: -50% calc(-100% - 14px); padding: 1px 5px 1px 6px; border-left: 3px solid var(--tag); background: var(--paper); box-shadow: 0 0 0 1px var(--hairline); font: 500 10px/1.4 var(--font-mono); color: var(--ink); white-space: nowrap; }
-.resident-pin[data-rarity='rare'] { --tag: var(--resident-rare); }
-.resident-pin[data-rarity='landmark'] { --tag: var(--resident-landmark); }
-.resident-pin[data-rarity='exotic'] { --tag: var(--resident-exotic); }

@@ -467,7 +467,7 @@ export const COPY = {
   residentRarityAll: 'All', // draft
   residentChecks: { perk: 'Has a perk', hates: 'Has hates', like: 'Has a like', in: 'In the Arcology', out: 'Not in the Arcology' }, // draft
   residentPins: 'Pins', // draft
-  residentPinsTitle: 'Show the name of each resident over their home', // draft
+  residentPinsTitle: 'Show or hide the pins over each home', // draft
   residentSaved: 'Saved to the Collection.',
   residentAlreadySaved: 'Already in the Collection.',
   residentStoreCapped: 'You can keep 100 residents. Remove one to save another.',
