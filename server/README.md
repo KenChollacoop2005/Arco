@@ -27,6 +27,8 @@ On Windows, use `npx.cmd` and `npm.cmd` in PowerShell.
 - `POST /arcology/draft` `{plan}`: saves the draft so a reload finds it. Only its shape and size are checked.
 - `POST /arcology/file` `{plan, facts}`: files the plans. The server checks that owned pieces placed don't exceed the copies you own, that the Bricks used fit your capacity (base allowance plus rent from housed residents), that every housed resident is yours and has not left, that homes have room, and that a skin is one of your saved designs of the same family and size. `facts` is the browser's happiness claim per housed resident (needs and wants asked and met, hates triggered, perfectly happy, meter); the server applies each resident's hidden departure rule to it and gives notices. A notice is permanent and the resident leaves at the next midnight Eastern.
 - `POST /arcology/seen`: How the Arcology works was shown on this account.
+- `POST /arcology/claim` `{plan, pid, index}` (0.4.1): records a grown "?" seedling. The draft is saved and stamped first, then the server finds the plot's light, height and type and its grown neighbours across touching plots in the stored plan, checks the recipe, that every parent was grown before the seedling started and that the seedling is grown, and rolls the chance for tier 4 and 5 crops (the third try always works, the same parents never try twice). A found crop goes into `crop_discoveries`; a missed try counts there too. Refusals: `no-seedling`, `no-plot`, `no-recipe`, `not-grown`, `tried`.
+- Plants (0.4.1): `GET /arcology` also returns `crops` (found crops and open tries) and the server time `now`. A draft save and a filing refuse crops the player has not found (`unknown-crop`), wet crops outside a hydroponic planter (`wet-crop`) and a locked plot type or Field Journal piece (`plot-locked`), and stamp every plant with server time: a plant keeps its stored planting time while its plot id, slot and crop stay the same, so the browser's clock never counts.
 - `GET /health`
 
 Usernames are 2 to 20 printable ASCII characters (letters, digits and marks like `:D` or `<3`), with at least one letter or digit, no spaces, and none of `#`, `@`, `/`, `\`, the backtick or `"`. They are unique ignoring case. The blocklist reads a name with its punctuation removed and part by part.
@@ -53,6 +55,17 @@ Residents with a notice leave on the player's next request after their midnight,
 8. Point the site at it: in `js/config.js`, replace `SUBDOMAIN` in `API_BASE.production` with your subdomain, and commit.
 9. Turn on GitHub Pages: on GitHub, the Arco repo, Settings, Pages. Under Build and deployment, Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. After the next push to main the site is at `https://kenchollacoop2005.github.io/Arco/`. The Worker only answers pages from `https://kenchollacoop2005.github.io` and localhost.
 10. Push main when you're happy with it. The Worker reads daily files from `https://kenchollacoop2005.github.io/Arco/puzzles/`, so Pages has to be live before ranked submissions work.
+
+## Deploy this update (0.4.1, run G1: farming)
+
+Migration `0013_farming.sql` adds the `crop_discoveries` table (one row per player and crop: `found_at`, `tries`, `last_try`) and `owned_residents.likes` (a crop id, '' for none, NULL until rolled). Apply it before deploying, since a new resident now writes `likes`.
+
+1. `cd server; npx.cmd wrangler d1 migrations apply arco --remote; cd ..`
+2. `node tools/backfill-likes.js --dry` lists the likes residents owned before this update would get (from their looks seed, the same roll a new resident gets).
+3. `node tools/backfill-likes.js` writes them, only where `likes` is still NULL.
+4. `cd server; npx.cmd wrangler deploy; cd ..`
+
+New route `POST /arcology/claim`; account delete also removes `crop_discoveries`. `node bench/claims.js` measured a claim at 0.3 to 1.2 ms of JavaScript with 24 planted plots.
 
 ## Deploy this update (0.4, runs F4a, F4b, F2R and F4D)
 
