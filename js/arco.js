@@ -1,4 +1,4 @@
-import { GARDEN_TICK_MS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
+import { GARDEN_TICK_MS, GARDEN_FOCUS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
 import { quickClick } from './core/pointer.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
@@ -14,7 +14,7 @@ import { createDecor } from './render/decor.js';
 import { createCoreSite } from './render/coresite.js';
 import { createStrings } from './render/strings.js';
 import { createPicker } from './render/picking.js';
-import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_FULL, sharedUniforms } from './render/materials.js';
+import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_GARDEN_FOCUS, STATE_GARDEN_PLOT, STATE_GARDEN_REST, sharedUniforms } from './render/materials.js';
 import { setupGarden } from './ui/garden.js';
 import { setupJournal } from './ui/journal.js';
 import { createPlants } from './render/plants.js';
@@ -1144,18 +1144,36 @@ garden = setupGarden(app, {
   picker,
   plants,
   button: gardenButton,
-  states: { normal: STATE_NORMAL, selected: STATE_SELECTED, dim: STATE_FULL },
+  states: { normal: STATE_NORMAL, selected: STATE_SELECTED, focus: STATE_GARDEN_FOCUS, plot: STATE_GARDEN_PLOT, rest: STATE_GARDEN_REST },
   farm: () => arcology.farm,
   changed: () => arcology.gardenChanged(),
   claim: (instance, index) => arcology.claim && arcology.claim(instance, index),
   likedBy: (crop) => arcology.likedBy(crop),
   select: (id) => select(id, false),
   busy: () => builder.holding() || builder.carrying() || residentPanel.placing() !== null || lineTool.drawing(),
-  dim: (on) => {
+  // Spotlight on: fades in on the plot's box; off: fades out, then restore runs
+  dim: (on, box, restore) => {
     residentMarks.setShown(!on && app.mode !== 'drawing');
     lineTool.render();
+    if (box) box.getCenter(sharedUniforms.uFocusAt.value);
+    focusGoal = on ? 1 : 0;
+    focusDone = on ? null : restore || null;
     view.requestRender();
   },
+});
+// Spotlight fade, in step with the camera glide
+let focusGoal = 0;
+let focusDone = null;
+view.onFrame((delta) => {
+  const now = sharedUniforms.uFocus.value;
+  if (now === focusGoal) return false;
+  const step = reducedMotion ? 1 : (delta * 1000) / GARDEN_FOCUS.fadeMs;
+  sharedUniforms.uFocus.value = focusGoal > now ? Math.min(focusGoal, now + step) : Math.max(focusGoal, now - step);
+  if (sharedUniforms.uFocus.value === 0 && focusDone) {
+    focusDone();
+    focusDone = null;
+  }
+  return true;
 });
 gardenButton.title = COPY.gardenKeyTitle;
 gardenButton.addEventListener('click', () => (garden.active() ? garden.leave() : garden.enter(app.selection.length === 1 ? app.selection[0] : null)));

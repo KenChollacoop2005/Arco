@@ -150,9 +150,10 @@ export function setupGarden(app, hooks) {
     picked = -1;
     note('');
     hooks.select(id);
-    for (const instance of modules()) hooks.moduleView.setState(instance.id, instance.id === id ? hooks.states.selected : isPlot(instance) ? hooks.states.normal : hooks.states.dim);
+    for (const instance of modules()) hooks.moduleView.setState(instance.id, instance.id === id ? hooks.states.focus : isPlot(instance) ? hooks.states.plot : hooks.states.rest);
     const box = hooks.moduleView.boxOf(id);
     if (box) hooks.rig.frame(box);
+    hooks.dim(true, box);
     renderStrip();
     showSlots();
   }
@@ -162,7 +163,6 @@ export function setupGarden(app, hooks) {
     if (app.mode !== 'arcology' || list.length === 0 || hooks.busy()) return false;
     app.tool = 'garden';
     document.body.classList.add('is-garden');
-    hooks.dim(true);
     strip.hidden = false;
     setFocus(list.some((instance) => instance.id === id) ? id : list[0].id);
     hooks.button.setAttribute('aria-pressed', 'true');
@@ -176,8 +176,11 @@ export function setupGarden(app, hooks) {
     strip.hidden = true;
     tip.hidden = true;
     hooks.plants.setSlots(null);
-    for (const instance of modules()) hooks.moduleView.setState(instance.id, instance.id === focus ? hooks.states.selected : hooks.states.normal);
-    hooks.dim(false);
+    // The spotlight fades out first, then every piece is drawn as usual
+    const was = focus;
+    hooks.dim(false, null, () => {
+      for (const instance of modules()) hooks.moduleView.setState(instance.id, instance.id === was && app.selection.includes(was) ? hooks.states.selected : hooks.states.normal);
+    });
     hooks.rig.home(false);
     hooks.button.setAttribute('aria-pressed', 'false');
     focus = null;

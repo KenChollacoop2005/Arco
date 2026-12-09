@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import {
   BUILD_MS_PER_MODULE, TURBINE_RPM, TARP_SWAY_MM, WINDOW_WARM, WINDOW_GLOW_STRENGTH, SIGN_GLOW_STRENGTH, LAMP_GLOW_STRENGTH,
   LAMP_DAY_GLOW, LAMP_WARM, LAMP_OFF_SHADE, WINDOW_DAY_GLOW, FLICKER_PERIOD_S, FLICKER_OFF_SHARE, BEACON_PERIOD_S, BEACON_ON_SHARE,
+  GARDEN_FOCUS,
 } from '../config.js';
 
 const BOARD_MM = 3.2; // board mark spacing
@@ -58,6 +59,9 @@ export const STATE_HIDDEN = 4;
 export const STATE_HIGHLIGHT = 5;
 export const STATE_ROOM = 6;
 export const STATE_FULL = 7;
+export const STATE_GARDEN_PLOT = 8; // another plot while Garden mode is on
+export const STATE_GARDEN_REST = 9; // not a plot while Garden mode is on
+export const STATE_GARDEN_FOCUS = 10; // the plot Garden mode is on
 
 export const sharedUniforms = {
   uTime: { value: 0 },
@@ -68,6 +72,8 @@ export const sharedUniforms = {
   uSpin: { value: (TURBINE_RPM * Math.PI * 2) / 60 },
   uSway: { value: TARP_SWAY_MM },
   uGlow: { value: 0 },
+  uFocus: { value: 0 },
+  uFocusAt: { value: new THREE.Vector3() },
 };
 const vec3 = (rgb) => `vec3(${rgb.map(glsl).join(', ')})`;
 
@@ -92,6 +98,7 @@ varying float vState;
 varying float vTall;
 varying float vTone;
 varying float vPanel;
+varying vec3 vWorld;
 `;
 
 const VERTEX_BODY = `
@@ -127,6 +134,11 @@ if (uEffects > 0.5 && aMeta.x > 5.5) {
 } else if (uEffects > 0.5 && aMeta.x > 2.5) {
   transformed.z += sin(uTime * ${glsl(SWAY_SPEED)} + position.x * ${glsl(SWAY_WAVE_X)} + position.y * ${glsl(SWAY_WAVE_Y)}) * uSway * aMeta.y;
 }
+#ifdef USE_INSTANCING
+vWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif
 `;
 
 const FRAGMENT_HEAD = `
@@ -144,6 +156,9 @@ varying float vState;
 varying float vTall;
 varying float vTone;
 varying float vPanel;
+varying vec3 vWorld;
+uniform float uFocus;
+uniform vec3 uFocusAt;
 float arcoHash(vec3 point) {
   return fract(sin(dot(point, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -194,7 +209,23 @@ if (vState > 0.5 && vState < 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${BLU
 if (vState > 2.5 && vState < 3.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${RED}, ${glsl(INVALID_MIX)});
 if (vState > 4.5 && vState < 5.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${ORANGE}, ${glsl(HIGHLIGHT_MIX)});
 if (vState > 5.5 && vState < 6.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREEN}, ${glsl(ROOM_MIX)});
-if (vState > 6.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREY}, ${glsl(FULL_MIX)});
+if (vState > 6.5 && vState < 7.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREY}, ${glsl(FULL_MIX)});
+// Garden spotlight: the rest dims and greys, other plots dim less, a pool of light round the focused plot
+if (uFocus > 0.0) {
+  #ifdef ARCO_PLINTH
+  float focusRest = 1.0;
+  float focusPlot = 0.0;
+  #else
+  float focusRest = step(8.5, vState) * step(vState, 9.5);
+  float focusPlot = step(7.5, vState) * step(vState, 8.5);
+  #endif
+  float focusPool = 1.0 - smoothstep(${glsl(GARDEN_FOCUS.poolMm[0])}, ${glsl(GARDEN_FOCUS.poolMm[1])}, distance(vWorld.xy, uFocusAt.xy));
+  float focusShade = uFocus * (1.0 - focusPool);
+  float focusGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(focusGrey), focusRest * focusShade * ${glsl(GARDEN_FOCUS.restGrey)});
+  diffuseColor.rgb *= 1.0 - focusShade * (focusRest * ${glsl(GARDEN_FOCUS.restDim)} + focusPlot * ${glsl(GARDEN_FOCUS.plotDim)});
+  diffuseColor.rgb *= 1.0 + uFocus * step(9.5, vState) * ${glsl(GARDEN_FOCUS.lift)};
+}
 if (uDrawing > 0.5) {
   float keep = step(0.5, vState);
   diffuseColor.rgb = mix(${PAPER}, diffuseColor.rgb, keep * ${glsl(DRAWING_KEEP)});

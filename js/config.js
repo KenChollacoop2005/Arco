@@ -761,6 +761,14 @@ export const PLANT_SWAY_MM = 0.35; // grown plant sway at the tip
 export const PLANT_LIGHT_SHARE = 0.5; // share of plants the light preset draws
 export const LIGHT_ENCLOSED_SIDES = 3; // filled side cells at a plot's level that make it enclosed
 export const GARDEN_TICK_MS = 4000; // growth check while the Arcology is open
+export const GARDEN_FOCUS = {
+  restDim: 0.3, // how much darker pieces that are not plots get
+  restGrey: 0.5, // how much colour pieces that are not plots lose
+  plotDim: 0.1, // how much darker the other plots get
+  lift: 0.05, // how much brighter the focused plot gets
+  poolMm: [16, 70], // light pool round the focused plot: fully lit inside, gone past
+  fadeMs: 450, // fade in and out, matched to the camera glide
+}; // draft: Garden mode spotlight
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair
