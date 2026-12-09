@@ -121,6 +121,8 @@ export function createFarm(hooks) {
     const time = now();
     let dirty = false;
     const plots = modules.filter((instance) => isPlot(instance) && instance.pid !== undefined);
+    // Every plot gets its garden first, a new one included
+    for (const instance of plots) gardenOf(instance);
     if (flows && flows.services) {
       for (const instance of plots) {
         const garden = gardenOf(instance);
