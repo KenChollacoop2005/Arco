@@ -128,6 +128,8 @@ const TIER_MM = [7, 11]; // planted terrace tier half width and top
 const IVY_MM = [0.8, 5]; // ivy thickness and drop
 const SPAN_DECK_MM = 5.5; // bridge deck, deep enough for sockets
 const SPAN_RAIL_MM = 10.5; // bridge walkway parapet height
+const ARCH_RISE_MM = 2.6; // looked walkway soffit rise at mid gap
+const CURVE_STEPS = 10; // points on a looked curve
 const SEAT_MM = [16, 6.5, 1.5]; // gantry seat length, height, side margin
 const END_STEPS = 3; // steps down at a walkway end
 const END_TREAD_MM = 1.6; // walkway end step tread, clear of the end socket
@@ -228,6 +230,26 @@ function climbRail(kit, alongX, width, profile) {
   kit.add('concrete', cross(alongX, clipAt(profile, kit.H, false), ...across));
   const above = clipAt(profile, kit.H, true);
   if (above.length >= 3) kit.add('concreteStub', cross(alongX, above, ...across));
+}
+
+// Soffit cut under a bridge gap: an arc rising to its middle
+function archSoffit(from, to) {
+  const points = [];
+  for (let step = 0; step <= CURVE_STEPS; step++) {
+    const share = step / CURVE_STEPS;
+    points.push([from + (to - from) * share, ARCH_RISE_MM * Math.sin(Math.PI * share)]);
+  }
+  return [[from, -1], [to, -1], ...points.reverse()];
+}
+
+// Quarter ellipse about the far corner, from a low point to a high one
+function curveBetween([lowX, lowZ], [highX, highZ]) {
+  const points = [];
+  for (let step = 0; step <= CURVE_STEPS; step++) {
+    const angle = (step / CURVE_STEPS) * (Math.PI / 2);
+    points.push([lowX - (lowX - highX) * Math.sin(angle), highZ - (highZ - lowZ) * Math.cos(angle)]);
+  }
+  return points;
 }
 
 function axes(kit) {
@@ -565,13 +587,9 @@ const RECIPES = {
     kit.slab('concrete', clear, 0, DECK_MM);
     // The tall end reaches its cell face, against the wall it leans on
     const back = kit.inset;
-    const profile = [
-      [back, 0],
-      [length - clear, 0],
-      [length - clear, BUTTRESS_TOE_MM],
-      [back + BUTTRESS_HEAD_MM, kit.H],
-      [back, kit.H],
-    ];
+    // Basic Arcology supports curve from toe to head
+    const slope = kit.looked ? curveBetween([length - clear, BUTTRESS_TOE_MM], [back + BUTTRESS_HEAD_MM, kit.H]) : [[length - clear, BUTTRESS_TOE_MM], [back + BUTTRESS_HEAD_MM, kit.H]];
+    const profile = [[back, 0], [length - clear, 0], ...slope, [back, kit.H]];
     kit.add('concrete', cross(alongX, profile, width / 2 - BUTTRESS_HALF_MM, width / 2 + BUTTRESS_HALF_MM));
   },
 
@@ -663,6 +681,8 @@ const RECIPES = {
     kit.add('concrete', span(alongX, end, length - end, clear, clear + THIN_MM, 0, SPAN_RAIL_MM));
     kit.add('concrete', span(alongX, end, length - end, width - clear - THIN_MM, width - clear, 0, SPAN_RAIL_MM));
     if (docked) dockHeads(kit, alongX, length, width);
+    // Basic Arcology bridges: a shallow arched soffit over the gap
+    if (kit.looked && !docked) kit.cut(cross(alongX, archSoffit(CELL_MM, length - CELL_MM), -1, width + 1));
     // Ends: wall in open air, steps down to a roof
     for (const [index, face] of [[0, end], [1, length - end]]) {
       const inward = index === 0 ? 1 : -1;

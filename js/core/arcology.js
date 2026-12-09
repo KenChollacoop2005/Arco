@@ -3,7 +3,7 @@ import {
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
-  ARCOLOGY_CORE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
+  ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -72,7 +72,7 @@ export function basicPieces() {
   if (!basicCache) {
     basicCache = ARCOLOGY_BASIC.map((entry) => {
       const variant = normalizeVariant({ family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed, mask: entry.mask ?? FULL_FACADE, roof: false, ps: entry.ports });
-      return { id: entry.id, variant, key: variantKey(variant), bricks: brickCost(variant) };
+      return { id: entry.id, variant, key: variantKey(variant), bricks: entry.tab === 'decor' ? ARCOLOGY_DECOR_BRICKS : brickCost(variant), tab: entry.tab || 'basic' };
     });
   }
   return basicCache;

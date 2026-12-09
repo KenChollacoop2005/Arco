@@ -649,17 +649,30 @@ export const ARCOLOGY_BASIC = [
   { id: 'home', family: 'housing', fp: '1x1', h: 1, seed: 4101, ports: 3 },
   { id: 'studio', family: 'studio', fp: '1x1', h: 1, seed: 4102, ports: 3 },
   { id: 'farm', family: 'farm', fp: '1x1', h: 1, seed: 4103 },
-  { id: 'block', family: 'core', fp: '1x1', h: 1, seed: 4104 },
-  { id: 'slab', family: 'deck', fp: '1x1', h: 1, seed: 4105 },
-  { id: 'stair', family: 'stair', fp: '1x1', h: 2, seed: 4106 },
+  { id: 'block', family: 'core', fp: '1x1', h: 1, seed: 4104, tab: 'decor' },
+  { id: 'slab', family: 'deck', fp: '1x1', h: 1, seed: 4105, tab: 'decor' },
+  { id: 'stair', family: 'stair', fp: '1x1', h: 2, seed: 4106, tab: 'decor' },
   { id: 'pump', family: 'smallpump', fp: '1x1', h: 1, seed: 4107 },
   { id: 'relay', family: 'powerroom', fp: '1x1', h: 1, seed: 4108 },
   { id: 'power', family: 'generator', fp: '1x1', h: 1, seed: 4109 },
   { id: 'water', family: 'tank', fp: '1x1', h: 1, seed: 4110 },
   { id: 'scrapsolar', family: 'solar', fp: '1x1', h: 1, seed: 4112, scrappy: true },
   { id: 'scrapwater', family: 'raincatcher', fp: '1x1', h: 1, seed: 4113, scrappy: true },
-]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source
-export const ARCOLOGY_TRAY_ORDER = ['home', 'studio', 'farm', 'block', 'slab', 'stair', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water']; // Basic tab order by piece id (Ken)
+  { id: 'bridge1', family: 'walkway', fp: '1x3', h: 1, seed: 4120, tab: 'decor' },
+  { id: 'bridge2', family: 'walkway', fp: '1x4', h: 1, seed: 4121, tab: 'decor' },
+  { id: 'bridge3', family: 'walkway', fp: '1x5', h: 1, seed: 4122, tab: 'decor' },
+  { id: 'steps', family: 'steps', fp: '1x1', h: 1, seed: 4123, tab: 'decor' },
+  { id: 'fins', family: 'fins', fp: '1x1', h: 1, seed: 4124, tab: 'decor' },
+  { id: 'curve', family: 'buttress', fp: '1x1', h: 2, seed: 4125, tab: 'decor' },
+  { id: 'brise', family: 'brise', fp: '1x1', h: 1, seed: 4126, tab: 'decor' },
+  { id: 'panel', family: 'panel', fp: '1x1', h: 1, seed: 4127, tab: 'decor' },
+  { id: 'pilotis', family: 'pilotis', fp: '1x1', h: 1, seed: 4128, tab: 'decor' },
+]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; tab: Decor tab pieces
+export const ARCOLOGY_TRAY_ORDER = [
+  'home', 'studio', 'farm', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
+  'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
+]; // Basic then Decor tab order by piece id (Ken)
+export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair

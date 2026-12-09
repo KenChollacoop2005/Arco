@@ -701,7 +701,8 @@ export const COPY = {
   arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example
   arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
-  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher' },
+  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher',
+    bridge1: 'Bridge, 1 cell', bridge2: 'Bridge, 2 cells', bridge3: 'Bridge, 3 cells', steps: 'Stairs', fins: 'Concrete fins', curve: 'Curved support', brise: 'Brise-soleil', panel: 'Textured panel', pilotis: 'Pilotis' },
   arcologyFile: 'File plans',
   arcologyRevert: 'Revert to last filed',
   arcologyHow: 'How the Arcology works',
@@ -747,6 +748,7 @@ export const COPY = {
   },
   arcologyOwnedTab: 'Owned',
   arcologyBasicTab: 'Basic',
+  arcologyDecorTab: 'Decor',
   arcologyOwnedPrice: '{perCell} a cell',
   arcologyOwnedPriceBase: '{base} plus {perCell} a cell',
   arcologyHalfRent: '{rent}, half',

@@ -177,7 +177,7 @@ export function setupArcology(app, hooks) {
         const group = groups.find((item) => item.key === entry.key);
         return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
       }
-      return { ...entry, tab: 'basic', countLabel: bricksText(cost), refused, thumb };
+      return { ...entry, tab: basic.tab, countLabel: bricksText(cost), refused, thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
 
