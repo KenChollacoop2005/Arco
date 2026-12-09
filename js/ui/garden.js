@@ -1,4 +1,4 @@
-import { CROP_STAGES } from '../config.js';
+import { CROP_STAGES, RESIDENT_LIKE_CELLS } from '../config.js';
 import { COPY } from './copy.js';
 import { isPlot, slotLayout, plotTypeOf } from '../core/plots.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
@@ -457,9 +457,11 @@ export function setupGarden(app, hooks) {
         line.append(cropIcon(entry.crop, 18), node('span', '', `${cropName(entry.crop)} x${entry.count}`), node('span', 'plot-crop-state', state));
         list.append(line);
       }
+      const fans = [...new Set(summary.crops.flatMap((entry) => (hooks.likedBy ? hooks.likedBy(entry.crop) : [])))];
       if (summary.seedlings > 0) list.append(node('li', '', fill(summary.seedlingsGrown > 0 ? COPY.plotSeedlingsReady : COPY.plotSeedlings, { count: summary.seedlings })));
       if (summary.empty > 0) list.append(node('li', 'plot-empty', fill(COPY.plotEmpty, { count: summary.empty })));
       section.append(list);
+      if (fans.length > 0) section.append(node('p', 'hint', fill(COPY.plotLikedBy, { names: fans.join(', '), cells: RESIDENT_LIKE_CELLS })));
       if (summary.paused) section.append(node('p', 'hint', COPY.plotPausedNote));
       const tend = node('button', 'plain', COPY.plotTend);
       tend.type = 'button';

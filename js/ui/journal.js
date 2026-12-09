@@ -27,7 +27,7 @@ export function journalCount(crops) {
 }
 
 // The journal's body: count, milestones, then one card per crop by tier
-export function journalBody(crops) {
+export function journalBody(crops, likedBy = () => []) {
   const found = new Map((crops.found || []).map((entry) => [entry.crop, entry.at]));
   const count = journalCount(crops);
   const body = node('div', 'journal-body');
@@ -53,6 +53,8 @@ export function journalBody(crops) {
         const tries = (crops.tries || {})[id];
         card.append(node('span', 'journal-unknown', '?'), node('span', 'journal-name', COPY.journalUnknown), node('span', 'journal-meta', tries && tries.tries > 0 ? fill(COPY.journalTried, { count: tries.tries }) : fill(COPY.journalNeighbours, { count: Object.values(CROPS[id].recipe.near).reduce((sum, value) => sum + value, 0) })));
       }
+      const fans = likedBy(id);
+      if (fans.length > 0) card.append(node('span', 'journal-meta journal-liked', fill(COPY.journalLikedBy, { names: fans.join(', ') })));
       list.append(card);
     }
     body.append(list);
@@ -75,14 +77,14 @@ export function setupJournal(app, hooks) {
     close.type = 'button';
     close.addEventListener('click', () => toggle(false));
     head.append(node('h2', 'journal-title', COPY.journalTitle), close);
-    panel.replaceChildren(head, journalBody(hooks.crops() || { found: [], tries: {} }));
+    panel.replaceChildren(head, journalBody(hooks.crops() || { found: [], tries: {} }, hooks.likedBy));
   }
   function renderSection() {
     const crops = hooks.crops();
     hooks.section.hidden = !crops;
     if (!crops) return;
     const list = hooks.section.querySelector('.journal-slot');
-    list.replaceChildren(journalBody(crops));
+    list.replaceChildren(journalBody(crops, hooks.likedBy));
     const count = journalCount(crops);
     hooks.section.querySelector('.archive-count').textContent = `${count.found} / ${count.total}`;
   }

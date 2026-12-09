@@ -679,7 +679,9 @@ async function scoreResidents(payload) {
 // The Arcology refuses taking out a resident whose rent the build needs
 // The Arcology's homes take wards and packed rooms
 const fitsHome = (instance, occupants) => (arcology ? arcology.fits(instance, occupants) : null);
-const residents = setupResidents(app, { marks: residentMarks, scorer: scoreResidents, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home), fits: fitsHome });
+// Arcology likes: a liked crop grown near home adds to the boost after scoring
+const scoreWithLikes = (payload) => scoreResidents(payload).then((report) => (arcology && app.mode === 'arcology' ? arcology.withLikes(report, payload.modules) : report));
+const residents = setupResidents(app, { marks: residentMarks, scorer: scoreWithLikes, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home), fits: fitsHome });
 app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
@@ -1146,6 +1148,7 @@ garden = setupGarden(app, {
   farm: () => arcology.farm,
   changed: () => arcology.gardenChanged(),
   claim: (instance, index) => arcology.claim && arcology.claim(instance, index),
+  likedBy: (crop) => arcology.likedBy(crop),
   select: (id) => select(id, false),
   busy: () => builder.holding() || builder.carrying() || residentPanel.placing() !== null || lineTool.drawing(),
   dim: (on) => {
@@ -1163,6 +1166,7 @@ setupJournal(app, {
   crops: () => (api.user() && arcology.state() ? arcology.farm.crops() : null),
   load: () => (api.user() ? arcology.load({ show: false }) : Promise.resolve()),
   onChange: (listener) => arcology.farm.onChange(listener),
+  likedBy: (crop) => arcology.likedBy(crop),
 });
 // Plants follow the garden store, the plan and the mode
 function refreshPlants() {
@@ -1178,9 +1182,16 @@ arcology.farm.onChange(() => {
   if (!garden.active()) showInspector();
 });
 app.structureListeners.push(() => refreshPlants());
-// Growth moves the plants on between saves
+// Growth moves the plants on between saves; a liked crop coming ripe scores residents again
+let ripeLikes = '';
 setInterval(() => {
-  if (app.mode === 'arcology' && arcology.here() && app.structure && app.structure.modules.some(isPlot)) refreshPlants();
+  if (!(app.mode === 'arcology' && arcology.here() && app.structure && app.structure.modules.some(isPlot))) return;
+  refreshPlants();
+  const ripe = arcology.likesRipe(app.structure.modules);
+  if (ripe !== ripeLikes) {
+    ripeLikes = ripe;
+    residents.setRecords(residents.list());
+  }
 }, GARDEN_TICK_MS);
 app.modeListeners.push(() => {
   if (app.mode !== 'arcology') garden.leave();

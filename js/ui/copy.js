@@ -796,6 +796,8 @@ export const COPY = {
   journalUnknown: 'Not found yet',
   journalTried: 'Tried {count} times',
   journalNeighbours: 'Bred from {count} neighbours',
+  journalLikedBy: 'Liked by {names}',
+  plotLikedBy: 'Liked by {names}. A grown plant within {cells} cells of their home makes them a little happier.',
   plotTypeNames: { planter: 'Planter', farmplot: 'Farm plot', hydro: 'Hydroponic planter' },
   crops: {
     wheat: { name: 'Wheat' },

@@ -862,6 +862,10 @@ export const FARM_FAMILIES = ['farm']; // farms for the Gardener and farm perks
 // Farm want (0.4, Run F4b): drafts
 export const FARM_WANT_WEIGHT = 0.75; // draft: roll weight of the farm want; other wants weigh 1
 export const FARM_WANT_FOOD = 1; // farms a resident needs within reach; a Planted support is half
+export const RESIDENT_LIKE_CHANCE = 0.35; // draft: share of owned residents who like a crop (Run G1)
+export const RESIDENT_LIKE_TIERS = [1, 3]; // draft: crop tiers a like is drawn from
+export const RESIDENT_LIKE_BOOST = 0.5; // draft: wants a met like counts as, Arcology only
+export const RESIDENT_LIKE_CELLS = AMENITY_NEAR_CELLS; // a liked plant counts within the farm want's reach
 
 // Named Exotics (0.4, Run F4b): drafts; one fixed character each, with its unique perk and dreams
 export const EXOTICS = {

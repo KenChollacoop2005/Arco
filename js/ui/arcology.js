@@ -24,6 +24,7 @@ import { emptyWiring, parseWiring } from '../core/wiring.js';
 import { supplyTotals } from '../core/services.js';
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
+import { likeOf, withLikeBoosts } from '../core/likes.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -694,6 +695,20 @@ export function setupArcology(app, hooks) {
     return result.data;
   }
 
+  // Likes: a met like counts as half a want in the boost; the scorer's report comes back with it added
+  function withLikes(report, modules) {
+    if (!here() || !report || !report.evaluations) return report;
+    const evaluations = withLikeBoosts(report.evaluations, (key) => likeOf((residentByKey(key) || {}).likes), modules, farm.plantsOf(modules));
+    return { ...report, evaluations };
+  }
+  // Liked crops grown now, as text, so a change is cheap to spot
+  const likesRipe = (modules) => {
+    const liked = new Set(liveResidents().map((entry) => likeOf(entry.likes)).filter(Boolean));
+    return farm.plantsOf(modules).filter((plant) => liked.has(plant.crop) && !plant.sprout && plant.share >= 1).map((plant) => `${plant.pid}.${plant.crop}`).sort().join(',');
+  };
+  // Residents who like a crop, by name
+  const likedBy = (crop) => liveResidents().filter((entry) => likeOf(entry.likes) === crop).map((entry) => entry.record.name);
+
   // Growth: pauses follow water, seedlings sprout; a change goes to the draft
   function growTick() {
     if (!here() || !data) return;
@@ -702,7 +717,7 @@ export function setupArcology(app, hooks) {
   setInterval(growTick, GARDEN_TICK_MS);
 
   return {
-    refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim,
+    refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;
