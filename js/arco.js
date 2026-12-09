@@ -16,6 +16,7 @@ import { createStrings } from './render/strings.js';
 import { createPicker } from './render/picking.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_FULL, sharedUniforms } from './render/materials.js';
 import { setupGarden } from './ui/garden.js';
+import { setupJournal } from './ui/journal.js';
 import { createPlants } from './render/plants.js';
 import { isPlot } from './core/plots.js';
 import * as THREE from '../vendor/three/three.module.min.js';
@@ -1155,6 +1156,14 @@ garden = setupGarden(app, {
 });
 gardenButton.title = COPY.gardenKeyTitle;
 gardenButton.addEventListener('click', () => (garden.active() ? garden.leave() : garden.enter(app.selection.length === 1 ? app.selection[0] : null)));
+// Field Journal: a panel in the Arcology and a section in the Collection
+setupJournal(app, {
+  button: query('#arcologyJournal'),
+  section: query('#fieldJournal'),
+  crops: () => (api.user() && arcology.state() ? arcology.farm.crops() : null),
+  load: () => (api.user() ? arcology.load({ show: false }) : Promise.resolve()),
+  onChange: (listener) => arcology.farm.onChange(listener),
+});
 // Plants follow the garden store, the plan and the mode
 function refreshPlants() {
   const here = app.mode === 'arcology' && arcology.here() && app.structure;

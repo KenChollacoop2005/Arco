@@ -10,6 +10,7 @@ import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
 import { basicPlotOf, drawsBed } from './plots.js';
 import { plotBed } from './plotbeds.js';
+import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
@@ -1341,7 +1342,7 @@ export function buildRecipe(worn, clearance, options = {}) {
   kit.looked = look !== undefined;
   kit.baseSeed = worn.seed;
   const body = SOURCE_BODIES[basicSourceId(worn)];
-  (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
+  if (!gardenDecor(kit)) (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body
   if (options.forms && AMENITY_IDS.includes(variant.family)) formAmenity(kit, options.ports);
   addBalconies(kit);

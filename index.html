@@ -102,6 +102,7 @@
           <button type="button" class="primary" id="arcologyFile" data-copy="arcologyFile" disabled></button>
           <button type="button" class="plain" id="arcologyRevert" data-copy="arcologyRevert" disabled></button>
           <button type="button" class="plain arcology-garden" id="arcologyGarden" aria-pressed="false" disabled><span data-copy="gardenButton"></span> <kbd>G</kbd></button>
+          <button type="button" class="plain arcology-journal" id="arcologyJournal" aria-pressed="false" data-copy="journalButton"></button>
           <p class="status arcology-state" id="arcologyState" role="status"></p>
           <div class="arcology-notices">
             <p class="sheet-kicker" data-copy="arcologyNoticesTitle"></p>
@@ -411,6 +412,13 @@
           <span class="archive-count" id="pieceCount"></span>
         </div>
         <ul class="cards archive-cards" id="pieceList"></ul>
+      </div>
+      <div class="archive-section" id="fieldJournal" hidden>
+        <div class="archive-head">
+          <h3 class="archive-subtitle" data-copy="journalTitle"></h3>
+          <span class="archive-count"></span>
+        </div>
+        <div class="journal-slot"></div>
       </div>
       <div class="archive-section" id="savedDesigns">
         <div class="archive-head">

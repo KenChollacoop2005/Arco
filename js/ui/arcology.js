@@ -165,10 +165,10 @@ export function setupArcology(app, hooks) {
   }
 
   // Discoveries the server counts; pieces with an unlock wait for them
-  const foundCount = () => (data && data.crops ? data.crops.found.length : 0);
+  const foundCount = () => farm.found().length;
   const lockedUntil = (id) => {
     const entry = ARCOLOGY_BASIC.find((item) => item.id === id);
-    const unlock = entry && entry.plot ? PLOT_TYPES[entry.plot].unlock || 0 : 0;
+    const unlock = entry ? (entry.plot ? PLOT_TYPES[entry.plot].unlock || 0 : entry.unlock || 0) : 0;
     return unlock > foundCount() ? unlock : 0;
   };
 
@@ -688,6 +688,7 @@ export function setupArcology(app, hooks) {
     farm.setSlot(instance.pid, index, result.data.slot);
     farm.setCrops(result.data.crops, result.data.now);
     stateLine.textContent = fill(result.data.found ? COPY.claimFound : COPY.claimMissed, { name: (COPY.crops[result.data.crop] || {}).name || result.data.crop });
+    if (result.data.found) hooks.puzzleUi.refreshTray();
     if (hooks.claimed) hooks.claimed(result.data);
     queueSave();
     return result.data;

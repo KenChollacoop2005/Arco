@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, PLOT_TYPES } from '../../js/config.js';
+import { PIECE_ID_BASE, PLOT_TYPES, ARCOLOGY_BASIC } from '../../js/config.js';
 import { basicByKey, cleanPlan, planModules } from '../../js/core/arcology.js';
 import { basicPlotOf } from '../../js/core/plots.js';
 import { cropById, knownCrops, isStarter, growthOf } from '../../js/core/crops.js';
@@ -26,11 +26,18 @@ function plotTypeOfPiece(piece) {
   return plot ? plot.plot : null;
 }
 
-// Garden problems of a plan against the player's discoveries; a locked plot type is refused too
+// Discoveries a piece waits for: its plot type's, or a Field Journal piece's own
+function unlockOf(piece) {
+  const basic = basicByKey(piece.key);
+  const entry = basic ? ARCOLOGY_BASIC.find((item) => item.id === basic.id) : null;
+  return (PLOT_TYPES[plotTypeOfPiece(piece)] || {}).unlock || (entry && entry.unlock) || 0;
+}
+
+// Garden problems of a plan against the player's discoveries; a locked plot type or piece is refused too
 export function gardenCheck(plan, rows) {
   const problems = gardenProblems(plan, knownOf(rows), plotTypeOfPiece, (id) => !!(cropById(id) || {}).wet, (id) => !!cropById(id) && !isStarter(id));
   const found = cropsView(rows).found.length;
-  if (plan.pieces.some((piece) => (PLOT_TYPES[plotTypeOfPiece(piece)] || {}).unlock > found)) problems.push('plot-locked');
+  if (plan.pieces.some((piece) => unlockOf(piece) > found)) problems.push('plot-locked');
   return problems;
 }
 
