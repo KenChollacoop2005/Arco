@@ -1,5 +1,5 @@
 import { CROP_STARTERS } from '../config.js';
-import { isPlot, plotTypeOf, slotCount, slotLayout } from '../core/plots.js';
+import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType } from '../core/plots.js';
 import { nextPlotId, pauseGarden, resumeGarden } from '../core/garden.js';
 import { cropById, growthOf, stageOf, timeLeft, knownCrops } from '../core/crops.js';
 import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
@@ -84,7 +84,7 @@ export function createFarm(hooks) {
     if (!garden || !crop || index < 0 || index >= garden.plot.length) return 'none';
     if (garden.plot[index]) return 'taken';
     if (!knownSet().has(cropId)) return 'unknown';
-    if (crop.wet && plotTypeOf(instance) !== 'hydro') return 'wet';
+    if (crop.wet && !isWetType(plotTypeOf(instance))) return 'wet';
     garden.plot[index] = { c: cropId, t: now() };
     recent.splice(0, recent.length, cropId, ...recent.filter((id) => id !== cropId).slice(0, RECENT_MAX - 1));
     changed();
@@ -148,7 +148,7 @@ export function createFarm(hooks) {
         if (!match || found.has(match.crop) || CROP_STARTERS.includes(match.crop)) return;
         const last = (crops.tries[match.crop] || {}).last;
         if (last && last === tryKey(plot.pid, index, match.parents)) return;
-        if (cropById(match.crop).wet && plot.type !== 'hydro') return;
+        if (cropById(match.crop).wet && !isWetType(plot.type)) return;
         garden.plot[index] = { c: match.crop, t: time, q: 1 };
         dirty = true;
       });

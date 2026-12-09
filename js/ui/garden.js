@@ -1,6 +1,6 @@
 import { CROP_STAGES, RESIDENT_LIKE_CELLS } from '../config.js';
 import { COPY } from './copy.js';
-import { isPlot, slotLayout, plotTypeOf } from '../core/plots.js';
+import { isPlot, slotLayout, plotTypeOf, isWetType } from '../core/plots.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
 
 // Garden mode: plots are the only clickable things, the camera glides between them, a seed stays held like a brush
@@ -293,7 +293,7 @@ export function setupGarden(app, hooks) {
       const instance = modules().find((entry) => entry.id === hooks.picker.idAt(upEvent));
       if (!instance || !isPlot(instance)) return;
       const planted = farm().fill(instance, drag.id);
-      if (planted === 0 && cropById(drag.id).wet && plotTypeOf(instance) !== 'hydro') note(COPY.gardenRefused.wet);
+      if (planted === 0 && cropById(drag.id).wet && !isWetType(plotTypeOf(instance))) note(COPY.gardenRefused.wet);
       if (planted > 0) hooks.changed();
       seed = drag.id;
       if (instance.id !== focus) setFocus(instance.id);

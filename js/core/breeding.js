@@ -1,6 +1,6 @@
 import { CELL_MM, LIGHT_ENCLOSED_SIDES, CROP_PITY_TRIES } from '../config.js';
 import { FOOTPRINTS, SIDES, instanceCells, instancePose, poseApply, moduleAt, worldFromModules, worldHeight } from './grid.js';
-import { plotTypeOf, slotsAcross, heightOf } from './plots.js';
+import { plotTypeOf, slotsAcross, heightOf, recipeTypeOf } from './plots.js';
 import { CROPS, CROP_IDS, cropById, grownAt, chanceOf } from './crops.js';
 import { hashString, mixSeed } from './rng.js';
 
@@ -92,7 +92,7 @@ for (const id of CROP_IDS) {
 export const recipesFor = (key) => RECIPES.get(key) || [];
 
 // True when a recipe's conditions hold for a plot
-export const conditionsHold = (recipe, plot) => (!recipe.light || recipe.light === plot.light) && (!recipe.height || recipe.height === plot.height) && (!recipe.plot || recipe.plot === plot.type);
+export const conditionsHold = (recipe, plot) => (!recipe.light || recipe.light === plot.light) && (!recipe.height || recipe.height === plot.height) && (!recipe.plot || recipe.plot === recipeTypeOf(plot.type));
 
 // The crop an empty slot would sprout from its grown neighbours, with the parents, or null
 // slotAt(pid, index): the plant there; grownBy(slot, pid): true when that plant counts as grown

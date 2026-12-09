@@ -22,6 +22,12 @@ export function plotTypeOf(instance) {
 }
 export const isPlot = (instance) => plotTypeOf(instance) !== null;
 
+// True for a plot type that holds water, where wet crops grow
+export const isWetType = (type) => !!type && !!PLOT_TYPES[type] && PLOT_TYPES[type].wet;
+
+// Plot type a recipe reads: both hydroponic tiers read as the hydroponic
+export const recipeTypeOf = (type) => (type && PLOT_TYPES[type] && PLOT_TYPES[type].kind) || type;
+
 // Slots across one cell: the type's own, or an owned farm's by height
 export function slotsAcross(instance) {
   if (basicPlotOf(instance)) return PLOT_TYPES[basicPlotOf(instance).plot].slots;

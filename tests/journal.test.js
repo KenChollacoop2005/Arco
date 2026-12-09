@@ -13,10 +13,10 @@ import { getSolids } from './helpers.js';
 const rows = (count) => ['barley', 'pea', 'basil', 'oat', 'lentil', 'chive', 'rye', 'clover', 'corn', 'squash', 'tomato', 'lettuce', 'carrot', 'sunflower', 'rice', 'onion', 'strawberry', 'potato', 'pepper', 'sage', 'ginger', 'mushroom', 'kale', 'eggplant', 'melon', 'lavender', 'watercress', 'sorghum', 'tea', 'saffron'].slice(0, count).map((crop) => ({ crop, found_at: 1, tries: 1, last_try: '' }));
 const planWith = (id) => ({ core: [-4, -4], residents: {}, pieces: [{ key: basicById(id).key, cell: [2, 2, 0], rot: 0 }] });
 
-test('milestones: 5 opens the hydroponic planter; 10, 20 and 30 the pergola, trellis fin and garden stairs', () => {
-  assert.deepEqual(milestones(), [{ id: 'hydro', count: 5 }, { id: 'pergola', count: 10 }, { id: 'trellis', count: 20 }, { id: 'gardenstairs', count: 30 }]);
-  for (const { id, count } of milestones().slice(1)) {
-    assert.equal(basicById(id).tab, 'decor');
+test('milestones: 5 opens the Scrappy hydroponic, 15 the Hydroponic; 10, 20 and 30 the pergola, trellis fin and garden stairs', () => {
+  assert.deepEqual(milestones(), [{ id: 'hydro', count: 5 }, { id: 'pergola', count: 10 }, { id: 'hydrofull', count: 15 }, { id: 'trellis', count: 20 }, { id: 'gardenstairs', count: 30 }]);
+  for (const { id, count } of milestones()) {
+    if (!id.startsWith('hydro')) assert.equal(basicById(id).tab, 'decor');
     assert.deepEqual(gardenCheck(planWith(id), rows(count - 1)), ['plot-locked'], `${id} locked`);
     assert.deepEqual(gardenCheck(planWith(id), rows(count)), [], `${id} open`);
   }

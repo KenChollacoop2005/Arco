@@ -651,6 +651,7 @@ export const ARCOLOGY_BASIC = [
   { id: 'farm', family: 'farm', fp: '1x1', h: 1, seed: 4103, plot: 'planter' },
   { id: 'plot', family: 'farm', fp: '1x1', h: 1, seed: 4114, plot: 'farmplot' },
   { id: 'hydro', family: 'farm', fp: '1x1', h: 1, seed: 4115, plot: 'hydro' },
+  { id: 'hydrofull', family: 'farm', fp: '1x1', h: 1, seed: 4116, plot: 'hydrofull' },
   { id: 'block', family: 'core', fp: '1x1', h: 1, seed: 4104, tab: 'decor' },
   { id: 'slab', family: 'deck', fp: '1x1', h: 1, seed: 4105, tab: 'decor' },
   { id: 'stair', family: 'stair', fp: '1x1', h: 2, seed: 4106, tab: 'decor' },
@@ -674,24 +675,26 @@ export const ARCOLOGY_BASIC = [
   { id: 'gardenstairs', family: 'steps', fp: '1x1', h: 1, seed: 4132, tab: 'decor', garden: 'stairs', unlock: 30 },
 ]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for
 export const ARCOLOGY_TRAY_ORDER = [
-  'home', 'studio', 'farm', 'plot', 'hydro', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
+  'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
   'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
   'pergola', 'trellis', 'gardenstairs',
-]; // Basic then Decor tab order by piece id (Ken); Field Journal pieces last (Run G1)
+]; // Basic then Decor tab order by piece id (Ken): plots small to large, then supply small to large; Field Journal pieces last (Run G1)
 export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
 
 // Farming plots (Run G1): every value is a draft; slots: per footprint cell, across and along
 export const PLOT_TYPES = {
   planter: { slots: 2, rule: 'cap', roof: true, wet: false, bricks: 2, water: 0.5, power: 0, joins: true },
   farmplot: { slots: 3, rule: 'ground', roof: false, wet: false, bricks: 3, water: 1, power: 0, joins: true },
-  hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 2, water: 1, power: 1, unlock: 5 },
-}; // draft: plot types; unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed
+  hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 3, water: 0.5, power: 0.5, unlock: 5 },
+  hydrofull: { slots: 3, rule: 'cap', roof: true, wet: true, bricks: 6, water: 1, power: 1, unlock: 15, joins: true, kind: 'hydro' },
+}; // draft: plot types (hydro is the Scrappy hydroponic); unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed; kind: the plot type recipes read it as
 export const PLOT_OWNED_SLOTS = { ground: 3, raised: 2 }; // owned farm slots per cell, across, on the plinth or raised
 export const PLOT_MAX_SLOTS = 54; // most slots one plot stores: a 2x3 owned farm at 3x3 a cell
 export const PLOT_LOOK = {
   planter: { half: [7.2, 8.6], wall: [1.1, 1.6], top: [5.6, 7.4], soil: [3.8, 5.0] },
   farmplot: { half: [10.4, 11.6], wall: [0.9, 1.3], top: [2.8, 3.8], soil: [1.9, 2.7] },
   hydro: { half: [7.4, 8.4], wall: [0.6, 0.9], top: [5.4, 6.6], soil: [4.6, 5.4] },
+  hydrofull: { half: [9.4, 9.9], wall: [0.5, 0.7], top: [5.6, 6.2], soil: [4.8, 5.2] },
 }; // draft, render only: bed half width, wall, rim top and soil top ranges in mm
 export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
 export const PLOT_WEAR_MAX = 3; // most worn notches on a rim

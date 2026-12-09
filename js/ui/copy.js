@@ -701,7 +701,7 @@ export const COPY = {
   arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example
   arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
-  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Planter', plot: 'Farm plot', hydro: 'Hydroponic planter', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher',
+  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Planter', plot: 'Farm plot', hydro: 'Scrappy hydroponic', hydrofull: 'Hydroponic', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher',
     bridge1: 'Bridge, 1 cell', bridge2: 'Bridge, 2 cells', bridge3: 'Bridge, 3 cells', steps: 'Stairs', fins: 'Concrete fins', curve: 'Curved support', brise: 'Brise-soleil', panel: 'Textured panel', pilotis: 'Pilotis',
     pergola: 'Pergola', trellis: 'Trellis fin', gardenstairs: 'Garden stairs' },
   arcologyFile: 'File plans',
@@ -751,7 +751,7 @@ export const COPY = {
   arcologyOwnedTab: 'Owned',
   arcologyBasicTab: 'Basic',
   arcologyDecorTab: 'Decor',
-  plotLocked: 'Unlocks at {count} discoveries in the Field Journal',
+  plotLocked: 'Unlocks at {count} discoveries',
   gardenButton: 'Garden',
   gardenKeyTitle: 'Tend plots one after another (G)',
   gardenTitle: 'Garden',
@@ -772,7 +772,7 @@ export const COPY = {
   gardenMinutes: '{count} min',
   gardenHours: '{hours} h',
   gardenHoursMinutes: '{hours} h {minutes} min',
-  gardenRefused: { taken: 'That slot is already planted.', unknown: 'That seed is not in the Field Journal yet.', wet: 'That crop grows only in a hydroponic planter.', none: '' },
+  gardenRefused: { taken: 'That slot is already planted.', unknown: 'That seed is not in the Field Journal yet.', wet: 'That crop grows only in a hydroponic.', none: '' },
   plotTitle: 'Garden',
   plotTend: 'Tend',
   plotGrown: 'Grown',
@@ -799,7 +799,7 @@ export const COPY = {
   journalNeighbours: 'Bred from {count} neighbours',
   journalLikedBy: 'Liked by {names}',
   plotLikedBy: 'Liked by {names}. A grown plant within {cells} cells of their home makes them a little happier.',
-  plotTypeNames: { planter: 'Planter', farmplot: 'Farm plot', hydro: 'Hydroponic planter' },
+  plotTypeNames: { planter: 'Planter', farmplot: 'Farm plot', hydro: 'Scrappy hydroponic', hydrofull: 'Hydroponic' },
   crops: {
     wheat: { name: 'Wheat' },
     bean: { name: 'Runner bean' },

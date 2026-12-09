@@ -1,4 +1,5 @@
 import { PLOT_MAX_SLOTS } from '../config.js';
+import { isWetType } from './plots.js';
 
 // Garden state in plans: plot ids, slots and pauses; pure, shared with the Worker
 const PID_MAX = 1e6; // largest plot id
@@ -105,7 +106,7 @@ export function gardenProblems(plan, known, typeOf, wetOf, recipeOk) {
     for (const slot of piece.plot) {
       if (!slot) continue;
       if (slot.q === 1 ? !recipeOk(slot.c) : !known.has(slot.c)) problems.add('unknown-crop');
-      if (wetOf(slot.c) && type !== 'hydro') problems.add('wet-crop');
+      if (wetOf(slot.c) && !isWetType(type)) problems.add('wet-crop');
     }
   }
   return [...problems];

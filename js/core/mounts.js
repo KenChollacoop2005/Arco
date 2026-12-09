@@ -455,6 +455,7 @@ const PLOT_PORTS = {
   plot: [{ ...TAP, type: 'water-in', zMm: [3.5, 5.5], along: [0.36, 0.42] }, { ...TAP, type: 'water-out', zMm: [3.5, 5.5], along: [0.58, 0.64] }],
   hydro: [{ ...TAP, type: 'water-in', zMm: [3.5, 4.5], along: [0.36, 0.42] }, { ...TAP, type: 'water-out', zMm: [3.5, 4.5], along: [0.58, 0.64] }, { ...TAP, type: 'power', zMm: [8.6, 9.2], along: [0.47, 0.53] }],
 };
+PLOT_PORTS.hydrofull = PLOT_PORTS.hydro; // the full hydroponic takes its lines at the same tap post
 // Port rules of a variant: the Core's own, an Arcology source's or plot's, else its family's
 export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : SOURCE_PORTS[basicSourceId(variant)] || PLOT_PORTS[(basicPlotOf(variant) || {}).id] || MOUNT_PORTS[variant.family] || NO_PORTS);
 
