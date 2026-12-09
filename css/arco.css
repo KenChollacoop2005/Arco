@@ -344,9 +344,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
 .card.is-out { opacity: 0.4; cursor: default; }
 .card.is-out:hover { border-color: var(--hairline); }
 /* Locked piece: a drawn padlock before when it opens */
-.card-lock { position: relative; justify-self: start; padding: 0 3ch 0 11px; font: 10px var(--font-mono); line-height: 1.3; color: var(--ink); }
-.card-lock::before { content: ''; position: absolute; left: 0; bottom: 3px; width: 7px; height: 5px; background: currentColor; border-radius: 1px; }
-.card-lock::after { content: ''; position: absolute; left: 1px; bottom: 7px; width: 5px; height: 4px; box-sizing: border-box; border: 1.2px solid currentColor; border-bottom: 0; border-radius: 3px 3px 0 0; }
+.card-lock { position: absolute; left: 8px; top: 6px; width: 9px; height: 11px; color: var(--ink); }
+.card-lock::before { content: ''; position: absolute; left: 0; bottom: 0; width: 9px; height: 6px; background: currentColor; border-radius: 1px; }
+.card-lock::after { content: ''; position: absolute; left: 1.5px; top: 0; width: 6px; height: 6px; box-sizing: border-box; border: 1.4px solid currentColor; border-bottom: 0; border-radius: 3px 3px 0 0; }
 .card-remove { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--ink-soft); font-size: 15px; line-height: 1; }
 .card-remove:hover { color: var(--fail); }
 

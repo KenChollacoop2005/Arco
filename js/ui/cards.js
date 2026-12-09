@@ -71,10 +71,14 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
     card.title = `${categoryLabel(family)}, ${family.group}`;
     card.append(node('span', 'card-count', entry.countLabel || countText(count)));
     if (entry.note) card.append(node('span', 'card-note', entry.note));
-    // A piece the Field Journal has not opened yet: a small lock and when it opens
+    // A piece the Field Journal has not opened yet: a padlock in the corner, when it opens in the tooltip
     if (entry.locked) {
       card.classList.add('is-locked');
-      card.append(node('span', 'card-lock', entry.locked));
+      const lock = node('span', 'card-lock');
+      lock.setAttribute('role', 'img');
+      lock.setAttribute('aria-label', entry.locked);
+      card.append(lock);
+      card.title = entry.locked;
     }
     // A returned site piece still off the plinth shows its demolition cost
     if (entry.site > 0) card.append(node('span', 'card-site', COPY.siteCard));
