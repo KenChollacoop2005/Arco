@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES } from '../config.js';
 import { residentCapacity } from '../core/catalog.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
@@ -13,6 +13,7 @@ import {
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
 import { trayLeft, layoutOf, submitStatus } from '../core/puzzleplay.js';
+import { countText } from './cards.js';
 import { problemText } from './puzzle.js';
 import { layoutModules } from '../core/puzzle.js';
 import { assignmentsOf, happiness } from '../core/roster.js';
@@ -58,7 +59,9 @@ const buildState = (modules, wiring, stamp) => ({
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
 // hooks: api, puzzleUi, builder, residents, collection (saved designs), moduleView, starter(seed), select(id), selected()
+// hooks.test: module test page options {unlimited, instant}: no locks, Bricks or copy limits
 export function setupArcology(app, hooks) {
+  const test = hooks.test || null;
   const query = (selector) => document.querySelector(selector);
   const fileButton = query('#arcologyFile');
   const revertButton = query('#arcologyRevert');
@@ -80,7 +83,7 @@ export function setupArcology(app, hooks) {
   let coreCell = ARCOLOGY_CORE.cell;
   let pendingSkin = null;
   // Plot slots and pauses by plot id; modules carry only the id, so undo never loses a planting
-  const farm = createFarm();
+  const farm = createFarm({ instant: () => !!test && test.instant });
   // A new piece locks its look; a new plot takes the next plot id
   const stampPiece = (instance) => ({ ...stampLook(instance), ...(isPlot(instance) ? { pid: farm.newPlotId(modulesNow()) } : {}) });
 
@@ -97,7 +100,7 @@ export function setupArcology(app, hooks) {
   function effectsFor(records = hooks.residents.list()) {
     const { layout, toLayout, fromLayout } = layoutOf(modulesNow(), assignmentsOf(records), [], null);
     const plan = { pieces: layout.pieces, residents: Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null)), core: coreCell };
-    return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts()) };
+    return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts(), { unlimited: !!test && test.unlimited }) };
   }
   // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects
   const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null });
@@ -161,13 +164,17 @@ export function setupArcology(app, hooks) {
 
   function makePuzzle(records) {
     groups = ownedGroups(data.pieces, skins, designs());
-    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects: effectsSpec(groups, ownedSpec(), data.arcology.wantsMet || []), core: coreCell });
+    // The test page offers every owned piece without limit
+    if (test) groups = groups.map((group) => ({ ...group, copies: ARCOLOGY_BASIC_COUNT }));
+    const effects = { ...effectsSpec(groups, ownedSpec(), data.arcology.wantsMet || []), ...(test && test.unlimited ? { unlimited: true } : {}) };
+    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects, core: coreCell });
     return puzzle;
   }
 
   // Discoveries the server counts; pieces with an unlock wait for them
   const foundCount = () => farm.found().length;
   const lockedUntil = (id) => {
+    if (test) return 0;
     const entry = ARCOLOGY_BASIC.find((item) => item.id === id);
     const unlock = entry ? (entry.plot ? PLOT_TYPES[entry.plot].unlock || 0 : entry.unlock || 0) : 0;
     return unlock > foundCount() ? unlock : 0;
@@ -188,12 +195,13 @@ export function setupArcology(app, hooks) {
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
       const cost = costOf(entry.variant);
       const unlock = basic ? lockedUntil(basic.id) : 0;
-      const refused = unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
+      const refused = test ? '' : unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
+        if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
         return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
       }
-      return { ...entry, tab: basic.tab, countLabel: bricksText(cost), refused, locked: unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : '', thumb };
+      return { ...entry, tab: basic.tab, countLabel: test ? countText(Infinity) : bricksText(cost), refused, locked: unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
 
@@ -740,7 +748,21 @@ export function setupArcology(app, hooks) {
   }
   setInterval(growTick, GARDEN_TICK_MS);
 
+  // Module test page: an empty plinth again, or the same plan under the new options
+  function testReset(plan = null) {
+    if (!test || !data) return;
+    install(plan || data.arcology.draft);
+  }
+  function testChanged() {
+    if (!test || !here()) return;
+    if (test.instant) farm.ripen();
+    hooks.puzzleUi.setWorldPuzzle(WORLD, makePuzzle(hooks.residents.list()));
+    hooks.builder.swap(modulesNow().map((instance) => ({ ...instance })));
+    hooks.puzzleUi.refreshTray();
+  }
+
   return {
+    testReset, testChanged,
     refuseMove, clearResidents, traitsOf, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {

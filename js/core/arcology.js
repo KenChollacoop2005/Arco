@@ -166,10 +166,10 @@ export function pieceInfo(plan, groups = []) {
 }
 
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
-export function planEffects(plan, groups, residents, previous = {}) {
+export function planEffects(plan, groups, residents, previous = {}, { unlimited = false } = {}) {
   const modules = planModules(plan, groups);
   const list = Object.entries(plan.residents).filter(([key]) => residents[key] && residents[key].status !== 'former').map(([key, home]) => ({ key, home, rarity: residents[key].rarity, perks: residents[key].perks || null, notice: !!residents[key].notice, wants: residents[key].wants || [] }));
-  return computeEffects({ modules, residents: list, info: pieceInfo(plan, groups), previous, arcology: true });
+  return computeEffects({ modules, residents: list, info: pieceInfo(plan, groups), previous, arcology: true, unlimited });
 }
 
 // A worn design: the piece keeps its seed, so ports and function stay; sk is the look, the mask the accepting faces

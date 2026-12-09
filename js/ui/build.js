@@ -1,7 +1,7 @@
 import { createBuild, nextRot, growBase } from '../core/build.js';
 import { COPY } from './copy.js';
 import { showNote } from './toast.js';
-import { renderBuildCards, CATEGORY_COPY } from './cards.js';
+import { renderBuildCards, CATEGORY_COPY, pieceName } from './cards.js';
 import { confirmAt } from './confirm.js';
 import { FAMILIES } from '../core/catalog.js';
 import { variantKey, cellInPlinth, footprintSize } from '../core/grid.js';
@@ -67,7 +67,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       const family = FAMILIES[entry.variant.family];
       if (entry.tab && entry.tab !== tab) return false;
       if (category.value !== ALL && family.category !== category.value) return false;
-      return !text || family.label.toLowerCase().includes(text) || family.id.includes(text) || family.group.toLowerCase().includes(text);
+      return !text || family.label.toLowerCase().includes(text) || family.id.includes(text) || family.group.toLowerCase().includes(text) || pieceName(entry.variant).toLowerCase().includes(text) || (entry.rarity || '').includes(text);
     });
   }
 

@@ -1,4 +1,4 @@
-import { CROP_STARTERS } from '../config.js';
+import { CROP_STARTERS, MODULE_TEST_INSTANT_MS } from '../config.js';
 import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType } from '../core/plots.js';
 import { nextPlotId, pauseGarden, resumeGarden } from '../core/garden.js';
 import { cropById, growthOf, stageOf, timeLeft, knownCrops } from '../core/crops.js';
@@ -8,7 +8,8 @@ import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
 const RECENT_MAX = 6; // seeds kept in the recent row
 const SERVED = 'full'; // water status of a fully served plot
 
-export function createFarm(hooks) {
+// hooks.instant(): true when plants grow at once (module test page only)
+export function createFarm(hooks = {}) {
   const gardens = new Map();
   let offset = 0;
   let crops = { found: [], tries: {} };
@@ -16,6 +17,8 @@ export function createFarm(hooks) {
   const listeners = [];
 
   const now = () => Date.now() + offset;
+  // Planted time: long ago when plants grow at once
+  const plantedAt = () => (hooks.instant && hooks.instant() ? now() - MODULE_TEST_INSTANT_MS : now());
   const changed = () => {
     for (const listener of listeners) listener();
   };
@@ -85,7 +88,7 @@ export function createFarm(hooks) {
     if (garden.plot[index]) return 'taken';
     if (!knownSet().has(cropId)) return 'unknown';
     if (crop.wet && !isWetType(plotTypeOf(instance))) return 'wet';
-    garden.plot[index] = { c: cropId, t: now() };
+    garden.plot[index] = { c: cropId, t: plantedAt() };
     recent.splice(0, recent.length, cropId, ...recent.filter((id) => id !== cropId).slice(0, RECENT_MAX - 1));
     changed();
     return '';
@@ -234,6 +237,11 @@ export function createFarm(hooks) {
       const garden = gardens.get(pid);
       if (!garden || index < 0 || index >= garden.plot.length) return;
       garden.plot[index] = slot ? { ...slot } : null;
+      changed();
+    },
+    // Every plant grown at once (module test page)
+    ripen() {
+      for (const garden of gardens.values()) for (const slot of garden.plot) if (slot) slot.t = now() - MODULE_TEST_INSTANT_MS;
       changed();
     },
     onChange: (listener) => listeners.push(listener),

@@ -6,7 +6,7 @@ import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './g
 import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
-import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand, plotDemand } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand, plotDemand, coreUnits } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -224,7 +224,7 @@ export function rolesOf(instance, powered, extra = {}) {
   const units = (row) => sourceUnits(instance, 'water', row, WATER_SOURCES[row][0]);
   if (instance.hub) {
     // The Arcology Core pushes its fixed share at its own head, no power needed
-    roles.push({ kind: 'source', supply: ARCOLOGY_CORE_SUPPLY.water + fx.supply, head: ARCOLOGY_CORE_SUPPLY.head + fx.head, row: 'core' });
+    roles.push({ kind: 'source', supply: coreUnits(instance, 'water') + fx.supply, head: ARCOLOGY_CORE_SUPPLY.head + fx.head, row: 'core' });
   } else if (pump && !live) {
     roles.push({ kind: 'main', supply: 0, head: null, row: pump, pumpOff: true });
   } else if (pump) {

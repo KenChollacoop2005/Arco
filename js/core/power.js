@@ -1,9 +1,8 @@
 import {
   CELL_MM, WATER_QUARTERS, POWER_SUPPLY, TURBINE_FLOOR_SUPPLY, SOLAR_FLOOR_SUPPLY, FLOOR_SUPPLY_STEP, FIRST_FLOOR, WHEEL_PER_UNIT, WHEEL_UP_CAP, POWER_RELAYS, POWER_DEMAND,
   POWER_FANOUT, POWER_CHILD_FANOUT, MAX_CHAIN_LINKS, REJOIN_CHANCE, POWER_SHORT_REACH, POWER_JITTER, POWER_OVERBOOK, WIRE_SLACK, WIRE_CABLES, MAX_WIRES_PER_PAIR,
-  ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
-import { fxOf, demandWith, sourceUnits, slotDemand, plotDemand } from './fx.js';
+import { fxOf, demandWith, sourceUnits, slotDemand, plotDemand, coreUnits } from './fx.js';
 import { lightDemand } from './lights.js';
 import { hasPump, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
@@ -66,7 +65,7 @@ export function powerRole(instance, wheels = {}, extra = {}) {
   // Perk and special additions: more output, longer reach
   const fx = fxOf(instance);
   // The Arcology Core supplies a fixed share; the Arcology fixes every other source's units too
-  if (instance.hub) return { kind: 'source', supply: ARCOLOGY_CORE_SUPPLY.power + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
+  if (instance.hub) return { kind: 'source', supply: coreUnits(instance, 'power') + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
   if (FLOOR_TABLES[family]) return { kind: 'source', supply: sourceUnits(instance, 'power', family, heightBonus(instance).supply) + fx.power, reach: POWER_SUPPLY[family][1] + fx.budget };
   if (family === 'generator') return { kind: 'source', supply: sourceUnits(instance, 'power', family, POWER_SUPPLY.generator[0]) + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
   if (family === 'wheel') return { kind: 'source', supply: sourceUnits(instance, 'power', family, POWER_SUPPLY.wheel[0]) + fx.power, reach: POWER_SUPPLY.wheel[1] + fx.budget };

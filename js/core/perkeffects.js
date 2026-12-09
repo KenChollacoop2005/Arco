@@ -70,13 +70,13 @@ function preferred(resident, geo) {
 // Every perk, amenity function and special module in one Arcology or Infinite layout
 // residents: [{key, home, rarity, perks, notice, wants}]; info(moduleId): {owned, rarity, seed, special}
 // previous: facts by key from the last filing; arcology: use the Arcology base stats
-export function computeEffects({ modules, residents = [], info = () => ({}), previous = {}, arcology = false }) {
+export function computeEffects({ modules, residents = [], info = () => ({}), previous = {}, arcology = false, unlimited = false }) {
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const geo = geometry(modules);
   const deployed = residents.filter((resident) => resident.home !== null && resident.home !== undefined && byId.has(resident.home)).map((resident) => ({ ...resident, at: byId.get(resident.home) }));
   const ctx = { modules, geo, deployed, previous: previous || {} };
   const out = {
-    rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: ARCOLOGY_RULES } : { budget: null, heads: {} },
+    rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: unlimited ? { ...ARCOLOGY_RULES, unlimited: true } : ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
     clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {},

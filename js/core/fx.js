@@ -1,4 +1,4 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, PLOT_TYPES } from '../config.js';
+import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY } from '../config.js';
 import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
@@ -56,9 +56,13 @@ export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['f
 // Units a source supplies: the Arcology's fixed number when it sets one, else the world's own
 export function sourceUnits(instance, table, row, fallback) {
   const arc = arcOf(instance);
+  if (arc && arc.unlimited) return MODULE_TEST_SUPPLY;
   if (arc && isScrappy(instance)) return ARCOLOGY_SCRAPPY_SUPPLY;
   return arc && arc.supply[table][row] !== undefined ? arc.supply[table][row] : fallback;
 }
+
+// Units the Arcology Core gives of a need; the module test page may lift the limit
+export const coreUnits = (instance, need) => ((arcOf(instance) || {}).unlimited ? MODULE_TEST_SUPPLY : ARCOLOGY_CORE_SUPPLY[need]);
 
 // Demand of a home in the Arcology, by resident slots; null elsewhere or for a non-home
 export function slotDemand(instance, need, slots) {

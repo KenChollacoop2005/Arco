@@ -1,4 +1,4 @@
-import { GARDEN_TICK_MS, GARDEN_FOCUS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
+import { GARDEN_TICK_MS, GARDEN_FOCUS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE, MODULE_TEST_HASH } from './config.js';
 import { quickClick } from './core/pointer.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
@@ -98,6 +98,7 @@ import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
 import { setupTimePopover } from './ui/timepop.js';
 import { setupArcology } from './ui/arcology.js';
+import { memoryStore, cutOffApi } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 
 // One UI scale for every box, from the window height
@@ -110,6 +111,12 @@ window.addEventListener('resize', applyUiScale);
 for (const [rarity, colour] of Object.entries(RARITY_COLOURS)) document.documentElement.style.setProperty(`--resident-${rarity}`, colour);
 
 const query = (selector) => document.querySelector(selector);
+
+// Module test page: a page-only store and no server, so no save or setting is read or written
+const moduleTestRoute = location.hash === MODULE_TEST_HASH;
+const moduleTestOptions = { unlimited: true, instant: false };
+const pageStore = moduleTestRoute ? memoryStore() : null;
+if (pageStore) Object.defineProperty(window, 'localStorage', { value: pageStore, configurable: true });
 
 // Page errors go to the feedback table; queued until the accounts client exists
 const pendingErrors = [];
@@ -211,7 +218,7 @@ app.structureListeners.push(showCoreSite);
 app.modeListeners.push(showCoreSite);
 
 // Storage access can throw, so it stays lazy
-const deviceStore = {
+const deviceStore = moduleTestRoute ? pageStore : {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: (key) => localStorage.removeItem(key),
@@ -1076,6 +1083,7 @@ const api = createApi(browserStore);
 // Animation replays: fake data only, so the reward and ownership endpoints are cut off here
 const debugRoute = location.hash === DEBUG_HASH;
 if (debugRoute) for (const name of DEBUG_OFFLINE) api[name] = async () => ({ ok: false, error: 'offline' });
+if (moduleTestRoute) cutOffApi(api);
 // Another player or signing out swaps the device lists; runs before sync
 api.onChange((user) => {
   if (!browserStore.use(scopeOf(user && user.playerId))) return;
@@ -1151,6 +1159,7 @@ arcology = setupArcology(app, {
   select: (id) => select(id, false),
   selected: selectedModule,
   goArcology: () => setMode('arcology'),
+  test: moduleTestRoute ? moduleTestOptions : null,
 });
 app.analysisListeners.push(() => arcology.refreshSupply());
 // Plants on the plots, swaying with Effects on; the light preset draws simpler ones
@@ -1490,6 +1499,10 @@ if (debugRoute) import('./ui/debugpage.js').then(({ openDebugPage }) => openDebu
   },
   reducedMotion: () => reducedMotion,
 }));
+else if (moduleTestRoute) import('./ui/moduletest.js').then(({ openModuleTest }) => {
+  openModuleTest({ options: moduleTestOptions, reset: (plan) => arcology.testReset(plan), changed: () => arcology.testChanged() });
+  setMode('arcology');
+});
 else if (!parseRoute(location.hash)) titleScreen.show({ animate: true });
 phoneCard.update();
 // Start up done: the paper cover lifts

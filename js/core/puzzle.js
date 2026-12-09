@@ -224,7 +224,7 @@ export function layoutEffects(puzzle, layout, modules) {
     const home = layout.residents[resident.id];
     return { key: resident.id, home: home === undefined ? null : home, rarity: extra.rarity || resident.rarity, perks: extra.perks || null, notice: !!extra.notice, wants: resident.wants };
   });
-  return computeEffects({ modules, residents, info, previous: spec.previous || {}, arcology: !!spec.arcology });
+  return computeEffects({ modules, residents, info, previous: spec.previous || {}, arcology: !!spec.arcology, unlimited: !!spec.unlimited });
 }
 
 // Assignments with every resident listed, unplaced as null

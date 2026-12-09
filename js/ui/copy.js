@@ -1385,6 +1385,12 @@ export const COPY = {
   debugGallery: 'Resident gallery', // draft
   debugNotice: 'Notice to vacate', // draft
   debugClose: 'Close', // draft
+  moduleTestTitle: 'Module test', // draft: module test page, linked from nowhere
+  moduleTestNote: 'Nothing here is saved or sent.', // draft
+  moduleTestReset: 'Reset plinth', // draft
+  moduleTestSupply: 'Unlimited supply', // draft
+  moduleTestInstant: 'Grow instantly', // draft
+  moduleTestSandboxTab: 'Sandbox', // draft: tray tab with the Sandbox families
   filterRarity: 'Rarity', // draft: Collection filter bar
   filterPerk: 'Perk', // draft
   filterPlace: 'Where', // draft
