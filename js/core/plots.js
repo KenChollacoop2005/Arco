@@ -9,6 +9,8 @@ const OWNED_BED = { half: 6.6, soil: 5.2 }; // a farm recipe's bed inner half wi
 const SAME = ['family', 'fp', 'h', 'seed'];
 const JOIN_SALT = 0x4a01; // keeps seam details apart from bed looks
 const SIDE_STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // world sides east, north, west, south
+const CORNER_STEPS = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; // world corners between each side and the next
+const BED_SALT = 0xbed5; // keeps bed shape seeds apart from looks
 
 // Basic plot entry of a piece by its fixed family, size and seed, or null
 export const basicPlotOf = (instance) => (instance && BASIC_PLOTS.find((entry) => SAME.every((field) => instance[field] === entry[field]))) || null;
@@ -175,4 +177,29 @@ export function withJoins(modules) {
     for (let side = 0; side < 4; side++) if (mask & (1 << side)) local |= (1 << ((side - turns + 4) & 3)) | (side < 2 ? 1 << (((side - turns + 4) & 3) + 4) : 0);
     return { ...instance, jn: local, js: mixSeed(hashString(`${instance.x},${instance.y},${instance.z}`), JOIN_SALT) >>> 0 };
   });
+}
+
+// Looked joining plots with their bed: neighbour cells in their own frame (bm), cell seed (bs), group seed (bg), the group's lowest slot height (bz); render only
+export function withBeds(modules) {
+  const looked = modules.filter((instance) => instance.lk !== undefined && joinTypeOf(instance));
+  if (looked.length === 0) return modules;
+  const beds = new Map();
+  for (const bed of plotBeds(looked)) {
+    const cells = new Set(bed.flatMap((instance) => instanceCells(instance).map(([cellX, cellY]) => `${cellX},${cellY}`)));
+    const group = mixSeed(hashString(`${[...cells].sort().join(';')}|${bed[0].z}`), BED_SALT) >>> 0;
+    const soil = Math.round(Math.min(...bed.map((instance) => bedOf(instance).soil)) * 100) / 100;
+    for (const instance of bed) {
+      const [[cellX, cellY]] = instanceCells(instance);
+      const turns = instance.rot & 3;
+      let mask = 0;
+      SIDE_STEPS.forEach(([stepX, stepY], side) => {
+        if (cells.has(`${cellX + stepX},${cellY + stepY}`)) mask |= 1 << ((side - turns + 4) & 3);
+      });
+      CORNER_STEPS.forEach(([stepX, stepY], corner) => {
+        if (cells.has(`${cellX + stepX},${cellY + stepY}`)) mask |= 1 << (4 + ((corner - turns + 4) & 3));
+      });
+      beds.set(instance.id, { bm: mask, bs: mixSeed(hashString(`${cellX},${cellY},${instance.z}`), BED_SALT) >>> 0, bg: group, bz: soil });
+    }
+  }
+  return modules.map((instance) => (beds.has(instance.id) ? { ...instance, ...beds.get(instance.id) } : instance));
 }

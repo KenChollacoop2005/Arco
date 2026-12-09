@@ -51,4 +51,4 @@ export function fitModules(modules) {
 }
 
 // Mesh cache key: the variant key plus how an amenity is fitted
-export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '');
+export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');

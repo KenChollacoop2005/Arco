@@ -3,7 +3,7 @@ import { CELL_MM, STORY_MM, BUILD_MS_PER_MODULE, BUILD_TOTAL_MS, BUILD_STAGGER_M
 import { instanceCells, instancePose } from '../core/grid.js';
 import { fitModules, meshKey } from '../core/amenityfit.js';
 import { withLooks } from '../core/basiclooks.js';
-import { withJoins } from '../core/plots.js';
+import { withJoins, withBeds } from '../core/plots.js';
 import { hashString } from '../core/rng.js';
 import { planeDistance } from '../core/section.js';
 import { POSE_SIZE } from '../core/physics.js';
@@ -196,7 +196,7 @@ export function createModuleView(view, requestGeometry) {
     let order = 0;
     // Amenities fitted to their neighbours and what rests on them
     // Touching plots join into one bed, worked out from the layout each time
-    fitModules(withJoins(withLooks(modules))).forEach((shown, index) => {
+    fitModules(withBeds(withJoins(withLooks(modules)))).forEach((shown, index) => {
       const instance = modules[index];
       const animate = moving.has(instance.id);
       const key = meshKey(shown);

@@ -1129,7 +1129,8 @@ const RECIPES = {
     // Basic plots draw their own seeded bed with port fittings
     const plot = basicPlotOf({ ...kit.variant, seed: kit.baseSeed });
     if (plot) {
-      plotBed(kit, plot.plot, kit.variant.seed, { mask: kit.variant.jn || 0, seed: kit.variant.js || 0 });
+      const { bm, jn, bs, bg, bz } = kit.variant;
+      plotBed(kit, plot.plot, kit.variant.seed, { mask: bm ?? (jn || 0) & 15, cell: bs, group: bg, soil: bz });
       return;
     }
     kit.slab('concrete', kit.clear, 0, PAVE_MM);

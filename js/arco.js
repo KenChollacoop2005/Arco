@@ -18,6 +18,7 @@ import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_GARDEN_FOCUS, STAT
 import { setupGarden } from './ui/garden.js';
 import { setupJournal } from './ui/journal.js';
 import { createPlants } from './render/plants.js';
+import { createBedClutter } from './render/bedclutter.js';
 import { isPlot } from './core/plots.js';
 import * as THREE from '../vendor/three/three.module.min.js';
 import { setupLines } from './ui/lines.js';
@@ -1164,6 +1165,8 @@ arcology = setupArcology(app, {
 app.analysisListeners.push(() => arcology.refreshSupply());
 // Plants on the plots, swaying with Effects on; the light preset draws simpler ones
 const plants = createPlants(view, toggles.light);
+// Props round the plot beds; the light preset draws fewer
+const bedClutter = createBedClutter(view, toggles.light);
 view.onFrame(() => plants.swaying());
 const gardenButton = query('#arcologyGarden');
 garden = setupGarden(app, {
@@ -1220,6 +1223,8 @@ function refreshPlants() {
   const here = app.mode === 'arcology' && arcology.here() && app.structure;
   plants.set(here ? arcology.farm.plantsOf(app.structure.modules) : []);
   plants.setShown(!!here && app.mode !== 'drawing');
+  bedClutter.set(here ? app.structure.modules : []);
+  bedClutter.setShown(!!here && app.mode !== 'drawing');
   gardenButton.disabled = !here || !app.structure.modules.some(isPlot);
   garden.refresh();
   view.requestRender();

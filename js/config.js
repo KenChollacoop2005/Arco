@@ -689,10 +689,10 @@ export const PLOT_TYPES = {
   hydrofull: { slots: 3, rule: 'cap', roof: true, wet: true, bricks: 6, water: 1, power: 1, unlock: 15, joins: true, kind: 'hydro' },
 }; // draft: plot types (hydro is the Scrappy hydroponic); unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed; kind: the plot type recipes read it as
 export const PLOT_FITTING = {
-  planter: { face: 4.5, depth: 2.0, z: 3.9 },
-  farmplot: { face: 0.4, depth: 2.2, z: 1.9 },
+  planter: { face: 4.5, depth: 1.0, z: 3.9 },
+  farmplot: { face: 0.4, depth: 1.3, z: 1.9 },
   hydro: { face: 3.4, depth: 3.6, z: 4.8 },
-  hydrofull: { face: 2.2, depth: 1.6, z: 4.9 },
+  hydrofull: { face: 2.2, depth: 0.7, z: 4.9 },
 }; // draft: port fittings on a plot's sides: face inset from the cell edge, depth into the bed, centre height, mm
 export const PLOT_FITTING_HALF = [1.7, 1.6]; // fitting half width along its side and half height, mm
 export const PLOT_PORT_ALONG = { 'water-in': 0.28, power: 0.5, 'water-out': 0.72 }; // where each port type sits along a plot side, share
@@ -711,14 +711,20 @@ export const PLOT_LOOK = {
 export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
 export const PLOT_WEAR_MAX = 3; // most worn notches on a rim
 export const PLOT_TONES = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // wood tones a plot rim picks from
-export const PLOT_JOIN = {
-  spill: 0.6, // chance dirt spills over the outer rim at a seam
-  stone: 0.5, // chance of a stray stone on a seam
-  tuft: 0.55, // chance of a grass tuft on a seam
-  diagonal: 0.35, // chance a seam end gets a short diagonal board
-  overhang: [0.2, 1.4], // how far a joined bed's long boards run past the seam, mm
-  jog: [0, 0.9], // how far a joined side's outline steps in or out, mm
-}; // draft, render only: how joined beds look hand-made
+export const PLOT_BED = {
+  planter: { wall: 1.0, keep: 0.08, top: 6.4, board: [4.5, 8.5], turn: 1.8, bulge: 0.5, jitter: 0.15, joint: 0.2, stone: 0, stoneEdge: 0, post: 0.35, cut: 0.3, round: 0.2, cutMm: [1.4, 2.6], spill: 0.18, lumps: 2, tuft: 0.25, plank: 0.15, brick: 0.15 },
+  farmplot: { wall: 1.0, keep: 0.15, top: 3.2, board: [5, 10], turn: 2.2, bulge: 0.3, jitter: 0.12, joint: 0.25, stone: 0.15, stoneEdge: 0.4, post: 0.25, cut: 0.35, round: 0.25, cutMm: [1.6, 2.8], spill: 0.22, lumps: 5, tuft: 0.35, plank: 0, brick: 0 },
+  hydrofull: { wall: 0.6, keep: 0.1, top: 6.0 },
+}; // draft, render only: wall, gap kept off the slots, rim top, board length range, most board turn (deg), bulge and jitter (mm), chances of a joint gap, a stone, stone edging, a corner post, a cut or rounded corner, a spill, a tuft, a loose plank and a brick per side or corner; lumps per cell
+export const PLOT_SOIL_GAP_MM = 0.3; // a bed's one soil top sits this far under its lowest slot
+export const PLOT_MOUND_GAP_MM = 0.12; // a slot's soil mound stops this far under the slot
+export const PLOT_CLUTTER = {
+  chance: 0.2, // a prop on an open bed side
+  light: 0.5, // share of props the light preset draws
+  keepMm: 1.2, // clear gap between a prop and a port fitting along the side
+  cornerMm: 3.5, // clear distance from a cell corner
+  kinds: { pile: 1, bag: 1, can: 1, trowel: 0.7, fork: 0.7, bucket: 1, crate: 0.8, pot: 1, tuft: 1.4, stone: 1.2, leaves: 1, mushroom: 0.6 }, // how often each prop shows
+}; // draft, render only: odds and ends round the outside of a bed
 
 // Crops (Run G1): every value is a draft; names and hints are in ui/copy.js
 // Row: id, tier, grow minutes, form, leaf colour, accent colour, grown height mm, recipe, wet (hydroponic only)

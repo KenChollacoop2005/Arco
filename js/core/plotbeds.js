@@ -1,25 +1,41 @@
-import { CELL_MM, PLOT_JOIN, PLOT_FITTING, PLOT_FITTING_HALF } from '../config.js';
+import { CELL_MM, PLOT_FITTING, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM } from '../config.js';
 import { box, prismZ } from './kit.js';
 import { plotLook, plotPortSpots } from './plots.js';
-import { makeRng } from './rng.js';
+import { makeRng, mixSeed } from './rng.js';
 
-// Basic plot bodies: planter, farm plot, Scrappy hydroponic and hydroponic tray, from the seeded bed look
-const PAVE_MM = 2.5; // planter paving under the box
-const PLOT_PAVE_MM = 0.6; // farm plot ground skim
-const POST_MM = 1.1; // corner post half width
+// Basic plot bodies: one bed shape across a joined group, drawn cell by cell; the Scrappy hydroponic is a seeded vessel
+const PAVE_MM = 2.5; // paving under planters and tanks
+const EDGE_MM = CELL_MM / 2; // cell edge from its centre
+const ROOM_MM = 0.15; // a rough frame stays this far inside the cell
+const FIT_KEEP_MM = 0.3; // frame boards stay straight this far round a fitting
+const SOIL_UNDER_MM = 0.1; // soil edge sits this far inside the frame's outer face
 const POST_RISE_MM = 0.5; // corner posts stand this far over the rim
-const NOTCH_MM = [1.2, 2.6, 0.7]; // worn notch length range and depth
-const SOIL_DOME_MM = 0.5; // farm plot soil heaps this much in the middle
-const TRAY_LIP_MM = 0.4; // hydroponic rim over its water
-const FRAME_MM = [0.5, 4.2]; // hydroponic leg half width and leg height
-const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // local sides east, north, west, south
-const JOIN_EDGE_MM = CELL_MM / 2; // joined sides run to the cell edge (render only)
-const SEAM_IN_MM = 0.6; // seam details sit this far inside the cell edge
-const STONE_MM = [0.7, 1.3]; // stray stone size range
+const POST_GROW_MM = 0.2; // corner posts are this much wider than the wall
+const KNOT_MM = 6; // spacing of the bulge and tuck knots along a side
+const TOP_JITTER_MM = [-0.25, 0.15]; // board tops vary this much
+const JOINT_MM = [0.25, 0.35]; // a joint gap and an overlap
+const JOINT_MIN_MM = 1.5; // shorter boards keep a plain joint
+const SLIVER_MM = 0.4; // shorter board ends join their neighbour
+const BOARD_OVERLAP_MM = 0.06; // boards run this far into the next one
+const ODD_TONE = 0.15; // chance a board is another wood tone
+const STONE_MM = [1.5, 2.2, 0.8]; // edging stone length range and height share of the rim
+const STONE_FILL = 0.9; // a stone fills this share of its stretch, so rows stay in the cell
+const STONE_TONES = ['concrete', 'dark']; // edging stone colours
+const MOUND_SHARE = 0.4; // a slot's soil mound radius, share of the pitch
+const DOME_TIERS = [1, 0.72, 0.42]; // soil heap rings, radius share from the bottom up
+const DOME_POINTS = 9; // points round a soil heap ring
+const LUMP_MM = [0.6, 1.2, 0.15]; // soil lump radius range and rise
+const SPILL_MM = [1.4, 2.1, 0.25, 0.6, 1.6]; // spill reach along range, rise over the rim, low spill height, widest across
 const TUFT_MM = [1.2, 2.3, 0.22]; // tuft blade height range and half width
 const TUFT_BLADES = [3, 5]; // blades in a tuft
-const SPILL_MM = [1.4, 2.1, 0.25, 0.6]; // spill reach across and along, rise over the rim, outer lump height
-const DIAGONAL_MM = [2.4, 3.4]; // short diagonal board length range
+const TUFT_ROOT_MM = 0.2; // tufts grow from the frame this far inside its face
+const CORNER_THIN = 0.94; // corner boards are a little thinner than the runs
+const CORNER_REACH = [0.37, 0.2]; // cut and rounded corner boards run on past their ends, share of the wall
+const PLANK_MM = [3.2, 5.2, 0.9, 0.35]; // loose plank length range, width, thickness
+const LEG_MM = [0.5, 0.8]; // tank leg half width and inset from the tank face
+const TANK_MM = [0.8, 0.5]; // tank water depth and floor thickness
+const SALT = { side: 0x51de, corner: 0xc0e7, cell: 0x0ce1, group: 0x6e0b }; // keeps bed rolls apart
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // local sides east, north, west, south
 const SCRAPPY_KINDS = ['crate', 'pool', 'tub', 'barrel']; // what a Scrappy hydroponic was made from
 const TARPS = ['tinBlue', 'paintTeal', 'paintRose']; // tarp lining colours
 const TUBS = ['paintRose', 'concrete', 'tinGrey', 'paintTeal']; // old bathtub enamels
@@ -28,7 +44,6 @@ const BRICK_MM = [2.2, 1.1, 0.8]; // brick length, width, height
 const ROPE_MM = 0.3; // rope half thickness
 const LINER_MM = 0.3; // tarp lining thickness
 const RIM_POINTS = 18; // points round a round vessel
-const STRAP_MM = [1.6, 0.6, 0.3]; // clamp strap length along the seam, depth in, thickness
 
 // Board along one side, turned about its own middle
 function board(centerX, centerY, along, thick, turnDeg, axisX, low, high) {
@@ -41,28 +56,6 @@ function board(centerX, centerY, along, thick, turnDeg, axisX, low, high) {
     return [centerX + localX * cos - localY * sin, centerY + localX * sin + localY * cos];
   });
   return prismZ(corners, low, high);
-}
-
-// Four rim boards, corner posts and worn notches round a square bed
-function rim(kit, look, centerX, centerY, low, tone, rng) {
-  const { half, wall, top } = look;
-  const sides = [[0, -1, true], [0, 1, true], [-1, 0, false], [1, 0, false]];
-  for (const [signX, signY, axisX] of sides) {
-    const turn = look.turn * (rng.next() < 0.5 ? -1 : 1) * rng.next();
-    kit.add(tone, board(centerX + signX * (half - wall / 2), centerY + signY * (half - wall / 2), half * 2 - wall, wall, turn, axisX, low, top));
-  }
-  for (const [signX, signY] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-    const [postX, postY] = [centerX + signX * (half - POST_MM), centerY + signY * (half - POST_MM)];
-    kit.add(tone, box(postX - POST_MM, postY - POST_MM, low, postX + POST_MM, postY + POST_MM, top + POST_RISE_MM));
-  }
-  for (let notch = 0; notch < look.wear; notch++) {
-    const length = NOTCH_MM[0] + (NOTCH_MM[1] - NOTCH_MM[0]) * rng.next();
-    const along = (rng.next() * 2 - 1) * (half - POST_MM * 2 - length);
-    const side = sides[rng.int(0, 3)];
-    const [notchX, notchY] = side[2] ? [centerX + along, centerY + side[1] * (half - wall / 2)] : [centerX + side[0] * (half - wall / 2), centerY + along];
-    const [spanX, spanY] = side[2] ? [length / 2, wall] : [wall, length / 2];
-    kit.cut(box(notchX - spanX, notchY - spanY, top - NOTCH_MM[2], notchX + spanX, notchY + spanY, top + 1));
-  }
 }
 
 // Board between two points, thick wide, standing low to high
@@ -82,96 +75,6 @@ function blob(centerX, centerY, radiusA, radiusB, axis, rng, points = 6) {
     ring.push([centerX + a * axis[0] - b * axis[1], centerY + a * axis[1] + b * axis[0]]);
   }
   return ring;
-}
-
-const joinedOn = (join, side) => (join.mask & (1 << side)) !== 0;
-const ownsSeam = (join, side) => (join.mask & (1 << (side + 4))) !== 0;
-
-// How far a bed reaches on each local side: to the cell edge where it joins, else its own edge less inset
-// Joined sides close the side setback: paving runs to the cell edge to meet the neighbour's
-function padSeams(kit, centerX, centerY, join) {
-  const inside = CELL_MM / 2 - kit.clear;
-  for (let side = 0; side < 4; side++) {
-    if (!joinedOn(join, side)) continue;
-    const [normalX, normalY] = SIDES[side];
-    const [fromX, toX] = normalX === 0 ? [-inside, inside] : normalX > 0 ? [inside, JOIN_EDGE_MM] : [-JOIN_EDGE_MM, -inside];
-    const [fromY, toY] = normalY === 0 ? [-inside, inside] : normalY > 0 ? [inside, JOIN_EDGE_MM] : [-JOIN_EDGE_MM, -inside];
-    kit.add('concrete', box(centerX + fromX, centerY + fromY, 0, centerX + toX, centerY + toY, PAVE_MM));
-  }
-}
-
-const reachOf = (join, edge, own) => SIDES.map((unused, side) => (joinedOn(join, side) ? edge : own));
-
-// Rim of a joined bed: no boards on joined sides, long boards run on to the seam and stop a little short or long, posts only at open corners
-function joinedRim(kit, look, centerX, centerY, low, tone, rng, join, edge, seamRng) {
-  const { half, wall, top } = look;
-  for (let side = 0; side < 4; side++) {
-    const turn = look.turn * (rng.next() < 0.5 ? -1 : 1) * rng.next();
-    if (joinedOn(join, side)) continue;
-    const [normalX, normalY] = SIDES[side];
-    const [alongX, alongY] = [-normalY, normalX];
-    const ends = [1, -1].map((sign) => {
-      const end = SIDES.findIndex(([stepX, stepY]) => stepX === alongX * sign && stepY === alongY * sign);
-      return joinedOn(join, end) ? edge - seamRng.range(...PLOT_JOIN.overhang) : half - wall / 2;
-    });
-    const offset = half - wall / 2 + (seamRng.next() * 2 - 1) * PLOT_JOIN.jog[1];
-    const mid = (ends[0] - ends[1]) / 2;
-    kit.add(tone, board(centerX + normalX * offset + alongX * mid, centerY + normalY * offset + alongY * mid, ends[0] + ends[1], wall, turn, normalY !== 0, low, top));
-  }
-  for (const [signX, signY] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-    const touching = [signX > 0 ? 0 : 2, signY > 0 ? 1 : 3];
-    if (touching.some((side) => joinedOn(join, side))) continue;
-    const [postX, postY] = [centerX + signX * (half - POST_MM), centerY + signY * (half - POST_MM)];
-    kit.add(tone, box(postX - POST_MM, postY - POST_MM, low, postX + POST_MM, postY + POST_MM, top + POST_RISE_MM));
-  }
-  const open = [0, 1, 2, 3].filter((side) => !joinedOn(join, side));
-  for (let notch = 0; notch < look.wear && open.length > 0; notch++) {
-    const length = NOTCH_MM[0] + (NOTCH_MM[1] - NOTCH_MM[0]) * rng.next();
-    const along = (rng.next() * 2 - 1) * (half - POST_MM * 2 - length);
-    const [normalX, normalY] = SIDES[open[rng.int(0, open.length - 1)]];
-    const [notchX, notchY] = [centerX + normalX * (half - wall / 2) - normalY * along, centerY + normalY * (half - wall / 2) + normalX * along];
-    const [spanX, spanY] = normalY !== 0 ? [length / 2, wall] : [wall, length / 2];
-    kit.cut(box(notchX - spanX, notchY - spanY, top - NOTCH_MM[2], notchX + spanX, notchY + spanY, top + 1));
-  }
-}
-
-// Seeded odds and ends where two beds meet: dirt over the rim, a stone, a tuft, a short diagonal board
-function seamDetails(kit, look, centerX, centerY, side, edge, low, tone, seamRng) {
-  const { half, wall, top, soil } = look;
-  const [normalX, normalY] = SIDES[side];
-  const [alongX, alongY] = [-normalY, normalX];
-  const at = (across, along) => [centerX + normalX * across + alongX * along, centerY + normalY * across + alongY * along];
-  const seam = edge - SEAM_IN_MM;
-  const inner = half - wall;
-  if (seamRng.chance(PLOT_JOIN.stone)) {
-    const size = seamRng.range(...STONE_MM);
-    const [stoneX, stoneY] = at(seam - size, seamRng.range(-inner, inner) * 0.7);
-    kit.add('dark', prismZ(blob(stoneX, stoneY, size, size * 0.8, [Math.cos(seamRng.next() * 3), Math.sin(seamRng.next() * 3)], seamRng, 5), soil - 0.2, soil + size * 0.6));
-  }
-  if (seamRng.chance(PLOT_JOIN.tuft)) {
-    const [tuftX, tuftY] = at(seam - 1.4, seamRng.range(-inner, inner) * 0.8);
-    const blades = seamRng.int(...TUFT_BLADES);
-    for (let blade = 0; blade < blades; blade++) {
-      const [bladeX, bladeY] = [tuftX + seamRng.range(-0.6, 0.6), tuftY + seamRng.range(-0.6, 0.6)];
-      const halfWidth = TUFT_MM[2];
-      kit.add(seamRng.chance(0.5) ? 'plant' : 'plantLight', box(bladeX - halfWidth, bladeY - halfWidth, soil - 0.1, bladeX + halfWidth, bladeY + halfWidth, soil + seamRng.range(TUFT_MM[0], TUFT_MM[1])));
-    }
-  }
-  const end = seamRng.chance(0.5) ? 1 : -1;
-  if (seamRng.chance(PLOT_JOIN.spill)) {
-    const [reach, spread, rise, lump] = SPILL_MM;
-    const [overX, overY] = at(seam - spread, end * (half - wall / 2));
-    kit.add('soil', prismZ(blob(overX, overY, spread, reach, [normalX, normalY], seamRng), low, top + rise));
-    const outside = Math.min(half + reach * 0.6, edge - reach * 0.7);
-    const [lumpX, lumpY] = at(seam - spread * 1.2, end * outside);
-    kit.add('soil', prismZ(blob(lumpX, lumpY, spread * 0.9, reach * 0.6, [normalX, normalY], seamRng), low, low + lump));
-  }
-  if (seamRng.chance(PLOT_JOIN.diagonal)) {
-    const length = seamRng.range(...DIAGONAL_MM);
-    const [fromX, fromY] = at(seam - length * 0.7, -end * (half - wall / 2));
-    const [toX, toY] = at(seam, -end * (half - wall / 2 + length * 0.55));
-    kit.add(tone, strip(fromX, fromY, toX, toY, wall * 0.9, low, top - 0.3));
-  }
 }
 
 // Round or squashed outline round a centre
@@ -288,99 +191,372 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
   if (rng.chance(0.5)) ropeRound(kit, centerX, centerY, radius, floor + (top - floor) * 0.55);
 }
 
-// Full hydroponic tray on legs; joined sides run on to the cell edge with no lip, and the seam it owns gets a clamp strap
-function trayBed(kit, look, centerX, centerY, join, edge) {
-  const outer = reachOf(join, edge, look.half);
-  const inner = reachOf(join, edge, look.half - look.wall);
-  const span = (reach, from, to) => box(centerX - reach[2], centerY - reach[3], from, centerX + reach[0], centerY + reach[1], to);
-  const legTop = Math.min(FRAME_MM[1], look.top - 1.5);
-  for (const [signX, signY] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
-    const [legX, legY] = [centerX + signX * (look.half - FRAME_MM[0] * 2), centerY + signY * (look.half - FRAME_MM[0] * 2)];
-    kit.add('steel', box(legX - FRAME_MM[0], legY - FRAME_MM[0], PAVE_MM, legX + FRAME_MM[0], legY + FRAME_MM[0], legTop + 0.2));
+const isOpen = (mask, side) => (mask & (1 << (side & 3))) === 0;
+const hasDiagonal = (mask, corner) => (mask & (1 << (4 + (corner & 3)))) !== 0;
+
+// Frame of a plot type: inner face kept off the widest slot area, outer face, room outside it, largest corner cut
+export function frameOf(type) {
+  const spec = PLOT_BED[type];
+  const look = PLOT_LOOK[type];
+  const inner = look.half[1] - look.wall[0];
+  const near = inner + spec.keep;
+  const far = near + spec.wall;
+  const middle = (near + far) / 2;
+  const across = PLOT_TYPES[type].slots;
+  // A corner cut keeps clear of the round area of the corner slot
+  const disc = inner * (Math.SQRT2 * (1 - 1 / across) + 1 / across);
+  const cutMax = middle + far - Math.SQRT2 * (disc + spec.keep + spec.wall / 2);
+  return { ...spec, inner, near, far, middle, room: EDGE_MM - ROOM_MM - far, cutMax };
+}
+
+// Stretches along a local side the frame keeps straight, round its port fittings
+function fitZones(type, side) {
+  const half = PLOT_FITTING_HALF[0] + FIT_KEEP_MM;
+  return plotPortSpots(type)
+    .filter(([, spotSide]) => spotSide === side)
+    .map(([, , share]) => [(share - 0.5) * CELL_MM - half, (share - 0.5) * CELL_MM + half]);
+}
+
+// A point in a cell, across from its centre toward a side and along that side
+function spot(cell, side, across, along) {
+  const [normalX, normalY] = SIDES[side];
+  return [cell.x + normalX * across - normalY * along, cell.y + normalY * across + normalX * along];
+}
+
+// A point in a cell by its reach toward two sides
+function pair(cell, sideA, reachA, sideB, reachB) {
+  const [a, b] = [SIDES[sideA & 3], SIDES[sideB & 3]];
+  return [cell.x + a[0] * reachA + b[0] * reachB, cell.y + a[1] * reachA + b[1] * reachB];
+}
+
+// A board across and along a side, turned about its middle
+function plank(cell, side, across, along, length, thick, turn, low, high) {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  const corners = [[-thick / 2, -length / 2], [thick / 2, -length / 2], [thick / 2, length / 2], [-thick / 2, length / 2]];
+  return prismZ(corners.map(([a, b]) => spot(cell, side, across + a * cos - b * sin, along + a * sin + b * cos)), low, high);
+}
+
+// Board lengths along a run, split where fittings need straight boards; each [from, to, pinned]
+function pieces(from, to, zones, rng, [shortest, longest]) {
+  const fixed = [];
+  const clipped = zones.map(([low, high]) => [Math.max(low, from), Math.min(high, to)]).filter(([low, high]) => high - low > 0.2);
+  for (const [low, high] of clipped.sort((first, second) => first[0] - second[0])) {
+    const last = fixed[fixed.length - 1];
+    if (last && low <= last[1]) last[1] = Math.max(last[1], high);
+    else fixed.push([low, high]);
   }
-  kit.add('steel', span(outer, legTop, look.top));
-  kit.cut(span(inner, look.soil - 0.6, look.top + 1), 'steel');
-  kit.add('water', span(inner, look.soil - 0.6, look.top - TRAY_LIP_MM));
-  for (let side = 0; side < 4; side++) {
-    if (!ownsSeam(join, side)) continue;
-    const [normalX, normalY] = SIDES[side];
-    for (const along of [-0.5, 0.5]) {
-      const [x, y] = [centerX + normalX * (edge - STRAP_MM[1] / 2) - normalY * along * look.half, centerY + normalY * (edge - STRAP_MM[1] / 2) + normalX * along * look.half];
-      const [spanX, spanY] = normalX !== 0 ? [STRAP_MM[1] / 2, STRAP_MM[0] / 2] : [STRAP_MM[0] / 2, STRAP_MM[1] / 2];
-      kit.add('steel', box(x - spanX, y - spanY, look.top - TRAY_LIP_MM, x + spanX, y + spanY, look.top + STRAP_MM[2]));
+  const parts = [];
+  let at = from;
+  const fill = (end) => {
+    while (end - at > 0.05) {
+      let length = Math.min(rng.range(shortest, longest), end - at);
+      if (end - at - length < shortest / 2) length = end - at;
+      parts.push([at, at + length, false]);
+      at += length;
     }
+    at = end;
+  };
+  for (const [low, high] of fixed) {
+    if (low > at) fill(low);
+    parts.push([Math.max(at, low), high, true]);
+    at = high;
+  }
+  fill(to);
+  // Slivers join the board before them
+  return parts.reduce((kept, part) => {
+    const last = kept[kept.length - 1];
+    if (part[1] - part[0] < SLIVER_MM && last && !part[2] && !last[2]) last[1] = part[1];
+    else if (part[1] - part[0] >= SLIVER_MM || part[2]) kept.push(part);
+    return kept;
+  }, []);
+}
+
+// A free spot along a side, clear of its fittings, or null
+function freeAlong(rng, zones, reach, margin) {
+  for (let tries = 0; tries < 6; tries++) {
+    const along = rng.range(-reach, reach);
+    if (zones.every(([low, high]) => along < low - margin || along > high + margin)) return along;
+  }
+  return null;
+}
+
+// What each outside corner of a cell gets: a diagonal cut, a rounded corner, a post, or plain boards
+function cornerPlans(cell, frame) {
+  return [0, 1, 2, 3].map((corner) => {
+    if (!isOpen(cell.mask, corner) || !isOpen(cell.mask, corner + 1)) return null;
+    const rng = makeRng(mixSeed(cell.seed, SALT.corner + corner));
+    const roll = rng.next();
+    const post = rng.next() < (frame.post || 0);
+    if (!frame.cutMm) return { kind: post ? 'post' : 'plain', size: 0 };
+    const reachA = Math.max(0, ...fitZones(cell.type, corner).map(([, high]) => high));
+    const reachB = Math.max(0, ...fitZones(cell.type, corner + 1).map(([low]) => -low));
+    const size = Math.min(rng.range(...frame.cutMm), frame.cutMax, frame.far - reachA, frame.far - reachB);
+    if (roll < frame.cut + frame.round && size >= frame.cutMm[0] * 0.7) return { kind: roll < frame.cut ? 'cut' : 'round', size };
+    return { kind: post ? 'post' : 'plain', size: 0 };
+  });
+}
+
+// Outline of a cell's part of the bed: open sides at reach, joined sides at the cell edge, notches at inside corners
+function ring(cell, reach, plans, frame) {
+  const points = [];
+  for (let corner = 0; corner < 4; corner++) {
+    const put = (reachA, reachB) => points.push(pair(cell, corner, reachA, corner + 1, reachB));
+    const [openA, openB] = [isOpen(cell.mask, corner), isOpen(cell.mask, corner + 1)];
+    if (!openA && !openB) {
+      if (hasDiagonal(cell.mask, corner)) put(EDGE_MM, EDGE_MM);
+      else {
+        put(EDGE_MM, reach);
+        put(reach, reach);
+        put(reach, EDGE_MM);
+      }
+      continue;
+    }
+    const plan = openA && openB && plans ? plans[corner] : null;
+    if (plan && plan.kind === 'cut') {
+      const line = frame.middle + frame.far - plan.size;
+      put(reach, line - reach);
+      put(line - reach, reach);
+    } else if (plan && plan.kind === 'round') {
+      const middle = frame.far - plan.size;
+      for (let step = 0; step <= 3; step++) put(middle + (reach - middle) * Math.cos((step * Math.PI) / 6), middle + (reach - middle) * Math.sin((step * Math.PI) / 6));
+    } else put(openA ? reach : EDGE_MM, openB ? reach : EDGE_MM);
+  }
+  return points;
+}
+
+// A row of edging stones over a stretch of a side
+function stones(kit, cell, side, from, to, across, frame, low, rng) {
+  const count = Math.max(1, Math.round((to - from) / rng.range(STONE_MM[0], STONE_MM[1])));
+  const step = (to - from) / count;
+  const axis = [-SIDES[side][1], SIDES[side][0]];
+  for (let index = 0; index < count; index++) {
+    const [x, y] = spot(cell, side, across, from + step * (index + 0.5));
+    const high = low + frame.top * STONE_MM[2] * rng.range(0.85, 1.1);
+    kit.add(STONE_TONES[rng.int(0, STONE_TONES.length - 1)], prismZ(blob(x, y, (step / 2) * STONE_FILL, frame.wall / 2, axis, rng, 7), low, high));
   }
 }
 
-// One cell's bed of a plot type, centred on the cell; join: joined and seam-owning sides and the seam seed
-function bed(kit, type, look, centerX, centerY, rng, join) {
-  if (type === 'hydro') {
-    scrappyBed(kit, look, centerX, centerY, rng);
-    return;
-  }
-  if (type === 'hydrofull') {
-    padSeams(kit, centerX, centerY, join);
-    trayBed(kit, look, centerX, centerY, join, JOIN_EDGE_MM);
-    return;
-  }
-  if (join.mask > 0) {
-    if (type !== 'farmplot') padSeams(kit, centerX, centerY, join);
-    joinedBed(kit, type, look, centerX, centerY, rng, join);
-    return;
-  }
-  const inner = look.half - look.wall;
-  if (type === 'farmplot') {
-    kit.add('soil', box(centerX - look.half, centerY - look.half, 0, centerX + look.half, centerY + look.half, PLOT_PAVE_MM));
-    rim(kit, { ...look }, centerX, centerY, 0, look.tone, rng);
-    kit.add('soil', box(centerX - inner, centerY - inner, PLOT_PAVE_MM, centerX + inner, centerY + inner, look.soil));
-    kit.add('soil', box(centerX - inner * 0.6, centerY - inner * 0.6, look.soil - 0.1, centerX + inner * 0.6, centerY + inner * 0.6, look.soil + SOIL_DOME_MM));
-    return;
-  }
-  rim(kit, look, centerX, centerY, PAVE_MM, look.tone, rng);
-  kit.add('soil', box(centerX - inner, centerY - inner, PAVE_MM, centerX + inner, centerY + inner, look.soil));
+// Frame boards along one open side, from one end to the other, with bulges, tucks, turns and joints
+function frameRun(kit, cell, side, [from, to], frame, look, low) {
+  const rng = makeRng(mixSeed(cell.seed, SALT.side + side));
+  const zones = fitZones(cell.type, side);
+  const knots = Array.from({ length: Math.ceil(CELL_MM / KNOT_MM) + 2 }, () => rng.next());
+  const rough = (along) => {
+    const at = Math.max(0, (along + EDGE_MM) / KNOT_MM);
+    const index = Math.min(knots.length - 2, Math.floor(at));
+    const weight = (1 - Math.cos((at - index) * Math.PI)) / 2;
+    return knots[index] * (1 - weight) + knots[index + 1] * weight;
+  };
+  const parts = pieces(from, to, zones, rng, frame.board);
+  parts.forEach(([start, end, pinned], index) => {
+    if (index > 0 && !pinned && !parts[index - 1][2] && end - start > JOINT_MIN_MM) {
+      const roll = rng.next();
+      if (roll < frame.joint) start += JOINT_MM[0];
+      else if (roll < frame.joint * 1.7) start -= JOINT_MM[1];
+    }
+    const atEdge = Math.abs(start) >= EDGE_MM - 1e-6 || Math.abs(end) >= EDGE_MM - 1e-6;
+    // Boards overlap a touch so none meet face to face
+    if (Math.abs(start) < EDGE_MM - 1e-6) start -= BOARD_OVERLAP_MM;
+    if (Math.abs(end) < EDGE_MM - 1e-6) end += BOARD_OVERLAP_MM;
+    const length = end - start;
+    const along = (start + end) / 2;
+    let turn = pinned || atEdge ? 0 : ((rng.next() * 2 - 1) * frame.turn * Math.PI) / 180;
+    let lean = (length / 2) * Math.abs(Math.sin(turn)) + (frame.wall / 2) * (1 - Math.cos(turn));
+    if (lean * 2 > frame.room) [turn, lean] = [0, 0];
+    const push = pinned ? 0 : Math.max(0, Math.min(frame.room - lean * 2, frame.bulge * rough(along) + frame.jitter * rng.next()));
+    const top = frame.top + rng.range(...TOP_JITTER_MM);
+    if (look.stoneEdge || (!pinned && rng.chance(frame.stone))) {
+      stones(kit, cell, side, start, end, frame.middle + 0.06 + Math.min(push, Math.max(0, frame.room - 0.11)), frame, low, rng);
+      return;
+    }
+    const tone = rng.chance(ODD_TONE) ? PLOT_TONES[rng.int(0, PLOT_TONES.length - 1)] : look.tone;
+    kit.add(tone, plank(cell, side, frame.middle + lean + push, along, length, frame.wall, turn, low, top));
+  });
 }
 
-// A joined planter or farm plot: soil runs to the joined cell edges, rims only on open sides, seam details on the seams it owns
-function joinedBed(kit, type, look, centerX, centerY, rng, join) {
-  const edge = JOIN_EDGE_MM;
-  const seamRng = makeRng(join.seed);
-  const low = type === 'farmplot' ? 0 : PAVE_MM;
-  const outer = reachOf(join, edge, look.half);
-  const inner = reachOf(join, edge, look.half - look.wall);
-  const span = (reach, from, to) => box(centerX - reach[2], centerY - reach[3], from, centerX + reach[0], centerY + reach[1], to);
-  if (type === 'farmplot') kit.add('soil', span(outer, 0, PLOT_PAVE_MM));
-  joinedRim(kit, look, centerX, centerY, low, look.tone, rng, join, edge, seamRng);
-  kit.add('soil', span(inner, type === 'farmplot' ? PLOT_PAVE_MM : PAVE_MM, look.soil));
-  if (type === 'farmplot') kit.add('soil', span(reachOf(join, edge * 0.9, (look.half - look.wall) * 0.6), look.soil - 0.1, look.soil + SOIL_DOME_MM));
-  for (let side = 0; side < 4; side++) if (ownsSeam(join, side)) seamDetails(kit, look, centerX, centerY, side, edge, low, look.tone, seamRng);
+// A diagonal or rounded board, or a post, at an outside corner
+function cornerPiece(kit, cell, corner, plan, frame, look, low) {
+  if (!plan || plan.kind === 'plain') return;
+  const top = frame.top - 0.1;
+  const tone = look.stoneEdge ? 'concrete' : look.tone;
+  if (plan.kind === 'post') {
+    const [half, middle] = [frame.wall / 2 + POST_GROW_MM, frame.middle + POST_GROW_MM];
+    const [x, y] = pair(cell, corner, middle, corner + 1, middle);
+    kit.add(tone, box(x - half, y - half, low, x + half, y + half, look.stoneEdge ? frame.top * STONE_MM[2] : frame.top + POST_RISE_MM));
+    return;
+  }
+  const from = frame.far - plan.size;
+  const points = plan.kind === 'cut' ? [[frame.middle, from], [from, frame.middle]] : [0, 1, 2, 3].map((step) => [from + (frame.middle - from) * Math.cos((step * Math.PI) / 6), from + (frame.middle - from) * Math.sin((step * Math.PI) / 6)]);
+  const extra = frame.wall * (plan.kind === 'cut' ? CORNER_REACH[0] : CORNER_REACH[1]);
+  for (let index = 0; index + 1 < points.length; index++) {
+    const [startX, startY] = pair(cell, corner, points[index][0], corner + 1, points[index][1]);
+    const [endX, endY] = pair(cell, corner, points[index + 1][0], corner + 1, points[index + 1][1]);
+    const length = Math.hypot(endX - startX, endY - startY) || 1;
+    const [stepX, stepY] = [((endX - startX) / length) * extra, ((endY - startY) / length) * extra];
+    kit.add(tone, strip(startX - stepX, startY - stepY, endX + stepX, endY + stepY, frame.wall * CORNER_THIN, low, look.stoneEdge ? frame.top * STONE_MM[2] : top));
+  }
 }
 
-// Small fittings holding a plot's ports, on each open side at one height
-function fittings(kit, type, open) {
-  const { face, depth, z } = PLOT_FITTING[type];
-  const [halfWide, halfHigh] = PLOT_FITTING_HALF;
-  const outer = CELL_MM / 2 - face;
-  const middle = outer - depth / 2;
-  for (const [centerX, centerY] of kit.cellCenters()) {
-    for (const [, side, share] of plotPortSpots(type)) {
-      if (!open.includes(side)) continue;
-      const [normalX, normalY] = SIDES[side];
-      {
-        const along = (share - 0.5) * CELL_MM;
-        const [x, y] = [centerX + normalX * middle - normalY * along, centerY + normalY * middle + normalX * along];
-        const [spanX, spanY] = normalX !== 0 ? [depth / 2, halfWide] : [halfWide, depth / 2];
-        kit.add('steel', box(x - spanX, y - spanY, z - halfHigh, x + spanX, y + spanY, z + halfHigh));
+// Frame round an inside corner, where the bed turns round an empty cell
+function insideCorner(kit, cell, corner, frame, look, low) {
+  const tone = look.stoneEdge ? 'concrete' : look.tone;
+  const high = look.stoneEdge ? frame.top * STONE_MM[2] : frame.top;
+  for (const [fromA, toA, fromB, toB] of [[frame.near, EDGE_MM, frame.near, frame.far], [frame.near, frame.far, frame.near, EDGE_MM]]) {
+    const [firstX, firstY] = pair(cell, corner, fromA, corner + 1, fromB);
+    const [secondX, secondY] = pair(cell, corner, toA, corner + 1, toB);
+    kit.add(tone, box(Math.min(firstX, secondX), Math.min(firstY, secondY), low, Math.max(firstX, secondX), Math.max(firstY, secondY), high));
+  }
+}
+
+// Seeded odds and ends on an open side: dirt over the frame, a weed tuft, a loose plank, a brick
+function sideDetails(kit, cell, side, run, frame, low, rng) {
+  const zones = fitZones(cell.type, side);
+  const reach = Math.max(0, Math.min(-run[0], run[1]) - SPILL_MM[1]);
+  if (rng.chance(frame.spill)) {
+    const along = freeAlong(rng, zones, reach, SPILL_MM[1]);
+    const [inside, outside] = [frame.inner + 0.05, EDGE_MM - ROOM_MM];
+    const spread = Math.min(SPILL_MM[4], (outside - inside) / 2 / 1.1);
+    if (along !== null) {
+      const [x, y] = spot(cell, side, (inside + outside) / 2, along);
+      kit.add('soil', prismZ(blob(x, y, spread, rng.range(SPILL_MM[0], SPILL_MM[1]), SIDES[side], rng), low, frame.top + SPILL_MM[2]));
+      if (frame.room > 2) {
+        const [lowX, lowY] = spot(cell, side, frame.far + 1.2, along + rng.range(-0.6, 0.6));
+        kit.add('soil', prismZ(blob(lowX, lowY, 0.9, SPILL_MM[0], SIDES[side], rng), low, low + SPILL_MM[3]));
       }
     }
   }
+  if (rng.chance(frame.tuft)) {
+    const along = freeAlong(rng, zones, reach, 1);
+    if (along !== null) {
+      const across = frame.far - TUFT_ROOT_MM;
+      const blades = rng.int(...TUFT_BLADES);
+      for (let blade = 0; blade < blades; blade++) {
+        const [bladeX, bladeY] = spot(cell, side, across + rng.range(-0.25, 0.25), along + rng.range(-0.6, 0.6));
+        kit.add(rng.chance(0.5) ? 'plant' : 'plantLight', box(bladeX - TUFT_MM[2], bladeY - TUFT_MM[2], low, bladeX + TUFT_MM[2], bladeY + TUFT_MM[2], low + rng.range(TUFT_MM[0], TUFT_MM[1])));
+      }
+    }
+  }
+  if (frame.room > 2 && rng.chance(frame.plank)) {
+    const length = rng.range(PLANK_MM[0], PLANK_MM[1]);
+    const along = freeAlong(rng, zones, Math.max(0, reach - length / 2), length / 2);
+    if (along !== null) kit.add('woodGrey', plank(cell, side, frame.far + 1.1, along, length, PLANK_MM[2], rng.range(-0.15, 0.15), low, low + PLANK_MM[3]));
+  }
+  if (frame.room > 2 && rng.chance(frame.brick)) {
+    const along = freeAlong(rng, zones, reach, BRICK_MM[0]);
+    if (along !== null) brick(kit, ...spot(cell, side, frame.far + 1.0, along), low, rng.range(-30, 30) + (SIDES[side][0] !== 0 ? 90 : 0));
+  }
 }
 
-// A basic plot body from its look seed: paving, then one bed per footprint cell; join (render only) opens sides onto neighbours
-export function plotBed(kit, type, seed, join = { mask: 0, seed: 0 }) {
-  const look = plotLook(type, seed);
-  const rng = makeRng(look.wearSeed);
-  if (type !== 'farmplot') kit.slab('concrete', kit.clear, 0, PAVE_MM);
-  for (const [centerX, centerY] of kit.cellCenters()) bed(kit, type, look, centerX, centerY, rng, join);
-  // Ports sit on fittings on every side a neighbour does not join
-  fittings(kit, type, [0, 1, 2, 3].filter((side) => !joinedOn(join, side)));
+// A soft heap of soil in stacked rings, narrowing to the top
+function dome(kit, x, y, radius, low, high, rng) {
+  DOME_TIERS.forEach((share, tier) => {
+    const from = low + ((high - low) * tier) / DOME_TIERS.length;
+    kit.add('soil', prismZ(blob(x + rng.range(-0.1, 0.1), y + rng.range(-0.1, 0.1), radius * share, radius * share, [1, 0], rng, DOME_POINTS), from - 0.02, low + ((high - low) * (tier + 1)) / DOME_TIERS.length));
+  });
+}
+
+// Soil mounds under this plot's own slots, and a few low lumps, all under the slots
+function soilTop(kit, cell, look, own, top) {
+  const across = PLOT_TYPES[cell.type].slots;
+  const inner = own.half - own.wall;
+  const pitch = (inner * 2) / across;
+  const rng = makeRng(mixSeed(cell.seed, SALT.cell));
+  const peak = own.soil - PLOT_MOUND_GAP_MM;
+  if (peak > top + 0.05) {
+    for (let row = 0; row < across; row++) {
+      for (let column = 0; column < across; column++) {
+        const [x, y] = [cell.x - inner + (column + 0.5) * pitch, cell.y - inner + (row + 0.5) * pitch];
+        dome(kit, x, y, pitch * MOUND_SHARE, top - 0.1, peak, rng);
+      }
+    }
+  }
+  const reachOf = (side, radius) => (isOpen(cell.mask, side) ? look.frame.near : EDGE_MM) - radius * 1.1;
+  for (let lump = 0; lump < look.frame.lumps; lump++) {
+    const radius = rng.range(LUMP_MM[0], LUMP_MM[1]);
+    const [x, y] = [cell.x + rng.range(-reachOf(2, radius), reachOf(0, radius)), cell.y + rng.range(-reachOf(3, radius), reachOf(1, radius))];
+    dome(kit, x, y, radius, top - 0.1, Math.min(top + LUMP_MM[2], peak), rng);
+  }
+}
+
+// Paving under a cell, run to the cell edge where the bed joins
+function pave(kit, cell, clear) {
+  const reach = (side) => (isOpen(cell.mask, side) ? EDGE_MM - clear : EDGE_MM);
+  kit.add('concrete', box(cell.x - reach(2), cell.y - reach(3), 0, cell.x + reach(0), cell.y + reach(1), PAVE_MM));
+}
+
+// A planter box or farm plot bed in one cell: frame on open sides, soil to the joined edges
+function boxCell(kit, cell, look, own, top) {
+  const frame = look.frame;
+  const low = cell.type === 'farmplot' ? 0 : PAVE_MM;
+  const plans = cornerPlans(cell, frame);
+  kit.add('soil', prismZ(ring(cell, frame.far - SOIL_UNDER_MM, plans, frame), low, top));
+  for (let side = 0; side < 4; side++) {
+    if (!isOpen(cell.mask, side)) continue;
+    const ends = [side - 1, side].map((corner, end) => {
+      const sign = end === 0 ? -1 : 1;
+      const other = end === 0 ? side - 1 : side + 1;
+      return isOpen(cell.mask, other) ? sign * (frame.far - plans[corner & 3].size) : sign * EDGE_MM;
+    });
+    frameRun(kit, cell, side, ends, frame, look, low);
+    sideDetails(kit, cell, side, ends, frame, low, makeRng(mixSeed(cell.seed, SALT.side + side + 8)));
+  }
+  for (let corner = 0; corner < 4; corner++) {
+    if (plans[corner]) cornerPiece(kit, cell, corner, plans[corner], frame, look, low);
+    else if (!isOpen(cell.mask, corner) && !isOpen(cell.mask, corner + 1) && !hasDiagonal(cell.mask, corner)) insideCorner(kit, cell, corner, frame, look, low);
+  }
+  soilTop(kit, cell, look, own, top);
+}
+
+// A full hydroponic tank in one cell on steel legs; joined cells run on as one long tank
+function tankCell(kit, cell, look, top) {
+  const frame = look.frame;
+  const floor = top - TANK_MM[0];
+  const legTop = floor - TANK_MM[1];
+  for (let corner = 0; corner < 4; corner++) {
+    const [x, y] = pair(cell, corner, frame.far - LEG_MM[1], corner + 1, frame.far - LEG_MM[1]);
+    kit.add('steel', box(x - LEG_MM[0], y - LEG_MM[0], PAVE_MM, x + LEG_MM[0], y + LEG_MM[0], legTop + 0.2));
+  }
+  const inside = ring(cell, frame.near, null, frame);
+  kit.add('steel', prismZ(ring(cell, frame.far, null, frame), legTop, frame.top));
+  kit.cut(prismZ(inside, floor, frame.top + 1), 'steel');
+  kit.add('water', prismZ(inside, floor, top));
+}
+
+// Small fittings holding a plot's ports, on each open side at one height
+function fittings(kit, type, mask) {
+  const { face, depth, z } = PLOT_FITTING[type];
+  const [halfWide, halfHigh] = PLOT_FITTING_HALF;
+  const middle = EDGE_MM - face - depth / 2;
+  for (const [x, y] of kit.cellCenters()) {
+    for (const [, side, share] of plotPortSpots(type)) {
+      if (!isOpen(mask, side)) continue;
+      const [centerX, centerY] = spot({ x, y }, side, middle, (share - 0.5) * CELL_MM);
+      const [spanX, spanY] = SIDES[side][0] !== 0 ? [depth / 2, halfWide] : [halfWide, depth / 2];
+      kit.add('steel', box(centerX - spanX, centerY - spanY, z - halfHigh, centerX + spanX, centerY + spanY, z + halfHigh));
+    }
+  }
+}
+
+// A basic plot body from its look seed; bed (render only): neighbour mask, cell and group seeds, the group's lowest slot height
+export function plotBed(kit, type, seed, bed = {}) {
+  const own = plotLook(type, seed);
+  if (type === 'hydro') {
+    const rng = makeRng(own.wearSeed);
+    kit.slab('concrete', kit.clear, 0, PAVE_MM);
+    for (const [centerX, centerY] of kit.cellCenters()) scrappyBed(kit, own, centerX, centerY, rng);
+    fittings(kit, type, 0);
+    return;
+  }
+  const mask = bed.mask || 0;
+  const frame = frameOf(type);
+  const groupRng = makeRng(mixSeed((bed.group ?? seed) >>> 0, SALT.group));
+  const look = { frame, tone: PLOT_TONES[groupRng.int(0, PLOT_TONES.length - 1)], stoneEdge: groupRng.chance(frame.stoneEdge || 0) };
+  const top = (Number.isFinite(bed.soil) ? Math.min(bed.soil, own.soil) : own.soil) - PLOT_SOIL_GAP_MM;
+  for (const [x, y] of kit.cellCenters()) {
+    const cell = { x, y, mask, type, seed: mixSeed((bed.cell ?? seed) >>> 0, SALT.cell) >>> 0 };
+    if (type !== 'farmplot') pave(kit, cell, kit.clear);
+    if (type === 'hydrofull') tankCell(kit, cell, look, top);
+    else boxCell(kit, cell, look, own, top);
+  }
+  fittings(kit, type, mask);
 }
