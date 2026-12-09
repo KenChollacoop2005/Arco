@@ -83,3 +83,10 @@ export function lightPlan(modules, services) {
   const topLevel = Math.max(0, ...modules.map((instance) => instance.z + instance.h)) + 1;
   return { modules: perModule, sources, beacons, strings, cells: litCells(sources, topLevel) };
 }
+
+// Lights to show: the plan's, or while a new one is worked out, the last shown for modules still standing
+export function shownLights(plan, previous, modules) {
+  if (plan) return new Map(Object.entries(plan.modules).map(([id, entry]) => [Number(id), entry.window]));
+  const standing = new Set(modules.map((instance) => instance.id));
+  return new Map([...previous].filter(([id]) => standing.has(id)));
+}

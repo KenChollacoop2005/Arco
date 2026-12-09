@@ -24,6 +24,7 @@ import * as THREE from '../vendor/three/three.module.min.js';
 import { setupLines } from './ui/lines.js';
 import { withCut, cutLine } from './core/wiring.js';
 import { stringContext } from './core/strings.js';
+import { shownLights } from './core/lights.js';
 import { worldBodies } from './core/pipes.js';
 import { portStem, tipEnds, playablePort } from './core/portview.js';
 import { createPortMarks } from './render/portmarks.js';
@@ -642,10 +643,13 @@ applyTime();
 setupTimePopover(query('#timeButton'), query('#timePopover'));
 
 // Windows, lamps and beacons follow each module's power
+// While an edit is analysed, modules still standing keep their lights, so no window blinks
+let shownLightMap = new Map();
 function refreshLights() {
   const plan = app.analysis && app.analysis.lights;
   const still = plan && app.structure && builtResult === app.structure;
-  modules.setLights(new Map(plan ? Object.entries(plan.modules).map(([id, entry]) => [Number(id), entry.window]) : []));
+  shownLightMap = shownLights(plan, shownLightMap, app.structure ? app.structure.modules : []);
+  modules.setLights(shownLightMap);
   nightLights.set(still ? plan : null);
   nightLights.setShown(app.mode !== 'drawing' && !query('#physicsToggle').checked);
   lightMotion = !!plan && (Object.values(plan.modules).some((entry) => entry.window[1] > 0) || plan.beacons.some((beacon) => beacon.lit));
