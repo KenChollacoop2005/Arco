@@ -200,3 +200,11 @@ test('seed strip filters by tier and name and lists every known crop', () => {
   assert.deepEqual(titles(), ['Saffron']);
   assert.equal(cropById('saffron').tier, 4);
 });
+
+test('G still opens Garden mode after a tray tab radio took focus, but not while typing in a search box', () => {
+  const { app, key } = gardenRig();
+  key('g', { target: { tagName: 'INPUT', type: 'search' } });
+  assert.equal(app.tool, null);
+  key('g', { target: { tagName: 'INPUT', type: 'radio' } });
+  assert.equal(app.tool, 'garden');
+});

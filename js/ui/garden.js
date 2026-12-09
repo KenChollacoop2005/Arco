@@ -9,7 +9,9 @@ const STRIP_EDGE_PX = 12; // seed strip keeps this far from the stage edges
 const TIP_OFFSET_PX = 14; // hover tip offset from the pointer
 const SLOT_HIT_SHARE = 0.6; // slot picked within this share of its pitch
 const TIERS = [1, 2, 3, 4, 5]; // tier filter buttons past All
-const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
+const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
+const PRESS_TYPES = ['radio', 'checkbox', 'button']; // inputs that never take typed keys
+const typing = (target) => TYPING_TAGS.includes(target.tagName) && !(target.tagName === 'INPUT' && PRESS_TYPES.includes(target.type));
 const MINUTE_MS = 60000;
 const HOUR_MIN = 60;
 
@@ -392,7 +394,7 @@ export function setupGarden(app, hooks) {
   }
 
   window.addEventListener('keydown', (event) => {
-    if (TYPING_TAGS.includes(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
     if (!active()) {
       if (key.toLowerCase() === 'g' && app.mode === 'arcology' && !app.tool && enter(app.selection.length === 1 ? app.selection[0] : null)) event.preventDefault();

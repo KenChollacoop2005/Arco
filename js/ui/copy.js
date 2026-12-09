@@ -701,7 +701,7 @@ export const COPY = {
   arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example
   arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
-  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Farm', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher',
+  arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Planter', plot: 'Farm plot', hydro: 'Hydroponic planter', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher',
     bridge1: 'Bridge, 1 cell', bridge2: 'Bridge, 2 cells', bridge3: 'Bridge, 3 cells', steps: 'Stairs', fins: 'Concrete fins', curve: 'Curved support', brise: 'Brise-soleil', panel: 'Textured panel', pilotis: 'Pilotis',
     pergola: 'Pergola', trellis: 'Trellis fin', gardenstairs: 'Garden stairs' },
   arcologyFile: 'File plans',
@@ -778,8 +778,8 @@ export const COPY = {
   plotGrown: 'Grown',
   plotStages: { seedling: 'Sprouting', middle: 'Growing', grown: 'Grown' },
   plotEmpty: '{count} empty',
-  plotSeedlings: '{count} unknown seedling',
-  plotSeedlingsReady: '{count} unknown seedling ready to record',
+  plotSeedlings: 'Unknown seedlings: {count}',
+  plotSeedlingsReady: 'Unknown seedlings: {count}, ready to record',
   plotPaused: 'Paused, short of water',
   plotPausedNote: 'Growth is paused until this plot has water again. Nothing is lost.',
   claimFound: 'New in the Field Journal: {name}',

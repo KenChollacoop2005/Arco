@@ -4,6 +4,7 @@ import { COPY } from './copy.js';
 import { floorOf, topFloorOf } from '../core/residents.js';
 import { confirmAt } from './confirm.js';
 import { basicSourceId } from '../core/fx.js';
+import { ARCOLOGY_BASIC } from '../config.js';
 
 // Category to copy key, base for families outside every category
 export const CATEGORY_COPY = { base: 'catBase', social: 'catSocial', nature: 'catNature', industrial: 'catIndustrial', walled: 'catWalled', utilities: 'catUtilities' };
@@ -34,7 +35,9 @@ function node(tag, className, text) {
 }
 
 // Shown name: an Arcology source's own, else its family's
-export const pieceName = (variant) => COPY.arcologyBasicNames[basicSourceId(variant)] || FAMILIES[variant.family].label;
+// A basic piece by its fixed family, size and seed, so plots and Decor pieces show their own names
+const basicIdOf = (variant) => (ARCOLOGY_BASIC.find((entry) => ['family', 'fp', 'h', 'seed'].every((field) => entry[field] === variant[field])) || {}).id;
+export const pieceName = (variant) => COPY.arcologyBasicNames[basicSourceId(variant) || basicIdOf(variant)] || FAMILIES[variant.family].label;
 
 function cardShell(entry) {
   const family = FAMILIES[entry.variant.family];
