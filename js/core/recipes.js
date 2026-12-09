@@ -1129,7 +1129,7 @@ const RECIPES = {
     // Basic plots draw their own seeded bed; plain planters keep the farm bed their ports were read from
     const plot = basicPlotOf({ ...kit.variant, seed: kit.baseSeed });
     if (plot && drawsBed(plot.plot, kit.looked)) {
-      plotBed(kit, plot.plot, kit.variant.seed);
+      plotBed(kit, plot.plot, kit.variant.seed, { mask: kit.variant.jn || 0, seed: kit.variant.js || 0 });
       return;
     }
     kit.slab('concrete', kit.clear, 0, PAVE_MM);

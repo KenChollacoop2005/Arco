@@ -1,12 +1,14 @@
 import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES } from '../config.js';
-import { FOOTPRINTS, instancePose, poseApply } from './grid.js';
-import { makeRng, mixSeed } from './rng.js';
+import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
+import { makeRng, mixSeed, hashString } from './rng.js';
 
 // Farming plots: plot type by piece, slot layout, the seeded bed look; pure, shared with the Worker
 const BASIC_PLOTS = ARCOLOGY_BASIC.filter((entry) => entry.plot); // basic pieces that are plots
 const LOOK_SALT = 0x9107; // keeps bed looks apart from shape rolls
 const OWNED_BED = { half: 6.6, soil: 5.2 }; // a farm recipe's bed inner half width and soil top (owned farms, plain planters)
 const SAME = ['family', 'fp', 'h', 'seed'];
+const JOIN_SALT = 0x4a01; // keeps seam details apart from bed looks
+const SIDE_STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // world sides east, north, west, south
 
 // Basic plot entry of a piece by its fixed family, size and seed, or null
 export const basicPlotOf = (instance) => (instance && BASIC_PLOTS.find((entry) => SAME.every((field) => instance[field] === entry[field]))) || null;
@@ -87,3 +89,47 @@ export const heightOf = (instance) => (instance.z === 0 ? 'ground' : instance.z 
 
 // Story top of a plot in mm, where its bed stands
 export const plotBase = (instance) => instance.z * STORY_MM;
+
+// Plot type a piece joins as: a basic plot of a joining type, else null
+const joinTypeOf = (instance) => {
+  const basic = basicPlotOf(instance);
+  return basic && PLOT_TYPES[basic.plot].joins ? basic.plot : null;
+};
+
+// World sides of each joining plot that touch a plot of its own type at its level, by id
+export function plotJoins(modules) {
+  const byCell = new Map();
+  for (const instance of modules) {
+    const type = joinTypeOf(instance);
+    if (type) for (const [cellX, cellY] of instanceCells(instance)) byCell.set(`${cellX},${cellY},${instance.z}`, { id: instance.id, type });
+  }
+  const joins = new Map();
+  for (const instance of modules) {
+    const type = joinTypeOf(instance);
+    if (!type) continue;
+    let mask = 0;
+    for (const [cellX, cellY] of instanceCells(instance)) {
+      SIDE_STEPS.forEach(([stepX, stepY], side) => {
+        const other = byCell.get(`${cellX + stepX},${cellY + stepY},${instance.z}`);
+        if (other && other.id !== instance.id && other.type === type) mask |= 1 << side;
+      });
+    }
+    if (mask > 0) joins.set(instance.id, mask);
+  }
+  return joins;
+}
+
+// Looked plots with their joined sides in their own frame (jn) and a seam seed from their cell (js); render only
+export function withJoins(modules) {
+  const joins = plotJoins(modules.filter((instance) => instance.lk !== undefined));
+  if (joins.size === 0) return modules;
+  return modules.map((instance) => {
+    const mask = joins.get(instance.id);
+    if (!mask) return instance;
+    const turns = instance.rot & 3;
+    let local = 0;
+    // Low bits: joined sides; high bits: seams it draws details on (world east and north), so each seam is drawn once
+    for (let side = 0; side < 4; side++) if (mask & (1 << side)) local |= (1 << ((side - turns + 4) & 3)) | (side < 2 ? 1 << (((side - turns + 4) & 3) + 4) : 0);
+    return { ...instance, jn: local, js: mixSeed(hashString(`${instance.x},${instance.y},${instance.z}`), JOIN_SALT) >>> 0 };
+  });
+}

@@ -682,10 +682,10 @@ export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
 
 // Farming plots (Run G1): every value is a draft; slots: per footprint cell, across and along
 export const PLOT_TYPES = {
-  planter: { slots: 2, rule: 'cap', roof: true, wet: false, bricks: 2, water: 0.5, power: 0 },
-  farmplot: { slots: 3, rule: 'ground', roof: false, wet: false, bricks: 3, water: 1, power: 0 },
+  planter: { slots: 2, rule: 'cap', roof: true, wet: false, bricks: 2, water: 0.5, power: 0, joins: true },
+  farmplot: { slots: 3, rule: 'ground', roof: false, wet: false, bricks: 3, water: 1, power: 0, joins: true },
   hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 2, water: 1, power: 1, unlock: 5 },
-}; // draft: plot types; unlock: discoveries before the piece may be placed
+}; // draft: plot types; unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed
 export const PLOT_OWNED_SLOTS = { ground: 3, raised: 2 }; // owned farm slots per cell, across, on the plinth or raised
 export const PLOT_MAX_SLOTS = 54; // most slots one plot stores: a 2x3 owned farm at 3x3 a cell
 export const PLOT_LOOK = {
@@ -696,6 +696,14 @@ export const PLOT_LOOK = {
 export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
 export const PLOT_WEAR_MAX = 3; // most worn notches on a rim
 export const PLOT_TONES = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // wood tones a plot rim picks from
+export const PLOT_JOIN = {
+  spill: 0.6, // chance dirt spills over the outer rim at a seam
+  stone: 0.5, // chance of a stray stone on a seam
+  tuft: 0.55, // chance of a grass tuft on a seam
+  diagonal: 0.35, // chance a seam end gets a short diagonal board
+  overhang: [0.2, 1.4], // how far a joined bed's long boards run past the seam, mm
+  jog: [0, 0.9], // how far a joined side's outline steps in or out, mm
+}; // draft, render only: how joined beds look hand-made
 
 // Crops (Run G1): every value is a draft; names and hints are in ui/copy.js
 // Row: id, tier, grow minutes, form, leaf colour, accent colour, grown height mm, recipe, wet (hydroponic only)
