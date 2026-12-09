@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_STARTER_SPARE, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES, ARCOLOGY_UTILITY_PER_CELL,
   ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE,
-  ARCOLOGY_POWER_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_DECOR_BRICKS,
+  ARCOLOGY_POWER_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_BASIC,
 } from '../js/config.js';
 import {
   basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, unhappyKeys, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
@@ -33,6 +33,8 @@ test('capacity: the base allowance plus rent by rarity; pieces cost per cell of 
   const fixed = { water: ARCOLOGY_SOURCE_BRICKS.water, power: ARCOLOGY_SOURCE_BRICKS.power, scrapsolar: ARCOLOGY_SCRAPPY_BRICKS, scrapwater: ARCOLOGY_SCRAPPY_BRICKS };
   // Run G1: every Decor piece has one fixed price (Ken's brief)
   for (const entry of basicPieces()) if (entry.tab === 'decor') fixed[entry.id] = ARCOLOGY_DECOR_BRICKS;
+  // Run G1: plots cost their plot type's price (Ken's brief)
+  for (const entry of ARCOLOGY_BASIC.filter((item) => item.plot)) fixed[entry.id] = PLOT_TYPES[entry.plot].bricks;
   for (const entry of basicPieces()) {
     const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(entry.variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
     assert.equal(entry.bricks, fixed[entry.id] ?? cellsOf(entry.variant) * perCell + residentCapacity(entry.variant) * ARCOLOGY_SHELTER_PER_SLOT, entry.id);

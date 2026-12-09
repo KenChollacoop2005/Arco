@@ -3,7 +3,7 @@ import {
   POWER_FANOUT, POWER_CHILD_FANOUT, MAX_CHAIN_LINKS, REJOIN_CHANCE, POWER_SHORT_REACH, POWER_JITTER, POWER_OVERBOOK, WIRE_SLACK, WIRE_CABLES, MAX_WIRES_PER_PAIR,
   ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
-import { fxOf, demandWith, sourceUnits, slotDemand } from './fx.js';
+import { fxOf, demandWith, sourceUnits, slotDemand, plotDemand } from './fx.js';
 import { lightDemand } from './lights.js';
 import { hasPump, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
@@ -73,7 +73,8 @@ export function powerRole(instance, wheels = {}, extra = {}) {
   if (family === 'wheelup') return { kind: 'source', supply: Math.min(WHEEL_UP_CAP, Math.floor((wheels[instance.id] || 0) * WHEEL_PER_UNIT * 2) / 2), reach: POWER_SUPPLY.wheelup[1] };
   if (POWER_RELAYS[family]) return { kind: 'relay', reach: POWER_RELAYS[family][0] + fx.budget, throughput: POWER_RELAYS[family][1] };
   const perSlot = slotDemand(instance, 'power', residentCapacity(instance));
-  const base = perSlot !== null ? perSlot : family === 'plant' ? (hasPump(instance) ? POWER_DEMAND.plantpump : 0) : POWER_DEMAND[family] || 0;
+  const perPlot = plotDemand(instance, 'power');
+  const base = perSlot !== null ? perSlot : perPlot !== null ? perPlot : family === 'plant' ? (hasPump(instance) ? POWER_DEMAND.plantpump : 0) : POWER_DEMAND[family] || 0;
   // Lights draw power all day, the module's own and strung from it
   const demand = demandWith(base + lightDemand(instance), extra[instance.id] || 0);
   return demand > 0 ? { kind: 'consumer', demand } : null;

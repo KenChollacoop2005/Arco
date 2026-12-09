@@ -7,6 +7,7 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
+import { basicPlotOf } from './plots.js';
 
 export { inShape, groupAt };
 
@@ -448,8 +449,14 @@ export const SOURCE_PORTS = {
   scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [2, 4.5], along: [0.4, 0.6], capacity: 4 }],
   scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
 };
-// Port rules of a variant: the Core's own, an Arcology source's, else its family's
-export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : SOURCE_PORTS[basicSourceId(variant)] || MOUNT_PORTS[variant.family] || NO_PORTS);
+// Basic plots with their own bed: a farm plot's low rim, a tray's water and power
+const TAP = { sides: 'any', each: 'module', only: [2] }; // a plot's tap post on its low x side
+const PLOT_PORTS = {
+  plot: [{ ...TAP, type: 'water-in', zMm: [3.5, 5.5], along: [0.36, 0.42] }, { ...TAP, type: 'water-out', zMm: [3.5, 5.5], along: [0.58, 0.64] }],
+  hydro: [{ ...TAP, type: 'water-in', zMm: [3.5, 4.5], along: [0.36, 0.42] }, { ...TAP, type: 'water-out', zMm: [3.5, 4.5], along: [0.58, 0.64] }, { ...TAP, type: 'power', zMm: [8.6, 9.2], along: [0.47, 0.53] }],
+};
+// Port rules of a variant: the Core's own, an Arcology source's or plot's, else its family's
+export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : SOURCE_PORTS[basicSourceId(variant)] || PLOT_PORTS[(basicPlotOf(variant) || {}).id] || MOUNT_PORTS[variant.family] || NO_PORTS);
 
 // String ports of a variant in its local mesh frame, from its seed
 export function variantMounts(variant, rules = portRulesOf(variant)) {

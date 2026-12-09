@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC } from '../config.js';
 import { residentCapacity } from '../core/catalog.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
@@ -22,6 +22,8 @@ import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
 import { emptyWiring, parseWiring } from '../core/wiring.js';
 import { supplyTotals } from '../core/services.js';
+import { isPlot, slotCount } from '../core/plots.js';
+import { nextPlotId } from '../core/garden.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -43,14 +45,14 @@ function node(tag, className, text) {
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
 // Build state for a plan: the Core locked, kept masks, pieces from 1000, drawn lines cut with their pieces
-const buildState = (modules, wiring) => ({
+const buildState = (modules, wiring, stamp) => ({
   modules,
   wiring,
   undoStack: [],
   redoStack: [],
   cap: Infinity,
   stream: null,
-  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, stamp: stampLook },
+  rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, stamp },
 });
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
@@ -76,6 +78,19 @@ export function setupArcology(app, hooks) {
   let entered = false;
   let coreCell = ARCOLOGY_CORE.cell;
   let pendingSkin = null;
+  // Plot slots and pauses by plot id; modules carry only the id, so undo never loses a planting
+  const gardens = new Map();
+  const gardenOf = (instance) => {
+    if (!instance || instance.pid === undefined) return null;
+    if (!gardens.has(instance.pid)) gardens.set(instance.pid, { plot: [], pa: null });
+    const garden = gardens.get(instance.pid);
+    const count = slotCount(instance);
+    if (garden.plot.length !== count) garden.plot = Array.from({ length: count }, (unused, index) => garden.plot[index] ?? null);
+    return garden;
+  };
+  const newPlotId = () => nextPlotId([...gardens.keys(), ...modulesNow().map((instance) => instance.pid || 0)]);
+  // A new piece locks its look; a new plot takes the next plot id
+  const stampPiece = (instance) => ({ ...stampLook(instance), ...(isPlot(instance) ? { pid: newPlotId() } : {}) });
 
   const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
   const liveResidents = () => (data ? data.residents : []);
@@ -158,6 +173,14 @@ export function setupArcology(app, hooks) {
     return puzzle;
   }
 
+  // Discoveries the server counts; pieces with an unlock wait for them
+  const foundCount = () => (data && data.crops ? data.crops.found.length : 0);
+  const lockedUntil = (id) => {
+    const entry = ARCOLOGY_BASIC.find((item) => item.id === id);
+    const unlock = entry && entry.plot ? PLOT_TYPES[entry.plot].unlock || 0 : 0;
+    return unlock > foundCount() ? unlock : 0;
+  };
+
   // Basic tab order from config; owned pieces keep theirs, ahead of it
   const trayRank = (key) => {
     const basic = basicByKey(key);
@@ -172,7 +195,8 @@ export function setupArcology(app, hooks) {
       const basic = basicByKey(entry.key);
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
       const cost = costOf(entry.variant);
-      const refused = cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
+      const unlock = basic ? lockedUntil(basic.id) : 0;
+      const refused = unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
         return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
@@ -186,8 +210,25 @@ export function setupArcology(app, hooks) {
     const piece = instance.id >= PIECE_ID_BASE ? pieces[instance.id - PIECE_ID_BASE] : null;
     if (!piece) return instance;
     const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance) };
+    if (piece.pid !== undefined) looked.pid = piece.pid;
     return piece.skin ? dressed(looked, piece.skin) : looked;
   });
+
+  // Plot slots from a plan; plots from before farming get an id and empty slots. True when any id was new
+  function loadGardens(modules, pieces) {
+    gardens.clear();
+    for (const piece of pieces) if (piece.pid !== undefined) gardens.set(piece.pid, { plot: (piece.plot || []).map((slot) => (slot ? { ...slot } : null)), pa: piece.pa ?? null });
+    let added = false;
+    for (const instance of modules) {
+      if (!isPlot(instance)) continue;
+      if (instance.pid === undefined) {
+        instance.pid = nextPlotId([...gardens.keys()]);
+        added = true;
+      }
+      gardenOf(instance);
+    }
+    return added;
+  }
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
@@ -213,10 +254,12 @@ export function setupArcology(app, hooks) {
     const known = new Set(puzzle.tray.map((entry) => entry.key));
     const kept = knownPart(plan, known);
     const modules = withPlanLooks(layoutModules(puzzle, planLayout(kept)), kept.pieces);
+    const newPlots = loadGardens(modules, kept.pieces);
     const homes = recordsFor(kept);
-    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring()), records: homes });
+    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring(), stampPiece), records: homes });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
-    lastSaved = pickedAt >= 0 ? '' : JSON.stringify(kept);
+    lastSaved = pickedAt >= 0 || newPlots ? '' : JSON.stringify(kept);
+    if (newPlots && pickedAt < 0) queueSave();
     render();
     if (pickedAt >= 0) {
       hooks.select(PIECE_ID_BASE + kept.pieces.findIndex((piece) => piece.key === picked.base));
@@ -235,6 +278,13 @@ export function setupArcology(app, hooks) {
       const piece = pieces[toLayout.get(instance.id) - PIECE_ID_BASE];
       if (Number.isInteger(instance.look)) piece.look = instance.look;
       if (instance.skin) piece.skin = instance.skin;
+      // Plots carry their id, slots and pause
+      const garden = gardenOf(instance);
+      if (garden) {
+        piece.pid = instance.pid;
+        piece.plot = garden.plot.map((slot) => (slot ? { ...slot } : null));
+        if (garden.pa !== null) piece.pa = garden.pa;
+      }
     }
     return { pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS };
   }

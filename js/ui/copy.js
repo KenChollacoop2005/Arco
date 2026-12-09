@@ -749,6 +749,7 @@ export const COPY = {
   arcologyOwnedTab: 'Owned',
   arcologyBasicTab: 'Basic',
   arcologyDecorTab: 'Decor',
+  plotLocked: 'Unlocks at {count} discoveries in the Field Journal',
   arcologyOwnedPrice: '{perCell} a cell',
   arcologyOwnedPriceBase: '{base} plus {perCell} a cell',
   arcologyHalfRent: '{rent}, half',

@@ -648,7 +648,9 @@ export const ARCOLOGY_STARTER_LIMIT = ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SP
 export const ARCOLOGY_BASIC = [
   { id: 'home', family: 'housing', fp: '1x1', h: 1, seed: 4101, ports: 3 },
   { id: 'studio', family: 'studio', fp: '1x1', h: 1, seed: 4102, ports: 3 },
-  { id: 'farm', family: 'farm', fp: '1x1', h: 1, seed: 4103 },
+  { id: 'farm', family: 'farm', fp: '1x1', h: 1, seed: 4103, plot: 'planter' },
+  { id: 'plot', family: 'farm', fp: '1x1', h: 1, seed: 4114, plot: 'farmplot' },
+  { id: 'hydro', family: 'farm', fp: '1x1', h: 1, seed: 4115, plot: 'hydro' },
   { id: 'block', family: 'core', fp: '1x1', h: 1, seed: 4104, tab: 'decor' },
   { id: 'slab', family: 'deck', fp: '1x1', h: 1, seed: 4105, tab: 'decor' },
   { id: 'stair', family: 'stair', fp: '1x1', h: 2, seed: 4106, tab: 'decor' },
@@ -669,10 +671,27 @@ export const ARCOLOGY_BASIC = [
   { id: 'pilotis', family: 'pilotis', fp: '1x1', h: 1, seed: 4128, tab: 'decor' },
 ]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; tab: Decor tab pieces
 export const ARCOLOGY_TRAY_ORDER = [
-  'home', 'studio', 'farm', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
+  'home', 'studio', 'farm', 'plot', 'hydro', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
   'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
 ]; // Basic then Decor tab order by piece id (Ken)
 export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
+
+// Farming plots (Run G1): every value is a draft; slots: per footprint cell, across and along
+export const PLOT_TYPES = {
+  planter: { slots: 2, rule: 'cap', roof: true, wet: false, bricks: 2, water: 0.5, power: 0 },
+  farmplot: { slots: 3, rule: 'ground', roof: false, wet: false, bricks: 3, water: 1, power: 0 },
+  hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 2, water: 1, power: 1, unlock: 5 },
+}; // draft: plot types; unlock: discoveries before the piece may be placed
+export const PLOT_OWNED_SLOTS = { ground: 3, raised: 2 }; // owned farm slots per cell, across, on the plinth or raised
+export const PLOT_MAX_SLOTS = 54; // most slots one plot stores: a 2x3 owned farm at 3x3 a cell
+export const PLOT_LOOK = {
+  planter: { half: [7.2, 8.6], wall: [1.1, 1.6], top: [5.6, 7.4], soil: [3.8, 5.0] },
+  farmplot: { half: [10.4, 11.6], wall: [0.9, 1.3], top: [2.8, 3.8], soil: [1.9, 2.7] },
+  hydro: { half: [7.4, 8.4], wall: [0.6, 0.9], top: [5.4, 6.6], soil: [4.6, 5.4] },
+}; // draft, render only: bed half width, wall, rim top and soil top ranges in mm
+export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
+export const PLOT_WEAR_MAX = 3; // most worn notches on a rim
+export const PLOT_TONES = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // wood tones a plot rim picks from
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair

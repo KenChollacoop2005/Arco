@@ -84,6 +84,6 @@ test('the Arcology tray opens on Basic, and the Basic tab follows the set order'
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('value="basic" checked') > 0 && html.indexOf('value="basic"') < html.indexOf('value="owned"'));
   // Run G1: the Basic tab list is Ken's brief; the plain pieces moved to Decor after it
-  assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 9), ['home', 'studio', 'farm', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water']);
+  assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 11), ['home', 'studio', 'farm', 'plot', 'hydro', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water']);
   assert.deepEqual([...ARCOLOGY_TRAY_ORDER].sort(), ARCOLOGY_BASIC.map((entry) => entry.id).sort(), 'every basic piece once');
 });

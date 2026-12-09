@@ -3,7 +3,7 @@ import {
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
-  ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
+  ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -17,6 +17,7 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, basicSourceId } from './fx.js';
 import { specialOf } from './specials.js';
+import { cleanPlotFields, plotIdsUnique } from './garden.js';
 
 const PERCENT = 100; // perk rent shares are in percent
 
@@ -72,7 +73,7 @@ export function basicPieces() {
   if (!basicCache) {
     basicCache = ARCOLOGY_BASIC.map((entry) => {
       const variant = normalizeVariant({ family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed, mask: entry.mask ?? FULL_FACADE, roof: false, ps: entry.ports });
-      return { id: entry.id, variant, key: variantKey(variant), bricks: entry.tab === 'decor' ? ARCOLOGY_DECOR_BRICKS : brickCost(variant), tab: entry.tab || 'basic' };
+      return { id: entry.id, variant, key: variantKey(variant), bricks: entry.plot ? PLOT_TYPES[entry.plot].bricks : entry.tab === 'decor' ? ARCOLOGY_DECOR_BRICKS : brickCost(variant), tab: entry.tab || 'basic' };
     });
   }
   return basicCache;
@@ -306,8 +307,11 @@ export function cleanPlan(raw) {
   // The Core's cell: two whole numbers on the plinth, or none in a plan from before it
   const core = raw.core === undefined ? null : raw.core;
   if (core !== null && !(Array.isArray(core) && core.length === 2 && core.every(Number.isInteger) && cellInPlinth(core[0], core[1]))) return null;
+  // Plots: a unique id each, their slots and pause
+  const gardens = raw.pieces.map(cleanPlotFields);
+  if (gardens.includes(null) || !plotIdsUnique(raw.pieces)) return null;
   return {
-    pieces: raw.pieces.map((piece) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}) })),
+    pieces: raw.pieces.map((piece, index) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}), ...gardens[index] })),
     residents: Object.fromEntries(Object.entries(residents).filter(([, home]) => home !== null)),
     wires,
     skins: { ...skins },

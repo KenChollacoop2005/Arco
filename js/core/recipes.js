@@ -8,6 +8,8 @@ import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
 import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
 import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
+import { basicPlotOf, drawsBed } from './plots.js';
+import { plotBed } from './plotbeds.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
@@ -1123,6 +1125,12 @@ const RECIPES = {
   },
 
   farm(kit) {
+    // Basic plots draw their own seeded bed; plain planters keep the farm bed their ports were read from
+    const plot = basicPlotOf({ ...kit.variant, seed: kit.baseSeed });
+    if (plot && drawsBed(plot.plot, kit.looked)) {
+      plotBed(kit, plot.plot, kit.variant.seed);
+      return;
+    }
     kit.slab('concrete', kit.clear, 0, PAVE_MM);
     const [bedTop, soilFloor, soilTop, crop] = BED_MM;
     const inner = BED_HALF_MM - BED_WALL_MM;
@@ -1331,6 +1339,7 @@ export function buildRecipe(worn, clearance, options = {}) {
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;
   kit.looked = look !== undefined;
+  kit.baseSeed = worn.seed;
   const body = SOURCE_BODIES[basicSourceId(worn)];
   (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body

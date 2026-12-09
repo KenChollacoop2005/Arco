@@ -1,7 +1,8 @@
 import { groupCarried } from './supports.js';
 import { streamReason } from './stream.js';
-import { MAX_MODULES } from '../config.js';
+import { MAX_MODULES, PLOT_TYPES } from '../config.js';
 import { basicSourceId } from './fx.js';
+import { basicPlotOf } from './plots.js';
 import {
   SIDES,
   claimedCells,
@@ -284,6 +285,8 @@ export function checkPlacement(world, instance, options = {}) {
   if (family.ground && instance.z !== 0 && !family.raises) return { ok: false, reason: 'Ground level only' };
   // The Arcology's water main runs into the ground, so it sits only on the plinth
   if (options.arcology && basicSourceId(instance) === 'water' && instance.z !== 0) return { ok: false, reason: 'Plinth only' };
+  // A farm plot is dug into the plinth
+  if (options.arcology && basicPlotOf(instance) && PLOT_TYPES[basicPlotOf(instance).plot].rule === 'ground' && instance.z !== 0) return { ok: false, reason: 'Plinth only' };
   const docked = isDocked(instance);
   const supports = supportsUnder(world, instance);
   if (docked && !overGap(world, instance)) return { ok: false, reason: GAP_REASON };

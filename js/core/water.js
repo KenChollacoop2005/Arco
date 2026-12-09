@@ -6,7 +6,7 @@ import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './g
 import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
-import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand, plotDemand } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -249,7 +249,9 @@ export function rolesOf(instance, powered, extra = {}) {
   if (WHEEL_JUNCTIONS.includes(instance.family)) roles.push({ kind: 'main', supply: 0, head: null, wheel: true });
   const cells = instanceCells(instance).length;
   const perSlot = slotDemand(instance, 'water', residentCapacity(instance));
-  const demand = demandWith(perSlot !== null ? perSlot : (DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0), extra[instance.id] || 0);
+  const perPlot = plotDemand(instance, 'water');
+  const ownBase = perPlot !== null ? perPlot : (DEMAND_PER_CELL[instance.family] || 0) * cells + (DEMAND_PER_MODULE[instance.family] || 0);
+  const demand = demandWith(perSlot !== null ? perSlot : ownBase, extra[instance.id] || 0);
   if (demand > 0) roles.push({ kind: 'consumer', supply: 0, head: null, demand });
   // A water pass-through carries water on and never refills head
   if (instance.pt === PT_WATER) roles.push({ kind: 'main', supply: 0, head: null, pass: true });

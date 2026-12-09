@@ -1,4 +1,5 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY } from '../config.js';
+import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, PLOT_TYPES } from '../config.js';
+import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
 const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, heads: Object.freeze({}), baseBudget: null, arc: null });
@@ -63,4 +64,10 @@ export function sourceUnits(instance, table, row, fallback) {
 export function slotDemand(instance, need, slots) {
   const arc = arcOf(instance);
   return arc && slots > 0 ? slots * arc.slot[need] : null;
+}
+
+// Demand of a basic plot in the Arcology, from its plot type; null elsewhere or for other pieces
+export function plotDemand(instance, need) {
+  const plot = arcOf(instance) ? basicPlotOf(instance) : null;
+  return plot ? PLOT_TYPES[plot.plot][need] : null;
 }
