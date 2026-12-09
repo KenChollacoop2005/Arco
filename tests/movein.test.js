@@ -20,8 +20,8 @@ const { setupResidentPanel } = await import('../js/ui/residentpanel.js');
 const DAILY = '2026-12-05'; // the first Daily under the water source rule; earlier pars are exempt (Run F4L)
 const INFINITE_SEED = 'count-1'; // a generated Infinite puzzle
 const ARCOLOGY_SEED = starterSeed(1, '2026-12-03'); // a starter Arcology draft
-const IDS = ['residentsDrawer', 'residentCards', 'residentsCount', 'residentPanel', 'residentDetail', 'residentNav', 'residentPage', 'residentMove', 'residentBack', 'residentStatus', 'residentTools', 'residentsStatus', 'newResident', 'residentSave', 'residentPrev', 'residentNext', 'physicsToggle'];
-const BUTTONS = ['residentMove', 'residentBack', 'newResident', 'residentSave', 'residentPrev', 'residentNext'];
+const IDS = ['residentsDrawer', 'residentCards', 'residentsCount', 'residentPanel', 'residentDetail', 'residentNav', 'residentPage', 'residentMove', 'residentBack', 'residentStatus', 'residentTools', 'residentsStatus', 'newResident', 'residentSave', 'residentPrev', 'residentNext', 'physicsToggle', 'residentsClear', 'residentFilters'];
+const BUTTONS = ['residentMove', 'residentBack', 'newResident', 'residentSave', 'residentPrev', 'residentNext', 'residentsClear'];
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 // The real residents state and panel on one world, scored as arco.js scores a puzzle
@@ -32,7 +32,7 @@ function world({ puzzle, modules, records, wires = null, fits = null, mode = 'pu
     element[id] = document.createElement(BUTTONS.includes(id) ? 'button' : id === 'physicsToggle' ? 'input' : 'div');
     element[id].id = id;
   }
-  element.residentsDrawer.append(element.residentCards, element.residentsCount, element.residentsStatus, element.newResident);
+  element.residentsDrawer.append(element.residentsClear, element.residentFilters, element.residentCards, element.residentsCount, element.residentsStatus, element.newResident);
   element.residentPanel.append(element.residentDetail, element.residentNav, element.residentPage, element.residentMove, element.residentBack, element.residentStatus, element.residentTools, element.residentSave);
   element.residentNav.append(element.residentPrev, element.residentNext);
   document.body.append(element.residentsDrawer, element.residentPanel, element.physicsToggle);

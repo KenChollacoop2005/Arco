@@ -8,7 +8,7 @@ import { rollResident } from '../js/core/residents.js';
 installFakeDom();
 const { setupResidentPanel } = await import('../js/ui/residentpanel.js');
 
-const IDS = ['residentsDrawer', 'residentCards', 'residentsCount', 'residentPanel', 'residentDetail', 'residentNav', 'residentPage', 'residentMove', 'residentBack', 'residentStatus', 'residentTools', 'residentsStatus', 'newResident', 'residentSave', 'residentPrev', 'residentNext'];
+const IDS = ['residentsDrawer', 'residentCards', 'residentsCount', 'residentPanel', 'residentDetail', 'residentNav', 'residentPage', 'residentMove', 'residentBack', 'residentStatus', 'residentTools', 'residentsStatus', 'newResident', 'residentSave', 'residentPrev', 'residentNext', 'residentsClear', 'residentFilters'];
 
 // The panel's elements, a home with one resident in it, and the calls the panel makes
 function setup() {
@@ -18,7 +18,7 @@ function setup() {
     element[id] = document.createElement(['residentMove', 'residentBack', 'newResident', 'residentSave', 'residentPrev', 'residentNext'].includes(id) ? 'button' : 'div');
     element[id].id = id;
   }
-  element.residentsDrawer.append(element.residentCards, element.residentsCount, element.residentsStatus, element.newResident);
+  element.residentsDrawer.append(element.residentsClear, element.residentFilters, element.residentCards, element.residentsCount, element.residentsStatus, element.newResident);
   element.residentPanel.append(element.residentDetail, element.residentNav, element.residentPage, element.residentMove, element.residentBack, element.residentStatus, element.residentTools, element.residentSave);
   element.residentNav.append(element.residentPrev, element.residentNext);
   document.body.append(element.residentsDrawer, element.residentPanel);
