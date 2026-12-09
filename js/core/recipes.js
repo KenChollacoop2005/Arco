@@ -1341,6 +1341,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   kit.forms = !!options.forms;
   kit.looked = look !== undefined;
   kit.baseSeed = worn.seed;
+  // Arcology basic looks only: an older group skin never draws a garden piece
+  kit.basicLook = worn.lk !== undefined;
   const body = SOURCE_BODIES[basicSourceId(worn)];
   if (!gardenDecor(kit)) (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body

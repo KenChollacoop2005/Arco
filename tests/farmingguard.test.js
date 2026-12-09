@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { generate, openingOptions } from '../js/core/generator.js';
+import { buildRecipe } from '../js/core/recipes.js';
+import { parsePuzzle } from '../js/core/daily.js';
+import { scorePuzzleLayout } from '../js/core/puzzle.js';
+
+// Farming stays in the Arcology: Sandbox output and Daily scores are pinned to before Run G1 (commit e09b0b6)
+const SEEDS = ['arco', 'habitat', 'nakagin', 'k7m2qp', 'barbican', 'trellick', 'x9', 'blacksburg'];
+const PAST_DAILY = '2026-12-05'; // a past Daily, never changed again
+const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
+const pinned = (result) => [result.hash, digest(result.modules), digest(result.modules.map((instance) => buildRecipe(instance, 0.2).ops))];
+// Structure hash, modules and recipe ops per run, taken at e09b0b6
+const BEFORE = {
+  'arco:unit': ['4ac42032a690ee71', '9adedded5bb0e773', '7550598c80446653'],
+  'arco:block': ['23c9680f4b5af7f8', 'df292b16bdd52681', '268ba0d263f1edb0'],
+  'arco:mega': ['9c179b482d9735ff', '5acf9756b3ce2bf8', 'd2291cd86f146725'],
+  'arco:opening': ['1482ac03d6873983', 'adc84c794ab191a0', '8f27763837af900b'],
+  'habitat:unit': ['b6dddc3f139c9ec2', 'e7cd08012e332165', 'cf00accac78b5323'],
+  'habitat:block': ['1777c43f5b800bc6', '182fd82498cc8f1c', 'd7d78f0192981c3c'],
+  'habitat:mega': ['6ce7fc2abaceb56b', '21abb998b0f99666', 'a821eab80ad7c993'],
+  'habitat:opening': ['e6034510dfe97fd5', '44c4cc5cb9f8f6ac', '44c02f9dd0944757'],
+  'nakagin:unit': ['40d8a1ff78db4212', 'e93e37f869983068', 'b895a25035f414c9'],
+  'nakagin:block': ['de91fa5cbbc0fe03', '1f4a8d7dbc2daf9d', '982d1e0890a74a8f'],
+  'nakagin:mega': ['4c44f2da32bad7ba', '98d336729579f935', '3e6a0e65e0b6a479'],
+  'nakagin:opening': ['2122de1cd91e3210', '478f258d1fac7c5a', 'bae4dc32e982f01f'],
+  'k7m2qp:unit': ['9523552856326e15', 'b64f44723398e299', '3442837e296a6648'],
+  'k7m2qp:block': ['1e8fb7d70ab8ce03', '1d505c2bef33ec2b', '75b748669a0a1543'],
+  'k7m2qp:mega': ['9e55900a6d5ad6b1', '6631e931b5aa9a03', '69a6d8b015db6ee9'],
+  'k7m2qp:opening': ['af06352038b93756', '3a79d85985f5d4a3', '28bda9ac893a7a7b'],
+  'barbican:unit': ['a9cf88760da69c59', 'dfed419a56ac6b3e', '9b4aeabd24bb31e8'],
+  'barbican:block': ['921a2aaef0a2f0e8', '52ab8ff25f978c1b', '2dea93d18b90d380'],
+  'barbican:mega': ['0cd8393bded61a82', 'e8810509a7003517', 'ab137ca7e11bc7fd'],
+  'barbican:opening': ['91bdf11d2cd14b76', 'bb066be4dd40a31f', '7cf5e79b6481caf8'],
+  'trellick:unit': ['65edd8c147092f84', '8e44b75777c848a9', 'dbfcb29099355ffb'],
+  'trellick:block': ['0f4a2b0c60cd0a40', '6f388a011066c334', '576c650d7d247620'],
+  'trellick:mega': ['75b4c19c107a9808', '1e39fbfcef76623c', 'cfce327ee297a39b'],
+  'trellick:opening': ['087cebfc2771ad34', '81ac44e5867f9156', '9fb026d9255d1a62'],
+  'x9:unit': ['6be15297f2347ab2', 'e9565e553b435187', '2cd256e89bf88597'],
+  'x9:block': ['633709e313282fff', 'c44c19769569c86a', '31668e27e7c17549'],
+  'x9:mega': ['1f0e7131a4873a93', 'a05d7a0be47e0aa9', '29d60a0f87549430'],
+  'x9:opening': ['e9f2be1da3ad5210', '35a55fc092feab8e', 'f89181060a340feb'],
+  'blacksburg:unit': ['129d451ac9d0d82d', 'd39e48bf971f046a', '7fc369d50f2fae37'],
+  'blacksburg:block': ['64c41e9a59ece9a3', '7c7eb7324f95792b', '112b1edb83c2f3e8'],
+  'blacksburg:mega': ['1ea91916a1cc23b8', 'f46f6013f1c3a650', '50f5842e8213376b'],
+  'blacksburg:opening': ['1484585d1dbf5939', 'c86db811660f22eb', '8ef12c946c89c607'],
+};
+
+test('Sandbox generation and its geometry are exactly as before farming', () => {
+  for (const [index, seed] of SEEDS.entries()) {
+    for (const scale of ['unit', 'block', 'mega']) {
+      const result = generate({ seed, scale, density: index % 3, height: (index + 1) % 3, daring: (index + 2) % 3, theme: index % 3 });
+      assert.deepEqual(pinned(result), BEFORE[`${seed}:${scale}`], `${seed} ${scale}`);
+    }
+    assert.deepEqual(pinned(generate(openingOptions(seed))), BEFORE[`${seed}:opening`], `${seed} opening`);
+  }
+});
+
+test('a past Daily par scores the same points', () => {
+  const puzzle = parsePuzzle(readFileSync(new URL(`../puzzles/${PAST_DAILY}.json`, import.meta.url), 'utf8'));
+  const scored = scorePuzzleLayout(puzzle, puzzle.par.layout);
+  assert.equal(scored.valid, true);
+  assert.equal(scored.score.points, puzzle.par.points);
+});

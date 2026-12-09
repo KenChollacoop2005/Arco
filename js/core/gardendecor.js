@@ -75,10 +75,10 @@ function stairs(kit, rng) {
 
 const SHAPES = { pergola, trellis, stairs };
 
-// Draws a garden piece; false when the variant is not one or is not looked
+// Draws a garden piece; false when the variant is not one or has no basic look
 export function gardenDecor(kit) {
   const piece = gardenPieceOf({ ...kit.variant, seed: kit.baseSeed });
-  if (!piece || !kit.looked) return false;
+  if (!piece || !kit.basicLook) return false;
   SHAPES[piece.garden](kit, makeRng(kit.variant.seed >>> 0));
   return true;
 }
