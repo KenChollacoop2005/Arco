@@ -723,6 +723,7 @@ export const COPY = {
   arcologyGetsPower: 'Gets {got} of {need} power',
   arcologySupplyWater: 'Water needed {needed}, supplied {supply}',
   arcologySupplyPower: 'Power needed {needed}, supplied {supply}',
+  arcologySupplySplit: ' (buildings {homes}, plots {plots})',
   arcologySupplyTitle: 'Needed: what your homes and farms use. Supplied: what your sources make. Red means your sources make less than your homes and farms need.',
   arcologyCoreRefused: 'The Core is fixed to the plinth.',
   arcologyLoadFailed: "Couldn't load your Arcology. Try again in a moment.",

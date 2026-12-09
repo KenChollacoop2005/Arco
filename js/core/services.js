@@ -114,13 +114,16 @@ function sourceUse(nodes, links, solvedLinks) {
 }
 
 // Needed and supplied water and power across a structure, from its services
-export function supplyTotals(services) {
+// isPlot(id): true for garden plots, whose demand is also counted on its own as plots
+export function supplyTotals(services, isPlot = () => false) {
   const totals = {};
   for (const need of ['water', 'power']) {
     const part = services && services[need];
-    const consumers = Object.values((part && part.consumers) || {}).filter((report) => !report.relay);
+    const entries = Object.entries((part && part.consumers) || {}).filter(([, report]) => !report.relay);
+    const consumers = entries.map(([, report]) => report);
     const supply = Object.values((part && part.sources) || {}).reduce((sum, entry) => sum + entry.supply, 0);
-    totals[need] = { needed: consumers.reduce((sum, report) => sum + (report.demand || 0), 0), received: consumers.reduce((sum, report) => sum + (report.received || 0), 0), supply };
+    const plots = entries.filter(([id]) => isPlot(Number(id))).reduce((sum, [, report]) => sum + (report.demand || 0), 0);
+    totals[need] = { needed: consumers.reduce((sum, report) => sum + (report.demand || 0), 0), received: consumers.reduce((sum, report) => sum + (report.received || 0), 0), supply, plots };
   }
   return totals;
 }

@@ -339,11 +339,14 @@ export function setupArcology(app, hooks) {
   // Water and power: needed by homes and farms, of what the sources supply; red when short
   function renderSupply() {
     const flows = hooks.flows ? hooks.flows() : null;
-    const totals = flows && flows.services ? supplyTotals(flows.services) : null;
+    const plotIds = new Set(modulesNow().filter(isPlot).map((instance) => instance.id));
+    const totals = flows && flows.services ? supplyTotals(flows.services, (id) => plotIds.has(id)) : null;
     for (const [need, id, key] of [['water', '#arcologyWater', 'arcologySupplyWater'], ['power', '#arcologyPower', 'arcologySupplyPower']]) {
       const line = query(id);
       const entry = totals && totals[need];
-      line.textContent = entry ? fill(COPY[key], { needed: roundUnits(entry.needed), supply: roundUnits(entry.supply) }) : '';
+      // Homes and plots apart once any plot draws on it
+      const split = entry && entry.plots > 0 ? fill(COPY.arcologySupplySplit, { homes: roundUnits(entry.needed - entry.plots), plots: roundUnits(entry.plots) }) : '';
+      line.textContent = entry ? fill(COPY[key], { needed: roundUnits(entry.needed), supply: roundUnits(entry.supply) }) + split : '';
       line.classList.toggle('is-short', !!entry && entry.needed > entry.supply);
     }
   }

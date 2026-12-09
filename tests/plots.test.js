@@ -114,3 +114,11 @@ test('plans keep plot ids, slots and pauses; broken or shared ids are refused', 
   assert.equal(cleanPlan({ pieces: [{ ...piece, plot: [{ c: 'Rice!' }] }], residents: {} }), null, 'bad crop id');
   assert.equal(cleanPlan({ pieces: [{ ...piece, plot: [{ c: 'rice', t: -1 }] }], residents: {} }), null, 'bad time');
 });
+
+test('supply readout: plot demand is counted apart from the buildings, relays left out', async () => {
+  const { supplyTotals } = await import('../js/core/services.js');
+  const services = { water: { consumers: { 1: { demand: 2, received: 2 }, 2: { demand: 1, received: 0 }, 3: { demand: 0.5, received: 0.5 }, 4: { demand: 9, relay: true } }, sources: { 9: { supply: 4 } } }, power: { consumers: {}, sources: {} } };
+  const totals = supplyTotals(services, (id) => id === 2 || id === 3);
+  assert.deepEqual(totals.water, { needed: 3.5, received: 2.5, supply: 4, plots: 1.5 });
+  assert.equal(supplyTotals(services).water.plots, 0);
+});
