@@ -14,6 +14,7 @@ const TRAY_LIP_MM = 0.4; // hydroponic rim over its water
 const FRAME_MM = [0.5, 4.2]; // hydroponic leg half width and leg height
 const TAP_MM = [2.2, 11, 0.3, 0.7]; // tap post depth, height, and its span along the low x side as shares
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // local sides east, north, west, south
+const JOIN_EDGE_MM = CELL_MM / 2; // joined sides run to the cell edge (render only)
 const SEAM_IN_MM = 0.6; // seam details sit this far inside the cell edge
 const STONE_MM = [0.7, 1.3]; // stray stone size range
 const TUFT_MM = [1.2, 2.3, 0.22]; // tuft blade height range and half width
@@ -88,6 +89,18 @@ const joinedOn = (join, side) => (join.mask & (1 << side)) !== 0;
 const ownsSeam = (join, side) => (join.mask & (1 << (side + 4))) !== 0;
 
 // How far a bed reaches on each local side: to the cell edge where it joins, else its own edge less inset
+// Joined sides close the side setback: paving runs to the cell edge to meet the neighbour's
+function padSeams(kit, centerX, centerY, join) {
+  const inside = CELL_MM / 2 - kit.clear;
+  for (let side = 0; side < 4; side++) {
+    if (!joinedOn(join, side)) continue;
+    const [normalX, normalY] = SIDES[side];
+    const [fromX, toX] = normalX === 0 ? [-inside, inside] : normalX > 0 ? [inside, JOIN_EDGE_MM] : [-JOIN_EDGE_MM, -inside];
+    const [fromY, toY] = normalY === 0 ? [-inside, inside] : normalY > 0 ? [inside, JOIN_EDGE_MM] : [-JOIN_EDGE_MM, -inside];
+    kit.add('concrete', box(centerX + fromX, centerY + fromY, 0, centerX + toX, centerY + toY, PAVE_MM));
+  }
+}
+
 const reachOf = (join, edge, own) => SIDES.map((unused, side) => (joinedOn(join, side) ? edge : own));
 
 // Rim of a joined bed: no boards on joined sides, long boards run on to the seam and stop a little short or long, posts only at open corners
@@ -307,10 +320,12 @@ function bed(kit, type, look, centerX, centerY, rng, join) {
     return;
   }
   if (type === 'hydrofull') {
-    trayBed(kit, look, centerX, centerY, join, CELL_MM / 2 - kit.clear);
+    padSeams(kit, centerX, centerY, join);
+    trayBed(kit, look, centerX, centerY, join, JOIN_EDGE_MM);
     return;
   }
   if (join.mask > 0) {
+    if (type !== 'farmplot') padSeams(kit, centerX, centerY, join);
     joinedBed(kit, type, look, centerX, centerY, rng, join);
     return;
   }
@@ -328,7 +343,7 @@ function bed(kit, type, look, centerX, centerY, rng, join) {
 
 // A joined planter or farm plot: soil runs to the joined cell edges, rims only on open sides, seam details on the seams it owns
 function joinedBed(kit, type, look, centerX, centerY, rng, join) {
-  const edge = CELL_MM / 2 - kit.clear;
+  const edge = JOIN_EDGE_MM;
   const seamRng = makeRng(join.seed);
   const low = type === 'farmplot' ? 0 : PAVE_MM;
   const outer = reachOf(join, edge, look.half);
