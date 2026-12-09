@@ -148,6 +148,7 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
     // The Arcology: read (made on the first visit), save the draft, file plans, help seen
     arcology: () => request('GET', '/arcology'),
     saveArcologyDraft: (plan) => request('POST', '/arcology/draft', { plan }),
+    claimCrop: (plan, pid, index) => request('POST', '/arcology/claim', { plan, pid, index }),
     fileArcology: (plan, facts) => request('POST', '/arcology/file', { plan, facts }),
     arcologySeen: () => request('POST', '/arcology/seen', {}),
   };

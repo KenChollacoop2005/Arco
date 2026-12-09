@@ -29,7 +29,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     return figures.get(figureKey(record));
   };
   const physics = document.querySelector('#physicsToggle');
-  const shown = () => app.mode !== 'drawing' && !physics.checked;
+  const shown = () => app.mode !== 'drawing' && !physics.checked && app.tool !== 'garden';
 
   function notify() {
     for (const listener of listeners) listener();

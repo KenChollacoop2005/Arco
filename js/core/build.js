@@ -203,7 +203,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
     wiring = nextWiring;
   }
 
-  const problemIds = (list) => new Set(validateStructure(worldFromModules(list), { freeSides: true }).map((problem) => problem.id));
+  const problemIds = (list) => new Set(validateStructure(worldFromModules(list), { freeSides: true, arcology: rules.arcology }).map((problem) => problem.id));
 
   // True when a change breaks a module that was fine
   function breaksOthers(next, skipId) {
@@ -356,7 +356,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
         moved.siteMoved = 1;
       }
       const rest = modules.filter((instance) => instance.id !== id);
-      const result = allowed(worldFromModules(rest), { ...moved, id: 0 }, { ignoreCap: true, stream: placeStream });
+      const result = allowed(worldFromModules(rest), { ...moved, id: 0 }, { ignoreCap: true, stream: placeStream, arcology: rules.arcology });
       if (!result.ok) return { ok: false, reason: result.reason };
       const next = [...rest, moved];
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };

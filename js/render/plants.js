@@ -1,0 +1,350 @@
+import * as THREE from '../../vendor/three/three.module.min.js';
+import { PLANT_SWAY_MM, PLANT_LIGHT_SHARE, CROP_STAGES } from '../config.js';
+import { cropById, stageOf } from '../core/crops.js';
+import { makeRng, hashString } from '../core/rng.js';
+import { sharedUniforms, SWAY_SPEED } from './materials.js';
+
+// Plants on plots: one instanced mesh per crop and stage, seeded variation, a sway like the scrappy tarp
+const SCALE_RANGE = [0.85, 1.15]; // seeded size per plant
+const HEIGHT_RANGE = [0.9, 1.1]; // seeded extra height per plant, so a bed never reads as rows
+const LEAN_DEG = 8; // most a plant leans
+const JITTER_SHARE = 0.12; // spacing jitter, share of the slot pitch
+const HUE_JITTER = 0.06; // colour shift per plant, either way
+const SWAY_PER_MM = 0.16; // sway weight gained per mm of height
+const SEEDLING_MM = 1.4; // seedling leaf length
+const MIDDLE_SHARE = 0.55; // middle stage size, share of grown
+const STEM_COLOR = 0x6b8a3a; // stems under flowers and fruit
+const TRUNK_COLOR = 0x6a4a32; // dwarf tree trunks
+const SPROUT_COLOR = 0xb9cf9a; // a "?" seedling's pale leaves
+const TAG_MM = [1.6, 1.1, 2.6]; // "?" tag width, height and post height
+const RING_MM = [0.55, 0.85]; // slot ring inner and outer radius, share of half a pitch
+const RING_OPACITY = [0.35, 0.8]; // slot rings, plain and picked
+
+const colorOf = (hex) => new THREE.Color(hex);
+
+// Triangle soup with colours, then normals
+function soup() {
+  const positions = [];
+  const colors = [];
+  const tri = (a, b, c, color) => {
+    positions.push(...a, ...b, ...c);
+    for (let corner = 0; corner < 3; corner++) colors.push(color.r, color.g, color.b);
+  };
+  const quad = (a, b, c, d, color) => {
+    tri(a, b, c, color);
+    tri(a, c, d, color);
+  };
+  return {
+    tri,
+    quad,
+    geometry() {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      return geometry;
+    },
+  };
+}
+
+// A tapered blade from the base, out along an angle, both faces
+function blade(out, angle, lean, length, width, color) {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const tip = [cos * lean, sin * lean, length];
+  const left = [-sin * width, cos * width, 0];
+  const right = [sin * width, -cos * width, 0];
+  out.tri(left, right, tip, color);
+  out.tri(right, left, tip, color);
+}
+
+// A flat leaf from a base point, angled up
+function leaf(out, base, angle, rise, length, width, color) {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const tip = [base[0] + cos * length, base[1] + sin * length, base[2] + rise];
+  const middle = [base[0] + cos * length * 0.5, base[1] + sin * length * 0.5, base[2] + rise * 0.6];
+  const side = [-sin * width, cos * width, 0];
+  const a = [middle[0] + side[0], middle[1] + side[1], middle[2]];
+  const b = [middle[0] - side[0], middle[1] - side[1], middle[2]];
+  out.quad(base, a, tip, b, color);
+  out.quad(base, b, tip, a, color);
+}
+
+// A low poly round lump
+function lump(out, center, radius, height, color, sides = 6) {
+  const top = [center[0], center[1], center[2] + height];
+  const bottom = [center[0], center[1], center[2] - height * 0.4];
+  for (let side = 0; side < sides; side++) {
+    const [a0, a1] = [(side / sides) * Math.PI * 2, ((side + 1) / sides) * Math.PI * 2];
+    const ring0 = [center[0] + Math.cos(a0) * radius, center[1] + Math.sin(a0) * radius, center[2] + height * 0.35];
+    const ring1 = [center[0] + Math.cos(a1) * radius, center[1] + Math.sin(a1) * radius, center[2] + height * 0.35];
+    out.tri(ring0, ring1, top, color);
+    out.tri(ring1, ring0, bottom, color);
+  }
+}
+
+// A thin upright post
+function post(out, base, height, half, color) {
+  const corners = [[-half, -half], [half, -half], [half, half], [-half, half]].map(([x, y]) => [base[0] + x, base[1] + y]);
+  for (let side = 0; side < 4; side++) {
+    const [a, b] = [corners[side], corners[(side + 1) % 4]];
+    out.quad([a[0], a[1], base[2]], [b[0], b[1], base[2]], [b[0], b[1], base[2] + height], [a[0], a[1], base[2] + height], color);
+  }
+}
+
+// Two small leaves just out of the soil, in the crop's own colour
+function seedling(out, crop, rng) {
+  const color = colorOf(crop.leaf);
+  const turn = rng.next() * Math.PI;
+  if (crop.form === 'grass' || crop.form === 'reed') {
+    for (let index = 0; index < 3; index++) blade(out, turn + index * 2.1, 0.3, SEEDLING_MM * 1.3, 0.18, color);
+    return;
+  }
+  if (crop.form === 'caps') {
+    lump(out, [0, 0, 0], 0.35, 0.5, colorOf(crop.leaf), 5);
+    return;
+  }
+  if (crop.form === 'pad') {
+    lump(out, [0, 0, 0], SEEDLING_MM * 0.6, 0.12, color, 7);
+    return;
+  }
+  post(out, [0, 0, 0], SEEDLING_MM * 0.6, 0.08, colorOf(STEM_COLOR));
+  leaf(out, [0, 0, SEEDLING_MM * 0.6], turn, 0.3, SEEDLING_MM, 0.35, color);
+  leaf(out, [0, 0, SEEDLING_MM * 0.6], turn + Math.PI, 0.3, SEEDLING_MM, 0.35, color);
+}
+
+// A crop's middle or grown form; grown adds its accent (heads, fruit, flowers)
+function form(out, crop, size, grown, rng, detail) {
+  const leafColor = colorOf(crop.leaf);
+  const accent = colorOf(crop.accent);
+  const stem = colorOf(STEM_COLOR);
+  const height = crop.height * size;
+  const count = (base) => Math.max(2, Math.round(base * detail));
+  const turn = rng.next() * Math.PI * 2;
+  switch (crop.form) {
+    case 'grass': {
+      const blades = count(7 + (hashString(crop.id) % 4));
+      for (let index = 0; index < blades; index++) {
+        const angle = turn + (index / blades) * Math.PI * 2;
+        blade(out, angle, height * 0.25, height * (0.8 + rng.next() * 0.2), 0.22, leafColor);
+        if (grown) post(out, [Math.cos(angle) * height * 0.22, Math.sin(angle) * height * 0.22, height * 0.75], height * 0.25, 0.22, accent);
+      }
+      break;
+    }
+    case 'stalk': {
+      post(out, [0, 0, 0], height, 0.35, stem);
+      for (let index = 0; index < count(4); index++) leaf(out, [0, 0, height * (0.25 + index * 0.18)], turn + index * 2.3, height * 0.12, height * 0.35, 0.5, leafColor);
+      if (grown) for (let index = 0; index < 2; index++) lump(out, [Math.cos(turn + index * Math.PI) * 0.6, Math.sin(turn + index * Math.PI) * 0.6, height * 0.5], 0.5, height * 0.18, accent, 5);
+      break;
+    }
+    case 'bush': {
+      for (let index = 0; index < count(3); index++) lump(out, [Math.cos(turn + index * 2.1) * height * 0.18, Math.sin(turn + index * 2.1) * height * 0.18, height * 0.35], height * 0.32, height * 0.55, leafColor);
+      if (grown) for (let index = 0; index < count(6); index++) lump(out, [Math.cos(turn + index * 1.1) * height * 0.33, Math.sin(turn + index * 1.1) * height * 0.33, height * (0.35 + (index % 3) * 0.15)], height * 0.08, height * 0.12, accent, 5);
+      break;
+    }
+    case 'vine': {
+      post(out, [0, 0, 0], height, 0.12, colorOf(TRUNK_COLOR));
+      for (let index = 0; index < count(5); index++) lump(out, [Math.cos(turn + index * 1.7) * 0.5, Math.sin(turn + index * 1.7) * 0.5, height * (0.15 + index * 0.17)], height * 0.16, height * 0.16, leafColor, 5);
+      if (grown) for (let index = 0; index < count(3); index++) lump(out, [Math.cos(turn + index * 2.4) * height * 0.22, Math.sin(turn + index * 2.4) * height * 0.22, height * 0.12], height * 0.14, height * 0.2, accent, 6);
+      break;
+    }
+    case 'leafy': {
+      for (let index = 0; index < count(7); index++) leaf(out, [0, 0, 0.1], turn + (index / 7) * Math.PI * 2, height * 0.8, height * 0.9, height * 0.28, index % 2 && grown ? accent : leafColor);
+      break;
+    }
+    case 'root': {
+      for (let index = 0; index < count(5); index++) blade(out, turn + index * 1.25, height * 0.2, height, 0.3, leafColor);
+      if (grown) lump(out, [0, 0, 0], height * 0.2, height * 0.22, accent, 6);
+      break;
+    }
+    case 'reed': {
+      for (let index = 0; index < count(5); index++) {
+        const at = [Math.cos(turn + index * 1.3) * 0.5, Math.sin(turn + index * 1.3) * 0.5, 0];
+        post(out, at, height * (0.75 + 0.05 * index), 0.13, leafColor);
+        if (grown) lump(out, [at[0], at[1], height * (0.75 + 0.05 * index)], 0.35, 0.5, accent, 5);
+      }
+      break;
+    }
+    case 'flower': {
+      post(out, [0, 0, 0], height, 0.13, stem);
+      for (let index = 0; index < count(3); index++) leaf(out, [0, 0, height * 0.2 * (index + 1)], turn + index * 2.1, height * 0.08, height * 0.3, height * 0.08, leafColor);
+      if (grown) lump(out, [0, 0, height], height * 0.28, height * 0.08, accent, 8);
+      else lump(out, [0, 0, height], height * 0.08, height * 0.1, leafColor, 5);
+      break;
+    }
+    case 'caps': {
+      for (let index = 0; index < count(3); index++) {
+        const at = [Math.cos(turn + index * 2.1) * height * 0.35, Math.sin(turn + index * 2.1) * height * 0.35, 0];
+        const tall = height * (0.6 + 0.2 * (index % 2));
+        post(out, at, tall, 0.18, leafColor);
+        lump(out, [at[0], at[1], tall], height * (grown ? 0.35 : 0.18), height * 0.18, grown ? accent : leafColor, 7);
+      }
+      break;
+    }
+    case 'tree': {
+      post(out, [0, 0, 0], height * 0.55, 0.35, colorOf(TRUNK_COLOR));
+      lump(out, [0, 0, height * 0.65], height * 0.38, height * 0.45, leafColor, 7);
+      if (grown) for (let index = 0; index < count(6); index++) lump(out, [Math.cos(turn + index * 1.05) * height * 0.33, Math.sin(turn + index * 1.05) * height * 0.33, height * (0.6 + (index % 2) * 0.12)], height * 0.06, height * 0.08, accent, 5);
+      break;
+    }
+    case 'pad': {
+      for (let index = 0; index < count(3); index++) lump(out, [Math.cos(turn + index * 2.1) * height * 0.45, Math.sin(turn + index * 2.1) * height * 0.45, 0], height * 0.35, 0.12, leafColor, 8);
+      if (grown) lump(out, [0, 0, 0.2], height * 0.2, height * 0.35, accent, 6);
+      break;
+    }
+    default:
+      lump(out, [0, 0, 0], height * 0.3, height * 0.5, leafColor);
+  }
+}
+
+// The "?" tag on a seedling that will be something new
+let tagTexture = null;
+function tagMaterial() {
+  if (!tagTexture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#f6f4ee';
+    context.fillRect(0, 0, 64, 64);
+    context.fillStyle = '#2a2a28';
+    context.font = 'bold 48px Georgia, serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText('?', 32, 36);
+    tagTexture = new THREE.CanvasTexture(canvas);
+  }
+  return new THREE.MeshBasicMaterial({ map: tagTexture, side: THREE.DoubleSide });
+}
+
+// Plant material: vertex colours, an instance tint, and a height weighted sway with each plant's own phase
+function plantMaterial() {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = sharedUniforms.uTime;
+    shader.uniforms.uEffects = sharedUniforms.uEffects;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+uniform float uTime;
+uniform float uEffects;
+attribute float aPhase;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+float plantWeight = min(1.0, position.z * ${SWAY_PER_MM.toFixed(3)});
+transformed.x += sin(uTime * ${SWAY_SPEED.toFixed(3)} + aPhase) * ${PLANT_SWAY_MM.toFixed(3)} * plantWeight * uEffects;
+transformed.y += cos(uTime * ${(SWAY_SPEED * 0.8).toFixed(3)} + aPhase * 1.3) * ${(PLANT_SWAY_MM * 0.6).toFixed(3)} * plantWeight * uEffects;`);
+  };
+  return material;
+}
+
+export function createPlants(view, light = false) {
+  const group = new THREE.Group();
+  view.scene.add(group);
+  const rings = new THREE.Group();
+  view.scene.add(rings);
+  const material = plantMaterial();
+  const geometries = new Map();
+  const detail = light ? PLANT_LIGHT_SHARE : 1;
+  let shown = 0;
+
+  // Geometry of a crop at a stage, built once
+  function geometryOf(cropId, stage, sprout) {
+    const key = `${cropId}:${stage}:${sprout ? 1 : 0}`;
+    if (!geometries.has(key)) {
+      const crop = cropById(cropId);
+      const out = soup();
+      const rng = makeRng(hashString(key));
+      if (sprout) {
+        const pale = { ...crop, leaf: SPROUT_COLOR };
+        if (stage === 'grown') lump(out, [0, 0, 1.4], 0.9, 1.6, colorOf(SPROUT_COLOR), 6);
+        seedling(out, pale, rng);
+        post(out, [0.9, 0, 0], TAG_MM[2], 0.07, colorOf(TRUNK_COLOR));
+      } else if (stage === 'seedling') seedling(out, crop, rng);
+      else form(out, crop, stage === 'grown' ? 1 : MIDDLE_SHARE, stage === 'grown', rng, detail);
+      geometries.set(key, out.geometry());
+    }
+    return geometries.get(key);
+  }
+
+  const clearGroup = (target) => {
+    for (const child of [...target.children]) {
+      target.remove(child);
+      if (child.geometry) child.geometry.dispose();
+      if (child.isInstancedMesh) child.dispose();
+    }
+  };
+
+  return {
+    group,
+    // plants: [{x, y, z, pitch, crop, share, sprout, seed}]
+    set(plants) {
+      clearGroup(group);
+      const buckets = new Map();
+      for (const plant of plants) {
+        if (!cropById(plant.crop)) continue;
+        const stage = stageOf(plant.share);
+        const key = `${plant.crop}:${stage}:${plant.sprout ? 1 : 0}`;
+        if (!buckets.has(key)) buckets.set(key, { crop: plant.crop, stage, sprout: plant.sprout, list: [] });
+        buckets.get(key).list.push(plant);
+      }
+      const matrix = new THREE.Matrix4();
+      const tags = [];
+      for (const bucket of buckets.values()) {
+        const mesh = new THREE.InstancedMesh(geometryOf(bucket.crop, bucket.stage, bucket.sprout), material, bucket.list.length);
+        const phases = new Float32Array(bucket.list.length);
+        bucket.list.forEach((plant, index) => {
+          const rng = makeRng(plant.seed >>> 0);
+          const scale = SCALE_RANGE[0] + (SCALE_RANGE[1] - SCALE_RANGE[0]) * rng.next();
+          const tall = HEIGHT_RANGE[0] + (HEIGHT_RANGE[1] - HEIGHT_RANGE[0]) * rng.next();
+          const jitter = plant.pitch * JITTER_SHARE;
+          // Middle plants grow on toward grown, so a bed is never all one size
+          const growing = bucket.stage === 'middle' ? 0.8 + 0.2 * ((plant.share - CROP_STAGES[0]) / (CROP_STAGES[1] - CROP_STAGES[0])) : 1;
+          const lean = ((rng.next() * 2 - 1) * LEAN_DEG * Math.PI) / 180;
+          const quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, ((rng.next() * 2 - 1) * LEAN_DEG * Math.PI) / 360, rng.next() * Math.PI * 2));
+          const position = new THREE.Vector3(plant.x + (rng.next() * 2 - 1) * jitter, plant.y + (rng.next() * 2 - 1) * jitter, plant.z);
+          matrix.compose(position, quaternion, new THREE.Vector3(scale * growing, scale * growing, scale * tall * growing));
+          mesh.setMatrixAt(index, matrix);
+          const shift = 1 + (rng.next() * 2 - 1) * HUE_JITTER;
+          mesh.setColorAt(index, new THREE.Color(shift, 1 + (rng.next() * 2 - 1) * HUE_JITTER, 2 - shift));
+          phases[index] = rng.next() * Math.PI * 2;
+          if (bucket.sprout) tags.push(position);
+        });
+        mesh.geometry = mesh.geometry.clone();
+        mesh.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+        mesh.castShadow = true;
+        group.add(mesh);
+      }
+      if (tags.length > 0) {
+        const tag = new THREE.InstancedMesh(new THREE.PlaneGeometry(TAG_MM[0], TAG_MM[1]), tagMaterial(), tags.length);
+        tags.forEach((spot, index) => {
+          matrix.compose(new THREE.Vector3(spot.x + 0.9, spot.y, spot.z + TAG_MM[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1));
+          tag.setMatrixAt(index, matrix);
+        });
+        group.add(tag);
+      }
+      shown = plants.length;
+      view.requestRender();
+    },
+    // Soft circles on a plot's slots; picked is the slot under the pointer or chosen
+    setSlots(slots, picked = -1) {
+      clearGroup(rings);
+      if (!slots || slots.length === 0) {
+        view.requestRender();
+        return;
+      }
+      const half = slots[0].pitch / 2;
+      const plain = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: RING_OPACITY[0], depthWrite: false });
+      const bright = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: RING_OPACITY[1], depthWrite: false });
+      const ring = new THREE.RingGeometry(half * RING_MM[0], half * RING_MM[1], 24);
+      for (const slot of slots) {
+        const mesh = new THREE.Mesh(ring, slot.index === picked ? bright : plain);
+        mesh.position.set(slot.x, slot.y, slot.z + 0.06);
+        rings.add(mesh);
+      }
+      view.requestRender();
+    },
+    swaying: () => shown > 0 && sharedUniforms.uEffects.value > 0,
+    setShown(on) {
+      group.visible = on;
+      rings.visible = on;
+      view.requestRender();
+    },
+  };
+}

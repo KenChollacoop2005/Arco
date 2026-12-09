@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC } from '../config.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS } from '../config.js';
 import { residentCapacity } from '../core/catalog.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
@@ -22,8 +22,8 @@ import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
 import { emptyWiring, parseWiring } from '../core/wiring.js';
 import { supplyTotals } from '../core/services.js';
-import { isPlot, slotCount } from '../core/plots.js';
-import { nextPlotId } from '../core/garden.js';
+import { isPlot } from '../core/plots.js';
+import { createFarm } from './farm.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -79,18 +79,9 @@ export function setupArcology(app, hooks) {
   let coreCell = ARCOLOGY_CORE.cell;
   let pendingSkin = null;
   // Plot slots and pauses by plot id; modules carry only the id, so undo never loses a planting
-  const gardens = new Map();
-  const gardenOf = (instance) => {
-    if (!instance || instance.pid === undefined) return null;
-    if (!gardens.has(instance.pid)) gardens.set(instance.pid, { plot: [], pa: null });
-    const garden = gardens.get(instance.pid);
-    const count = slotCount(instance);
-    if (garden.plot.length !== count) garden.plot = Array.from({ length: count }, (unused, index) => garden.plot[index] ?? null);
-    return garden;
-  };
-  const newPlotId = () => nextPlotId([...gardens.keys(), ...modulesNow().map((instance) => instance.pid || 0)]);
+  const farm = createFarm();
   // A new piece locks its look; a new plot takes the next plot id
-  const stampPiece = (instance) => ({ ...stampLook(instance), ...(isPlot(instance) ? { pid: newPlotId() } : {}) });
+  const stampPiece = (instance) => ({ ...stampLook(instance), ...(isPlot(instance) ? { pid: farm.newPlotId(modulesNow()) } : {}) });
 
   const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
   const liveResidents = () => (data ? data.residents : []);
@@ -214,21 +205,6 @@ export function setupArcology(app, hooks) {
     return piece.skin ? dressed(looked, piece.skin) : looked;
   });
 
-  // Plot slots from a plan; plots from before farming get an id and empty slots. True when any id was new
-  function loadGardens(modules, pieces) {
-    gardens.clear();
-    for (const piece of pieces) if (piece.pid !== undefined) gardens.set(piece.pid, { plot: (piece.plot || []).map((slot) => (slot ? { ...slot } : null)), pa: piece.pa ?? null });
-    let added = false;
-    for (const instance of modules) {
-      if (!isPlot(instance)) continue;
-      if (instance.pid === undefined) {
-        instance.pid = nextPlotId([...gardens.keys()]);
-        added = true;
-      }
-      gardenOf(instance);
-    }
-    return added;
-  }
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
@@ -254,7 +230,7 @@ export function setupArcology(app, hooks) {
     const known = new Set(puzzle.tray.map((entry) => entry.key));
     const kept = knownPart(plan, known);
     const modules = withPlanLooks(layoutModules(puzzle, planLayout(kept)), kept.pieces);
-    const newPlots = loadGardens(modules, kept.pieces);
+    const newPlots = farm.load(modules, kept.pieces);
     const homes = recordsFor(kept);
     hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, parseWiring(kept.wires) || emptyWiring(), stampPiece), records: homes });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
@@ -279,12 +255,7 @@ export function setupArcology(app, hooks) {
       if (Number.isInteger(instance.look)) piece.look = instance.look;
       if (instance.skin) piece.skin = instance.skin;
       // Plots carry their id, slots and pause
-      const garden = gardenOf(instance);
-      if (garden) {
-        piece.pid = instance.pid;
-        piece.plot = garden.plot.map((slot) => (slot ? { ...slot } : null));
-        if (garden.pa !== null) piece.pa = garden.pa;
-      }
+      Object.assign(piece, farm.pieceFields(instance));
     }
     return { pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS };
   }
@@ -298,7 +269,10 @@ export function setupArcology(app, hooks) {
       const text = JSON.stringify(plan);
       if (text === lastSaved) return;
       const result = await hooks.api.saveArcologyDraft(plan);
-      if (result.ok) lastSaved = text;
+      if (result.ok) {
+        lastSaved = text;
+        farm.applyTimes(plan, result.data.times, result.data.now);
+      }
     }, DRAFT_SAVE_MS);
   }
 
@@ -314,6 +288,7 @@ export function setupArcology(app, hooks) {
       }
       const first = !data;
       data = result.data;
+      farm.setCrops(data.crops, data.now);
       if (!show) return;
       let plan = data.arcology.draft || data.arcology.filed;
       if (!plan) {
@@ -694,5 +669,45 @@ export function setupArcology(app, hooks) {
     return new Set(plan ? Object.entries(plan.residents).filter(([, home]) => home !== null).map(([key]) => key) : []);
   }
 
-  return { refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, refreshSupply: () => here() && renderSupply(), state: () => data };
+  // A grown "?" seedling: the server checks the recipe and rolls the chance; found crops go in the Field Journal
+  let claiming = false;
+  async function claim(instance, index) {
+    if (!here() || !data || claiming || instance.pid === undefined) return null;
+    claiming = true;
+    clearTimeout(saveTimer);
+    const plan = currentPlan();
+    const result = await hooks.api.claimCrop(plan, instance.pid, index);
+    claiming = false;
+    if (!result.ok) {
+      stateLine.textContent = COPY.claimRefused[result.error] || COPY.claimFailed;
+      queueSave();
+      return null;
+    }
+    lastSaved = '';
+    farm.applyTimes(plan, result.data.times, result.data.now);
+    farm.setSlot(instance.pid, index, result.data.slot);
+    farm.setCrops(result.data.crops, result.data.now);
+    stateLine.textContent = fill(result.data.found ? COPY.claimFound : COPY.claimMissed, { name: (COPY.crops[result.data.crop] || {}).name || result.data.crop });
+    if (hooks.claimed) hooks.claimed(result.data);
+    queueSave();
+    return result.data;
+  }
+
+  // Growth: pauses follow water, seedlings sprout; a change goes to the draft
+  function growTick() {
+    if (!here() || !data) return;
+    if (farm.tick(modulesNow(), hooks.flows ? hooks.flows() : null)) queueSave();
+  }
+  setInterval(growTick, GARDEN_TICK_MS);
+
+  return {
+    refuseMove, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim,
+    gardenChanged: () => queueSave(),
+    refreshSupply: () => {
+      if (!here()) return;
+      renderSupply();
+      growTick();
+    },
+    state: () => data,
+  };
 }

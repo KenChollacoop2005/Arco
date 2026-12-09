@@ -1,0 +1,241 @@
+import { CROP_STARTERS } from '../config.js';
+import { isPlot, plotTypeOf, slotCount, slotLayout } from '../core/plots.js';
+import { nextPlotId, pauseGarden, resumeGarden } from '../core/garden.js';
+import { cropById, growthOf, stageOf, timeLeft, knownCrops } from '../core/crops.js';
+import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
+
+// Garden state in the browser: slots by plot id, planting, growth ticks, water pauses and "?" seedlings
+const RECENT_MAX = 6; // seeds kept in the recent row
+const SERVED = 'full'; // water status of a fully served plot
+
+export function createFarm(hooks) {
+  const gardens = new Map();
+  let offset = 0;
+  let crops = { found: [], tries: {} };
+  const recent = [];
+  const listeners = [];
+
+  const now = () => Date.now() + offset;
+  const changed = () => {
+    for (const listener of listeners) listener();
+  };
+
+  // A plot's garden, sized to its slots; null for other pieces
+  function gardenOf(instance) {
+    if (!instance || instance.pid === undefined) return null;
+    if (!gardens.has(instance.pid)) gardens.set(instance.pid, { plot: [], pa: null });
+    const garden = gardens.get(instance.pid);
+    const count = slotCount(instance);
+    if (garden.plot.length !== count) garden.plot = Array.from({ length: count }, (unused, index) => garden.plot[index] ?? null);
+    return garden;
+  }
+  const newPlotId = (modules) => nextPlotId([...gardens.keys(), ...modules.map((instance) => instance.pid || 0)]);
+
+  // Plot slots from a plan; plots from before farming get an id and empty slots. True when any id was new
+  function load(modules, pieces) {
+    gardens.clear();
+    for (const piece of pieces) if (piece.pid !== undefined) gardens.set(piece.pid, { plot: (piece.plot || []).map((slot) => (slot ? { ...slot } : null)), pa: piece.pa ?? null });
+    let added = false;
+    for (const instance of modules) {
+      if (!isPlot(instance)) continue;
+      if (instance.pid === undefined) {
+        instance.pid = nextPlotId([...gardens.keys()]);
+        added = true;
+      }
+      gardenOf(instance);
+    }
+    changed();
+    return added;
+  }
+
+  // A plan piece's garden fields
+  function pieceFields(instance) {
+    const garden = gardenOf(instance);
+    if (!garden) return {};
+    return { pid: instance.pid, plot: garden.plot.map((slot) => (slot ? { ...slot } : null)), ...(garden.pa !== null ? { pa: garden.pa } : {}) };
+  }
+
+  // Server times for the plan that was sent; slots changed since keep their own until the next save
+  function applyTimes(sent, times, serverNow) {
+    if (Number.isFinite(serverNow)) offset = serverNow - Date.now();
+    for (const piece of sent.pieces) {
+      const stamped = times && times[piece.pid];
+      const garden = gardens.get(piece.pid);
+      if (!stamped || !garden) continue;
+      stamped.forEach((entry, index) => {
+        const local = garden.plot[index];
+        const was = piece.plot[index];
+        if (!entry || !local || !was || local.c !== was.c || (local.q || 0) !== (was.q || 0)) return;
+        local.t = entry[0];
+        if (entry[1] > 0) local.d = entry[1];
+        else delete local.d;
+      });
+    }
+    changed();
+  }
+
+  const knownSet = () => new Set(knownCrops(crops.found.map((entry) => entry.crop)));
+  const foundSet = () => new Set(crops.found.map((entry) => entry.crop));
+
+  // Plants a known crop in an empty slot; wet crops only in a tray. Returns a reason, or '' when planted
+  function plant(instance, index, cropId) {
+    const garden = gardenOf(instance);
+    const crop = cropById(cropId);
+    if (!garden || !crop || index < 0 || index >= garden.plot.length) return 'none';
+    if (garden.plot[index]) return 'taken';
+    if (!knownSet().has(cropId)) return 'unknown';
+    if (crop.wet && plotTypeOf(instance) !== 'hydro') return 'wet';
+    garden.plot[index] = { c: cropId, t: now() };
+    recent.splice(0, recent.length, cropId, ...recent.filter((id) => id !== cropId).slice(0, RECENT_MAX - 1));
+    changed();
+    return '';
+  }
+
+  // Fills every empty slot of a plot; count planted
+  function fill(instance, cropId) {
+    const garden = gardenOf(instance);
+    if (!garden) return 0;
+    let planted = 0;
+    garden.plot.forEach((slot, index) => {
+      if (!slot && plant(instance, index, cropId) === '') planted += 1;
+    });
+    return planted;
+  }
+
+  // Takes a plant or seedling out
+  function clear(instance, index) {
+    const garden = gardenOf(instance);
+    if (!garden || !garden.plot[index]) return false;
+    garden.plot[index] = null;
+    changed();
+    return true;
+  }
+
+  const watered = (flows, id) => {
+    const report = flows && flows.services && flows.services.water && flows.services.water.consumers ? flows.services.water.consumers[id] : null;
+    return !report || report.status === SERVED;
+  };
+
+  // One growth tick: pauses follow water, empty slots whose grown neighbours match a recipe sprout a "?"; true when the plan changed
+  function tick(modules, flows) {
+    const time = now();
+    let dirty = false;
+    const plots = modules.filter((instance) => isPlot(instance) && instance.pid !== undefined);
+    if (flows && flows.services) {
+      for (const instance of plots) {
+        const garden = gardenOf(instance);
+        const wet = watered(flows, instance.id);
+        if (!wet && garden.pa === null) {
+          pauseGarden(garden, time);
+          dirty = true;
+        } else if (wet && garden.pa !== null) {
+          resumeGarden(garden, time);
+          dirty = true;
+        }
+      }
+    }
+    const facts = plotFacts(plots);
+    const found = foundSet();
+    const slotAt = (pid, index) => (gardens.get(pid) || { plot: [] }).plot[index] || null;
+    const grownBy = (slot, pid) => growthOf(slot, time, (gardens.get(pid) || {}).pa ?? null) >= 1;
+    for (const plot of facts) {
+      const garden = gardens.get(plot.pid);
+      garden.plot.forEach((slot, index) => {
+        if (slot) return;
+        const match = matchAt(facts, plot, index, slotAt, grownBy);
+        if (!match || found.has(match.crop) || CROP_STARTERS.includes(match.crop)) return;
+        const last = (crops.tries[match.crop] || {}).last;
+        if (last && last === tryKey(plot.pid, index, match.parents)) return;
+        if (cropById(match.crop).wet && plot.type !== 'hydro') return;
+        garden.plot[index] = { c: match.crop, t: time, q: 1 };
+        dirty = true;
+      });
+    }
+    if (dirty) changed();
+    return dirty;
+  }
+
+  // What a plot holds at a glance: crops with counts, stages, empty slots, seedlings, pause
+  function summary(instance) {
+    const garden = gardenOf(instance);
+    if (!garden) return null;
+    const time = now();
+    const byCrop = new Map();
+    let empty = 0;
+    let seedlings = 0;
+    let seedlingsGrown = 0;
+    for (const slot of garden.plot) {
+      if (!slot) {
+        empty += 1;
+        continue;
+      }
+      const share = growthOf(slot, time, garden.pa);
+      if (slot.q === 1) {
+        seedlings += 1;
+        if (share >= 1) seedlingsGrown += 1;
+        continue;
+      }
+      if (!byCrop.has(slot.c)) byCrop.set(slot.c, { crop: slot.c, count: 0, grown: 0, left: Infinity, share: 1 });
+      const entry = byCrop.get(slot.c);
+      entry.count += 1;
+      if (share >= 1) entry.grown += 1;
+      else {
+        entry.left = Math.min(entry.left, timeLeft(slot, time, garden.pa));
+        entry.share = Math.min(entry.share, share);
+      }
+    }
+    const list = [...byCrop.values()].map((entry) => ({ ...entry, stage: entry.grown === entry.count ? 'grown' : stageOf(entry.share) }));
+    return { crops: list, empty, seedlings, seedlingsGrown, paused: garden.pa !== null, type: plotTypeOf(instance) };
+  }
+
+  // Every plant to draw: spot, crop, growth, its seed for variation; seedlings marked
+  function plantsOf(modules) {
+    const time = now();
+    const list = [];
+    for (const instance of modules) {
+      const garden = isPlot(instance) ? gardenOf(instance) : null;
+      if (!garden) continue;
+      const slots = slotLayout(instance);
+      garden.plot.forEach((slot, index) => {
+        if (!slot || !slots[index]) return;
+        list.push({ ...slots[index], pid: instance.pid, module: instance.id, crop: slot.c, share: growthOf(slot, time, garden.pa), sprout: slot.q === 1, seed: instance.pid * 97 + index * 13 + 7 });
+      });
+    }
+    return list;
+  }
+
+  return {
+    gardens,
+    gardenOf,
+    newPlotId,
+    load,
+    pieceFields,
+    applyTimes,
+    plant,
+    fill,
+    clear,
+    tick,
+    summary,
+    plantsOf,
+    now,
+    recent: () => [...recent],
+    known: () => [...knownSet()],
+    found: () => crops.found,
+    setCrops(next, serverNow) {
+      crops = { found: (next && next.found) || [], tries: (next && next.tries) || {} };
+      if (Number.isFinite(serverNow)) offset = serverNow - Date.now();
+      changed();
+    },
+    crops: () => crops,
+    // A claim's answer: the slot as the server keeps it
+    setSlot(pid, index, slot) {
+      const garden = gardens.get(pid);
+      if (!garden || index < 0 || index >= garden.plot.length) return;
+      garden.plot[index] = slot ? { ...slot } : null;
+      changed();
+    },
+    onChange: (listener) => listeners.push(listener),
+    slotAt: (pid, index) => (gardens.get(pid) || { plot: [] }).plot[index] || null,
+    hooks,
+  };
+}

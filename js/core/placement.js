@@ -2,7 +2,7 @@ import { groupCarried } from './supports.js';
 import { streamReason } from './stream.js';
 import { MAX_MODULES, PLOT_TYPES } from '../config.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf } from './plots.js';
+import { basicPlotOf, isPlot } from './plots.js';
 import {
   SIDES,
   claimedCells,
@@ -184,11 +184,12 @@ function anythingAbove(world, instance, top) {
   return false;
 }
 
-function capBelow(world, instance, strict) {
+// In the Arcology a plot may be shaded by pieces above it, never with one resting on it
+function capBelow(world, instance, strict, arcology = false) {
   for (const [cellX, cellY] of instanceCells(instance)) {
     for (let level = instance.z - 1; level >= 0; level--) {
       const other = moduleAt(world, cellX, cellY, level);
-      if (other && other.id !== instance.id && strictCap(other, strict)) return true;
+      if (other && other.id !== instance.id && strictCap(other, strict) && !(arcology && isPlot(other))) return true;
     }
   }
   return false;
@@ -309,7 +310,7 @@ export function checkPlacement(world, instance, options = {}) {
   if (strictCap(instance, options.strictCaps) && anythingAbove(world, instance, top)) {
     return { ok: false, reason: 'Top level only' };
   }
-  if (capBelow(world, instance, options.strictCaps)) return { ok: false, reason: 'Nothing can sit over a cap' };
+  if (capBelow(world, instance, options.strictCaps, !!options.arcology)) return { ok: false, reason: 'Nothing can sit over a cap' };
   if (!canSupport(instance)) {
     for (const [cellX, cellY] of cells) {
       const above = moduleAt(world, cellX, cellY, instance.z + instance.h);

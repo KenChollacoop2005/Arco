@@ -50,3 +50,63 @@ export const plotIdsUnique = (pieces) => {
 
 // Next free plot id after every id in use
 export const nextPlotId = (ids) => Math.max(0, ...ids) + 1;
+
+// A plot short of water pauses its plants from now
+export function pauseGarden(garden, now) {
+  if (garden.pa === null || garden.pa === undefined) garden.pa = now;
+}
+
+// Water back: each plant banks the time it waited, from the pause or its planting if later
+export function resumeGarden(garden, now) {
+  if (garden.pa === null || garden.pa === undefined) return;
+  for (const slot of garden.plot) {
+    if (!slot || !Number.isFinite(slot.t)) continue;
+    const waited = Math.max(0, now - Math.max(garden.pa, slot.t));
+    if (waited > 0) slot.d = (slot.d || 0) + waited;
+  }
+  garden.pa = null;
+}
+
+// Times the server keeps: a plant already stored keeps its planted-at, a new one is stamped now; browser times are ignored
+// Banked pause may only grow and never passes the time since planting. Returns the stamped plan and the times by plot id
+export function stampGardens(plan, stored, now) {
+  const before = new Map();
+  for (const piece of (stored && stored.pieces) || []) {
+    if (piece.pid === undefined) continue;
+    (piece.plot || []).forEach((slot, index) => {
+      if (slot && Number.isFinite(slot.t)) before.set(`${piece.pid}:${index}:${slot.c}`, slot);
+    });
+  }
+  const times = {};
+  const pieces = plan.pieces.map((piece) => {
+    if (piece.pid === undefined || !piece.plot) return piece;
+    const plot = piece.plot.map((slot, index) => {
+      if (!slot) return null;
+      const kept = before.get(`${piece.pid}:${index}:${slot.c}`);
+      const planted = kept ? kept.t : now;
+      const banked = Math.min(Math.max(0, now - planted), Math.max(kept ? kept.d || 0 : 0, kept ? slot.d || 0 : 0));
+      return { c: slot.c, t: planted, ...(banked > 0 ? { d: banked } : {}), ...(slot.q === 1 ? { q: 1 } : {}) };
+    });
+    times[piece.pid] = plot.map((slot) => (slot ? [slot.t, slot.d || 0] : null));
+    const pa = piece.pa !== undefined ? Math.min(piece.pa, now) : undefined;
+    return { ...piece, plot, ...(pa !== undefined ? { pa } : {}) };
+  });
+  return { plan: { ...plan, pieces }, times };
+}
+
+// Garden problems in a plan: a crop not known yet, a wet crop outside a tray, a "?" with no recipe
+// known: crop ids the player may plant; typeOf(piece): its plot type or null; recipeOk(id): true when the crop can sprout
+export function gardenProblems(plan, known, typeOf, wetOf, recipeOk) {
+  const problems = new Set();
+  for (const piece of plan.pieces) {
+    if (!piece.plot) continue;
+    const type = typeOf(piece);
+    if (!type) problems.add('not-a-plot');
+    for (const slot of piece.plot) {
+      if (!slot) continue;
+      if (slot.q === 1 ? !recipeOk(slot.c) : !known.has(slot.c)) problems.add('unknown-crop');
+      if (wetOf(slot.c) && type !== 'hydro') problems.add('wet-crop');
+    }
+  }
+  return [...problems];
+}

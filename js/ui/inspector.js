@@ -477,6 +477,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
     header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks);
+    const plot = placed && state.plotBlock ? state.plotBlock(variant) : null;
+    if (plot) body.append(plot);
     needsDrawer(state, variant, placed);
     connectionsDrawer(state, variant, placed);
     if (placed && WALKING_ENABLED) walkingDrawer(state, variant);

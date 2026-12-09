@@ -692,6 +692,63 @@ export const PLOT_LOOK = {
 export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
 export const PLOT_WEAR_MAX = 3; // most worn notches on a rim
 export const PLOT_TONES = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // wood tones a plot rim picks from
+
+// Crops (Run G1): every value is a draft; names and hints are in ui/copy.js
+// Row: id, tier, grow minutes, form, leaf colour, accent colour, grown height mm, recipe, wet (hydroponic only)
+// Recipe: near (exact grown neighbours by crop), and optional light, height and plot conditions
+export const CROP_STARTERS = ['wheat', 'bean', 'mint']; // a grain, a bean and an herb every player knows
+export const CROP_ROWS = [
+  ['wheat', 0, 5, 'grass', 0x8fa04a, 0xd9b45a, 6.5, null],
+  ['bean', 0, 6, 'vine', 0x4f8a3c, 0x7d5a3a, 6, null],
+  ['mint', 0, 5, 'leafy', 0x5aa363, 0x9fd18f, 3.6, null],
+  ['barley', 1, 6, 'grass', 0x9aa452, 0xe0c470, 6, { near: { wheat: 2 } }],
+  ['pea', 1, 7, 'vine', 0x63a046, 0xb8d77a, 5.5, { near: { bean: 2 } }],
+  ['basil', 1, 6, 'leafy', 0x3f8f45, 0x6cbf5f, 4, { near: { mint: 2 } }],
+  ['oat', 1, 8, 'grass', 0xa3a866, 0xe8dca0, 6.5, { near: { wheat: 1, mint: 1 } }],
+  ['lentil', 1, 8, 'bush', 0x6f9447, 0xb08850, 3.8, { near: { bean: 1, wheat: 1 } }],
+  ['chive', 1, 7, 'reed', 0x4d9a52, 0xc7a0d8, 4.5, { near: { mint: 1, bean: 1 } }],
+  ['rye', 1, 9, 'grass', 0x86924a, 0xb09a5a, 7.5, { near: { wheat: 3 } }],
+  ['clover', 1, 10, 'flower', 0x4f9a4a, 0xe8e2ef, 2.8, { near: { mint: 3 } }],
+  ['corn', 2, 14, 'stalk', 0x5d9a3f, 0xf0c64a, 10, { near: { wheat: 2, bean: 1 } }],
+  ['squash', 2, 16, 'vine', 0x4b8a3a, 0xe58a2a, 4.5, { near: { pea: 2, bean: 1 } }],
+  ['tomato', 2, 15, 'bush', 0x4a8b3b, 0xd8452f, 6.5, { near: { basil: 2, pea: 1 } }],
+  ['lettuce', 2, 11, 'leafy', 0x8cc36a, 0xc7e39a, 3.4, { near: { mint: 2, chive: 1 } }],
+  ['carrot', 2, 13, 'root', 0x5f9f45, 0xe8812e, 4, { near: { oat: 1, lentil: 1 } }],
+  ['sunflower', 2, 18, 'flower', 0x5b8f3c, 0xf2c230, 11, { near: { barley: 1, clover: 1 } }],
+  ['rice', 2, 17, 'grass', 0x7fb35a, 0xe9e3c4, 5.5, { near: { rye: 2, mint: 1 }, plot: 'farmplot' }],
+  ['onion', 2, 12, 'root', 0x6aa358, 0xc58bb0, 4.2, { near: { chive: 2 } }],
+  ['strawberry', 2, 14, 'bush', 0x3f8a40, 0xe23a4a, 3, { near: { clover: 2, bean: 1 } }],
+  ['potato', 2, 19, 'bush', 0x5e8c43, 0xf1ede0, 4.6, { near: { lentil: 2, oat: 1 } }],
+  ['pepper', 3, 26, 'bush', 0x3f7f3a, 0xd23a2a, 6, { near: { tomato: 1, basil: 1 }, light: 'open' }],
+  ['sage', 3, 24, 'leafy', 0x8aa38a, 0xb6c7b0, 4.2, { near: { mint: 1, basil: 1, chive: 1 }, height: 'low' }],
+  ['ginger', 3, 32, 'reed', 0x5c9a4f, 0xe0b45a, 6.5, { near: { carrot: 1, onion: 1 }, light: 'partial' }],
+  ['mushroom', 3, 28, 'caps', 0xd8cbb4, 0x9a6a4a, 3.2, { near: { oat: 2 }, light: 'shade' }],
+  ['kale', 3, 22, 'leafy', 0x3d6f4f, 0x6a5a8a, 5, { near: { lettuce: 2, chive: 1 } }],
+  ['eggplant', 3, 36, 'bush', 0x4a7f3f, 0x5a2e6a, 6.5, { near: { tomato: 2, squash: 1 } }],
+  ['melon', 3, 40, 'vine', 0x4f8f3a, 0xa8c85a, 4.2, { near: { squash: 2, strawberry: 1 }, light: 'open' }],
+  ['lavender', 3, 30, 'flower', 0x7f9a7a, 0x9a7ad0, 5.5, { near: { clover: 2, basil: 1 }, height: 'low' }],
+  ['watercress', 3, 25, 'leafy', 0x5fae5a, 0xd8eccf, 3, { near: { lettuce: 1, mint: 1 }, plot: 'hydro' }, true],
+  ['sorghum', 3, 44, 'stalk', 0x6c9440, 0xa3442a, 11, { near: { corn: 2, rye: 1 } }],
+  ['tea', 3, 34, 'bush', 0x2f6a3a, 0xf0ead8, 5, { near: { basil: 1, chive: 2 }, light: 'partial', height: 'low' }],
+  ['saffron', 4, 75, 'flower', 0x6d8f5a, 0xb35ad8, 4.5, { near: { lavender: 2, sunflower: 1 }, height: 'high' }],
+  ['wasabi', 4, 100, 'leafy', 0x4c8f5c, 0x9fd8a0, 4, { near: { watercress: 2, ginger: 1 }, light: 'shade', plot: 'hydro' }, true],
+  ['truffle', 4, 110, 'caps', 0x6a5444, 0x2e2420, 2.4, { near: { mushroom: 3, oat: 1 }, light: 'shade', plot: 'farmplot' }],
+  ['vanilla', 4, 90, 'vine', 0x4f8a45, 0xf3ecc2, 7, { near: { pepper: 1, tea: 1, melon: 1 }, light: 'partial' }],
+  ['cacao', 4, 120, 'tree', 0x3f6f3a, 0xa0522d, 11, { near: { eggplant: 1, kale: 1, sorghum: 1 } }],
+  ['lotus', 4, 85, 'pad', 0x4f9a5a, 0xf2a6c0, 3.2, { near: { rice: 2, watercress: 1 }, plot: 'hydro' }, true],
+  ['apple', 4, 105, 'tree', 0x4d8a3c, 0xd83a30, 12, { near: { strawberry: 2, melon: 1, sunflower: 1 }, height: 'high' }],
+  ['moonflower', 5, 180, 'flower', 0x4f7f6a, 0xeef2ff, 6, { near: { saffron: 1, lotus: 1 }, light: 'shade', height: 'high' }],
+  ['goldrice', 5, 150, 'grass', 0x9ab55a, 0xf0c040, 6, { near: { rice: 6, wheat: 2 }, light: 'open', plot: 'farmplot' }],
+  ['dragonfruit', 5, 200, 'caps', 0x5a9a5a, 0xe0407a, 7.5, { near: { cacao: 1, vanilla: 1, pepper: 1 }, light: 'open', height: 'high' }],
+  ['starfruit', 5, 240, 'tree', 0x4a8a40, 0xf0d040, 12.5, { near: { apple: 2, cacao: 1, vanilla: 1 }, light: 'partial' }],
+]; // draft crop tree: 43 crops in 5 tiers past the starters
+export const CROP_CHANCE = { 4: 0.5, 5: 0.5 }; // draft: chance a tier 4 or 5 try succeeds; other tiers are certain
+export const CROP_PITY_TRIES = 3; // the try that always succeeds
+export const CROP_STAGES = [0.34, 1]; // growth shares where seedling turns middle, and middle turns grown
+export const PLANT_SWAY_MM = 0.35; // grown plant sway at the tip
+export const PLANT_LIGHT_SHARE = 0.5; // share of plants the light preset draws
+export const LIGHT_ENCLOSED_SIDES = 3; // filled side cells at a plot's level that make it enclosed
+export const GARDEN_TICK_MS = 4000; // growth check while the Arcology is open
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair

@@ -1,0 +1,474 @@
+import { CROP_STAGES } from '../config.js';
+import { COPY } from './copy.js';
+import { isPlot, slotLayout, plotTypeOf } from '../core/plots.js';
+import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
+
+// Garden mode: plots are the only clickable things, the camera glides between them, a seed stays held like a brush
+const STRIP_GAP_PX = 36; // seed strip sits this far under the plot on screen
+const STRIP_EDGE_PX = 12; // seed strip keeps this far from the stage edges
+const TIP_OFFSET_PX = 14; // hover tip offset from the pointer
+const SLOT_HIT_SHARE = 0.6; // slot picked within this share of its pitch
+const TIERS = [1, 2, 3, 4, 5]; // tier filter buttons past All
+const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
+const MINUTE_MS = 60000;
+const HOUR_MIN = 60;
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+// Plain time text: under a minute, minutes, or hours and minutes
+export function timeText(ms) {
+  const minutes = Math.ceil(ms / MINUTE_MS);
+  if (minutes <= 0) return COPY.gardenNow;
+  if (minutes < HOUR_MIN) return fill(COPY.gardenMinutes, { count: minutes });
+  const rest = minutes % HOUR_MIN;
+  return rest ? fill(COPY.gardenHoursMinutes, { hours: Math.floor(minutes / HOUR_MIN), minutes: rest }) : fill(COPY.gardenHours, { hours: minutes / HOUR_MIN });
+}
+export const cropName = (id) => ((COPY.crops || {})[id] || {}).name || id;
+
+// A crop's small icon: leaf disc with its accent, shaped by its form
+export function cropIcon(id, size = 22) {
+  const crop = cropById(id);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  const hex = (value) => `#${value.toString(16).padStart(6, '0')}`;
+  const shape = (tag, attrs) => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+    svg.append(element);
+  };
+  shape('circle', { cx: 12, cy: 12, r: 11, fill: '#f3f1ea', stroke: '#c9c5bb', 'stroke-width': 1 });
+  if (!crop) return svg;
+  const leaf = hex(crop.leaf);
+  const accent = hex(crop.accent);
+  const forms = {
+    grass: () => { for (const x of [8, 12, 16]) shape('path', { d: `M${x} 19 L${x + 1} 6`, stroke: leaf, 'stroke-width': 2, 'stroke-linecap': 'round' }); shape('ellipse', { cx: 13, cy: 7, rx: 1.6, ry: 3, fill: accent }); },
+    stalk: () => { shape('path', { d: 'M12 20 L12 5', stroke: leaf, 'stroke-width': 2.4 }); shape('ellipse', { cx: 15, cy: 12, rx: 2, ry: 4, fill: accent }); },
+    bush: () => { shape('circle', { cx: 12, cy: 13, r: 6, fill: leaf }); for (const [x, y] of [[9, 11], [15, 12], [12, 16]]) shape('circle', { cx: x, cy: y, r: 1.6, fill: accent }); },
+    vine: () => { shape('path', { d: 'M12 20 C 6 15, 18 11, 12 5', stroke: leaf, 'stroke-width': 2, fill: 'none' }); shape('circle', { cx: 9, cy: 16, r: 2.6, fill: accent }); },
+    leafy: () => { for (const angle of [0, 72, 144, 216, 288]) shape('ellipse', { cx: 12, cy: 8, rx: 2.4, ry: 4.4, fill: angle % 144 ? leaf : accent, transform: `rotate(${angle} 12 12)` }); },
+    root: () => { shape('path', { d: 'M9 6 L11 12 M15 6 L13 12', stroke: leaf, 'stroke-width': 2 }); shape('path', { d: 'M8 12 L16 12 L12 21 Z', fill: accent }); },
+    reed: () => { for (const x of [9, 12, 15]) { shape('path', { d: `M${x} 20 L${x} 8`, stroke: leaf, 'stroke-width': 1.6 }); shape('circle', { cx: x, cy: 7, r: 1.5, fill: accent }); } },
+    flower: () => { shape('path', { d: 'M12 20 L12 10', stroke: leaf, 'stroke-width': 1.8 }); shape('circle', { cx: 12, cy: 9, r: 4.4, fill: accent }); shape('circle', { cx: 12, cy: 9, r: 1.5, fill: leaf }); },
+    caps: () => { shape('path', { d: 'M10 20 L10 13 M15 20 L15 14', stroke: leaf, 'stroke-width': 2 }); shape('path', { d: 'M5 13 Q10 5 15 13 Z', fill: accent }); shape('path', { d: 'M12 14 Q15.5 8 19 14 Z', fill: accent }); },
+    tree: () => { shape('path', { d: 'M12 20 L12 13', stroke: '#6a4a32', 'stroke-width': 2.2 }); shape('circle', { cx: 12, cy: 10, r: 6, fill: leaf }); for (const [x, y] of [[9, 9], [15, 11], [12, 7]]) shape('circle', { cx: x, cy: y, r: 1.3, fill: accent }); },
+    pad: () => { shape('ellipse', { cx: 12, cy: 15, rx: 8, ry: 3.5, fill: leaf }); shape('circle', { cx: 12, cy: 11, r: 3, fill: accent }); },
+  };
+  (forms[crop.form] || forms.bush)();
+  return svg;
+}
+
+// hooks: canvas, rig, moduleView, picker, plants, farm(), changed(), select(id), dim(on), stage
+export function setupGarden(app, hooks) {
+  let focus = null;
+  let seed = null;
+  let picked = -1;
+  let tier = 0;
+  let search = '';
+  let dragging = null;
+  const strip = node('div', 'seed-strip');
+  strip.id = 'seedStrip';
+  strip.hidden = true;
+  strip.setAttribute('role', 'dialog');
+  strip.setAttribute('aria-label', COPY.gardenTitle);
+  const tip = node('div', 'plant-tip');
+  tip.hidden = true;
+  const noteLine = node('p', 'seed-note');
+  noteLine.setAttribute('role', 'status');
+  const note = (text) => {
+    noteLine.textContent = text;
+  };
+  const chip = node('div', 'seed-drag');
+  chip.hidden = true;
+  document.body.append(strip, tip, chip);
+
+  const active = () => app.tool === 'garden';
+  const modules = () => (app.structure ? app.structure.modules : []);
+  const plots = () => modules().filter((instance) => isPlot(instance) && instance.pid !== undefined).sort((first, second) => first.z - second.z || first.y - second.y || first.x - second.x);
+  const focused = () => modules().find((instance) => instance.id === focus) || null;
+  const farm = () => hooks.farm();
+
+  // Slot under the pointer on the focused plot, or -1
+  function slotAt(event) {
+    const plot = focused();
+    if (!plot) return -1;
+    const slots = slotLayout(plot);
+    if (slots.length === 0) return -1;
+    const ray = hooks.picker.rayAt(event);
+    const [ox, oy, oz] = ray.origin;
+    const [dx, dy, dz] = ray.direction;
+    if (Math.abs(dz) < 1e-6) return -1;
+    const reach = (slots[0].z - oz) / dz;
+    const [x, y] = [ox + dx * reach, oy + dy * reach];
+    let best = -1;
+    let gap = slots[0].pitch * SLOT_HIT_SHARE;
+    for (const slot of slots) {
+      const distance = Math.hypot(slot.x - x, slot.y - y);
+      if (distance < gap) {
+        gap = distance;
+        best = slot.index;
+      }
+    }
+    return best;
+  }
+
+  function showSlots() {
+    const plot = focused();
+    hooks.plants.setSlots(plot ? slotLayout(plot) : null, picked);
+  }
+
+  // Strip under the plot on screen, kept on the stage
+  function placeStrip() {
+    const plot = focused();
+    if (!plot || strip.hidden) return;
+    const box = hooks.moduleView.boxOf(plot.id);
+    if (!box) return;
+    const stage = hooks.canvas.getBoundingClientRect();
+    const centre = box.getCenter(box.min.clone());
+    centre.z = box.min.z;
+    const ndc = centre.project(hooks.rig.camera);
+    const x = stage.left + ((ndc.x + 1) / 2) * stage.width;
+    const y = stage.top + ((1 - ndc.y) / 2) * stage.height;
+    const width = strip.offsetWidth;
+    const height = strip.offsetHeight;
+    strip.style.left = `${Math.round(Math.min(stage.right - width - STRIP_EDGE_PX, Math.max(stage.left + STRIP_EDGE_PX, x - width / 2)))}px`;
+    strip.style.top = `${Math.round(Math.min(stage.bottom - height - STRIP_EDGE_PX, Math.max(stage.top + STRIP_EDGE_PX, y + STRIP_GAP_PX)))}px`;
+  }
+
+  function setFocus(id) {
+    focus = id;
+    picked = -1;
+    note('');
+    hooks.select(id);
+    for (const instance of modules()) hooks.moduleView.setState(instance.id, instance.id === id ? hooks.states.selected : isPlot(instance) ? hooks.states.normal : hooks.states.dim);
+    const box = hooks.moduleView.boxOf(id);
+    if (box) hooks.rig.frame(box);
+    renderStrip();
+    showSlots();
+  }
+
+  function enter(id = null) {
+    const list = plots();
+    if (app.mode !== 'arcology' || list.length === 0 || hooks.busy()) return false;
+    app.tool = 'garden';
+    document.body.classList.add('is-garden');
+    hooks.dim(true);
+    strip.hidden = false;
+    setFocus(list.some((instance) => instance.id === id) ? id : list[0].id);
+    hooks.button.setAttribute('aria-pressed', 'true');
+    return true;
+  }
+
+  function leave() {
+    if (!active()) return;
+    app.tool = null;
+    document.body.classList.remove('is-garden');
+    strip.hidden = true;
+    tip.hidden = true;
+    hooks.plants.setSlots(null);
+    for (const instance of modules()) hooks.moduleView.setState(instance.id, instance.id === focus ? hooks.states.selected : hooks.states.normal);
+    hooks.dim(false);
+    hooks.rig.home(false);
+    hooks.button.setAttribute('aria-pressed', 'false');
+    focus = null;
+  }
+
+  // Next or previous plot in a steady order
+  function step(by) {
+    const list = plots();
+    if (list.length === 0) return;
+    const at = Math.max(0, list.findIndex((instance) => instance.id === focus));
+    setFocus(list[(at + by + list.length) % list.length].id);
+  }
+
+  // Held seed into a slot; the strip says why when it cannot
+  function plantInto(index) {
+    const plot = focused();
+    if (!plot || !seed) return;
+    const reason = farm().plant(plot, index, seed);
+    if (reason) {
+      note(COPY.gardenRefused[reason] || '');
+      return;
+    }
+    hooks.changed();
+    renderStrip();
+  }
+
+  // A click while tending: other plots take focus, slots plant or pick, a grown "?" is recorded
+  function click(id, event) {
+    if (!active()) return false;
+    const instance = modules().find((entry) => entry.id === id);
+    if (!instance || !isPlot(instance)) return true;
+    if (id !== focus) {
+      setFocus(id);
+      return true;
+    }
+    const index = slotAt(event);
+    if (index < 0) return true;
+    const slot = farm().slotAt(instance.pid, index);
+    const garden = farm().gardenOf(instance);
+    if (slot && slot.q === 1 && growthOf(slot, farm().now(), garden.pa) >= 1) {
+      hooks.claim(instance, index);
+      return true;
+    }
+    picked = index;
+    if (!slot && seed) plantInto(index);
+    showSlots();
+    renderStrip();
+    return true;
+  }
+
+  // Right click takes out the plant under the pointer
+  function rightClick(event) {
+    if (!active()) return false;
+    const plot = focused();
+    const index = slotAt(event);
+    if (plot && index >= 0 && farm().clear(plot, index)) {
+      hooks.changed();
+      renderStrip();
+    }
+    return true;
+  }
+
+  // Hover: a plant's name and time left, or Grown
+  function hover(event) {
+    if (!active() || dragging) return;
+    const plot = focused();
+    const index = slotAt(event);
+    const slot = plot && index >= 0 ? farm().slotAt(plot.pid, index) : null;
+    if (!slot) {
+      tip.hidden = true;
+      return;
+    }
+    const garden = farm().gardenOf(plot);
+    const share = growthOf(slot, farm().now(), garden.pa);
+    const name = slot.q === 1 ? COPY.gardenUnknown : cropName(slot.c);
+    const state = share >= 1 ? (slot.q === 1 ? COPY.gardenSeedlingReady : COPY.plotGrown) : garden.pa !== null ? COPY.gardenPausedShort : fill(COPY.gardenLeft, { time: timeText(timeLeft(slot, farm().now(), garden.pa)) });
+    tip.replaceChildren(node('strong', '', name), node('span', '', state));
+    tip.style.left = `${event.clientX + TIP_OFFSET_PX}px`;
+    tip.style.top = `${event.clientY + TIP_OFFSET_PX}px`;
+    tip.hidden = false;
+  }
+
+  const pick = (id) => {
+    seed = seed === id ? null : id;
+    if (seed && picked >= 0 && focused() && !farm().slotAt(focused().pid, picked)) plantInto(picked);
+    renderStrip();
+  };
+
+  // Drag a seed onto a plot to fill its empty slots
+  function startDrag(event, id) {
+    dragging = { id, x: event.clientX, y: event.clientY, moved: false };
+    chip.replaceChildren(cropIcon(id, 28));
+    const move = (moveEvent) => {
+      if (Math.hypot(moveEvent.clientX - dragging.x, moveEvent.clientY - dragging.y) > 6) dragging.moved = true;
+      chip.hidden = !dragging.moved;
+      chip.style.left = `${moveEvent.clientX - 14}px`;
+      chip.style.top = `${moveEvent.clientY - 14}px`;
+    };
+    const up = (upEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      chip.hidden = true;
+      const drag = dragging;
+      dragging = null;
+      if (!drag.moved) {
+        pick(drag.id);
+        return;
+      }
+      if (upEvent.target !== hooks.canvas) return;
+      const instance = modules().find((entry) => entry.id === hooks.picker.idAt(upEvent));
+      if (!instance || !isPlot(instance)) return;
+      const planted = farm().fill(instance, drag.id);
+      if (planted === 0 && cropById(drag.id).wet && plotTypeOf(instance) !== 'hydro') note(COPY.gardenRefused.wet);
+      if (planted > 0) hooks.changed();
+      seed = drag.id;
+      if (instance.id !== focus) setFocus(instance.id);
+      else renderStrip();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  function seedButton(id) {
+    const crop = cropById(id);
+    const button = node('button', 'seed-item');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(seed === id));
+    button.title = `${cropName(id)}, ${timeText(crop.growMs)}`;
+    button.append(cropIcon(id), node('span', 'seed-name', cropName(id)), node('span', 'seed-time', timeText(crop.growMs)));
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      startDrag(event, id);
+    });
+    button.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        pick(id);
+      }
+    });
+    return button;
+  }
+
+  // The strip: plot line, Back, tier filter and search, recent seeds, every known seed in a scrolling row
+  function renderStrip() {
+    if (strip.hidden) return;
+    const plot = focused();
+    const summary = plot ? farm().summary(plot) : null;
+    const head = node('div', 'seed-head');
+    const title = node('p', 'seed-title', plot ? COPY.plotTypeNames[summary.type] || COPY.gardenTitle : COPY.gardenTitle);
+    const state = node('p', 'seed-state', summary ? plotLine(summary) : '');
+    const back = node('button', 'plain seed-back', COPY.gardenBack);
+    back.type = 'button';
+    back.addEventListener('click', leave);
+    const heading = node('div', 'seed-heading');
+    heading.append(title, state);
+    head.append(heading, back);
+    const filters = node('div', 'seed-filters');
+    const tiers = node('div', 'seed-tiers');
+    for (const value of [0, ...TIERS]) {
+      const button = node('button', 'seed-tier', value === 0 ? COPY.gardenAll : fill(COPY.gardenTier, { tier: value }));
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(tier === value));
+      button.addEventListener('click', () => {
+        tier = value;
+        renderStrip();
+      });
+      tiers.append(button);
+    }
+    const find = node('input', 'search seed-search');
+    find.type = 'search';
+    find.placeholder = COPY.gardenSearch;
+    find.value = search;
+    find.setAttribute('aria-label', COPY.gardenSearch);
+    find.addEventListener('input', () => {
+      search = find.value;
+      renderList();
+    });
+    filters.append(tiers, find);
+    const recentRow = node('div', 'seed-recent');
+    const recent = farm().recent();
+    if (recent.length > 0) {
+      recentRow.append(node('span', 'seed-label', COPY.gardenRecent));
+      for (const id of recent) recentRow.append(seedButton(id));
+    }
+    const list = node('div', 'seed-list');
+    list.setAttribute('role', 'list');
+    const foot = node('div', 'seed-foot');
+    const clear = node('button', 'plain', COPY.gardenClear);
+    clear.type = 'button';
+    clear.disabled = !(plot && picked >= 0 && farm().slotAt(plot.pid, picked));
+    clear.addEventListener('click', () => {
+      if (plot && picked >= 0 && farm().clear(plot, picked)) hooks.changed();
+      renderStrip();
+    });
+    foot.append(node('p', 'hint', seed ? fill(COPY.gardenHolding, { name: cropName(seed) }) : COPY.gardenHint), clear);
+    strip.replaceChildren(head, filters, recentRow, list, noteLine, foot);
+    renderList();
+    placeStrip();
+
+    function renderList() {
+      const text = search.trim().toLowerCase();
+      const shown = farm().known().filter((id) => (tier === 0 || Math.max(1, cropById(id).tier) === tier) && (!text || cropName(id).toLowerCase().includes(text)));
+      list.replaceChildren(...(shown.length ? shown.map(seedButton) : [node('p', 'hint', COPY.gardenNoSeeds)]));
+    }
+  }
+
+  // One line for a plot: what grows, empty slots, seedlings, a pause
+  function plotLine(summary) {
+    const parts = summary.crops.map((entry) => `${cropName(entry.crop)} x${entry.count}`);
+    if (summary.seedlings > 0) parts.push(fill(COPY.plotSeedlings, { count: summary.seedlings }));
+    if (summary.empty > 0) parts.push(fill(COPY.plotEmpty, { count: summary.empty }));
+    return `${parts.join(', ')}${summary.paused ? `. ${COPY.plotPaused}` : ''}`;
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (TYPING_TAGS.includes(event.target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key;
+    if (!active()) {
+      if (key.toLowerCase() === 'g' && app.mode === 'arcology' && !app.tool && enter(app.selection.length === 1 ? app.selection[0] : null)) event.preventDefault();
+      return;
+    }
+    if (key === 'Escape' || key.toLowerCase() === 'g') leave();
+    else if (key === 'ArrowRight' || key === 'ArrowDown' || (key === 'Tab' && !event.shiftKey)) step(1);
+    else if (key === 'ArrowLeft' || key === 'ArrowUp' || (key === 'Tab' && event.shiftKey)) step(-1);
+    else if ((key === 'Enter' || key === ' ') && seed && focused()) {
+      const garden = farm().gardenOf(focused());
+      const index = picked >= 0 && !garden.plot[picked] ? picked : garden.plot.findIndex((slot) => !slot);
+      if (index >= 0) plantInto(index);
+    } else if ((key === 'Delete' || key === 'Backspace') && picked >= 0 && focused()) {
+      if (farm().clear(focused(), picked)) hooks.changed();
+      renderStrip();
+    } else if (key === '[' || key === ']') {
+      const known = farm().known();
+      const at = known.indexOf(seed);
+      seed = known[(at + (key === ']' ? 1 : -1) + known.length) % known.length];
+      renderStrip();
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
+  hooks.canvas.addEventListener('pointermove', hover);
+  hooks.canvas.addEventListener('pointerleave', () => {
+    tip.hidden = true;
+  });
+  hooks.rig.onChange(placeStrip);
+  window.addEventListener('resize', placeStrip);
+
+  return {
+    active,
+    enter,
+    leave,
+    click,
+    rightClick,
+    focus: () => focus,
+    seed: () => seed,
+    // Plants grew or the plan changed: the strip and rings follow
+    refresh() {
+      if (!active()) return;
+      if (!focused()) {
+        leave();
+        return;
+      }
+      renderStrip();
+      showSlots();
+    },
+    plotLine,
+    // Inspector section for a selected plot: what grows, how long, and Tend
+    block(instance) {
+      if (app.mode !== 'arcology' || !isPlot(instance) || instance.pid === undefined) return null;
+      const summary = farm().summary(instance);
+      const section = node('div', 'plot-block');
+      section.append(node('p', 'drawer-label', COPY.plotTitle));
+      const list = node('ul', 'plot-crops');
+      for (const entry of summary.crops) {
+        const line = node('li', '');
+        const state = entry.stage === 'grown' ? COPY.plotGrown : `${COPY.plotStages[entry.stage]}, ${fill(COPY.gardenLeft, { time: timeText(entry.left) })}`;
+        line.append(cropIcon(entry.crop, 18), node('span', '', `${cropName(entry.crop)} x${entry.count}`), node('span', 'plot-crop-state', state));
+        list.append(line);
+      }
+      if (summary.seedlings > 0) list.append(node('li', '', fill(summary.seedlingsGrown > 0 ? COPY.plotSeedlingsReady : COPY.plotSeedlings, { count: summary.seedlings })));
+      if (summary.empty > 0) list.append(node('li', 'plot-empty', fill(COPY.plotEmpty, { count: summary.empty })));
+      section.append(list);
+      if (summary.paused) section.append(node('p', 'hint', COPY.plotPausedNote));
+      const tend = node('button', 'plain', COPY.plotTend);
+      tend.type = 'button';
+      tend.title = COPY.gardenKeyTitle;
+      tend.addEventListener('click', () => enter(instance.id));
+      section.append(tend);
+      return section;
+    },
+    stageText: (share) => COPY.plotStages[stageOf(share)],
+    stages: CROP_STAGES,
+  };
+}

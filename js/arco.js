@@ -1,4 +1,4 @@
-import { CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
+import { GARDEN_TICK_MS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE } from './config.js';
 import { quickClick } from './core/pointer.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
@@ -14,7 +14,10 @@ import { createDecor } from './render/decor.js';
 import { createCoreSite } from './render/coresite.js';
 import { createStrings } from './render/strings.js';
 import { createPicker } from './render/picking.js';
-import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, sharedUniforms } from './render/materials.js';
+import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_FULL, sharedUniforms } from './render/materials.js';
+import { setupGarden } from './ui/garden.js';
+import { createPlants } from './render/plants.js';
+import { isPlot } from './core/plots.js';
 import * as THREE from '../vendor/three/three.module.min.js';
 import { setupLines } from './ui/lines.js';
 import { withCut, cutLine } from './core/wiring.js';
@@ -170,6 +173,7 @@ const analyst = createWorkerClient(new URL('./workers/analysis.worker.js', impor
 // In a puzzle each new selection opens with only the main section and Needs
 const inspector = createInspector(query('#inspectorBody'), undefined, { fresh: () => playing() });
 let arcology = null;
+let garden = null;
 // Module shaders compile while the first structure is still in the workers
 warmUp(view, rig.camera, modules.warm);
 const drawing = createDrawing(view, rig, modules, query('#overlay'), query('#titleBlock'));
@@ -262,7 +266,7 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null }, selected);
+  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -293,7 +297,7 @@ function select(id, extend) {
 
 const picker = createPicker(canvas, rig, modules, {
   onPick(id, extend, event) {
-    if (lineTool.click(event) || growTool.click(event) || residentPanel.click(id) || builder.click(event)) return;
+    if ((garden && garden.click(id, event)) || lineTool.click(event) || growTool.click(event) || residentPanel.click(id) || builder.click(event)) return;
     select(id, extend);
   },
   onDouble(id) {
@@ -737,11 +741,18 @@ function pinAt(event) {
 }
 // Arcology: a resident under the pointer shows their rarity ring
 canvas.addEventListener('pointermove', (event) => {
-  if (app.mode === 'arcology') residents.hover(pinAt(event));
+  if (app.mode === 'arcology' && app.tool !== 'garden') residents.hover(pinAt(event));
 });
 canvas.addEventListener('contextmenu', (event) => {
   const start = rightDown;
   rightDown = null;
+  // Tending: a still right click takes out a plant, nothing else
+  if (garden && garden.active()) {
+    if (quickClick(start, [event.clientX, event.clientY], performance.now(), RIGHT_TAP_MS, RIGHT_CLICK_SLOP_PX)) garden.rightClick(event);
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
   if (lineTool.drawing()) {
     // A quick still click undoes a bend; a held or dragged right button only moves the camera
     if (quickClick(start, [event.clientX, event.clientY], performance.now(), RIGHT_TAP_MS, RIGHT_CLICK_SLOP_PX)) lineTool.rightClick();
@@ -819,7 +830,7 @@ const lineTool = setupLines(app, {
   stemOf,
   autoLines,
   // Puzzles always show ports; the sandbox only with Ports or Show lines on
-  portsShown: () => playing() || !!toggles.get('ports'),
+  portsShown: () => (playing() || !!toggles.get('ports')) && app.tool !== 'garden',
   linesShown,
   plainLines,
   // Carrying a resident or a module: lines and ports stand aside
@@ -1119,6 +1130,53 @@ arcology = setupArcology(app, {
   goArcology: () => setMode('arcology'),
 });
 app.analysisListeners.push(() => arcology.refreshSupply());
+// Plants on the plots, swaying with Effects on; the light preset draws simpler ones
+const plants = createPlants(view, toggles.light);
+view.onFrame(() => plants.swaying());
+const gardenButton = query('#arcologyGarden');
+garden = setupGarden(app, {
+  canvas,
+  rig,
+  moduleView: modules,
+  picker,
+  plants,
+  button: gardenButton,
+  states: { normal: STATE_NORMAL, selected: STATE_SELECTED, dim: STATE_FULL },
+  farm: () => arcology.farm,
+  changed: () => arcology.gardenChanged(),
+  claim: (instance, index) => arcology.claim && arcology.claim(instance, index),
+  select: (id) => select(id, false),
+  busy: () => builder.holding() || builder.carrying() || residentPanel.placing() !== null || lineTool.drawing(),
+  dim: (on) => {
+    residentMarks.setShown(!on && app.mode !== 'drawing');
+    lineTool.render();
+    view.requestRender();
+  },
+});
+gardenButton.title = COPY.gardenKeyTitle;
+gardenButton.addEventListener('click', () => (garden.active() ? garden.leave() : garden.enter(app.selection.length === 1 ? app.selection[0] : null)));
+// Plants follow the garden store, the plan and the mode
+function refreshPlants() {
+  const here = app.mode === 'arcology' && arcology.here() && app.structure;
+  plants.set(here ? arcology.farm.plantsOf(app.structure.modules) : []);
+  plants.setShown(!!here && app.mode !== 'drawing');
+  gardenButton.disabled = !here || !app.structure.modules.some(isPlot);
+  garden.refresh();
+  view.requestRender();
+}
+arcology.farm.onChange(() => {
+  refreshPlants();
+  if (!garden.active()) showInspector();
+});
+app.structureListeners.push(() => refreshPlants());
+// Growth moves the plants on between saves
+setInterval(() => {
+  if (app.mode === 'arcology' && arcology.here() && app.structure && app.structure.modules.some(isPlot)) refreshPlants();
+}, GARDEN_TICK_MS);
+app.modeListeners.push(() => {
+  if (app.mode !== 'arcology') garden.leave();
+  refreshPlants();
+});
 // The account's Daily stats; device days it never stored are dropped
 async function loadAccountDailies() {
   const user = api.user();
