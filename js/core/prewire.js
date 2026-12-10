@@ -1,4 +1,5 @@
-import { PIPE_LENGTH_CELLS, WIRE_BUDGET_CELLS, CELL_MM, DRAWABLE_MM, PIVOT_OFF_MM, SURFACE_STEP_MM, PLINTH_DIAMETER_CELLS } from '../config.js';
+import { PIPE_LENGTH_CELLS, WIRE_BUDGET_CELLS, CELL_MM, DRAWABLE_MM, PIVOT_OFF_MM, SURFACE_STEP_MM } from '../config.js';
+import { plinthReachMm } from './grid.js';
 import { checkWiring, emptyWiring, drawnRoute, endKey } from './wiring.js';
 import { planServices } from './services.js';
 import { nearWall, checkSegment, solidAt } from './drawn.js';
@@ -12,7 +13,6 @@ const FILL_TRIES = 400; // most extra lines tried for consumers still short
 const AXIS_ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]; // ways to square a route
 const SETTLE_REACH_MM = CELL_MM / 2; // a generated pivot looks this far for the real wall
 const AXIS_STEPS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]; // the six ways to a wall
-const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
 export { DRAWABLE_MM };
 
 const sub = (first, second) => [0, 1, 2].map((axis) => first[axis] - second[axis]);
@@ -111,7 +111,7 @@ function cableCorners(wire) {
 // A generated pivot moved onto the real wall nearest it, off by the hand pivot gap
 export function settlePivot(context, point) {
   let best = null;
-  const onPlinth = Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM && point[2] > 0 && point[2] <= SETTLE_REACH_MM;
+  const onPlinth = Math.hypot(point[0], point[1]) <= plinthReachMm() && point[2] > 0 && point[2] <= SETTLE_REACH_MM;
   if (onPlinth) best = { step: [0, 0, -1], gap: point[2] + SURFACE_STEP_MM / 2 };
   for (const step of AXIS_STEPS) {
     for (let gap = 0; gap <= SETTLE_REACH_MM && (!best || gap < best.gap); gap += SURFACE_STEP_MM) {

@@ -1,7 +1,6 @@
 import {
   CELL_MM,
   STORY_MM,
-  PLINTH_DIAMETER_CELLS,
   CONNECTOR_CLEARANCE_MM,
   PHYSICS_GRAVITY,
   PHYSICS_FRICTION,
@@ -10,7 +9,7 @@ import {
   PHYSICS_SETTLE_S,
   PHYSICS_MOVE_TOL_CELLS,
 } from '../config.js';
-import { FOOTPRINTS, footprintSize, instancePose, instanceCells } from './grid.js';
+import { FOOTPRINTS, footprintSize, instancePose, instanceCells, plinthReachMm } from './grid.js';
 import { rigidGroups, moduleItems } from './supports.js';
 import { FAMILIES, isDocked } from './catalog.js';
 import { profileColliders } from './profiles.js';
@@ -136,7 +135,7 @@ export function createPhysicsWorld(RAPIER, modules) {
   world.integrationParameters.contact_natural_frequency = PHYSICS_CONTACT_HZ;
   const plinth = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   world.createCollider(
-    RAPIER.ColliderDesc.cylinder(PLINTH_THICK_CELLS / 2, PLINTH_DIAMETER_CELLS / 2)
+    RAPIER.ColliderDesc.cylinder(PLINTH_THICK_CELLS / 2, plinthReachMm() / CELL_MM)
       .setTranslation(0, 0, -PLINTH_THICK_CELLS / 2)
       .setRotation(QUARTER_TURN_X)
       .setFriction(PHYSICS_FRICTION),

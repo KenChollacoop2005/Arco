@@ -1,3 +1,5 @@
+import { plinthSpec } from '../core/grid.js';
+
 // Promise wrapper around a module worker
 export function createWorkerClient(url) {
   const worker = new Worker(url, { type: 'module' });
@@ -26,7 +28,8 @@ export function createWorkerClient(url) {
       const id = nextId++;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject, onPart });
-        worker.postMessage({ id, ...payload });
+        // The plinth on show rides along with every call
+        worker.postMessage({ id, plinth: plinthSpec(), ...payload });
       });
     },
   };

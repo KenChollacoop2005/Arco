@@ -4,7 +4,7 @@ import { pourQuads, flowShape, flowFade } from '../core/falls.js';
 import { hashString } from '../core/rng.js';
 import { cellInPlinth } from '../core/grid.js';
 import { sharedUniforms, sectionPlanes, PLINTH_COLOR, PLINTH_ROUGHNESS } from './materials.js';
-import { PLINTH_RADIUS_MM, PLINTH_TOP_BEVEL_MM } from './scene.js';
+import { plinthEdgeMm, PLINTH_TOP_BEVEL_MM } from './scene.js';
 
 const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 const CHANNEL_MM = 14; // stream width
@@ -231,7 +231,7 @@ export function createWaterworks(view) {
       const [edgeWide, edgeThick] = EDGE_MM;
       const half = CHANNEL_MM / 2;
       const outer = half + edgeWide;
-      const wall = PLINTH_RADIUS_MM;
+      const wall = plinthEdgeMm();
       const top = wall - PLINTH_TOP_BEVEL_MM;
       const out = wall + FALL_GAP_MM;
       // A stream that starts at the last cell on its line starts just inside the rim wall

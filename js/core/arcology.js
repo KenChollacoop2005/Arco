@@ -4,6 +4,7 @@ import {
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
   ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_MID_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
+  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -553,6 +554,14 @@ export function starterPlan(seed) {
 
 // Faces a basic or owned piece accepts neighbours on, for the skin drawer
 export const facesOf = (variant) => acceptingFaces(variant);
+
+// The Arcology's plinth: a ring wider, the starting scene's cells kept clear
+export function arcologyPlinth() {
+  const [[fromX, fromY], [toX, toY]] = ARCOLOGY_SCENE_CELLS;
+  const clear = [];
+  for (let cellY = fromY; cellY <= toY; cellY++) for (let cellX = fromX; cellX <= toX; cellX++) clear.push([cellX, cellY]);
+  return { diameter: ARCOLOGY_PLINTH_CELLS, clear };
+}
 
 // Cells round the plinth centre, nearest ring first
 function coreCells() {

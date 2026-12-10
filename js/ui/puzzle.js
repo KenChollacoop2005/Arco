@@ -8,6 +8,7 @@ import { PROGRESS_KEY, progressRecord, parseProgress, progressFor, restoreProgre
 import { assignmentsOf } from '../core/roster.js';
 import { easternDate } from '../core/daily.js';
 import { layoutModules, anchorIds } from '../core/puzzle.js';
+import { setPlinth } from '../core/grid.js';
 import { FAMILIES } from '../core/catalog.js';
 import { emptyWiring, parseWiring } from '../core/wiring.js';
 
@@ -222,6 +223,9 @@ export function setupPuzzle(app, hooks) {
     const external = externals.get(world);
     app.game = external ? null : games.get(world) || null;
     app.puzzle = external ? external.puzzle : app.game ? app.game.puzzle : null;
+    // Each world has its own plinth; the Arcology's is wider
+    setPlinth(external ? external.plinth || null : null);
+    if (hooks.plinthChanged) hooks.plinthChanged();
     hooks.builder.restore(state.build);
     app.stream = state.stream;
     refreshTray(state.build.modules);
@@ -403,8 +407,8 @@ export function setupPuzzle(app, hooks) {
     showPar,
     thumbOf,
     // Shows another screen's world: its stand-in puzzle, tray, build and residents
-    openWorld(world, { puzzle, tray, build, records }) {
-      externals.set(world, { puzzle, tray });
+    openWorld(world, { puzzle, tray, build, records, plinth = null }) {
+      externals.set(world, { puzzle, tray, plinth });
       parked.set(world, { build, records, stream: null });
       if (app.world === world) app.world = null;
       show(world);

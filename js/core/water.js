@@ -1,8 +1,8 @@
 import {
-  CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS, WATER_QUARTERS, WATER_STEP, GRAVITY_HEAD, HEAD_PER_CELL, HEAD_PER_STORY_UP,
+  CELL_MM, STORY_MM, WATER_QUARTERS, WATER_STEP, GRAVITY_HEAD, HEAD_PER_CELL, HEAD_PER_STORY_UP,
   WATER_SOURCES, SOURCE_FAMILIES, STORE_FAMILIES, WATER_SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON, ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
-import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt } from './grid.js';
+import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt, plinthReachMm } from './grid.js';
 import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
@@ -291,7 +291,7 @@ function spillOf(world, node, instances, consumerAt, context) {
       const root = edgeAt(-SPILL_ROOT_MM);
       const lip = edgeAt(SPILL_LIP_MM);
       // Water past the rim would fall off the plinth, not onto it
-      if (Math.hypot(lip[0], lip[1]) > (PLINTH_DIAMETER_CELLS * CELL_MM) / 2) continue;
+      if (Math.hypot(lip[0], lip[1]) > plinthReachMm()) continue;
       const option = { node: target, landing, points: [root, lip, [lip[0], lip[1], landing * STORY_MM]], key: (target ? 0 : 1) * 1000 - landing };
       // A sheet may not start in or fall through a module
       if (best && option.key >= best.key) continue;

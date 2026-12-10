@@ -1043,6 +1043,10 @@ const puzzle = setupPuzzle(app, {
   writeSetting,
   storage: browserStore,
   onEmptySandbox: () => generateStructure(openingOptions(randomSeedText())),
+  // A world with another plinth size refits the mesh and the camera
+  plinthChanged: () => {
+    if (view.fitPlinth()) rig.replinth();
+  },
 });
 app.puzzleUi = puzzle;
 

@@ -8,7 +8,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, clearAllCheck, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
-  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole,
+  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -248,7 +248,7 @@ export function setupArcology(app, hooks) {
     const homes = recordsFor(kept);
     // A line on a port a neighbour covers comes out as the plan opens
     const checked = withoutCoveredLines(parseWiring(kept.wires) || emptyWiring(), modules);
-    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote), records: homes });
+    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote), records: homes, plinth: arcologyPlinth() });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
     lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 ? '' : JSON.stringify(kept);
     if ((newPlots || checked.removed > 0) && pickedAt < 0) queueSave();

@@ -1,12 +1,12 @@
 import {
-  CELL_MM, PLINTH_DIAMETER_CELLS, WIRE_SPAN_MAX_MM, WIRE_SPAN_FACING, WIRE_SAMPLE_MM, WIRE_BUNDLE_MM, CATENARY_STEPS, WIRE_OUT_MM,
+  CELL_MM, WIRE_SPAN_MAX_MM, WIRE_SPAN_FACING, WIRE_SAMPLE_MM, WIRE_BUNDLE_MM, CATENARY_STEPS, WIRE_OUT_MM,
 } from '../config.js';
+import { plinthReachMm } from './grid.js';
 import { pipeGraph, boxIndex, createHeap, PIPE_OFF_MM } from './pipes.js';
 import { inShape } from './mounts.js';
 import { toLocal, standoff, pathLength, pathBlocked } from './strings.js';
 
 const EPS_MM = 1e-3; // position slack
-const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 const SEE_THROUGH = new Set(['glass', 'pane']); // groups that do not count as wall
 const CAT_ITER = 80; // bisection rounds for the catenary shape
 const CAT_B_MAX = 30; // widest catenary shape factor tried
@@ -66,7 +66,7 @@ function groupIn(bounded, local) {
 
 // Group of the solid at a point, 'plinth' under the plinth top, or null
 export function groupPoint(context, near, point) {
-  if (point[2] < 0 && Math.hypot(point[0], point[1]) <= RIM_MM) return 'plinth';
+  if (point[2] < 0 && Math.hypot(point[0], point[1]) <= plinthReachMm()) return 'plinth';
   const list = near.at(point);
   for (let item = 0; item < list.length; item++) {
     const box = context.boxes[list[item]];

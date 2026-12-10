@@ -10,7 +10,7 @@ import { playScore } from '../core/puzzleplay.js';
 import { attachFx } from '../core/fx.js';
 import { mergeExtra } from '../core/perkeffects.js';
 import { serviceBase } from '../core/wiring.js';
-import { structureHash } from '../core/grid.js';
+import { structureHash, setPlinth } from '../core/grid.js';
 
 // Ports, string context and route graphs of the last structure, reused while only the wiring changes
 let lastBase = { hash: null, base: null };
@@ -67,6 +67,7 @@ function flowsReport({ modules, seed, wiring, auto = true, decor = true, effects
 }
 
 self.onmessage = (event) => {
+  setPlinth(event.data.plinth);
   const { id, modules, seed } = event.data;
   if (event.data.kind === 'flows') {
     try {

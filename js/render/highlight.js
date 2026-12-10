@@ -1,11 +1,10 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { PLINTH_DIAMETER_CELLS, CELL_MM } from '../config.js';
+import { plinthReachMm } from '../core/grid.js';
 
 const FOCUS_COLOR = 0x2a7ab0; // level line, rings and routes
 const LEVEL_OPACITY = 0.45; // the level line stays faint
 const RING_STEPS = 48; // points around a circle
 const FOCUS_ORDER = 3; // drawn over the modules
-const LEVEL_RADIUS_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // level line runs round the plinth edge
 
 // Trait focus in the scene
 export function createHighlight(view) {
@@ -37,7 +36,7 @@ export function createHighlight(view) {
     set(focus) {
       clear();
       if (focus) {
-        if (focus.level !== null) add(circle([0, 0, focus.level], LEVEL_RADIUS_MM), faint, true);
+        if (focus.level !== null) add(circle([0, 0, focus.level], plinthReachMm()), faint, true);
         for (const ring of focus.rings) add(circle([ring.point[0], ring.point[1], ring.point[2]], ring.radius), strong, true);
         for (const line of focus.lines) add(line.map((point) => new THREE.Vector3(...point)), strong, false);
       }

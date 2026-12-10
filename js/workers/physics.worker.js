@@ -1,6 +1,7 @@
 import RAPIER from '../../vendor/rapier/rapier.mjs';
 import { PHYSICS_STEP_S, PHYSICS_RUN_MAX_S } from '../config.js';
 import { createPhysicsWorld } from '../core/physics.js';
+import { setPlinth } from '../core/grid.js';
 
 const TICK_MS = 16; // time between pose frames
 const MAX_STEPS_PER_TICK = 6; // catch-up limit per frame
@@ -35,6 +36,7 @@ function tick() {
 }
 
 self.onmessage = async (event) => {
+  setPlinth(event.data.plinth);
   const { id, kind, modules } = event.data;
   const order = ++latest;
   try {

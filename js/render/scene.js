@@ -1,6 +1,7 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, PLINTH_DIAMETER_CELLS, DUSK_LIGHT, NIGHT_LIGHT } from '../config.js';
 import { createPlinthMaterial, sharedUniforms } from './materials.js';
+import { plinthReachMm } from '../core/grid.js';
 
 const PLINTH_LIP_MM = 7; // plinth edge beyond the grid
 const PLINTH_THICK_MM = 18; // plinth depth
@@ -35,6 +36,8 @@ const START_HEIGHT_MM = 100; // light fit before first model
 const MAX_FRAME_S = 0.1; // longest frame step
 
 export const PLINTH_RADIUS_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2 + PLINTH_LIP_MM;
+// Outer edge of the plinth on show, lip included
+export const plinthEdgeMm = () => plinthReachMm() + PLINTH_LIP_MM;
 
 function contactShadowTexture() {
   const size = SHADOW_TEXTURE_PX;
@@ -50,8 +53,7 @@ function contactShadowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-function buildPlinth() {
-  const radius = PLINTH_RADIUS_MM;
+function buildPlinth(radius = PLINTH_RADIUS_MM) {
   const profile = [
     new THREE.Vector2(0, -PLINTH_THICK_MM),
     new THREE.Vector2(radius - PLINTH_BEVEL_MM, -PLINTH_THICK_MM),
@@ -106,6 +108,29 @@ export function createScene(canvas) {
 
   const plinth = buildPlinth();
   scene.add(plinth);
+  // One plinth mesh per size, swapped in when the world changes
+  const plinthBuilt = new Map([[PLINTH_RADIUS_MM, { geometry: plinth.geometry, material: plinth.material }]]);
+  let plinthShown = PLINTH_RADIUS_MM;
+  function fitPlinth() {
+    const radius = plinthEdgeMm();
+    if (radius === plinthShown) return false;
+    if (!plinthBuilt.has(radius)) {
+      const built = buildPlinth(radius);
+      plinthBuilt.set(radius, { geometry: built.geometry, material: built.material });
+    }
+    const { geometry, material } = plinthBuilt.get(radius);
+    const clipping = plinth.material.clippingPlanes;
+    const clipIntersection = plinth.material.clipIntersection;
+    plinth.geometry = geometry;
+    plinth.material = material;
+    plinth.material.clippingPlanes = clipping;
+    plinth.material.clipIntersection = clipIntersection;
+    contact.scale.setScalar(radius / PLINTH_RADIUS_MM);
+    plinthShown = radius;
+    fitLight(lastHeight);
+    dirty = true;
+    return true;
+  }
 
   const contact = new THREE.Mesh(
     new THREE.PlaneGeometry(PLINTH_RADIUS_MM * 2 * SHADOW_SPREAD, PLINTH_RADIUS_MM * 2 * SHADOW_SPREAD),
@@ -124,7 +149,7 @@ export function createScene(canvas) {
   function fitLight(heightMm) {
     lastHeight = heightMm;
     const direction = new THREE.Vector3(...keyDirection).normalize();
-    const reach = PLINTH_RADIUS_MM + heightMm * LIGHT_REACH_PER_HEIGHT + LIGHT_REACH_PAD_MM;
+    const reach = plinthEdgeMm() + heightMm * LIGHT_REACH_PER_HEIGHT + LIGHT_REACH_PAD_MM;
     key.target.position.set(0, 0, heightMm * LIGHT_TARGET_SHARE);
     key.position.copy(key.target.position).addScaledVector(direction, reach * LIGHT_STANDOFF);
     const camera = key.shadow.camera;
@@ -186,6 +211,7 @@ export function createScene(canvas) {
     renderer,
     scene,
     plinth,
+    fitPlinth,
     fitLight,
     setTime,
     now: () => sharedUniforms.uTime.value,

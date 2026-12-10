@@ -65,18 +65,30 @@ export function instanceInZone(instance, zone) {
   return true;
 }
 
+// Plinth on show: width in cells and cells kept clear; the Arcology's is wider
+let plinthWide = PLINTH_DIAMETER_CELLS;
+let keptClear = new Set();
+export function setPlinth(spec = null) {
+  plinthWide = spec && spec.diameter ? spec.diameter : PLINTH_DIAMETER_CELLS;
+  keptClear = new Set(spec && Array.isArray(spec.clear) ? spec.clear.map(([cellX, cellY]) => `${cellX},${cellY}`) : []);
+}
+// The plinth on show as a message field; null for the usual one
+export const plinthSpec = () => (plinthWide === PLINTH_DIAMETER_CELLS && keptClear.size === 0 ? null : { diameter: plinthWide, clear: [...keptClear].map((key) => key.split(',').map(Number)) });
+// Plinth radius in mm to the last cell corners, lip not included
+export const plinthReachMm = () => (plinthWide * CELL_MM) / 2;
+
 export function cellInPlinth(cellX, cellY) {
-  const radius = PLINTH_DIAMETER_CELLS / 2;
+  const radius = plinthWide / 2;
   const farX = Math.max(Math.abs(cellX), Math.abs(cellX + 1));
   const farY = Math.max(Math.abs(cellY), Math.abs(cellY + 1));
-  return farX * farX + farY * farY <= radius * radius + 1e-9;
+  return farX * farX + farY * farY <= radius * radius + 1e-9 && !keptClear.has(`${cellX},${cellY}`);
 }
 
 export function plinthCells() {
-  const radius = PLINTH_DIAMETER_CELLS / 2;
+  const reach = Math.ceil(plinthWide / 2);
   const cells = [];
-  for (let cellY = -radius; cellY < radius; cellY++) {
-    for (let cellX = -radius; cellX < radius; cellX++) {
+  for (let cellY = -reach; cellY < reach; cellY++) {
+    for (let cellX = -reach; cellX < reach; cellX++) {
       if (cellInPlinth(cellX, cellY)) cells.push([cellX, cellY]);
     }
   }

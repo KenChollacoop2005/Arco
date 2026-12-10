@@ -1,8 +1,8 @@
 import {
-  CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS, HEAD_PER_CELL, HEAD_PER_STORY_UP,
+  CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP,
   PIPE_RADIUS_MM, PIPE_GAP_MM, PIPE_CROSS_MAX_MM, PIPE_CROSS_FACING, BODY_MIN_MM,
 } from '../config.js';
-import { instancePose, poseApply, variantKey, worldFromModules, instanceCells, moduleAt } from './grid.js';
+import { instancePose, poseApply, variantKey, worldFromModules, instanceCells, moduleAt, plinthReachMm } from './grid.js';
 import { insideSolid } from './strings.js';
 
 export const PIPE_OFF_MM = PIPE_RADIUS_MM + PIPE_GAP_MM; // pipe centreline off the surface it follows
@@ -14,7 +14,6 @@ const LENGTH_TIE = 1e-4; // search cost per mm, picks the shorter of equal head 
 const HEAD_ROUND = 1e6; // head sizes round to a millionth
 const HEAD_SLACK = 1e-9; // rounding allowance on a search's head limit
 const BODY_MIN_TALL_MM = 1; // thinnest solid counted as body
-const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 const WIRE_STUB_STEPS = 4; // most offsets a wire stub steps out to get clear
 const NEIGHBOUR_MM = 2 * OFF; // boxes this close shape a face's node lines
 const WALL_STEP_MM = OFF + 1; // step back from a pipe point into its wall
@@ -192,8 +191,8 @@ export function boxIndex(boxes) {
 // Distance from a point to the plinth disc
 function plinthDistance(point) {
   const out = Math.hypot(point[0], point[1]);
-  if (out <= RIM_MM) return Math.max(point[2], 0);
-  return Math.hypot(out - RIM_MM, Math.max(point[2], 0));
+  if (out <= plinthReachMm()) return Math.max(point[2], 0);
+  return Math.hypot(out - plinthReachMm(), Math.max(point[2], 0));
 }
 
 // Distance to the nearest body or the plinth, capped past the reach that matters
@@ -272,10 +271,10 @@ export function pipeGraph(modules, ports, context, { crossMax = PIPE_CROSS_MAX_M
     const covers = [];
     const others = [0, 1, 2].filter((other) => other !== axis);
     // Plinth top: inside the rim its distance is the height
-    if (axis === 2 && Math.hypot(from[0], from[1]) <= RIM_MM) {
+    if (axis === 2 && Math.hypot(from[0], from[1]) <= plinthReachMm()) {
       if (low < inner) return false;
       covers.push([-Infinity, outer]);
-    } else if (axis !== 2 && Math.hypot(from[0], from[1]) <= RIM_MM && Math.hypot(to[0], to[1]) <= RIM_MM) {
+    } else if (axis !== 2 && Math.hypot(from[0], from[1]) <= plinthReachMm() && Math.hypot(to[0], to[1]) <= plinthReachMm()) {
       if (from[2] < inner) return false;
       if (from[2] <= outer) covers.push([-Infinity, Infinity]);
     }
@@ -384,16 +383,16 @@ export function pipeGraph(modules, ports, context, { crossMax = PIPE_CROSS_MAX_M
     }
   });
   // Plinth top on a cell grid
-  const cells = Math.ceil(RIM_MM / CELL_MM);
+  const cells = Math.ceil(plinthReachMm() / CELL_MM);
   for (let cellX = -cells; cellX < cells; cellX++) {
     for (let cellY = -cells; cellY < cells; cellY++) {
       const point = [(cellX + 0.5) * CELL_MM, (cellY + 0.5) * CELL_MM, OFF];
-      if (Math.hypot(point[0], point[1]) <= RIM_MM - OFF && free(point)) addNode(point);
+      if (Math.hypot(point[0], point[1]) <= plinthReachMm() - OFF && free(point)) addNode(point);
     }
   }
   for (const point of loose) {
     const ground = [point[0], point[1], OFF];
-    if (Math.hypot(point[0], point[1]) <= RIM_MM - OFF && free(ground)) addNode(ground);
+    if (Math.hypot(point[0], point[1]) <= plinthReachMm() - OFF && free(ground)) addNode(ground);
   }
   // Straight runs between neighbouring nodes on one line
   for (let axis = 0; axis < 3; axis++) {

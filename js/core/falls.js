@@ -1,5 +1,5 @@
-import { STORY_MM, CELL_MM, PLINTH_DIAMETER_CELLS } from '../config.js';
-import { instancePose, poseApply } from './grid.js';
+import { STORY_MM } from '../config.js';
+import { instancePose, poseApply, plinthReachMm } from './grid.js';
 import { buildRecipe } from './recipes.js';
 import { pathBlocked } from './strings.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
@@ -15,7 +15,6 @@ export const FLOW_LENGTH_MM = [1.5 * STORY_MM, 4 * STORY_MM]; // falling flow to
 export const FLOW_FADE_SHARE = [0.2, 0.6]; // fade starts at this share of the length
 const FLOW_SEED = 0x5f17; // keeps flow rolls apart from shape rolls
 const HIT_STEPS = 12; // halvings to find where a pour lands
-const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 
 const minus = (first, second) => first.map((value, axis) => value - second[axis]);
 const shift = (point, by, scale) => point.map((value, axis) => value + (by[axis] || 0) * scale);
@@ -100,7 +99,7 @@ export function fallQuads(top, side, wide, drop, shape, startAlong = 0) {
 
 // One outlet flow, straight down from the stub
 function outletFall(context, instance, start, dir, shape) {
-  const onPlinth = Math.hypot(start[0], start[1]) <= RIM_MM;
+  const onPlinth = Math.hypot(start[0], start[1]) <= plinthReachMm();
   const lowest = onPlinth ? Math.max(0, start[2] - shape.length) : start[2] - shape.length;
   let drop = start[2] - lowest;
   const below = (fallen) => [start[0], start[1], start[2] - fallen];

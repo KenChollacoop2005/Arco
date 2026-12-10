@@ -8,7 +8,7 @@ import {
   CAMERA_ZOOM_MIN,
   CAMERA_ZOOM_MAX,
 } from '../config.js';
-import { PLINTH_RADIUS_MM } from './scene.js';
+import { plinthEdgeMm } from './scene.js';
 
 const PERSPECTIVE_FOV = 30; // perspective field of view
 const ORTHO_DISTANCE = 2400; // orthographic camera standoff
@@ -83,8 +83,8 @@ export function createCameraRig(canvas, reducedMotion) {
     const wide = width > WIDE_LAYOUT_PX;
     const freeWidth = Math.max(MIN_FREE_PX, width - (wide ? SIDE_INSET_PX * 2 : 0));
     const freeHeight = Math.max(MIN_FREE_PX, height - TOP_INSET_PX - BOTTOM_INSET_PX * (wide ? 1 : 2));
-    const tall = modelHeight * Math.cos(elevation) + 2 * PLINTH_RADIUS_MM * Math.sin(elevation) + TALL_PAD_MM;
-    const across = 2 * PLINTH_RADIUS_MM + ACROSS_PAD_MM;
+    const tall = modelHeight * Math.cos(elevation) + 2 * plinthEdgeMm() * Math.sin(elevation) + TALL_PAD_MM;
+    const across = 2 * plinthEdgeMm() + ACROSS_PAD_MM;
     return Math.max((tall * height) / freeHeight, (across * height) / freeWidth) * CAMERA_FIT_PADDING;
   }
 
@@ -227,6 +227,12 @@ export function createCameraRig(canvas, reducedMotion) {
     },
     onChange(callback) {
       changeCallbacks.push(callback);
+    },
+    // The plinth changed size: same angle and zoom, new fit
+    replinth() {
+      refit(fitHeight);
+      controls.update();
+      notify();
     },
     resize(newWidth, newHeight) {
       width = newWidth;

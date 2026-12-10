@@ -1,4 +1,5 @@
-import { CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS } from '../config.js';
+import { STORY_MM } from '../config.js';
+import { plinthReachMm } from './grid.js';
 
 export const SECTION_STEPS = 1000; // slider steps across the model
 export const SECTION_PAD_MM = 2; // plane travel past the model
@@ -8,7 +9,7 @@ const MIN_HEIGHT_MM = STORY_MM; // cut range on an empty plinth
 // Size the cut plane travels through, in mm
 export function sectionExtent(modules) {
   const top = Math.max(0, ...modules.map((instance) => instance.z + instance.h)) * STORY_MM;
-  return { height: Math.max(MIN_HEIGHT_MM, top), half: (PLINTH_DIAMETER_CELLS * CELL_MM) / 2 };
+  return { height: Math.max(MIN_HEIGHT_MM, top), half: plinthReachMm() };
 }
 
 // Kept side is normal . point + constant >= 0

@@ -1,9 +1,10 @@
 import {
-  CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS, PLINTH_DIAMETER_CELLS,
+  CELL_MM, STORY_MM, HEAD_PER_CELL, HEAD_PER_STORY_UP, GRAVITY_HEAD, PUMP_KINDS, SOURCE_FAMILIES, POWER_RELAYS,
   WIRE_BUDGET_CELLS, WIRE_BENDS, LINE_BUDGET_CELLS, LINE_BENDS, PIPE_LENGTH_CELLS, PIPE_BENDS, WIRE_CUT_MM, PIPE_CUT_MM, PIPE_SURFACE_MM,
   PIPE_CROSS_MAX_MM, DRAW_SAMPLE_MM, AXIS_TOL_MM, TILT_SLOPE, PIVOT_OFF_MM, CORNER_SNAP_MM, CORNER_PROBE_MM, CORNER_STEP_MM, CORNER_NORMAL_MIN, CORNER_STUB_MM, SURFACE_STEP_MM, DRAWABLE_MM,
   PASS_LOW_MM, PASS_SLAB_MM, PASS_SLAB_SPAN_MM, BODY_TALL_MM, PASS_PROTRUDE_MM, PORT_TIP_NEAR_MM, ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
+import { plinthReachMm } from './grid.js';
 import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
 import { groupAt, instanceMounts } from './mounts.js';
@@ -17,7 +18,6 @@ export const DRAW_RULES = {
   water: { length: PIPE_LENGTH_CELLS, bends: PIPE_BENDS, cut: PIPE_CUT_MM },
 };
 const EPS_MM = 1e-6; // lengths below this count as zero
-const PLINTH_REACH_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth top radius
 const ROUND = 10; // readout values to a tenth
 const PANE_GROUPS = new Set(['glass', 'pane']); // window panes always block, whatever their size
 
@@ -40,7 +40,7 @@ const SEEK_DIRECTIONS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1,
 
 // True near a module's collider or the plinth
 export function nearSurface(context, point, reach = PIPE_SURFACE_MM) {
-  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) return true;
+  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= plinthReachMm()) return true;
   return boxesAlong(context, point, point).some((box) => boxGap(point, box) <= reach);
 }
 
@@ -57,7 +57,7 @@ export function nearWall(context, point, reach = DRAWABLE_MM) {
 }
 
 function seekWall(context, point, reach) {
-  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) return true;
+  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= plinthReachMm()) return true;
   const boxes = boxesAlong(context, point, point).filter((box) => boxGap(point, box) <= reach);
   if (boxes.length === 0) return false;
   // Collider boxes are whole cells; insets, profiles and balconies need the solid
@@ -72,7 +72,7 @@ function seekWall(context, point, reach) {
 // Modules (and the plinth) a point sits on or close to
 export function surfaceOwners(context, point, reach = PIPE_SURFACE_MM) {
   const owners = new Set();
-  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= PLINTH_REACH_MM) owners.add('plinth');
+  if (point[2] >= -EPS_MM && point[2] <= reach && Math.hypot(point[0], point[1]) <= plinthReachMm()) owners.add('plinth');
   for (const box of boxesAlong(context, point, point)) if (boxGap(point, box) <= reach) owners.add(box.module);
   return owners;
 }
