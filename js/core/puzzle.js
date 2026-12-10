@@ -767,7 +767,7 @@ export const namedExotic = (resident, choice) => ({ ...resident, name: EXOTICS[c
 function tryPuzzle(seed, week, rarityWeek = null) {
   const rng = makeRng(mixSeed(hashString(seed), PUZZLE_SALT));
   const count = week.residents;
-  const generated = generate({ seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES });
+  const generated = generate({ seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES, noArches: true });
   const trimmed = trimToCaps(makeRng(mixSeed(hashString(seed), TRIM_SALT)), generated.modules, count);
   if (!trimmed) return { problems: ['caps'] };
   const answer = { ...generated, modules: trimmed };

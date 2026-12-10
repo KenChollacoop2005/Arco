@@ -1675,6 +1675,8 @@ export function normalizeOptions(options = {}) {
     zone: options.zone && options.zone.center && options.zone.radius > 0 ? { center: options.zone.center.map(Number), radius: Number(options.zone.radius) } : null,
     // Puzzles plan water under the source rule; Sandbox keeps its old pieces
     ...(options.waterRule ? { waterRule: true } : {}),
+    // Puzzles never place arches
+    ...(options.noArches ? { noArches: true } : {}),
   };
 }
 
@@ -1757,7 +1759,7 @@ export function generate(options) {
   setJetties(ctx);
   if (opts.scale !== 'unit') services(ctx);
   // Arches last, in the gaps the rest left open, before lines are drawn to the new ports
-  if (opts.scale !== 'unit' && !opts.unstable) arches(ctx);
+  if (opts.scale !== 'unit' && !opts.unstable && !opts.noArches) arches(ctx);
   setBridgeEnds(world, ctx.locked);
   connectPower(ctx);
   // A unit shows one piece alone, so it has nothing to climb to or lean on

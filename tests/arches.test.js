@@ -239,9 +239,9 @@ test('Arcology Decor tab: 1 and 2 cell arches open, the 3 cell arch unlocks late
   assert.equal(entries.arch3.later, true);
 });
 
-test('puzzles: arches stay in the site, never in the tray', () => {
-  // A seed whose answer keeps an arch, found once
+test('puzzles never place arches, in the site or the tray (Ken, Run H2)', () => {
+  // A seed whose answer kept an arch in Run H1
   const puzzle = generatePuzzle('arch-51');
-  assert.ok(puzzle.site.some((instance) => instance.family === 'archway'), 'the site carries an arch');
+  assert.ok(!puzzle.site.some((instance) => instance.family === 'archway'), 'no arch in the site');
   assert.ok(!puzzle.tray.some((entry) => entry.variant.family === 'archway'), 'no arch in the tray');
 });
