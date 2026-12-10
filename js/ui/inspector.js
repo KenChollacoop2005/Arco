@@ -528,12 +528,13 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     for (const need of ['water', 'power']) {
       const entry = totals[need];
       const short = entry.needed > entry.supply;
-      const name = node('span', 'supply-need');
+      const tint = ` supply-${need}`;
+      const name = node('span', `supply-need${tint}`);
       name.append(serviceIcon(need === 'water' ? 'drop' : 'bolt'), node('span', '', need === 'water' ? COPY.water : COPY.power));
-      table.append(name, node('span', `supply-value${short ? ' is-short' : ''}`, amount(entry.needed)), node('span', 'supply-value', amount(entry.supply)));
+      table.append(name, node('span', `supply-value${tint}${short ? ' is-short' : ''}`, amount(entry.needed)), node('span', `supply-value${tint}`, amount(entry.supply)));
       if (isPlot) {
-        table.append(node('span', 'supply-part', COPY.supplyBuildings), node('span', 'supply-value supply-part', amount(entry.needed - entry.plots)), node('span', ''));
-        table.append(node('span', 'supply-part', COPY.supplyPlots), node('span', 'supply-value supply-part', amount(entry.plots)), node('span', ''));
+        table.append(node('span', `supply-part${tint}`, COPY.supplyBuildings), node('span', 'supply-value supply-part', amount(entry.needed - entry.plots)), node('span', ''));
+        table.append(node('span', `supply-part${tint}`, COPY.supplyPlots), node('span', 'supply-value supply-part', amount(entry.plots)), node('span', ''));
       }
     }
     box.append(table);

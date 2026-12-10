@@ -407,6 +407,11 @@ body.grow-here #scene { cursor: crosshair; }
 .supply-value.is-short { color: var(--fail); }
 .supply-part { padding-left: 16px; font-size: 11px; color: var(--ink-soft); }
 .supply-value.supply-part { padding-left: 0; }
+.supply-water { --supply-tint: var(--water); }
+.supply-power { --supply-tint: var(--power); }
+.supply-need.supply-water, .supply-need.supply-power, .supply-value.supply-water, .supply-value.supply-power { color: var(--supply-tint); font-weight: 600; }
+.supply-value.is-short { color: var(--fail); }
+.supply-part.supply-water, .supply-part.supply-power { box-shadow: inset 2px 0 0 var(--supply-tint); }
 .inspector-occupants { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 /* Needs: label, status chip and amount, reason below */
 .need { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 12px; }
