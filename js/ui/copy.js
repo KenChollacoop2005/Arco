@@ -717,7 +717,7 @@ export const COPY = {
   arcologyHelpSkinDrawer: 'Skins', // draft
   arcologyBricks: '{count} Bricks',
   arcologyBasicNames: { home: 'Home', studio: 'Studio', farm: 'Planter', plot: 'Farm plot', hydro: 'Scrappy hydroponic', hydrofull: 'Hydroponic', block: 'Block', slab: 'Slab', stair: 'Stair', pump: 'Pump', relay: 'Relay', power: 'Generator room', water: 'Water main', scrapsolar: 'Scrappy solar panel', scrapwater: 'Scrappy water catcher', solararray: 'Solar array', cistern: 'Rain cistern',
-    bridge1: 'Bridge, 1 cell', bridge2: 'Bridge, 2 cells', bridge3: 'Bridge, 3 cells', steps: 'Stairs', fins: 'Concrete fins', curve: 'Curved support', brise: 'Brise-soleil', panel: 'Textured panel', pilotis: 'Pilotis',
+    bridge1: 'Bridge, 1 cell', bridge2: 'Bridge, 2 cells', bridge3: 'Bridge, 3 cells', arch1: 'Arch, 1 cell', arch2: 'Arch, 2 cells', arch3: 'Arch, 3 cells', steps: 'Stairs', fins: 'Concrete fins', curve: 'Curved support', brise: 'Brise-soleil', panel: 'Textured panel', pilotis: 'Pilotis',
     pergola: 'Pergola', trellis: 'Trellis fin', gardenstairs: 'Garden stairs' },
   arcologyFile: 'File plans',
   arcologyRevert: 'Revert to last filed',

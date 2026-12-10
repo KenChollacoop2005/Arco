@@ -1,5 +1,5 @@
 import {
-  MAX_MODULES, OPENING_UNIT_MIN, OPENING_UNIT_MAX, BUDGET_HARD_CAP, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND, DEMAND_PER_CELL, DEMAND_PER_MODULE, PUMP_KINDS,
+  MAX_MODULES, OPENING_UNIT_MIN, OPENING_UNIT_MAX, BUDGET_HARD_CAP, ARCH_TRIES, CELL_MM, STORY_MM, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND, DEMAND_PER_CELL, DEMAND_PER_MODULE, PUMP_KINDS,
 } from '../config.js';
 import {
   SIDES,
@@ -20,13 +20,14 @@ import {
   instanceInZone,
 } from './grid.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES, LANDING_FAMILIES } from './climbs.js';
-import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, sideType, facadeLike, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
+import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, ARCH_FAMILY, sideType, facadeLike, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
-import { streamOf, onStream, streamRecord } from './stream.js';
+import { streamOf, onStream, streamRecord, archOverStream } from './stream.js';
+import { archEnds } from './supports.js';
 import { quickStable, checkStability } from './stability.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { planPower, powerRole } from './power.js';
-import { structureMounts } from './mounts.js';
+import { structureMounts, instanceMounts } from './mounts.js';
 import { stringContext } from './strings.js';
 import { PROFILE_FOOTPRINTS, FLUSH, INSET, INSET_BALCONY, INSET_BALCONY_OUT, BULGE, BULGE_BALCONY, WRAP, JETTY, cleanProfiles, packProfiles, profileAt, profileKinds } from './profiles.js';
 
@@ -100,6 +101,8 @@ const DOCK_TRIES = [1, 2, 3]; // docked bridges by density
 const DOCK_MEGA = 2; // docked bridge multiplier for megastructures
 const DOCK_SPAN = [2, 5]; // docked bridge length range in cells
 const DOCK_SEED = 0xd0c5; // keeps dock rolls apart from layout rolls
+const ARCH_SEED = 0xa4c4; // keeps arch rolls apart from layout rolls
+const ARCH_GAPS = [1, 3]; // cells an arch spans, shortest and longest
 const PIER_SPAN = 4; // spans from this length get a pier
 const SERVICE_SEED = 0x5e771c; // keeps service rolls apart from layout rolls
 const UTILITIES_OFF_TEXT = 'noutil'; // seed text mark when utilities are off
@@ -177,7 +180,7 @@ const ROOF_ECO = [['solar', 3], ['turbine', 2], ['farm', 2], ['greenhouse', 2], 
 const GROUND_CAPS = [['steps', 2], ['planter', 2], ['patio', 2], ['ramp', 1], ['buttress', 1.5], ['shrine', 0.6]];
 const GROUND_INDUSTRIAL = [['pipes', 2], ['tankfarm', 2], ['cooling', 1.5], ['smokestack', 1], ['chimney', 1]];
 const GROUND_ECO = [['planter', 2], ['market', 2], ['farm', 2], ['greenhouse', 1.5], ['patio', 1], ['garden', 1.5]];
-const UNIT_SKIP = ['bridge', 'gantry', 'walkway', 'wheel']; // need two supports, or the stream
+const UNIT_SKIP = ['bridge', 'gantry', 'walkway', 'wheel', 'archway']; // need two supports, the stream, or two end walls
 const ARCH_SKIP = 0.25; // chance a stream cell inside the mass stays open water
 const SUPPORT_SEED = 0x5a990; // keeps support rolls apart from layout rolls
 const SUPPORT_CHANCE = 0.05; // chance a ground mass cell is a support instead
@@ -1038,6 +1041,106 @@ function dockBridges(ctx) {
   }
 }
 
+// Module that may hold an arch end: a building on that floor
+function archWall(world, cellX, cellY, level) {
+  const other = moduleAt(world, cellX, cellY, level);
+  return !!other && other.family !== ARCH_FAMILY && FAMILIES[other.family].stack && !FAMILIES[other.family].spanning && !isDocked(other);
+}
+
+// True when a port points into one of an arch's cells on its floor
+function intoArch(spec, port, level) {
+  const [x, y, z] = port.position;
+  const cellX = Math.floor((x + port.normal[0]) / CELL_MM);
+  const cellY = Math.floor((y + port.normal[1]) / CELL_MM);
+  return Math.floor(z / STORY_MM) === level && instanceCells(spec).some((cell) => cell[0] === cellX && cell[1] === cellY);
+}
+
+// Arches across 1 to 3 cell gaps between two buildings on one floor, kept where all still stands
+function arches(ctx) {
+  const { world, opts } = ctx;
+  let left = (ARCH_TRIES[opts.scale] || [])[opts.density] || 0;
+  if (left === 0) return;
+  const rng = makeRng(mixSeed(hashString(opts.seed), ARCH_SEED));
+  const spots = [];
+  const top = worldHeight(world);
+  // Cells a profile claims, on its floors and the floor above it
+  const claimed = new Set();
+  for (const instance of world.modules.values()) {
+    if (!instance.prof) continue;
+    for (const claim of claimedCells(instance)) {
+      if (claim.side < 0) continue;
+      for (let level = instance.z; level <= instance.z + instance.h; level++) claimed.add(claim.x + ',' + claim.y + ',' + level);
+    }
+  }
+  for (const [cellX, cellY] of plinthCells()) {
+    for (let level = 0; level < top; level++) {
+      if (!archWall(world, cellX, cellY, level)) continue;
+      for (const rot of [0, 1]) {
+        const [stepX, stepY] = SIDES[rot];
+        for (let gap = ARCH_GAPS[0]; gap <= ARCH_GAPS[1]; gap++) {
+          const cells = Array.from({ length: gap }, (unused, step) => [cellX + stepX * (step + 1), cellY + stepY * (step + 1)]);
+          // The gap is open on the arch's floor and the floor above, so no bridge gap fills
+          if (!cells.every(([x, y]) => cellInPlinth(x, y) && !moduleAt(world, x, y, level) && !moduleAt(world, x, y, level + 1) && !claimed.has(x + ',' + y + ',' + level))) break;
+          if (level === 0 && !cells.every(([x, y]) => ctx.groundOk(x, y))) break;
+          if (archWall(world, cellX + stepX * (gap + 1), cellY + stepY * (gap + 1), level)) spots.push({ x: cells[0][0], y: cells[0][1], z: level, rot, gap });
+        }
+      }
+    }
+  }
+  // A span length first, then a spot of that length, so longer arches get their turn
+  const bySpan = new Map();
+  for (const spot of rng.shuffle(spots)) {
+    if (!bySpan.has(spot.gap)) bySpan.set(spot.gap, []);
+    bySpan.get(spot.gap).push(spot);
+  }
+  // One ground spot goes first, since ground gaps are rare
+  let ground = spots.length > 0 ? [...bySpan.values()].flat().find((spot) => spot.z === 0) : undefined;
+  while (left > 0 && bySpan.size > 0) {
+    const gap = ground ? ground.gap : rng.pick([...bySpan.keys()].sort());
+    const list = bySpan.get(gap);
+    const spot = ground ? list.splice(list.indexOf(ground), 1)[0] : list.shift();
+    ground = undefined;
+    if (list.length === 0) bySpan.delete(gap);
+    const spec = { family: ARCH_FAMILY, fp: '1x' + spot.gap, h: 1, seed: rng.int(1, CAP_SEEDS), x: spot.x, y: spot.y, z: spot.z, rot: spot.rot, mask: 0 };
+    if (archOverStream(ctx.stream, spec, instanceCells(spec))) spec.wet = 1;
+    // Each wall turns its facing side to rails, so the arch keys in; a wall that cannot is skipped
+    const undo = [];
+    const restore = () => undo.forEach(([wall, mask]) => (wall.mask = mask));
+    const covers = archEnds(instanceCells(spec), spot.rot).some(([cellX, cellY], end) => {
+      const wall = moduleAt(world, cellX, cellY, spot.z);
+      const side = (end === 0 ? spot.rot : spot.rot + 2) & 3;
+      const local = (side - wall.rot + 4) & 3;
+      const ports = instanceMounts(wall);
+      // No arch over a port the wall already shows
+      if (ports.some((port) => !port.roof && intoArch(spec, port, spot.z))) return true;
+      const keyed = FAMILIES[wall.family].rails && !ctx.locked.has(wall.id) && !profileAt(wall.prof, local) && !(((wall.dock || 0) >> local) & 1);
+      if (keyed && (wall.mask >> local) & 1) {
+        const mask = wall.mask;
+        wall.mask &= ~(1 << local);
+        if (JSON.stringify(instanceMounts(wall)) === JSON.stringify(ports)) undo.push([wall, mask]);
+        else wall.mask = mask;
+      }
+      // A wall that keeps its facade there cannot take the arch
+      return ((wall.mask >> local) & 1) === 1;
+    });
+    if (covers) {
+      restore();
+      continue;
+    }
+    const placed = place(ctx, spec);
+    if (!placed) {
+      restore();
+      continue;
+    }
+    if (!quickStable(bodiesOf(world)) || validateStructure(world).length > 0) {
+      removeModule(world, placed.id);
+      restore();
+      continue;
+    }
+    left--;
+  }
+}
+
 // Drops dock sides that no bridge end meets
 function dropIdleDocks(world, locked) {
   for (const instance of world.modules.values()) {
@@ -1653,6 +1756,8 @@ export function generate(options) {
   if (opts.scale !== 'unit') props(ctx);
   setJetties(ctx);
   if (opts.scale !== 'unit') services(ctx);
+  // Arches last, in the gaps the rest left open, before lines are drawn to the new ports
+  if (opts.scale !== 'unit' && !opts.unstable) arches(ctx);
   setBridgeEnds(world, ctx.locked);
   connectPower(ctx);
   // A unit shows one piece alone, so it has nothing to climb to or lean on

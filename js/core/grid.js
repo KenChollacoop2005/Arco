@@ -1,4 +1,4 @@
-import { SUPPORT_FAMILIES } from './supports.js';
+import { SUPPORT_FAMILIES, ARCH_FAMILIES, archEnds } from './supports.js';
 import { CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS, DOCK_LIP_MM } from '../config.js';
 import { hashString } from './rng.js';
 import { profileBoxes, profileClaims } from './profiles.js';
@@ -198,6 +198,8 @@ function bodyBlock(instance) {
     z0: instance.z * STORY_MM,
     z1: (instance.z + instance.h) * STORY_MM,
     ...(SUPPORT_FAMILIES.includes(instance.family) ? { support: true } : {}),
+    // An arch rests on nothing below, only on the modules at both ends
+    ...(ARCH_FAMILIES.includes(instance.family) ? { bottoms: [], ends: archEnds(instanceCells(instance), instance.rot) } : {}),
   };
 }
 

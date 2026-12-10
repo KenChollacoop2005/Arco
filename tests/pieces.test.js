@@ -13,7 +13,7 @@ import { variantOf } from '../js/core/collection.js';
 import { assemblySteps } from '../js/core/assembly.js';
 import { variantMounts, MOUNT_PORTS, structureMounts } from '../js/core/mounts.js';
 import { stringContext, pathBlocked } from '../js/core/strings.js';
-import { pourPaths, pourQuads, POURING, FLOW_LENGTH_MM, FLOW_FADE_SHARE } from '../js/core/falls.js';
+import { pourPaths, pourQuads, POURING, POUR_FAMILIES, FLOW_LENGTH_MM, FLOW_FADE_SHARE } from '../js/core/falls.js';
 import { planWater, solveWater } from '../js/core/water.js';
 import { planPower, powerRole } from '../js/core/power.js';
 import { planServices } from '../js/core/services.js';
@@ -139,8 +139,9 @@ test('new families are reachable from Generate in legal, standing structures', (
       if (instance.z !== 0) continue;
       for (const [cellX, cellY] of instanceCells(instance)) {
         if (!onStream(stream, cellX, cellY)) continue;
-        assert.ok(['wheel', 'arch'].includes(instance.family), `${result.seed} ${instance.family} on the stream`);
-        assert.equal((instance.rot & 1) === 0, stream.alongX);
+        assert.ok(['wheel', 'arch', 'archway'].includes(instance.family), `${result.seed} ${instance.family} on the stream`);
+        // Wheels and arched foundations run with the flow; an arch (Run H1) spans across it
+        assert.equal(((instance.rot & 1) === 0) === stream.alongX, instance.family !== 'archway');
       }
     }
   }
@@ -324,7 +325,7 @@ test('runoff and disposal: a full body with 2 to 5 printed stubs, 1 or 2 pouring
         assert.ok(quads.every((quad) => quad.every((corner) => corner.point[0] === top[0] || corner.point[1] === top[1])), `${name} crossed sheets`);
       }
       if (top[2] > 0) assert.equal(pathBlocked(context, [top, [foot[0], foot[1], Math.max(foot[2], 0)]], [pour.module]), null, `${name} through a module`);
-      assert.ok(POURING.includes(byId.get(pour.module).family));
+      assert.ok(POUR_FAMILIES.includes(byId.get(pour.module).family));
     }
   }
   assert.ok(pours >= 8, `pours ${pours}`);

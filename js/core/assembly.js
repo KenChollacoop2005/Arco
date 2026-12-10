@@ -1,5 +1,6 @@
 import { SIDES, instanceCells, claimedCells, moduleAt, worldFromModules, worldHeight } from './grid.js';
 import { sideType } from './catalog.js';
+import { ARCH_FAMILIES, archEnds } from './supports.js';
 
 // Lowest voxel of a part, by level, then y, then x
 function lowest(part) {
@@ -99,8 +100,23 @@ function dockRules(modules) {
   return after;
 }
 
+// An arch slides down between its two end walls once both stand
+function archRules(modules, rules) {
+  const world = worldFromModules(modules);
+  const after = rules || new Map(modules.map((instance) => [instance.id, new Set()]));
+  for (const instance of modules) {
+    if (!ARCH_FAMILIES.includes(instance.family)) continue;
+    for (const [cellX, cellY] of archEnds(instanceCells(instance), instance.rot)) {
+      const wall = moduleAt(world, cellX, cellY, instance.z);
+      if (wall && wall.id !== instance.id) after.get(instance.id).add(wall.id);
+    }
+  }
+  return after;
+}
+
 export function partsFromModules(modules) {
-  const rules = modules.some((instance) => instance.dock) ? dockRules(modules) : null;
+  const docked = modules.some((instance) => instance.dock) ? dockRules(modules) : null;
+  const rules = modules.some((instance) => ARCH_FAMILIES.includes(instance.family)) ? archRules(modules, docked) : docked;
   return modules.map((instance) => {
     const voxels = [];
     // Claimed cells count: balconies slide down through them

@@ -1,4 +1,4 @@
-import { rigidGroups, bodyItems } from './supports.js';
+import { jointGroups, bodyItems } from './supports.js';
 import { STABILITY_MARGIN } from '../config.js';
 import { convexHull, hullDistance, nearestInHull } from './hull.js';
 import { solveFeasible } from './simplex.js';
@@ -16,7 +16,12 @@ const levelKey = (height) => Math.round(height * 1000);
 // Faces a body rests on and offers, default its cell rectangles
 const bottomsOf = (body) => body.bottoms || [{ z: body.z0, rects: body.rects }];
 const topsOf = (body) => body.tops || [{ z: body.z1, rects: body.rects }];
-const restOf = (body) => Math.min(...bottomsOf(body).map((face) => face.z));
+// An arch group ranks by its highest floor, so what holds any member comes after it
+const restOf = (body) => {
+  if (body.rest !== undefined) return body.rest;
+  const faces = bottomsOf(body);
+  return faces.length === 0 ? body.z1 : Math.min(...faces.map((face) => face.z));
+};
 
 function massOf(body) {
   if (body.mass) return body.mass;
@@ -325,7 +330,7 @@ function interfaceMargins(interfaces, contacts) {
 
 // A support group as one rigid body
 function mergeGroups(bodies) {
-  const groups = rigidGroups(bodyItems(bodies));
+  const groups = jointGroups(bodyItems(bodies));
   if (groups.length === 0) return { merged: bodies, groups };
   const byId = new Map(bodies.map((body) => [body.id, body]));
   const grouped = new Set(groups.flatMap((group) => group.members));
@@ -335,12 +340,14 @@ function mergeGroups(bodies) {
     const masses = parts.map(massOf);
     const weight = masses.reduce((sum, mass) => sum + mass.weight, 0);
     const mass = { weight, x: masses.reduce((sum, part) => sum + part.weight * part.x, 0) / weight, y: masses.reduce((sum, part) => sum + part.weight * part.y, 0) / weight };
+    const bottoms = parts.flatMap(bottomsOf);
     merged.push({
+      ...(group.arched ? { rest: Math.max(...bottoms.map((face) => face.z)) } : {}),
       id: group.members[0],
       rects: parts.flatMap((part) => part.rects),
       z0: Math.min(...parts.map((part) => part.z0)),
       z1: Math.max(...parts.map((part) => part.z1)),
-      bottoms: parts.flatMap(bottomsOf),
+      bottoms,
       tops: parts.flatMap(topsOf),
       mass,
       members: group.members,

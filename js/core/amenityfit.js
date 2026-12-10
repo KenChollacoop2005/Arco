@@ -1,5 +1,5 @@
 import { SIDES, instanceCells, moduleAt, variantKey, worldFromModules } from './grid.js';
-import { AMENITY_IDS, CROWN_FAMILIES } from './catalog.js';
+import { AMENITY_IDS, CROWN_FAMILIES, ARCH_FAMILY, ARCH_OVER_WATER, archForm } from './catalog.js';
 import { runMeets } from './climbs.js';
 
 // Amenities fitted to where they stand: trimmed sides and roof feature
@@ -59,6 +59,17 @@ function stairJoins(world, instance) {
 
 // Instance with trim sides and crown flag set
 export function fitAmenity(world, instance) {
+  // An arch takes its plinth, water or air look from where it stands
+  if (instance.family === ARCH_FAMILY) {
+    const av = archForm(instance);
+    // Pipes over the stream keep off faces with a neighbour on the arch's floor
+    const trim = av === ARCH_OVER_WATER ? trimOf(world, instance, instance.z) : 0;
+    if (av === (instance.av || 0) && trim === (instance.trim || 0)) return instance;
+    const fitted = { ...instance, av, trim };
+    if (!av) delete fitted.av;
+    if (!trim) delete fitted.trim;
+    return fitted;
+  }
   if (RAIL_FAMILIES.includes(instance.family)) {
     const trim = trimOf(world, instance, instance.z + instance.h - 1);
     const sj = instance.family === 'steps' ? stairJoins(world, instance) : 0;
@@ -84,4 +95,4 @@ export function fitModules(modules) {
 }
 
 // Mesh cache key: the variant key plus how an amenity is fitted
-export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');
+export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.av ? `|a${variant.av}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');

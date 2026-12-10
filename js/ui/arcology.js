@@ -244,7 +244,7 @@ export function setupArcology(app, hooks) {
     makePuzzle(records);
     const known = new Set(puzzle.tray.map((entry) => entry.key));
     const kept = knownPart(plan, known);
-    const modules = withPlanLooks(layoutModules(puzzle, planLayout(kept)), kept.pieces);
+    const modules = withPlanLooks(layoutModules(test && test.stream ? { ...puzzle, stream: test.stream } : puzzle, planLayout(kept)), kept.pieces);
     const newPlots = farm.load(modules, kept.pieces);
     const homes = recordsFor(kept);
     // A line on a port a neighbour covers comes out as the plan opens

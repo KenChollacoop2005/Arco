@@ -10,13 +10,13 @@ import { runChecks } from '../js/core/checks.js';
 import { assemblySteps } from '../js/core/assembly.js';
 import { makeBudget, budgetCap, withinBudget, growRoll, generateLimits, growLimits, placeCap, budgetParams, budgetFromParams } from '../js/core/budget.js';
 
-// Generate and Grow results, re-recorded after Run E4: climbs claim their spots before services and dressing
+// Generate and Grow results, re-recorded after Run E4: climbs claim their spots before services and dressing; golden mega re-measured in Run H1 (arches)
 const BEFORE = {
   'barbican mega 2': [205, '17d5da81a8cc74b6', 200, '25361e11dbf66ac5'],
   'habitat block 1': [34, 'e77667d080312d53', 35, '4830789a5d42922a'],
   'arco unit 1': [1, '534042fd6d38fa24', 46, '247df09d3509ad3b'],
   'beton block 0': [25, 'ee4328f2cee7dcaf', 32, '1ddc2d5be2453d1e'],
-  'golden mega 1': [204, '797cd2700bde3e30', 117, 'c0855e8ccb80f441'],
+  'golden mega 1': [205, 'a5c60083694723e4', 120, '13e0a639be8e4466'],
 };
 const OPENING_BEFORE = [23, 'e3ffcc070affb0a4'];
 

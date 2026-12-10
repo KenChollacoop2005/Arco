@@ -10,6 +10,7 @@ import { connectorPlan, connectorOps, socketProbe } from './connectors.js';
 const CREASE_DEG = 28; // edge angle drawn as a line
 const PROBE_TOL_MM3 = 0.05; // volume slack for the socket test
 const MESH_TOL_MM = 0.001; // features smaller than this are merged
+const PRINT_FLIPPED = ['archway']; // families printed upside down
 
 export async function loadManifold(factory, options = {}) {
   const wasm = await factory(options);
@@ -109,6 +110,16 @@ export function createSolids(wasm) {
   }
 
   // Print mesh with slivers merged away
+  // Half turn about local x, kept inside the module's box
+  function flipped(mesh, depth, height) {
+    const positions = Float32Array.from(mesh.positions);
+    for (let at = 0; at < positions.length; at += 3) {
+      positions[at + 1] = depth - positions[at + 1];
+      positions[at + 2] = height - positions[at + 2];
+    }
+    return { ...mesh, positions };
+  }
+
   function printMesh(solid, bin) {
     const tidy = solid.setTolerance(MESH_TOL_MM);
     bin.add(tidy);
@@ -249,6 +260,8 @@ export function createSolids(wasm) {
           return 1;
         }).length;
         if (options.edges !== false) result.edges = creaseEdges(result.solid, CREASE_DEG);
+        // An arch prints upside down, its band on the bed, so the curve faces up
+        if (PRINT_FLIPPED.includes(variant.family)) result.solid = flipped(result.solid, recipe.kit.D, recipe.kit.H);
       }
       return result;
     } finally {

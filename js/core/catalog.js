@@ -95,6 +95,7 @@ const TABLE = [
   ['lookout', 'Outdoor', 'Lookout', 'neutral', ['1x1'], [1, 2], 0, 0, 0, 0, 0],
   ['lamppost', 'Roof and services', 'Lamp post', 'neutral', ['1x1'], [1, 1], 0, 0, 0, 0, 0],
   ['floodlight', 'Roof and services', 'Floodlight', 'neutral', ['1x1'], [1, 2], 0, 0, 0, 0, 0],
+  ['archway', 'Structure', 'Arch', 'neutral', ['1x1', '1x2', '1x3'], [1, 1], 1, 0, 0, 1, 0],
 ];
 
 // Categories the Generate panel can switch off; everything else is always on
@@ -112,7 +113,7 @@ const CATEGORY_LISTS = {
 const AMENITY_TYPES = { market: 'market', shop: 'shop', hall: 'hall', ...Object.fromEntries(AMENITY_IDS.map((id) => [id, id])) };
 
 // Sides a family always keeps open, as a local side mask
-const OPEN_SIDES = { arch: 0b0101 };
+const OPEN_SIDES = { arch: 0b0101, archway: 0b1010 };
 
 // Local sides a family always keeps open, as a mask
 export const forcedOpen = (familyId) => OPEN_SIDES[familyId] || 0;
@@ -152,7 +153,15 @@ export const HUB_FAMILY = 'core';
 export const DISABLED_FAMILIES = ['wheelup'];
 
 // Families that may stand on the stream
-export const STREAM_FAMILIES = ['wheel', 'arch'];
+export const STREAM_FAMILIES = ['wheel', 'arch', 'archway'];
+
+// Arch over a gap, carried by the modules at both ends
+export const ARCH_FAMILY = 'archway';
+// Arch look: 0 on the plinth, 1 over the stream, 2 in the air
+export const ARCH_ON_PLINTH = 0;
+export const ARCH_OVER_WATER = 1;
+export const ARCH_IN_AIR = 2;
+export const archForm = (instance) => (instance.z > 0 ? ARCH_IN_AIR : instance.wet ? ARCH_OVER_WATER : ARCH_ON_PLINTH);
 
 // Families whose facade sides take side profiles
 export const PROFILE_FAMILIES = ['core', 'transfer', 'housing', 'studio', 'hall', 'penthouse', 'shop', 'stair', 'deck', 'brise', 'fins', 'spout', 'panel', 'podium'];
@@ -160,7 +169,7 @@ export const PROFILE_FAMILIES = ['core', 'transfer', 'housing', 'studio', 'hall'
 // Bridge families that dock between two buildings
 export const DOCK_BRIDGES = ['walkway', 'gantry'];
 // Railed families without a body at the slot foot
-const NO_DOCK = ['pilotis', 'arch'];
+const NO_DOCK = ['pilotis', 'arch', 'archway'];
 export const PLUG_ENDS = 5; // both end sides of a 1xN bridge
 
 export const FAMILIES = {};
@@ -204,7 +213,7 @@ const SERVICE_FAMILIES = new Set([
   ...WATER_ROLE_FAMILIES, ...BEACON_FAMILIES,
 ]);
 // Families that may carry a pass-through: no service role of their own
-export const PASS_FAMILIES = FAMILY_IDS.filter((id) => !SERVICE_FAMILIES.has(id) && !FAMILIES[id].disabled);
+export const PASS_FAMILIES = FAMILY_IDS.filter((id) => !SERVICE_FAMILIES.has(id) && !FAMILIES[id].disabled && id !== ARCH_FAMILY); // an arch carries no lines
 
 export function canSupport(instance) {
   return FAMILIES[instance.family].stack && !instance.roof;
@@ -310,6 +319,8 @@ export function normalizeVariant(variant) {
   if (variant.hub && variant.family === HUB_FAMILY) record.hub = 1;
   // Port sides: facade sides that take facade ports, when fewer than the facade
   if (Number.isInteger(variant.ps) && variant.ps > 0 && variant.ps < 15) record.ps = variant.ps;
+  // An arch over the stream, set where it was placed
+  if (variant.wet && variant.family === ARCH_FAMILY) record.wet = 1;
   return record;
 }
 

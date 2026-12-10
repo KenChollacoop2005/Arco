@@ -1,4 +1,4 @@
-import { groupCarried } from './supports.js';
+import { groupCarried, jointGroups, moduleItems, archEnds, ARCH_FAMILIES } from './supports.js';
 import { streamReason } from './stream.js';
 import { MAX_MODULES, PLOT_TYPES } from '../config.js';
 import { basicSourceId } from './fx.js';
@@ -112,6 +112,28 @@ const PLUG_REASON = 'A docked bridge needs a dock face at both ends, at its own 
 const GAP_REASON = 'A docked bridge needs an open gap under it';
 const CLOSE_REASON = 'That would close the gap under a docked bridge';
 const CAP_REASON = 'A roof piece needs a top under every cell';
+const ARCH_END_REASON = 'An arch needs a wall at both ends, on its own floor';
+const ARCH_GAP_REASON = 'An arch needs an open gap under it';
+const ARCH_CLOSE_REASON = 'That would close the gap under an arch';
+const ARCH_HOLD_REASON = 'This arch cannot carry its load into both walls';
+
+const isArch = (instance) => ARCH_FAMILIES.includes(instance.family);
+
+// Module holding an arch end: a building on the arch's floor
+function archWall(world, instance, [cellX, cellY]) {
+  const other = moduleAt(world, cellX, cellY, instance.z);
+  if (!other || other.id === instance.id || isArch(other) || isDocked(other)) return null;
+  return FAMILIES[other.family].stack && !FAMILIES[other.family].spanning ? other : null;
+}
+
+// Reason an arch may not span here, or ''
+function archReason(world, instance, cells) {
+  if (!archEnds(cells, instance.rot).every((cell) => archWall(world, instance, cell))) return ARCH_END_REASON;
+  if (instance.z > 0 && cells.some(([cellX, cellY]) => moduleAt(world, cellX, cellY, instance.z - 1))) return ARCH_GAP_REASON;
+  const others = [...world.modules.values()].filter((other) => other.id !== instance.id);
+  const held = jointGroups(moduleItems([...others, instance], instanceCells)).some((group) => group.members.includes(instance.id));
+  return held ? '' : ARCH_HOLD_REASON;
+}
 
 // Reason two facing sides cannot meet, or ''
 function facingReason(first, rawFirst, second, rawSecond, freeSides = false) {
@@ -158,7 +180,7 @@ function overGap(world, instance) {
   return instance.z > 0 && supportsUnder(world, instance).some((support) => !support);
 }
 
-// True when a module closes a bridge gap
+// Reason a module closes a bridge or arch gap, or ''
 function closesGap(world, instance, cells) {
   const top = instance.z + instance.h;
   const mine = (cellX, cellY) => cells.some((cell) => cell[0] === cellX && cell[1] === cellY);
@@ -168,10 +190,12 @@ function closesGap(world, instance, cells) {
   };
   for (const [cellX, cellY] of cells) {
     const above = moduleAt(world, cellX, cellY, top);
-    if (!above || above.id === instance.id || above.z !== top || !isDocked(above)) continue;
-    if (instanceCells(above).every(([overX, overY]) => held(overX, overY))) return true;
+    if (!above || above.id === instance.id || above.z !== top) continue;
+    if (isArch(above)) return ARCH_CLOSE_REASON;
+    if (!isDocked(above)) continue;
+    if (instanceCells(above).every(([overX, overY]) => held(overX, overY))) return CLOSE_REASON;
   }
-  return false;
+  return '';
 }
 
 function anythingAbove(world, instance, top) {
@@ -289,11 +313,16 @@ export function checkPlacement(world, instance, options = {}) {
   // A farm plot is dug into the plinth
   if (options.arcology && basicPlotOf(instance) && PLOT_TYPES[basicPlotOf(instance).plot].rule === 'ground' && instance.z !== 0) return { ok: false, reason: 'Plinth only' };
   const docked = isDocked(instance);
-  const supports = supportsUnder(world, instance);
+  // An arch bears on both end walls, never on what is under it
+  if (isArch(instance)) {
+    const reason = archReason(world, instance, cells);
+    if (reason) return { ok: false, reason };
+  }
+  const supports = isArch(instance) ? [] : supportsUnder(world, instance);
   if (docked && !overGap(world, instance)) return { ok: false, reason: GAP_REASON };
   // A module with nothing under it may hang in a support's rigid group
   const hangs = !STANDING_FAMILIES.includes(instance.family) && groupCarried([...world.modules.values()], instance, instanceCells);
-  if (!docked && !supports.some(Boolean) && !hangs) return { ok: false, reason: 'No support below' };
+  if (!docked && !isArch(instance) && !supports.some(Boolean) && !hangs) return { ok: false, reason: 'No support below' };
   // Roof pieces (never stackable) sit fully on tops; roofed buildings may still cantilever
   if (!docked && !family.stack && placementOf(instance) === 'Cap' && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
   // Raised steps and ramps sit fully on a top
@@ -319,7 +348,8 @@ export function checkPlacement(world, instance, options = {}) {
       }
     }
   }
-  if (closesGap(world, instance, cells)) return { ok: false, reason: CLOSE_REASON };
+  const closes = closesGap(world, instance, cells);
+  if (closes) return { ok: false, reason: closes };
   const sides = sideConflict(world, instance, !!options.freeSides);
   if (sides) return { ok: false, reason: sides };
   return { ok: true, reason: '' };

@@ -3,6 +3,8 @@ import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
 import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, moduleAt, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
+import { ARCH_FAMILIES, archEnds } from './supports.js';
+import { archOverStream } from './stream.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 
 // Platform masks redone only beside the changed modules
@@ -94,6 +96,28 @@ export function pickLevel(levels, wanted, shift = 0) {
   let index = levels.length - 1;
   while (index > 0 && levels[index] > wanted) index--;
   return levels[Math.max(0, Math.min(levels.length - 1, index + shift))];
+}
+
+// Levels where an arch meets a module at both ends and its own cells are free, low to high
+export function archLevels(world, instance) {
+  const cells = instanceCells(instance);
+  const levels = [];
+  for (let level = 0; level <= worldHeight(world); level++) {
+    const walls = archEnds(cells, instance.rot).every(([cellX, cellY]) => {
+      const other = moduleAt(world, cellX, cellY, level);
+      return !!other && other.id !== instance.id;
+    });
+    if (walls && cells.every(([cellX, cellY]) => !moduleAt(world, cellX, cellY, level))) levels.push(level);
+  }
+  return levels;
+}
+
+// An arch marked when it stands over the stream
+function markWet(instance, stream) {
+  if (!ARCH_FAMILIES.includes(instance.family)) return instance;
+  if (archOverStream(stream, instance, instanceCells(instance))) instance.wet = 1;
+  else delete instance.wet;
+  return instance;
 }
 
 // Lowest level where a docked bridge meets two docks
@@ -275,13 +299,19 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       return this.ghostCell(variant, originX, originY, turn, options);
     },
     // Candidate at an origin cell and wanted level
-    ghostCell(variant, originX, originY, rot, { level = null, shift = 0 } = {}) {
+    ghostCell(variant, originX, originY, rot, { level = null, shift = 0, at } = {}) {
       const turn = rot & 3;
       const world = worldFromModules(standing());
       const top = restLevel(world, variant.fp, turn, originX, originY);
       const instance = { ...normalizeVariant(variant), x: originX, y: originY, z: top, rot: turn };
       if (isDocked(instance) && level === null) instance.z = dockLevel(world, instance, placeCap);
-      if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
+      if (ARCH_FAMILIES.includes(instance.family)) {
+        // An arch sits where both its ends meet a module, highest first
+        const levels = archLevels(world, instance);
+        const wanted = at !== undefined ? at : level !== null ? level : levels.length > 0 ? levels[levels.length - 1] : instance.z;
+        instance.z = pickLevel(levels, wanted, shift);
+      } else if (level !== null || shift !== 0) instance.z = pickLevel(restLevels(world, variant.fp, turn, originX, originY, instance.h), level === null ? instance.z : level, shift);
+      markWet(instance, placeStream);
       if (FAMILIES[instance.family].disabled) return { instance, ok: false, reason: DISABLED_REASON };
       if (lifted !== null && isSite(lifted) && instance.z === 0 && !onOwnSpot(lifted, instance)) return { instance, ok: false, reason: SITE_PLINTH_REASON };
       let result = allowed(world, instance, { cap: placeCap, stream: placeStream, arcology: rules.arcology });
@@ -306,7 +336,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       for (let level = worldHeight(worldFromModules(standing())); level >= 0 && level * STORY_MM >= floorMm - RAY_SLACK_MM; level--) {
         const reach = (level * STORY_MM - originZ) / stepZ;
         if (reach < 0) continue;
-        const candidate = this.ghost(variant, originX + stepX * reach, originY + stepY * reach, rot);
+        const candidate = this.ghost(variant, originX + stepX * reach, originY + stepY * reach, rot, { at: level });
         if (candidate.instance.z !== level) continue;
         if (candidate.ok) return candidate;
         refused = refused || candidate;
@@ -314,7 +344,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       return refused;
     },
     place(spec) {
-      const instance = { ...normalizeVariant(spec), x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 };
+      const instance = markWet({ ...normalizeVariant(spec), x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 }, placeStream);
       if (FAMILIES[instance.family].disabled) return { ok: false, reason: DISABLED_REASON };
       const result = check(instance);
       if (!result.ok) return { ok: false, reason: result.reason };
@@ -350,7 +380,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       const current = modules.find((instance) => instance.id === id);
       if (!current) return { ok: false, reason: '' };
       if (lockedIn([id])) return { ok: false, reason: LOCKED_REASON };
-      const moved = { ...current, x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 };
+      const moved = markWet({ ...current, x: spec.x, y: spec.y, z: spec.z, rot: spec.rot & 3 }, placeStream);
       // A site piece that moves stays marked; undo and reset drop the mark with the step
       if (isSite(id) && (moved.x !== current.x || moved.y !== current.y || moved.z !== current.z || moved.rot !== (current.rot & 3))) {
         // Turning in place is allowed anywhere; a new spot must be on a module

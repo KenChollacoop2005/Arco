@@ -1,6 +1,8 @@
 import { STORY_MM } from '../config.js';
-import { instancePose, poseApply, plinthReachMm } from './grid.js';
+import { instancePose, poseApply, plinthReachMm, worldFromModules } from './grid.js';
 import { buildRecipe } from './recipes.js';
+import { ARCH_FAMILY } from './catalog.js';
+import { fitAmenity } from './amenityfit.js';
 import { pathBlocked } from './strings.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -9,6 +11,7 @@ export const FALL_FADE_MM = 70; // falling water fades out over this drop
 export const SHEET_FADE_MIN = 0.15; // overflow still shows where it lands
 const FALL_PIECE_MM = STORY_MM / 2; // fall drawn in pieces this tall
 export const POURING = ['runoff', 'disposal']; // families whose stubs pour
+export const POUR_FAMILIES = [...POURING, ARCH_FAMILY]; // every family that may pour, arches over the stream too
 export const POUR_WIDE_MM = 1.2; // outlet flow sheet width
 const POUR_START_MM = 0.4; // a flow starts this far past the stub tip
 export const FLOW_LENGTH_MM = [1.5 * STORY_MM, 4 * STORY_MM]; // falling flow total length, seeded
@@ -120,10 +123,13 @@ function outletFall(context, instance, start, dir, shape) {
 // Pours from every flowing stub of the runoff and disposal modules
 export function pourPaths(modules, context) {
   const pours = [];
+  let world = null;
   for (const instance of modules) {
-    if (!POURING.includes(instance.family)) continue;
+    if (!POUR_FAMILIES.includes(instance.family)) continue;
     const pose = instancePose(instance);
-    buildRecipe(instance).anchors.outlet.forEach((outlet, index) => {
+    // An arch pours only over the stream, from faces with nothing beside them
+    const shown = instance.family === ARCH_FAMILY ? fitAmenity(world || (world = worldFromModules(modules)), instance) : instance;
+    buildRecipe(shown).anchors.outlet.forEach((outlet, index) => {
       const dir = poseApply({ turns: pose.turns, x: 0, y: 0, z: 0 }, ...outlet.dir).map(Math.round);
       const mouth = poseApply(pose, ...outlet.at);
       // Each flow gets its own length and fade, seeded by where it is

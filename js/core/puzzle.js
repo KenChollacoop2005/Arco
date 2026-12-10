@@ -3,15 +3,16 @@ import {
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
   PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
-import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES } from './catalog.js';
-import { variantKey, worldFromModules, toBody, plinthCells, instanceCells } from './grid.js';
+import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES, ARCH_FAMILY } from './catalog.js';
+import { archEnds } from './supports.js';
+import { variantKey, worldFromModules, toBody, plinthCells, instanceCells, moduleAt } from './grid.js';
 import { checkPlacement, supportsUnder, validateStructure } from './placement.js';
 import { computeEffects, homeFits, mergeExtra, effectsKey } from './perkeffects.js';
 import { attachFx } from './fx.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 import { capKinds, isUtility, overCaps, weekIndex, weekRow, UTILITY_KIND } from './puzzlecaps.js';
 import { checkStability } from './stability.js';
-import { streamFrom } from './stream.js';
+import { streamFrom, archOverStream } from './stream.js';
 import { generate } from './generator.js';
 import { restLevel } from './build.js';
 import { powerRole } from './power.js';
@@ -119,6 +120,13 @@ export function layoutModules(puzzle, layout) {
     site.push(move ? { ...instance, x: move.cell[0], y: move.cell[1], z: move.cell[2], rot: move.rot & 3, siteMoved: 1 } : instance);
   }
   const pieces = layout.pieces.map((piece, index) => ({ ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 }));
+  // An arch over the stream is marked wet where it stands
+  const arched = pieces.filter((instance) => instance.family === ARCH_FAMILY);
+  const stream = arched.length > 0 && puzzle.stream ? streamFrom(puzzle.stream) : null;
+  for (const instance of arched) {
+    delete instance.wet;
+    if (stream && archOverStream(stream, instance, instanceCells(instance))) instance.wet = 1;
+  }
   return [...site, ...pieces].sort(byOrder);
 }
 
@@ -274,6 +282,14 @@ function freeTops(modules) {
   const world = worldFromModules(modules);
   const carrying = new Set();
   for (const instance of modules) for (const below of supportsUnder(world, instance)) if (below && below !== 'plinth') carrying.add(below.id);
+  // An arch's end walls carry it
+  for (const instance of modules) {
+    if (instance.family !== ARCH_FAMILY) continue;
+    for (const [cellX, cellY] of archEnds(instanceCells(instance), instance.rot)) {
+      const wall = moduleAt(world, cellX, cellY, instance.z);
+      if (wall) carrying.add(wall.id);
+    }
+  }
   return modules.filter((instance) => !carrying.has(instance.id));
 }
 
@@ -283,7 +299,11 @@ function splitSite(rng, modules) {
     let site = [...modules];
     const rest = [];
     for (let count = rng.int(...PUZZLE_REMOVED); count > 0 && site.length > 1; count--) {
-      const taken = rng.pick(freeTops(site));
+      // Arches stay in the site, never in the tray
+      const free = freeTops(site);
+      const open = free.filter((instance) => instance.family !== ARCH_FAMILY);
+      if (open.length === 0) break;
+      const taken = rng.pick(open);
       site = site.filter((instance) => instance !== taken);
       rest.push(taken);
     }
@@ -369,7 +389,7 @@ function roomyHomes(modules, assignments, only = null) {
 // A plausible stand-in: another seed, size or family of the same group
 function decoyOf(rng, base) {
   const family = FAMILIES[base.family];
-  const siblings = FAMILY_IDS.filter((id) => FAMILIES[id].group === family.group && !FAMILIES[id].disabled && categoryOn(id, CATEGORIES) && !FAMILIES[id].spanning);
+  const siblings = FAMILY_IDS.filter((id) => FAMILIES[id].group === family.group && !FAMILIES[id].disabled && categoryOn(id, CATEGORIES) && !FAMILIES[id].spanning && id !== ARCH_FAMILY);
   const pickFamily = FAMILIES[rng.chance(0.5) ? base.family : rng.pick(siblings.length > 0 ? siblings : [base.family])];
   const fp = rng.pick(pickFamily.footprints);
   const h = rng.int(pickFamily.minStories, Math.min(pickFamily.maxStories, pickFamily.minStories + 2));

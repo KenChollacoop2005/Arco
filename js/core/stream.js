@@ -1,12 +1,12 @@
 import { CELL_MM, PLINTH_DIAMETER_CELLS, STREAM_CHANCE, STREAM_LENGTH } from '../config.js';
 import { cellInPlinth } from './grid.js';
-import { STREAM_FAMILIES } from './catalog.js';
+import { STREAM_FAMILIES, ARCH_FAMILY } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 
 const STREAM_SEED = 0x57e4a; // keeps stream rolls apart from layout rolls
 const LINE_RANGE = [-4, 3]; // cell row the stream runs along
 const HALF = PLINTH_DIAMETER_CELLS / 2; // cells from the centre to the rim
-export const STREAM_REASON = 'Only a water wheel or an arched foundation can stand on the stream';
+export const STREAM_REASON = 'Only a water wheel, an arch or an arched foundation can stand on the stream';
 export const STREAM_TURN_REASON = 'Turn it to run with the stream';
 export const WHEEL_REASON = 'A water wheel stands only on the stream';
 
@@ -39,9 +39,13 @@ export function streamReason(stream, instance, cells) {
   if (instance.family === 'wheel' && wet.length < cells.length) return WHEEL_REASON;
   if (wet.length === 0) return '';
   if (!STREAM_FAMILIES.includes(instance.family)) return STREAM_REASON;
-  // Arches and wheels run their local x along the flow
-  return ((instance.rot & 1) === 0) === stream.alongX ? '' : STREAM_TURN_REASON;
+  // Arched foundations and wheels run their local x along the flow; an arch spans across it
+  const across = instance.family === ARCH_FAMILY;
+  return (((instance.rot & 1) === 0) === stream.alongX) !== across ? '' : STREAM_TURN_REASON;
 }
+
+// True when an arch at the plinth stands over the stream
+export const archOverStream = (stream, instance, cells) => instance.family === ARCH_FAMILY && instance.z === 0 && cells.some(([cellX, cellY]) => onStream(stream, cellX, cellY));
 
 // Plain record for files and workers: no sets
 export const streamRecord = (stream) => (stream ? { alongX: stream.alongX, flow: stream.flow, line: stream.line, cells: stream.cells, path: stream.path } : null);

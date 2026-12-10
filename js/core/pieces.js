@@ -1,5 +1,6 @@
 import { box, prismX, prismY, prismZ, cyl, octagon } from './kit.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
+import { CELL_MM } from '../config.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cuts run this far past the face they open
@@ -47,6 +48,18 @@ const STUB_SHOWN = { steel: 'steelStub', rust: 'rustStub' }; // render only grou
 const BASIN_INSET_MM = [2, 1.6, 0.6]; // runoff roof basin inset, depth, water below the top
 const DISPOSAL_TANK_MM = [5, 4]; // disposal roof tank radius and height
 const ARCH_MM = [7.5, 6, 1.15]; // arch half width, springing height, crown rise per mm of half width
+const ARCHWAY_BAND_MM = 6; // flat band over the arch, deep enough for a socket
+const ARCHWAY_PIER_MM = 4.5; // pier width along the span, on the plinth and in water
+const ARCHWAY_END_MM = 1.6; // solid left at each end of an arch in the air
+const ARCHWAY_HAUNCH_MM = 2.4; // 45 degree haunch under a round arch in the air, clear of the dovetail slot
+const ARCHWAY_REVEAL_MM = 0.8; // arch face set back under the band; piers stand proud by this
+const ARCHWAY_RISE_MM = 12.5; // segmental rise over 2 and 3 cells, half a cell
+const ARCHWAY_FACETS = 32; // straight pieces along the curve
+const ARCHWAY_PIPES = [1, 3]; // runoff pipes over the stream, by seed
+const ARCHWAY_MOSS_MM = [2.5, 4.5, 0.3]; // moss height range near the water, thickness
+const ARCHWAY_STAIN_MM = [1.2, 2, 0.2]; // stain streak width range under a pipe, thickness
+const ARCHWAY_TUFT_MM = [0.7, 1.3]; // growth tuft radius range at the waterline
+const ARCHWAY_TUFTS = [2, 4]; // growth tufts per arch over the stream, by seed
 const SUPPORT_FORMS = ['columns', 'struts']; // support frame forms by seed
 const BAY_USES = ['garden', 'stall', 'empty']; // what the open bay holds, by seed
 const SUPPORT_POST_MM = 4.5; // column frame pillar width
@@ -279,6 +292,110 @@ function arch(kit) {
   kit.cut(prismX([[centerY - half, -1], [centerY + half, -1], [centerY + half, spring], [centerY, crown], [centerY - half, spring]], -1, kit.W + 1));
 }
 
+// Intrados points from the left springing to the right, and its height at any x
+function archCurve(from, to, spring, rise, round) {
+  const middle = (from + to) / 2;
+  const half = (to - from) / 2;
+  const radius = round ? half : (half * half + rise * rise) / (2 * rise);
+  const centerZ = round ? spring : spring + rise - radius;
+  const start = Math.atan2(spring - centerZ, from - middle);
+  const end = Math.atan2(spring - centerZ, to - middle);
+  const points = Array.from({ length: ARCHWAY_FACETS + 1 }, (unused, step) => {
+    const angle = start + ((end - start) * step) / ARCHWAY_FACETS;
+    return [middle + radius * Math.cos(angle), centerZ + radius * Math.sin(angle)];
+  });
+  const heightAt = (x) => (x <= from || x >= to ? 0 : centerZ + Math.sqrt(Math.max(0, radius * radius - (x - middle) * (x - middle))));
+  return { points, heightAt };
+}
+
+// Seeded runoff pipes on the two arch faces, each pouring into the stream
+function archPipes(kit, heightAt, faces, open) {
+  const [half, bore, keel] = STUB_MM;
+  const below = half * Math.tan(Math.PI / 8) + half * keel;
+  const top = kit.H - STUB_BAND_MM[1] - half;
+  const spots = [];
+  for (let x = kit.inset + half + STUB_GAP_MM; x <= kit.W - kit.inset - half - STUB_GAP_MM; x += half) {
+    const floor = Math.max(heightAt(x - half), heightAt(x), heightAt(x + half)) + below + STUB_GAP_MM;
+    if (floor <= top) for (const face of open) spots.push({ x, face, low: floor });
+  }
+  const chosen = [];
+  for (const spot of kit.rng.shuffle(spots)) {
+    if (chosen.length >= kit.rng.int(ARCHWAY_PIPES[0], ARCHWAY_PIPES[1])) break;
+    if (chosen.some((other) => other.face === spot.face && Math.abs(other.x - spot.x) < 2 * half + STUB_GAP_MM)) continue;
+    chosen.push(spot);
+  }
+  for (const spot of chosen) {
+    const centerZ = kit.rng.range(spot.low, top);
+    const [faceY, out] = spot.face === 0 ? [faces[0], -1] : [faces[1], 1];
+    // The pipe ends past the cell edge, so it pours clear of the face
+    const past = kit.rng.range(STUB_POUR_PAST_MM[0], STUB_POUR_PAST_MM[1]);
+    const end = out < 0 ? -past : kit.D + past;
+    kit.add('steelStub', prismY(teardrop(spot.x, centerZ, half, keel), faceY - out * SINK_MM, end));
+    kit.cut(prismY([[spot.x + bore, centerZ], [spot.x, centerZ + bore], [spot.x - bore, centerZ], [spot.x, centerZ - bore]], faceY, end + out), 'steelStub');
+    kit.anchors.outlet.push({ at: [spot.x, end, centerZ - bore / 2], dir: [0, out, 0] });
+    // A dark streak runs down the face to the curve under the pipe
+    const wide = kit.rng.range(ARCHWAY_STAIN_MM[0], ARCHWAY_STAIN_MM[1]) / 2;
+    const foot = heightAt(spot.x);
+    if (centerZ - below > foot + SINK_MM) kit.add('stain', box(spot.x - wide, faceY - out * SINK_MM, foot, spot.x + wide, faceY + out * ARCHWAY_STAIN_MM[2], centerZ - below));
+  }
+}
+
+// Moss, stain and a little growth where the piers stand in the water
+function archDamp(kit, piers) {
+  const thick = ARCHWAY_MOSS_MM[2];
+  for (const [fromX, toX] of piers) {
+    for (const faceY of [kit.inset, kit.D - kit.inset]) {
+      const out = faceY < kit.D / 2 ? -1 : 1;
+      kit.add('moss', box(fromX, faceY - out * SINK_MM, 0, toX, faceY + out * thick, kit.rng.range(ARCHWAY_MOSS_MM[0], ARCHWAY_MOSS_MM[1])));
+    }
+    const inner = fromX < kit.W / 2 ? toX : fromX;
+    const out = fromX < kit.W / 2 ? 1 : -1;
+    kit.add('moss', box(inner - out * SINK_MM, kit.inset, 0, inner + out * thick, kit.D - kit.inset, kit.rng.range(ARCHWAY_MOSS_MM[0], ARCHWAY_MOSS_MM[1])));
+  }
+  const tufts = kit.rng.int(ARCHWAY_TUFTS[0], ARCHWAY_TUFTS[1]);
+  for (let tuft = 0; tuft < tufts; tuft++) {
+    const [fromX, toX] = kit.rng.pick(piers);
+    const radius = kit.rng.range(ARCHWAY_TUFT_MM[0], ARCHWAY_TUFT_MM[1]);
+    const faceY = kit.rng.chance(0.5) ? kit.inset : kit.D - kit.inset;
+    kit.add('moss', cyl(kit.rng.range(fromX + radius, toX - radius), faceY, 0, radius * 1.6, radius, radius * 0.3, 6));
+  }
+}
+
+// Arch: a plain concrete arch through the full depth under a flat band; local x spans the gap
+function archway(kit) {
+  const form = kit.variant.av || 0;
+  const air = form === 2;
+  const low = kit.inset;
+  const high = kit.W - kit.inset;
+  const front = kit.inset + ARCHWAY_REVEAL_MM;
+  const back = kit.D - kit.inset - ARCHWAY_REVEAL_MM;
+  const crown = kit.H - ARCHWAY_BAND_MM;
+  const round = kit.W <= CELL_MM;
+  // In the air the underside slopes down to the floor line, flush with the walls below
+  const haunch = air && round ? ARCHWAY_HAUNCH_MM : 0;
+  const foot = low + (air ? ARCHWAY_END_MM : ARCHWAY_PIER_MM);
+  const from = foot + haunch;
+  const to = kit.W - from;
+  const rise = round ? (to - from) / 2 : ARCHWAY_RISE_MM;
+  const spring = air ? haunch : crown - rise;
+  const curve = archCurve(from, to, spring, rise, round);
+  kit.add('concrete', box(low, kit.inset, crown, high, kit.D - kit.inset, kit.H));
+  const outline = [[high, crown + SINK_MM], [low, crown + SINK_MM], [low, 0], [foot, 0], ...(spring > 0 ? [[from, spring]] : []), ...curve.points.slice(1, -1), ...(spring > 0 ? [[to, spring]] : []), [kit.W - foot, 0], [high, 0]];
+  kit.add('concrete', prismY(outline, front, back));
+  if (air) return;
+  // Piers stand proud of the arch face, their heads sloped back to it
+  const piers = [[low, from], [to, high]];
+  for (const [fromX, toX] of piers) {
+    kit.add('concrete', prismX([[kit.inset, 0], [front + SINK_MM, 0], [front + SINK_MM, spring + ARCHWAY_REVEAL_MM + SINK_MM], [kit.inset, spring]], fromX, toX));
+    kit.add('concrete', prismX([[back - SINK_MM, 0], [kit.D - kit.inset, 0], [kit.D - kit.inset, spring], [back - SINK_MM, spring + ARCHWAY_REVEAL_MM + SINK_MM]], fromX, toX));
+  }
+  if (form !== 1) return;
+  // Faces with a neighbour beside them take no pipe: 0 the front, local -y, 1 the back
+  const open = [0, 1].filter((face) => !((kit.trim >> (face === 0 ? 3 : 1)) & 1));
+  archPipes(kit, curve.heightAt, [front, back], open);
+  archDamp(kit, piers);
+}
+
 // Three-blade rotor in the plane across local x, blades render only
 function threeBlade(kit, hubX, hubY, hubZ, reach, turn) {
   const [halfThick, halfWide] = BLADE_MM;
@@ -446,4 +563,4 @@ function support(kit) {
   }
 }
 
-export const PIECE_RECIPES = { generator, spring, raincatcher, well, wheel, wheelup, runoff, disposal, arch, support };
+export const PIECE_RECIPES = { generator, spring, raincatcher, well, wheel, wheelup, runoff, disposal, arch, support, archway };

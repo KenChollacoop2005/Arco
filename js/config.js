@@ -666,6 +666,9 @@ export const ARCOLOGY_BASIC = [
   { id: 'bridge1', family: 'walkway', fp: '1x3', h: 1, seed: 4120, tab: 'decor' },
   { id: 'bridge2', family: 'walkway', fp: '1x4', h: 1, seed: 4121, tab: 'decor' },
   { id: 'bridge3', family: 'walkway', fp: '1x5', h: 1, seed: 4122, tab: 'decor', later: true },
+  { id: 'arch1', family: 'archway', fp: '1x1', h: 1, seed: 4136, tab: 'decor' },
+  { id: 'arch2', family: 'archway', fp: '1x2', h: 1, seed: 4137, tab: 'decor' },
+  { id: 'arch3', family: 'archway', fp: '1x3', h: 1, seed: 4138, tab: 'decor', later: true },
   { id: 'steps', family: 'steps', fp: '1x1', h: 1, seed: 4123, tab: 'decor' },
   { id: 'fins', family: 'fins', fp: '1x1', h: 1, seed: 4124, tab: 'decor' },
   { id: 'curve', family: 'buttress', fp: '1x1', h: 2, seed: 4125, tab: 'decor' },
@@ -678,7 +681,7 @@ export const ARCOLOGY_BASIC = [
 ]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; mid: tier 2 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for; later: locked until a later update
 export const ARCOLOGY_TRAY_ORDER = [
   'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water',
-  'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
+  'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'arch1', 'arch2', 'arch3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
   'pergola', 'trellis', 'gardenstairs',
 ]; // Basic then Decor tab order by piece id (Ken): plots small to large, then supply small to large; Field Journal pieces last (Run G1)
 export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
@@ -988,6 +991,7 @@ export const SPECIAL_CHANCE = { common: 0, rare: 0.5, landmark: 0.75, exotic: 1 
 export const PLANTED_QUIRK_CHANCE = 0.25; // draft: chance a Delivery support is planted
 
 // Release
+export const ARCH_TRIES = { unit: [0, 0, 0], block: [2, 3, 4], mega: [1, 1, 2] }; // draft: arches the generator adds across gaps, by scale and density
 export const VERSION = "0.4.8"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card
 
