@@ -239,6 +239,8 @@ export function createKit(variant, clearance = CONNECTOR_CLEARANCE_MM) {
     roof: !!variant.roof,
     // Placement fit: local sides that meet a neighbour, roof feature shown
     trim: variant.trim || 0,
+    // Steps only: flights joined beside it or running on
+    joins: variant.sj || 0,
     crown: isCrowned(variant),
     // Every solid is clipped to this box when set
     keep: null,

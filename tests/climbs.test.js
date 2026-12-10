@@ -130,33 +130,104 @@ test('steps and ramps rise a full story and print', async () => {
   }
 });
 
-// Ken, Run E5: the railing follows the nosings on the open side, foot to top landing
-test('the steps railing runs a constant height over the nosings on the open side only', () => {
-  const RAIL_MM = 6; // railing top over the nosings, as in recipes.js
+// Ken, Run E5: the railing follows the nosings, foot to top landing
+// Ken, Run H1: every open side narrows the flight and takes a railing; walls widen it and drop theirs
+const RAIL_MM = 6; // railing top over the nosings, as in recipes.js
+const OPEN_INSET_MM = 3.5; // flight narrows this much per open side, as in recipes.js
+const fitted = (list, instance) => buildRecipe(fitAmenity(worldFromModules(list), instance), CONNECTOR_CLEARANCE_MM, { forms: true });
+// Local sides whose railing stands its height over every nosing, probed at the narrowed edges
+function railSides({ ops, kit }) {
+  const count = 5;
+  const tread = (kit.W - kit.clear * 2) / count;
+  const rise = kit.H / count;
+  const sides = [];
+  for (const [side, y] of [[3, kit.clear + OPEN_INSET_MM + 0.8], [1, kit.D - kit.clear - OPEN_INSET_MM - 0.8]]) {
+    const along = [...Array(count).keys()].map((step) => [kit.clear + step * tread + 0.05, (step + 1) * rise]);
+    if (along.every(([x, z]) => groupAt(ops, [x, y, z + RAIL_MM - 0.2]) && !groupAt(ops, [x, y, z + RAIL_MM + 0.2]))) sides.push(side);
+  }
+  for (const side of sides) {
+    const y = side === 3 ? kit.clear + OPEN_INSET_MM + 0.8 : kit.D - kit.clear - OPEN_INSET_MM - 0.8;
+    assert.ok(groupAt(ops, [kit.clear + 0.05, y, 0.5]), 'starts at the foot');
+    assert.ok(groupAt(ops, [kit.W - kit.inset - 0.05, y, kit.H + RAIL_MM - 0.2]), 'reaches the top landing');
+  }
+  return sides;
+}
+// Group of the first tread at a point across the flight
+const treadAt = ({ ops, kit }, y) => groupAt(ops, [kit.clear + 0.3, y, 0.3]);
+
+test('the steps railing runs a constant height over the nosings on each open side', () => {
   const steps = piece('steps', '1x1', 1, 0, 1, 0, 0, 1);
-  const railAt = (instance) => {
-    const { ops, kit } = buildRecipe(instance, CONNECTOR_CLEARANCE_MM, { forms: true });
-    const count = 5;
-    const tread = (kit.W - kit.clear * 2) / count;
-    const rise = kit.H / count;
-    const sides = [];
-    for (const [side, y] of [[3, kit.clear + 0.8], [1, kit.D - kit.clear - 0.8]]) {
-      // Over every nosing the rail stands exactly its height, then stops
-      const along = [...Array(count).keys()].map((step) => [kit.clear + step * tread + 0.05, (step + 1) * rise]);
-      if (along.every(([x, z]) => groupAt(ops, [x, y, z + RAIL_MM - 0.2]) && !groupAt(ops, [x, y, z + RAIL_MM + 0.2]))) sides.push(side);
-    }
-    // Starts at the foot and reaches the top landing
-    for (const side of sides) {
-      const y = side === 3 ? kit.clear + 0.8 : kit.D - kit.clear - 0.8;
-      assert.ok(groupAt(ops, [kit.clear + 0.05, y, 0.5]), 'starts at the foot');
-      assert.ok(groupAt(ops, [kit.W - kit.inset - 0.05, y, kit.H + RAIL_MM - 0.2]), 'reaches the top landing');
-    }
-    return sides;
-  };
-  assert.deepEqual(railAt(fitAmenity(worldFromModules([steps]), steps)), [3], 'free standing: one railing');
-  // A wall on local -y moves it to +y; walls on both sides leave none
+  const free = fitted([steps], steps);
+  assert.deepEqual(railSides(free), [3, 1], 'free standing: a railing each side');
+  // Narrower and centred: no tread at the usual edges
+  assert.equal(treadAt(free, free.kit.clear + 0.5), null);
+  assert.equal(treadAt(free, free.kit.D - free.kit.clear - 0.5), null);
+  // A wall on local -y widens the flight to it and drops that railing
   const below = piece('housing', '1x1', 1, 0, 0, 0, 0, 2);
   const above = piece('housing', '1x1', 1, 0, 2, 0, 0, 3);
-  assert.deepEqual(railAt(fitAmenity(worldFromModules([steps, below]), steps)), [1], 'off the wall');
-  assert.deepEqual(railAt(fitAmenity(worldFromModules([steps, below, above]), steps)), [], 'walls both sides');
+  const walled = fitted([steps, below], steps);
+  assert.deepEqual(railSides(walled), [1], 'off the wall');
+  assert.equal(treadAt(walled, 0.5), 'concrete');
+  // Walls both sides: full width, a drawn metal handrail down the middle
+  const between = fitted([steps, below, above], steps);
+  assert.deepEqual(railSides(between), [], 'walls both sides');
+  assert.equal(treadAt(between, 0.5), 'concrete');
+  assert.equal(treadAt(between, between.kit.D - 0.5), 'concrete');
+  const middle = between.kit.D / 2;
+  assert.equal(groupAt(between.ops, [between.kit.W / 2, middle, between.kit.H / 2 + 5.5]), 'steelStub');
+});
+
+test('flights side by side join: railings on the open outer ends, a handrail on each seam', () => {
+  const flights = [0, 1, 2].map((y) => piece('steps', '1x1', 1, 0, y, 0, 0, 10 + y));
+  const [right, middle, left] = flights.map((instance) => fitted(flights, instance));
+  assert.deepEqual(railSides(right), [3]);
+  assert.deepEqual(railSides(middle), []);
+  assert.deepEqual(railSides(left), [1]);
+  // Treads meet across each seam
+  assert.equal(treadAt(right, right.kit.D - 0.5), 'concrete');
+  assert.equal(treadAt(middle, 0.5), 'concrete');
+  assert.equal(treadAt(middle, middle.kit.D - 0.5), 'concrete');
+  // Each seam has one handrail, drawn by the flight on its right
+  const seamRail = ({ ops, kit }) => groupAt(ops, [kit.W / 2, kit.D, kit.H / 2 + 5.5]) === 'steelStub';
+  assert.equal(seamRail(right), true);
+  assert.equal(seamRail(middle), true);
+  assert.equal(seamRail(left), false);
+  // A flight turned the other way beside it is a wall, not a seam
+  const turned = piece('steps', '1x1', 1, 0, 1, 0, 2, 20);
+  assert.deepEqual(railSides(fitted([flights[0], turned], flights[0])), [3]);
+});
+
+test('a flight meeting the foot of another the same way counts as landed, and they run on as one', () => {
+  // Lower flight climbs east onto a block that carries the upper flight
+  const lower = piece('steps', '1x1', 1, 0, 0, 0, 0, 1);
+  const block = piece('housing', '1x1', 1, 1, 0, 0, 0, 2);
+  const upper = piece('steps', '1x1', 1, 1, 0, 1, 0, 3);
+  const landing = piece('housing', '1x1', 2, 2, 0, 0, 0, 4);
+  const world = worldFromModules([lower, block, upper, landing]);
+  assert.equal(facingProblem(world, lower), '');
+  assert.equal(facingProblem(world, upper), '');
+  // Without the upper flight the lower one has nowhere to land
+  assert.equal(facingProblem(worldFromModules([lower, block, piece('housing', '1x1', 1, 1, 0, 1, 0, 5)]), lower), CLIMB_REASON);
+  // A flight the other way does not count
+  const back = { ...upper, rot: 2 };
+  assert.equal(facingProblem(worldFromModules([lower, block, back, landing]), lower), CLIMB_REASON);
+  // The run's railing keeps climbing past the top step of the lower flight
+  const run = fitted([lower, block, upper, landing], lower);
+  const alone = fitted([lower, block, piece('patio', '1x1', 1, 1, 0, 1, 0, 6)], lower);
+  const y = run.kit.clear + OPEN_INSET_MM + 0.8;
+  const x = run.kit.W - run.kit.inset - 0.05;
+  assert.equal(groupAt(run.ops, [x, y, run.kit.H + RAIL_MM + 0.5]), 'concreteStub');
+  assert.equal(groupAt(alone.ops, [x, y, alone.kit.H + RAIL_MM + 0.5]), null);
+});
+
+test('the stair handrail is drawn only, never printed', async () => {
+  const solids = await getSolids();
+  const below = piece('housing', '1x1', 1, 0, 0, 0, 0, 2);
+  const above = piece('housing', '1x1', 1, 0, 2, 0, 0, 3);
+  const steps = piece('steps', '1x1', 1, 0, 1, 0, 0, 1);
+  const between = fitAmenity(worldFromModules([steps, below, above]), steps);
+  const built = solids.buildVariant(between, { connectors: true, render: false, edges: false });
+  assert.equal(checkPrintability(built.solid, { pieces: built.parts }).status, 'pass');
+  const top = Math.max(...built.solid.positions.filter((value, index) => index % 3 === 2));
+  assert.ok(Math.abs(top - STORY_MM) < 0.01, `printed top ${top}`);
 });

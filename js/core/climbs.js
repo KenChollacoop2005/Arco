@@ -42,6 +42,13 @@ const wallAt = (world, x, y, level, id) => {
   return !!found && FAMILIES[found.family].stack;
 };
 
+// A same-direction flight of steps meeting this one: its foot at this top, or its top at this foot
+export function runMeets(world, instance, x, y, level, up) {
+  if (instance.family !== 'steps') return false;
+  const found = otherAt(world, x, y, up ? level : level - 1, instance.id);
+  return !!found && found.family === 'steps' && (found.rot & 3) === (instance.rot & 3) && (up ? found.z === level : found.z + found.h === level);
+}
+
 // Why a climb or lean piece faces the wrong way here, or ''
 export function facingProblem(world, instance) {
   const family = instance.family;
@@ -50,8 +57,8 @@ export function facingProblem(world, instance) {
   const top = instance.z + instance.h;
   const id = instance.id;
   if (CLIMB_FAMILIES.includes(family)) {
-    if (!beyond(instance, toward).every(([x, y]) => walkableAt(world, x, y, top, id))) return CLIMB_REASON;
-    if (!beyond(instance, (toward + 2) & 3).every(([x, y]) => walkableAt(world, x, y, instance.z, id))) return FOOT_REASON;
+    if (!beyond(instance, toward).every(([x, y]) => walkableAt(world, x, y, top, id) || runMeets(world, instance, x, y, top, true))) return CLIMB_REASON;
+    if (!beyond(instance, (toward + 2) & 3).every(([x, y]) => walkableAt(world, x, y, instance.z, id) || runMeets(world, instance, x, y, instance.z, false))) return FOOT_REASON;
     return '';
   }
   const contact = beyond(instance, toward);

@@ -1,5 +1,6 @@
 import { SIDES, instanceCells, moduleAt, variantKey, worldFromModules } from './grid.js';
 import { AMENITY_IDS, CROWN_FAMILIES } from './catalog.js';
+import { runMeets } from './climbs.js';
 
 // Amenities fitted to where they stand: trimmed sides and roof feature
 const FIT_FAMILIES = AMENITY_IDS;
@@ -29,11 +30,43 @@ function trimOf(world, instance, top) {
   return trim;
 }
 
+// Steps joins: a same-direction flight beside its left or right side, or one it runs on into
+export const STAIR_SEAM_LEFT = 1;
+export const STAIR_SEAM_RIGHT = 2;
+export const STAIR_RUN_UP = 4;
+export const STAIR_RUN_DOWN = 8;
+function stairJoins(world, instance) {
+  const cells = instanceCells(instance);
+  const own = new Set(cells.map(([x, y]) => x + ',' + y));
+  const beyond = (side) => {
+    const [stepX, stepY] = SIDES[side];
+    return cells.filter(([x, y]) => !own.has(x + stepX + ',' + (y + stepY))).map(([x, y]) => [x + stepX, y + stepY]);
+  };
+  const turn = instance.rot & 3;
+  // A flight beside it: steps the same way, same level and height
+  const beside = ([x, y]) => {
+    const found = moduleAt(world, x, y, instance.z);
+    return !!found && found.id !== instance.id && found.family === 'steps' && (found.rot & 3) === turn && found.z === instance.z && found.h === instance.h;
+  };
+  let joins = 0;
+  if (beyond((1 + turn) & 3).every(beside)) joins |= STAIR_SEAM_LEFT;
+  if (beyond((3 + turn) & 3).every(beside)) joins |= STAIR_SEAM_RIGHT;
+  const top = instance.z + instance.h;
+  if (beyond(turn).every(([x, y]) => runMeets(world, instance, x, y, top, true))) joins |= STAIR_RUN_UP;
+  if (beyond((turn + 2) & 3).every(([x, y]) => runMeets(world, instance, x, y, instance.z, false))) joins |= STAIR_RUN_DOWN;
+  return joins;
+}
+
 // Instance with trim sides and crown flag set
 export function fitAmenity(world, instance) {
   if (RAIL_FAMILIES.includes(instance.family)) {
     const trim = trimOf(world, instance, instance.z + instance.h - 1);
-    return trim === (instance.trim || 0) ? instance : { ...instance, trim };
+    const sj = instance.family === 'steps' ? stairJoins(world, instance) : 0;
+    if (trim === (instance.trim || 0) && sj === (instance.sj || 0)) return instance;
+    const fitted = { ...instance, trim };
+    if (sj) fitted.sj = sj;
+    else delete fitted.sj;
+    return fitted;
   }
   if (!FIT_FAMILIES.includes(instance.family)) return instance;
   // The story above counts too: a roof feature may reach it
@@ -51,4 +84,4 @@ export function fitModules(modules) {
 }
 
 // Mesh cache key: the variant key plus how an amenity is fitted
-export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');
+export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');
