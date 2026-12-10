@@ -45,8 +45,8 @@ const BLADE_SPIN_SHARE = 2.5; // blade rotors turn this much faster than drums a
 const SWAY_WAVE_X = 0.45; // tarp ripple along x
 const SWAY_WAVE_Y = 0.3; // tarp ripple along y
 const MODULE_ROUGHNESS = 0.92; // concrete roughness
-const PLINTH_ROUGHNESS = 0.95; // plinth roughness
-const PLINTH_COLOR = 0xb3b2ae; // plinth grey
+export const PLINTH_ROUGHNESS = 0.95; // plinth roughness
+export const PLINTH_COLOR = 0xb3b2ae; // plinth grey
 const EDGE_OFFSET = 1; // faces pushed back behind drawn edges
 const glsl = (value) => value.toFixed(3);
 

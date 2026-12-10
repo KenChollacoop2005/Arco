@@ -2,7 +2,9 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, PLINTH_DIAMETER_CELLS } from '../config.js';
 import { pourQuads, flowShape, flowFade } from '../core/falls.js';
 import { hashString } from '../core/rng.js';
-import { sharedUniforms, sectionPlanes } from './materials.js';
+import { cellInPlinth } from '../core/grid.js';
+import { sharedUniforms, sectionPlanes, PLINTH_COLOR, PLINTH_ROUGHNESS } from './materials.js';
+import { PLINTH_RADIUS_MM, PLINTH_TOP_BEVEL_MM } from './scene.js';
 
 const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 const CHANNEL_MM = 14; // stream width
@@ -18,6 +20,13 @@ export const STREAM_COLOR = 0x6fa7bd; // stream water
 export const STREAM_OPACITY = 0.85; // stream water opacity
 const POUR_LOOK = { runoff: [0xcfe6ee, 0.75], disposal: [0x5c5a33, 0.9] }; // clear runoff, murky brown-green sewage
 const BANK_COLOR = 0x8a857b; // stream bank strips
+const FALL_GAP_MM = 0.5; // fall stands off the plinth wall
+const STREAM_SLICES = 6; // strips across the channel, to follow the rim
+const CULVERT_MM = [3, 20, 8, 5.5, 2.4]; // headwall depth, width, height, opening side, opening recess
+const CULVERT_CAP_MM = [0.8, 0.4]; // headwall coping height and overhang
+const CULVERT_SINK_MM = 1.2; // culvert base under the plinth top, covers the bevel
+const APRON_MM = [6, 0.2]; // apron length past the headwall and height
+const CULVERT_DARK = 0x34332f; // shade inside the culvert opening
 
 // Flowing water: ripples move with Effects on; clip follows the section cut
 export function flowMaterial(color, opacity, clip = false) {
@@ -86,6 +95,8 @@ export function createWaterworks(view) {
   const streamMaterial = flowMaterial(STREAM_COLOR, STREAM_OPACITY);
   const pourMaterials = Object.fromEntries(Object.entries(POUR_LOOK).map(([family, [color, opacity]]) => [family, flowMaterial(color, opacity, true)]));
   const bankMaterial = new THREE.MeshStandardMaterial({ color: BANK_COLOR, roughness: 0.9 });
+  const culvertMaterial = new THREE.MeshStandardMaterial({ color: PLINTH_COLOR, roughness: PLINTH_ROUGHNESS, metalness: 0 });
+  const culvertDarkMaterial = new THREE.MeshStandardMaterial({ color: CULVERT_DARK, roughness: 1, metalness: 0 });
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const parts = { stream: [], pours: [] };
   let flowing = false;
@@ -108,56 +119,106 @@ export function createWaterworks(view) {
     view.requestRender();
   };
 
-  // Channel strip along the stream cells, with banks, falling off the rim at its end
+  // Channel from a culvert to the rim, over the lip and down the wall, with banks
   function setStream(record) {
     drop('stream');
     falls.stream = [];
     if (record && record.cells.length > 0) {
       const axis = record.alongX ? 0 : 1;
       const cross = 1 - axis;
+      const flow = record.flow;
       const lineAt = (record.line + 0.5) * CELL_MM;
       const values = record.cells.map((cell) => cell[axis]);
-      const upstream = record.flow > 0 ? Math.min(...values) * CELL_MM : (Math.max(...values) + 1) * CELL_MM;
-      // Each edge of the channel meets the rim at its own spot
-      const rimAt = (across) => record.flow * Math.sqrt(Math.max(0, RIM_MM * RIM_MM - (lineAt + across) ** 2));
-      const point = (along, across, z) => {
+      // Distances run downstream: world along is flow times distance
+      const firstCell = flow > 0 ? Math.min(...values) : Math.max(...values);
+      const upstream = flow > 0 ? firstCell * CELL_MM : -(firstCell + 1) * CELL_MM;
+      const point = (distance, across, z) => {
         const out = [0, 0, z];
-        out[axis] = along;
+        out[axis] = flow * distance;
         out[cross] = lineAt + across;
         return out;
       };
+      // Distance downstream where a line across the channel meets a circle
+      const rimAt = (across, radius) => Math.sqrt(Math.max(0, radius * radius - (lineAt + across) ** 2));
+      const [wallDeep, wallWide, wallTall, openSide, recess] = CULVERT_MM;
+      const [capTall, capOver] = CULVERT_CAP_MM;
+      const halfWall = wallWide / 2;
+      // A stream that starts at the last cell on its line comes out of the rim wall
+      const before = [...record.cells[0]];
+      before[axis] = firstCell - flow;
+      const fromRim = !cellInPlinth(...before);
+      const outerHalf = halfWall + capOver;
+      const back = fromRim ? capOver - Math.min(rimAt(-outerHalf, PLINTH_RADIUS_MM), rimAt(outerHalf, PLINTH_RADIUS_MM)) : upstream;
+      const front = back + wallDeep;
+      const start = front - recess;
+      const top = PLINTH_RADIUS_MM - PLINTH_TOP_BEVEL_MM;
+      const out = PLINTH_RADIUS_MM + FALL_GAP_MM;
       const half = CHANNEL_MM / 2;
-      const lengthAt = (across) => Math.abs(rimAt(across) - upstream);
-      const corner = (across, onRim, z, fade, extra) => ({ point: point(onRim ? rimAt(across) : upstream, across, z), along: (onRim ? lengthAt(across) : 0) + extra, fade });
-      const quads = [[corner(-half, false, STREAM_LIFT_MM, 1, 0), corner(-half, true, STREAM_LIFT_MM, 1, 0), corner(half, true, STREAM_LIFT_MM, 1, 0), corner(half, false, STREAM_LIFT_MM, 1, 0)]];
-      // Falling sheet off the rim
       const shape = flowShape(hashString(`stream:${record.line}:${record.flow}:${record.cells.length}`));
       const marks = [0, shape.fadeStart, shape.length];
-      for (let index = 1; index < marks.length; index++) {
-        const [high, low] = [marks[index - 1], marks[index]];
-        quads.push([corner(-half, true, STREAM_LIFT_MM - high, flowFade(high, shape), high), corner(half, true, STREAM_LIFT_MM - high, flowFade(high, shape), high), corner(half, true, STREAM_LIFT_MM - low, flowFade(low, shape), low), corner(-half, true, STREAM_LIFT_MM - low, flowFade(low, shape), low)]);
+      const lipDrop = STREAM_LIFT_MM + PLINTH_TOP_BEVEL_MM;
+      // Per slice edge: surface to the top bevel, lip to just past the wall, then the fall
+      const edge = (across) => {
+        const lipStart = rimAt(across, top);
+        const lipEnd = rimAt(across, out);
+        const surface = lipStart - start;
+        const lip = surface + Math.hypot(lipEnd - lipStart, lipDrop);
+        return [
+          { point: point(start, across, STREAM_LIFT_MM), along: 0, fade: 1 },
+          { point: point(lipStart, across, STREAM_LIFT_MM), along: surface, fade: 1 },
+          ...marks.map((mark) => ({ point: point(lipEnd, across, -PLINTH_TOP_BEVEL_MM - mark), along: lip + mark, fade: flowFade(mark, shape) })),
+        ];
+      };
+      const edges = [];
+      for (let slice = 0; slice <= STREAM_SLICES; slice++) edges.push(edge(-half + (slice / STREAM_SLICES) * CHANNEL_MM));
+      const quads = [];
+      for (let slice = 0; slice < STREAM_SLICES; slice++) {
+        const [left, right] = [edges[slice], edges[slice + 1]];
+        for (let step = 0; step < left.length - 1; step++) quads.push([left[step], left[step + 1], right[step + 1], right[step]]);
       }
       keep('stream', new THREE.Mesh(quadGeometry(quads), streamMaterial));
-      const out = [0, 0, 0];
-      out[axis] = record.flow;
-      falls.stream = [{ top: point(rimAt(0), 0, STREAM_LIFT_MM), foot: point(rimAt(0), 0, STREAM_LIFT_MM - shape.fadeStart), out }];
-      const banks = new THREE.InstancedMesh(cube, bankMaterial, 2);
+      const outward = [0, 0, 0];
+      outward[axis] = flow;
+      falls.stream = [{ top: point(rimAt(0, out), 0, -PLINTH_TOP_BEVEL_MM), foot: point(rimAt(0, out), 0, -PLINTH_TOP_BEVEL_MM - shape.fadeStart), out: outward }];
       const matrix = new THREE.Matrix4();
+      // A box from distances, offsets across and heights
+      const boxAt = (mesh, order, [near, far], [left, right], [low, high]) => {
+        const size = [0, 0, high - low];
+        size[axis] = far - near;
+        size[cross] = right - left;
+        matrix.makeScale(...size).setPosition(...point((near + far) / 2, (left + right) / 2, (low + high) / 2));
+        mesh.setMatrixAt(order, matrix);
+      };
+      const banks = new THREE.InstancedMesh(cube, bankMaterial, 2);
       [-1, 1].forEach((sign, order) => {
-        // A bank stops where its inner edge meets the rim
-        const offset = sign * (half + BANK_MM[0] / 2);
+        // A bank stops where its outer corner meets the top bevel
         const inner = sign * half;
-        const end = Math.abs(rimAt(inner + sign * BANK_MM[0])) < Math.abs(rimAt(inner)) ? rimAt(inner + sign * BANK_MM[0]) : rimAt(inner);
-        const length = Math.abs(end - upstream);
-        const middle = point((upstream + end) / 2, offset, BANK_MM[1] / 2);
-        const size = [0, 0, BANK_MM[1]];
-        size[axis] = length;
-        size[cross] = BANK_MM[0];
-        matrix.makeScale(...size).setPosition(...middle);
-        banks.setMatrixAt(order, matrix);
+        const outer = inner + sign * BANK_MM[0];
+        const end = Math.min(rimAt(inner, top), rimAt(outer, top));
+        boxAt(banks, order, [front, end], sign < 0 ? [outer, inner] : [inner, outer], [0, BANK_MM[1]]);
       });
       banks.instanceMatrix.needsUpdate = true;
       keep('stream', banks);
+      // Culvert mouth: piers, lintel, sill, coping and apron in plinth concrete
+      const halfOpen = openSide / 2;
+      const concreteParts = [
+        [[back, front], [-halfWall, -halfOpen], [-CULVERT_SINK_MM, wallTall]],
+        [[back, front], [halfOpen, halfWall], [-CULVERT_SINK_MM, wallTall]],
+        [[back, front], [-halfOpen, halfOpen], [openSide, wallTall]],
+        [[back, front], [-halfOpen, halfOpen], [-CULVERT_SINK_MM, 0]],
+        [[fromRim ? back - capOver : back, front + capOver], [-outerHalf, outerHalf], [wallTall, wallTall + capTall]],
+        [[front, front + APRON_MM[0]], [-halfWall, halfWall], [-CULVERT_SINK_MM, APRON_MM[1]]],
+      ];
+      const culvert = new THREE.InstancedMesh(cube, culvertMaterial, concreteParts.length);
+      concreteParts.forEach((part, order) => boxAt(culvert, order, ...part));
+      culvert.instanceMatrix.needsUpdate = true;
+      culvert.castShadow = true;
+      culvert.receiveShadow = true;
+      keep('stream', culvert);
+      const inside = new THREE.InstancedMesh(cube, culvertDarkMaterial, 1);
+      boxAt(inside, 0, [back, start], [-halfOpen, halfOpen], [0, openSide]);
+      inside.instanceMatrix.needsUpdate = true;
+      keep('stream', inside);
     }
     refreshFlowing();
   }
@@ -174,7 +235,7 @@ export function createWaterworks(view) {
 
   return {
     group,
-    warm: [streamMaterial, ...Object.values(pourMaterials)].map((material) => ({ material, kind: 'mesh' })).concat([bankMaterial].map((material) => ({ material, kind: 'instanced' }))),
+    warm: [streamMaterial, ...Object.values(pourMaterials)].map((material) => ({ material, kind: 'mesh' })).concat([bankMaterial, culvertMaterial, culvertDarkMaterial].map((material) => ({ material, kind: 'instanced' }))),
     setStream,
     setPours,
     setShown(on) {

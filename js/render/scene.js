@@ -5,6 +5,7 @@ import { createPlinthMaterial, sharedUniforms } from './materials.js';
 const PLINTH_LIP_MM = 7; // plinth edge beyond the grid
 const PLINTH_THICK_MM = 18; // plinth depth
 const PLINTH_BEVEL_MM = 3; // lower edge bevel
+export const PLINTH_TOP_BEVEL_MM = 1; // upper edge bevel
 const RIM_INSET_MM = 3.5; // rim line from the edge
 const SHADOW_SPREAD = 1.75; // contact shadow size factor
 const SHADOW_OPACITY = 0.3; // contact shadow strength
@@ -55,8 +56,8 @@ function buildPlinth() {
     new THREE.Vector2(0, -PLINTH_THICK_MM),
     new THREE.Vector2(radius - PLINTH_BEVEL_MM, -PLINTH_THICK_MM),
     new THREE.Vector2(radius, -PLINTH_THICK_MM + PLINTH_BEVEL_MM),
-    new THREE.Vector2(radius, -1),
-    new THREE.Vector2(radius - 1, 0),
+    new THREE.Vector2(radius, -PLINTH_TOP_BEVEL_MM),
+    new THREE.Vector2(radius - PLINTH_TOP_BEVEL_MM, 0),
     new THREE.Vector2(0, 0),
   ];
   const geometry = new THREE.LatheGeometry(profile, PLINTH_SEGMENTS);
