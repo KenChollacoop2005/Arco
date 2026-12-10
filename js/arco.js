@@ -1148,7 +1148,7 @@ const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);
 const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
 const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => results.showReward(reward, game) });
-ownedArchive = setupOwnedArchive(app, { api, archive, showroom, moduleView: modules, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward), reducedMotion: () => reducedMotion, goArcology: () => setMode('arcology') } });
+ownedArchive = setupOwnedArchive(app, { api, archive, showroom, moduleView: modules, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward), reducedMotion: () => reducedMotion, goArcology: () => setMode('arcology'), received: () => arcology.ownedChanged() } });
 // Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
 arcology = setupArcology(app, {
   flagLine,
@@ -1343,6 +1343,7 @@ function openTenancy(reward, game = null, points = null, envelope = null) {
           current = { ...current, picked: id };
           results.rewardChanged(current);
           ownedArchive.load();
+          arcology.ownedChanged();
         }
         return result;
       },

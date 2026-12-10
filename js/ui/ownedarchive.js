@@ -145,6 +145,7 @@ export function setupOwnedArchive(app, { api, archive, showroom, moduleView = nu
       return result;
     }
     await load();
+    if (hooks.received) hooks.received();
     reveal(result.data.piece);
     return result;
   }

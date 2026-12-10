@@ -79,6 +79,8 @@ export function setupArcology(app, hooks) {
   let filing = false;
   let message = '';
   let entered = false;
+  // New owned residents or pieces wait for the parked world to show
+  let ownedStale = false;
   let coreCell = ARCOLOGY_CORE.cell;
   let pendingSkin = null;
   // Plot slots and pauses by plot id; modules carry only the id, so undo never loses a planting
@@ -629,6 +631,7 @@ export function setupArcology(app, hooks) {
     // A parked Arcology comes back as it was, undo included
     if (!data) load();
     else if (!hooks.puzzleUi.showWorld(WORLD)) install(data.arcology.draft || data.arcology.filed);
+    else if (ownedStale && here()) takeOwned();
     // A parked world takes a design picked in the Collection now
     if (pendingSkin && here()) {
       const { base, key } = pendingSkin;
@@ -745,6 +748,30 @@ export function setupArcology(app, hooks) {
     if (!test || !data) return;
     install(plan || data.arcology.draft);
   }
+  // Owned residents and pieces again: new ones join the trays, the build stays
+  async function ownedChanged() {
+    if (!data || !hooks.api.user()) return;
+    await load({ show: false });
+    if (!puzzle) return;
+    if (!here()) {
+      ownedStale = true;
+      return;
+    }
+    takeOwned();
+  }
+  function takeOwned() {
+    ownedStale = false;
+    const records = hooks.residents.list();
+    const known = new Set(records.map((record) => record.id));
+    const fresh = liveResidents().filter((entry) => !known.has(residentKey(entry.id))).map((entry) => ({ ...entry.record, rarity: entry.rarity, id: residentKey(entry.id), start: null, home: null }));
+    const merged = [...records, ...fresh];
+    hooks.puzzleUi.setWorldPuzzle(WORLD, makePuzzle(merged));
+    hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
+    if (fresh.length > 0) hooks.residents.setRecords(merged, modulesNow());
+    hooks.puzzleUi.refreshTray();
+    render();
+  }
+
   function testChanged() {
     if (!test || !here()) return;
     if (test.instant) farm.ripen();
@@ -755,7 +782,7 @@ export function setupArcology(app, hooks) {
 
   return {
     testReset, testChanged,
-    refuseMove, clearResidents, traitsOf, load, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    refuseMove, clearResidents, traitsOf, load, ownedChanged, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;
