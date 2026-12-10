@@ -1,8 +1,8 @@
 import { CROP_STARTERS, MODULE_TEST_INSTANT_MS } from '../config.js';
 import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType } from '../core/plots.js';
-import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings } from '../core/garden.js';
+import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings, lockSeedlings } from '../core/garden.js';
 import { cropById, growthOf, stageOf, timeLeft, knownCrops } from '../core/crops.js';
-import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
+import { plotFacts, matchAt, tryKey, parentsOf, lockOf } from '../core/breeding.js';
 
 // Garden state in the browser: slots by plot id, planting, growth ticks, water pauses and "?" seedlings
 const RECENT_MAX = 6; // seeds kept in the recent row
@@ -48,8 +48,9 @@ export function createFarm(hooks = {}) {
       gardenOf(instance);
     }
     const settled = settle();
+    const locked = relock(modules);
     changed();
-    return added || settled;
+    return added || settled || locked;
   }
 
   // A plan piece's garden fields
@@ -87,6 +88,19 @@ export function createFarm(hooks = {}) {
     for (const garden of gardens.values()) if (settleSeedlings(garden.plot, found)) settled = true;
     return settled;
   };
+
+  // Seedlings saved before parents were locked keep the ones still in place
+  function relock(modules) {
+    const time = now();
+    const plots = modules.filter((instance) => isPlot(instance) && instance.pid !== undefined);
+    const facts = plotFacts(plots);
+    const slotAt = (pid, index) => (gardens.get(pid) || { plot: [] }).plot[index] || null;
+    const grownBy = (slot, pid) => growthOf(slot, time, (gardens.get(pid) || {}).pa ?? null) >= 1;
+    return lockSeedlings(gardens, (pid, index, crop) => {
+      const plot = facts.find((entry) => entry.pid === pid);
+      return plot ? parentsOf(facts, plot, index, slotAt, grownBy, crop, null) : null;
+    });
+  }
 
   // Plants a known crop in an empty slot; wet crops only in a tray. Returns a reason, or '' when planted
   function plant(instance, index, cropId) {
@@ -160,7 +174,7 @@ export function createFarm(hooks = {}) {
         const last = (crops.tries[match.crop] || {}).last;
         if (last && last === tryKey(plot.pid, index, match.parents)) return;
         if (cropById(match.crop).wet && !isWetType(plot.type)) return;
-        garden.plot[index] = { c: match.crop, t: time, q: 1 };
+        garden.plot[index] = { c: match.crop, t: time, q: 1, p: lockOf(match.parents) };
         dirty = true;
       });
     }

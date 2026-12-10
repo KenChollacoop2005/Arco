@@ -3,7 +3,7 @@ import { basicByKey, cleanPlan, planModules } from '../../js/core/arcology.js';
 import { basicPlotOf } from '../../js/core/plots.js';
 import { cropById, knownCrops, isStarter, growthOf } from '../../js/core/crops.js';
 import { gardenProblems } from '../../js/core/garden.js';
-import { plotFacts, matchAt, tryKey, trySucceeds, timingHolds } from '../../js/core/breeding.js';
+import { plotFacts, parentsOf, tryKey, trySucceeds, timingHolds } from '../../js/core/breeding.js';
 
 // Crop discoveries on the server: one row per player per crop
 export const DISCOVERIES_SQL = 'SELECT crop, found_at, tries, last_try FROM crop_discoveries WHERE user_id = ?1';
@@ -65,8 +65,9 @@ export function claimOutcome({ plan, groups, rows, pid, index, playerId, now }) 
   if (!plot) return { refused: 'no-plot' };
   const slotAt = (otherPid, otherIndex) => ((pieces.get(otherPid) || {}).plot || [])[otherIndex] || null;
   const grownBy = (slot, otherPid) => growthOf(slot, now, (pieces.get(otherPid) || {}).pa ?? null) >= 1;
-  const match = matchAt(facts, plot, index, slotAt, grownBy);
-  if (!match || match.crop !== sprout.c) return { refused: 'no-recipe' };
+  const parents = parentsOf(facts, plot, index, slotAt, grownBy, sprout.c, sprout.p || null);
+  if (!parents) return { refused: 'no-recipe' };
+  const match = { crop: sprout.c, parents };
   if (growthOf(sprout, now, piece.pa ?? null) < 1 || !timingHolds(match.parents, sprout, now)) return { refused: 'not-grown' };
   const view = cropsView(rows);
   const already = view.found.some((entry) => entry.crop === sprout.c);

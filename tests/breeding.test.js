@@ -7,6 +7,7 @@ import { heightOf } from '../js/core/plots.js';
 import { plotFacts, neighboursOf, matchAt, lightOf, trySucceeds, tryKey } from '../js/core/breeding.js';
 import { worldFromModules } from '../js/core/grid.js';
 import { claimOutcome, gardenCheck, cropsView } from '../server/src/farming.js';
+import { createFarm } from '../js/ui/farm.js';
 
 const DAY = 86400000;
 const NOW = 1_800_000_000_000;
@@ -179,6 +180,33 @@ test('claims: a missed try keeps its key, the same parents cannot try again, the
   assert.equal(again.already, true);
   assert.equal(again.found, true);
   assert.deepEqual(cropsView(known).found, [{ crop: 'barley', at: NOW - DAY }]);
+});
+
+test('two adjacent seedlings of one crop: revealing one never cancels the other; only losing a parent does', () => {
+  const { build } = twoPlots();
+  const scene = gardenOf(build);
+  const farm = createFarm();
+  const start = Date.now();
+  const wheat = { c: 'wheat', t: start - 10 * DAY };
+  farm.load(build.modules, [{ pid: 1, plot: [wheat, null, { ...wheat }, null, null, null, null, null, null] }, { pid: 2, plot: [] }]);
+  farm.tick(build.modules.filter((instance) => instance.pid !== undefined), null);
+  const plot = farm.gardens.get(1).plot;
+  assert.equal(plot[1].c, 'barley');
+  assert.equal(plot[4].c, 'barley');
+  assert.equal(plot[4].q, 1);
+  scene.gardens.set(1, plot.map((slot) => (slot ? { ...slot } : null)));
+  scene.gardens.set(2, farm.gardens.get(2).plot);
+  const later = start + 10 * DAY;
+  const first = claim(scene.plan(), [], { index: 1, now: later });
+  assert.equal(first.found, true);
+  const second = claim(first.plan, [], { index: 4, now: later });
+  assert.equal(second.found, true, 'the revealed neighbour does not change its recipe');
+  scene.gardens.get(1)[0] = null;
+  assert.equal(claim(scene.plan(), [], { index: 4, now: later }).refused, 'no-recipe', 'a lost parent cancels it');
+  const older = plot.map((slot) => (slot ? { ...slot, p: undefined } : null));
+  older[1] = { c: 'barley', t: start };
+  farm.load(build.modules, [{ pid: 1, plot: JSON.parse(JSON.stringify(older)) }, { pid: 2, plot: [] }]);
+  assert.deepEqual(farm.gardens.get(1).plot[4].p.map((entry) => entry[1]).sort(), [0, 2], 'an older seedling locks its parents on load');
 });
 
 test('saves: unknown crops, wet crops outside a tray and a locked hydroponic planter are refused', () => {
