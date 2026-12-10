@@ -759,6 +759,7 @@ export const COPY = {
   arcologyBasicTab: 'Basic',
   arcologyDecorTab: 'Decor',
   plotLocked: 'Unlocks at {count} discoveries',
+  pieceLater: 'Unlocks later', // draft: tooltip on a piece locked until a later update
   gardenButton: 'Garden',
   gardenKeyTitle: 'Tend plots one after another (G)',
   gardenTitle: 'Garden',

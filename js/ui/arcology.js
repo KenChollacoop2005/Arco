@@ -178,9 +178,11 @@ export function setupArcology(app, hooks) {
   const lockedUntil = (id) => {
     if (test) return 0;
     const entry = ARCOLOGY_BASIC.find((item) => item.id === id);
+    if (entry && entry.later) return Infinity;
     const unlock = entry ? (entry.plot ? PLOT_TYPES[entry.plot].unlock || 0 : entry.unlock || 0) : 0;
     return unlock > foundCount() ? unlock : 0;
   };
+  const lockText = (unlock) => (unlock === Infinity ? COPY.pieceLater : fill(COPY.plotLocked, { count: unlock }));
 
   // Basic tab order from config; owned pieces keep theirs, ahead of it
   const trayRank = (key) => {
@@ -197,13 +199,13 @@ export function setupArcology(app, hooks) {
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
       const cost = costOf(entry.variant);
       const unlock = basic ? lockedUntil(basic.id) : 0;
-      const refused = test ? '' : unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
+      const refused = test ? '' : unlock > 0 ? lockText(unlock) : cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
         if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
         return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
       }
-      return { ...entry, tab: basic.tab, countLabel: test ? countText(Infinity) : bricksText(cost), refused, locked: unlock > 0 ? fill(COPY.plotLocked, { count: unlock }) : '', thumb };
+      return { ...entry, tab: basic.tab, countLabel: test ? countText(Infinity) : bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
 

@@ -663,7 +663,7 @@ export const ARCOLOGY_BASIC = [
   { id: 'scrapwater', family: 'raincatcher', fp: '1x1', h: 1, seed: 4113, scrappy: true },
   { id: 'bridge1', family: 'walkway', fp: '1x3', h: 1, seed: 4120, tab: 'decor' },
   { id: 'bridge2', family: 'walkway', fp: '1x4', h: 1, seed: 4121, tab: 'decor' },
-  { id: 'bridge3', family: 'walkway', fp: '1x5', h: 1, seed: 4122, tab: 'decor' },
+  { id: 'bridge3', family: 'walkway', fp: '1x5', h: 1, seed: 4122, tab: 'decor', later: true },
   { id: 'steps', family: 'steps', fp: '1x1', h: 1, seed: 4123, tab: 'decor' },
   { id: 'fins', family: 'fins', fp: '1x1', h: 1, seed: 4124, tab: 'decor' },
   { id: 'curve', family: 'buttress', fp: '1x1', h: 2, seed: 4125, tab: 'decor' },
@@ -673,7 +673,7 @@ export const ARCOLOGY_BASIC = [
   { id: 'pergola', family: 'deck', fp: '1x1', h: 1, seed: 4130, tab: 'decor', garden: 'pergola', unlock: 10 },
   { id: 'trellis', family: 'fins', fp: '1x1', h: 1, seed: 4131, tab: 'decor', garden: 'trellis', unlock: 20 },
   { id: 'gardenstairs', family: 'steps', fp: '1x1', h: 1, seed: 4132, tab: 'decor', garden: 'stairs', unlock: 30 },
-]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for
+]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for; later: locked until a later update
 export const ARCOLOGY_TRAY_ORDER = [
   'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
   'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
