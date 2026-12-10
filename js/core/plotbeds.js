@@ -1,4 +1,4 @@
-import { CELL_MM, PLOT_FITTING, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM } from '../config.js';
+import { CELL_MM, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM } from '../config.js';
 import { box, prismZ } from './kit.js';
 import { plotLook, plotPortSpots } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
@@ -7,8 +7,9 @@ import { makeRng, mixSeed } from './rng.js';
 const PAVE_MM = 2.5; // paving under planters and tanks
 const EDGE_MM = CELL_MM / 2; // cell edge from its centre
 const ROOM_MM = 0.15; // a rough frame stays this far inside the cell
-const FIT_KEEP_MM = 0.3; // frame boards stay straight this far round a fitting
+const FIT_KEEP_MM = 0.3; // frame boards stay straight this far round a port
 const SOIL_UNDER_MM = 0.1; // soil edge sits this far inside the frame's outer face
+const BOARD_SINK_MM = 0.1; // planter boards sink this far into the paving
 const POST_RISE_MM = 0.5; // corner posts stand this far over the rim
 const POST_GROW_MM = 0.2; // corner posts are this much wider than the wall
 const KNOT_MM = 6; // spacing of the bulge and tuck knots along a side
@@ -43,7 +44,14 @@ const BARRELS = ['rust', 'tinBlue', 'paintOchre']; // cut-down barrel paints
 const BRICK_MM = [2.2, 1.1, 0.8]; // brick length, width, height
 const ROPE_MM = 0.3; // rope half thickness
 const LINER_MM = 0.3; // tarp lining thickness
-const RIM_POINTS = 18; // points round a round vessel
+const RIM_POINTS = 20; // points round a round vessel, one at each side's middle
+const SCRAPPY_FACE_MM = 8.0; // every Scrappy vessel's outer face at each side's middle, where its ports sit
+const TUB_NARROW = 0.8; // a bathtub's inside is this share as wide across as long
+const TUB_BEND_MM = 3.2; // a bathtub's outer corner radius
+const WRAP_GAP_MM = 2.8; // rope and hoops leave this half gap at each side's middle, for a port
+const HOOP_MM = 0.25; // barrel hoop half thickness and stand-off
+const HOOP_POINTS = 6; // points along each quarter of a hoop
+const VESSEL_LIFT_MM = 0.7; // pool pallet and bathtub feet height over the paving
 
 // Board along one side, turned about its own middle
 function board(centerX, centerY, along, thick, turnDeg, axisX, low, high) {
@@ -102,12 +110,27 @@ function brick(kit, x, y, low, turnDeg) {
   kit.add('rust', board(x, y, BRICK_MM[0], BRICK_MM[1], turnDeg, true, low, low + BRICK_MM[2]));
 }
 
-// A rope round a square vessel at one height
+// A rope round a square vessel at one height, open at each side's middle where a port may sit
 function ropeRound(kit, centerX, centerY, half, z) {
+  const reach = half + ROPE_MM * 2;
   for (const [signX, signY] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const [x, y] = [centerX + signX * (half + ROPE_MM), centerY + signY * (half + ROPE_MM)];
-    const [spanX, spanY] = signX !== 0 ? [ROPE_MM, half + ROPE_MM * 2] : [half + ROPE_MM * 2, ROPE_MM];
-    kit.add('paintOchre', box(x - spanX, y - spanY, z - ROPE_MM, x + spanX, y + spanY, z + ROPE_MM));
+    for (const [from, to] of [[-reach, -WRAP_GAP_MM], [WRAP_GAP_MM, reach]]) {
+      const [lowX, lowY, highX, highY] = signX !== 0 ? [x - ROPE_MM, y + from, x + ROPE_MM, y + to] : [x + from, y - ROPE_MM, x + to, y + ROPE_MM];
+      kit.add('paintOchre', box(lowX, lowY, z - ROPE_MM, highX, highY, z + ROPE_MM));
+    }
+  }
+}
+
+// A steel hoop round a barrel, open at each side's middle where a port may sit
+function hoop(kit, centerX, centerY, radius, z) {
+  const gap = Math.asin(Math.min(1, WRAP_GAP_MM / radius));
+  for (let quarter = 0; quarter < 4; quarter++) {
+    const [from, to] = [(quarter * Math.PI) / 2 + gap, ((quarter + 1) * Math.PI) / 2 - gap];
+    const angles = Array.from({ length: HOOP_POINTS + 1 }, (unused, step) => from + ((to - from) * step) / HOOP_POINTS);
+    const outer = angles.map((angle) => [centerX + Math.cos(angle) * (radius + HOOP_MM), centerY + Math.sin(angle) * (radius + HOOP_MM)]);
+    const inner = angles.reverse().map((angle) => [centerX + Math.cos(angle) * (radius - HOOP_MM), centerY + Math.sin(angle) * (radius - HOOP_MM)]);
+    kit.add('steel', prismZ([...outer, ...inner], z - HOOP_MM, z + HOOP_MM));
   }
 }
 
@@ -119,8 +142,8 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
   const tilt = () => (rng.next() * 2 - 1) * 12;
   if (kind === 'crate') {
     const floor = PAVE_MM + BRICK_MM[2];
-    for (const [signX, signY] of corners) brick(kit, centerX + signX * (half - BRICK_MM[0] / 2), centerY + signY * (half - BRICK_MM[1]), PAVE_MM, tilt());
-    kit.add(look.tone, box(centerX - half, centerY - half, floor, centerX + half, centerY + half, top));
+    for (const [signX, signY] of corners) brick(kit, centerX + signX * (SCRAPPY_FACE_MM - BRICK_MM[0] / 2), centerY + signY * (SCRAPPY_FACE_MM - BRICK_MM[1]), PAVE_MM, tilt());
+    kit.add(look.tone, box(centerX - SCRAPPY_FACE_MM, centerY - SCRAPPY_FACE_MM, floor, centerX + SCRAPPY_FACE_MM, centerY + SCRAPPY_FACE_MM, top));
     kit.cut(box(centerX - half + wall, centerY - half + wall, floor + wall, centerX + half - wall, centerY + half - wall, top + 1), look.tone);
     const tarp = TARPS[rng.int(0, TARPS.length - 1)];
     const lining = half - wall;
@@ -132,63 +155,66 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
     // The tarp folds over two rims, held down by bricks
     for (const side of [rng.int(0, 1), 2 + rng.int(0, 1)]) {
       const [signX, signY] = [[1, 0], [-1, 0], [0, 1], [0, -1]][side];
-      const [x, y] = [centerX + signX * (half - wall / 2), centerY + signY * (half - wall / 2)];
-      const [spanX, spanY] = signX !== 0 ? [wall / 2 + 0.25, half * 0.8] : [half * 0.8, wall / 2 + 0.25];
+      const rim = (SCRAPPY_FACE_MM - lining) / 2;
+      const [x, y] = [centerX + signX * (lining + rim), centerY + signY * (lining + rim)];
+      const [spanX, spanY] = signX !== 0 ? [rim + 0.25, half * 0.8] : [half * 0.8, rim + 0.25];
       kit.add(tarp, box(x - spanX, y - spanY, top - 0.1, x + spanX, y + spanY, top + 0.25));
       brick(kit, x + signY * half * 0.4, y + signX * half * 0.4, top + 0.25, signX !== 0 ? 90 + tilt() : tilt());
     }
     kit.add('water', box(centerX - lining + LINER_MM, centerY - lining + LINER_MM, floor + wall, centerX + lining - LINER_MM, centerY + lining - LINER_MM, soil));
-    if (rng.chance(0.5)) ropeRound(kit, centerX, centerY, half, (floor + top) / 2);
+    if (rng.chance(0.5)) ropeRound(kit, centerX, centerY, SCRAPPY_FACE_MM, (floor + top) / 2);
     return;
   }
   if (kind === 'pool') {
-    const pallet = PAVE_MM + 1.4;
-    for (const offset of [-0.66, 0, 0.66]) kit.add('woodDark', box(centerX - half, centerY + offset * half - 0.6, PAVE_MM, centerX + half, centerY + offset * half + 0.6, PAVE_MM + 0.7));
+    const pallet = PAVE_MM + VESSEL_LIFT_MM;
+    const runner = PAVE_MM + VESSEL_LIFT_MM / 2;
+    for (const offset of [-0.66, 0, 0.66]) kit.add('woodDark', box(centerX - SCRAPPY_FACE_MM, centerY + offset * SCRAPPY_FACE_MM - 0.6, PAVE_MM, centerX + SCRAPPY_FACE_MM, centerY + offset * SCRAPPY_FACE_MM + 0.6, runner));
     for (let slat = 0; slat < 5; slat++) {
-      const x = centerX - half + ((slat + 0.5) * (half * 2)) / 5;
-      kit.add('woodPale', box(x - half / 6, centerY - half, PAVE_MM + 0.7, x + half / 6, centerY + half, pallet));
+      const x = centerX - SCRAPPY_FACE_MM + ((slat + 0.5) * (SCRAPPY_FACE_MM * 2)) / 5;
+      kit.add('woodPale', box(x - SCRAPPY_FACE_MM / 6, centerY - SCRAPPY_FACE_MM, runner, x + SCRAPPY_FACE_MM / 6, centerY + SCRAPPY_FACE_MM, pallet));
     }
     const colours = rng.chance(0.5) ? ['paintTeal', 'tinBlue'] : ['tinBlue', 'paintRose'];
     const tube = (top - pallet) / 3;
-    kit.add(colours[1], prismZ(round(centerX, centerY, half - 0.2, half - 0.2), pallet, pallet + 0.4));
+    kit.add(colours[1], prismZ(round(centerX, centerY, SCRAPPY_FACE_MM - 0.2, SCRAPPY_FACE_MM - 0.2), pallet, pallet + 0.4));
     for (let ring = 0; ring < 3; ring++) {
       const swell = ring === 1 ? 0 : 0.25;
-      kit.add(colours[ring % 2], prismZ(round(centerX, centerY, half - swell, half - swell), pallet + tube * ring, pallet + tube * (ring + 1)));
+      kit.add(colours[ring % 2], prismZ(round(centerX, centerY, SCRAPPY_FACE_MM - swell, SCRAPPY_FACE_MM - swell), pallet + tube * ring, pallet + tube * (ring + 1)));
     }
     for (const colour of colours) kit.cut(prismZ(round(centerX, centerY, half - wall - 0.4, half - wall - 0.4), pallet + 0.4, top + 1), colour);
     kit.add('water', prismZ(round(centerX, centerY, half - wall - 0.4, half - wall - 0.4), pallet + 0.4, soil));
     const [signX, signY] = corners[rng.int(0, 3)];
-    brick(kit, centerX + signX * (half - 1.2), centerY + signY * (half - 1.2), pallet, 45 + tilt());
+    brick(kit, centerX + signX * (SCRAPPY_FACE_MM - 1.2), centerY + signY * (SCRAPPY_FACE_MM - 1.2), pallet, 45 + tilt());
     return;
   }
   if (kind === 'tub') {
     const enamel = TUBS[rng.int(0, TUBS.length - 1)];
-    const [halfX, halfY] = [half, half * 0.8];
-    const feet = PAVE_MM + 1.5;
-    for (const [signX, signY] of corners) kit.add('steel', box(centerX + signX * (halfX - 2) - 0.5, centerY + signY * (halfY - 1.6) - 0.5, PAVE_MM, centerX + signX * (halfX - 2) + 0.5, centerY + signY * (halfY - 1.6) + 0.5, feet + 0.3));
-    kit.add(enamel, prismZ(rounded(centerX, centerY, halfX, halfY, 2.4), feet, top));
+    const [halfX, halfY] = [half, half * TUB_NARROW];
+    const feet = PAVE_MM + VESSEL_LIFT_MM;
+    for (const [signX, signY] of corners) kit.add('steel', box(centerX + signX * (SCRAPPY_FACE_MM - 2) - 0.5, centerY + signY * (SCRAPPY_FACE_MM - 1.6) - 0.5, PAVE_MM, centerX + signX * (SCRAPPY_FACE_MM - 2) + 0.5, centerY + signY * (SCRAPPY_FACE_MM - 1.6) + 0.5, feet + 0.3));
+    kit.add(enamel, prismZ(rounded(centerX, centerY, SCRAPPY_FACE_MM, SCRAPPY_FACE_MM, TUB_BEND_MM), feet, top));
     kit.cut(prismZ(rounded(centerX, centerY, halfX - wall, halfY - wall, 1.8), feet + wall, top + 1), enamel);
     kit.add('water', prismZ(rounded(centerX, centerY, halfX - wall, halfY - wall, 1.8), feet + wall, soil));
     // An old tap at one end, and a brick under a short foot
     const end = rng.chance(0.5) ? 1 : -1;
-    kit.add('steel', box(centerX + end * (halfX - 1.2) - 0.35, centerY - 0.35, top - 0.2, centerX + end * (halfX - 1.2) + 0.35, centerY + 0.35, top + 1.4));
-    kit.add('steel', box(centerX + end * (halfX - 2.2) - 0.25, centerY - 0.25, top + 1.0, centerX + end * (halfX - 1.0) + 0.25, centerY + 0.25, top + 1.4));
-    if (rng.chance(0.6)) brick(kit, centerX - end * (halfX - 2), centerY + (halfY + 0.4), PAVE_MM, tilt());
+    const tap = (halfX - wall + SCRAPPY_FACE_MM) / 2;
+    kit.add('steel', box(centerX + end * tap - 0.35, centerY - 0.35, top - 0.2, centerX + end * tap + 0.35, centerY + 0.35, top + 1.4));
+    kit.add('steel', box(centerX + end * (tap - 1.0) - 0.25, centerY - 0.25, top + 1.0, centerX + end * (tap + 0.2) + 0.25, centerY + 0.25, top + 1.4));
+    if (rng.chance(0.6)) brick(kit, centerX - end * (SCRAPPY_FACE_MM - 2), centerY + (SCRAPPY_FACE_MM + 0.6), PAVE_MM, tilt());
     return;
   }
   const paint = BARRELS[rng.int(0, BARRELS.length - 1)];
   const radius = half * 0.96;
-  const floor = PAVE_MM + BRICK_MM[2] * 2;
-  for (const [offset, level] of [[-0.45, 0], [0.45, 0], [0, 1]]) brick(kit, centerX + offset * radius, centerY, PAVE_MM + level * BRICK_MM[2], 90 + tilt());
-  kit.add(paint, prismZ(round(centerX, centerY, radius, radius), floor, top));
+  const floor = PAVE_MM + BRICK_MM[2];
+  for (const offset of [-0.5, 0, 0.5]) brick(kit, centerX + offset * SCRAPPY_FACE_MM, centerY, PAVE_MM, 90 + tilt());
+  kit.add(paint, prismZ(round(centerX, centerY, SCRAPPY_FACE_MM, SCRAPPY_FACE_MM), floor, top));
   kit.cut(prismZ(round(centerX, centerY, radius - wall, radius - wall), floor + wall, top + 1), paint);
   for (const share of [0.3, 0.8]) {
     const z = floor + (top - floor) * share;
-    kit.add('steel', prismZ(round(centerX, centerY, radius + 0.25, radius + 0.25), z - 0.25, z + 0.25));
+    hoop(kit, centerX, centerY, SCRAPPY_FACE_MM, z);
   }
-  kit.cut(prismZ(round(centerX, centerY, radius, radius), floor - 1, top + 1), 'steel');
+  kit.cut(prismZ(round(centerX, centerY, SCRAPPY_FACE_MM, SCRAPPY_FACE_MM), floor - 1, top + 1), 'steel');
   kit.add('water', prismZ(round(centerX, centerY, radius - wall, radius - wall), floor + wall, soil));
-  if (rng.chance(0.5)) ropeRound(kit, centerX, centerY, radius, floor + (top - floor) * 0.55);
+  if (rng.chance(0.5)) ropeRound(kit, centerX, centerY, SCRAPPY_FACE_MM, floor + (top - floor) * 0.55);
 }
 
 const isOpen = (mask, side) => (mask & (1 << (side & 3))) === 0;
@@ -209,7 +235,7 @@ export function frameOf(type) {
   return { ...spec, inner, near, far, middle, room: EDGE_MM - ROOM_MM - far, cutMax };
 }
 
-// Stretches along a local side the frame keeps straight, round its port fittings
+// Stretches along a local side the frame keeps straight, round its port spots
 function fitZones(type, side) {
   const half = PLOT_FITTING_HALF[0] + FIT_KEEP_MM;
   return plotPortSpots(type)
@@ -236,7 +262,7 @@ function plank(cell, side, across, along, length, thick, turn, low, high) {
   return prismZ(corners.map(([a, b]) => spot(cell, side, across + a * cos - b * sin, along + a * sin + b * cos)), low, high);
 }
 
-// Board lengths along a run, split where fittings need straight boards; each [from, to, pinned]
+// Board lengths along a run, split where ports need straight boards; each [from, to, pinned]
 function pieces(from, to, zones, rng, [shortest, longest]) {
   const fixed = [];
   const clipped = zones.map(([low, high]) => [Math.max(low, from), Math.min(high, to)]).filter(([low, high]) => high - low > 0.2);
@@ -271,7 +297,7 @@ function pieces(from, to, zones, rng, [shortest, longest]) {
   }, []);
 }
 
-// A free spot along a side, clear of its fittings, or null
+// A free spot along a side, clear of its port spots, or null
 function freeAlong(rng, zones, reach, margin) {
   for (let tries = 0; tries < 6; tries++) {
     const along = rng.range(-reach, reach);
@@ -365,7 +391,7 @@ function frameRun(kit, cell, side, [from, to], frame, look, low) {
     if (lean * 2 > frame.room) [turn, lean] = [0, 0];
     const push = pinned ? 0 : Math.max(0, Math.min(frame.room - lean * 2, frame.bulge * rough(along) + frame.jitter * rng.next()));
     const top = frame.top + rng.range(...TOP_JITTER_MM);
-    if (look.stoneEdge || (!pinned && rng.chance(frame.stone))) {
+    if (!pinned && (look.stoneEdge || rng.chance(frame.stone))) {
       stones(kit, cell, side, start, end, frame.middle + 0.06 + Math.min(push, Math.max(0, frame.room - 0.11)), frame, low, rng);
       return;
     }
@@ -479,17 +505,22 @@ function soilTop(kit, cell, look, own, top) {
 }
 
 // Paving under a cell, run to the cell edge where the bed joins
-function pave(kit, cell, clear) {
-  const reach = (side) => (isOpen(cell.mask, side) ? EDGE_MM - clear : EDGE_MM);
-  kit.add('concrete', box(cell.x - reach(2), cell.y - reach(3), 0, cell.x + reach(0), cell.y + reach(1), PAVE_MM));
+function pave(kit, cell, frame, plans) {
+  kit.add('concrete', prismZ(ring(cell, paveReach(cell.type), plans, frame), 0, PAVE_MM));
 }
+
+// Paving under a bed reaches just past the frame's roughest boards, never out in front of a port
+export const paveReach = (type) => {
+  const frame = frameOf(type);
+  return Math.min(EDGE_MM - ROOM_MM, frame.far + (frame.bulge || 0) + (frame.jitter || 0));
+};
 
 // A planter box or farm plot bed in one cell: frame on open sides, soil to the joined edges
 function boxCell(kit, cell, look, own, top) {
   const frame = look.frame;
   const low = cell.type === 'farmplot' ? 0 : PAVE_MM;
   const plans = cornerPlans(cell, frame);
-  kit.add('soil', prismZ(ring(cell, frame.far - SOIL_UNDER_MM, plans, frame), low, top));
+  if (cell.type !== 'farmplot') pave(kit, cell, frame, plans);
   for (let side = 0; side < 4; side++) {
     if (!isOpen(cell.mask, side)) continue;
     const ends = [side - 1, side].map((corner, end) => {
@@ -497,13 +528,15 @@ function boxCell(kit, cell, look, own, top) {
       const other = end === 0 ? side - 1 : side + 1;
       return isOpen(cell.mask, other) ? sign * (frame.far - plans[corner & 3].size) : sign * EDGE_MM;
     });
-    frameRun(kit, cell, side, ends, frame, look, low);
+    frameRun(kit, cell, side, ends, frame, look, low > 0 ? low - BOARD_SINK_MM : low);
     sideDetails(kit, cell, side, ends, frame, low, makeRng(mixSeed(cell.seed, SALT.side + side + 8)));
   }
   for (let corner = 0; corner < 4; corner++) {
     if (plans[corner]) cornerPiece(kit, cell, corner, plans[corner], frame, look, low);
     else if (!isOpen(cell.mask, corner) && !isOpen(cell.mask, corner + 1) && !hasDiagonal(cell.mask, corner)) insideCorner(kit, cell, corner, frame, look, low);
   }
+  // Soil goes in after the frame, so the frame owns their overlap and ports seat on wood
+  kit.add('soil', prismZ(ring(cell, frame.far - SOIL_UNDER_MM, plans, frame), low, top));
   soilTop(kit, cell, look, own, top);
 }
 
@@ -512,6 +545,7 @@ function tankCell(kit, cell, look, top) {
   const frame = look.frame;
   const floor = top - TANK_MM[0];
   const legTop = floor - TANK_MM[1];
+  pave(kit, cell, frame, null);
   for (let corner = 0; corner < 4; corner++) {
     const [x, y] = pair(cell, corner, frame.far - LEG_MM[1], corner + 1, frame.far - LEG_MM[1]);
     kit.add('steel', box(x - LEG_MM[0], y - LEG_MM[0], PAVE_MM, x + LEG_MM[0], y + LEG_MM[0], legTop + 0.2));
@@ -522,21 +556,6 @@ function tankCell(kit, cell, look, top) {
   kit.add('water', prismZ(inside, floor, top));
 }
 
-// Small fittings holding a plot's ports, on each open side at one height
-function fittings(kit, type, mask) {
-  const { face, depth, z } = PLOT_FITTING[type];
-  const [halfWide, halfHigh] = PLOT_FITTING_HALF;
-  const middle = EDGE_MM - face - depth / 2;
-  for (const [x, y] of kit.cellCenters()) {
-    for (const [, side, share] of plotPortSpots(type)) {
-      if (!isOpen(mask, side)) continue;
-      const [centerX, centerY] = spot({ x, y }, side, middle, (share - 0.5) * CELL_MM);
-      const [spanX, spanY] = SIDES[side][0] !== 0 ? [depth / 2, halfWide] : [halfWide, depth / 2];
-      kit.add('steel', box(centerX - spanX, centerY - spanY, z - halfHigh, centerX + spanX, centerY + spanY, z + halfHigh));
-    }
-  }
-}
-
 // A basic plot body from its look seed; bed (render only): neighbour mask, cell and group seeds, the group's lowest slot height
 export function plotBed(kit, type, seed, bed = {}) {
   const own = plotLook(type, seed);
@@ -544,7 +563,6 @@ export function plotBed(kit, type, seed, bed = {}) {
     const rng = makeRng(own.wearSeed);
     kit.slab('concrete', kit.clear, 0, PAVE_MM);
     for (const [centerX, centerY] of kit.cellCenters()) scrappyBed(kit, own, centerX, centerY, rng);
-    fittings(kit, type, 0);
     return;
   }
   const mask = bed.mask || 0;
@@ -554,9 +572,7 @@ export function plotBed(kit, type, seed, bed = {}) {
   const top = (Number.isFinite(bed.soil) ? Math.min(bed.soil, own.soil) : own.soil) - PLOT_SOIL_GAP_MM;
   for (const [x, y] of kit.cellCenters()) {
     const cell = { x, y, mask, type, seed: mixSeed((bed.cell ?? seed) >>> 0, SALT.cell) >>> 0 };
-    if (type !== 'farmplot') pave(kit, cell, kit.clear);
     if (type === 'hydrofull') tankCell(kit, cell, look, top);
     else boxCell(kit, cell, look, own, top);
   }
-  fittings(kit, type, mask);
 }

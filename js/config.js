@@ -689,15 +689,17 @@ export const PLOT_TYPES = {
   hydrofull: { slots: 3, rule: 'cap', roof: true, wet: true, bricks: 6, water: 1, power: 1, unlock: 15, joins: true, kind: 'hydro' },
 }; // draft: plot types (hydro is the Scrappy hydroponic); unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed; kind: the plot type recipes read it as
 export const PLOT_FITTING = {
-  planter: { face: 4.5, depth: 1.0, z: 3.9 },
-  farmplot: { face: 0.4, depth: 1.3, z: 1.9 },
-  hydro: { face: 3.4, depth: 3.6, z: 4.8 },
-  hydrofull: { face: 2.2, depth: 0.7, z: 4.9 },
-}; // draft: port fittings on a plot's sides: face inset from the cell edge, depth into the bed, centre height, mm
-export const PLOT_FITTING_HALF = [1.7, 1.6]; // fitting half width along its side and half height, mm
+  planter: { z: 3.9 },
+  farmplot: { z: 1.5 },
+  hydro: { z: 5.0 },
+  hydrofull: { z: 5.0 },
+}; // draft: plot ports sit flush on the bed's side wall at this centre height, mm (no fitting or backing)
+export const PLOT_FITTING_HALF = [1.7, 1.6]; // frame stays straight this half width round a port spot, and its half height, mm
+export const PLOT_PORT_MAX = 4; // most ports of one kind a bed shows
 export const PLOT_PORT_ALONG = { 'water-in': 0.28, power: 0.5, 'water-out': 0.72 }; // where each port type sits along a plot side, share
-export const PLOT_PORT_KINDS = { planter: ['water-in', 'water-out'], farmplot: ['water-in', 'water-out'], hydro: ['water-in', 'water-out', 'power'], hydrofull: ['water-in', 'water-out', 'power'] }; // port types on every side of a plot
+export const PLOT_PORT_KINDS = { planter: ['water-in', 'water-out'], farmplot: ['water-in', 'water-out'], hydro: ['water-in', 'power'], hydrofull: ['water-in', 'water-out', 'power'] }; // port types on every side of a plot
 export const PLOT_PORT_SPOTS = {
+  hydro: [['water-in', 2, 0.5], ['power', 3, 0.5], ['water-in', 0, 0.5], ['power', 1, 0.5]],
   planter: [['water-in', 2, 0.332], ['water-out', 3, 0.444], ['water-in', 0, 0.3], ['water-in', 1, 0.36], ['water-in', 3, 0.66], ['water-out', 0, 0.52], ['water-out', 1, 0.58], ['water-out', 2, 0.56]],
 }; // ports placed by hand: type, side, share along; the planter's first two stay where its lines were drawn before Run G1G
 export const PLOT_OWNED_SLOTS = { ground: 3, raised: 2 }; // owned farm slots per cell, across, on the plinth or raised
@@ -705,7 +707,7 @@ export const PLOT_MAX_SLOTS = 54; // most slots one plot stores: a 2x3 owned far
 export const PLOT_LOOK = {
   planter: { half: [7.2, 8.0], wall: [1.1, 1.6], top: [5.6, 7.4], soil: [3.8, 5.0] },
   farmplot: { half: [10.4, 11.6], wall: [0.9, 1.3], top: [2.8, 3.8], soil: [1.9, 2.7] },
-  hydro: { half: [7.4, 8.4], wall: [0.6, 0.9], top: [5.4, 6.6], soil: [4.6, 5.4] },
+  hydro: { half: [7.4, 8.4], wall: [0.6, 0.9], top: [6.5, 7.3], soil: [4.6, 5.4] },
   hydrofull: { half: [9.4, 9.9], wall: [0.5, 0.7], top: [5.6, 6.2], soil: [4.8, 5.2] },
 }; // draft, render only: bed half width, wall, rim top and soil top ranges in mm
 export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
@@ -714,7 +716,7 @@ export const PLOT_TONES = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // wood 
 export const PLOT_BED = {
   planter: { wall: 1.0, keep: 0.08, top: 6.4, board: [4.5, 8.5], turn: 1.8, bulge: 0.5, jitter: 0.15, joint: 0.2, stone: 0, stoneEdge: 0, post: 0.35, cut: 0.3, round: 0.2, cutMm: [1.4, 2.6], spill: 0.18, lumps: 2, tuft: 0.25, plank: 0.15, brick: 0.15 },
   farmplot: { wall: 1.0, keep: 0.15, top: 3.2, board: [5, 10], turn: 2.2, bulge: 0.3, jitter: 0.12, joint: 0.25, stone: 0.15, stoneEdge: 0.4, post: 0.25, cut: 0.35, round: 0.25, cutMm: [1.6, 2.8], spill: 0.22, lumps: 5, tuft: 0.35, plank: 0, brick: 0 },
-  hydrofull: { wall: 0.6, keep: 0.1, top: 6.0 },
+  hydrofull: { wall: 0.6, keep: 0.1, top: 6.5 },
 }; // draft, render only: wall, gap kept off the slots, rim top, board length range, most board turn (deg), bulge and jitter (mm), chances of a joint gap, a stone, stone edging, a corner post, a cut or rounded corner, a spill, a tuft, a loose plank and a brick per side or corner; lumps per cell
 export const PLOT_SOIL_GAP_MM = 0.3; // a bed's one soil top sits this far under its lowest slot
 export const PLOT_MOUND_GAP_MM = 0.12; // a slot's soil mound stops this far under the slot

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PIECE_ID_BASE, ARCOLOGY_CORE, PLOT_FITTING } from '../js/config.js';
 import { basicById, coreInstance, withArcologyRules, arcologySeedText } from '../js/core/arcology.js';
 import { variantMounts, structureMounts } from '../js/core/mounts.js';
+import { plotPortSpots } from '../js/core/plots.js';
 import { createBuild } from '../js/core/build.js';
 import { serviceBase } from '../js/core/wiring.js';
 import { structureResults } from '../js/core/residents.js';
@@ -13,15 +14,14 @@ const piece = (id, at, cell, rot = 0) => ({ ...basicById(id).variant, id: at, x:
 const portsOf = (modules, id) => structureMounts(modules).filter((port) => port.module === id);
 const PLOT_IDS = { farm: 'planter', plot: 'farmplot', hydro: 'hydro', hydrofull: 'hydrofull' }; // basic piece id to plot type
 
-// Ken, Run G1G: plot ports on small fittings round the base, one height, no raised concrete post
-test('every plot has its ports on all four sides at one height, and no tall concrete post', () => {
+// Ken, Run G1G: plot ports round the base at one height, no raised concrete post; Run G1H: no fitting or backing either
+test('every plot has a port spot on all four sides at one height, and no tall concrete post', () => {
   for (const [id, type] of Object.entries(PLOT_IDS)) {
     const ports = variantMounts(basicById(id).variant);
     assert.deepEqual([...new Set(ports.map((port) => port.side))].sort(), [0, 1, 2, 3], id);
     assert.deepEqual([...new Set(ports.map((port) => port.position[2].toFixed(2)))], [PLOT_FITTING[type].z.toFixed(2)], id);
-    for (const kind of id.startsWith('hydro') ? ['water-in', 'water-out', 'power'] : ['water-in', 'water-out']) {
-      for (const side of [0, 1, 2, 3]) assert.ok(ports.some((port) => port.type === kind && port.side === side), `${id} ${kind} on side ${side}`);
-    }
+    for (const [kind, side] of plotPortSpots(type)) assert.ok(ports.some((port) => port.type === kind && port.side === side), `${id} ${kind} on side ${side}`);
+    assert.equal(ports.length, plotPortSpots(type).length, `${id} every spot placed`);
     const { ops } = buildRecipe(basicById(id).variant);
     const posts = ops.filter((op) => !op.cut && op.group === 'concrete' && op.shape.kind === 'box' && op.shape.max[2] > 3);
     assert.equal(posts.length, 0, `${id} has no raised concrete block`);
@@ -38,12 +38,12 @@ test('a port a neighbour covers is hidden, and comes back when the neighbour goe
   const core = coreInstance([0, 0]);
   const plot = piece('plot', PIECE_ID_BASE, [3, 0]);
   const alone = portsOf([core, plot], plot.id);
-  assert.ok(alone.every((port) => port.active), 'all open with nothing beside it');
-  const home = piece('home', PIECE_ID_BASE + 1, [4, 0]);
+  assert.equal(alone.filter((port) => port.active).length, 1, 'one port shown with nothing beside it');
+  const home = piece('home', PIECE_ID_BASE + 1, [2, 0]);
   const covered = portsOf([core, plot, home], plot.id);
-  assert.ok(covered.filter((port) => port.side === 0).every((port) => !port.active && port.reason === 'neighbour'), 'the side against the home is covered');
-  assert.ok(covered.filter((port) => port.side !== 0).every((port) => port.active), 'the other sides stay open');
-  assert.ok(portsOf([core, plot], plot.id).every((port) => port.active), 'back again once the home goes');
+  assert.ok(covered.filter((port) => port.side === 2).every((port) => !port.active && port.reason === 'neighbour'), 'the side against the home is covered');
+  assert.equal(covered.filter((port) => port.active && port.side !== 2).length, 1, 'the shown port moves to an open side');
+  assert.deepEqual(portsOf([core, plot], plot.id).map((port) => port.active), alone.map((port) => port.active), 'back again once the home goes');
 });
 
 test('touching plots of one type hide the ports where they join', () => {
@@ -53,9 +53,10 @@ test('touching plots of one type hide the ports where they join', () => {
   const ports = structureMounts([core, first, second]);
   assert.ok(ports.filter((port) => port.module === first.id && port.side === 1).every((port) => port.reason === 'joined'));
   assert.ok(ports.filter((port) => port.module === second.id && port.side === 3).every((port) => port.reason === 'joined'));
-  assert.ok(ports.filter((port) => port.module === first.id && port.side !== 1).every((port) => port.active));
+  assert.equal(ports.filter((port) => port.active && port.module >= PIECE_ID_BASE).length, 2, 'the joined bed shows two ports');
   const apart = structureMounts([core, first, { ...second, y: 2 }]);
-  assert.ok(apart.filter((port) => port.module === first.id).every((port) => port.active), 'apart again, every port opens');
+  assert.equal(apart.filter((port) => port.active && port.module === first.id).length, 1, 'apart again, each plot shows its own port');
+  assert.equal(apart.filter((port) => port.active && port.module === second.id).length, 1);
 });
 
 test('the Daily and the Sandbox keep their old port rule', () => {
@@ -68,15 +69,17 @@ test('the Daily and the Sandbox keep their old port rule', () => {
 test('a line whose port gets covered is removed, said once, and comes back with undo', () => {
   const core = coreInstance([0, 0]);
   const plot = piece('plot', PIECE_ID_BASE, [3, 0]);
-  const build = createBuild([core, plot]);
+  const build = createBuild([core, plot, piece('plot', PIECE_ID_BASE + 1, [3, 3])]);
   const said = [];
   build.setRules({ locked: [ARCOLOGY_CORE.id], keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, covered: (count) => said.push(count) });
-  const east = variantMounts(plot).find((port) => port.side === 0 && port.type === 'water-in');
-  const other = variantMounts(plot).find((port) => port.side === 2 && port.type === 'water-in');
-  assert.ok(build.setWiring({ connections: [{ a: { module: 1, index: 0 }, b: { module: plot.id, index: east.index }, type: 'water' }, { a: { module: 1, index: 0 }, b: { module: plot.id, index: other.index }, type: 'water' }], cuts: [] }));
-  const placed = build.place({ ...basicById('home').variant, x: 4, y: 0, z: 0, rot: 0 });
+  const shownOf = (modules, id) => structureMounts(modules).find((port) => port.module === id && port.active);
+  const near = shownOf(build.modules, plot.id);
+  const other = shownOf(build.modules, PIECE_ID_BASE + 1);
+  assert.equal(near.side, 2, 'the lone plot shows its west port');
+  assert.ok(build.setWiring({ connections: [{ a: { module: 1, index: 0 }, b: { module: plot.id, index: near.index }, type: 'water' }, { a: { module: 1, index: 0 }, b: { module: PIECE_ID_BASE + 1, index: other.index }, type: 'water' }], cuts: [] }));
+  const placed = build.place({ ...basicById('home').variant, x: 2, y: 0, z: 0, rot: 0 });
   assert.ok(placed.ok, placed.reason);
-  assert.deepEqual(build.wiring.connections.map((line) => line.b.index), [other.index]);
+  assert.deepEqual(build.wiring.connections.map((line) => line.b.module), [PIECE_ID_BASE + 1], 'the line to the covered port is gone');
   assert.deepEqual(said, [1]);
   assert.ok(build.undo());
   assert.equal(build.wiring.connections.length, 2);

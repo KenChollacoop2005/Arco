@@ -7,7 +7,7 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, joinsWith, plotPortSpots } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf } from './plots.js';
 
 export { inShape, groupAt };
 
@@ -612,14 +612,78 @@ function coverOf(port, instance, boxes, byId, strict) {
   return boxes.some((shape) => shape.module !== instance.id && overlaps(shape, space) && touchedBy(port, byId.get(shape.module))) ? 'neighbour' : null;
 }
 
+// Ports one bed shows: per kind, the rounded-up root of its cells, spread round its open edge
+function bedPicks(bed, open) {
+  const sides = new Map();
+  for (const { instance, port } of open) {
+    const key = `${instance.id}:${port.side}`;
+    if (!sides.has(key)) sides.set(key, { key, ports: [], at: [0, 0] });
+    const entry = sides.get(key);
+    entry.ports.push(port);
+    entry.at = [entry.at[0] + port.position[0], entry.at[1] + port.position[1]];
+  }
+  const cells = bed.flatMap((instance) => instanceCells(instance));
+  const middle = [0, 1].map((axis) => ((cells.reduce((sum, cell) => sum + cell[axis], 0) / cells.length) + 0.5) * CELL_MM);
+  const angleOf = (entry) => Math.atan2(entry.at[1] / entry.ports.length - middle[1], entry.at[0] / entry.ports.length - middle[0]);
+  const first = open.find(({ port }) => port.type === 'water-in') || open[0];
+  const start = angleOf(sides.get(`${first.instance.id}:${first.port.side}`));
+  const turn = (entry) => (angleOf(entry) - start + Math.PI * 4) % (Math.PI * 2);
+  const count = bedPortCount(cells.length);
+  const picked = new Set();
+  const used = new Set();
+  // The free side nearest a target turn that holds one of the kinds, then its port of the first kind it has
+  const take = (target, kinds) => {
+    const away = (entry) => Math.min(Math.abs(turn(entry) - target), Math.PI * 2 - Math.abs(turn(entry) - target));
+    const group = kinds.includes('power') ? ':power' : ':water';
+    const holds = [...sides.values()].filter((entry) => !used.has(entry.key + group) && entry.ports.some((port) => kinds.includes(port.type)));
+    const entry = holds.sort((one, two) => away(one) - away(two) || (one.key < two.key ? -1 : 1))[0];
+    if (!entry) return;
+    used.add(entry.key + group);
+    const port = kinds.map((kind) => entry.ports.find((each) => each.type === kind)).find(Boolean);
+    picked.add(`${port.module}:${port.index}`);
+  };
+  for (let step = 0; step < count; step++) {
+    take((step * Math.PI * 2) / count, step % 2 === 0 ? ['water-in', 'water-out'] : ['water-out', 'water-in']);
+    take(((step + 0.5) * Math.PI * 2) / count, ['power']);
+  }
+  return picked;
+}
+
+// Covered reasons of every plot port, and the open ones each bed shows (the Arcology's rule)
+function plotCover(modules, boxes, byId) {
+  const reasons = new Map();
+  const shown = new Set();
+  const beds = [...plotBeds(modules), ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance)).map((instance) => [instance])];
+  for (const bed of beds) {
+    const open = [];
+    for (const instance of bed) {
+      for (const port of instanceMounts(instance)) {
+        const reason = coverOf(port, instance, boxes, byId, true);
+        reasons.set(`${instance.id}:${port.index}`, reason);
+        if (!reason) open.push({ instance, port });
+      }
+    }
+    if (open.length > 0) for (const key of bedPicks(bed, open)) shown.add(key);
+  }
+  return { reasons, shown };
+}
+
+// Why a port is hidden in the Arcology: covered, or a plot port its bed does not show
+function strictReason(port, instance, boxes, byId, plots) {
+  const key = `${instance.id}:${port.index}`;
+  if (!plots.reasons.has(key)) return coverOf(port, instance, boxes, byId, true);
+  return plots.reasons.get(key) || (plots.shown.has(key) ? null : 'spare');
+}
+
 // Every string port of a structure, with active false when a neighbour covers it; spots never move
 // strict: the Arcology's rule, on wherever its Core stands, so the Daily and the Sandbox keep theirs
 export function structureMounts(modules, boxes = worldColliders(modules), { strict = modules.some((instance) => instance.hub) } = {}) {
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  const plots = strict ? plotCover(modules, boxes, byId) : null;
   const ports = [];
   for (const instance of modules) {
     for (const port of instanceMounts(instance)) {
-      const reason = coverOf(port, instance, boxes, byId, strict);
+      const reason = strict ? strictReason(port, instance, boxes, byId, plots) : coverOf(port, instance, boxes, byId, false);
       ports.push({ ...port, active: !reason, reason });
     }
   }
@@ -633,8 +697,9 @@ export function coveredEnds(modules, ids) {
   const listed = modules.filter((instance) => ids.has(instance.id));
   if (listed.length === 0) return covered;
   const boxes = worldColliders(modules);
+  const plots = plotCover(modules, boxes, byId);
   for (const instance of listed) {
-    for (const port of instanceMounts(instance)) if (coverOf(port, instance, boxes, byId, true)) covered.add(`${instance.id}:${port.index}`);
+    for (const port of instanceMounts(instance)) if (strictReason(port, instance, boxes, byId, plots)) covered.add(`${instance.id}:${port.index}`);
   }
   return covered;
 }

@@ -1,13 +1,13 @@
 import { CELL_MM, STORY_MM, PLOT_CLUTTER, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED } from '../config.js';
 import { instanceCells, cellInPlinth } from './grid.js';
 import { basicPlotOf, plotJoins, plotPortSpots } from './plots.js';
-import { frameOf } from './plotbeds.js';
+import { frameOf, paveReach } from './plotbeds.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
 // Odds and ends round the outside of plot beds, seeded from the cells: pure, render only
 const SALT = 0xc107; // keeps prop rolls apart from bed rolls
 const EDGE_MM = CELL_MM / 2; // cell edge from its centre
-const PAVE = { planter: [2.5, 3], hydro: [2.5, 3], hydrofull: [2.5, 3], farmplot: [0, EDGE_MM] }; // paving height and setback from the cell edge, by plot type
+const PAVE_MM = 2.5; // paving height under planters and both hydroponics
 const WALL_KEEP_MM = 1; // a prop stays this far inside its own cell edge
 const FRAME_KEEP_MM = 0.3; // and this far off the frame's roughest reach
 const OUT_MM = [0.4, 1.2]; // a prop outside the cell sits this far past the edge, plus up to the second
@@ -67,7 +67,8 @@ export function clutterSpots(modules) {
       if (along === null) continue;
       // Inside the cell past the frame, else on empty plinth just outside it
       const [low, high] = [frameReach(type) + FRAME_KEEP_MM + radius, EDGE_MM - WALL_KEEP_MM - radius];
-      const [paveHeight, setback] = PAVE[type];
+      const paveHeight = type === 'farmplot' ? 0 : PAVE_MM;
+      const setback = type === 'farmplot' ? EDGE_MM : type === 'hydro' ? 3 : EDGE_MM - paveReach(type);
       let across = null;
       let z = base;
       if (high >= low) {

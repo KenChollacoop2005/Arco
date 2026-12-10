@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -102,7 +102,7 @@ export const heightOf = (instance) => (instance.z === 0 ? 'ground' : instance.z 
 export const plotBase = (instance) => instance.z * STORY_MM;
 
 // Plot type a piece joins as: a basic plot of a joining type, else null
-const joinTypeOf = (instance) => {
+export const joinTypeOf = (instance) => {
   const basic = basicPlotOf(instance);
   return basic && PLOT_TYPES[basic.plot].joins ? basic.plot : null;
 };
@@ -203,3 +203,6 @@ export function withBeds(modules) {
   }
   return modules.map((instance) => (beds.has(instance.id) ? { ...instance, ...beds.get(instance.id) } : instance));
 }
+
+// Ports of one kind a bed shows: the rounded-up root of its cells, capped
+export const bedPortCount = (cells) => Math.min(PLOT_PORT_MAX, Math.ceil(Math.sqrt(Math.max(1, cells))));

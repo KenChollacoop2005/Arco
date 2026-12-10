@@ -1126,7 +1126,7 @@ const RECIPES = {
   },
 
   farm(kit) {
-    // Basic plots draw their own seeded bed with port fittings
+    // Basic plots draw their own seeded bed; ports sit on its wall
     const plot = basicPlotOf({ ...kit.variant, seed: kit.baseSeed });
     if (plot) {
       const { bm, jn, bs, bg, bz } = kit.variant;
