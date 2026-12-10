@@ -2,6 +2,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parsePlayerId, formatPlayerId } from '../js/core/playerid.js';
+import { EXCLUSIVE_BADGES } from '../server/src/config.js';
 
 const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangler project
 const DATABASE = 'arco'; // D1 database name
@@ -17,6 +18,7 @@ export function badgeSql({ player, badge, note = null, remove = false, now = Dat
   if (!id) throw new Error(`bad player id: ${player}`);
   if (!BADGE_ID.test(badge)) throw new Error(`bad badge id: ${badge}`);
   if (note !== null && note.length > NOTE_MAX) throw new Error(`note longer than ${NOTE_MAX}`);
+  if (!remove && Object.hasOwn(EXCLUSIVE_BADGES, badge) && EXCLUSIVE_BADGES[badge] !== id) throw new Error(`${badge} belongs to ${formatPlayerId(EXCLUSIVE_BADGES[badge])} only`);
   if (remove) return `DELETE FROM user_badges WHERE user_id = ${id} AND badge_id = ${quoted(badge)} RETURNING user_id;`;
   return `INSERT INTO user_badges (user_id, badge_id, granted, note)
 SELECT users.id, badges.id, ${Number(now)}, ${note === null ? 'NULL' : quoted(note)} FROM users, badges WHERE users.id = ${id} AND badges.id = ${quoted(badge)}

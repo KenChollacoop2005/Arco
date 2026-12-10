@@ -18,7 +18,7 @@ import { stampGardens } from '../../js/core/garden.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
 import { planSync, itemView, SYNCED_ROW_SQL } from './sync.js';
-import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, showcaseBadges, avatarOf, badgeStyle, boardView, releaseOpen, GRANT_BADGE_SQL } from './stats.js';
+import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, showcaseBadges, avatarOf, badgeStyle, boardView, releaseOpen, GRANT_BADGE_SQL, badgeAllowed } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
 import { PUZZLE_BASE_HEADER } from '../../js/config.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
@@ -139,7 +139,7 @@ async function signUp(request, env) {
     throw new Refusal(409, 'username-taken');
   }
   // Players who join in the release window get the Groundbreaker badge
-  if (releaseOpen(env.TEST_RELEASE_UNTIL ?? RELEASE_BADGE_UNTIL, today(env))) await env.DB.prepare(GRANT_BADGE_SQL).bind(row.id, nowOf(env).getTime(), RELEASE_BADGE).run();
+  if (releaseOpen(env.TEST_RELEASE_UNTIL ?? RELEASE_BADGE_UNTIL, today(env)) && badgeAllowed(RELEASE_BADGE, row.id)) await env.DB.prepare(GRANT_BADGE_SQL).bind(row.id, nowOf(env).getTime(), RELEASE_BADGE).run();
   await pruneLimits(env.DB);
   return { status: 201, body: { ...(await startSession(env, row.id)), user: userView(row), ...(await recoveryOffer(row, pepper)) } };
 }
@@ -481,7 +481,7 @@ async function setShowcase(request, env) {
   const { badges } = await readBody(request);
   if (!Array.isArray(badges) || badges.length > SHOWCASE_MAX || !badges.every((id) => typeof id === 'string') || new Set(badges).size !== badges.length) throw new Refusal(400, 'bad-showcase');
   const { results } = await env.DB.prepare('SELECT badge_id FROM user_badges WHERE user_id = ?1').bind(user.id).all();
-  const owned = new Set(results.map((row) => row.badge_id));
+  const owned = new Set(results.map((row) => row.badge_id).filter((id) => badgeAllowed(id, user.id)));
   if (!badges.every((id) => owned.has(id))) throw new Refusal(400, 'not-owned');
   await env.DB.prepare('UPDATE users SET showcase = ?1 WHERE id = ?2').bind(badges.length > 0 ? JSON.stringify(badges) : null, user.id).run();
   return { status: 200, body: { ok: true } };

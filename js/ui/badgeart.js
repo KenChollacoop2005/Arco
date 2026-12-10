@@ -27,6 +27,20 @@ const WAX_DRIPS = [2, 4]; // poured lobes past the edge
 const WAX_DRIP_REACH = 5.5; // furthest a lobe runs out, units
 const MARKER = '#f3e5c2'; // warm cream marker
 const MOSS = '#6f8b3a'; // leaf fill
+const PIN_GOLD = ['#fff1bf', '#d9ac43', '#93641a', '#e6c066', '#6a4410']; // gold metal bands, light to dark
+const PIN_SIDE = '#6e4a12'; // metal side under the die-cut edge
+const PIN_LEMON = ['#fffbb4', '#fbe84f', '#e8b52c']; // lemon enamel: lit, body, warm golden shade
+const PIN_RED = ['#f39a92', '#de5c5e', '#b33a41']; // soft red enamel: lit, body, shade
+const PIN_EDGE = 7; // die-cut metal border round the art, units
+const PIN_LINE = 2; // gold lines between enamel areas, units
+const PIN_TENTACLE = 2.4; // enamel inside a thin tentacle, units
+const PIN_SIDE_OFFSET = [0.7, 1.5]; // metal side showing under the edge, units
+const PIN_TILT_DEG = 7; // most a pin tilts under the pointer
+const PIN_SHINE_SPAN = 46; // half length of the metal shine gradient, units
+const PIN_GLOSS_FOLLOW = 0.35; // enamel gloss moves this share of the metal shine
+const PIN_GLOSS_REACH = 10; // furthest the enamel gloss moves, units
+const PIN_REST = [0.3, 0.22]; // shine spot with no pointer, share across and down
+const PIN_HANG_SHARE = 0.3; // a pin hangs straighter than a pressed stamp, share of its tilt
 
 let uniqueCount = 0; // ids for filters and text paths
 const nextId = (prefix) => `${prefix}-${++uniqueCount}`;
@@ -157,6 +171,127 @@ function groundbreakerArt(group, defs, small) {
   group.append(marker);
 }
 
+// Jellyfish pin outline parts: bell, oral arms, heart, thin tentacles
+const JELLY_BELL = 'M16 48C14 26 30 12 46 12C62 12 76 24 74 46Q68.2 56 62.4 47.5Q56.6 56 50.8 47.5Q45 56 39.2 47.5Q33.4 56 27.6 47.5Q21.8 56 16 48Z';
+const JELLY_ARMS = [
+  'M30 50C24 62 26 76 40 86C54 95 76 94 92 98C100 100 105 95 99 90C93 86 85 90 77 86C63 80 49 79 43 69C39 62 40 56 42 50Z',
+  'M48 50C50 60 56 67 68 71C80 75 92 73 102 79C108 83 106 90 100 88C95 86 93 82 85 82C71 82 57 78 51 70C47 64 45 58 45 50Z',
+];
+const JELLY_HEART = 'M95 37C87 31 81 26 81 19.5C81 14.5 84.5 11 89 11C92 11 94 13 95 15.5C96 13 98 11 101 11C105.5 11 109 14.5 109 19.5C109 26 103 31 95 37Z';
+const JELLY_TENTACLES = [
+  'M20 52C15 72 20 92 36 103C50 112 70 112 88 109',
+  'M62 50C70 58 81 62 94 62C102 62 108 65 111 71',
+  'M70 47C78 50 88 50 98 48C105 47 110 50 112 55',
+];
+const JELLY_SMALL_TENTACLES = [0, 1]; // thin tentacles kept at small sizes
+const JELLY_CLOVER = 'M46 33C40 27 40 22 46 22C52 22 52 27 46 33ZM46 33C40 39 35 39 35 33C35 27 40 27 46 33ZM46 33C52 39 57 39 57 33C57 27 52 27 46 33Z';
+
+// Metal shine and enamel gloss follow a spot on the pin, share across and down
+export function pinLight(svg, across, down) {
+  const shine = svg.querySelector('.pin-shine');
+  const gloss = svg.querySelector('.pin-gloss');
+  if (!shine || !gloss) return;
+  const [x, y] = [across * VIEW, down * VIEW];
+  shine.setAttribute('x1', (x - PIN_SHINE_SPAN).toFixed(1));
+  shine.setAttribute('y1', (y - PIN_SHINE_SPAN * 0.6).toFixed(1));
+  shine.setAttribute('x2', (x + PIN_SHINE_SPAN).toFixed(1));
+  shine.setAttribute('y2', (y + PIN_SHINE_SPAN * 0.6).toFixed(1));
+  const reach = PIN_GLOSS_REACH * PIN_GLOSS_FOLLOW * 2;
+  gloss.setAttribute('transform', `translate(${((across - 0.5) * reach).toFixed(2)} ${((down - 0.5) * reach).toFixed(2)})`);
+}
+
+// Gradients of a pin: gold metal, moving shine, lemon and red enamel
+function pinDefs(defs) {
+  const ids = { gold: nextId('pin-gold'), shine: nextId('pin-shine'), lemon: nextId('pin-lemon'), red: nextId('pin-red'), clip: nextId('pin-enamel') };
+  const gold = svgNode('linearGradient', { id: ids.gold, x1: 0, y1: 0, x2: 1, y2: 1 });
+  PIN_GOLD.forEach((colour, index) => gold.append(svgNode('stop', { offset: `${(index / (PIN_GOLD.length - 1)) * 100}%`, 'stop-color': colour })));
+  const shine = svgNode('linearGradient', { id: ids.shine, class: 'pin-shine', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: VIEW, y2: VIEW });
+  for (const [offset, opacity] of [[0, 0], [0.4, 0], [0.48, 0.75], [0.5, 1], [0.53, 0.6], [0.62, 0], [1, 0]]) shine.append(svgNode('stop', { offset, 'stop-color': '#fffef6', 'stop-opacity': opacity }));
+  const enamel = (id, [lit, body, shade]) => {
+    const gradient = svgNode('linearGradient', { id, x1: 0.1, y1: 0, x2: 0.8, y2: 1 });
+    gradient.append(svgNode('stop', { offset: '0%', 'stop-color': lit }), svgNode('stop', { offset: '45%', 'stop-color': body }), svgNode('stop', { offset: '100%', 'stop-color': shade }));
+    return gradient;
+  };
+  defs.append(gold, shine, enamel(ids.lemon, PIN_LEMON), enamel(ids.red, PIN_RED));
+  return ids;
+}
+
+// Die-cut enamel pin: gold edge following the art, enamel fills, gold lines, a moving shine and a softer enamel gloss
+function enamelPin(group, defs, parts, small) {
+  const ids = pinDefs(defs);
+  const areas = parts.areas;
+  const tentacles = small ? parts.tentacles.filter((unused, index) => parts.smallTentacles.includes(index)) : parts.tentacles;
+  const outline = (attributes) => {
+    const layer = svgNode('g', { 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...attributes });
+    for (const area of areas) layer.append(svgNode('path', { d: area.d }));
+    for (const d of tentacles) layer.append(svgNode('path', { d, fill: 'none' }));
+    return layer;
+  };
+  group.append(
+    outline({ fill: PIN_SIDE, stroke: PIN_SIDE, 'stroke-width': PIN_EDGE, transform: `translate(${PIN_SIDE_OFFSET[0]} ${PIN_SIDE_OFFSET[1]})` }),
+    outline({ fill: `url(#${ids.gold})`, stroke: `url(#${ids.gold})`, 'stroke-width': PIN_EDGE, class: 'pin-metal' }),
+  );
+  const clip = svgNode('clipPath', { id: ids.clip });
+  const enamel = svgNode('g', { stroke: `url(#${ids.gold})`, 'stroke-width': PIN_LINE, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  for (const area of areas) {
+    enamel.append(svgNode('path', { d: area.d, fill: `url(#${area.red ? ids.red : ids.lemon})` }));
+    clip.append(svgNode('path', { d: area.d }));
+  }
+  for (const d of tentacles) enamel.append(svgNode('path', { d, fill: 'none', stroke: `url(#${ids.lemon})`, 'stroke-width': PIN_TENTACLE }));
+  if (!small && parts.lines) for (const d of parts.lines) enamel.append(svgNode('path', { d, fill: 'none' }));
+  defs.append(clip);
+  group.append(enamel);
+  // Softer enamel gloss, clipped to the enamel
+  const gloss = svgNode('g', { 'clip-path': `url(#${ids.clip})` });
+  const glossMove = svgNode('g', { class: 'pin-gloss', fill: '#fff', stroke: 'none' });
+  for (const d of parts.gloss) glossMove.append(svgNode('path', { d, opacity: 0.42 }));
+  gloss.append(glossMove);
+  group.append(gloss);
+  // Bright metal shine over the edge and the lines
+  const shine = outline({ fill: 'none', stroke: `url(#${ids.shine})`, 'stroke-width': PIN_EDGE, class: 'pin-glint' });
+  for (const area of areas) shine.append(svgNode('path', { d: area.d, fill: 'none', 'stroke-width': PIN_LINE }));
+  if (!small && parts.lines) for (const d of parts.lines) shine.append(svgNode('path', { d, fill: 'none', 'stroke-width': PIN_LINE }));
+  group.append(shine);
+}
+
+// PLAYER ONE: a lemon jellyfish with curling arms and a small red heart
+function playerOneArt(group, defs, small) {
+  enamelPin(group, defs, {
+    areas: [...JELLY_ARMS.map((d) => ({ d })), { d: JELLY_BELL }, { d: JELLY_HEART, red: true }],
+    tentacles: JELLY_TENTACLES,
+    smallTentacles: JELLY_SMALL_TENTACLES,
+    lines: ['M22 45C21 29 33 19 46 19C59 19 70 28 69 44', JELLY_CLOVER],
+    gloss: ['M24 36C26 25 34 18 44 17C37 21 31 28 29 38Z', 'M86 15C88 13 91 13 92 15C90 16 88 17 87 19Z', 'M44 74C50 82 62 86 76 87C64 89 50 86 43 78Z'],
+  }, small);
+}
+
+// Any other pin: a round enamel disc with its first letter
+function plainPin(group, defs, badge, small) {
+  const letter = String(badge.name || badge.id || '').toUpperCase().slice(0, 1);
+  enamelPin(group, defs, { areas: [{ d: 'M60 14A46 46 0 1 1 59.9 14Z' }], tentacles: [], smallTentacles: [], gloss: ['M26 50C28 34 40 22 56 20C44 28 36 38 32 54Z'] }, small);
+  group.append(svgNode('text', { x: CENTRE, y: CENTRE + 14, class: 'badge-letter', 'font-size': 40, 'text-anchor': 'middle', fill: PIN_SIDE, stroke: 'none' }, letter));
+}
+
+const PIN_ART = { 'player-one': playerOneArt }; // pin art id to its drawing
+
+// Pointer over a pin: the shine follows, the pin tilts a little; back to rest on leave
+function followPointer(svg) {
+  const rest = () => {
+    pinLight(svg, ...PIN_REST);
+    svg.style.transform = '';
+  };
+  svg.addEventListener('pointermove', (event) => {
+    const box = svg.getBoundingClientRect();
+    if (!box.width) return;
+    const across = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    const down = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+    pinLight(svg, across, down);
+    svg.style.transform = `perspective(400px) rotateX(${((0.5 - down) * 2 * PIN_TILT_DEG).toFixed(1)}deg) rotateY(${((across - 0.5) * 2 * PIN_TILT_DEG).toFixed(1)}deg)`;
+  });
+  svg.addEventListener('pointerleave', rest);
+  rest();
+}
+
 const ART = { creator: creatorArt, groundbreaker: groundbreakerArt }; // badge art id to its drawing
 
 // Badge as stamp, sticker or wax seal
@@ -165,13 +300,21 @@ export function badgeSvg(badge, { size = 96, key = badge.id } = {}) {
   const small = size < SMALL_SIZE;
   const sticker = badge.style === 'sticker';
   const seal = badge.style === 'seal';
-  const svg = svgNode('svg', { class: `badge-art${sticker ? ' is-sticker' : ''}${seal ? ' is-seal' : ''}`, viewBox: `0 0 ${VIEW} ${VIEW}`, width: size, height: size, 'aria-hidden': 'true' });
+  const pin = badge.style === 'pin';
+  const svg = svgNode('svg', { class: `badge-art${sticker ? ' is-sticker' : ''}${seal ? ' is-seal' : ''}${pin ? ' is-pin' : ''}`, viewBox: `0 0 ${VIEW} ${VIEW}`, width: size, height: size, 'aria-hidden': 'true' });
   const defs = svgNode('defs');
   svg.append(defs);
   const ink = badge.colour && /^#[0-9a-f]{6}$/i.test(badge.colour) ? badge.colour : 'currentColor';
   const tilt = rng.range(-STAMP_TILT_DEG, STAMP_TILT_DEG);
   const draw = ART[badge.art] || ((target, holder, tiny) => plainSeal(target, holder, badge, tiny));
   const group = svgNode('g', { stroke: ink, fill: ink, transform: `rotate(${tilt.toFixed(1)} ${CENTRE} ${CENTRE})` });
+  if (pin) {
+    group.setAttribute('transform', `rotate(${(tilt * PIN_HANG_SHARE).toFixed(1)} ${CENTRE} ${CENTRE})`);
+    (PIN_ART[badge.art] || ((target, holder, tiny) => plainPin(target, holder, badge, tiny)))(group, defs, small);
+    svg.append(group);
+    followPointer(svg);
+    return svg;
+  }
   if (seal) {
     waxSeal(group, defs, sketchRng(`seal:${badge.id}`), small);
     draw(group, defs, small);

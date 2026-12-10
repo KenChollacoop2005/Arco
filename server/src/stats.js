@@ -1,4 +1,4 @@
-import { WIN_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOARD_TOP, BADGE_STYLES } from './config.js';
+import { WIN_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOARD_TOP, BADGE_STYLES, EXCLUSIVE_BADGES } from './config.js';
 import { formatPlayerId } from '../../js/core/playerid.js';
 
 const COUNTED = 'ranked = 1 AND verified >= 0'; // results that count toward stats
@@ -42,11 +42,17 @@ export const STATS_SQL = `SELECT ${STATS_COLUMNS} FROM user_stats WHERE user_id 
 
 export const RECENT_SQL = `SELECT puzzle_id, puzzle_date, points, percent FROM results WHERE user_id = ?1 AND ${COUNTED} ORDER BY puzzle_date DESC LIMIT ${RECENT_DAILIES}`;
 
-export const BADGES_SQL = 'SELECT badges.id, badges.name, badges.description, badges.art, badges.colour, badges.style, user_badges.granted FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ?1 ORDER BY user_badges.granted DESC, badges.id';
+// True when a player may hold a badge: an exclusive badge belongs to one player only
+export const badgeAllowed = (badgeId, userId) => !Object.hasOwn(EXCLUSIVE_BADGES, badgeId) || EXCLUSIVE_BADGES[badgeId] === userId;
+
+// SQL test of the same rule on user_badges rows
+export const exclusiveSql = `CASE user_badges.badge_id ${Object.entries(EXCLUSIVE_BADGES).map(([id, owner]) => `WHEN '${id}' THEN user_badges.user_id = ${Number(owner)}`).join(' ')} ELSE 1 END`;
+
+export const BADGES_SQL = `SELECT badges.id, badges.name, badges.description, badges.art, badges.colour, badges.style, user_badges.granted FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ?1 AND ${exclusiveSql} ORDER BY user_badges.granted DESC, badges.id`;
 
 // A player's badges as JSON, for the small badge beside a board name
 export const badgesJsonSql = (userColumn) => `(SELECT json_group_array(json_object('id', badges.id, 'name', badges.name, 'art', badges.art, 'colour', badges.colour, 'style', badges.style, 'granted', user_badges.granted))
-  FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ${userColumn}) AS badges_json`;
+  FROM user_badges JOIN badges ON badges.id = user_badges.badge_id WHERE user_badges.user_id = ${userColumn} AND ${exclusiveSql}) AS badges_json`;
 
 // Column and filter of each all-time board; ties go to the lower player id
 export const BOARDS = {
