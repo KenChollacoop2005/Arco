@@ -2,15 +2,21 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import { instanceMounts } from '../core/mounts.js';
 import { coreInstance } from '../core/arcology.js';
 import { sectionPlanes } from './materials.js';
+import { ARCOLOGY_PLINTH_CELLS, CELL_MM } from '../config.js';
 
 // The starting scene sits east of the cells, in the free ring at the plinth edge, the same for everyone
-export const SCENE_EDGE_MM = 127; // inner edge of the scene, just past the last cells
-const SCENE_RADIUS_MM = 151; // outer edge, inside the plinth's bevel
+const LAID_OUT_RADIUS_MM = 151; // outer edge the positions below were laid out for
+const RIM_LIP_MM = 7; // plinth lip past the cells, as js/render/scene.js
+const RIM_GAP_MM = 6; // grass outer edge this far inside the plinth rim
+export const SCENE_RADIUS_MM = (ARCOLOGY_PLINTH_CELLS * CELL_MM) / 2 + RIM_LIP_MM - RIM_GAP_MM; // outer edge, inside the plinth's bevel
+const SCENE_SHIFT_MM = SCENE_RADIUS_MM - LAID_OUT_RADIUS_MM; // whole scene moved out to the wider rim
+const east = (x) => x + SCENE_SHIFT_MM;
+export const SCENE_EDGE_MM = east(127); // inner edge of the scene
 const SCENE_SPAN_MM = 56; // scene half length along the edge
 const SCENE_WOBBLE_MM = 1.4; // irregular inner edge of the grass
 const GRASS_MM = 0.3; // grass patch thickness
 const KEEP_OUT_MM = 0.2; // grass middle over the plinth, clear of its surface
-const POND_AT_MM = [139, -14]; // pond centre
+const POND_AT_MM = [east(139), -14]; // pond centre
 const POND_RADIUS_MM = [7.5, 12.5]; // pond half sizes across and along the edge
 const POND_SINK_MM = 0.04; // water surface just under the grass top, well over the plinth
 const GRASS_TOP_MM = KEEP_OUT_MM + GRASS_MM / 2; // grass top over the plinth
@@ -21,11 +27,11 @@ const POND_ROUGHNESS = 0.18; // still water shine
 const POND_ROCKS = 9; // rocks round the pond
 const ROCK_MM = [1.1, 2.1]; // pond rock sizes, smallest and largest
 const ROCK_FLAT = 0.55; // rocks squashed to this share of their height
-const PUMP_AT_MM = [130.5, -4]; // pump at the pond's west edge, toward the Core
+const PUMP_AT_MM = [east(130.5), -4]; // pump at the pond's west edge, toward the Core
 const PUMP_MM = [3, 3, 2.6]; // pump housing size
 const PUMP_CAP_MM = [1.1, 1.2]; // motor cap radius and height
 const PUMP_PIPE_MM = [0.45, 4]; // pipe radius and length into the pond
-const SLAB_AT_MM = [140, 21]; // flat rock the panels stand on
+const SLAB_AT_MM = [east(140), 21]; // flat rock the panels stand on
 const SLAB_MM = [9, 8.5, 2.2]; // flat rock half sizes and height
 const SLAB_SIDES = 7; // flat rock outline corners
 const PANEL_MM = [7, 5.4, 0.45]; // slanted panel depth, width, thickness
@@ -43,10 +49,10 @@ const CABLE_START_MM = 0.7; // cable leaves the rock this share of its depth sou
 const INVERTER_COLOR = 0x8a8f93; // power box grey
 const CABLE_MM = 0.45; // panels' cable to the power box, on the grass
 const CABLE_COLOR = 0x2a2a2a; // cable black
-export const BUSHES = [[146.5, 6, 3], [131.5, 46, 3]]; // bush clusters: x, y, spheres
+export const BUSHES = [[east(146.5), 6, 3], [east(131.5), 46, 3]]; // bush clusters: x, y, spheres
 const BUSH_MM = [1.5, 2.3]; // bush sphere sizes
-export const TREES = [[142, -38, 1], [145, 40, 0.8]]; // small trees: x, y, scale
-export const REEDS = [[145.5, -5, 8], [133.2, -22, 7], [144, -24, 5]]; // reed clumps at the pond edge: x, y, stems
+export const TREES = [[east(142), -38, 1], [east(145), 40, 0.8]]; // small trees: x, y, scale
+export const REEDS = [[east(145.5), -5, 8], [east(133.2), -22, 7], [east(144), -24, 5]]; // reed clumps at the pond edge: x, y, stems
 const REED_MM = [0.14, 2.6, 4.6, 0.9]; // stem radius, shortest and tallest, clump spread
 const REED_HEAD_MM = [0.32, 1.1]; // seed head radius and length
 const REED_COLORS = [0x6f8a4a, 0x7d9655, 0x5f7a40]; // reed greens
@@ -55,22 +61,22 @@ const FLOWERS = 34; // wildflowers over the grass
 const FLOWER_MM = [0.32, 0.7, 1.4]; // bloom radius, shortest and tallest stem
 const FLOWER_COLORS = [0xf4f1e6, 0xe9c74a, 0xb9a1d6, 0xe48d7a]; // white, yellow, lilac, coral
 const STEM_COLOR = 0x5f8247; // flower stems
-const BENCH_AT_MM = [139, -33]; // bench south of the pond, facing it
+const BENCH_AT_MM = [east(139), -33]; // bench south of the pond, facing it
 const BENCH_MM = [7.5, 2.4, 0.35, 2.1, 2.2]; // seat length, depth, slat thickness, seat height, back height
 const BENCH_COLOR = 0x8c6c4a; // timber slats
 const BENCH_LEG_COLOR = 0x4c4f52; // iron legs
 const BENCH_BACK_TILT = 0.18; // back planks lean back, away from the seat
 const BENCH_BACK_GAP_MM = 0.08; // back planks sit just clear of the iron posts' seat side
-export const STONES = [[128.8, -26.5], [131.8, -29.5], [135.1, -31.6], [133.6, -36]]; // stepping stones to the bench
+export const STONES = [[east(128.8), -26.5], [east(131.8), -29.5], [east(135.1), -31.6], [east(133.6), -36]]; // stepping stones to the bench
 const STONE_MM = [1.5, 0.22]; // stepping stone radius and height
-const DUCKS = [[137.2, -10.5, 0.6, 0x8a7a66, 0x2f6b45], [141.5, -18, 2.4, 0xf2efe6, 0xf2efe6]]; // ducks: x, y, heading, body, head
+const DUCKS = [[east(137.2), -10.5, 0.6, 0x8a7a66, 0x2f6b45], [east(141.5), -18, 2.4, 0xf2efe6, 0xf2efe6]]; // ducks: x, y, heading, body, head
 const DUCK_MM = [1.05, 0.55, 0.4]; // body radius, head radius, beak length
 const DUCK_BEAK_COLOR = 0xe0a43a; // orange beak
 const TRUNK_MM = [0.55, 5.5]; // trunk radius and height
 const CANOPY_MM = [3.6, 2.6]; // canopy sphere sizes, main and second
 const INLAY_MM = [1.1, 0.12]; // buried line width, height over the plinth
 const RISER_MM = 0.5; // buried line's riser out from the Core's face
-const TURN_MM = 120; // where the inner line turns, when a straight run cannot fit
+const TURN_MM = east(120); // where the inner line turns, when a straight run cannot fit
 const TURN_PAST_FACE_MM = 1.5; // the inner turn stays at least this far past the Core's face
 const ROUTE_CLEAR_MM = 2; // a straight run keeps this far from the other line and the pump
 const ROUTE_STUB_MM = 1; // water rises at least this far north out of the pump

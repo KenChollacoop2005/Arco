@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { utilityRoutes, laneGap, panelCable, inverterAt, panelLegRoom, bench, linePath, groundAt } from '../js/render/coresite.js';
 import { ARCOLOGY_CORE } from '../js/config.js';
-import { plinthCells } from '../js/core/grid.js';
-import { CELL_MM } from '../js/config.js';
+import { plinthCells, setPlinth } from '../js/core/grid.js';
+import { CELL_MM, ARCOLOGY_PLINTH_CELLS } from '../js/config.js';
+import { arcologyPlinth } from '../js/core/arcology.js';
+
+const RIM_LIP_MM = 7; // plinth lip past the cells, as js/render/scene.js
+const RIM_GAP_MM = 6; // grass outer edge inside the rim, as js/render/coresite.js
 
 const LINE_GAP_MM = 2; // least space between the two buried lines
 
@@ -138,7 +142,16 @@ test('pond scene grass: a soft blob whose inner edge stays past the cells, with 
   const edge = grassEdge();
   assert.ok(edge.every(([x]) => x > SCENE_EDGE_MM), 'never over a cell');
   const [tipSouth, tipNorth] = [edge[0], edge.at(-1)];
-  for (const [x, y] of [tipSouth, tipNorth]) assert.ok(Math.abs(Math.hypot(x, y) - 151) < 1e-6, 'tips meet the plinth edge');
+  // Ken, Run H3: the scene moved out to the wider Arcology rim, 6 mm inside it as before
+  const rim = (ARCOLOGY_PLINTH_CELLS * CELL_MM) / 2 + RIM_LIP_MM - RIM_GAP_MM;
+  for (const [x, y] of [tipSouth, tipNorth]) assert.ok(Math.abs(Math.hypot(x, y) - rim) < 1e-6, 'tips meet the plinth edge');
+  setPlinth(arcologyPlinth());
+  try {
+    const cells = plinthCells();
+    for (const [x, y] of edge) assert.ok(!cells.some(([cellX, cellY]) => x > cellX * CELL_MM && x < (cellX + 1) * CELL_MM && y > cellY * CELL_MM && y < (cellY + 1) * CELL_MM), `grass edge ${x.toFixed(1)},${y.toFixed(1)} over a placeable cell`);
+  } finally {
+    setPlinth(null);
+  }
   const middle = edge.slice(10, -10).map(([x]) => x);
   assert.ok(Math.max(...middle) - Math.min(...middle) > 0.3, 'the inner edge waves');
   for (let index = 11; index < edge.length - 10; index++) assert.ok(Math.abs(edge[index][0] - edge[index - 1][0]) < 0.5, 'smooth along the cells');
