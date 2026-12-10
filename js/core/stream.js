@@ -1,5 +1,5 @@
 import { CELL_MM, PLINTH_DIAMETER_CELLS, STREAM_CHANCE, STREAM_LENGTH } from '../config.js';
-import { cellInPlinth } from './grid.js';
+import { cellInPlinth, footprintSize, instancePose, poseApply, instanceCells } from './grid.js';
 import { STREAM_FAMILIES, ARCH_FAMILY } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 
@@ -46,6 +46,27 @@ export function streamReason(stream, instance, cells) {
 
 // True when an arch at the plinth stands over the stream
 export const archOverStream = (stream, instance, cells) => instance.family === ARCH_FAMILY && instance.z === 0 && cells.some(([cellX, cellY]) => onStream(stream, cellX, cellY));
+
+// Span cell of an arch over the stream, counted along its local x; -1 when dry
+export function archWetCell(stream, instance) {
+  const pose = instancePose(instance);
+  for (let index = 0; index < footprintSize(instance.fp, 0)[0]; index++) {
+    const [x, y] = poseApply(pose, (index + 0.5) * CELL_MM, CELL_MM / 2, 0);
+    if (onStream(stream, Math.floor(x / CELL_MM), Math.floor(y / CELL_MM))) return index;
+  }
+  return -1;
+}
+
+// Marks an arch wet over the stream, with the span cell the water crosses
+export function markArch(stream, instance) {
+  delete instance.wet;
+  delete instance.wx;
+  if (!archOverStream(stream, instance, instanceCells(instance))) return instance;
+  instance.wet = 1;
+  const cell = archWetCell(stream, instance);
+  if (cell > 0) instance.wx = cell;
+  return instance;
+}
 
 // Plain record for files and workers: no sets
 export const streamRecord = (stream) => (stream ? { alongX: stream.alongX, flow: stream.flow, line: stream.line, cells: stream.cells, path: stream.path } : null);

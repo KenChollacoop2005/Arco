@@ -1,13 +1,14 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { CELL_MM, PLINTH_DIAMETER_CELLS } from '../config.js';
+import { CELL_MM, PLINTH_DIAMETER_CELLS, STREAM_CHANNEL_MM, STREAM_SINK_MM } from '../config.js';
 import { pourQuads, flowShape, flowFade } from '../core/falls.js';
 import { hashString } from '../core/rng.js';
 import { cellInPlinth } from '../core/grid.js';
 import { sharedUniforms, sectionPlanes, PLINTH_COLOR, PLINTH_ROUGHNESS } from './materials.js';
 import { plinthEdgeMm, PLINTH_TOP_BEVEL_MM } from './scene.js';
+import { createLandings } from './landings.js';
 
 const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
-const CHANNEL_MM = 14; // stream width
+const CHANNEL_MM = STREAM_CHANNEL_MM; // stream width
 const FLOW_SPEED = 0.9; // ripple speed, cycles per second
 const RIPPLE_MM = 9; // ripple spacing along the flow
 const STREAK_MM = 4.3; // fine streak spacing along the flow
@@ -16,11 +17,11 @@ const STREAK_MIX = 0.08; // streak strength
 const STREAK_WOBBLE = 2; // streak phase wobble
 export const STREAM_COLOR = 0x6fa7bd; // stream water
 export const STREAM_OPACITY = 0.85; // stream water opacity
-const POUR_LOOK = { runoff: [0xcfe6ee, 0.75], disposal: [0x5c5a33, 0.9], archway: [0xcfe6ee, 0.75] }; // clear runoff, murky brown-green sewage, arch runoff as runoff
+const POUR_LOOK = { runoff: [0xcfe6ee, 0.75], disposal: [0x5c5a33, 0.9], archway: [0xcfe6ee, 0.75] }; // clear runoff, murky brown-green sewage, older arch pours as runoff
 const BANK_COLOR = 0x8a857b; // edging stones and lintel
 const FALL_GAP_MM = 0.5; // fall stands off the plinth wall
 const STREAM_SLICES = 6; // strips across the channel, to follow the rim
-const CHANNEL_SINK_MM = [3.4, 4]; // water surface and channel floor under the deck
+const CHANNEL_SINK_MM = [STREAM_SINK_MM, 4]; // water surface and channel floor under the deck
 const EDGE_MM = [1.4, 1]; // edging stone width and thickness, lintel thickness too
 const LINTEL_DEEP_MM = 0.4 * CELL_MM; // lintel depth along the stream
 const LINTEL_CHAMFER_MM = 0.3; // chamfer on the lintel's top front edge
@@ -171,6 +172,7 @@ export function createWaterworks(view) {
   const veilMaterials = VEILS.map(([, opacity]) => new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
   const grateMaterial = new THREE.MeshStandardMaterial({ color: GRATE.color, roughness: 0.5, metalness: 0.6 });
   const foamMaterial = foamShader();
+  const landings = createLandings();
   // Plinth cut under the channel: a box, clipped only inside all five planes
   const cutPlanes = [0, 1, 2, 3, 4].map(() => new THREE.Plane());
   view.plinth.material.clippingPlanes = cutPlanes;
@@ -378,15 +380,19 @@ export function createWaterworks(view) {
   function setPours(pours) {
     drop('pours');
     const byFamily = {};
-    for (const pour of pours) (byFamily[pour.family] = byFamily[pour.family] || []).push(...pourQuads(pour));
+    for (const pour of pours) {
+      const look = POUR_LOOK[pour.look] ? pour.look : pour.family;
+      (byFamily[look] = byFamily[look] || []).push(...pourQuads(pour));
+    }
     falls.pours = pours.filter((pour) => pour.drop > 0).map((pour) => ({ top: pour.points[0], foot: pour.points[1], out: [0, 0, 0] }));
     for (const [family, quads] of Object.entries(byFamily)) keep('pours', new THREE.Mesh(quadGeometry(quads), pourMaterials[family]));
+    for (const mesh of landings.meshes(pours)) keep('pours', mesh);
     refreshFlowing();
   }
 
   return {
     group,
-    warm: [streamMaterial, ...Object.values(pourMaterials), stoneMaterial, wallMaterial, floorMaterial, tunnelMaterial, stainMaterial, foamMaterial, ...veilMaterials].map((material) => ({ material, kind: 'mesh' })).concat([{ material: grateMaterial, kind: 'instanced' }]),
+    warm: [streamMaterial, ...Object.values(pourMaterials), ...landings.warm, stoneMaterial, wallMaterial, floorMaterial, tunnelMaterial, stainMaterial, foamMaterial, ...veilMaterials].map((material) => ({ material, kind: 'mesh' })).concat([{ material: grateMaterial, kind: 'instanced' }]),
     setStream,
     setPours,
     setShown(on) {

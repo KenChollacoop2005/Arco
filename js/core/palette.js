@@ -26,6 +26,14 @@ export const GROUPS = {
   rustStub: [0x9c4b2a, KIND_DETAIL, false],
   holeStub: [0x2b2a27, KIND_DETAIL, false], // dark back of a pipe's open end, drawn only
   moss: [0x5d6b3a, KIND_DETAIL, false], // damp growth near water, drawn only
+  mossDeep: [0x3f5a2a, KIND_DETAIL, false], // moss patches, drawn only
+  mossYellow: [0x8c9a3c, KIND_DETAIL, false],
+  mossOlive: [0x6b6a35, KIND_DETAIL, false],
+  mossGrey: [0x7b8a70, KIND_DETAIL, false],
+  mossBrown: [0x6a5536, KIND_DETAIL, false],
+  damp3: [0xaca89f, KIND_CONCRETE, false], // damp stain bands, faint to darker, drawn only
+  damp2: [0xa29e94, KIND_CONCRETE, false],
+  damp1: [0x97928a, KIND_CONCRETE, false],
   stain: [0x8a857b, KIND_CONCRETE, false], // water streaks on concrete, drawn only
   soot: [0x2d2b2a, KIND_DETAIL, true],
   hazard: [0xe0ae1a, KIND_DETAIL, true],

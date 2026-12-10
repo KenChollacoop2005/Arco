@@ -1,4 +1,4 @@
-import { STORY_MM } from '../config.js';
+import { STORY_MM, STREAM_SINK_MM } from '../config.js';
 import { instancePose, poseApply, plinthReachMm, worldFromModules } from './grid.js';
 import { buildRecipe } from './recipes.js';
 import { ARCH_FAMILY } from './catalog.js';
@@ -18,6 +18,7 @@ export const FLOW_LENGTH_MM = [1.5 * STORY_MM, 4 * STORY_MM]; // falling flow to
 export const FLOW_FADE_SHARE = [0.2, 0.6]; // fade starts at this share of the length
 const FLOW_SEED = 0x5f17; // keeps flow rolls apart from shape rolls
 const HIT_STEPS = 12; // halvings to find where a pour lands
+const ARCH_POUR_REACH = 1.25; // an arch pour's length at least this many times its drop
 
 const minus = (first, second) => first.map((value, axis) => value - second[axis]);
 const shift = (point, by, scale) => point.map((value, axis) => value + (by[axis] || 0) * scale);
@@ -100,8 +101,14 @@ export function fallQuads(top, side, wide, drop, shape, startAlong = 0) {
   return quads;
 }
 
-// One outlet flow, straight down from the stub
-function outletFall(context, instance, start, dir, shape) {
+// One outlet flow, straight down from the stub; an arch's falls all the way to the stream
+function outletFall(context, instance, start, dir, shape, look) {
+  if (instance.family === ARCH_FAMILY) {
+    const drop = start[2] + STREAM_SINK_MM;
+    // A short seeded flow is stretched, so it still shows where it meets the water
+    const stretch = Math.max(1, (drop * ARCH_POUR_REACH) / shape.length);
+    return { module: instance.id, family: instance.family, look, land: 'water', points: [start, [start[0], start[1], -STREAM_SINK_MM]], drop, dir: [dir[0], dir[1], 0], length: shape.length * stretch, fadeStart: shape.fadeStart * stretch };
+  }
   const onPlinth = Math.hypot(start[0], start[1]) <= plinthReachMm();
   const lowest = onPlinth ? Math.max(0, start[2] - shape.length) : start[2] - shape.length;
   let drop = start[2] - lowest;
@@ -117,7 +124,9 @@ function outletFall(context, instance, start, dir, shape) {
     }
     drop = low;
   }
-  return { module: instance.id, family: instance.family, points: [start, below(drop)], drop, dir: [dir[0], dir[1], 0], length: shape.length, fadeStart: shape.fadeStart };
+  // Lands on a module or the plinth top, or fades out in the air
+  const land = drop < start[2] - lowest || (onPlinth && lowest === 0) ? 'solid' : null;
+  return { module: instance.id, family: instance.family, look, land, points: [start, below(drop)], drop, dir: [dir[0], dir[1], 0], length: shape.length, fadeStart: shape.fadeStart };
 }
 
 // Pours from every flowing stub of the runoff and disposal modules
@@ -134,7 +143,7 @@ export function pourPaths(modules, context) {
       const mouth = poseApply(pose, ...outlet.at);
       // Each flow gets its own length and fade, seeded by where it is
       const shape = flowShape(mixSeed(instance.seed >>> 0, hashString(`${instance.x},${instance.y},${instance.z}:${index}`)));
-      pours.push(outletFall(context, instance, mouth.map((value, axis) => value + dir[axis] * POUR_START_MM), dir, shape));
+      pours.push(outletFall(context, instance, mouth.map((value, axis) => value + dir[axis] * POUR_START_MM), dir, shape, outlet.kind || instance.family));
     });
   }
   return pours;

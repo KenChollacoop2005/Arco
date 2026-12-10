@@ -22,7 +22,7 @@ import {
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES, LANDING_FAMILIES } from './climbs.js';
 import { CATEGORIES, UTILITIES, categoryOn, FAMILIES, FAMILY_IDS, PLUG_ENDS, JUNCTION_FAMILIES, BUTT_SIDES, END_FAMILIES, END_OPEN, END_CAP, END_STEP, isDocked, hasPump, canSupport, normalizeVariant, ARCH_FAMILY, sideType, facadeLike, forcedOpen, rollExtraPorts, rollPassThrough } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
-import { streamOf, onStream, streamRecord, archOverStream } from './stream.js';
+import { streamOf, onStream, streamRecord, markArch } from './stream.js';
 import { archEnds } from './supports.js';
 import { quickStable, checkStability } from './stability.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
@@ -1102,7 +1102,7 @@ function arches(ctx) {
     ground = undefined;
     if (list.length === 0) bySpan.delete(gap);
     const spec = { family: ARCH_FAMILY, fp: '1x' + spot.gap, h: 1, seed: rng.int(1, CAP_SEEDS), x: spot.x, y: spot.y, z: spot.z, rot: spot.rot, mask: 0 };
-    if (archOverStream(ctx.stream, spec, instanceCells(spec))) spec.wet = 1;
+    markArch(ctx.stream, spec);
     // Each wall turns its facing side to rails, so the arch keys in; a wall that cannot is skipped
     const undo = [];
     const restore = () => undo.forEach(([wall, mask]) => (wall.mask = mask));

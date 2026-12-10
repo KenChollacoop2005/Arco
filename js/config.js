@@ -176,6 +176,8 @@ export const LIGHT_MEMORY_GB_MAX = 4; // memory at or under this: light preset
 // Stream on the plinth
 export const STREAM_CHANCE = 0.35; // share of seeds with a stream
 export const STREAM_LENGTH = [6, 12]; // stream length range in cells, from the rim upstream
+export const STREAM_CHANNEL_MM = 14; // stream channel width
+export const STREAM_SINK_MM = 3.4; // stream water surface under the deck
 
 // Analysis
 export const EXPOSURE_REACH_CELLS = 4; // free cells counted in front of a face

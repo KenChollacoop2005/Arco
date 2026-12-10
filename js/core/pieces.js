@@ -1,6 +1,6 @@
 import { box, prismX, prismY, prismZ, cyl, octagon } from './kit.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
-import { CELL_MM, PIPE_RADIUS_MM } from '../config.js';
+import { CELL_MM, PIPE_RADIUS_MM, STREAM_CHANNEL_MM } from '../config.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cuts run this far past the face they open
@@ -49,6 +49,7 @@ const STUB_GAP_MM = 1.2; // clear space between two stubs
 const STUB_PAST_MM = [0, 7]; // render only stub length past the body face, by seed
 const STUB_POUR_PAST_MM = [1.5, 4]; // a flowing stub ends this far past the cell edge
 const STUB_SHOWN = { steel: 'steelStub', rust: 'rustStub' }; // render only group for a stub's outer length
+const POUR_KINDS = ['runoff', 'disposal']; // an arch pipe pours clear or murky
 const BASIN_INSET_MM = [2, 1.6, 0.6]; // runoff roof basin inset, depth, water below the top
 const DISPOSAL_TANK_MM = [5, 4]; // disposal roof tank radius and height
 const ARCH_MM = [7.5, 6, 1.15]; // arch half width, springing height, crown rise per mm of half width
@@ -59,11 +60,27 @@ const ARCHWAY_HAUNCH_MM = 2.4; // 45 degree haunch under a round arch in the air
 const ARCHWAY_REVEAL_MM = 0.8; // arch face set back under the band; piers stand proud by this
 const ARCHWAY_RISE_MM = 12.5; // segmental rise over 2 and 3 cells, half a cell
 const ARCHWAY_FACETS = 32; // straight pieces along the curve
-const ARCHWAY_PIPES = [1, 3]; // runoff pipes over the stream, by seed
-const ARCHWAY_MOSS_MM = [2.5, 4.5, 0.3]; // moss height range near the water, thickness
+const ARCHWAY_PIPES = [1, 3]; // runoff and disposal pipes over the stream, by seed
+const ARCHWAY_PIPE_ROOM_MM = [0.4, 0.5]; // pipe keeps off the curve and the top
+const ARCHWAY_POUR_EDGE_MM = 1; // a pour lands this far inside the channel edge
 const ARCHWAY_STAIN_MM = [1.2, 2, 0.2]; // stain streak width range under a pipe, thickness
 const ARCHWAY_TUFT_MM = [0.7, 1.3]; // growth tuft radius range at the waterline
 const ARCHWAY_TUFTS = [2, 4]; // growth tufts per arch over the stream, by seed
+const MOSS_REACH_MM = 5.5; // moss climbs at most this high
+const MOSS_CLUSTER_MM = 1.2; // one moss cluster per this run of face, before bare spots
+const MOSS_BARE = 0.3; // share of clusters left out, so some spots stay bare
+const MOSS_BLOBS = [5, 11]; // blobs per cluster
+const MOSS_BLOB_MM = [0.3, 0.95, 1.6]; // blob radius range, cluster spread
+const MOSS_SPECKS = [20, 34]; // single spray specks per face
+const MOSS_SPECK_MM = [0.1, 0.25]; // speck radius range
+const MOSS_THICK_MM = [0.12, 0.2]; // blob thickness off the face, over the damp
+const MOSS_CORNER = 0.6; // share of clusters pulled toward the base corners
+const MOSS_TONES = [['mossDeep', 0.3], ['mossYellow', 0.2], ['mossOlive', 0.25], ['mossGrey', 0.15], ['mossBrown', 0.1]]; // moss colours and weights
+const MOSS_SIDES = 7; // blob outline corners
+const DAMP_MM = [0.3 * CELL_MM, 0.6, 0.3]; // damp stain height, then its darker bands as shares
+const DAMP_THICK_MM = 0.03; // each damp band sits this far over the one under it
+const DAMP_WAVE_MM = [0.18, 1.6]; // damp top wave share, wave length
+const DAMP_STEPS = 10; // points along a damp band's top
 const SUPPORT_FORMS = ['columns', 'struts']; // support frame forms by seed
 const BAY_USES = ['garden', 'stall', 'empty']; // what the open bay holds, by seed
 const SUPPORT_POST_MM = 4.5; // column frame pillar width
@@ -334,47 +351,111 @@ function archCurve(from, to, spring, rise, round) {
   return { points, heightAt };
 }
 
-// Seeded runoff pipes on the two arch faces, each pouring into the stream
-function archPipes(kit, heightAt, faces, open) {
+// Seeded runoff and disposal pipes on the arch's open faces, over the channel, each pouring into the stream
+function archOutlets(kit, heightAt, faces, open) {
   const half = stubHalf();
-  const below = half;
-  const top = kit.H - STUB_BAND_MM[1] - half;
+  const [curveRoom, topRoom] = ARCHWAY_PIPE_ROOM_MM;
+  const top = kit.H - half - topRoom;
+  const cells = Math.round(kit.W / CELL_MM);
+  const wet = Math.min(cells - 1, kit.variant.wx || 0);
+  const middle = (wet + 0.5) * CELL_MM;
+  const reach = STREAM_CHANNEL_MM / 2 - ARCHWAY_POUR_EDGE_MM;
   const spots = [];
-  for (let x = kit.inset + half + STUB_GAP_MM; x <= kit.W - kit.inset - half - STUB_GAP_MM; x += half) {
-    const floor = Math.max(heightAt(x - half), heightAt(x), heightAt(x + half)) + below + STUB_GAP_MM;
+  for (let x = middle - reach; x <= middle + reach; x += half / 2) {
+    const floor = Math.max(heightAt(x - half), heightAt(x), heightAt(x + half)) + half + curveRoom;
     if (floor <= top) for (const face of open) spots.push({ x, face, low: floor });
   }
+  const want = kit.rng.int(ARCHWAY_PIPES[0], ARCHWAY_PIPES[1]);
   const chosen = [];
   for (const spot of kit.rng.shuffle(spots)) {
-    if (chosen.length >= kit.rng.int(ARCHWAY_PIPES[0], ARCHWAY_PIPES[1])) break;
+    if (chosen.length >= want) break;
     if (chosen.some((other) => other.face === spot.face && Math.abs(other.x - spot.x) < 2 * half + STUB_GAP_MM)) continue;
     chosen.push(spot);
   }
   for (const spot of chosen) {
+    const kind = kit.rng.pick(POUR_KINDS);
     const centerZ = kit.rng.range(spot.low, top);
     const [faceY, out] = spot.face === 0 ? [faces[0], -1] : [faces[1], 1];
     // The pipe ends past the cell edge, so it pours clear of the face
     const past = kit.rng.range(STUB_POUR_PAST_MM[0], STUB_POUR_PAST_MM[1]);
     const end = out < 0 ? -past : kit.D + past;
-    kit.anchors.outlet.push({ at: pipeStub(kit, 'y', [spot.x, centerZ], faceY, end, { shown: 'steelStub' }), dir: [0, out, 0] });
+    const mouth = pipeStub(kit, 'y', [spot.x, centerZ], faceY, end, { shown: STUB_SHOWN[kind === 'runoff' ? 'steel' : 'rust'] });
+    kit.anchors.outlet.push({ at: mouth, dir: [0, out, 0], kind });
     // A dark streak runs down the face to the curve under the pipe
     const wide = kit.rng.range(ARCHWAY_STAIN_MM[0], ARCHWAY_STAIN_MM[1]) / 2;
     const foot = heightAt(spot.x);
-    if (centerZ - below > foot + SINK_MM) kit.add('stain', box(spot.x - wide, faceY - out * SINK_MM, foot, spot.x + wide, faceY + out * ARCHWAY_STAIN_MM[2], centerZ - below));
+    if (centerZ - half > foot + SINK_MM) kit.add('stain', box(spot.x - wide, faceY - out * SINK_MM, foot, spot.x + wide, faceY + out * ARCHWAY_STAIN_MM[2], centerZ - half));
   }
 }
 
-// Moss, stain and a little growth where the piers stand in the water
-function archDamp(kit, piers) {
-  const thick = ARCHWAY_MOSS_MM[2];
-  for (const [fromX, toX] of piers) {
-    for (const faceY of [kit.inset, kit.D - kit.inset]) {
-      const out = faceY < kit.D / 2 ? -1 : 1;
-      kit.add('moss', box(fromX, faceY - out * SINK_MM, 0, toX, faceY + out * thick, kit.rng.range(ARCHWAY_MOSS_MM[0], ARCHWAY_MOSS_MM[1])));
+// A flat outline on a pier face: along and up in mm, swept out from the face
+function faceSweep(face, outline, from, to) {
+  const out = face.out;
+  return face.axis === 'y' ? prismY(outline, face.at - out * from, face.at + out * to) : prismX(outline, face.at - out * from, face.at + out * to);
+}
+
+// Irregular blob outline round a point, kept on the face
+function blobOutline(kit, face, along, up, radius) {
+  return Array.from({ length: MOSS_SIDES }, (unused, corner) => {
+    const angle = ((corner + kit.rng.range(-0.3, 0.3)) / MOSS_SIDES) * Math.PI * 2;
+    const reach = radius * kit.rng.range(0.6, 1.2);
+    return [Math.min(face.high, Math.max(face.low, along + reach * Math.cos(angle))), Math.max(0, up + reach * Math.sin(angle))];
+  });
+}
+
+// Damp stain: three bands with wavy tops, darker and lower toward the water
+function dampBands(kit, face) {
+  const [tall, ...shares] = DAMP_MM;
+  ['damp3', 'damp2', 'damp1'].forEach((group, band) => {
+    const height = tall * [1, ...shares][band];
+    const phase = kit.rng.range(0, Math.PI * 2);
+    const tops = Array.from({ length: DAMP_STEPS + 1 }, (unused, step) => {
+      const along = face.low + ((face.high - face.low) * step) / DAMP_STEPS;
+      const wave = Math.sin(along / DAMP_WAVE_MM[1] + phase) * 0.5 + kit.rng.range(-0.5, 0.5);
+      return [along, height * (1 + DAMP_WAVE_MM[0] * wave)];
+    });
+    kit.add(group, faceSweep(face, [[face.high, 0], [face.low, 0], ...tops], SINK_MM, DAMP_THICK_MM * (band + 1)));
+  });
+}
+
+// Moss in patches: clusters of blobs in mixed greens, low and toward the base corners, with bare spots
+function mossPatches(kit, face) {
+  const length = face.high - face.low;
+  const blob = (along, up, radius) => kit.add(kit.rng.weighted(MOSS_TONES), faceSweep(face, blobOutline(kit, face, along, up, radius), SINK_MM, DAMP_THICK_MM * 3 + kit.rng.range(MOSS_THICK_MM[0], MOSS_THICK_MM[1])));
+  const clusters = Math.max(1, Math.round(length / MOSS_CLUSTER_MM));
+  for (let cluster = 0; cluster < clusters; cluster++) {
+    if (kit.rng.chance(MOSS_BARE)) continue;
+    const corner = kit.rng.chance(MOSS_CORNER);
+    const pull = kit.rng.next() ** 2 * length * 0.5;
+    const along = corner ? (kit.rng.chance(0.5) ? face.low + pull : face.high - pull) : face.low + kit.rng.next() * length;
+    const up = kit.rng.next() ** 2 * MOSS_REACH_MM * 0.7;
+    const blobs = kit.rng.int(MOSS_BLOBS[0], MOSS_BLOBS[1]);
+    for (let index = 0; index < blobs; index++) {
+      const spread = MOSS_BLOB_MM[2] * kit.rng.next();
+      const angle = kit.rng.range(0, Math.PI * 2);
+      const blobUp = Math.max(0, up + spread * Math.sin(angle) * 0.7);
+      if (blobUp > MOSS_REACH_MM) continue;
+      const shrink = 1 - (blobUp / MOSS_REACH_MM) * 0.6;
+      blob(along + spread * Math.cos(angle), blobUp, kit.rng.range(MOSS_BLOB_MM[0], MOSS_BLOB_MM[1]) * shrink);
     }
+  }
+  const specks = kit.rng.int(MOSS_SPECKS[0], MOSS_SPECKS[1]);
+  for (let index = 0; index < specks; index++) blob(face.low + kit.rng.next() * length, kit.rng.next() ** 2 * MOSS_REACH_MM, kit.rng.range(MOSS_SPECK_MM[0], MOSS_SPECK_MM[1]));
+}
+
+// Damp, moss and a little growth where the piers stand in the water; each pier differs by seed
+function archDamp(kit, piers) {
+  for (const [fromX, toX] of piers) {
     const inner = fromX < kit.W / 2 ? toX : fromX;
-    const out = fromX < kit.W / 2 ? 1 : -1;
-    kit.add('moss', box(inner - out * SINK_MM, kit.inset, 0, inner + out * thick, kit.D - kit.inset, kit.rng.range(ARCHWAY_MOSS_MM[0], ARCHWAY_MOSS_MM[1])));
+    const faces = [
+      { axis: 'y', at: kit.inset, out: -1, low: fromX, high: toX },
+      { axis: 'y', at: kit.D - kit.inset, out: 1, low: fromX, high: toX },
+      { axis: 'x', at: inner, out: fromX < kit.W / 2 ? 1 : -1, low: kit.inset, high: kit.D - kit.inset },
+    ];
+    for (const face of faces) {
+      dampBands(kit, face);
+      mossPatches(kit, face);
+    }
   }
   const tufts = kit.rng.int(ARCHWAY_TUFTS[0], ARCHWAY_TUFTS[1]);
   for (let tuft = 0; tuft < tufts; tuft++) {
@@ -416,7 +497,7 @@ function archway(kit) {
   if (form !== 1) return;
   // Faces with a neighbour beside them take no pipe: 0 the front, local -y, 1 the back
   const open = [0, 1].filter((face) => !((kit.trim >> (face === 0 ? 3 : 1)) & 1));
-  archPipes(kit, curve.heightAt, [front, back], open);
+  archOutlets(kit, curve.heightAt, [front, back], open);
   archDamp(kit, piers);
 }
 

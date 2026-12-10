@@ -12,7 +12,7 @@ import { attachFx } from './fx.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 import { capKinds, isUtility, overCaps, weekIndex, weekRow, UTILITY_KIND } from './puzzlecaps.js';
 import { checkStability } from './stability.js';
-import { streamFrom, archOverStream } from './stream.js';
+import { streamFrom, markArch } from './stream.js';
 import { generate } from './generator.js';
 import { restLevel } from './build.js';
 import { powerRole } from './power.js';
@@ -124,8 +124,7 @@ export function layoutModules(puzzle, layout) {
   const arched = pieces.filter((instance) => instance.family === ARCH_FAMILY);
   const stream = arched.length > 0 && puzzle.stream ? streamFrom(puzzle.stream) : null;
   for (const instance of arched) {
-    delete instance.wet;
-    if (stream && archOverStream(stream, instance, instanceCells(instance))) instance.wet = 1;
+    markArch(stream, instance);
   }
   return [...site, ...pieces].sort(byOrder);
 }

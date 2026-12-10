@@ -4,7 +4,7 @@ import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
 import { ARCH_FAMILIES, archEnds } from './supports.js';
-import { archOverStream } from './stream.js';
+import { markArch } from './stream.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
 
 // Platform masks redone only beside the changed modules
@@ -115,9 +115,7 @@ export function archLevels(world, instance) {
 // An arch marked when it stands over the stream
 function markWet(instance, stream) {
   if (!ARCH_FAMILIES.includes(instance.family)) return instance;
-  if (archOverStream(stream, instance, instanceCells(instance))) instance.wet = 1;
-  else delete instance.wet;
-  return instance;
+  return markArch(stream, instance);
 }
 
 // Lowest level where a docked bridge meets two docks
