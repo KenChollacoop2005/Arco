@@ -237,3 +237,29 @@ test('the stair handrail is drawn only, never printed', async () => {
   const top = Math.max(...built.solid.positions.filter((value, index) => index % 3 === 2));
   assert.ok(Math.abs(top - STORY_MM) < 0.01, `printed top ${top}`);
 });
+
+// Ken, Run H3: up the slope, level across the floor seam, then up the next flight's slope, with no step at the join
+test('a run of flights keeps its railing level across each floor seam and meets the next flight with no step', () => {
+  const lower = piece('steps', '1x1', 1, 0, 0, 0, 0, 1);
+  const block = piece('housing', '1x1', 1, 1, 0, 0, 0, 2);
+  const upper = piece('steps', '1x1', 1, 1, 0, 1, 0, 3);
+  const landing = piece('housing', '1x1', 2, 2, 0, 0, 0, 4);
+  const modules = [lower, block, upper, landing];
+  const run = fitted(modules, lower);
+  const next = fitted(modules, upper);
+  const { W, H, clear } = run.kit;
+  const count = 5;
+  const tread = (W - 2 * clear) / count;
+  const rise = H / count;
+  const y = clear + 0.8;
+  const topAt = (built, x, z) => [groupAt(built.ops, [x, y, z - 0.05]), groupAt(built.ops, [x, y, z + 0.05])];
+  // Level from the last nosing to where the next flight's slope reaches the seam
+  const last = clear + (count - 1) * tread;
+  const nextFrom = W + clear - tread;
+  for (const x of [last + 0.1, (last + nextFrom) / 2, nextFrom - 0.1]) assert.deepEqual(topAt(run, x, H + RAIL_MM), ['concreteStub', null], `level at ${x.toFixed(2)}`);
+  // Across the join the lower rail ends at the height the upper one starts
+  const join = 0.2;
+  const meet = ((W + join - nextFrom) * rise) / tread;
+  assert.deepEqual(topAt(run, W + join - 0.02, H + meet + RAIL_MM), ['concreteStub', null], 'lower rail end');
+  assert.deepEqual(topAt(next, join + 0.02, meet + RAIL_MM), ['concrete', null], 'upper rail start');
+});

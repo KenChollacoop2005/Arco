@@ -243,16 +243,23 @@ function climbRail(kit, alongX, width, profile) {
   if (across) railAt(kit, alongX, across, profile);
 }
 
-// Metal handrail on thin posts along a flight, drawn only: a sloped tube from foot to top
-function handrail(kit, across, from, to) {
+// Metal handrail on thin posts along a flight, drawn only: a tube along the nosing line points
+function handrail(kit, across, line) {
   const [half, height, post] = HANDRAIL_MM;
-  const [fromX, fromZ] = from;
-  const [toX, toZ] = to;
-  kit.add('steelStub', prismY([[fromX, fromZ + height - half], [toX, toZ + height - half], [toX, toZ + height + half], [fromX, fromZ + height + half]], across - half, across + half));
+  const lengths = line.slice(1).map(([x, z], index) => Math.hypot(x - line[index][0], z - line[index][1]));
+  const total = lengths.reduce((sum, length) => sum + length, 0);
+  line.slice(1).forEach(([toX, toZ], index) => {
+    const [fromX, fromZ] = line[index];
+    if (lengths[index] > 0) kit.add('steelStub', prismY([[fromX, fromZ + height - half], [toX, toZ + height - half], [toX, toZ + height + half], [fromX, fromZ + height + half]], across - half, across + half));
+  });
+  // Posts spread evenly along the whole line
   for (let index = 0; index < HANDRAIL_POSTS; index++) {
-    const share = (index + 0.5) / HANDRAIL_POSTS;
-    const x = fromX + (toX - fromX) * share;
-    const z = fromZ + (toZ - fromZ) * share;
+    let left = ((index + 0.5) / HANDRAIL_POSTS) * total;
+    let piece = 0;
+    while (piece < lengths.length - 1 && left > lengths[piece]) left -= lengths[piece++];
+    const share = lengths[piece] > 0 ? left / lengths[piece] : 0;
+    const x = line[piece][0] + (line[piece + 1][0] - line[piece][0]) * share;
+    const z = line[piece][1] + (line[piece + 1][1] - line[piece][1]) * share;
     kit.add('steelStub', box(x - post, across - post, z - 0.5, x + post, across + post, z + height));
   }
 }
@@ -272,19 +279,28 @@ function fittedSteps(kit, count, tread, rise) {
   const foot = runsDown ? STAIR_JOIN_GAP_MM : clear;
   const top = kit.W - kit.inset;
   for (let step = 0; step < count; step++) kit.add('concrete', box(step === 0 ? foot : clear + step * tread, from, 0, top, to, (step + 1) * rise));
-  // Railing line over the nosings, carried on along the slope where the run goes on
+  // Nosing line: up the slope, level at the floor seam, then up the next flight's slope where the run goes on
   const last = clear + (count - 1) * tread;
   const slope = (x) => rise + ((x - clear) * rise) / tread;
   const start = runsDown ? slope(foot) : rise;
-  const end = runsUp ? slope(top) : kit.H;
-  const rail = [[foot, 0], [top, 0], [top, end + CLIMB_RAIL_MM], ...(runsUp ? [] : [[last, kit.H + CLIMB_RAIL_MM]]), [foot, start + CLIMB_RAIL_MM]];
-  if (right === 'open') railAt(kit, true, [from, from + THIN_MM], rail);
-  if (left === 'open') railAt(kit, true, [to - THIN_MM, to], rail);
+  // The next flight's slope, drawn back into this cell, reaches the floor seam here
+  const nextFrom = kit.W + clear - tread;
+  const nextSlope = (x) => kit.H + ((x - nextFrom) * rise) / tread;
+  const end = runsUp ? nextSlope(top) : kit.H;
+  const upper = runsUp ? [[top, end], [nextFrom, kit.H], [last, kit.H]] : [[top, kit.H], [last, kit.H]];
+  const rail = [[foot, 0], [top, 0], ...upper.map(([x, z]) => [x, z + CLIMB_RAIL_MM]), [foot, start + CLIMB_RAIL_MM]];
+  // Across the join to where the next flight's railing starts, drawn only
+  const join = kit.W + STAIR_JOIN_GAP_MM;
+  const bridge = [[top - SINK_MM, kit.H], [join, kit.H], [join, nextSlope(join) + CLIMB_RAIL_MM], [top - SINK_MM, nextSlope(top - SINK_MM) + CLIMB_RAIL_MM]];
+  for (const [open, across] of [[right === 'open', [from, from + THIN_MM]], [left === 'open', [to - THIN_MM, to]]]) {
+    if (!open) continue;
+    railAt(kit, true, across, rail);
+    if (runsUp) kit.add('concreteStub', cross(true, bridge, ...across));
+  }
   // Handrails: down the middle between two walls, and on each seam with the next flight
-  const low = [runsDown ? foot : clear + tread / 2, runsDown ? start : rise];
-  const high = runsUp ? [top, end] : [last + tread / 2, kit.H];
-  if (left === 'wall' && right === 'wall') handrail(kit, kit.D / 2, low, high);
-  if (left === 'seam') handrail(kit, kit.D, low, high);
+  const line = [[runsDown ? foot : clear + tread / 2, start], ...(runsUp ? [[last, kit.H], [nextFrom, kit.H], [join, nextSlope(join)]] : [[last + tread / 2, kit.H]])];
+  if (left === 'wall' && right === 'wall') handrail(kit, kit.D / 2, line);
+  if (left === 'seam') handrail(kit, kit.D, line);
 }
 
 // Soffit cut under a bridge gap: an arc rising to its middle
