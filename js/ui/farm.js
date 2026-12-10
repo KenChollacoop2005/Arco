@@ -1,8 +1,8 @@
 import { CROP_STARTERS, MODULE_TEST_INSTANT_MS } from '../config.js';
 import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType } from '../core/plots.js';
-import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings, lockSeedlings } from '../core/garden.js';
-import { cropById, growthOf, stageOf, timeLeft, knownCrops } from '../core/crops.js';
-import { plotFacts, matchAt, tryKey, parentsOf, lockOf } from '../core/breeding.js';
+import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings } from '../core/garden.js';
+import { cropById, growthOf, stageOf, timeLeft, knownCrops, isStarter } from '../core/crops.js';
+import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
 
 // Garden state in the browser: slots by plot id, planting, growth ticks, water pauses and "?" seedlings
 const RECENT_MAX = 6; // seeds kept in the recent row
@@ -48,9 +48,9 @@ export function createFarm(hooks = {}) {
       gardenOf(instance);
     }
     const settled = settle();
-    const locked = relock(modules);
+    const mended = mendSeedlings();
     changed();
-    return added || settled || locked;
+    return added || settled || mended;
   }
 
   // A plan piece's garden fields
@@ -70,7 +70,12 @@ export function createFarm(hooks = {}) {
       stamped.forEach((entry, index) => {
         const local = garden.plot[index];
         const was = piece.plot[index];
-        if (!entry || !local || !was || local.c !== was.c || (local.q || 0) !== (was.q || 0)) return;
+        if (!local || !was || local.c !== was.c || (local.q || 0) !== (was.q || 0)) return;
+        // A new seedling the server did not accept is cleared
+        if (!entry) {
+          if (was.q === 1) garden.plot[index] = null;
+          return;
+        }
         local.t = entry[0];
         if (entry[1] > 0) local.d = entry[1];
         else delete local.d;
@@ -89,17 +94,23 @@ export function createFarm(hooks = {}) {
     return settled;
   };
 
-  // Seedlings saved before parents were locked keep the ones still in place
-  function relock(modules) {
-    const time = now();
-    const plots = modules.filter((instance) => isPlot(instance) && instance.pid !== undefined);
-    const facts = plotFacts(plots);
-    const slotAt = (pid, index) => (gardens.get(pid) || { plot: [] }).plot[index] || null;
-    const grownBy = (slot, pid) => growthOf(slot, time, (gardens.get(pid) || {}).pa ?? null) >= 1;
-    return lockSeedlings(gardens, (pid, index, crop) => {
-      const plot = facts.find((entry) => entry.pid === pid);
-      return plot ? parentsOf(facts, plot, index, slotAt, grownBy, crop, null) : null;
-    });
+  // Seedlings from older saves: each stays locked to its crop; one whose crop is unknown is cleared and logged
+  function mendSeedlings() {
+    let mended = false;
+    for (const [pid, garden] of gardens) {
+      garden.plot.forEach((slot, index) => {
+        if (!slot || slot.q !== 1) return;
+        if (slot.p) {
+          delete slot.p;
+          mended = true;
+        }
+        if (cropById(slot.c) && !isStarter(slot.c)) return;
+        console.warn(`Cleared a seedling with no crop to grow into: plot ${pid}, slot ${index}, ${slot.c}`);
+        garden.plot[index] = null;
+        mended = true;
+      });
+    }
+    return mended;
   }
 
   // Plants a known crop in an empty slot; wet crops only in a tray. Returns a reason, or '' when planted
@@ -174,7 +185,7 @@ export function createFarm(hooks = {}) {
         const last = (crops.tries[match.crop] || {}).last;
         if (last && last === tryKey(plot.pid, index, match.parents)) return;
         if (cropById(match.crop).wet && !isWetType(plot.type)) return;
-        garden.plot[index] = { c: match.crop, t: time, q: 1, p: lockOf(match.parents) };
+        garden.plot[index] = { c: match.crop, t: time, q: 1 };
         dirty = true;
       });
     }

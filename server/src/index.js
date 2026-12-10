@@ -13,7 +13,7 @@ import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPi
 import { oldPorts } from '../../js/core/portmigrate.js';
 import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf, coreKept } from './arcology.js';
 import { blockedName } from './blocklist.js';
-import { DISCOVERIES_SQL, FOUND_SQL, MISSED_SQL, cropsView, gardenCheck, storedPlan, claimOutcome } from './farming.js';
+import { DISCOVERIES_SQL, FOUND_SQL, MISSED_SQL, cropsView, gardenCheck, storedPlan, claimOutcome, lockSeedlings } from './farming.js';
 import { stampGardens } from '../../js/core/garden.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
 import { lightProblems } from './checks.js';
@@ -675,15 +675,25 @@ function planOf(body) {
   return plan;
 }
 
+// Plants stamped with server time, then new seedlings checked once and locked to their crop
+function seedlingsLocked(plan, stored, cropRows, pieceRows, designRows, now) {
+  const before = storedPlan(stored.draft);
+  const { plan: stamped, times } = stampGardens(plan, before, now);
+  const groups = ownedGroups(pieceRows.results, stamped.skins, designsOf(designRows.results));
+  return lockSeedlings({ plan: stamped, stored: before, times, groups, rows: cropRows.results, now });
+}
+
 // Draft plans, kept so a reload finds them; nothing is checked against capacity until filing
 // Plants are stamped with server time here; only known crops may be planted
 async function saveDraft(request, env) {
   const user = await needUser(request, env);
   const plan = planOf(await readBody(request));
   const now = nowOf(env).getTime();
-  const [storedRows, cropRows] = await env.DB.batch([
+  const [storedRows, cropRows, pieceRows, designRows] = await env.DB.batch([
     env.DB.prepare('SELECT draft, filed FROM arcologies WHERE user_id = ?1').bind(user.id),
     env.DB.prepare(DISCOVERIES_SQL).bind(user.id),
+    env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
+    env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(planSkinIds(plan))),
   ]);
   const stored = storedRows.results[0];
   if (!stored) throw new Refusal(404, 'no-arcology');
@@ -691,7 +701,7 @@ async function saveDraft(request, env) {
   if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
   const garden = gardenCheck(plan, cropRows.results);
   if (garden.length > 0) throw new Refusal(400, garden[0]);
-  const { plan: stamped, times } = stampGardens(plan, storedPlan(stored.draft), now);
+  const { plan: stamped, times } = seedlingsLocked(plan, stored, cropRows, pieceRows, designRows, now);
   const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(stamped), now, user.id).first();
   if (!row) throw new Refusal(404, 'no-arcology');
   return { status: 200, body: { ok: true, now, times } };
@@ -717,9 +727,8 @@ async function claimCrop(request, env) {
   if (oldPorts(plan)) throw new Refusal(400, 'old-ports');
   const garden = gardenCheck(plan, cropRows.results);
   if (garden.length > 0) throw new Refusal(400, garden[0]);
-  const { plan: stamped, times } = stampGardens(plan, storedPlan(stored.draft), now);
-  const groups = ownedGroups(pieceRows.results, stamped.skins, designsOf(designRows.results));
-  const outcome = claimOutcome({ plan: stamped, groups, rows: cropRows.results, pid, index, playerId: user.id, now });
+  const { plan: stamped, times } = seedlingsLocked(plan, stored, cropRows, pieceRows, designRows, now);
+  const outcome = claimOutcome({ plan: stamped, rows: cropRows.results, pid, index, playerId: user.id, now });
   if (outcome.refused) throw new Refusal(400, outcome.refused);
   const statements = [env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3').bind(JSON.stringify(outcome.plan), now, user.id)];
   if (!outcome.already) statements.push(outcome.found ? env.DB.prepare(FOUND_SQL).bind(user.id, outcome.crop, now, outcome.key) : env.DB.prepare(MISSED_SQL).bind(user.id, outcome.crop, outcome.key));
@@ -748,7 +757,7 @@ async function filePlans(request, env) {
   if (oldPorts(sent)) throw new Refusal(400, 'old-ports');
   const garden = gardenCheck(sent, cropRows.results);
   if (garden.length > 0) throw new Refusal(400, garden[0]);
-  const plan = stampGardens(sent, storedPlan(found.results[0].draft), now).plan;
+  const plan = seedlingsLocked(sent, found.results[0], cropRows, pieceRows, designRows, now).plan;
   const designs = designsOf(designRows.results);
   const context = filingContext(plan, pieceRows.results, residentRows.results, designs, found.results[0].facts);
   if (!skinsOk(plan.skins, context.groups, designs) || !pieceSkinsOk(plan.pieces, context.groups, designs)) throw new Refusal(400, 'bad-skin');

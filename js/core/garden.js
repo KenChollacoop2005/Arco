@@ -6,7 +6,7 @@ const PID_MAX = 1e6; // largest plot id
 const CROP_ID = /^[a-z][a-z0-9]{0,23}$/; // crop ids: short lower case words
 const TIME_MAX = 8.64e15; // largest time a slot may carry, ms
 
-const LOCK_MAX = 8; // parents a seedling keeps, one per direction
+const KEY_MAX = 600; // longest try key a seedling keeps
 const timeOk = (value) => Number.isInteger(value) && value >= 0 && value <= TIME_MAX;
 
 // A checked slot: null when empty, else crop, planted at, paused time, and the "?" mark
@@ -23,13 +23,7 @@ export function cleanSlot(raw) {
     slot.d = raw.d;
   }
   if (raw.q === 1) slot.q = 1;
-  if (raw.p !== undefined && raw.q === 1) {
-    if (!Array.isArray(raw.p) || raw.p.length > LOCK_MAX) return undefined;
-    const lockOk = (entry) => Array.isArray(entry) && entry.length === 3 && Number.isInteger(entry[0]) && entry[0] >= 1 && entry[0] <= PID_MAX
-      && Number.isInteger(entry[1]) && entry[1] >= 0 && entry[1] < PLOT_MAX_SLOTS && typeof entry[2] === 'string' && CROP_ID.test(entry[2]);
-    if (!raw.p.every(lockOk)) return undefined;
-    slot.p = raw.p.map((entry) => [...entry]);
-  }
+  if (raw.q === 1 && typeof raw.k === 'string' && raw.k.length <= KEY_MAX) slot.k = raw.k;
   return slot;
 }
 
@@ -77,6 +71,7 @@ export function resumeGarden(garden, now) {
 }
 
 // Times the server keeps: a plant already stored keeps its planted-at, a new one is stamped now; browser times are ignored
+// A seedling's try key comes only from the stored draft
 // Banked pause may only grow and never passes the time since planting. Returns the stamped plan and the times by plot id
 export function stampGardens(plan, stored, now) {
   const before = new Map();
@@ -94,7 +89,7 @@ export function stampGardens(plan, stored, now) {
       const kept = before.get(`${piece.pid}:${index}:${slot.c}`);
       const planted = kept ? kept.t : now;
       const banked = Math.min(Math.max(0, now - planted), Math.max(kept ? kept.d || 0 : 0, kept ? slot.d || 0 : 0));
-      return { c: slot.c, t: planted, ...(banked > 0 ? { d: banked } : {}), ...(slot.q === 1 ? { q: 1 } : {}), ...(slot.q === 1 && slot.p ? { p: slot.p } : {}) };
+      return { c: slot.c, t: planted, ...(banked > 0 ? { d: banked } : {}), ...(slot.q === 1 ? { q: 1 } : {}), ...(slot.q === 1 && kept && kept.q === 1 && kept.k ? { k: kept.k } : {}) };
     });
     times[piece.pid] = plot.map((slot) => (slot ? [slot.t, slot.d || 0] : null));
     const pa = piece.pa !== undefined ? Math.min(piece.pa, now) : undefined;
@@ -109,24 +104,8 @@ export function settleSeedlings(plot, found) {
   for (const slot of plot) {
     if (!slot || slot.q !== 1 || !found.has(slot.c)) continue;
     delete slot.q;
-    delete slot.p;
+    delete slot.k;
     changed = true;
-  }
-  return changed;
-}
-
-// "?" seedlings with no locked parents (older saves) lock the ones that still make their recipe; true when any changed
-// parentsAt(pid, index, crop): parents or null
-export function lockSeedlings(gardens, parentsAt) {
-  let changed = false;
-  for (const [pid, garden] of gardens) {
-    garden.plot.forEach((slot, index) => {
-      if (!slot || slot.q !== 1 || slot.p) return;
-      const parents = parentsAt(pid, index, slot.c);
-      if (!parents) return;
-      slot.p = parents.map((parent) => [parent.pid, parent.index, parent.slot.c]);
-      changed = true;
-    });
   }
   return changed;
 }

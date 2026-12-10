@@ -1,7 +1,7 @@
 import { CELL_MM, LIGHT_ENCLOSED_SIDES, CROP_PITY_TRIES } from '../config.js';
 import { FOOTPRINTS, SIDES, instanceCells, instancePose, poseApply, moduleAt, worldFromModules, worldHeight } from './grid.js';
 import { plotTypeOf, slotsAcross, heightOf, recipeTypeOf } from './plots.js';
-import { CROPS, CROP_IDS, cropById, grownAt, chanceOf } from './crops.js';
+import { CROPS, CROP_IDS, cropById, chanceOf } from './crops.js';
 import { hashString, mixSeed } from './rng.js';
 
 // Breeding: plot light, slot neighbours across touching plots, recipe matches and the seeded chance; pure, shared with the Worker
@@ -104,30 +104,6 @@ export function matchAt(facts, plot, index, slotAt, grownBy) {
   return crop ? { crop, parents } : null;
 }
 
-// A seedling's parents: its locked slots when given, else grown neighbours that make its recipe; null when they no longer do
-// locked: [[pid, index, crop]] kept when it sprouted; other neighbours never count
-export function parentsOf(facts, plot, index, slotAt, grownBy, crop, locked) {
-  const recipe = (CROPS[crop] || {}).recipe;
-  if (!recipe || !conditionsHold(recipe, plot)) return null;
-  const near = neighboursOf(facts, plot, index);
-  const isNear = (spot) => near.some((other) => other.pid === spot.pid && other.index === spot.index);
-  const spots = locked ? locked.map(([pid, at, id]) => ({ pid, index: at, id })) : near;
-  const grown = spots.filter(isNear).map((spot) => ({ pid: spot.pid, index: spot.index, id: spot.id, slot: slotAt(spot.pid, spot.index) }))
-    .filter((spot) => spot.slot && spot.slot.q !== 1 && (!spot.id || spot.slot.c === spot.id) && grownBy(spot.slot, spot.pid));
-  const parents = [];
-  for (const [id, count] of Object.entries(recipe.near)) {
-    if (count <= 0) continue;
-    const ofCrop = grown.filter((spot) => spot.slot.c === id).slice(0, count);
-    if (ofCrop.length < count) return null;
-    parents.push(...ofCrop);
-  }
-  if (locked && parents.length !== locked.length) return null;
-  return parents.map(({ pid, index: at, slot }) => ({ pid, index: at, slot }));
-}
-
-// Locked parents as a slot keeps them
-export const lockOf = (parents) => parents.map((parent) => [parent.pid, parent.index, parent.slot.c]);
-
 // One try's key: the slot and its parents' planted-at times, so a reload or a wait never makes a new try
 export const tryKey = (pid, index, parents) => `${pid}.${index}:${parents.map((parent) => `${parent.slot.c}@${parent.slot.t}`).sort().join('|')}`;
 
@@ -137,11 +113,6 @@ export function trySucceeds(playerId, crop, key, triesBefore) {
   if (chance >= 1 || triesBefore + 1 >= CROP_PITY_TRIES) return true;
   const roll = (mixSeed(hashString(String(playerId)), hashString(`${crop}#${key}`)) >>> 0) / UNIT;
   return roll < chance;
-}
-
-// Parents grown in server time before the seedling started, and the seedling grown by now
-export function timingHolds(parents, sprout, now) {
-  return parents.every((parent) => grownAt(parent.slot) <= sprout.t) && grownAt(sprout) <= now;
 }
 
 export { cropById };

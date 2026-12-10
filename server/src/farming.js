@@ -3,7 +3,7 @@ import { basicByKey, cleanPlan, planModules } from '../../js/core/arcology.js';
 import { basicPlotOf } from '../../js/core/plots.js';
 import { cropById, knownCrops, isStarter, growthOf } from '../../js/core/crops.js';
 import { gardenProblems } from '../../js/core/garden.js';
-import { plotFacts, parentsOf, tryKey, trySucceeds, timingHolds } from '../../js/core/breeding.js';
+import { plotFacts, matchAt, tryKey, trySucceeds } from '../../js/core/breeding.js';
 
 // Crop discoveries on the server: one row per player per crop
 export const DISCOVERIES_SQL = 'SELECT crop, found_at, tries, last_try FROM crop_discoveries WHERE user_id = ?1';
@@ -53,25 +53,59 @@ export function gardenModules(plan, groups) {
   });
 }
 
-// A "?" seedling's claim against the stored draft: the recipe, conditions, timing and the seeded chance
-// Returns {refused} or {crop, found, already, key, plan}; plan has the slot rewritten
-export function claimOutcome({ plan, groups, rows, pid, index, playerId, now }) {
+// New "?" seedlings are checked once, in server time: the recipe, and not the same parents as the last missed try
+// Passing ones keep their try key and grow into their crop whatever changes later; failing ones are cleared
+// Seedlings already in the stored draft stay as they are. Returns the plan, times and cleared slots as [pid, index]
+export function lockSeedlings({ plan, stored, times, groups, rows, now }) {
+  const before = new Set();
+  for (const piece of (stored && stored.pieces) || []) (piece.plot || []).forEach((slot, index) => slot && slot.q === 1 && before.add(`${piece.pid}:${index}:${slot.c}`));
+  const fresh = new Map();
+  for (const piece of plan.pieces) (piece.plot || []).forEach((slot, index) => {
+    if (slot && slot.q === 1 && !before.has(`${piece.pid}:${index}:${slot.c}`)) fresh.set(`${piece.pid}:${index}`, null);
+  });
+  if (fresh.size === 0) return { plan, times, cleared: [] };
   const pieces = new Map(plan.pieces.filter((piece) => piece.pid !== undefined).map((piece) => [piece.pid, piece]));
-  const piece = pieces.get(pid);
-  const sprout = piece && piece.plot ? piece.plot[index] : null;
-  if (!sprout || sprout.q !== 1) return { refused: 'no-seedling' };
   const facts = plotFacts(gardenModules(plan, groups));
-  const plot = facts.find((entry) => entry.pid === pid);
-  if (!plot) return { refused: 'no-plot' };
-  const slotAt = (otherPid, otherIndex) => ((pieces.get(otherPid) || {}).plot || [])[otherIndex] || null;
-  const grownBy = (slot, otherPid) => growthOf(slot, now, (pieces.get(otherPid) || {}).pa ?? null) >= 1;
-  const parents = parentsOf(facts, plot, index, slotAt, grownBy, sprout.c, sprout.p || null);
-  if (!parents) return { refused: 'no-recipe' };
-  const match = { crop: sprout.c, parents };
-  if (growthOf(sprout, now, piece.pa ?? null) < 1 || !timingHolds(match.parents, sprout, now)) return { refused: 'not-grown' };
+  const slotAt = (pid, index) => ((pieces.get(pid) || {}).plot || [])[index] || null;
+  const grownBy = (slot, pid) => growthOf(slot, now, (pieces.get(pid) || {}).pa ?? null) >= 1;
+  const view = cropsView(rows);
+  const found = new Set(view.found.map((entry) => entry.crop));
+  for (const spot of fresh.keys()) {
+    const [pid, index] = spot.split(':').map(Number);
+    const slot = slotAt(pid, index);
+    const plot = facts.find((entry) => entry.pid === pid);
+    const match = plot ? matchAt(facts, plot, index, slotAt, grownBy) : null;
+    const key = match && match.crop === slot.c ? tryKey(pid, index, match.parents) : null;
+    if (key && (found.has(slot.c) || (view.tries[slot.c] || {}).last !== key)) fresh.set(spot, key);
+  }
+  const cleared = [];
+  const nextTimes = { ...times };
+  const next = plan.pieces.map((piece) => {
+    if (piece.pid === undefined || !piece.plot) return piece;
+    const plot = piece.plot.map((slot, index) => {
+      const spot = `${piece.pid}:${index}`;
+      if (!fresh.has(spot)) return slot;
+      if (fresh.get(spot)) return { ...slot, k: fresh.get(spot) };
+      cleared.push([piece.pid, index]);
+      if (nextTimes[piece.pid]) nextTimes[piece.pid] = nextTimes[piece.pid].map((entry, at) => (at === index ? null : entry));
+      return null;
+    });
+    return { ...piece, plot };
+  });
+  return { plan: { ...plan, pieces: next }, times: nextTimes, cleared };
+}
+
+// A "?" seedling's claim: its crop was settled when it sprouted, so only its own grow time counts, then the seeded chance
+// Returns {refused} or {crop, found, already, key, slot, plan}; plan has the slot rewritten
+export function claimOutcome({ plan, rows, pid, index, playerId, now }) {
+  const piece = plan.pieces.find((entry) => entry.pid === pid);
+  const sprout = piece && piece.plot ? piece.plot[index] : null;
+  if (!sprout || sprout.q !== 1 || !cropById(sprout.c) || isStarter(sprout.c)) return { refused: 'no-seedling' };
+  if (growthOf(sprout, now, piece.pa ?? null) < 1) return { refused: 'not-grown' };
   const view = cropsView(rows);
   const already = view.found.some((entry) => entry.crop === sprout.c);
-  const key = tryKey(pid, index, match.parents);
+  // Seedlings from before keys were kept try on their slot and start
+  const key = sprout.k || `${pid}.${index}@${sprout.t}`;
   const tried = view.tries[sprout.c] || { tries: 0, last: null };
   if (!already && tried.last === key) return { refused: 'tried' };
   const found = already || trySucceeds(playerId, sprout.c, key, tried.tries || 0);

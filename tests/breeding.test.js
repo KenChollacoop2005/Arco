@@ -6,7 +6,7 @@ import { createBuild } from '../js/core/build.js';
 import { heightOf } from '../js/core/plots.js';
 import { plotFacts, neighboursOf, matchAt, lightOf, trySucceeds, tryKey } from '../js/core/breeding.js';
 import { worldFromModules } from '../js/core/grid.js';
-import { claimOutcome, gardenCheck, cropsView } from '../server/src/farming.js';
+import { claimOutcome, gardenCheck, cropsView, lockSeedlings } from '../server/src/farming.js';
 import { createFarm } from '../js/ui/farm.js';
 
 const DAY = 86400000;
@@ -147,42 +147,55 @@ function claimScene() {
   scene.gardens.get(left.pid)[4] = { c: 'barley', t: NOW - DAY, q: 1 };
   return { ...scene, left, around };
 }
-const claim = (plan, rows, extra = {}) => claimOutcome({ plan, groups: [], rows, pid: 1, index: 4, playerId: 77, now: NOW, ...extra });
+const claim = (plan, rows, extra = {}) => claimOutcome({ plan, rows, pid: 1, index: 4, playerId: 77, now: NOW, ...extra });
+// A save as the Worker does it: new seedlings checked once against the stored draft
+const lock = (plan, { stored = null, rows = [], now = NOW } = {}) => lockSeedlings({ plan, stored, times: { 1: plan.pieces.find((piece) => piece.pid === 1).plot.map((slot) => (slot ? [slot.t, 0] : null)) }, groups: [], rows, now });
 
-test('claims: a real seedling is found and becomes a plant; faked ones are refused', () => {
-  const { gardens, plan } = claimScene();
-  const outcome = claim(plan(), []);
+// Ken, Run G3 fixes 2: a seedling's crop is settled when it sprouts; a claim needs only its own grow time
+test('sprouting: a real seedling is locked once by the server, faked ones are cleared then, and a claim needs only its grow time', () => {
+  const { gardens, plan, around } = claimScene();
+  const parents = around.slice(0, 2).map((spot) => ({ ...spot, slot: gardens.get(1)[spot.index] }));
+  const saved = lock(plan());
+  assert.deepEqual(saved.cleared, []);
+  assert.equal(saved.plan.pieces.find((piece) => piece.pid === 1).plot[4].k, tryKey(1, 4, parents));
+  const outcome = claim(saved.plan, []);
   assert.equal(outcome.found, true);
   assert.equal(outcome.crop, 'barley');
   assert.deepEqual(outcome.slot, { c: 'barley', t: NOW - DAY });
   assert.equal(outcome.plan.pieces.find((piece) => piece.pid === 1).plot[4].q, undefined);
   gardens.get(1)[4] = { c: 'saffron', t: NOW - DAY, q: 1 };
-  assert.equal(claim(plan(), []).refused, 'no-recipe');
+  const faked = lock(plan());
+  assert.deepEqual(faked.cleared, [[1, 4]], 'no recipe makes saffron');
+  assert.equal(faked.plan.pieces.find((piece) => piece.pid === 1).plot[4], null);
+  assert.equal(faked.times[1][4], null);
+  gardens.get(1)[4] = { c: 'barley', t: NOW - DAY, q: 1 };
+  assert.deepEqual(lock(plan(), { now: NOW - 10 * DAY }).cleared, [[1, 4]], 'the parents were not grown when it sprouted');
+  assert.deepEqual(lock(plan(), { stored: plan() }).cleared, [], 'a seedling already saved is never checked again');
   gardens.get(1)[4] = { c: 'barley', t: NOW - 60000, q: 1 };
   assert.equal(claim(plan(), []).refused, 'not-grown');
-  gardens.get(1)[4] = { c: 'barley', t: NOW - 20 * DAY, q: 1 };
-  assert.equal(claim(plan(), []).refused, 'not-grown', 'the parents were not grown when it started');
   gardens.get(1)[4] = { c: 'barley', t: NOW - DAY };
   assert.equal(claim(plan(), []).refused, 'no-seedling');
   assert.equal(claim(plan(), [], { pid: 9 }).refused, 'no-seedling');
 });
 
-test('claims: a missed try keeps its key, the same parents cannot try again, the third try is sure', () => {
+test('claims: a missed try keeps its key, the same parents cannot sprout again, the third try is sure', () => {
   const { gardens, plan, around } = claimScene();
   const parents = around.slice(0, 2).map((spot) => ({ ...spot, slot: gardens.get(1)[spot.index] }));
   const key = tryKey(1, 4, parents);
   const missed = [{ crop: 'barley', found_at: null, tries: 1, last_try: key }];
-  assert.equal(claim(plan(), missed).refused, 'tried');
+  const saved = lock(plan()).plan;
+  assert.equal(claim(saved, missed).refused, 'tried');
+  assert.deepEqual(lock(plan(), { rows: missed }).cleared, [[1, 4]], 'the same parents cannot sprout it again');
   const pity = [{ crop: 'barley', found_at: null, tries: CROP_PITY_TRIES - 1, last_try: 'old' }];
-  assert.equal(claim(plan(), pity).found, true);
+  assert.equal(claim(saved, pity).found, true);
   const known = [{ crop: 'barley', found_at: NOW - DAY, tries: 1, last_try: key }];
-  const again = claim(plan(), known);
+  const again = claim(saved, known);
   assert.equal(again.already, true);
   assert.equal(again.found, true);
   assert.deepEqual(cropsView(known).found, [{ crop: 'barley', at: NOW - DAY }]);
 });
 
-test('two adjacent seedlings of one crop: revealing one never cancels the other; only losing a parent does', () => {
+test('two adjacent seedlings: revealing one never cancels the other; with all its parents gone a seedling still grows and reveals', () => {
   const { build } = twoPlots();
   const scene = gardenOf(build);
   const farm = createFarm();
@@ -196,17 +209,17 @@ test('two adjacent seedlings of one crop: revealing one never cancels the other;
   assert.equal(plot[4].q, 1);
   scene.gardens.set(1, plot.map((slot) => (slot ? { ...slot } : null)));
   scene.gardens.set(2, farm.gardens.get(2).plot);
+  const saved = lock(scene.plan(), { now: start }).plan;
   const later = start + 10 * DAY;
-  const first = claim(scene.plan(), [], { index: 1, now: later });
+  const first = claim(lock(saved, { stored: saved, now: later }).plan, [], { index: 1, now: later });
   assert.equal(first.found, true);
-  const second = claim(first.plan, [], { index: 4, now: later });
-  assert.equal(second.found, true, 'the revealed neighbour does not change its recipe');
-  scene.gardens.get(1)[0] = null;
-  assert.equal(claim(scene.plan(), [], { index: 4, now: later }).refused, 'no-recipe', 'a lost parent cancels it');
-  const older = plot.map((slot) => (slot ? { ...slot, p: undefined } : null));
-  older[1] = { c: 'barley', t: start };
-  farm.load(build.modules, [{ pid: 1, plot: JSON.parse(JSON.stringify(older)) }, { pid: 2, plot: [] }]);
-  assert.deepEqual(farm.gardens.get(1).plot[4].p.map((entry) => entry[1]).sort(), [0, 2], 'an older seedling locks its parents on load');
+  const second = claim(lock(first.plan, { stored: first.plan, now: later }).plan, [], { index: 4, now: later });
+  assert.equal(second.found, true, 'the revealed neighbour changes nothing');
+  const bare = { ...saved, pieces: saved.pieces.map((piece) => (piece.pid === 1 ? { ...piece, plot: piece.plot.map((slot, index) => (index === 0 || index === 2 ? null : slot)) } : piece)) };
+  const after = lock(bare, { stored: saved, now: later });
+  assert.deepEqual(after.cleared, []);
+  assert.equal(after.plan.pieces.find((piece) => piece.pid === 1).plot[4].q, 1, 'it keeps growing with no parents');
+  assert.equal(claim(after.plan, [], { index: 4, now: later }).found, true, 'and still reveals');
 });
 
 test('saves: unknown crops, wet crops outside a tray and a locked hydroponic planter are refused', () => {

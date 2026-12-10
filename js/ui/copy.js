@@ -792,7 +792,7 @@ export const COPY = {
   claimFound: 'New in the Field Journal: {name}',
   claimMissed: 'The seedling did not take. Replant one of its neighbours to try {name} again.',
   claimFailed: 'Could not record the seedling. Try again in a moment.',
-  claimRefused: { 'no-recipe': 'Its neighbours changed, so the seedling no longer matches.', 'not-grown': 'The seedling is still growing.', tried: 'These neighbours already tried. Replant one of them to try again.', 'no-seedling': 'That slot has no seedling to record.' },
+  claimRefused: { 'not-grown': 'The seedling is still growing.', tried: 'These neighbours already tried. Replant one of them to try again.', 'no-seedling': 'That slot has no seedling to record.' },
   journalButton: 'Field Journal',
   journalTitle: 'Field Journal',
   journalClose: 'Close',
