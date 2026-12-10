@@ -1264,6 +1264,10 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .owned-card[data-rarity='common'] { --rarity-edge: var(--resident-common); }
 .owned-card.is-shown { outline: 1px dashed var(--ink-soft); outline-offset: 2px; }
 .delivery-card { cursor: default; }
+/* Owned piece cards: laid out like saved designs, rarity tag in the bottom right corner */
+.piece-card { align-content: start; } /* name and footprint keep their spots in a tall row */
+.piece-card[data-rarity] { --rarity-edge: transparent; }
+.piece-card .rarity-tag { position: absolute; right: 6px; bottom: 5px; padding: 0 4px; font-size: 8px; letter-spacing: 0.08em; }
 .delivery-card button { justify-self: start; }
 .id-card-perk { margin: 0; font: 11px/1.3 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 /* Permit Delivery reveal: a dark stage, a big plinth, an edge glow in the rarity colour, stamps, confetti and a drawer */

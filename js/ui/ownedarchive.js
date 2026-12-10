@@ -8,8 +8,12 @@ import { dailyNumber } from '../core/puzzleplay.js';
 import { rarityTag } from './residentcard.js';
 import { later, motion } from './motionclock.js';
 import { createRevealProps } from '../render/revealprops.js';
+import { makeThumb } from './collection.js';
+import { footprintText } from './cards.js';
+import { variantKey } from '../core/grid.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
+const THUMB_BATCH = 12; // owned piece pictures built per worker call
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -22,16 +26,22 @@ const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) 
 const countText = (count, cap) => (cap ? fill(COPY.sectionCount, { count, cap }) : '');
 export const pieceName = (piece) => (FAMILIES[piece.family] ? FAMILIES[piece.family].label : piece.family);
 
-// Owned piece card: family, rarity, footprint and any quirk
-export function pieceCard(piece, onPress) {
-  const card = node('li', 'card owned-card');
-  card.dataset.rarity = pieceRarity(piece);
+// Owned piece card: picture, name and footprint like a saved design, rarity tag bottom right
+export function pieceCard(piece, onPress, thumb = '') {
+  const card = node('li', 'card piece-card');
+  const rarity = pieceRarity(piece);
+  const variant = pieceVariant(piece);
+  card.dataset.rarity = rarity;
   card.dataset.id = String(piece.id);
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  card.append(rarityTag(pieceRarity(piece)), node('strong', 'card-name', pieceName(piece)), node('span', 'card-meta', fill(COPY.pieceFootprint, { fp: piece.fp })));
+  const image = node('img');
+  image.alt = '';
+  if (thumb) image.src = thumb;
+  card.append(image, node('strong', 'card-name', pieceName(piece)), node('small', 'card-size', variant ? footprintText(variant) : piece.fp), rarityTag(rarity));
+  // A quirk would push the tag about, so it lives in the tooltip
   const quirk = quirkOf(piece);
-  if (quirk) card.append(node('span', 'card-meta', COPY.quirkNames[quirk] || quirk));
+  card.title = quirk ? `${pieceName(piece)}, ${COPY.quirkNames[quirk] || quirk}` : pieceName(piece);
   card.addEventListener('click', () => onPress(piece));
   card.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -43,7 +53,7 @@ export function pieceCard(piece, onPress) {
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
 // hooks: leaveResident() before a piece shows, changed() after new data, openApplication(reward), reducedMotion(), goArcology()
-export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
+export function setupOwnedArchive(app, { api, archive, showroom, moduleView = null, hooks }) {
   const query = (selector) => document.querySelector(selector);
   const stage = query('#showroomStage');
   const note = query('#ownedNote');
@@ -51,6 +61,34 @@ export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
   let state = empty();
   let shownPiece = null;
   let revealing = null;
+  const thumbs = new Map();
+  let building = false;
+
+  // Pictures by variant key, built a batch at a time while the Collection is open
+  const thumbOf = (piece) => thumbs.get(variantKey(pieceVariant(piece))) || '';
+  async function fillThumbs() {
+    if (building || !moduleView || app.mode !== 'collection') return;
+    const missing = [...new Map(state.pieces.map(pieceVariant).filter(Boolean).map((variant) => [variantKey(variant), variant])).entries()].filter(([key]) => !thumbs.has(key));
+    if (missing.length === 0) return;
+    building = true;
+    const batch = missing.slice(0, THUMB_BATCH);
+    try {
+      await moduleView.prepare(batch.map(([, variant]) => variant));
+    } catch {
+      // a failed build leaves the card without a picture
+    }
+    for (const [key] of batch) {
+      const part = moduleView.partOf(key);
+      thumbs.set(key, part ? makeThumb(part) : '');
+    }
+    for (const card of query('#pieceList').children) {
+      const piece = state.pieces.find((item) => String(item.id) === card.dataset.id);
+      const picture = piece ? thumbOf(piece) : '';
+      if (picture && !card.querySelector('img').src) card.querySelector('img').src = picture;
+    }
+    building = false;
+    fillThumbs();
+  }
 
   function clearReveal() {
     if (revealing) revealing.close();
@@ -152,11 +190,12 @@ export function setupOwnedArchive(app, { api, archive, showroom, hooks }) {
     query('#deliveryList').replaceChildren(...state.deliveries.map(deliveryCard));
     query('#deliveryNext').hidden = state.deliveries.length < 2;
     query('#pieceList').replaceChildren(...state.pieces.map((piece) => {
-      const card = pieceCard(piece, showPiece);
+      const card = pieceCard(piece, showPiece, thumbOf(piece));
       card.classList.toggle('is-shown', piece.id === shownPiece);
       return card;
     }));
     renderOffers();
+    fillThumbs();
   }
 
   // Fresh copy from the server; signed out shows empty sections
