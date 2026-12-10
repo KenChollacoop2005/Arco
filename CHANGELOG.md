@@ -2,6 +2,13 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.4 (Dec 9, 2026)
+
+- Plot ports now sit on small fittings on every side of a plot at one height, in place of the tall tap post. A port that a neighbour covers is hidden, and a line drawn to it is removed with a short note.
+- Touching planters, farm plots or full hydroponics now draw as one bed with no walls or seams inside: one soil surface, a rough hand-built frame with cut and rounded corners, and a few tools, bags and weeds around the outside. Joined full hydroponics form one long tank. Slots and plants stay where they were.
+- Locked pieces in the Build tray show a padlock in the corner; hover to see when they unlock.
+- Deleting a module no longer makes every building flash.
+
 ## 0.4.3 (Dec 9, 2026)
 
 - The Pins button in the Arcology Residents tray now hides and shows the pins over residents' homes. Pins are on by default. The name tags it used to add are gone.
