@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.7 (Dec 9, 2026)
+
+- The stream now runs in a channel sunk into the plinth. Where it starts, it comes out from under a flush concrete lintel through a dark culvert opening with a small steel grate, a little foam and a wet stain on the walls. Nothing stands up above the deck any more.
+- Each stalk, head and leaf in a plant now has its own height, lean, size, colour and sway, so one plant reads as a small clump.
+- Revealing a new crop gives a small confetti puff on the plant, and its seed pops into the seed strip with a puff of its own.
+- Once you discover a crop, every other "?" seedling of that crop turns into it straight away and keeps its growth. Seedlings that were stuck as "?" in saved plans are fixed when the Arcology opens.
+- Badge backgrounds now depend on the kind of badge: wax seals keep the parchment, stamps sit on clean cut paper, stickers on notebook paper and pins on a retail card under a clear sleeve.
+- New badge: PLAYER ONE, an enamel pin with a gold edge that catches the light as you move the pointer.
+
 ## 0.4.6 (Dec 9, 2026)
 
 - Account settings scrolls on smaller screens, so every section and Delete my account can be reached.
