@@ -59,13 +59,13 @@ test('housing gutters are plain water inlets; tanks, pumps and springs show plai
 
 test('the Arcology basic tank is a paid source in the Arcology only; other tanks make none there', async () => {
   const { basicById, withArcologyRules } = await import('../js/core/arcology.js');
-  const { ARCOLOGY_WATER_SUPPLY } = await import('../js/config.js');
+  const { ARCOLOGY_HIGH_SUPPLY } = await import('../js/config.js');
   const basic = { ...basicById('water').variant, id: 2, x: 2, y: 0, z: 0, rot: 0 };
   const owned = { ...normalizeVariant({ family: 'tank', fp: '1x1', h: 1, seed: 7919, mask: FULL_FACADE }), id: 3, x: -2, y: 0, z: 0, rot: 0 };
   const supplyOf = (instance) => rolesOf(instance, null).filter((role) => role.kind === 'source').reduce((sum, role) => sum + role.supply, 0);
   assert.equal(supplyOf(basic), 0, 'outside the Arcology it makes no water');
   const [ruledBasic, ruledOwned] = withArcologyRules([{ ...basic }, { ...owned }]);
-  assert.equal(supplyOf(ruledBasic), ARCOLOGY_WATER_SUPPLY.tank);
+  assert.equal(supplyOf(ruledBasic), ARCOLOGY_HIGH_SUPPLY, 'Run H1 (Ken): the water main is the high tier');
   assert.equal(supplyOf(ruledOwned), 0);
   assert.ok(variantMounts(basic).some((port) => portSkin(port, basic) === 'water-source'), 'the basic tank shows a source port');
   assert.equal(variantMounts(owned).some((port) => portSkin(port, owned) === 'water-source'), false);

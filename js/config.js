@@ -661,6 +661,8 @@ export const ARCOLOGY_BASIC = [
   { id: 'water', family: 'tank', fp: '1x1', h: 1, seed: 4110 },
   { id: 'scrapsolar', family: 'solar', fp: '1x1', h: 1, seed: 4112, scrappy: true },
   { id: 'scrapwater', family: 'raincatcher', fp: '1x1', h: 1, seed: 4113, scrappy: true },
+  { id: 'solararray', family: 'solar', fp: '1x1', h: 1, seed: 4133, mid: true },
+  { id: 'cistern', family: 'raincatcher', fp: '1x1', h: 1, seed: 4134, mid: true },
   { id: 'bridge1', family: 'walkway', fp: '1x3', h: 1, seed: 4120, tab: 'decor' },
   { id: 'bridge2', family: 'walkway', fp: '1x4', h: 1, seed: 4121, tab: 'decor' },
   { id: 'bridge3', family: 'walkway', fp: '1x5', h: 1, seed: 4122, tab: 'decor', later: true },
@@ -673,9 +675,9 @@ export const ARCOLOGY_BASIC = [
   { id: 'pergola', family: 'deck', fp: '1x1', h: 1, seed: 4130, tab: 'decor', garden: 'pergola', unlock: 10 },
   { id: 'trellis', family: 'fins', fp: '1x1', h: 1, seed: 4131, tab: 'decor', garden: 'trellis', unlock: 20 },
   { id: 'gardenstairs', family: 'steps', fp: '1x1', h: 1, seed: 4132, tab: 'decor', garden: 'stairs', unlock: 30 },
-]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for; later: locked until a later update
+]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; mid: tier 2 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for; later: locked until a later update
 export const ARCOLOGY_TRAY_ORDER = [
-  'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water',
+  'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water',
   'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
   'pergola', 'trellis', 'gardenstairs',
 ]; // Basic then Decor tab order by piece id (Ken): plots small to large, then supply small to large; Field Journal pieces last (Run G1)
@@ -820,6 +822,9 @@ export const ARCOLOGY_CORE_SUPPLY = { water: 4, power: 4, head: 6 }; // draft: C
 export const ARCOLOGY_SOURCE_BRICKS = { water: 14, power: 14 }; // draft: Bricks of the water main and generator, late pieces
 export const ARCOLOGY_SCRAPPY_SUPPLY = 1; // draft: units a scrappy solar panel or water catcher supplies
 export const ARCOLOGY_SCRAPPY_BRICKS = 3; // draft: Bricks of a scrappy source
+export const ARCOLOGY_MID_SUPPLY = 3; // draft: units a solar array or rain cistern supplies (the array gains the solar height bonus)
+export const ARCOLOGY_MID_BRICKS = 7; // draft: Bricks of a mid tier source
+export const ARCOLOGY_HIGH_SUPPLY = 8; // draft: units the generator room or water main supplies
 export const ARCOLOGY_CORE_SEARCH = 6; // rings searched for a free Core cell in an older Arcology
 export const ARCOLOGY_CORE_TRIES = 8; // free cells an older Arcology's Core is tried on before the best is kept
 

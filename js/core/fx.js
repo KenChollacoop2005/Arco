@@ -1,4 +1,4 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY } from '../config.js';
+import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY } from '../config.js';
 import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
@@ -46,18 +46,24 @@ const BASIC_TANK = ARCOLOGY_BASIC.find((entry) => entry.id === 'water'); // the 
 export const isBasicTank = (instance) => !!instance && ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === BASIC_TANK[field]);
 
 const SCRAPPY = ARCOLOGY_BASIC.filter((entry) => entry.scrappy); // makeshift tier 1 sources
-const SOURCE_IDS = ['power', 'water', 'scrapsolar', 'scrapwater']; // basic pieces with their own body and fixed ports
+const SOURCE_IDS = ['power', 'water', 'scrapsolar', 'scrapwater', 'solararray', 'cistern']; // basic pieces with their own body and fixed ports
+const HIGH_IDS = ['power', 'water']; // late basic sources: generator room and water main
 const SOURCES = ARCOLOGY_BASIC.filter((entry) => SOURCE_IDS.includes(entry.id));
 // Basic source id of a piece by its fixed family, size and seed, or null
 export const basicSourceId = (instance) => (instance && SOURCES.find((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]))?.id) || null;
 // A scrappy basic source, by its fixed family, size and seed
 export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]));
+// A mid tier basic source (solar array, rain cistern)
+export const isMidSource = (instance) => !!instance && !!(ARCOLOGY_BASIC.find((entry) => entry.id === basicSourceId(instance)) || {}).mid;
 
 // Units a source supplies: the Arcology's fixed number when it sets one, else the world's own
-export function sourceUnits(instance, table, row, fallback) {
+// rise: the solar height bonus, which a mid tier solar array keeps
+export function sourceUnits(instance, table, row, fallback, rise = 0) {
   const arc = arcOf(instance);
   if (arc && arc.unlimited) return MODULE_TEST_SUPPLY;
   if (arc && isScrappy(instance)) return ARCOLOGY_SCRAPPY_SUPPLY;
+  if (arc && isMidSource(instance)) return ARCOLOGY_MID_SUPPLY + rise;
+  if (arc && HIGH_IDS.includes(basicSourceId(instance))) return ARCOLOGY_HIGH_SUPPLY;
   return arc && arc.supply[table][row] !== undefined ? arc.supply[table][row] : fallback;
 }
 

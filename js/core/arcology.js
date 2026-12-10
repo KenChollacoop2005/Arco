@@ -3,7 +3,7 @@ import {
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
-  ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
+  ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_MID_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -15,7 +15,7 @@ import { serviceBase, emptyWiring, parseWiring, mapWiring, checkWiring } from '.
 import { structureResults } from './residents.js';
 import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
-import { attachFx, isScrappy, basicSourceId } from './fx.js';
+import { attachFx, isScrappy, isMidSource, basicSourceId } from './fx.js';
 import { specialOf } from './specials.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 
@@ -53,6 +53,7 @@ export const coreCellOf = (plan) => (plan && Array.isArray(plan.core) ? plan.cor
 // Bricks a basic piece uses while built: per cell of volume, utilities dearer, basic sources at a fixed price
 export function brickCost(variant) {
   if (isScrappy(variant)) return ARCOLOGY_SCRAPPY_BRICKS;
+  if (isMidSource(variant)) return ARCOLOGY_MID_BRICKS;
   if (SOURCE_PRICES[variant.family]) return ARCOLOGY_SOURCE_BRICKS[SOURCE_PRICES[variant.family]];
   const perCell = ARCOLOGY_UTILITY_FAMILIES.includes(variant.family) ? ARCOLOGY_UTILITY_PER_CELL : ARCOLOGY_BRICKS_PER_CELL;
   return cellsOf(variant) * perCell + shelterCost(variant);

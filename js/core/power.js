@@ -66,7 +66,7 @@ export function powerRole(instance, wheels = {}, extra = {}) {
   const fx = fxOf(instance);
   // The Arcology Core supplies a fixed share; the Arcology fixes every other source's units too
   if (instance.hub) return { kind: 'source', supply: coreUnits(instance, 'power') + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
-  if (FLOOR_TABLES[family]) return { kind: 'source', supply: sourceUnits(instance, 'power', family, heightBonus(instance).supply) + fx.power, reach: POWER_SUPPLY[family][1] + fx.budget };
+  if (FLOOR_TABLES[family]) return { kind: 'source', supply: sourceUnits(instance, 'power', family, heightBonus(instance).supply, heightBonus(instance).bonus) + fx.power, reach: POWER_SUPPLY[family][1] + fx.budget };
   if (family === 'generator') return { kind: 'source', supply: sourceUnits(instance, 'power', family, POWER_SUPPLY.generator[0]) + fx.power, reach: POWER_SUPPLY.generator[1] + fx.budget };
   if (family === 'wheel') return { kind: 'source', supply: sourceUnits(instance, 'power', family, POWER_SUPPLY.wheel[0]) + fx.power, reach: POWER_SUPPLY.wheel[1] + fx.budget };
   if (family === 'wheelup') return { kind: 'source', supply: Math.min(WHEEL_UP_CAP, Math.floor((wheels[instance.id] || 0) * WHEEL_PER_UNIT * 2) / 2), reach: POWER_SUPPLY.wheelup[1] };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ARCOLOGY_CORE, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, ARCOLOGY_SLOT_DEMAND, POWER_SUPPLY, POWER_DEMAND, WATER_SOURCES,
+  ARCOLOGY_CORE, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, ARCOLOGY_HIGH_SUPPLY, ARCOLOGY_SLOT_DEMAND, POWER_SUPPLY, POWER_DEMAND, WATER_SOURCES,
   DEMAND_PER_MODULE, PIECE_ID_BASE, HOME_DEMAND_FLOOR, SPECIAL_MODULES,
 } from '../js/config.js';
 import {
@@ -100,7 +100,7 @@ test('arcology rules: fixed units per source and per resident slot; the Daily, I
   // Arcology: a 2 room Home needs 2 of each, a generator gives 2, a turbine 3 on any floor
   const arcology = withArcologyRules(modules.map((instance) => ({ ...instance })));
   assert.equal(powerRole(arcology[0]).demand, residentCapacity(arcology[0]) * ARCOLOGY_SLOT_DEMAND.power);
-  assert.equal(powerRole(arcology[1]).supply, ARCOLOGY_POWER_SUPPLY.generator);
+  assert.equal(powerRole(arcology[1]).supply, ARCOLOGY_HIGH_SUPPLY, 'Run H1 (Ken): the generator room is the high tier');
   assert.equal(powerRole(arcology[2]).supply, ARCOLOGY_POWER_SUPPLY.turbine);
   assert.equal(powerRole({ ...arcology[2], z: 3 }).supply, ARCOLOGY_POWER_SUPPLY.turbine, 'height adds nothing in the Arcology');
   // Water: a tank gives 2, a Home asks 1 per slot, an open roof sheds nothing
@@ -109,7 +109,7 @@ test('arcology rules: fixed units per source and per resident slot; the Daily, I
   assert.equal(daily.nodes.find((node) => node.module === 1000).supply, WATER_SOURCES.tank[0]);
   assert.equal(daily.consumers[1001].demand, DEMAND_PER_MODULE.housing);
   const ruled = structureResults(withArcologyRules(water.map((instance) => ({ ...instance }))), SEED, {}, { decor: false }).services.water;
-  assert.equal(ruled.nodes.find((node) => node.module === 1000).supply, ARCOLOGY_WATER_SUPPLY.tank);
+  assert.equal(ruled.nodes.find((node) => node.module === 1000).supply, ARCOLOGY_HIGH_SUPPLY, 'Run H1 (Ken): the water main is the high tier');
   assert.equal(ruled.consumers[1001].demand, 2 * ARCOLOGY_SLOT_DEMAND.water);
   assert.ok(!ruled.nodes.some((node) => node.module === 1001 && node.kind === 'source'), 'no roof gutter supply');
 });

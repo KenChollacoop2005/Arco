@@ -450,6 +450,8 @@ export const SOURCE_PORTS = {
   water: [{ type: 'water-out', sides: 'any', each: 'side', only: THREE_SIDES, zMm: [5, 6], along: [0.46, 0.54] }],
   scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [SCRAP_SOLAR_LOW_MM, 4.5], along: [0.4, 0.6], capacity: 4 }],
   scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
+  solararray: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [3.4, 5], along: [0.42, 0.58], capacity: 4 }],
+  cistern: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [7, 7], along: [0.5, 0.5] }],
 };
 // Basic plots: water, and power on hydroponics, on fittings on every side at one height
 function plotRules(type) {

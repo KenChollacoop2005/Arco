@@ -84,6 +84,7 @@ test('the Arcology tray opens on Basic, and the Basic tab follows the set order'
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('value="basic" checked') > 0 && html.indexOf('value="basic"') < html.indexOf('value="owned"'));
   // Run G1F (Ken): home, studio, plots small to large, then supply small to large
-  assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 12), ['home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'pump', 'relay', 'power', 'water']);
+  // Run H1 (Ken): the mid tier solar array and rain cistern sit between the Scrappy pieces and the pump
+  assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 14), ['home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water']);
   assert.deepEqual([...ARCOLOGY_TRAY_ORDER].sort(), ARCOLOGY_BASIC.map((entry) => entry.id).sort(), 'every basic piece once');
 });

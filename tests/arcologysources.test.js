@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, PIECE_ID_BASE } from '../js/config.js';
+import { ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_MID_BRICKS, ARCOLOGY_HIGH_SUPPLY, PIECE_ID_BASE } from '../js/config.js';
 import { basicById, starterPlan, starterSeed, coreInstance } from '../js/core/arcology.js';
-import { isScrappy, sourceUnits } from '../js/core/fx.js';
+import { isScrappy, isMidSource, sourceUnits } from '../js/core/fx.js';
+import { powerRole, heightBonus } from '../js/core/power.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { variantMounts, structureMounts } from '../js/core/mounts.js';
 import { checkPlacement } from '../js/core/placement.js';
@@ -22,6 +23,26 @@ test('scrappy sources: 1 unit each for 3 Bricks; the generator room and water ma
   assert.deepEqual([basicById('power').bricks, basicById('water').bricks], [14, 14]);
   assert.deepEqual([ARCOLOGY_SOURCE_BRICKS.power, ARCOLOGY_WATER_SUPPLY.tank, ARCOLOGY_POWER_SUPPLY.generator], [14, 3, 3]);
   assert.equal(isScrappy(basicById('power').variant), false);
+});
+
+test('Run H1 (Ken): each tier up gives more per Brick and more per cell; the solar array keeps the solar height bonus', () => {
+  const tiers = [['scrapsolar', 'scrapwater'], ['solararray', 'cistern'], ['power', 'water']];
+  const ruled = (id, z = 0) => ({ ...basicById(id).variant, id: PIECE_ID_BASE, x: 0, y: 0, z, rot: 0, fx: { arc, power: 0, budget: 0 } });
+  const units = (id) => (['scrapwater', 'cistern', 'water'].includes(id) ? sourceUnits(ruled(id), 'water', 'tank', 0) : powerRole(ruled(id)).supply);
+  const rows = tiers.map((pair) => pair.map((id) => ({ id, units: units(id), bricks: basicById(id).bricks })));
+  assert.deepEqual(rows.map((pair) => pair.map((row) => row.units)), [[ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_SCRAPPY_SUPPLY], [ARCOLOGY_MID_SUPPLY, ARCOLOGY_MID_SUPPLY], [ARCOLOGY_HIGH_SUPPLY, ARCOLOGY_HIGH_SUPPLY]]);
+  assert.deepEqual(rows.map((pair) => pair.map((row) => row.bricks)), [[3, 3], [ARCOLOGY_MID_BRICKS, ARCOLOGY_MID_BRICKS], [14, 14]]);
+  for (let tier = 1; tier < tiers.length; tier++) {
+    for (const side of [0, 1]) {
+      const [low, high] = [rows[tier - 1][side], rows[tier][side]];
+      assert.ok(high.units / high.bricks > low.units / low.bricks, `${high.id} gives more per Brick than ${low.id}`);
+      assert.ok(high.units > low.units, `${high.id} gives more per cell than ${low.id}`);
+    }
+  }
+  assert.ok(isMidSource(basicById('solararray').variant) && isMidSource(basicById('cistern').variant) && !isMidSource(basicById('scrapsolar').variant));
+  const raised = ruled('solararray', 5);
+  assert.equal(powerRole(raised).supply, ARCOLOGY_MID_SUPPLY + heightBonus(raised).bonus);
+  assert.ok(heightBonus(raised).bonus > 0, 'higher is better');
 });
 
 test('Arcology sources: each has its own body, not the family look; the generator room and water main have 3 outlets, scrappy ones 1', () => {

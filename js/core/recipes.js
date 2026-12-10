@@ -1330,7 +1330,7 @@ Object.assign(RECIPES, PIECE_RECIPES, AMENITY_RECIPES, LAMP_RECIPES);
 
 export const RECIPE_IDS = Object.keys(RECIPES);
 
-const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', water: 'waterworks' }; // Arcology sources with their own body
+const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', water: 'waterworks', solararray: 'solararray', cistern: 'cistern' }; // Arcology sources with their own body
 
 // Options: dress adds render-only accents
 export function buildRecipe(worn, clearance, options = {}) {

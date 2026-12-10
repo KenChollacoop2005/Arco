@@ -36,6 +36,20 @@ const MAIN_BANDS = [0.35, 0.7]; // painted bands, shares of the tank wall
 const MAIN_BAND_MM = 0.9; // band height
 const MAIN_SIDES = 14; // tank facets
 const MAIN_GROUPS = ['steel', 'paintTeal', 'tinGrey']; // tank paint by look
+const ARRAY_BASE_MM = 2.4; // solar array concrete base height
+const ARRAY_PANELS = 3; // panels side by side in the rack
+const ARRAY_GAP_MM = 0.6; // gap between rack panels
+const ARRAY_DEPTH_MM = 15; // panel depth, high edge to low edge
+const ARRAY_LOW_MM = 1.6; // low edge over the base
+const ARRAY_RISE_MM = [6.5, 8]; // high edge over the low edge, by look
+const ARRAY_LEG_MM = 0.45; // rack leg half width
+const ARRAY_BOX_MM = [2.6, 5, 3.4]; // junction box depth, width, height, on the east edge
+const CISTERN_PAD_MM = 1.2; // cistern pad height
+const CISTERN_TANK_MM = [8.2, 11]; // tank radius and wall top
+const CISTERN_LIP_MM = [10.8, 2.2, 0.8]; // funnel lip outer radius, rise over the wall, rim thickness
+const CISTERN_BOARD_MM = [1.5, 0.14, 0.06]; // board pour height, seam height, seam depth
+const CISTERN_SPOUT_MM = [0.9, 7]; // overflow spout radius and height, on the east side
+const CISTERN_SIDES = 18; // tank facets
 
 // Cinder blocks and a pallet; some boards are scrap sheet, the gaps uneven
 function pallet(kit) {
@@ -200,4 +214,52 @@ function waterworks(kit) {
   kit.add('rust', box(centerX - radius * 0.7 - 0.4, centerY + radius * 0.55, MAIN_PAD_MM - SINK_MM, centerX - radius * 0.7 + 0.4, centerY + radius * 0.55 + 1.2, wall + 0.6));
 }
 
-export const SALVAGE_RECIPES = { scrapsolar, scrapwater, waterworks };
+// Solar array: a tidy rack of matched panels on steel legs over a clean concrete base, a junction box east
+function solararray(kit) {
+  kit.slab('concrete', kit.clear, 0, ARRAY_BASE_MM);
+  const [boxDepth, boxWidth, boxHeight] = ARRAY_BOX_MM;
+  const east = kit.W - kit.clear;
+  kit.add('steel', box(east - boxDepth, kit.D / 2 - boxWidth / 2, ARRAY_BASE_MM - SINK_MM, east, kit.D / 2 + boxWidth / 2, ARRAY_BASE_MM + boxHeight));
+  const to = east - boxDepth - 0.8;
+  const from = to - ARRAY_DEPTH_MM;
+  const rise = kit.rng.range(...ARRAY_RISE_MM);
+  const low = ARRAY_BASE_MM + ARRAY_LOW_MM;
+  const south = kit.clear + 0.6;
+  const north = kit.D - kit.clear - 0.6;
+  const width = (north - south - ARRAY_GAP_MM * (ARRAY_PANELS - 1)) / ARRAY_PANELS;
+  const tilt = (z) => [[from, low + rise + z], [to, low + z], [to, low + z + PANEL_SKIN_MM], [from, low + rise + z + PANEL_SKIN_MM]];
+  for (let index = 0; index < ARRAY_PANELS; index++) {
+    const y = south + index * (width + ARRAY_GAP_MM);
+    kit.add('steel', prismY(tilt(-PANEL_FRAME_MM / 2), y, y + width));
+    kit.add('solar', prismY(tilt(PANEL_FRAME_MM / 2), y + PANEL_FRAME_MM, y + width - PANEL_FRAME_MM));
+  }
+  // Legs under both edges at each panel joint, and a rail under each edge
+  const under = (x) => low - PANEL_FRAME_MM / 2 + (rise * (to - x)) / ARRAY_DEPTH_MM + SINK_MM;
+  for (const y of [south + 0.4, ...Array.from({ length: ARRAY_PANELS - 1 }, (unused, index) => south + (index + 1) * (width + ARRAY_GAP_MM) - ARRAY_GAP_MM / 2), north - 0.4]) {
+    for (const x of [from + 1, to - 1]) kit.add('steel', box(x - ARRAY_LEG_MM, y - ARRAY_LEG_MM, ARRAY_BASE_MM - SINK_MM, x + ARRAY_LEG_MM, y + ARRAY_LEG_MM, under(x + ARRAY_LEG_MM)));
+  }
+  // Cable from the rack's low edge into the box
+  kit.add('soot', box(to - 1.2, kit.D / 2 - 0.3, ARRAY_BASE_MM - SINK_MM, east - boxDepth + SINK_MM, kit.D / 2 + 0.3, ARRAY_BASE_MM + 0.5));
+}
+
+// Rain cistern: a squat board-formed concrete tank under a wide catch funnel, an overflow spout east
+function cistern(kit) {
+  const [centerX, centerY] = [kit.W / 2, kit.D / 2];
+  kit.slab('concrete', kit.clear, 0, CISTERN_PAD_MM);
+  const [radius, wall] = CISTERN_TANK_MM;
+  kit.add('concrete', cyl(centerX, centerY, CISTERN_PAD_MM - SINK_MM, wall, radius, radius, CISTERN_SIDES));
+  // Board marks: a thin dark seam at every pour
+  const [pour, seam, depth] = CISTERN_BOARD_MM;
+  for (let z = CISTERN_PAD_MM + pour; z < wall - pour / 2; z += pour) kit.add('dark', cyl(centerX, centerY, z, z + seam, radius + depth, radius + depth, CISTERN_SIDES));
+  // Catch funnel: a wide concrete lip flaring out over the wall, open at the top
+  const [lip, lipRise, rim] = CISTERN_LIP_MM;
+  kit.add('concrete', cyl(centerX, centerY, wall - SINK_MM, wall + lipRise, radius, lip, CISTERN_SIDES));
+  kit.cut(cyl(centerX, centerY, wall - 1, wall + lipRise + 0.5, radius - rim - 1.4, lip - rim, CISTERN_SIDES), 'concrete');
+  kit.add('water', cyl(centerX, centerY, wall - 1.2, wall - 0.6, radius - rim - 1.2, radius - rim - 1.2, CISTERN_SIDES));
+  // Overflow spout through the east wall to the cell edge
+  const [spout, spoutZ] = CISTERN_SPOUT_MM;
+  kit.add('concrete', prismX(octagon(centerY, spoutZ, spout), centerX + radius - 1, kit.W - kit.clear));
+  kit.add('soot', prismX(octagon(centerY, spoutZ, spout * 0.55), kit.W - kit.clear - 0.4, kit.W - kit.clear + 0.05));
+}
+
+export const SALVAGE_RECIPES = { scrapsolar, scrapwater, waterworks, solararray, cistern };
