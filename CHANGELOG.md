@@ -2,6 +2,17 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.11 (Dec 10, 2026)
+
+- Supply rows: water reads blue and power yellow in the Arcology and puzzle panels.
+- The pond scene now sits out at the rim of the wider Arcology plinth, and the cells it used to hold are buildable.
+- Runoff and disposal pipes are round, with a flange at the wall and an open end the water pours from.
+- Arches over the stream get runoff and disposal pipes that pour into the water with a splash and ripple, plus patchy moss and a damp stain near the waterline.
+- Water that lands on a roof or the plinth leaves a small puddle with a ripple and splashes.
+- Stair railings run level across each floor join, then climb the next flight.
+- The water wheel is now timber, on wooden posts beside the stream, with a small concrete box for its port. It turns the way the water flows.
+- An arch you place can now stand over other modules. Over full buildings it gets piers, a plank door and some clutter underneath; over anything else it keeps the floating look.
+
 ## 0.4.10 (Dec 10, 2026)
 
 - Puzzles no longer use arches, so Infinite codes make the same puzzles they made before 0.4.9.

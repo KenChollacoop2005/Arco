@@ -994,7 +994,7 @@ export const PLANTED_QUIRK_CHANCE = 0.25; // draft: chance a Delivery support is
 
 // Release
 export const ARCH_TRIES = { unit: [0, 0, 0], block: [2, 3, 4], mega: [1, 1, 2] }; // draft: arches the generator adds across gaps, by scale and density
-export const VERSION = "0.4.10"; // shown on the title stamp and the profile menu
+export const VERSION = "0.4.11"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card
 
 // Amenity colours by category, life layer only (render, never printed)
