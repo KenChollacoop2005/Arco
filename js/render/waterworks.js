@@ -8,8 +8,6 @@ import { PLINTH_RADIUS_MM, PLINTH_TOP_BEVEL_MM } from './scene.js';
 
 const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 const CHANNEL_MM = 14; // stream width
-const STREAM_LIFT_MM = 0.35; // water sits this far over the plinth top
-const BANK_MM = [1.4, 0.7]; // bank strip width and height
 const FLOW_SPEED = 0.9; // ripple speed, cycles per second
 const RIPPLE_MM = 9; // ripple spacing along the flow
 const STREAK_MM = 4.3; // fine streak spacing along the flow
@@ -19,14 +17,30 @@ const STREAK_WOBBLE = 2; // streak phase wobble
 export const STREAM_COLOR = 0x6fa7bd; // stream water
 export const STREAM_OPACITY = 0.85; // stream water opacity
 const POUR_LOOK = { runoff: [0xcfe6ee, 0.75], disposal: [0x5c5a33, 0.9] }; // clear runoff, murky brown-green sewage
-const BANK_COLOR = 0x8a857b; // stream bank strips
+const BANK_COLOR = 0x8a857b; // edging stones and lintel
 const FALL_GAP_MM = 0.5; // fall stands off the plinth wall
 const STREAM_SLICES = 6; // strips across the channel, to follow the rim
-const CULVERT_MM = [3, 20, 8, 5.5, 2.4]; // headwall depth, width, height, opening side, opening recess
-const CULVERT_CAP_MM = [0.8, 0.4]; // headwall coping height and overhang
-const CULVERT_SINK_MM = 1.2; // culvert base under the plinth top, covers the bevel
-const APRON_MM = [6, 0.2]; // apron length past the headwall and height
-const CULVERT_DARK = 0x34332f; // shade inside the culvert opening
+const CHANNEL_SINK_MM = [3.4, 4]; // water surface and channel floor under the deck
+const EDGE_MM = [1.4, 1]; // edging stone width and thickness, lintel thickness too
+const LINTEL_DEEP_MM = 0.4 * CELL_MM; // lintel depth along the stream
+const LINTEL_CHAMFER_MM = 0.3; // chamfer on the lintel's top front edge
+const RIM_KEEP_MM = 2.5; // solid deck kept inside the rim wall behind a rim culvert
+const CUT_PAST_MM = 10; // plinth cut runs this far past the rim wall
+const TUNNEL_SHADES = [[0x3a3833, 0x5a5650], [0x111110, 0x1c1b19], [0x040404, 0x060606]]; // wall and ceiling shade at the mouth, partway in, at the back
+const TUNNEL_MID = 0.35; // where the partway shade sits, share of the tunnel depth
+const VEILS = [[0.25, 0.4], [0.5, 0.45], [0.75, 0.5]]; // dark veils across the opening: depth share, opacity
+const GRATE = { bars: 6, setBack: 1, side: 0.35, color: 0x2b2d30 }; // steel grate inside the mouth
+const FOAM_MM = [0.3 * CELL_MM, 0.5]; // foam band length past the mouth, start under the lintel
+const FOAM_SPEED = 0.35; // foam fleck drift, cycles per second
+const FOAM_FLECK = [7, 1.1, 1.6]; // fleck scale across, fleck stretch along in mm, ripple spacing in mm
+const FOAM_MIX = [0.22, 0.5, 0.12]; // white wash, fleck and ripple strength
+const FOAM_LIFT_MM = 0.03; // foam over the water surface
+const STAIN_MM = [0.5 * CELL_MM, 0.45]; // wet stain length past the mouth and strongest opacity
+const STAIN_COLOR = 0x45423c; // wet stain on the channel walls
+const WALL_COLOR = 0xa3a29e; // channel walls, plinth concrete in shade
+const FLOOR_COLOR = 0x6e7470; // channel floor under the water
+const SKIN_MM = 0.02; // stain and ceiling skins off their faces
+const OFF_BOX = [1e6, 1e6 + 1]; // plinth cut parked away when there is no stream
 
 // Flowing water: ripples move with Effects on; clip follows the section cut
 export function flowMaterial(color, opacity, clip = false) {
@@ -88,15 +102,87 @@ export function quadGeometry(quads) {
   return geometry;
 }
 
+// Foam at the culvert mouth: aAlong is mm past the mouth, aFade the share across
+function foamShader() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: sharedUniforms.uTime, uEffects: sharedUniforms.uEffects },
+    vertexShader: `attribute float aAlong;
+attribute float aFade;
+varying float vAlong;
+varying float vAcross;
+void main() {
+  vAlong = aAlong;
+  vAcross = aFade;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `uniform float uTime;
+uniform float uEffects;
+varying float vAlong;
+varying float vAcross;
+void main() {
+  float drift = uTime * uEffects;
+  float fade = 1.0 - smoothstep(0.0, ${FOAM_MM[0].toFixed(2)}, vAlong);
+  vec2 spot = vec2(vAcross * ${FOAM_FLECK[0].toFixed(1)}, vAlong / ${FOAM_FLECK[1].toFixed(2)} - drift * ${FOAM_SPEED.toFixed(2)} * 6.2831853);
+  float noise = sin(spot.x * 2.7 + sin(spot.y * 1.9) * 2.0) * sin(spot.y * 3.3 + sin(spot.x * 1.7) * 1.6);
+  float fleck = smoothstep(0.45, 0.85, noise);
+  float band = 0.5 + 0.5 * sin((vAlong / ${FOAM_FLECK[2].toFixed(2)} - drift * ${FOAM_SPEED.toFixed(2)} * 2.0) * 6.2831853);
+  gl_FragColor = vec4(vec3(1.0), fade * (${FOAM_MIX[0].toFixed(2)} + ${FOAM_MIX[1].toFixed(2)} * fleck + ${FOAM_MIX[2].toFixed(2)} * band));
+}`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+// Mesh from quads of world points, optional colour per corner
+function quadMesh(quads, material, colors = null) {
+  const positions = [];
+  const shades = [];
+  quads.forEach((quad, order) => {
+    for (const corner of [0, 1, 2, 0, 2, 3]) {
+      positions.push(...quad[corner]);
+      if (colors) shades.push(...colors[order][corner]);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  if (colors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, colors[0][0].length));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, material);
+}
+
+// Linear rgb of a hex colour, with optional alpha
+const shadeOf = (hex, alpha = null) => {
+  const rgb = new THREE.Color(hex).toArray();
+  return alpha === null ? rgb : [...rgb, alpha];
+};
+
 // Stream and pours; render only, never picked or exported
 export function createWaterworks(view) {
   const group = new THREE.Group();
   view.scene.add(group);
   const streamMaterial = flowMaterial(STREAM_COLOR, STREAM_OPACITY);
   const pourMaterials = Object.fromEntries(Object.entries(POUR_LOOK).map(([family, [color, opacity]]) => [family, flowMaterial(color, opacity, true)]));
-  const bankMaterial = new THREE.MeshStandardMaterial({ color: BANK_COLOR, roughness: 0.9 });
-  const culvertMaterial = new THREE.MeshStandardMaterial({ color: PLINTH_COLOR, roughness: PLINTH_ROUGHNESS, metalness: 0 });
-  const culvertDarkMaterial = new THREE.MeshStandardMaterial({ color: CULVERT_DARK, roughness: 1, metalness: 0 });
+  const stoneMaterial = new THREE.MeshStandardMaterial({ color: BANK_COLOR, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: WALL_COLOR, roughness: PLINTH_ROUGHNESS, side: THREE.DoubleSide });
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: FLOOR_COLOR, roughness: PLINTH_ROUGHNESS, side: THREE.DoubleSide });
+  const tunnelMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const stainMaterial = new THREE.MeshBasicMaterial({ color: STAIN_COLOR, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const veilMaterials = VEILS.map(([, opacity]) => new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+  const grateMaterial = new THREE.MeshStandardMaterial({ color: GRATE.color, roughness: 0.5, metalness: 0.6 });
+  const foamMaterial = foamShader();
+  // Plinth cut under the channel: a box, clipped only inside all five planes
+  const cutPlanes = [0, 1, 2, 3, 4].map(() => new THREE.Plane());
+  view.plinth.material.clippingPlanes = cutPlanes;
+  view.plinth.material.clipIntersection = true;
+  const setCut = ([lowX, highX], [lowY, highY], lowZ) => {
+    cutPlanes[0].set(new THREE.Vector3(1, 0, 0), -highX);
+    cutPlanes[1].set(new THREE.Vector3(-1, 0, 0), lowX);
+    cutPlanes[2].set(new THREE.Vector3(0, 1, 0), -highY);
+    cutPlanes[3].set(new THREE.Vector3(0, -1, 0), lowY);
+    cutPlanes[4].set(new THREE.Vector3(0, 0, -1), lowZ);
+  };
+  setCut(OFF_BOX, OFF_BOX, 0);
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const parts = { stream: [], pours: [] };
   let flowing = false;
@@ -119,10 +205,11 @@ export function createWaterworks(view) {
     view.requestRender();
   };
 
-  // Channel from a culvert to the rim, over the lip and down the wall, with banks
+  // Sunk channel from a flush culvert to the rim wall, then the fall
   function setStream(record) {
     drop('stream');
     falls.stream = [];
+    setCut(OFF_BOX, OFF_BOX, 0);
     if (record && record.cells.length > 0) {
       const axis = record.alongX ? 0 : 1;
       const cross = 1 - axis;
@@ -140,33 +227,33 @@ export function createWaterworks(view) {
       };
       // Distance downstream where a line across the channel meets a circle
       const rimAt = (across, radius) => Math.sqrt(Math.max(0, radius * radius - (lineAt + across) ** 2));
-      const [wallDeep, wallWide, wallTall, openSide, recess] = CULVERT_MM;
-      const [capTall, capOver] = CULVERT_CAP_MM;
-      const halfWall = wallWide / 2;
-      // A stream that starts at the last cell on its line comes out of the rim wall
+      const [sink, floor] = CHANNEL_SINK_MM;
+      const [edgeWide, edgeThick] = EDGE_MM;
+      const half = CHANNEL_MM / 2;
+      const outer = half + edgeWide;
+      const wall = PLINTH_RADIUS_MM;
+      const top = wall - PLINTH_TOP_BEVEL_MM;
+      const out = wall + FALL_GAP_MM;
+      // A stream that starts at the last cell on its line starts just inside the rim wall
       const before = [...record.cells[0]];
       before[axis] = firstCell - flow;
       const fromRim = !cellInPlinth(...before);
-      const outerHalf = halfWall + capOver;
-      const back = fromRim ? capOver - Math.min(rimAt(-outerHalf, PLINTH_RADIUS_MM), rimAt(outerHalf, PLINTH_RADIUS_MM)) : upstream;
-      const front = back + wallDeep;
-      const start = front - recess;
-      const top = PLINTH_RADIUS_MM - PLINTH_TOP_BEVEL_MM;
-      const out = PLINTH_RADIUS_MM + FALL_GAP_MM;
-      const half = CHANNEL_MM / 2;
+      const kept = wall - RIM_KEEP_MM;
+      const back = fromRim ? -Math.min(rimAt(-outer, kept), rimAt(outer, kept)) : upstream;
+      const front = back + LINTEL_DEEP_MM;
+      const deep = front - back;
+      const alongRange = [back * flow, (wall + CUT_PAST_MM) * flow].sort((first, second) => first - second);
+      const crossRange = [lineAt - half, lineAt + half];
+      setCut(axis === 0 ? alongRange : crossRange, axis === 0 ? crossRange : alongRange, -floor);
+
+      // Water from the back of the tunnel to just past the wall, then down
       const shape = flowShape(hashString(`stream:${record.line}:${record.flow}:${record.cells.length}`));
-      const marks = [0, shape.fadeStart, shape.length];
-      const lipDrop = STREAM_LIFT_MM + PLINTH_TOP_BEVEL_MM;
-      // Per slice edge: surface to the top bevel, lip to just past the wall, then the fall
       const edge = (across) => {
-        const lipStart = rimAt(across, top);
         const lipEnd = rimAt(across, out);
-        const surface = lipStart - start;
-        const lip = surface + Math.hypot(lipEnd - lipStart, lipDrop);
+        const surface = lipEnd - back;
         return [
-          { point: point(start, across, STREAM_LIFT_MM), along: 0, fade: 1 },
-          { point: point(lipStart, across, STREAM_LIFT_MM), along: surface, fade: 1 },
-          ...marks.map((mark) => ({ point: point(lipEnd, across, -PLINTH_TOP_BEVEL_MM - mark), along: lip + mark, fade: flowFade(mark, shape) })),
+          { point: point(back, across, -sink), along: 0, fade: 1 },
+          ...[0, shape.fadeStart, shape.length].map((mark) => ({ point: point(lipEnd, across, -sink - mark), along: surface + mark, fade: flowFade(mark, shape) })),
         ];
       };
       const edges = [];
@@ -179,46 +266,110 @@ export function createWaterworks(view) {
       keep('stream', new THREE.Mesh(quadGeometry(quads), streamMaterial));
       const outward = [0, 0, 0];
       outward[axis] = flow;
-      falls.stream = [{ top: point(rimAt(0, out), 0, -PLINTH_TOP_BEVEL_MM), foot: point(rimAt(0, out), 0, -PLINTH_TOP_BEVEL_MM - shape.fadeStart), out: outward }];
-      const matrix = new THREE.Matrix4();
-      // A box from distances, offsets across and heights
-      const boxAt = (mesh, order, [near, far], [left, right], [low, high]) => {
-        const size = [0, 0, high - low];
-        size[axis] = far - near;
-        size[cross] = right - left;
-        matrix.makeScale(...size).setPosition(...point((near + far) / 2, (left + right) / 2, (low + high) / 2));
-        mesh.setMatrixAt(order, matrix);
-      };
-      const banks = new THREE.InstancedMesh(cube, bankMaterial, 2);
-      [-1, 1].forEach((sign, order) => {
-        // A bank stops where its outer corner meets the top bevel
+      falls.stream = [{ top: point(rimAt(0, out), 0, -sink), foot: point(rimAt(0, out), 0, -sink - shape.fadeStart), out: outward }];
+
+      // Channel floor and walls, each running to the rim wall
+      const acrossAt = (slice) => -half + (slice / STREAM_SLICES) * CHANNEL_MM;
+      const floorQuads = [];
+      for (let slice = 0; slice < STREAM_SLICES; slice++) {
+        const [left, right] = [acrossAt(slice), acrossAt(slice + 1)];
+        floorQuads.push([point(front, left, -floor), point(rimAt(left, wall), left, -floor), point(rimAt(right, wall), right, -floor), point(front, right, -floor)]);
+      }
+      const floorMesh = quadMesh(floorQuads, floorMaterial);
+      floorMesh.receiveShadow = true;
+      keep('stream', floorMesh);
+      const wallQuads = [];
+      const stoneQuads = [];
+      const stainQuads = [];
+      for (const sign of [-1, 1]) {
         const inner = sign * half;
-        const outer = inner + sign * BANK_MM[0];
-        const end = Math.min(rimAt(inner, top), rimAt(outer, top));
-        boxAt(banks, order, [front, end], sign < 0 ? [outer, inner] : [inner, outer], [0, BANK_MM[1]]);
+        const rim = outer * sign;
+        const end = rimAt(inner, wall);
+        wallQuads.push([point(front, inner, -floor), point(end, inner, -floor), point(end, inner, -edgeThick), point(front, inner, -edgeThick)]);
+        stoneQuads.push([point(front, inner, -edgeThick), point(end, inner, -edgeThick), point(end, inner, 0), point(front, inner, 0)]);
+        stoneQuads.push([point(front, inner, 0), point(rimAt(inner, top), inner, 0), point(rimAt(rim, top), rim, 0), point(front, rim, 0)]);
+        const skin = inner - sign * SKIN_MM;
+        stainQuads.push([point(front, skin, -sink), point(front + STAIN_MM[0], skin, -sink), point(front + STAIN_MM[0], skin, -edgeThick), point(front, skin, -edgeThick)]);
+      }
+      const wallMesh = quadMesh(wallQuads, wallMaterial);
+      wallMesh.receiveShadow = true;
+      keep('stream', wallMesh);
+
+      // Flush lintel: top level with the deck, chamfered front edge
+      const profile = [[back, -edgeThick], [front, -edgeThick], [front, -LINTEL_CHAMFER_MM], [front - LINTEL_CHAMFER_MM, 0], [back, 0]];
+      profile.forEach(([near, low], order) => {
+        const [far, high] = profile[(order + 1) % profile.length];
+        stoneQuads.push([point(near, -outer, low), point(far, -outer, high), point(far, outer, high), point(near, outer, low)]);
       });
-      banks.instanceMatrix.needsUpdate = true;
-      keep('stream', banks);
-      // Culvert mouth: piers, lintel, sill, coping and apron in plinth concrete
-      const halfOpen = openSide / 2;
-      const concreteParts = [
-        [[back, front], [-halfWall, -halfOpen], [-CULVERT_SINK_MM, wallTall]],
-        [[back, front], [halfOpen, halfWall], [-CULVERT_SINK_MM, wallTall]],
-        [[back, front], [-halfOpen, halfOpen], [openSide, wallTall]],
-        [[back, front], [-halfOpen, halfOpen], [-CULVERT_SINK_MM, 0]],
-        [[fromRim ? back - capOver : back, front + capOver], [-outerHalf, outerHalf], [wallTall, wallTall + capTall]],
-        [[front, front + APRON_MM[0]], [-halfWall, halfWall], [-CULVERT_SINK_MM, APRON_MM[1]]],
-      ];
-      const culvert = new THREE.InstancedMesh(cube, culvertMaterial, concreteParts.length);
-      concreteParts.forEach((part, order) => boxAt(culvert, order, ...part));
-      culvert.instanceMatrix.needsUpdate = true;
-      culvert.castShadow = true;
-      culvert.receiveShadow = true;
-      keep('stream', culvert);
-      const inside = new THREE.InstancedMesh(cube, culvertDarkMaterial, 1);
-      boxAt(inside, 0, [back, start], [-halfOpen, halfOpen], [0, openSide]);
-      inside.instanceMatrix.needsUpdate = true;
-      keep('stream', inside);
+      for (const across of [-outer, outer]) {
+        stoneQuads.push(profile.slice(0, 4).map(([near, low]) => point(near, across, low)));
+        stoneQuads.push([0, 3, 4, 4].map((corner) => point(profile[corner][0], across, profile[corner][1])));
+      }
+      const stoneMesh = quadMesh(stoneQuads, stoneMaterial);
+      stoneMesh.castShadow = true;
+      stoneMesh.receiveShadow = true;
+      keep('stream', stoneMesh);
+
+      // Tunnel under the lintel: unlit, darker further in
+      const depths = [front, front - TUNNEL_MID * deep, back];
+      const tunnelQuads = [];
+      const tunnelColors = [];
+      const band = (corners, shades) => {
+        tunnelQuads.push(corners);
+        tunnelColors.push(shades.map((hex) => shadeOf(hex)));
+      };
+      const ceiling = -edgeThick - SKIN_MM;
+      for (let row = 0; row < depths.length - 1; row++) {
+        const [near, far] = [depths[row], depths[row + 1]];
+        const [nearShade, farShade] = [TUNNEL_SHADES[row], TUNNEL_SHADES[row + 1]];
+        for (const across of [-half, half]) band([point(near, across, -floor), point(far, across, -floor), point(far, across, ceiling), point(near, across, ceiling)], [nearShade[0], farShade[0], farShade[0], nearShade[0]]);
+        band([point(near, -half, ceiling), point(far, -half, ceiling), point(far, half, ceiling), point(near, half, ceiling)], [nearShade[1], farShade[1], farShade[1], nearShade[1]]);
+        band([point(near, -half, -floor), point(far, -half, -floor), point(far, half, -floor), point(near, half, -floor)], [nearShade[0], farShade[0], farShade[0], nearShade[0]]);
+      }
+      const backShade = TUNNEL_SHADES[TUNNEL_SHADES.length - 1][0];
+      band([point(back, -half, -floor), point(back, half, -floor), point(back, half, ceiling), point(back, -half, ceiling)], [backShade, backShade, backShade, backShade]);
+      keep('stream', quadMesh(tunnelQuads, tunnelMaterial, tunnelColors));
+      VEILS.forEach(([share], order) => {
+        const at = front - share * deep;
+        const veil = quadMesh([[point(at, -half, -sink + SKIN_MM), point(at, half, -sink + SKIN_MM), point(at, half, ceiling), point(at, -half, ceiling)]], veilMaterials[order]);
+        veil.renderOrder = 2;
+        keep('stream', veil);
+      });
+
+      // Steel grate bars set back inside the mouth
+      const matrix = new THREE.Matrix4();
+      const grate = new THREE.InstancedMesh(cube, grateMaterial, GRATE.bars);
+      const barAt = front - GRATE.setBack;
+      for (let bar = 0; bar < GRATE.bars; bar++) {
+        const across = -half + ((bar + 1) / (GRATE.bars + 1)) * CHANNEL_MM;
+        const size = [0, 0, floor - edgeThick];
+        size[axis] = GRATE.side;
+        size[cross] = GRATE.side;
+        matrix.makeScale(...size).setPosition(...point(barAt, across, -(floor + edgeThick) / 2));
+        grate.setMatrixAt(bar, matrix);
+      }
+      grate.instanceMatrix.needsUpdate = true;
+      keep('stream', grate);
+
+      // Wet stain on the walls and foam where the water comes out
+      const stainColors = stainQuads.map(() => [shadeOf(0xffffff, STAIN_MM[1]), shadeOf(0xffffff, 0), shadeOf(0xffffff, 0), shadeOf(0xffffff, STAIN_MM[1])]);
+      const stain = quadMesh(stainQuads, stainMaterial, stainColors);
+      stain.renderOrder = 1;
+      keep('stream', stain);
+      const foamZ = -sink + FOAM_LIFT_MM;
+      const foamStart = front - FOAM_MM[1];
+      const foamEnd = front + FOAM_MM[0];
+      const foam = new THREE.Mesh(
+        quadGeometry([[
+          { point: point(foamStart, -half, foamZ), along: foamStart - front, fade: 0 },
+          { point: point(foamEnd, -half, foamZ), along: foamEnd - front, fade: 0 },
+          { point: point(foamEnd, half, foamZ), along: foamEnd - front, fade: 1 },
+          { point: point(foamStart, half, foamZ), along: foamStart - front, fade: 1 },
+        ]]),
+        foamMaterial
+      );
+      foam.renderOrder = 1;
+      keep('stream', foam);
     }
     refreshFlowing();
   }
@@ -235,7 +386,7 @@ export function createWaterworks(view) {
 
   return {
     group,
-    warm: [streamMaterial, ...Object.values(pourMaterials)].map((material) => ({ material, kind: 'mesh' })).concat([bankMaterial, culvertMaterial, culvertDarkMaterial].map((material) => ({ material, kind: 'instanced' }))),
+    warm: [streamMaterial, ...Object.values(pourMaterials), stoneMaterial, wallMaterial, floorMaterial, tunnelMaterial, stainMaterial, foamMaterial, ...veilMaterials].map((material) => ({ material, kind: 'mesh' })).concat([{ material: grateMaterial, kind: 'instanced' }]),
     setStream,
     setPours,
     setShown(on) {
