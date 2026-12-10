@@ -11,6 +11,7 @@ import {
   planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
+import { streamFrom } from '../core/stream.js';
 import { renderActivePerks } from './perkpanel.js';
 import { trayLeft, layoutOf, submitStatus } from '../core/puzzleplay.js';
 import { countText } from './cards.js';
@@ -46,13 +47,13 @@ function node(tag, className, text) {
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
 // Build state for a plan: the Core locked, kept masks, pieces from 1000, drawn lines cut with their pieces
-const buildState = (modules, wiring, stamp, covered) => ({
+const buildState = (modules, wiring, stamp, covered, stream = null) => ({
   modules,
   wiring,
   undoStack: [],
   redoStack: [],
   cap: Infinity,
-  stream: null,
+  stream: streamFrom(stream),
   rules: { locked: new Set([ARCOLOGY_CORE.id]), keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true, arcology: true, stamp, covered },
 });
 
@@ -248,7 +249,7 @@ export function setupArcology(app, hooks) {
     const homes = recordsFor(kept);
     // A line on a port a neighbour covers comes out as the plan opens
     const checked = withoutCoveredLines(parseWiring(kept.wires) || emptyWiring(), modules);
-    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote), records: homes, plinth: arcologyPlinth() });
+    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote, test && test.stream), records: homes, plinth: arcologyPlinth(), stream: (test && test.stream) || null });
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
     lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 ? '' : JSON.stringify(kept);
     if ((newPlots || checked.removed > 0) && pickedAt < 0) queueSave();

@@ -100,7 +100,7 @@ import { setupTitleScreen } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
 import { setupTimePopover } from './ui/timepop.js';
 import { setupArcology } from './ui/arcology.js';
-import { memoryStore, cutOffApi } from './ui/moduletest.js';
+import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 
 // One UI scale for every box, from the window height
@@ -116,7 +116,7 @@ const query = (selector) => document.querySelector(selector);
 
 // Module test page: a page-only store and no server, so no save or setting is read or written
 const moduleTestRoute = location.hash === MODULE_TEST_HASH;
-const moduleTestOptions = { unlimited: true, instant: false };
+const moduleTestOptions = { unlimited: true, instant: false, stream: testStream() };
 const pageStore = moduleTestRoute ? memoryStore() : null;
 if (pageStore) Object.defineProperty(window, 'localStorage', { value: pageStore, configurable: true });
 

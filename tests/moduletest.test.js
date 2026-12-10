@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DELIVERY_FAMILIES, RESIDENT_RARITIES, MODULE_TEST_HASH, MODULE_TEST_SUPPLY, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_BASIC, PLOT_TYPES } from '../js/config.js';
-import { testPieces, sandboxFamilies, emptyTestPlan, testArcology, cutOffApi, memoryStore } from '../js/ui/moduletest.js';
-import { ownedGroups, cleanPlan, coreCellOf, coreInstance, basicPieces } from '../js/core/arcology.js';
+import { testPieces, sandboxFamilies, emptyTestPlan, testArcology, cutOffApi, memoryStore, testStream } from '../js/ui/moduletest.js';
+import { setPlinth, cellInPlinth } from '../js/core/grid.js';
+import { streamFrom, onStream } from '../js/core/stream.js';
+import { ownedGroups, cleanPlan, coreCellOf, coreInstance, basicPieces, arcologyPlinth } from '../js/core/arcology.js';
 import { needsPorts } from '../js/core/portmigrate.js';
 import { CROP_IDS, knownCrops } from '../js/core/crops.js';
 import { FAMILIES } from '../js/core/catalog.js';
@@ -103,4 +105,24 @@ test('grow instantly plants grown crops, and ripens ones already planted', () =>
   instant = true;
   assert.equal(farm.plant(plot, 1, 'bean'), '');
   assert.equal(growthOf(farm.slotAt(1, 1), farm.now()), 1);
+});
+
+test('the test page always has the same stream, on the wide plinth, reaching the rim', () => {
+  const first = testStream();
+  assert.deepEqual(testStream(), first);
+  const stream = streamFrom(first);
+  assert.ok(stream.cells.length >= 6);
+  setPlinth(arcologyPlinth());
+  try {
+    for (const [cellX, cellY] of stream.cells) assert.ok(cellInPlinth(cellX, cellY), `stream cell ${cellX},${cellY} on the plinth`);
+    // Downstream of the last cell is off the plinth, so the water falls off the rim
+    const [lastX, lastY] = stream.cells[stream.cells.length - 1];
+    assert.equal(cellInPlinth(lastX, lastY + stream.flow), false);
+  } finally {
+    setPlinth(null);
+  }
+  // Clear of the Core, one cell at a time along the column
+  assert.equal(onStream(stream, 0, 0), false);
+  stream.cells.forEach(([cellX, cellY], index) => assert.deepEqual([cellX, cellY], [stream.line, stream.cells[0][1] - index]));
+  assert.equal(stream.path.length, stream.cells.length);
 });

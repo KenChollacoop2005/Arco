@@ -1020,3 +1020,4 @@ export const MODULE_TEST_HASH = '#debug-modules'; // the one route to the module
 export const MODULE_TEST_SUPPLY = 999; // units every source gives with unlimited supply on
 export const MODULE_TEST_INSTANT_MS = 864e6; // how far back a plant is set when grown instantly
 export const MODULE_TEST_SEED = 4242; // Arcology seed of the test plinth
+export const MODULE_TEST_STREAM = { line: -4, from: 2, to: -6 }; // test stream: cell column x, first and rim cell y, flowing south

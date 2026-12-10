@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, DELIVERY_FAMILIES, RESIDENT_RARITIES, MODULE_TEST_SEED } from '../config.js';
+import { ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, DELIVERY_FAMILIES, RESIDENT_RARITIES, MODULE_TEST_SEED, MODULE_TEST_STREAM, CELL_MM } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { CROP_IDS, isStarter } from '../core/crops.js';
 import { emptyWiring } from '../core/wiring.js';
@@ -28,6 +28,13 @@ export function testPieces() {
   const owned = DELIVERY_FAMILIES.flatMap((family, index) => RESIDENT_RARITIES.map((rarity, step) => ({ id: id++, family, fp: FAMILIES[family].footprints[0], seed: MODULE_TEST_SEED + index + step * RARITY_SEED_STEP, rarity })));
   const sandbox = sandboxFamilies().map((family, index) => ({ id: id++, family, fp: FAMILIES[family].footprints[0], seed: MODULE_TEST_SEED + index, rarity: 'common' }));
   return [...owned, ...sandbox];
+}
+
+// The test plinth's stream, always in the same cells, ending at the south rim
+export function testStream() {
+  const { line, from, to } = MODULE_TEST_STREAM;
+  const cells = Array.from({ length: from - to + 1 }, (unused, step) => [line, from - step]);
+  return { alongX: false, flow: -1, line, cells, path: cells.map(([cellX, cellY]) => [(cellX + 0.5) * CELL_MM, (cellY + 0.5) * CELL_MM]) };
 }
 
 // An empty plinth: only the Core

@@ -407,9 +407,9 @@ export function setupPuzzle(app, hooks) {
     showPar,
     thumbOf,
     // Shows another screen's world: its stand-in puzzle, tray, build and residents
-    openWorld(world, { puzzle, tray, build, records, plinth = null }) {
+    openWorld(world, { puzzle, tray, build, records, plinth = null, stream = null }) {
       externals.set(world, { puzzle, tray, plinth });
-      parked.set(world, { build, records, stream: null });
+      parked.set(world, { build, records, stream });
       if (app.world === world) app.world = null;
       show(world);
     },
