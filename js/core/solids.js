@@ -11,7 +11,7 @@ const CREASE_DEG = 28; // edge angle drawn as a line
 const PROBE_TOL_MM3 = 0.05; // volume slack for the socket test
 const MESH_TOL_MM = 0.001; // features smaller than this are merged
 const PRINT_FLIPPED = ['archway']; // families printed upside down
-const PORT_LOOK_FAMILIES = ['wheel']; // piece looks that dress their own port spots
+const PORT_LOOK_FAMILIES = ['wheel', 'archway']; // piece looks that dress their own port spots
 
 export async function loadManifold(factory, options = {}) {
   const wasm = await factory(options);

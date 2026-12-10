@@ -81,6 +81,23 @@ const ARCHWAY_POUR_EDGE_MM = 1; // a pour lands this far inside the channel edge
 const ARCHWAY_STAIN_MM = [1.2, 2, 0.2]; // stain streak width range under a pipe, thickness
 const ARCHWAY_TUFT_MM = [0.7, 1.3]; // growth tuft radius range at the waterline
 const ARCHWAY_TUFTS = [2, 4]; // growth tufts per arch over the stream, by seed
+const ARCHWAY_DOOR_MM = [2.3, 8.5, 1.4]; // door half width, tallest leaf, reveal depth off the pier
+const ARCHWAY_DOOR_ROOM_MM = 1.3; // plain pier kept over the reveal head
+const ARCHWAY_DOOR_LOW_MM = 4; // shortest door leaf worth drawing
+const ARCHWAY_JAMB_MM = 0.8; // reveal jamb and head width
+const ARCHWAY_LEAF_MM = [0.25, 0.45, 0.08]; // leaf stand-off, plank width, seam depth
+const ARCHWAY_STRAP_MM = [0.35, 0.12, 0.72]; // hinge strap height, thickness, reach across the leaf
+const ARCHWAY_DOOR_TRIES = 6; // seeded spots tried before a door is skipped
+const ARCHWAY_PORT_KEEP_MM = 1.5; // door keeps this far from any port
+const ARCHWAY_CLUTTER_BAND = [3.4, 0.24]; // clutter band off each pier, cap and share of the opening
+const ARCHWAY_CLUTTER_GAP_MM = [0.25, 1.6]; // gap range between clutter pieces
+const ARCHWAY_CLUTTER_EMPTY = 0.2; // chance a slot is left bare
+const ARCHWAY_CLUTTER_KINDS = [['crate', 4], ['barrel', 3], ['bin', 2], ['sacks', 2]]; // clutter kinds and weights
+const ARCHWAY_CRATE_MM = [1.5, 2.6]; // crate size range
+const ARCHWAY_BARREL_MM = [0.75, 1.05, 2.1, 2.9]; // barrel radius and height ranges
+const ARCHWAY_BIN_MM = [1.4, 2, 2.2, 2.8]; // bin width and height ranges
+const ARCHWAY_SACK_MM = [1.2, 1.8, 0.7, 1.1]; // sack size and height ranges
+const ARCHWAY_HEAD_ROOM_MM = 0.6; // clutter keeps under the arch curve
 const MOSS_REACH_MM = 5.5; // moss climbs at most this high
 const MOSS_CLUSTER_MM = 1.2; // one moss cluster per this run of face, before bare spots
 const MOSS_BARE = 0.3; // share of clusters left out, so some spots stay bare
@@ -617,11 +634,105 @@ function archway(kit) {
     kit.add('concrete', prismX([[kit.inset, 0], [front + SINK_MM, 0], [front + SINK_MM, spring + ARCHWAY_REVEAL_MM + SINK_MM], [kit.inset, spring]], fromX, toX));
     kit.add('concrete', prismX([[back - SINK_MM, 0], [kit.D - kit.inset, 0], [kit.D - kit.inset, spring], [back - SINK_MM, spring + ARCHWAY_REVEAL_MM + SINK_MM]], fromX, toX));
   }
+  if (form === 0) {
+    const door = archDoor(kit, [from, to], spring, [front, back]);
+    archClutter(kit, [from, to], curve.heightAt, spring, [front, back], door);
+    return;
+  }
   if (form !== 1) return;
   // Faces with a neighbour beside them take no pipe: 0 the front, local -y, 1 the back
   const open = [0, 1].filter((face) => !((kit.trim >> (face === 0 ? 3 : 1)) & 1));
   archOutlets(kit, curve.heightAt, [front, back], open);
   archDamp(kit, piers);
+}
+
+// A seeded plank door with strap hinges in a deep concrete reveal, on one pier's inner face, never at a port
+function archDoor(kit, [from, to], spring, [front, back]) {
+  const [half, tallest, depth] = ARCHWAY_DOOR_MM;
+  const jamb = ARCHWAY_JAMB_MM;
+  const tall = Math.min(tallest, spring - ARCHWAY_DOOR_ROOM_MM - jamb);
+  if (tall < ARCHWAY_DOOR_LOW_MM) return null;
+  const reach = half + jamb;
+  const low = front + reach + ARCHWAY_LEAF_MM[1];
+  const high = back - reach - ARCHWAY_LEAF_MM[1];
+  if (high <= low) return null;
+  const ports = kit.ports || [];
+  for (let attempt = 0; attempt < ARCHWAY_DOOR_TRIES; attempt++) {
+    const side = kit.rng.int(0, 1);
+    const centerY = kit.rng.range(low, high);
+    const faceX = side === 0 ? from : to;
+    const out = side === 0 ? 1 : -1;
+    const near = ports.some(({ position: [x, y, z] }) => Math.abs(x - faceX) < depth + ARCHWAY_PORT_KEEP_MM && Math.abs(y - centerY) < reach + ARCHWAY_PORT_KEEP_MM && z < tall + jamb + ARCHWAY_PORT_KEEP_MM);
+    if (near) continue;
+    // Across the face: x is the stand-off from the pier, y along the passage
+    const slab = (off0, off1, y0, y1, z0, z1, group) => kit.add(group, box(Math.min(faceX + out * off0, faceX + out * off1), y0, z0, Math.max(faceX + out * off0, faceX + out * off1), y1, z1));
+    slab(-SINK_MM, depth, centerY - reach, centerY - half, 0, tall + jamb, 'concreteStub');
+    slab(-SINK_MM, depth, centerY + half, centerY + reach, 0, tall + jamb, 'concreteStub');
+    slab(-SINK_MM, depth, centerY - half, centerY + half, tall, tall + jamb, 'concreteStub');
+    const [standOff, plank, seam] = ARCHWAY_LEAF_MM;
+    slab(-SINK_MM, standOff, centerY - half, centerY + half, 0, tall, 'woodStub');
+    for (let at = centerY - half + plank; at < centerY + half - plank * 0.5; at += plank) slab(standOff - SINK_MM, standOff + seam, at - seam / 2, at + seam / 2, 0, tall, 'timberStub');
+    // Strap hinges run from the hinge side most of the way across
+    const [strapTall, strapThick, strapReach] = ARCHWAY_STRAP_MM;
+    const hingeLow = kit.rng.chance(0.5);
+    const strapFrom = hingeLow ? centerY - half : centerY + half - half * 2 * strapReach;
+    for (const at of [tall * 0.18, tall * 0.78]) slab(standOff - SINK_MM, standOff + seam + strapThick, strapFrom, strapFrom + half * 2 * strapReach, at, at + strapTall, 'darkStub');
+    return { side, low: centerY - reach, high: centerY + reach };
+  }
+  return null;
+}
+
+// Seeded clutter tucked along both piers under the arch, the middle left clear to walk
+function archClutter(kit, [from, to], heightAt, spring, [front, back], door) {
+  const band = Math.min(ARCHWAY_CLUTTER_BAND[0], (to - from) * ARCHWAY_CLUTTER_BAND[1]);
+  for (const side of [0, 1]) {
+    const faceX = side === 0 ? from : to;
+    const out = side === 0 ? 1 : -1;
+    // Head room over the band's outer edge, the lower side of the curve
+    const room = Math.max(spring, heightAt(faceX + out * band)) - ARCHWAY_HEAD_ROOM_MM;
+    const placeAt = (size) => [Math.min(faceX + out * 0.15, faceX + out * (0.15 + size)), Math.max(faceX + out * 0.15, faceX + out * (0.15 + size))];
+    let at = front + kit.rng.range(ARCHWAY_CLUTTER_GAP_MM[0], ARCHWAY_CLUTTER_GAP_MM[1]);
+    while (at < back) {
+      const kind = kit.rng.weighted(ARCHWAY_CLUTTER_KINDS);
+      const bare = kit.rng.chance(ARCHWAY_CLUTTER_EMPTY);
+      const size = kind === 'crate' ? kit.rng.range(ARCHWAY_CRATE_MM[0], ARCHWAY_CRATE_MM[1])
+        : kind === 'barrel' ? kit.rng.range(ARCHWAY_BARREL_MM[0], ARCHWAY_BARREL_MM[1]) * 2
+          : kind === 'bin' ? kit.rng.range(ARCHWAY_BIN_MM[0], ARCHWAY_BIN_MM[1])
+            : kit.rng.range(ARCHWAY_SACK_MM[0], ARCHWAY_SACK_MM[1]);
+      const fits = Math.min(size, band - 0.15);
+      const end = at + fits;
+      const gap = kit.rng.range(ARCHWAY_CLUTTER_GAP_MM[0], ARCHWAY_CLUTTER_GAP_MM[1]);
+      const blocked = door && door.side === side && end > door.low - 0.3 && at < door.high + 0.3;
+      if (end > back - 0.3) break;
+      if (!bare && !blocked && fits > 0.6) {
+        const [x0, x1] = placeAt(fits);
+        const middleX = (x0 + x1) / 2;
+        const middleY = (at + end) / 2;
+        if (kind === 'crate') {
+          const high = Math.min(fits, room);
+          kit.add('woodStub', box(x0, at, 0, x1, end, high));
+          kit.add('timberStub', box(x0 - 0.05, at - 0.05, high * 0.45, x1 + 0.05, end + 0.05, high * 0.55));
+          // A smaller crate on top, by seed
+          if (kit.rng.chance(0.35) && high * 1.7 < room) kit.add('woodStub', box(x0 + fits * 0.15, at + fits * 0.15, high - SINK_MM, x1 - fits * 0.15, end - fits * 0.15, high * 1.7));
+        } else if (kind === 'barrel') {
+          const radius = fits / 2;
+          const high = Math.min(kit.rng.range(ARCHWAY_BARREL_MM[2], ARCHWAY_BARREL_MM[3]), room);
+          const group = kit.rng.chance(0.5) ? 'rustStub' : 'steelStub';
+          kit.add(group, cyl(middleX, middleY, 0, high, radius, radius, 14));
+          for (const share of [0.22, 0.78]) kit.add('darkStub', cyl(middleX, middleY, high * share - 0.08, high * share + 0.08, radius + 0.06, radius + 0.06, 14));
+        } else if (kind === 'bin') {
+          const high = Math.min(kit.rng.range(ARCHWAY_BIN_MM[2], ARCHWAY_BIN_MM[3]), room);
+          kit.add('steelStub', box(x0, at, 0, x1, end, high));
+          kit.add('darkStub', box(x0 - 0.08, at - 0.08, high, x1 + 0.08, end + 0.08, high + 0.25));
+        } else {
+          const high = Math.min(kit.rng.range(ARCHWAY_SACK_MM[2], ARCHWAY_SACK_MM[3]), room);
+          kit.add('woodStub', box(x0, at, 0, x1, end, high * 0.7));
+          kit.add('woodStub', box(x0 + fits * 0.12, at + fits * 0.12, high * 0.7 - SINK_MM, x1 - fits * 0.12, end - fits * 0.12, high));
+        }
+      }
+      at = end + gap;
+    }
+  }
 }
 
 // Three-blade rotor in the plane across local x, blades render only

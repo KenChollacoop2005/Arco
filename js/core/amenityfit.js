@@ -1,5 +1,5 @@
 import { SIDES, instanceCells, moduleAt, variantKey, worldFromModules } from './grid.js';
-import { AMENITY_IDS, CROWN_FAMILIES, ARCH_FAMILY, ARCH_OVER_WATER, archForm } from './catalog.js';
+import { AMENITY_IDS, CROWN_FAMILIES, ARCH_FAMILY, ARCH_OVER_WATER, ARCH_ON_PLINTH, archForm, canSupport } from './catalog.js';
 import { runMeets } from './climbs.js';
 
 // Amenities fitted to where they stand: trimmed sides and roof feature
@@ -57,11 +57,20 @@ function stairJoins(world, instance) {
   return joins;
 }
 
+// True when a full module tops out under every cell of a raised arch
+export function archOverFull(world, instance) {
+  if (instance.z === 0) return false;
+  return instanceCells(instance).every(([x, y]) => {
+    const below = moduleAt(world, x, y, instance.z - 1);
+    return !!below && below.id !== instance.id && below.z + below.h === instance.z && canSupport(below);
+  });
+}
+
 // Instance with trim sides and crown flag set
 export function fitAmenity(world, instance) {
   // An arch takes its plinth, water or air look from where it stands
   if (instance.family === ARCH_FAMILY) {
-    const av = archForm(instance);
+    const av = archOverFull(world, instance) ? ARCH_ON_PLINTH : archForm(instance);
     // Pipes over the stream keep off faces with a neighbour on the arch's floor
     const trim = av === ARCH_OVER_WATER ? trimOf(world, instance, instance.z) : 0;
     if (av === (instance.av || 0) && trim === (instance.trim || 0)) return instance;

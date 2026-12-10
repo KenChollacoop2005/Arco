@@ -82,7 +82,7 @@ test('every arch size and look prints as one watertight piece, upside down, keye
   }
 });
 
-test('an arch needs a wall at both ends on its own floor and an open gap under it', () => {
+test('an arch needs a wall at both ends on its own floor; Generate keeps the gap under it open, by hand anything may stand there', () => {
   for (const [name, modules] of Object.entries(STANDING)) assert.deepEqual(problemsOf(modules), [], name);
   // One wall missing, either end
   assert.equal(checkPlacement(worldFromModules([part(1, 'housing', 0, 0, 0, 2)]), arch(3, 1, 0, 0)).reason, 'An arch needs a wall at both ends, on its own floor');
@@ -91,10 +91,13 @@ test('an arch needs a wall at both ends on its own floor and an open gap under i
   assert.equal(checkPlacement(worldFromModules([part(1, 'housing', 0, 0, 0, 1), part(2, 'housing', 2, 0, 0, 1)]), arch(3, 1, 0, 1)).ok, false);
   // Turned along the gap it meets no walls
   assert.equal(checkPlacement(worldFromModules(STANDING.plinth1.slice(0, 2)), arch(3, 1, 0, 0, '1x1', 1)).ok, false);
-  // Something under an arch in the air, and something placed under one
+  // Something under an arch in the air, and something placed under one: Generate refuses, Build allows
   const walls = [part(1, 'housing', 0, 0, 0, 3), part(2, 'housing', 2, 0, 0, 3)];
   assert.equal(checkPlacement(worldFromModules([...walls, part(4, 'housing', 1, 0, 0)]), arch(3, 1, 0, 1)).reason, 'An arch needs an open gap under it');
-  assert.equal(checkPlacement(worldFromModules([...walls, arch(3, 1, 0, 1)]), part(4, 'housing', 1, 0, 0), { freeSides: true }).reason, 'That would close the gap under an arch');
+  assert.equal(checkPlacement(worldFromModules([...walls, arch(3, 1, 0, 1)]), part(4, 'housing', 1, 0, 0)).reason, 'That would close the gap under an arch');
+  assert.equal(checkPlacement(worldFromModules([...walls, part(4, 'housing', 1, 0, 0)]), arch(3, 1, 0, 1), { freeSides: true }).ok, true);
+  assert.equal(checkPlacement(worldFromModules([...walls, arch(3, 1, 0, 1)]), part(4, 'housing', 1, 0, 0), { freeSides: true }).ok, true);
+  assert.equal(checkPlacement(worldFromModules([...walls, part(4, 'planter', 1, 0, 0)]), arch(3, 1, 0, 1), { freeSides: true }).ok, true);
   // A module beside an arch never hangs from it
   assert.equal(checkPlacement(worldFromModules([part(1, 'housing', 0, 0, 0, 3), arch(3, 1, 0, 1)]), part(2, 'housing', 2, 0, 1), { freeSides: true }).reason, 'No support below');
 });
@@ -257,4 +260,74 @@ test('puzzles never place arches, in the site or the tray (Ken, Run H2)', () => 
   const puzzle = generatePuzzle('arch-51');
   assert.ok(!puzzle.site.some((instance) => instance.family === 'archway'), 'no arch in the site');
   assert.ok(!puzzle.tray.some((entry) => entry.variant.family === 'archway'), 'no arch in the tray');
+});
+
+// Raised arches over what stands under them, 1 to 3 cells
+const overCase = (gap, family, h = 1) => {
+  const fp = '1x' + gap;
+  const under = Array.from({ length: gap }, (unused, step) => part(10 + step, family, 1 + step, 0, 0, h));
+  return [part(1, 'housing', 0, 0, 0, h + 1), part(2, 'housing', gap + 1, 0, 0, h + 1), ...under, arch(3, 1, 0, h, fp)];
+};
+
+test('a raised arch over full modules takes the plinth look, over anything else the air look, and both hold up', async () => {
+  const RAPIER = await getRapier();
+  for (const gap of [1, 2, 3]) {
+    for (const [family, look] of [['housing', ARCH_ON_PLINTH], ['core', ARCH_ON_PLINTH], ['planter', ARCH_IN_AIR], ['garden', ARCH_IN_AIR]]) {
+      const modules = overCase(gap, family);
+      const name = `${gap} over ${family}`;
+      assert.deepEqual(problemsOf(modules), [], name);
+      const shown = fitModules(modules).find((instance) => instance.family === 'archway');
+      assert.equal(shown.av || 0, look, name);
+      const result = statusOf(modules);
+      assert.equal(result.status, 'pass', name);
+      const fallen = new Set(simulate(RAPIER, modules).fallen);
+      for (const instance of modules) if (result.modules.get(instance.id).status === 'pass') assert.ok(!fallen.has(instance.id), `${name}: ${instance.family} falls`);
+    }
+    // One cell short of full is air
+    const mixed = overCase(gap, 'housing');
+    mixed[2] = part(10, 'planter', 1, 0, 0);
+    assert.equal(fitModules(mixed).find((instance) => instance.family === 'archway').av, ARCH_IN_AIR, `${gap} with a planter`);
+    // A roofed module is not full
+    const roofed = overCase(gap, 'housing').map((instance) => (instance.id === 10 ? { ...instance, roof: true } : instance));
+    assert.equal(fitModules(roofed).find((instance) => instance.family === 'archway').av, ARCH_IN_AIR, `${gap} with a roofed module`);
+  }
+});
+
+test('under a plinth-look arch: a seeded door in a reveal on one pier, never at a port, and clutter along both piers with the middle clear', () => {
+  let doors = 0;
+  for (const fp of FAMILIES.archway.footprints) {
+    for (let seed = 1; seed <= 30; seed++) {
+      const variant = normalizeVariant({ family: 'archway', fp, h: 1, seed: seed * 131, mask: 0, roof: false });
+      const { ops, kit } = buildRecipe(variant, undefined, { forms: true });
+      const drawnBoxes = ops.filter((op) => ['woodStub', 'timberStub', 'darkStub', 'steelStub', 'rustStub', 'concreteStub'].includes(op.group));
+      const leaf = ops.filter((op) => op.group === 'woodStub' && op.shape.kind === 'box' && op.shape.max[2] - op.shape.min[2] > 3.9);
+      const reveal = ops.filter((op) => op.group === 'concreteStub');
+      if (reveal.length) {
+        doors++;
+        assert.equal(reveal.length, 3, `${fp} seed ${seed} jambs and head`);
+        assert.ok(ops.filter((op) => op.group === 'darkStub' && op.shape.kind === 'box' && op.shape.max[1] - op.shape.min[1] > 2).length >= 2, `${fp} seed ${seed} two strap hinges`);
+      }
+      // The middle third of the opening stays clear for its whole depth
+      const span = kit.W - 2 * (kit.inset + 4.5);
+      const mid = [kit.W / 2 - span / 6, kit.W / 2 + span / 6];
+      for (const op of drawnBoxes) {
+        const [low, high] = op.shape.kind === 'box' ? [op.shape.min[0], op.shape.max[0]] : [op.shape.center[0] - op.shape.radiusLow, op.shape.center[0] + op.shape.radiusLow];
+        assert.ok(high <= mid[0] || low >= mid[1], `${fp} seed ${seed} ${op.group} in the walkway`);
+      }
+      assert.ok(drawnBoxes.length > 6, `${fp} seed ${seed} has clutter`);
+      // Nothing drawn under it in the air or over water
+      for (const av of [ARCH_OVER_WATER, ARCH_IN_AIR]) {
+        const other = buildRecipe({ ...variant, av, wet: av === ARCH_OVER_WATER ? 1 : undefined }, undefined, { forms: true }).ops;
+        assert.ok(!other.some((op) => op.group === 'concreteStub' || op.group === 'woodStub'), `${fp} look ${av} no door`);
+      }
+      // A port on the door's face moves the door
+      if (reveal.length) {
+        const head = reveal.find((op) => op.shape.max[1] - op.shape.min[1] < 5 && op.shape.max[2] - op.shape.min[2] < 1);
+        const at = [(head.shape.min[0] + head.shape.max[0]) / 2, (head.shape.min[1] + head.shape.max[1]) / 2, 2];
+        const moved = buildRecipe(variant, undefined, { forms: true, ports: [{ position: at }] }).ops.filter((op) => op.group === 'concreteStub');
+        for (const op of moved) assert.ok(op.shape.max[1] < at[1] - 1.5 || op.shape.min[1] > at[1] + 1.5 || Math.abs((op.shape.min[0] + op.shape.max[0]) / 2 - at[0]) > 2.5, `${fp} seed ${seed} door at a port`);
+      }
+    }
+  }
+  assert.ok(doors > 60, `doors ${doors}`);
 });

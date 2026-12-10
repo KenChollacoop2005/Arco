@@ -126,9 +126,10 @@ function archWall(world, instance, [cellX, cellY]) {
 }
 
 // Reason an arch may not span here, or ''
-function archReason(world, instance, cells) {
+// Generate keeps the gap open; by hand anything may stand under
+function archReason(world, instance, cells, handPlaced) {
   if (!archEnds(cells, instance.rot).every((cell) => archWall(world, instance, cell))) return ARCH_END_REASON;
-  if (instance.z > 0 && cells.some(([cellX, cellY]) => moduleAt(world, cellX, cellY, instance.z - 1))) return ARCH_GAP_REASON;
+  if (!handPlaced && instance.z > 0 && cells.some(([cellX, cellY]) => moduleAt(world, cellX, cellY, instance.z - 1))) return ARCH_GAP_REASON;
   const others = [...world.modules.values()].filter((other) => other.id !== instance.id);
   const held = jointGroups(moduleItems([...others, instance], instanceCells)).some((group) => group.members.includes(instance.id));
   return held ? '' : ARCH_HOLD_REASON;
@@ -180,7 +181,7 @@ function overGap(world, instance) {
 }
 
 // Reason a module closes a bridge or arch gap, or ''
-function closesGap(world, instance, cells) {
+function closesGap(world, instance, cells, handPlaced) {
   const top = instance.z + instance.h;
   const mine = (cellX, cellY) => cells.some((cell) => cell[0] === cellX && cell[1] === cellY);
   const held = (cellX, cellY) => {
@@ -190,17 +191,22 @@ function closesGap(world, instance, cells) {
   for (const [cellX, cellY] of cells) {
     const above = moduleAt(world, cellX, cellY, top);
     if (!above || above.id === instance.id || above.z !== top) continue;
-    if (isArch(above)) return ARCH_CLOSE_REASON;
+    if (isArch(above)) {
+      if (handPlaced) continue;
+      return ARCH_CLOSE_REASON;
+    }
     if (!isDocked(above)) continue;
     if (instanceCells(above).every(([overX, overY]) => held(overX, overY))) return CLOSE_REASON;
   }
   return '';
 }
 
-function anythingAbove(world, instance, top) {
+// A hand placed arch stops the column: it carries what stands on it
+function anythingAbove(world, instance, top, archStops = false) {
   for (const [cellX, cellY] of instanceCells(instance)) {
     for (let level = instance.z + instance.h; level < top; level++) {
       const other = moduleAt(world, cellX, cellY, level);
+      if (other && archStops && isArch(other)) break;
       if (other && other.id !== instance.id) return true;
     }
   }
@@ -208,10 +214,12 @@ function anythingAbove(world, instance, top) {
 }
 
 // In the Arcology a plot may be shaded by pieces above it, never with one resting on it
-function capBelow(world, instance, strict, arcology = false) {
+function capBelow(world, instance, strict, arcology = false, archStops = false) {
+  if (archStops && isArch(instance)) return false;
   for (const [cellX, cellY] of instanceCells(instance)) {
     for (let level = instance.z - 1; level >= 0; level--) {
       const other = moduleAt(world, cellX, cellY, level);
+      if (other && archStops && isArch(other)) break;
       if (other && other.id !== instance.id && strictCap(other, strict) && !(arcology && isPlot(other))) return true;
     }
   }
@@ -314,7 +322,7 @@ export function checkPlacement(world, instance, options = {}) {
   const docked = isDocked(instance);
   // An arch bears on both end walls, never on what is under it
   if (isArch(instance)) {
-    const reason = archReason(world, instance, cells);
+    const reason = archReason(world, instance, cells, !!options.freeSides);
     if (reason) return { ok: false, reason };
   }
   const supports = isArch(instance) ? [] : supportsUnder(world, instance);
@@ -335,19 +343,20 @@ export function checkPlacement(world, instance, options = {}) {
     return { ok: false, reason: 'Needs support at both ends' };
   }
   const top = worldHeight(world) + 1;
-  if (strictCap(instance, options.strictCaps) && anythingAbove(world, instance, top)) {
+  if (strictCap(instance, options.strictCaps) && anythingAbove(world, instance, top, !!options.freeSides)) {
     return { ok: false, reason: 'Top level only' };
   }
-  if (capBelow(world, instance, options.strictCaps, !!options.arcology)) return { ok: false, reason: 'Nothing can sit over a cap' };
+  if (capBelow(world, instance, options.strictCaps, !!options.arcology, !!options.freeSides)) return { ok: false, reason: 'Nothing can sit over a cap' };
   if (!canSupport(instance)) {
     for (const [cellX, cellY] of cells) {
       const above = moduleAt(world, cellX, cellY, instance.z + instance.h);
-      if (above && above.id !== instance.id && above.z === instance.z + instance.h) {
+      // A hand placed arch bears on its walls, not on this
+      if (above && above.id !== instance.id && above.z === instance.z + instance.h && !(options.freeSides && isArch(above))) {
         return { ok: false, reason: 'Something rests on this spot' };
       }
     }
   }
-  const closes = closesGap(world, instance, cells);
+  const closes = closesGap(world, instance, cells, !!options.freeSides);
   if (closes) return { ok: false, reason: closes };
   const sides = sideConflict(world, instance, !!options.freeSides);
   if (sides) return { ok: false, reason: sides };
