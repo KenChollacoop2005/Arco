@@ -19,6 +19,13 @@ const SPROUT_COLOR = 0xb9cf9a; // a "?" seedling's pale leaves
 const TAG_MM = [1.6, 1.1, 2.6]; // "?" tag width, height and post height
 const RING_MM = [0.55, 0.85]; // slot ring inner and outer radius, share of half a pitch
 const RING_OPACITY = [0.35, 0.8]; // slot rings, plain and picked
+const STALK_TALL = 0.2; // each stalk's height change, either way
+const STALK_LEAN_DEG = 12; // most a stalk leans, in its own direction
+const STALK_JITTER_MM = 0.3; // most a loose stalk's base moves in the clump
+const STALK_TONE = 0.08; // each stalk's brightness and hue change, either way
+const PART_SIZE = 0.2; // each head, fruit or leaf's size change, either way
+const PART_TILT_DEG = 15; // most a head, fruit or leaf tilts
+const SEED_SPAN = 100; // per plant seed range fed to the shader
 
 const colorOf = (hex) => new THREE.Color(hex);
 
@@ -26,9 +33,21 @@ const colorOf = (hex) => new THREE.Color(hex);
 function soup() {
   const positions = [];
   const colors = [];
+  const stalks = [];
+  const bases = [];
+  const anchors = [];
+  // Current stalk: id (-1 never varies), part id (-1 none), loose base; its base and part anchor
+  let current = [0, -1, 0];
+  let base = [0, 0, 0];
+  let anchor = [0, 0, 0];
   const tri = (a, b, c, color) => {
     positions.push(...a, ...b, ...c);
-    for (let corner = 0; corner < 3; corner++) colors.push(color.r, color.g, color.b);
+    for (let corner = 0; corner < 3; corner++) {
+      colors.push(color.r, color.g, color.b);
+      stalks.push(...current);
+      bases.push(...base);
+      anchors.push(...anchor);
+    }
   };
   const quad = (a, b, c, d, color) => {
     tri(a, b, c, color);
@@ -37,10 +56,24 @@ function soup() {
   return {
     tri,
     quad,
+    // Start a stalk from its base; loose stalks may shift in the clump
+    stalk(id, at = [0, 0, 0], loose = true) {
+      current = [id, -1, loose ? 1 : 0];
+      base = at;
+      anchor = at;
+    },
+    // Start a head, fruit or leaf on the current stalk, sized and tilted about its anchor
+    part(id, at) {
+      current = [current[0], id, current[2]];
+      anchor = at;
+    },
     geometry() {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setAttribute('aStalk', new THREE.Float32BufferAttribute(stalks, 3));
+      geometry.setAttribute('aBase', new THREE.Float32BufferAttribute(bases, 3));
+      geometry.setAttribute('aAnchor', new THREE.Float32BufferAttribute(anchors, 3));
       geometry.computeVertexNormals();
       return geometry;
     },
@@ -96,7 +129,10 @@ function seedling(out, crop, rng) {
   const color = colorOf(crop.leaf);
   const turn = rng.next() * Math.PI;
   if (crop.form === 'grass' || crop.form === 'reed') {
-    for (let index = 0; index < 3; index++) blade(out, turn + index * 2.1, 0.3, SEEDLING_MM * 1.3, 0.18, color);
+    for (let index = 0; index < 3; index++) {
+      out.stalk(index);
+      blade(out, turn + index * 2.1, 0.3, SEEDLING_MM * 1.3, 0.18, color);
+    }
     return;
   }
   if (crop.form === 'caps') {
@@ -107,9 +143,13 @@ function seedling(out, crop, rng) {
     lump(out, [0, 0, 0], SEEDLING_MM * 0.6, 0.12, color, 7);
     return;
   }
+  const top = [0, 0, SEEDLING_MM * 0.6];
+  out.stalk(0, [0, 0, 0], false);
   post(out, [0, 0, 0], SEEDLING_MM * 0.6, 0.08, colorOf(STEM_COLOR));
-  leaf(out, [0, 0, SEEDLING_MM * 0.6], turn, 0.3, SEEDLING_MM, 0.35, color);
-  leaf(out, [0, 0, SEEDLING_MM * 0.6], turn + Math.PI, 0.3, SEEDLING_MM, 0.35, color);
+  out.part(0, top);
+  leaf(out, top, turn, 0.3, SEEDLING_MM, 0.35, color);
+  out.part(1, top);
+  leaf(out, top, turn + Math.PI, 0.3, SEEDLING_MM, 0.35, color);
 }
 
 // A crop's middle or grown form; grown adds its accent (heads, fruit, flowers)
@@ -125,48 +165,95 @@ function form(out, crop, size, grown, rng, detail) {
       const blades = count(7 + (hashString(crop.id) % 4));
       for (let index = 0; index < blades; index++) {
         const angle = turn + (index / blades) * Math.PI * 2;
+        out.stalk(index);
         blade(out, angle, height * 0.25, height * (0.8 + rng.next() * 0.2), 0.22, leafColor);
-        if (grown) post(out, [Math.cos(angle) * height * 0.22, Math.sin(angle) * height * 0.22, height * 0.75], height * 0.25, 0.22, accent);
+        const head = [Math.cos(angle) * height * 0.22, Math.sin(angle) * height * 0.22, height * 0.75];
+        out.part(0, [head[0], head[1], head[2] + height * 0.125]);
+        if (grown) post(out, head, height * 0.25, 0.22, accent);
       }
       break;
     }
     case 'stalk': {
+      out.stalk(0, [0, 0, 0], false);
       post(out, [0, 0, 0], height, 0.35, stem);
-      for (let index = 0; index < count(4); index++) leaf(out, [0, 0, height * (0.25 + index * 0.18)], turn + index * 2.3, height * 0.12, height * 0.35, 0.5, leafColor);
-      if (grown) for (let index = 0; index < 2; index++) lump(out, [Math.cos(turn + index * Math.PI) * 0.6, Math.sin(turn + index * Math.PI) * 0.6, height * 0.5], 0.5, height * 0.18, accent, 5);
+      for (let index = 0; index < count(4); index++) {
+        const at = [0, 0, height * (0.25 + index * 0.18)];
+        out.part(index, at);
+        leaf(out, at, turn + index * 2.3, height * 0.12, height * 0.35, 0.5, leafColor);
+      }
+      if (grown) for (let index = 0; index < 2; index++) {
+        const at = [Math.cos(turn + index * Math.PI) * 0.6, Math.sin(turn + index * Math.PI) * 0.6, height * 0.5];
+        out.part(10 + index, at);
+        lump(out, at, 0.5, height * 0.18, accent, 5);
+      }
       break;
     }
     case 'bush': {
-      for (let index = 0; index < count(3); index++) lump(out, [Math.cos(turn + index * 2.1) * height * 0.18, Math.sin(turn + index * 2.1) * height * 0.18, height * 0.35], height * 0.32, height * 0.55, leafColor);
-      if (grown) for (let index = 0; index < count(6); index++) lump(out, [Math.cos(turn + index * 1.1) * height * 0.33, Math.sin(turn + index * 1.1) * height * 0.33, height * (0.35 + (index % 3) * 0.15)], height * 0.08, height * 0.12, accent, 5);
+      for (let index = 0; index < count(3); index++) {
+        const [x, y] = [Math.cos(turn + index * 2.1) * height * 0.18, Math.sin(turn + index * 2.1) * height * 0.18];
+        out.stalk(index, [x, y, 0]);
+        lump(out, [x, y, height * 0.35], height * 0.32, height * 0.55, leafColor);
+      }
+      if (grown) for (let index = 0; index < count(6); index++) {
+        const at = [Math.cos(turn + index * 1.1) * height * 0.33, Math.sin(turn + index * 1.1) * height * 0.33, height * (0.35 + (index % 3) * 0.15)];
+        out.stalk(20 + index, at, false);
+        out.part(0, at);
+        lump(out, at, height * 0.08, height * 0.12, accent, 5);
+      }
       break;
     }
     case 'vine': {
+      out.stalk(0, [0, 0, 0], false);
       post(out, [0, 0, 0], height, 0.12, colorOf(TRUNK_COLOR));
-      for (let index = 0; index < count(5); index++) lump(out, [Math.cos(turn + index * 1.7) * 0.5, Math.sin(turn + index * 1.7) * 0.5, height * (0.15 + index * 0.17)], height * 0.16, height * 0.16, leafColor, 5);
-      if (grown) for (let index = 0; index < count(3); index++) lump(out, [Math.cos(turn + index * 2.4) * height * 0.22, Math.sin(turn + index * 2.4) * height * 0.22, height * 0.12], height * 0.14, height * 0.2, accent, 6);
+      for (let index = 0; index < count(5); index++) {
+        const at = [Math.cos(turn + index * 1.7) * 0.5, Math.sin(turn + index * 1.7) * 0.5, height * (0.15 + index * 0.17)];
+        out.part(index, at);
+        lump(out, at, height * 0.16, height * 0.16, leafColor, 5);
+      }
+      if (grown) for (let index = 0; index < count(3); index++) {
+        const at = [Math.cos(turn + index * 2.4) * height * 0.22, Math.sin(turn + index * 2.4) * height * 0.22, height * 0.12];
+        out.part(10 + index, at);
+        lump(out, at, height * 0.14, height * 0.2, accent, 6);
+      }
       break;
     }
     case 'leafy': {
-      for (let index = 0; index < count(7); index++) leaf(out, [0, 0, 0.1], turn + (index / 7) * Math.PI * 2, height * 0.8, height * 0.9, height * 0.28, index % 2 && grown ? accent : leafColor);
+      for (let index = 0; index < count(7); index++) {
+        out.stalk(index, [0, 0, 0.1]);
+        leaf(out, [0, 0, 0.1], turn + (index / 7) * Math.PI * 2, height * 0.8, height * 0.9, height * 0.28, index % 2 && grown ? accent : leafColor);
+      }
       break;
     }
     case 'root': {
-      for (let index = 0; index < count(5); index++) blade(out, turn + index * 1.25, height * 0.2, height, 0.3, leafColor);
+      for (let index = 0; index < count(5); index++) {
+        out.stalk(index);
+        blade(out, turn + index * 1.25, height * 0.2, height, 0.3, leafColor);
+      }
+      out.stalk(20, [0, 0, 0], false);
+      out.part(0, [0, 0, 0]);
       if (grown) lump(out, [0, 0, 0], height * 0.2, height * 0.22, accent, 6);
       break;
     }
     case 'reed': {
       for (let index = 0; index < count(5); index++) {
         const at = [Math.cos(turn + index * 1.3) * 0.5, Math.sin(turn + index * 1.3) * 0.5, 0];
-        post(out, at, height * (0.75 + 0.05 * index), 0.13, leafColor);
-        if (grown) lump(out, [at[0], at[1], height * (0.75 + 0.05 * index)], 0.35, 0.5, accent, 5);
+        const head = [at[0], at[1], height * (0.75 + 0.05 * index)];
+        out.stalk(index, at);
+        post(out, at, head[2], 0.13, leafColor);
+        out.part(0, head);
+        if (grown) lump(out, head, 0.35, 0.5, accent, 5);
       }
       break;
     }
     case 'flower': {
+      out.stalk(0, [0, 0, 0], false);
       post(out, [0, 0, 0], height, 0.13, stem);
-      for (let index = 0; index < count(3); index++) leaf(out, [0, 0, height * 0.2 * (index + 1)], turn + index * 2.1, height * 0.08, height * 0.3, height * 0.08, leafColor);
+      for (let index = 0; index < count(3); index++) {
+        const at = [0, 0, height * 0.2 * (index + 1)];
+        out.part(index, at);
+        leaf(out, at, turn + index * 2.1, height * 0.08, height * 0.3, height * 0.08, leafColor);
+      }
+      out.part(10, [0, 0, height]);
       if (grown) lump(out, [0, 0, height], height * 0.28, height * 0.08, accent, 8);
       else lump(out, [0, 0, height], height * 0.08, height * 0.1, leafColor, 5);
       break;
@@ -175,19 +262,32 @@ function form(out, crop, size, grown, rng, detail) {
       for (let index = 0; index < count(3); index++) {
         const at = [Math.cos(turn + index * 2.1) * height * 0.35, Math.sin(turn + index * 2.1) * height * 0.35, 0];
         const tall = height * (0.6 + 0.2 * (index % 2));
+        out.stalk(index, at);
         post(out, at, tall, 0.18, leafColor);
+        out.part(0, [at[0], at[1], tall]);
         lump(out, [at[0], at[1], tall], height * (grown ? 0.35 : 0.18), height * 0.18, grown ? accent : leafColor, 7);
       }
       break;
     }
     case 'tree': {
+      out.stalk(0, [0, 0, 0], false);
       post(out, [0, 0, 0], height * 0.55, 0.35, colorOf(TRUNK_COLOR));
       lump(out, [0, 0, height * 0.65], height * 0.38, height * 0.45, leafColor, 7);
-      if (grown) for (let index = 0; index < count(6); index++) lump(out, [Math.cos(turn + index * 1.05) * height * 0.33, Math.sin(turn + index * 1.05) * height * 0.33, height * (0.6 + (index % 2) * 0.12)], height * 0.06, height * 0.08, accent, 5);
+      if (grown) for (let index = 0; index < count(6); index++) {
+        const at = [Math.cos(turn + index * 1.05) * height * 0.33, Math.sin(turn + index * 1.05) * height * 0.33, height * (0.6 + (index % 2) * 0.12)];
+        out.part(index, at);
+        lump(out, at, height * 0.06, height * 0.08, accent, 5);
+      }
       break;
     }
     case 'pad': {
-      for (let index = 0; index < count(3); index++) lump(out, [Math.cos(turn + index * 2.1) * height * 0.45, Math.sin(turn + index * 2.1) * height * 0.45, 0], height * 0.35, 0.12, leafColor, 8);
+      for (let index = 0; index < count(3); index++) {
+        const at = [Math.cos(turn + index * 2.1) * height * 0.45, Math.sin(turn + index * 2.1) * height * 0.45, 0];
+        out.stalk(index, at);
+        lump(out, at, height * 0.35, 0.12, leafColor, 8);
+      }
+      out.stalk(20, [0, 0, 0.2], false);
+      out.part(0, [0, 0, 0.2]);
       if (grown) lump(out, [0, 0, 0.2], height * 0.2, height * 0.35, accent, 6);
       break;
     }
@@ -225,11 +325,44 @@ function plantMaterial() {
       .replace('#include <common>', `#include <common>
 uniform float uTime;
 uniform float uEffects;
-attribute float aPhase;`)
+attribute float aPhase;
+attribute float aSeed;
+attribute vec3 aStalk;
+attribute vec3 aBase;
+attribute vec3 aAnchor;
+float stalkHash(float salt) { return fract(sin(aSeed * 12.9898 + salt * 78.233) * 43758.5453); }
+mat3 stalkTip(float angle, float toward) {
+  vec3 pivot = vec3(-sin(toward), cos(toward), 0.0);
+  float c = cos(angle);
+  float s = sin(angle);
+  float t = 1.0 - c;
+  return mat3(t * pivot.x * pivot.x + c, t * pivot.x * pivot.y, -s * pivot.y,
+    t * pivot.x * pivot.y, t * pivot.y * pivot.y + c, s * pivot.x,
+    s * pivot.y, -s * pivot.x, c);
+}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>
+float stalkSalt = aStalk.x * 7.13;
+float partSalt = stalkSalt + aStalk.y * 3.71 + 11.0;
+float stalkVaries = step(0.0, aStalk.x);
+float isPart = step(0.0, aStalk.y) * stalkVaries;
+float stalkTall = 1.0 + (stalkHash(stalkSalt + 1.0) * 2.0 - 1.0) * ${STALK_TALL.toFixed(3)} * stalkVaries;
+mat3 stalkLean = stalkTip(stalkHash(stalkSalt + 2.0) * ${((STALK_LEAN_DEG * Math.PI) / 180).toFixed(4)} * stalkVaries, stalkHash(stalkSalt + 3.0) * 6.2832);
+vec2 stalkShift = (vec2(stalkHash(stalkSalt + 4.0), stalkHash(stalkSalt + 5.0)) * 2.0 - 1.0) * ${STALK_JITTER_MM.toFixed(3)} * aStalk.z * stalkVaries;
+float partSize = 1.0 + (stalkHash(partSalt + 1.0) * 2.0 - 1.0) * ${PART_SIZE.toFixed(3)} * isPart;
+mat3 partTilt = stalkTip(stalkHash(partSalt + 2.0) * ${((PART_TILT_DEG * Math.PI) / 180).toFixed(4)} * isPart, stalkHash(partSalt + 3.0) * 6.2832);
+float stalkBright = 1.0 + (stalkHash(stalkSalt + 7.0) * 2.0 - 1.0) * ${STALK_TONE.toFixed(3)};
+float stalkHue = (stalkHash(stalkSalt + 8.0) * 2.0 - 1.0) * ${STALK_TONE.toFixed(3)};
+vColor.rgb *= stalkBright * vec3(1.0 + stalkHue, 1.0, 1.0 - stalkHue);`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+objectNormal = stalkLean * (partTilt * objectNormal);`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec3 stalkPoint = aAnchor + partTilt * ((position - aAnchor) * partSize) - aBase;
+stalkPoint.z *= stalkTall;
+transformed = aBase + vec3(stalkShift, 0.0) + stalkLean * stalkPoint;
 float plantWeight = min(1.0, position.z * ${SWAY_PER_MM.toFixed(3)});
-transformed.x += sin(uTime * ${SWAY_SPEED.toFixed(3)} + aPhase) * ${PLANT_SWAY_MM.toFixed(3)} * plantWeight * uEffects;
-transformed.y += cos(uTime * ${(SWAY_SPEED * 0.8).toFixed(3)} + aPhase * 1.3) * ${(PLANT_SWAY_MM * 0.6).toFixed(3)} * plantWeight * uEffects;`);
+float stalkPhase = aPhase + stalkHash(stalkSalt + 6.0) * 6.2832;
+transformed.x += sin(uTime * ${SWAY_SPEED.toFixed(3)} + stalkPhase) * ${PLANT_SWAY_MM.toFixed(3)} * plantWeight * uEffects;
+transformed.y += cos(uTime * ${(SWAY_SPEED * 0.8).toFixed(3)} + stalkPhase * 1.3) * ${(PLANT_SWAY_MM * 0.6).toFixed(3)} * plantWeight * uEffects;`);
   };
   return material;
 }
@@ -255,6 +388,7 @@ export function createPlants(view, light = false) {
         const pale = { ...crop, leaf: SPROUT_COLOR };
         if (stage === 'grown') lump(out, [0, 0, 1.4], 0.9, 1.6, colorOf(SPROUT_COLOR), 6);
         seedling(out, pale, rng);
+        out.stalk(-1, [0, 0, 0], false);
         post(out, [0.9, 0, 0], TAG_MM[2], 0.07, colorOf(TRUNK_COLOR));
       } else if (stage === 'seedling') seedling(out, crop, rng);
       else form(out, crop, stage === 'grown' ? 1 : MIDDLE_SHARE, stage === 'grown', rng, detail);
@@ -289,6 +423,7 @@ export function createPlants(view, light = false) {
       for (const bucket of buckets.values()) {
         const mesh = new THREE.InstancedMesh(geometryOf(bucket.crop, bucket.stage, bucket.sprout), material, bucket.list.length);
         const phases = new Float32Array(bucket.list.length);
+        const seeds = new Float32Array(bucket.list.length);
         bucket.list.forEach((plant, index) => {
           const rng = makeRng(plant.seed >>> 0);
           const scale = SCALE_RANGE[0] + (SCALE_RANGE[1] - SCALE_RANGE[0]) * rng.next();
@@ -304,10 +439,12 @@ export function createPlants(view, light = false) {
           const shift = 1 + (rng.next() * 2 - 1) * HUE_JITTER;
           mesh.setColorAt(index, new THREE.Color(shift, 1 + (rng.next() * 2 - 1) * HUE_JITTER, 2 - shift));
           phases[index] = rng.next() * Math.PI * 2;
+          seeds[index] = rng.next() * SEED_SPAN;
           if (bucket.sprout) tags.push(position);
         });
         mesh.geometry = mesh.geometry.clone();
         mesh.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+        mesh.geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
         mesh.castShadow = true;
         group.add(mesh);
       }
