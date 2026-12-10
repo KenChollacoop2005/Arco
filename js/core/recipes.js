@@ -14,7 +14,7 @@ import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
-import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP } from './amenityfit.js';
+import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN } from './amenityfit.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cut overshoot past a face
@@ -60,7 +60,6 @@ const RAMP_LIP_MM = 1.5; // ramp low end
 const STEP_COUNT_PER_CELL = 5; // steps across one cell
 const CLIMB_RAIL_MM = 6; // railing top over the nosings or the slope
 const RAMP_CURB_MM = 2.5; // ramp curb above the slope, plain body
-const STAIR_OPEN_INSET_MM = 3.5; // a flight narrows this much on each open side
 const STAIR_JOIN_GAP_MM = 0.2; // a flight's edge stops this short of a wall or the next flight
 const HANDRAIL_MM = [0.35, 5.5, 0.28]; // metal handrail: tube half thickness, height over the nosings, post half width
 const HANDRAIL_POSTS = 3; // handrail posts per flight
@@ -258,29 +257,34 @@ function handrail(kit, across, from, to) {
   }
 }
 
-// Steps fitted to their sides: open sides narrow with a railing, walls and joined flights widen
-function fittedSteps(kit, count, tread, rise, top) {
+// Steps fitted to their sides: open sides keep the usual edge and a railing, walls and joined flights widen
+function fittedSteps(kit, count, tread, rise) {
   const clear = kit.clear;
   const joins = kit.joins;
   const sideOf = (local, seam) => (joins & seam ? 'seam' : (kit.trim >> local) & 1 ? 'wall' : 'open');
   const right = sideOf(3, STAIR_SEAM_RIGHT);
   const left = sideOf(1, STAIR_SEAM_LEFT);
-  const edge = (side, outer, inward) => (side === 'open' ? outer + inward * (clear + STAIR_OPEN_INSET_MM) : outer + inward * STAIR_JOIN_GAP_MM);
-  const from = edge(right, 0, 1);
-  const to = edge(left, kit.D, -1);
-  for (let step = 0; step < count; step++) kit.add('concrete', box(clear + step * tread, from, 0, top, to, (step + 1) * rise));
-  // Railing line over the nosings; a flight that runs on keeps climbing to its top edge
+  const from = right === 'open' ? clear : STAIR_JOIN_GAP_MM;
+  const to = left === 'open' ? kit.D - clear : kit.D - STAIR_JOIN_GAP_MM;
+  // A run continues into the next flight with no gap at either end
+  const runsUp = (joins & STAIR_RUN_UP) !== 0;
+  const runsDown = (joins & STAIR_RUN_DOWN) !== 0;
+  const foot = runsDown ? STAIR_JOIN_GAP_MM : clear;
+  const top = kit.W - kit.inset;
+  for (let step = 0; step < count; step++) kit.add('concrete', box(step === 0 ? foot : clear + step * tread, from, 0, top, to, (step + 1) * rise));
+  // Railing line over the nosings, carried on along the slope where the run goes on
   const last = clear + (count - 1) * tread;
-  const runs = (joins & STAIR_RUN_UP) !== 0;
-  const end = runs ? kit.H + ((top - last) * rise) / tread : kit.H;
-  const rail = [[clear, 0], [top, 0], [top, end + CLIMB_RAIL_MM], [last, kit.H + CLIMB_RAIL_MM], [clear, rise + CLIMB_RAIL_MM]];
+  const slope = (x) => rise + ((x - clear) * rise) / tread;
+  const start = runsDown ? slope(foot) : rise;
+  const end = runsUp ? slope(top) : kit.H;
+  const rail = [[foot, 0], [top, 0], [top, end + CLIMB_RAIL_MM], ...(runsUp ? [] : [[last, kit.H + CLIMB_RAIL_MM]]), [foot, start + CLIMB_RAIL_MM]];
   if (right === 'open') railAt(kit, true, [from, from + THIN_MM], rail);
   if (left === 'open') railAt(kit, true, [to - THIN_MM, to], rail);
   // Handrails: down the middle between two walls, and on each seam with the next flight
-  const foot = [clear + tread / 2, rise];
-  const head = runs ? [top, end] : [last + tread / 2, kit.H];
-  if (left === 'wall' && right === 'wall') handrail(kit, kit.D / 2, foot, head);
-  if (left === 'seam') handrail(kit, kit.D, foot, head);
+  const low = [runsDown ? foot : clear + tread / 2, runsDown ? start : rise];
+  const high = runsUp ? [top, end] : [last + tread / 2, kit.H];
+  if (left === 'wall' && right === 'wall') handrail(kit, kit.D / 2, low, high);
+  if (left === 'seam') handrail(kit, kit.D, low, high);
 }
 
 // Soffit cut under a bridge gap: an arc rising to its middle
@@ -1002,7 +1006,7 @@ const RECIPES = {
     const top = kit.W - kit.inset;
     // Mesh builds fit the flight to its sides
     if (kit.forms) {
-      fittedSteps(kit, count, tread, rise, top);
+      fittedSteps(kit, count, tread, rise);
       return;
     }
     for (let step = 0; step < count; step++) {
