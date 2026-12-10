@@ -2,6 +2,7 @@ import { CROP_STAGES, RESIDENT_LIKE_CELLS } from '../config.js';
 import { COPY } from './copy.js';
 import { isPlot, slotLayout, plotTypeOf, isWetType } from '../core/plots.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
+import { confettiPuff, cssColor } from './confetti.js';
 
 // Garden mode: plots are the only clickable things, the camera glides between them, a seed stays held like a brush
 const STRIP_GAP_PX = 36; // seed strip sits this far under the plot on screen
@@ -9,6 +10,8 @@ const STRIP_EDGE_PX = 12; // seed strip keeps this far from the stage edges
 const TIP_OFFSET_PX = 14; // hover tip offset from the pointer
 const SLOT_HIT_SHARE = 0.6; // slot picked within this share of its pitch
 const TIERS = [1, 2, 3, 4, 5]; // tier filter buttons past All
+const REVEAL_LIFT_SHARE = 0.6; // puff sits this share of the crop's height over the slot
+const REVEAL_POP_MS = 420; // new seed icon pop, then its puff
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const PRESS_TYPES = ['radio', 'checkbox', 'button']; // inputs that never take typed keys
 const typing = (target) => TYPING_TAGS.includes(target.tagName) && !(target.tagName === 'INPUT' && PRESS_TYPES.includes(target.type));
@@ -76,6 +79,7 @@ export function setupGarden(app, hooks) {
   let tier = 0;
   let search = '';
   let dragging = null;
+  let fresh = null;
   const strip = node('div', 'seed-strip');
   strip.id = 'seedStrip';
   strip.hidden = true;
@@ -221,7 +225,10 @@ export function setupGarden(app, hooks) {
     const slot = farm().slotAt(instance.pid, index);
     const garden = farm().gardenOf(instance);
     if (slot && slot.q === 1 && growthOf(slot, farm().now(), garden.pa) >= 1) {
-      hooks.claim(instance, index);
+      const known = farm().known().includes(slot.c);
+      Promise.resolve(hooks.claim(instance, index)).then((data) => {
+        if (data && data.found && !known) revealed(instance, index, data.crop);
+      }, () => {});
       return true;
     }
     picked = index;
@@ -229,6 +236,41 @@ export function setupGarden(app, hooks) {
     showSlots();
     renderStrip();
     return true;
+  }
+
+  // Screen point of a world point on the stage
+  function screenOf(point) {
+    const stage = hooks.canvas.getBoundingClientRect();
+    const ndc = point.project(hooks.rig.camera);
+    return [stage.left + ((ndc.x + 1) / 2) * stage.width, stage.top + ((1 - ndc.y) / 2) * stage.height];
+  }
+
+  // A new crop: a puff on the plant, then its seed pops into the strip with its own puff
+  function revealed(instance, index, cropId) {
+    const crop = cropById(cropId);
+    const box = hooks.moduleView.boxOf(instance.id);
+    const slot = slotLayout(instance)[index];
+    if (!crop || !box || !slot) return;
+    const colors = [cssColor(crop.leaf), cssColor(crop.accent)];
+    const point = box.min.clone().set(slot.x, slot.y, slot.z + crop.height * REVEAL_LIFT_SHARE);
+    confettiPuff(...screenOf(point), colors);
+    if (!active() || strip.hidden) return;
+    if (tier !== 0 && tier !== Math.max(1, crop.tier)) tier = 0;
+    if (search && !cropName(cropId).toLowerCase().includes(search.trim().toLowerCase())) search = '';
+    fresh = cropId;
+    renderStrip();
+    const button = strip.querySelector(`.seed-list [data-crop="${cropId}"]`);
+    if (!button) return;
+    const list = button.parentElement;
+    const [left, right] = [button.offsetLeft - list.offsetLeft, button.offsetLeft - list.offsetLeft + button.offsetWidth];
+    if (left < list.scrollLeft || right > list.scrollLeft + list.clientWidth) list.scrollLeft = left - (list.clientWidth - button.offsetWidth) / 2;
+    setTimeout(() => {
+      fresh = null;
+      const shown = strip.querySelector(`.seed-list [data-crop="${cropId}"]`);
+      if (!shown) return;
+      const rect = shown.getBoundingClientRect();
+      confettiPuff(rect.left + rect.width / 2, rect.top + rect.height / 3, colors);
+    }, REVEAL_POP_MS);
   }
 
   // Right click takes out the plant under the pointer
@@ -305,8 +347,9 @@ export function setupGarden(app, hooks) {
 
   function seedButton(id) {
     const crop = cropById(id);
-    const button = node('button', 'seed-item');
+    const button = node('button', id === fresh ? 'seed-item seed-new' : 'seed-item');
     button.type = 'button';
+    button.dataset.crop = id;
     button.setAttribute('aria-pressed', String(seed === id));
     button.title = `${cropName(id)}, ${timeText(crop.growMs)}`;
     button.append(cropIcon(id), node('span', 'seed-name', cropName(id)), node('span', 'seed-time', timeText(crop.growMs)));

@@ -1490,6 +1490,19 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .seed-item:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
 .seed-recent .seed-item { grid-template-columns: auto; padding: 2px; }
 .seed-recent .seed-name, .seed-recent .seed-time { display: none; }
+/* New crop: icon pops in; confetti puffs on the plant and the strip */
+.seed-item.seed-new svg { animation: seed-pop 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes seed-pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.confetti { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 60; }
+.confetti-bit { position: absolute; left: 0; top: 0; border-radius: 1px; opacity: 0; animation: confetti-puff var(--puff-ms) cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+@keyframes confetti-puff {
+  0% { transform: translate(0, 0) rotate(0deg) scale(0.5); opacity: 1; }
+  40% { transform: translate(calc(var(--dx) * 0.75), var(--rise)) rotate(calc(var(--spin) * 0.5)) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(0.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seed-item.seed-new svg { animation: none; }
+}
 .seed-name { font-size: 11px; line-height: 1.15; text-align: center; }
 .seed-time { font: 400 10px/1 var(--font-mono); color: var(--ink-soft); }
 .seed-note { margin: 0; font-size: 12px; color: var(--warn); }
