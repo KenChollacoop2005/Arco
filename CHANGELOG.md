@@ -2,6 +2,17 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.9 (Dec 10, 2026)
+
+- Arches: a thick concrete arch spans a 1, 2 or 3 cell gap between two modules on the same floor, with a flat deck you can keep building on. On the plinth it stands on piers. Over the stream it gets runoff pipes, moss and stains at the waterline. Up in the air it has no piers and keys into its neighbours. The 1 and 2 cell arches are in the Arcology Decor tab; the 3 cell arch unlocks later. Sandbox builds and new puzzle sites can use arches too.
+- Stairs fit their surroundings: a flight widens to a wall beside it, gets a handrail between two walls, and joins the flights next to it and above it without gaps.
+- The Arcology plinth is one ring of cells wider.
+- New mid tier sources: a solar array and a cistern. Scrappy, mid and high sources now give 1, 3 and 8 units.
+- New residents and pieces show up in your Arcology as soon as you get them, without reloading.
+- The Arcology side panel shows supply needed against supplied, and a module's needs and what reaches it. The Residents tray has Housed, Unhoused and With perks tabs, a search and a rarity menu.
+- Housed residents are marked on their tray cards. The 3 cell bridge is locked for now.
+- The PLAYER ONE pin uses a new hand-drawn jellyfish.
+
 ## 0.4.8 (Dec 10, 2026)
 
 - A "?" seedling's crop is settled the moment it sprouts. After that it grows into that crop whatever happens around it, and revealing it only needs its own grow time. Seedlings that were stuck in saved plans can be revealed again.
