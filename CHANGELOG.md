@@ -2,6 +2,13 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.5 (Dec 9, 2026)
+
+- Plot ports now sit flush in the side of the bed, low down, with nothing behind them. Each bed shows a few ports for its size: one for a single plot, two for a 2x2, three for a 3x3, at most four, plus the same number of power ports on hydroponics. When plots join or split the ports move, and a line to a port that goes away is removed with a short note.
+- Joined beds of any shape look hand-made: every outside corner is cut or rounded, inside corners get a short diagonal, and long sides wave a little.
+- More and bigger odds and ends around beds, farm plots included.
+- Locked Build tray cards keep their Brick cost readable and show when they unlock only when you hover.
+
 ## 0.4.4 (Dec 9, 2026)
 
 - Plot ports now sit on small fittings on every side of a plot at one height, in place of the tall tap post. A port that a neighbour covers is hidden, and a line drawn to it is removed with a short note.
