@@ -11,7 +11,7 @@ export const KIND_SPIN_X = 5; // turns about a local x axle
 export const KIND_SPIN_Y = 6; // turns about a local y axle
 
 // Detail groups whose faces show a cell grid, as vertex meta y
-export const PANEL_GROUPS = ['solar'];
+export const PANEL_GROUPS = ['solar', 'solarFaded'];
 export const PANEL_MARK = 1; // meta y of a panel vertex
 
 // Group fields: color, kind, printed
@@ -60,6 +60,7 @@ export const GROUPS = {
   woodStub: [0x8c6c4a, KIND_DETAIL, false],
   hazardStub: [0xe0ae1a, KIND_DETAIL, false],
   darkStub: [0x3a3734, KIND_DETAIL, false],
+  solarFaded: [0x4a5d7a, KIND_DETAIL, true], // sun-faded old panel cells
   // Amenity life layer by category, render only
   ...Object.fromEntries(Object.entries(AMENITY_COLOURS).map(([name, colour]) => [name, [colour, KIND_DETAIL, false]])),
   // Seeded tone shifts of the same colours

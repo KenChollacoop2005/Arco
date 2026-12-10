@@ -19,8 +19,9 @@ const HOSE_MM = 0.45; // hose half width
 const BARREL_MM = [2.4, 7]; // spare barrel radius and height
 const BUCKET_MM = [1.4, 2.6]; // bucket radius and height
 const TYRE_MM = [2.6, 1.2]; // tyre radius and height
+const JUNK_GAP_MM = 0.3; // junk stays this far under a panel
 const JUNK_CHANCE = { drum: 0.5, tarp: 0.4, tyre: 0.35, barrel: 0.55, bucket: 0.5 }; // odds of each odd extra, by look
-const PANEL_GROUPS = ['solar', 'solar', 'tinBlue']; // cells, one in three a faded old panel
+const PANEL_GROUPS = ['solar', 'solar', 'solarFaded']; // cells, one in three a faded old panel
 const FRAME_GROUPS = ['tinGrey', 'steel', 'rust']; // mismatched panel frames
 const PALLET_GROUPS = ['wood', 'wood', 'rust', 'tinGrey']; // boards, some swapped for scrap sheet
 const DRUM_GROUPS = ['tinBlue', 'rust', 'paintTeal', 'steel']; // drum paint
@@ -62,21 +63,28 @@ function batteryBox(kit) {
   kit.add('soot', box(east - depth + 0.6, middle + width / 2 - 2, height - SINK_MM, east - depth + 1.6, middle + width / 2 - 1, height + 0.8));
 }
 
-// Odd salvage round the edges: a drum, a tarp heap, a tyre
-function junk(kit, spots) {
+// Odd salvage round the edges: a drum, a tarp heap, a tyre; fits(x, y, radius, top) says whether a spot is clear
+function junk(kit, spots, fits = () => true) {
   const free = kit.rng.shuffle([...spots]);
+  const spotFor = (radius, top) => {
+    const index = free.findLastIndex(([x, y]) => fits(x, y, radius, top));
+    return index < 0 ? null : free.splice(index, 1)[0];
+  };
   if (kit.rng.chance(JUNK_CHANCE.drum) && free.length) {
-    const [x, y] = free.pop();
-    kit.add('rust', cyl(x, y, 0, BARREL_MM[1], BARREL_MM[0], BARREL_MM[0], 10));
-    kit.add('soot', cyl(x, y, BARREL_MM[1] - SINK_MM, BARREL_MM[1] + 0.3, BARREL_MM[0] * 0.9, BARREL_MM[0] * 0.9, 10));
+    const spot = spotFor(BARREL_MM[0], BARREL_MM[1] + 0.3);
+    if (spot) {
+      const [x, y] = spot;
+      kit.add('rust', cyl(x, y, 0, BARREL_MM[1], BARREL_MM[0], BARREL_MM[0], 10));
+      kit.add('soot', cyl(x, y, BARREL_MM[1] - SINK_MM, BARREL_MM[1] + 0.3, BARREL_MM[0] * 0.9, BARREL_MM[0] * 0.9, 10));
+    }
   }
   if (kit.rng.chance(JUNK_CHANCE.tyre) && free.length) {
-    const [x, y] = free.pop();
-    kit.add('soot', cyl(x, y, 0, TYRE_MM[1], TYRE_MM[0], TYRE_MM[0] * 0.95, 12));
+    const spot = spotFor(TYRE_MM[0], TYRE_MM[1]);
+    if (spot) kit.add('soot', cyl(spot[0], spot[1], 0, TYRE_MM[1], TYRE_MM[0], TYRE_MM[0] * 0.95, 12));
   }
   if (kit.rng.chance(JUNK_CHANCE.tarp) && free.length) {
-    const [x, y] = free.pop();
-    kit.add('tarpTerracotta', cyl(x, y, 0, 1.6, 2.6, 1.2, 7, kit.rng.range(0, 40)));
+    const spot = spotFor(2.6, 1.6);
+    if (spot) kit.add('tarpTerracotta', cyl(spot[0], spot[1], 0, 1.6, 2.6, 1.2, 7, kit.rng.range(0, 40)));
   }
 }
 
@@ -89,6 +97,7 @@ function scrapsolar(kit) {
   const count = kit.rng.int(...PANEL_COUNT);
   let y = kit.clear + 0.6;
   const room = kit.D - kit.clear - 0.6;
+  const panels = [];
   for (let index = 0; index < count && y < room - 3; index++) {
     const width = Math.min(room - y, kit.rng.range(...PANEL_SIZE_MM[1]) * (count === 1 ? 1.8 : 1));
     const depth = Math.min(east - west, kit.rng.range(...PANEL_SIZE_MM[0]) * (count === 1 ? 1.4 : 1));
@@ -103,13 +112,19 @@ function scrapsolar(kit) {
     // Each prop stops at the panel's underside over its far edge, so it never pokes through
     const propY = y + width * kit.rng.range(0.3, 0.7);
     const under = (x) => base - PANEL_FRAME_MM / 2 + (rise * (to - x)) / depth + SINK_MM;
+    panels.push({ from, to, south: y, north: y + width, under });
     if (kit.rng.chance(0.5)) kit.add('wood', box(from + 0.4, propY - STICK_MM, base, from + 0.4 + STICK_MM * 2, propY + STICK_MM, under(from + 0.4 + STICK_MM * 2)));
     else kit.add('concrete', box(from + 0.2, propY - 1.2, base, from + 2.2, propY + 1.2, under(from + 2.2)));
     y += width + kit.rng.range(0.4, 1.6);
   }
   // Cable to the box, laid over the pallet
   kit.add('soot', box(east - 2, kit.D / 2 - 0.3, PALLET_TOP_MM - SINK_MM, kit.W - kit.clear - BOX_MM[0] + SINK_MM, kit.D / 2 + 0.3, PALLET_TOP_MM + 0.4));
-  junk(kit, [[kit.clear + 2.6, kit.clear + 2.6], [kit.clear + 2.6, kit.D - kit.clear - 2.6]]);
+  // Junk never pokes through a panel: a spot is clear when nothing reaches the panel's underside over it
+  const fits = (x, y, radius, top) => panels.every((panel) => {
+    if (x + radius < panel.from || x - radius > panel.to || y + radius < panel.south || y - radius > panel.north) return true;
+    return top + JUNK_GAP_MM <= panel.under(Math.min(panel.to, x + radius)) - SINK_MM;
+  });
+  junk(kit, [[kit.clear + 2.6, kit.clear + 2.6], [kit.clear + 2.6, kit.D - kit.clear - 2.6]], fits);
 }
 
 // Scrappy water catcher: a tarp on poles funnels rain into an open drum; a hose and spare barrel
