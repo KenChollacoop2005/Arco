@@ -2,6 +2,13 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.8 (Dec 10, 2026)
+
+- A "?" seedling's crop is settled the moment it sprouts. After that it grows into that crop whatever happens around it, and revealing it only needs its own grow time. Seedlings that were stuck in saved plans can be revealed again.
+- The PLAYER ONE jellyfish is redrawn: a tilted ribbed bell, ruffled frills and long drifting tentacles. The pin now moves only when you drag it, and its sleeve has no hard lines.
+- Pencil marks and paper fibres on badge backgrounds stay clear of the badge itself.
+- Scrappy solar panels: the faded old panel now shows its cells, and a barrel, tyre or tarp heap no longer pokes through a panel.
+
 ## 0.4.7 (Dec 9, 2026)
 
 - The stream now runs in a channel sunk into the plinth. Where it starts, it comes out from under a flush concrete lintel through a dark culvert opening with a small steel grate, a little foam and a wet stain on the walls. Nothing stands up above the deck any more.
