@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.6 (Dec 9, 2026)
+
+- Account settings scrolls on smaller screens, so every section and Delete my account can be reached.
+- The Played stat on the player sheet says "puzzles" underneath, so all six stats line up.
+- The APPROVED stamp on the Permit Delivery slip tilts less and stays clear of the Open now and Keep for later buttons.
+- The stream runs right to the edge of the plinth and pours over the lip into its waterfall. Where it starts, the water comes out of a small concrete culvert.
+- Owned pieces in the Collection show as picture cards like saved designs, with the rarity as a small tag in the corner.
+- Needs now read "covered" and wants and dreams read "done" instead of "met".
+
 ## 0.4.5 (Dec 9, 2026)
 
 - Plot ports now sit flush in the side of the bed, low down, with nothing behind them. Each bed shows a few ports for its size: one for a single plot, two for a 2x2, three for a 3x3, at most four, plus the same number of power ports on hydroponics. When plots join or split the ports move, and a line to a port that goes away is removed with a short note.
