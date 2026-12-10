@@ -129,7 +129,8 @@ export const NOTEBOOK_FLECKS = [10, 22]; // recycled flecks
 export const CARD_KRAFT = [[176, 196], [134, 152], [88, 104]]; // kraft card red, green, blue ranges
 export const CARD_VELVET = ['#1f2f5c', '#24483a', '#5c1f2c', '#3e2752', '#1d4a52']; // velvet card colours
 export const CARD_VELVET_CHANCE = 0.5; // share of players whose cards are velvet
-export const CARD_CRINKLES = [1, 2]; // crinkle highlights in the sleeve
+export const CARD_CRINKLES = [1, 2]; // soft crinkle bands in the sleeve
+export const CARD_CRINKLE_LENGTH = [60, 100]; // crinkle band length range, units
 
 const toneOf = (rng, ranges) => `rgb(${ranges.map(([low, high]) => Math.round(rng.range(low, high))).join(', ')})`;
 // A spot away from the badge in the middle
@@ -210,7 +211,7 @@ export function notebookPage(key) {
   return { box: [m, m, w - m, h - m], grid, spacing, margin, hole, smudge, print, flecks, tone: toneOf(rng, NOTEBOOK_TONE), tilt: round(rng.range(-SCRAP_TILT_DEG, SCRAP_TILT_DEG)) };
 }
 
-// Retail pin card: kraft or velvet by player, a hanging slot, a small ARCO mark, a clear sleeve with crinkles
+// Retail pin card: kraft or velvet by player, a hanging slot, a small ARCO mark, a clear sleeve with soft crinkle bands
 export function pinCard(key, playerKey) {
   const owner = sketchRng(`card:${playerKey}`);
   const velvet = owner.next() < CARD_VELVET_CHANCE;
@@ -220,14 +221,9 @@ export function pinCard(key, playerKey) {
   const m = SCRAP_MARGIN;
   const box = [m + 4, m, w - m - 4, h - m];
   const sleeve = [box[0] + 16, box[1] + 50, box[2] - 16, box[3] - 30];
-  const crinkles = Array.from({ length: between(rng, CARD_CRINKLES) }, () => {
-    const start = [rng.range(sleeve[0] + 10, sleeve[2] - 60), rng.range(sleeve[1] + 10, sleeve[3] - 40)];
-    const points = [start];
-    for (let step = 0; step < 5; step++) {
-      const last = points.at(-1);
-      points.push([last[0] + rng.range(6, 12), last[1] + rng.range(-6, 9)]);
-    }
-    return points.map(([x, y]) => [round(x), round(y)]);
-  });
+  const crinkles = Array.from({ length: between(rng, CARD_CRINKLES) }, () => ({
+    x: round(rng.range(sleeve[0] + 30, sleeve[2] - 30)), y: round(rng.range(sleeve[1] + 30, sleeve[3] - 30)),
+    angle: round(rng.range(-50, 50)), length: round(rng.range(...CARD_CRINKLE_LENGTH)),
+  }));
   return { box, sleeve, velvet, colour, slot: { x: round(w / 2), y: round(box[1] + 22) }, crinkles, glare: round(rng.range(-0.15, 0.15) * 100) / 100, tilt: round(rng.range(-SCRAP_TILT_DEG, SCRAP_TILT_DEG) * 0.5) };
 }

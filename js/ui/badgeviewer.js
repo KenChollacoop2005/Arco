@@ -19,6 +19,9 @@ const PRINT_THROUGH = '#5d5a55'; // print showing through from the back
 const CARD_MARK = { kraft: '#4b3420', velvet: '#e9dcc0' }; // printed ARCO mark on each card
 const SLEEVE_GLARE_FOLLOW = 0.4; // sleeve glare moves this share of the pin shine
 const SLEEVE_OPACITY = [0.1, 0.22]; // sleeve body and glare band
+const CRINKLE_WIDE = 22; // crinkle band width, units
+const CRINKLE_OPACITY = 0.07; // crinkle band peak, white
+const CRINKLE_BLUR = 4; // crinkle band softening, units
 
 let viewerCount = 0; // ids for gradients and clips
 
@@ -182,7 +185,7 @@ function cardSvg(shape) {
   return svg;
 }
 
-// Clear plastic sleeve over the pin: faint body, a glare band that moves gently, crinkle highlights
+// Clear plastic sleeve over the pin: faint body, a glare band that moves gently, soft crinkle bands; no hard lines
 function sleeveSvg(shape) {
   const id = `sleeve-${++viewerCount}`;
   const [w, h] = SCRAP_VIEW;
@@ -191,16 +194,20 @@ function sleeveSvg(shape) {
   const defs = svgNode('defs');
   const glare = svgNode('linearGradient', { id: `${id}-glare`, class: 'sleeve-glare', gradientUnits: 'userSpaceOnUse', x1: left, y1: top, x2: right, y2: bottom });
   for (const [offset, opacity] of [[0, 0], [0.3 + shape.glare, 0], [0.38 + shape.glare, SLEEVE_OPACITY[1]], [0.44 + shape.glare, 0.04], [0.56 + shape.glare, 0.1], [0.62 + shape.glare, 0], [1, 0]]) glare.append(svgNode('stop', { offset: Math.min(1, Math.max(0, offset)), 'stop-color': '#fff', 'stop-opacity': opacity }));
-  defs.append(glare);
+  const band = svgNode('linearGradient', { id: `${id}-band`, x1: 0, y1: 0, x2: 0, y2: 1 });
+  for (const [offset, opacity] of [[0, 0], [0.5, CRINKLE_OPACITY], [1, 0]]) band.append(svgNode('stop', { offset, 'stop-color': '#fff', 'stop-opacity': opacity }));
+  const soft = svgNode('filter', { id: `${id}-soft`, x: '-20%', y: '-60%', width: '140%', height: '220%' });
+  soft.append(svgNode('feGaussianBlur', { stdDeviation: CRINKLE_BLUR }));
+  defs.append(glare, band, soft);
   svg.append(defs);
   const body = boxPath(shape.sleeve, 3);
   svg.append(
     svgNode('path', { d: body, fill: '#eef4f6', opacity: SLEEVE_OPACITY[0] }),
     svgNode('path', { d: body, fill: `url(#${id}-glare)` }),
-    svgNode('path', { d: body, fill: 'none', stroke: '#fff', 'stroke-opacity': 0.55, 'stroke-width': 1.2 }),
-    svgNode('path', { d: `M${left + 4} ${top + 3}H${right - 4}`, stroke: '#fff', 'stroke-opacity': 0.5, 'stroke-width': 1.6, 'stroke-linecap': 'round' }),
   );
-  for (const points of shape.crinkles) svg.append(svgNode('polyline', { points: points.map((point) => point.join(',')).join(' '), fill: 'none', stroke: '#fff', 'stroke-opacity': 0.45, 'stroke-width': 0.9, 'stroke-linejoin': 'round' }));
+  for (const crinkle of shape.crinkles) {
+    svg.append(svgNode('rect', { x: crinkle.x - crinkle.length / 2, y: crinkle.y - CRINKLE_WIDE / 2, width: crinkle.length, height: CRINKLE_WIDE, rx: CRINKLE_WIDE / 2, fill: `url(#${id}-band)`, filter: `url(#${id}-soft)`, transform: `rotate(${crinkle.angle} ${crinkle.x} ${crinkle.y})` }));
+  }
   return svg;
 }
 
