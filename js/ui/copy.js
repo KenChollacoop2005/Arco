@@ -269,6 +269,13 @@ export const COPY = {
   exportSelection: 'Export selection',
   exportEverything: 'Export everything (plates)',
   inspectorNone: 'Click a module to inspect it.',
+  inspectorArcology: 'Your Arcology', // draft: right panel heading in the Arcology with nothing selected
+  supplyTitle: 'Supply', // draft
+  supplyNeeded: 'Needed', // draft
+  supplySupplied: 'Supplied', // draft
+  supplyBuildings: 'Buildings', // draft: supply split, every non-plot piece
+  supplyPlots: 'Plots', // draft
+  receiving: 'Receiving', // draft: what a selected module gets now
   structure: 'Structure',
   modules: 'Modules',
   heightLabel: 'Height',
@@ -464,8 +471,9 @@ export const COPY = {
   residentsCleared: 'Everyone is back in the Residents box.', // draft
   residentSearch: 'Search by name', // draft
   residentRarityLabel: 'Rarity', // draft
-  residentRarityAll: 'All', // draft
-  residentChecks: { perk: 'Has a perk', hates: 'Has hates', like: 'Has a like', in: 'In the Arcology', out: 'Not in the Arcology' }, // draft
+  residentRarityAll: 'All rarities', // draft
+  residentTabsLabel: 'Residents', // draft
+  residentTabs: { housed: 'Housed', unhoused: 'Unhoused', perks: 'With perks' }, // draft
   residentPins: 'Pins', // draft
   residentPinsTitle: 'Show or hide the pins over each home', // draft
   residentSaved: 'Saved to the Collection.',
@@ -715,7 +723,6 @@ export const COPY = {
   arcologyRevert: 'Revert to last filed',
   arcologyHow: 'How the Arcology works',
   arcologyNoticesTitle: 'Notices',
-  arcologyNoNotices: 'No notices.',
   arcologyLeaves: 'Leaves at midnight',
   arcologyLoading: 'Opening your Arcology',
   arcologyStarting: 'Laying out your first pieces',
@@ -728,10 +735,6 @@ export const COPY = {
   arcologySupplyingPower: 'Supplying {sent} of {supply} power',
   arcologyGetsWater: 'Gets {got} of {need} water',
   arcologyGetsPower: 'Gets {got} of {need} power',
-  arcologySupplyWater: 'Water needed {needed}, supplied {supply}',
-  arcologySupplyPower: 'Power needed {needed}, supplied {supply}',
-  arcologySupplySplit: ' (buildings {homes}, plots {plots})',
-  arcologySupplyTitle: 'Needed: what your homes and farms use. Supplied: what your sources make. Red means your sources make less than your homes and farms need.',
   arcologyCoreRefused: 'The Core is fixed to the plinth.',
   arcologyLoadFailed: "Couldn't load your Arcology. Try again in a moment.",
   arcologyScoring: 'Checking residents',
@@ -1157,7 +1160,7 @@ export const COPY = {
     'dream-come-true': 'All of it is here.',
     'dream-not-yet': 'Not all of it yet.',
   },
-  rarityNames: { common: 'Common', rare: 'Rare', landmark: 'Landmark', exotic: 'Exotic' },
+  rarityNames: { common: 'Common', rare: 'Rare', landmark: 'Landmark', exotic: 'Exotic', event: 'Event' },
   residentSources: { daily: 'Daily puzzle', infinite: 'Infinite', sandbox: 'Sandbox' },
   cardPersonality: 'Personality',
   cardBuild: 'Build',

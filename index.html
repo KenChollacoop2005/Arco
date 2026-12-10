@@ -50,7 +50,6 @@
         <span class="arcology-bar" aria-hidden="true"><span class="arcology-bar-fill" id="arcologyBarFill"></span></span>
         <strong class="arcology-bricks" id="arcologyBricks"></strong>
         <span class="arcology-meta"><span id="arcologyHoused"></span><span class="arcology-pending" id="arcologyPending"></span></span>
-        <span class="arcology-supply" id="arcologySupply" data-copy-title="arcologySupplyTitle"><span id="arcologyWater"></span><span id="arcologyPower"></span></span>
       </button>
       <div class="arcology-breakdown" id="arcologyBreakdown" hidden></div>
     </div>
@@ -101,10 +100,10 @@
         <div class="drawer-body">
           <button type="button" class="primary" id="arcologyFile" data-copy="arcologyFile" disabled></button>
           <button type="button" class="plain" id="arcologyRevert" data-copy="arcologyRevert" disabled></button>
-          <button type="button" class="plain arcology-garden" id="arcologyGarden" aria-pressed="false" disabled><span data-copy="gardenButton"></span> <kbd>G</kbd></button>
-          <button type="button" class="plain arcology-journal" id="arcologyJournal" aria-pressed="false" data-copy="journalButton"></button>
+          <button type="button" class="plain arcology-garden" id="arcologyGarden" aria-pressed="false" disabled hidden><span data-copy="gardenButton"></span> <kbd>G</kbd></button>
+          <button type="button" class="plain arcology-journal" id="arcologyJournal" aria-pressed="false" data-copy="journalButton" hidden></button>
           <p class="status arcology-state" id="arcologyState" role="status"></p>
-          <div class="arcology-notices">
+          <div class="arcology-notices" id="arcologyNoticeBox" hidden>
             <p class="sheet-kicker" data-copy="arcologyNoticesTitle"></p>
             <ul class="arcology-notice-list" id="arcologyNotices"></ul>
           </div>

@@ -3,7 +3,7 @@ import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
 import { FAMILIES, defaultPlacement, residentCapacity, canSupport, PT_POWER, PT_WATER } from '../core/catalog.js';
 import { placementOf } from '../core/placement.js';
-import { portUse } from '../core/services.js';
+import { portUse, supplyTotals } from '../core/services.js';
 import { variantMounts } from '../core/mounts.js';
 import { COPY } from './copy.js';
 import { bindDrawer } from './drawers.js';
@@ -201,7 +201,7 @@ function heightText(height) {
 }
 
 // Arcology lines: what a source supplies of what it makes, what a home gets of what it needs
-function supplyNotes(variant, flows) {
+function supplyNotes(variant, flows, homes = true) {
   const services = flows && flows.services;
   if (!services || variant.id === undefined) return [];
   const notes = [];
@@ -209,7 +209,7 @@ function supplyNotes(variant, flows) {
     const source = services[need] && services[need].sources && services[need].sources[variant.id];
     if (source) notes.push(fillIn(COPY[need === 'water' ? 'arcologySupplyingWater' : 'arcologySupplyingPower'], { sent: amount(source.sent), supply: amount(source.supply) }));
   }
-  if (residentCapacity(variant) > 0) {
+  if (homes && residentCapacity(variant) > 0) {
     for (const need of ['water', 'power']) {
       const report = services[need] && services[need].consumers && services[need].consumers[variant.id];
       if (report) notes.push(fillIn(COPY[need === 'water' ? 'arcologyGetsWater' : 'arcologyGetsPower'], { got: amount(report.received), need: amount(report.demand) }));
@@ -220,9 +220,9 @@ function supplyNotes(variant, flows) {
 
 // Output lines: power and water made, pump head, relay reach; null when none
 // arcology: adds what each source supplies and what a home gets
-function outputBlock(variant, flows, arcology = false) {
+function outputBlock(variant, flows, arcology = false, homes = true) {
   const { power, water, relay } = serviceOutput(variant, flows);
-  const notes = arcology ? supplyNotes(variant, flows) : [];
+  const notes = arcology ? supplyNotes(variant, flows, homes) : [];
   if (!power && !water && !relay && notes.length === 0) return null;
   const block = node('div', 'output');
   const main = (icon, text) => {
@@ -301,7 +301,7 @@ function printLines(list, print) {
 export function createInspector(body, prefix = 'arco.inspector', { fresh = () => false } = {}) {
   const held = new Map();
   let heldFor = null;
-  function drawer(name, title, fallback = 'closed') {
+  function drawer(name, title, fallback = 'closed', parent = body) {
     const section = node('details', 'drawer');
     const inner = node('div', 'drawer-body');
     section.append(node('summary', '', title), inner);
@@ -309,8 +309,23 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       section.open = held.has(name) ? held.get(name) : fallback === 'open';
       section.addEventListener('toggle', () => held.set(name, section.open));
     } else bindDrawer(section, `${prefix}.${name}`, fallback);
-    body.append(section);
+    parent.append(section);
     return inner;
+  }
+  // A titled section that never folds, styled like a drawer title
+  function section(title, parent = body) {
+    const box = node('section', 'inspector-section');
+    box.append(node('p', 'inspector-section-title', title));
+    parent.append(box);
+    return box;
+  }
+  // The Print drawer is page markup: play modes move it into Advanced, other modes put it back
+  let printHome = null;
+  function placePrint(printDrawer, into) {
+    if (!printDrawer) return;
+    if (!printHome) printHome = { parent: printDrawer.parentNode, next: printDrawer.nextSibling };
+    if (into) into.append(printDrawer);
+    else if (printDrawer.parentNode !== printHome.parent) printHome.parent.insertBefore(printDrawer, printHome.next);
   }
 
   function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null) {
@@ -377,8 +392,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     if (!placed) needs.append(node('p', 'hint', COPY.needsPlaced));
   }
 
-  function connectionsDrawer({ flows, structure, wire }, variant, placed) {
-    const connections = drawer('connections', COPY.connections);
+  function connectionsDrawer({ flows, structure, wire }, variant, placed, parent = body) {
+    const connections = drawer('connections', COPY.connections, 'closed', parent);
     const all = placed ? flows && flows.ports : variantMounts(variant).map((port) => ({ ...port, module: 0 }));
     const ports = all && all.filter((port) => !HIDDEN_PORT_TYPES.includes(port.type));
     const use = ports ? portUse(ports, placed ? flows.services : null, placed ? variant.id : 0) : null;
@@ -449,9 +464,9 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     if (nearest.length > 0) walk.append(rows(nearest.map(([type, value]) => [FAMILIES[type] ? FAMILIES[type].label : type, `${value.steps} ${value.steps === 1 ? COPY.walkStep : COPY.walkSteps}, ${value.stepFree ? COPY.walkStepFree : COPY.walkWithSteps}`])));
   }
 
-  function advancedDrawer({ checks, printOf, socketsOf, fit }, variant, placed) {
+  function advancedDrawer({ checks, printOf, socketsOf, fit }, variant, placed, into = null) {
     const family = FAMILIES[variant.family];
-    const advanced = drawer('advanced', COPY.advanced);
+    const advanced = into || drawer('advanced', COPY.advanced);
     const list = node('ul', 'checks');
     const entry = placed && checks && checks.modules[variant.id];
     if (placed && !entry) list.append(checkLine(COPY.stability, '', COPY.checking));
@@ -485,15 +500,137 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     advancedDrawer(state, variant, placed);
   }
 
+  // Play modes, nothing selected: heading, module count, supply, then one Advanced drawer with Print inside
+  function playStructureView(state) {
+    const { structure, checks, printOf, flows } = state;
+    const top = node('div', 'inspector-head');
+    top.append(node('p', 'inspector-name', state.arcology ? COPY.inspectorArcology : COPY.structure), node('p', 'inspector-sub', COPY.inspectorNone));
+    top.append(rows([[COPY.modules, String(structure.modules.length)]]));
+    body.append(top);
+    supplySection(flows, state.arcology ? state.isPlot || (() => false) : null);
+    const advanced = drawer('advanced', COPY.advanced);
+    const height = Math.max(0, ...structure.modules.map((instance) => instance.z + instance.h)) * STORY_MM;
+    advanced.append(rows([[COPY.heightLabel, `${height} mm`], [COPY.seed, structure.seed]]));
+    advanced.append(structureChecks(structure, checks, printOf));
+    placePrint(state.printDrawer, advanced);
+  }
+
+  // Water and power needed against supplied; the Arcology splits buildings and plots
+  function supplySection(flows, isPlot) {
+    const box = section(COPY.supplyTitle);
+    const totals = flows && flows.services ? supplyTotals(flows.services, isPlot || (() => false)) : null;
+    if (!totals) {
+      box.append(node('p', 'hint', COPY.checking));
+      return;
+    }
+    const table = node('div', 'supply-table');
+    table.append(node('span', ''), node('span', 'supply-head', COPY.supplyNeeded), node('span', 'supply-head', COPY.supplySupplied));
+    for (const need of ['water', 'power']) {
+      const entry = totals[need];
+      const short = entry.needed > entry.supply;
+      const name = node('span', 'supply-need');
+      name.append(serviceIcon(need === 'water' ? 'drop' : 'bolt'), node('span', '', need === 'water' ? COPY.water : COPY.power));
+      table.append(name, node('span', `supply-value${short ? ' is-short' : ''}`, amount(entry.needed)), node('span', 'supply-value', amount(entry.supply)));
+      if (isPlot) {
+        table.append(node('span', 'supply-part', COPY.supplyBuildings), node('span', 'supply-value supply-part', amount(entry.needed - entry.plots)), node('span', ''));
+        table.append(node('span', 'supply-part', COPY.supplyPlots), node('span', 'supply-value supply-part', amount(entry.plots)), node('span', ''));
+      }
+    }
+    box.append(table);
+  }
+
+  // Stability, placement and printability of the whole structure
+  function structureChecks(structure, checks, printOf) {
+    const list = node('ul', 'checks');
+    if (!checks) list.append(checkLine(COPY.stability, '', COPY.checking));
+    else {
+      const critical = checks.critical;
+      const owner = critical && structure.modules.find((instance) => instance.id === critical.upper);
+      const detail = critical && owner ? `${COPY.critical}: ${FAMILIES[owner.family].label}, ${COPY.tippingMargin.toLowerCase()} ${millimetres(critical.margin)}` : '';
+      list.append(checkLine(COPY.stability, checks.stability, COPY[checks.stability], detail));
+      list.append(checkLine(COPY.placementRules, checks.placement, COPY[checks.placement]));
+    }
+    const prints = structure.modules.map(printOf);
+    const failing = prints.filter((print) => print && print.status !== 'pass').length;
+    if (prints.some((print) => !print)) list.append(checkLine(COPY.printability, '', COPY.checking));
+    else list.append(checkLine(COPY.printability, failing ? 'fail' : 'pass', failing ? COPY.fail : COPY.pass, failing ? `${failing} ${COPY.modulesFail}` : COPY.printFits));
+    return list;
+  }
+
+  // Play modes, a module selected: name and one line, Needs, Receiving, Residents, then Advanced
+  function playModuleView(state, variant) {
+    const family = FAMILIES[variant.family];
+    const top = node('div', 'inspector-head');
+    const name = node('p', 'inspector-name', variant.hub ? COPY.arcologyCoreName : pieceName(variant));
+    const chip = (text, note, locked) => {
+      const tag = node('span', `anchor-chip${locked ? '' : ' site-chip'}`, text);
+      tag.title = note;
+      if (locked) tag.prepend(lockIcon());
+      name.append(' ', tag);
+    };
+    if (variant.hub) chip(COPY.arcologyCoreChip, COPY.arcologyCoreNote, true);
+    if (state.site) chip(COPY.siteChip, COPY.siteNote, false);
+    if (state.anchored) chip(COPY.anchorChip, COPY.anchorNote, true);
+    const bricks = Number.isInteger(state.bricks) ? state.bricks : null;
+    top.append(name, node('p', 'inspector-sub', [floorText(variant), ...(bricks !== null ? [bricksLine(bricks)] : [])].join(' · ')));
+    body.append(top);
+    const plot = state.plotBlock ? state.plotBlock(variant) : null;
+    if (plot) body.append(plot);
+    const { flows } = state;
+    // Needs: what the module asks for
+    const needs = section(COPY.needs);
+    const asks = node('div', 'need-chips');
+    for (const [label, need] of [[COPY.water, 'water'], [COPY.power, 'power']]) {
+      const report = flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id];
+      if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${amount(report.demand || 0)}`));
+    }
+    if (asks.children.length === 0) asks.append(node('span', 'chip', flows ? COPY.noNeed : COPY.checking));
+    needs.append(asks);
+    const capacity = residentCapacity(variant);
+    const own = state.lights && state.lights.modules[variant.id];
+    const radius = own ? own.radius : LIGHT_RADIUS_CELLS[variant.family] || 0;
+    needs.append(rows([[COPY.residents, capacity > 0 ? String(capacity) : COPY.none], ...(radius > 0 ? [[COPY.providesLight, `${radius} ${COPY.cellsUnit}`]] : [])]));
+    // Receiving: what reaches it now, or what a source sends out
+    const receiving = section(COPY.receiving);
+    const gets = needRow(flows, variant.id);
+    receiving.append(gets);
+    const output = outputBlock(variant, flows, !!state.arcology || !!variant.hub, false);
+    if (output) receiving.append(output);
+    // Residents living here
+    const occupants = state.occupantsOf ? state.occupantsOf(variant.id) : [];
+    if (occupants.length > 0) {
+      const living = section(COPY.residents);
+      const list = node('ul', 'inspector-occupants');
+      for (const occupant of occupants) list.append(node('li', '', occupant));
+      living.append(list);
+    }
+    // Advanced: the rest, with Connections and Print inside
+    const advanced = drawer('advanced', COPY.advanced);
+    advanced.append(rows([[COPY.family, family.id], [COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placementOf(variant)], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : [])]));
+    if (WALKING_ENABLED) {
+      const walk = walkingText(state.walking, variant.id, (type) => (FAMILIES[type] ? FAMILIES[type].label : type));
+      if (walk) advanced.append(node('p', 'hint', walk));
+    }
+    advancedDrawer(state, variant, true, advanced);
+    connectionsDrawer(state, variant, true, advanced);
+    placePrint(state.printDrawer, advanced);
+  }
+  const bricksLine = (count) => (count === 1 ? COPY.arcologyBrick : COPY.arcologyBricks).replace('{count}', count);
+
   return {
-    // state: structure, checks, flows, walking, printOf, socketsOf, fit
+    // state: structure, checks, flows, walking, printOf, socketsOf, fit; play: the Arcology and puzzle layout
     render(state, selected) {
       const showing = selected ? (selected.id !== undefined ? selected.id : selected) : null;
       if (showing !== heldFor) held.clear();
       heldFor = showing;
       body.replaceChildren();
-      if (selected) moduleView(state, selected);
+      const play = !!state.play;
+      if (!play) placePrint(state.printDrawer, null);
+      if (play && selected && selected.id !== undefined) playModuleView(state, selected);
+      else if (selected) moduleView(state, selected);
+      else if (play && state.structure) playStructureView(state);
       else if (state.structure) structureView(state);
+      if (play && !body.contains(state.printDrawer || null)) placePrint(state.printDrawer, null);
     },
   };
 }

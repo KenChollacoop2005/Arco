@@ -22,7 +22,6 @@ import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
 import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js';
-import { supplyTotals } from '../core/services.js';
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
@@ -346,24 +345,8 @@ export function setupArcology(app, hooks) {
     query('#arcologyHoused').textContent = fill(COPY.arcologyHoused, { count: housed(records).length });
     const pending = liveResidents().filter((entry) => entry.notice).length;
     query('#arcologyPending').textContent = pending > 0 ? fill(COPY.arcologyPending, { count: pending }) : '';
-    renderSupply();
     if (!breakdown.hidden) renderBreakdown();
     renderPerks();
-  }
-
-  // Water and power: needed by homes and farms, of what the sources supply; red when short
-  function renderSupply() {
-    const flows = hooks.flows ? hooks.flows() : null;
-    const plotIds = new Set(modulesNow().filter(isPlot).map((instance) => instance.id));
-    const totals = flows && flows.services ? supplyTotals(flows.services, (id) => plotIds.has(id)) : null;
-    for (const [need, id, key] of [['water', '#arcologyWater', 'arcologySupplyWater'], ['power', '#arcologyPower', 'arcologySupplyPower']]) {
-      const line = query(id);
-      const entry = totals && totals[need];
-      // Homes and plots apart once any plot draws on it
-      const split = entry && entry.plots > 0 ? fill(COPY.arcologySupplySplit, { homes: roundUnits(entry.needed - entry.plots), plots: roundUnits(entry.plots) }) : '';
-      line.textContent = entry ? fill(COPY[key], { needed: roundUnits(entry.needed), supply: roundUnits(entry.supply) }) + split : '';
-      line.classList.toggle('is-short', !!entry && entry.needed > entry.supply);
-    }
   }
 
   // Active perks: every perk at work, grouped by kind, with its source; off ones greyed with the reason
@@ -416,8 +399,10 @@ export function setupArcology(app, hooks) {
   function renderNotices() {
     const list = query('#arcologyNotices');
     const noticed = liveResidents().filter((entry) => entry.notice);
+    // No notices: no heading and no box, so Active perks comes first
+    query('#arcologyNoticeBox').hidden = noticed.length === 0;
     if (noticed.length === 0) {
-      list.replaceChildren(node('li', 'is-none', COPY.arcologyNoNotices));
+      list.replaceChildren();
       return;
     }
     list.replaceChildren(...noticed.map((entry) => {
@@ -774,7 +759,6 @@ export function setupArcology(app, hooks) {
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;
-      renderSupply();
       growTick();
     },
     state: () => data,

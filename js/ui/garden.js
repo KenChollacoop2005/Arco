@@ -131,22 +131,37 @@ export function setupGarden(app, hooks) {
     hooks.plants.setSlots(plot ? slotLayout(plot) : null, picked);
   }
 
-  // Strip under the plot on screen, kept on the stage
+  // Strip under the plot on screen; above or beside it when below would cover it; kept on the stage
   function placeStrip() {
     const plot = focused();
     if (!plot || strip.hidden) return;
     const box = hooks.moduleView.boxOf(plot.id);
     if (!box) return;
     const stage = hooks.canvas.getBoundingClientRect();
-    const centre = box.getCenter(box.min.clone());
-    centre.z = box.min.z;
-    const ndc = centre.project(hooks.rig.camera);
-    const x = stage.left + ((ndc.x + 1) / 2) * stage.width;
-    const y = stage.top + ((1 - ndc.y) / 2) * stage.height;
+    // Screen box of the plot from its eight corners
+    const shot = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+    for (let corner = 0; corner < 8; corner++) {
+      const point = box.min.clone().set(corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z).project(hooks.rig.camera);
+      const x = stage.left + ((point.x + 1) / 2) * stage.width;
+      const y = stage.top + ((1 - point.y) / 2) * stage.height;
+      Object.assign(shot, { left: Math.min(shot.left, x), right: Math.max(shot.right, x), top: Math.min(shot.top, y), bottom: Math.max(shot.bottom, y) });
+    }
     const width = strip.offsetWidth;
     const height = strip.offsetHeight;
-    strip.style.left = `${Math.round(Math.min(stage.right - width - STRIP_EDGE_PX, Math.max(stage.left + STRIP_EDGE_PX, x - width / 2)))}px`;
-    strip.style.top = `${Math.round(Math.min(stage.bottom - height - STRIP_EDGE_PX, Math.max(stage.top + STRIP_EDGE_PX, y + STRIP_GAP_PX)))}px`;
+    const across = (x) => Math.min(stage.right - width - STRIP_EDGE_PX, Math.max(stage.left + STRIP_EDGE_PX, x));
+    const down = (y) => Math.min(stage.bottom - height - STRIP_EDGE_PX, Math.max(stage.top + STRIP_EDGE_PX, y));
+    const middle = (shot.left + shot.right) / 2;
+    let spot = null;
+    if (shot.bottom + STRIP_GAP_PX + height <= stage.bottom - STRIP_EDGE_PX) spot = [across(middle - width / 2), shot.bottom + STRIP_GAP_PX];
+    else if (shot.top - STRIP_GAP_PX - height >= stage.top + STRIP_EDGE_PX) spot = [across(middle - width / 2), shot.top - STRIP_GAP_PX - height];
+    else {
+      const roomRight = stage.right - STRIP_EDGE_PX - shot.right - STRIP_GAP_PX;
+      const roomLeft = shot.left - STRIP_GAP_PX - stage.left - STRIP_EDGE_PX;
+      const y = down((shot.top + shot.bottom) / 2 - height / 2);
+      spot = roomRight >= roomLeft ? [Math.min(shot.right + STRIP_GAP_PX, stage.right - width - STRIP_EDGE_PX), y] : [Math.max(shot.left - STRIP_GAP_PX - width, stage.left + STRIP_EDGE_PX), y];
+    }
+    strip.style.left = `${Math.round(spot[0])}px`;
+    strip.style.top = `${Math.round(spot[1])}px`;
   }
 
   function setFocus(id) {
