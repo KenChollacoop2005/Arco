@@ -51,7 +51,7 @@ export function setupResidentPanel(app, residents, hooks) {
   function shownRecords() {
     if (!arcology()) return records();
     const kept = filters.apply(records(), hooks.traitsOf);
-    return filters.marksHoused() ? kept.map((record) => (record.home !== null ? { ...record, deployed: true } : record)) : kept;
+    return kept.map((record) => (record.home !== null ? { ...record, deployed: true } : record));
   }
 
   function renderBox() {

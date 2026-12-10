@@ -57,7 +57,5 @@ export function setupResidentFilters(root, { onChange }) {
   return {
     apply: (records, traitsOf) => filterResidents(records, choice, traitsOf),
     filtering: () => filtering(choice),
-    // Housed residents shown by "In the Arcology" carry the home mark
-    marksHoused: () => choice.checks.includes('in'),
   };
 }
