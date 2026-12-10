@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, PIECE_ID_BASE } from '../js/config.js';
-import { basicById, starterPlan, starterSeed } from '../js/core/arcology.js';
+import { basicById, starterPlan, starterSeed, coreInstance } from '../js/core/arcology.js';
 import { isScrappy, sourceUnits } from '../js/core/fx.js';
 import { buildRecipe } from '../js/core/recipes.js';
-import { variantMounts } from '../js/core/mounts.js';
+import { variantMounts, structureMounts } from '../js/core/mounts.js';
 import { checkPlacement } from '../js/core/placement.js';
 import { worldFromModules } from '../js/core/grid.js';
 import { refundPlan } from '../tools/refund-sources.js';
@@ -71,4 +71,16 @@ test('refund tool: takes out the generator room and water main, drops their line
   assert.deepEqual(result.plan.pieces, plan.pieces);
   assert.equal(result.plan.residents.o5, homeId - 1);
   assert.deepEqual(result.plan.wires.connections.map((line) => [line.a.module, line.b.module]), [[1, homeId - 1]]);
+});
+
+// Ken: a scrappy solar on a roof kept losing its port to the roof under it
+test('a scrappy solar keeps its port when it stands on a home, a studio or the plinth', () => {
+  for (const under of ['home', 'studio', null]) {
+    for (const rot of [0, 1, 2, 3]) {
+      const below = under ? [{ ...basicById(under).variant, id: PIECE_ID_BASE, x: 3, y: 2, z: 0, rot: 0 }] : [];
+      const solar = { ...basicById('scrapsolar').variant, id: PIECE_ID_BASE + 1, x: 3, y: 2, z: under ? 1 : 0, rot };
+      const ports = structureMounts([coreInstance([0, 0]), ...below, solar]).filter((port) => port.module === solar.id);
+      assert.ok(ports.length > 0 && ports.every((port) => port.active), `${under || 'plinth'} turn ${rot}`);
+    }
+  }
 });

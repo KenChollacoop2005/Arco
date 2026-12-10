@@ -444,10 +444,11 @@ const COVER_FIRST_MM = 0.1; // nearest depth checked for a neighbour's solid
 const COVER_PAST_MM = 1; // checked this far past the port's front space
 // Arcology sources: three outlets on sides east, north and west, or one on the east for a scrappy source
 const THREE_SIDES = [0, 1, 2]; // local sides of a late source's outlets
+const SCRAP_SOLAR_LOW_MM = PORT_SKIN_MM + 0.2; // a scrappy solar's port clears the roof it stands on
 export const SOURCE_PORTS = {
   power: [{ type: 'power', sides: 'any', each: 'side', only: THREE_SIDES, z: [0.2, 0.5], along: [0.3, 0.7], capacity: 4 }],
   water: [{ type: 'water-out', sides: 'any', each: 'side', only: THREE_SIDES, zMm: [5, 6], along: [0.46, 0.54] }],
-  scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [2, 4.5], along: [0.4, 0.6], capacity: 4 }],
+  scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [SCRAP_SOLAR_LOW_MM, 4.5], along: [0.4, 0.6], capacity: 4 }],
   scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
 };
 // Basic plots: water, and power on hydroponics, on fittings on every side at one height

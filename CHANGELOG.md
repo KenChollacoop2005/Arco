@@ -8,6 +8,7 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Joined beds of any shape look hand-made: every outside corner is cut or rounded, inside corners get a short diagonal, and long sides wave a little.
 - More and bigger odds and ends around beds, farm plots included.
 - Round Scrappy hydroponics lose the square rope that sat around them, and a new Scrappy look joins them: two bathtubs side by side with two small pipes between them, one row of plants in each.
+- A scrappy solar panel placed on top of a building keeps its port.
 - Locked Build tray cards keep their Brick cost readable and show when they unlock only when you hover.
 
 ## 0.4.4 (Dec 9, 2026)
