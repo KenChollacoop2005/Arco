@@ -91,7 +91,6 @@ function pencilMark(mark) {
     tick: [['path', { d: 'M-6 0L-2 5L7 -6' }]],
     cross: [['path', { d: 'M-5 -5L5 5M5 -5L-5 5' }]],
     dash: [['path', { d: 'M-9 0Q0 -2 9 1' }]],
-    ring: [['path', { d: 'M7 -1C7 -6 -6 -7 -7 0C-7 6 6 6 8 -3' }]],
   };
   if (mark.kind === 'number') {
     const label = svgNode('text', { 'font-size': 13, 'text-anchor': 'middle', y: 4, fill: PENCIL_MARK, stroke: 'none', class: 'badge-pencil-number' });

@@ -121,7 +121,14 @@ export const PAPER_TONE = [[240, 248], [237, 245], [228, 238]]; // clean cut pap
 export const PAPER_FIBRES = [14, 26]; // faint fibres on clean paper
 export const PAPER_WEAR = [5, 10]; // worn corner size, units
 export const PAPER_INSET = [[0, 12], [0, 16]]; // clean paper size change across and down, units
-export const PENCIL_MARKS = ['tick', 'cross', 'dash', 'ring', 'number']; // small pencil details
+export const PENCIL_MARKS = ['tick', 'cross', 'dash', 'number']; // small pencil details
+export const PENCIL_REACH = 10; // half size of a pencil mark, units
+export const SCRAP_ART_SHARE = { pin: 0.6, other: 0.66 }; // art width share of the scrap, as in css/profile.css
+export const SCRAP_PIN_DROP = 0.06; // pin art pushed down, share of the scrap width, as in css/profile.css
+export const SCRAP_ART_PAD = 4; // clear gap kept round the art for paper marks, units
+export const NOTEBOOK_SMUDGE = [[12, 22], [6, 10]]; // smudge half width and half height ranges, units
+export const NOTEBOOK_PRINT_GAP = 11; // print through line spacing, units
+export const MARK_TRIES = 40; // spots tried before a mark falls back or is left out
 export const NOTEBOOK_TONE = [[230, 240], [228, 237], [216, 228]]; // recycled paper red, green, blue ranges
 export const NOTEBOOK_RULE = [[17, 22], [13, 17]]; // ruled line and grid spacing ranges, units
 export const NOTEBOOK_CHANCE = { grid: 0.4, margin: 0.5, hole: 0.45, smudge: 0.5, print: 0.45 }; // odds of each notebook detail
@@ -132,15 +139,32 @@ export const CARD_VELVET_CHANCE = 0.5; // share of players whose cards are velve
 export const CARD_CRINKLES = [1, 2]; // soft crinkle bands in the sleeve
 export const CARD_CRINKLE_LENGTH = [60, 100]; // crinkle band length range, units
 
-const toneOf = (rng, ranges) => `rgb(${ranges.map(([low, high]) => Math.round(rng.range(low, high))).join(', ')})`;
-// A spot away from the badge in the middle
-function edgeSpot(rng, w, h, m, pad) {
-  const side = Math.floor(rng.range(0, 4));
-  const along = (span) => rng.range(m + pad, span - m - pad);
-  const near = (span, far) => (far ? span - m - pad - rng.range(0, 14) : m + pad + rng.range(0, 14));
-  return side < 2 ? [along(w), near(h, side === 1)] : [near(w, side === 3), along(h)];
+// The badge art's box in scrap units: centred, square; a pin's sits lower
+export function artBox(style) {
+  const [w, h] = SCRAP_VIEW;
+  const size = w * (style === 'pin' ? SCRAP_ART_SHARE.pin : SCRAP_ART_SHARE.other);
+  const top = style === 'pin' ? w * SCRAP_PIN_DROP : 0;
+  const middle = top + (h - top) / 2;
+  return [(w - size) / 2, middle - size / 2, (w + size) / 2, middle + size / 2];
 }
 
+// True when a mark of this reach at x, y stays off the art and its gap
+export const clearOfArt = (art, x, y, reach = 0) => {
+  const gap = SCRAP_ART_PAD + reach;
+  return x < art[0] - gap || x > art[2] + gap || y < art[1] - gap || y > art[3] + gap;
+};
+
+// A spot on the paper clear of the art, or null when none was found
+function marginSpot(rng, box, art, reach) {
+  for (let tries = 0; tries < MARK_TRIES; tries++) {
+    const x = rng.range(box[0] + reach, box[2] - reach);
+    const y = rng.range(box[1] + reach, box[3] - reach);
+    if (clearOfArt(art, x, y, reach)) return [x, y];
+  }
+  return null;
+}
+
+const toneOf = (rng, ranges) => `rgb(${ranges.map(([low, high]) => Math.round(rng.range(low, high))).join(', ')})`;
 // Clean cut paper for a stamp: straight edges, one softly worn corner, an off-white tone, fibres and one pencil mark
 export function cutPaper(key) {
   const rng = sketchRng(`paper:${key}`);
@@ -173,15 +197,13 @@ export function cutPaper(key) {
       outline.push([mid[0] + ((w / 2 - mid[0]) / w) * bow, mid[1] + ((h / 2 - mid[1]) / h) * bow]);
     }
   });
-  const fibres = Array.from({ length: between(rng, PAPER_FIBRES) }, () => ({
-    x: round(rng.range(box[0] + 6, box[2] - 6)),
-    y: round(rng.range(box[1] + 6, box[3] - 6)),
-    length: round(rng.range(4, 12)),
-    angle: round(rng.range(0, 180)),
-    bend: round(rng.range(-2, 2)),
-    opacity: round(rng.range(0.08, 0.2) * 100) / 100,
-  }));
-  const [x, y] = edgeSpot(rng, w, h, m + ix, 22);
+  const art = artBox('stamp');
+  const fibres = Array.from({ length: between(rng, PAPER_FIBRES) }, () => {
+    const length = rng.range(4, 12);
+    const spot = marginSpot(rng, [box[0] + 6, box[1] + 6, box[2] - 6, box[3] - 6], art, length / 2);
+    return spot && { x: round(spot[0]), y: round(spot[1]), length: round(length), angle: round(rng.range(0, 180)), bend: round(rng.range(-2, 2)), opacity: round(rng.range(0.08, 0.2) * 100) / 100 };
+  }).filter(Boolean);
+  const [x, y] = marginSpot(rng, box, art, PENCIL_REACH) || [w / 2, (box[1] + art[1]) / 2];
   return {
     outline: outline.map(([px, py]) => [round(px), round(py)]),
     box: box.map(round),
@@ -203,11 +225,21 @@ export function notebookPage(key) {
   const margin = rng.next() < NOTEBOOK_CHANCE.margin ? round(m + rng.range(30, 44)) : null;
   const holeCorner = Math.floor(rng.range(0, 4));
   const hole = rng.next() < NOTEBOOK_CHANCE.hole ? { x: round(holeCorner % 3 === 0 ? m + rng.range(14, 20) : w - m - rng.range(14, 20)), y: round(holeCorner < 2 ? m + rng.range(14, 22) : h - m - rng.range(14, 22)), r: round(rng.range(6, 8.5)) } : null;
-  const [sx, sy] = edgeSpot(rng, w, h, m, 40);
-  const smudge = rng.next() < NOTEBOOK_CHANCE.smudge ? { x: round(sx), y: round(sy), rx: round(rng.range(16, 30)), ry: round(rng.range(7, 13)), turn: round(rng.range(-40, 40)) } : null;
-  const printTop = rng.range(m + 30, h - m - 120);
-  const print = rng.next() < NOTEBOOK_CHANCE.print ? Array.from({ length: 4 + Math.floor(rng.range(0, 4)) }, (unused, line) => ({ y: round(printTop + line * 11), x: round(m + 30 + rng.range(0, 10)), width: round(rng.range(90, 200)) })) : [];
-  const flecks = Array.from({ length: between(rng, NOTEBOOK_FLECKS) }, () => ({ x: round(rng.range(m + 4, w - m - 4)), y: round(rng.range(m + 4, h - m - 4)), r: round(rng.range(0.5, 1.3)), opacity: round(rng.range(0.15, 0.4) * 100) / 100 }));
+  const art = artBox('sticker');
+  const page = [m, m, w - m, h - m];
+  const [rx, ry] = NOTEBOOK_SMUDGE.map((range) => rng.range(...range));
+  const smudgeAt = marginSpot(rng, page, art, rx);
+  const smudge = rng.next() < NOTEBOOK_CHANCE.smudge && smudgeAt ? { x: round(smudgeAt[0]), y: round(smudgeAt[1]), rx: round(rx), ry: round(ry), turn: round(rng.range(-40, 40)) } : null;
+  // Print through sits in the band above or below the art
+  const below = rng.next() < 0.5;
+  const band = below ? [art[3] + SCRAP_ART_PAD + 3, page[3] - 6] : [page[1] + 6, art[1] - SCRAP_ART_PAD - 3];
+  const lines = Math.min(4 + Math.floor(rng.range(0, 4)), Math.floor((band[1] - band[0]) / NOTEBOOK_PRINT_GAP) + 1);
+  const print = rng.next() < NOTEBOOK_CHANCE.print && lines > 0 ? Array.from({ length: lines }, (unused, line) => ({ y: round(band[0] + line * NOTEBOOK_PRINT_GAP), x: round(m + 30 + rng.range(0, 10)), width: round(rng.range(90, 200)) })) : [];
+  const flecks = Array.from({ length: between(rng, NOTEBOOK_FLECKS) }, () => {
+    const r = rng.range(0.5, 1.3);
+    const spot = marginSpot(rng, [m + 4, m + 4, w - m - 4, h - m - 4], art, r);
+    return spot && { x: round(spot[0]), y: round(spot[1]), r: round(r), opacity: round(rng.range(0.15, 0.4) * 100) / 100 };
+  }).filter(Boolean);
   return { box: [m, m, w - m, h - m], grid, spacing, margin, hole, smudge, print, flecks, tone: toneOf(rng, NOTEBOOK_TONE), tilt: round(rng.range(-SCRAP_TILT_DEG, SCRAP_TILT_DEG)) };
 }
 
