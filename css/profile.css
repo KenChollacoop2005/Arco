@@ -39,6 +39,7 @@ body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer):not(.movein-pa
   position: relative;
   display: grid;
   gap: 18px;
+  flex: none; /* never shrink, so the page scrolls */
   width: min(var(--sheet-width), 100%);
   margin: auto 0;
   padding: 26px 32px 34px;
