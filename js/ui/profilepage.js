@@ -100,6 +100,7 @@ function specBox(key, label, value, note, className = '') {
 function recordSection(profile) {
   const { stats } = profile;
   const days = (count) => (count === 1 ? COPY.profileDay : COPY.profileDays);
+  const puzzles = (count) => (count === 1 ? COPY.profilePuzzle : COPY.profilePuzzles);
   const percent = (value) => (value === null ? null : `${value}%`);
   const grid = node('div', 'spec-grid');
   const id = profile.playerId;
@@ -107,7 +108,7 @@ function recordSection(profile) {
     specBox(`${id}:streak`, COPY.profileStreak, stats.streak, days(stats.streak)),
     specBox(`${id}:best-streak`, COPY.profileBestStreak, stats.bestStreak, days(stats.bestStreak)),
     specBox(`${id}:wins`, COPY.profileWins, stats.wins, COPY.profileWinsNote),
-    specBox(`${id}:played`, COPY.profilePlayed, stats.played, ''),
+    specBox(`${id}:played`, COPY.profilePlayed, stats.played, puzzles(stats.played)),
     specBox(`${id}:average`, COPY.profileAverage, percent(stats.average), COPY.profileOfPar),
     specBox(`${id}:best`, COPY.profileBest, percent(stats.best), COPY.profileOfPar),
   );

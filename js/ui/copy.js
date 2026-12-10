@@ -941,6 +941,8 @@ export const COPY = {
   profileBest: 'Best',
   profileDays: 'days',
   profileDay: 'day',
+  profilePuzzles: 'puzzles', // draft
+  profilePuzzle: 'puzzle', // draft
   profileWinsNote: 'at par or better',
   profileOfPar: 'of par',
   profileRecent: 'Last 7 dailies',
