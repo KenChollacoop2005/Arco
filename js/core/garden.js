@@ -95,6 +95,17 @@ export function stampGardens(plan, stored, now) {
   return { plan: { ...plan, pieces }, times };
 }
 
+// "?" seedlings of crops already found become the crop, growth kept; true when any changed
+export function settleSeedlings(plot, found) {
+  let changed = false;
+  for (const slot of plot) {
+    if (!slot || slot.q !== 1 || !found.has(slot.c)) continue;
+    delete slot.q;
+    changed = true;
+  }
+  return changed;
+}
+
 // Garden problems in a plan: a crop not known yet, a wet crop outside a tray, a "?" with no recipe
 // known: crop ids the player may plant; typeOf(piece): its plot type or null; recipeOk(id): true when the crop can sprout
 export function gardenProblems(plan, known, typeOf, wetOf, recipeOk) {

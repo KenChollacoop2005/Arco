@@ -1,6 +1,6 @@
 import { CROP_STARTERS, MODULE_TEST_INSTANT_MS } from '../config.js';
 import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType } from '../core/plots.js';
-import { nextPlotId, pauseGarden, resumeGarden } from '../core/garden.js';
+import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings } from '../core/garden.js';
 import { cropById, growthOf, stageOf, timeLeft, knownCrops } from '../core/crops.js';
 import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
 
@@ -34,7 +34,7 @@ export function createFarm(hooks = {}) {
   }
   const newPlotId = (modules) => nextPlotId([...gardens.keys(), ...modules.map((instance) => instance.pid || 0)]);
 
-  // Plot slots from a plan; plots from before farming get an id and empty slots. True when any id was new
+  // Plot slots from a plan; plots from before farming get an id and empty slots. True when any id was new or a seedling settled
   function load(modules, pieces) {
     gardens.clear();
     for (const piece of pieces) if (piece.pid !== undefined) gardens.set(piece.pid, { plot: (piece.plot || []).map((slot) => (slot ? { ...slot } : null)), pa: piece.pa ?? null });
@@ -47,8 +47,9 @@ export function createFarm(hooks = {}) {
       }
       gardenOf(instance);
     }
+    const settled = settle();
     changed();
-    return added;
+    return added || settled;
   }
 
   // A plan piece's garden fields
@@ -79,6 +80,13 @@ export function createFarm(hooks = {}) {
 
   const knownSet = () => new Set(knownCrops(crops.found.map((entry) => entry.crop)));
   const foundSet = () => new Set(crops.found.map((entry) => entry.crop));
+  // Seedlings of found crops show as the crop; true when any changed
+  const settle = () => {
+    const found = foundSet();
+    let settled = false;
+    for (const garden of gardens.values()) if (settleSeedlings(garden.plot, found)) settled = true;
+    return settled;
+  };
 
   // Plants a known crop in an empty slot; wet crops only in a tray. Returns a reason, or '' when planted
   function plant(instance, index, cropId) {
@@ -122,7 +130,7 @@ export function createFarm(hooks = {}) {
   // One growth tick: pauses follow water, empty slots whose grown neighbours match a recipe sprout a "?"; true when the plan changed
   function tick(modules, flows) {
     const time = now();
-    let dirty = false;
+    let dirty = settle();
     const plots = modules.filter((instance) => isPlot(instance) && instance.pid !== undefined);
     // Every plot gets its garden first, a new one included
     for (const instance of plots) gardenOf(instance);
@@ -229,6 +237,7 @@ export function createFarm(hooks = {}) {
     setCrops(next, serverNow) {
       crops = { found: (next && next.found) || [], tries: (next && next.tries) || {} };
       if (Number.isFinite(serverNow)) offset = serverNow - Date.now();
+      settle();
       changed();
     },
     crops: () => crops,

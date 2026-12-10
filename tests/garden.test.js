@@ -87,6 +87,33 @@ test('a plot short of water pauses and resumes with nothing lost', () => {
   assert.equal(farm.summary(first).paused, false);
 });
 
+test('once a crop is found, every "?" seedling of it shows as the crop with its growth kept, on load too', () => {
+  const { first, second, modules } = twoPlots();
+  const farm = createFarm();
+  const planted = farm.now() - 40 * MINUTE;
+  const sprout = { c: 'rye', t: planted, d: 3 * MINUTE, q: 1 };
+  farm.load(modules, [{ pid: 1, plot: [{ ...sprout }, { ...sprout }] }, { pid: 2, plot: [{ ...sprout }] }]);
+  assert.equal(farm.slotAt(first.pid, 1).q, 1);
+  // The first claim finds rye: the other seedlings settle with no click
+  farm.setSlot(first.pid, 0, { c: 'rye', t: planted, d: 3 * MINUTE });
+  farm.setCrops({ found: [{ crop: 'rye', at: 1 }] });
+  for (const [instance, index] of [[first, 1], [second, 0]]) assert.deepEqual(farm.slotAt(instance.pid, index), { c: 'rye', t: planted, d: 3 * MINUTE });
+  // The server keeps the timer: same plot, slot and crop
+  const sent = planOf(farm, modules);
+  const stored = { pieces: [{ pid: 1, plot: [null, { ...sprout, t: planted - 5 }] }] };
+  assert.equal(stampGardens(sent, stored, farm.now()).plan.pieces[0].plot[1].t, planted - 5);
+  // A plan saved with a stuck seedling settles when it loads, and asks for a save
+  const later = createFarm();
+  later.setCrops({ found: [{ crop: 'rye', at: 1 }] });
+  assert.equal(later.load(modules, [{ pid: 1, plot: [null, { ...sprout }] }, { pid: 2, plot: [] }]), true);
+  assert.deepEqual(later.slotAt(first.pid, 1), { c: 'rye', t: planted, d: 3 * MINUTE });
+  // A seedling of a crop not found yet stays a "?"
+  const other = createFarm();
+  other.load(modules, [{ pid: 1, plot: [{ ...sprout }] }, { pid: 2, plot: [] }]);
+  assert.equal(other.tick(modules, null), false);
+  assert.equal(other.slotAt(first.pid, 0).q, 1);
+});
+
 test('moving a plot keeps its plants and their progress', () => {
   const { build, first, modules } = twoPlots();
   const farm = createFarm();
