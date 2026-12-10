@@ -348,13 +348,6 @@ export function setupBadgeViewer({ host = document.body } = {}) {
     scrap.classList.add('is-turning');
   });
   viewer.addEventListener('pointermove', (event) => {
-    if (scrap && pinArt && !grab) {
-      const box = scrap.getBoundingClientRect();
-      const across = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-      const down = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
-      pinLight(pinArt, across, down);
-      sleeveLight(sleeve, across, down);
-    }
     if (!scrap || !pointers.has(event.pointerId) || !grab) return;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (grab.pinch) {

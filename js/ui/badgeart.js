@@ -35,11 +35,10 @@ const PIN_EDGE = 7; // die-cut metal border round the art, units
 const PIN_LINE = 2; // gold lines between enamel areas, units
 const PIN_TENTACLE = 2.4; // enamel inside a thin tentacle, units
 const PIN_SIDE_OFFSET = [0.7, 1.5]; // metal side showing under the edge, units
-const PIN_TILT_DEG = 7; // most a pin tilts under the pointer
 const PIN_SHINE_SPAN = 46; // half length of the metal shine gradient, units
 const PIN_GLOSS_FOLLOW = 0.35; // enamel gloss moves this share of the metal shine
 const PIN_GLOSS_REACH = 10; // furthest the enamel gloss moves, units
-const PIN_REST = [0.3, 0.22]; // shine spot with no pointer, share across and down
+const PIN_REST = [0.3, 0.22]; // shine spot at rest, share across and down
 const PIN_HANG_SHARE = 0.3; // a pin hangs straighter than a pressed stamp, share of its tilt
 
 let uniqueCount = 0; // ids for filters and text paths
@@ -274,24 +273,6 @@ function plainPin(group, defs, badge, small) {
 
 const PIN_ART = { 'player-one': playerOneArt }; // pin art id to its drawing
 
-// Pointer over a pin: the shine follows, the pin tilts a little; back to rest on leave
-function followPointer(svg) {
-  const rest = () => {
-    pinLight(svg, ...PIN_REST);
-    svg.style.transform = '';
-  };
-  svg.addEventListener('pointermove', (event) => {
-    const box = svg.getBoundingClientRect();
-    if (!box.width) return;
-    const across = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-    const down = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
-    pinLight(svg, across, down);
-    svg.style.transform = `perspective(400px) rotateX(${((0.5 - down) * 2 * PIN_TILT_DEG).toFixed(1)}deg) rotateY(${((across - 0.5) * 2 * PIN_TILT_DEG).toFixed(1)}deg)`;
-  });
-  svg.addEventListener('pointerleave', rest);
-  rest();
-}
-
 const ART = { creator: creatorArt, groundbreaker: groundbreakerArt }; // badge art id to its drawing
 
 // Badge as stamp, sticker or wax seal
@@ -312,7 +293,7 @@ export function badgeSvg(badge, { size = 96, key = badge.id } = {}) {
     group.setAttribute('transform', `rotate(${(tilt * PIN_HANG_SHARE).toFixed(1)} ${CENTRE} ${CENTRE})`);
     (PIN_ART[badge.art] || ((target, holder, tiny) => plainPin(target, holder, badge, tiny)))(group, defs, small);
     svg.append(group);
-    followPointer(svg);
+    pinLight(svg, ...PIN_REST);
     return svg;
   }
   if (seal) {
