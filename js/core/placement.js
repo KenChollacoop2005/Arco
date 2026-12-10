@@ -119,11 +119,10 @@ const ARCH_HOLD_REASON = 'This arch cannot carry its load into both walls';
 
 const isArch = (instance) => ARCH_FAMILIES.includes(instance.family);
 
-// Module holding an arch end: a building on the arch's floor
+// Module holding an arch end: any module on the arch's floor but another arch
 function archWall(world, instance, [cellX, cellY]) {
   const other = moduleAt(world, cellX, cellY, instance.z);
-  if (!other || other.id === instance.id || isArch(other) || isDocked(other)) return null;
-  return FAMILIES[other.family].stack && !FAMILIES[other.family].spanning ? other : null;
+  return other && other.id !== instance.id && !isArch(other) ? other : null;
 }
 
 // Reason an arch may not span here, or ''

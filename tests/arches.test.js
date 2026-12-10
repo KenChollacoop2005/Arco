@@ -99,6 +99,19 @@ test('an arch needs a wall at both ends on its own floor and an open gap under i
   assert.equal(checkPlacement(worldFromModules([part(1, 'housing', 0, 0, 0, 3), arch(3, 1, 0, 1)]), part(2, 'housing', 2, 0, 1), { freeSides: true }).reason, 'No support below');
 });
 
+// Placed by hand: any module on that floor holds an end, facades included
+test('a placed arch spans a 1 to 3 cell gap to any module on its floor, never to another arch', () => {
+  for (const [gap, fp] of [[1, '1x1'], [2, '1x2'], [3, '1x3']]) {
+    for (const family of ['tank', 'buttress', 'lamppost', 'housing']) {
+      const modules = [part(1, 'housing', 0, 0, 0, 2), part(2, family, gap + 1, 0, 0)];
+      assert.equal(checkPlacement(worldFromModules(modules), arch(3, 1, 0, 0, fp), { freeSides: true }).ok, true, `${family} ${gap}`);
+      assert.deepEqual(problemsOf([...modules, arch(3, 1, 0, 0, fp)]), [], `${family} ${gap}`);
+    }
+  }
+  const first = [part(1, 'housing', 0, 0, 0, 2), part(2, 'housing', 2, 0, 0, 2), arch(3, 1, 0, 0)];
+  assert.equal(checkPlacement(worldFromModules(first), arch(4, 3, 0, 0), { freeSides: true }).reason, 'An arch needs a wall at both ends, on its own floor');
+});
+
 test('the static check carries an arch on both walls and fails it when either is missing', () => {
   for (const [name, modules] of Object.entries(STANDING)) {
     const result = statusOf(modules);
