@@ -714,10 +714,11 @@ export const PLOT_BOARD_TURN_DEG = 2.5; // most a planter board turns off square
 export const PLOT_WEAR_MAX = 3; // most worn notches on a rim
 export const PLOT_TONES = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // wood tones a plot rim picks from
 export const PLOT_BED = {
-  planter: { wall: 1.0, keep: 0.08, top: 6.4, board: [4.5, 8.5], turn: 1.8, bulge: 0.5, jitter: 0.15, joint: 0.2, stone: 0, stoneEdge: 0, post: 0.35, cut: 0.3, round: 0.2, cutMm: [1.4, 2.6], spill: 0.18, lumps: 2, tuft: 0.25, plank: 0.15, brick: 0.15 },
-  farmplot: { wall: 1.0, keep: 0.15, top: 3.2, board: [5, 10], turn: 2.2, bulge: 0.3, jitter: 0.12, joint: 0.25, stone: 0.15, stoneEdge: 0.4, post: 0.25, cut: 0.35, round: 0.25, cutMm: [1.6, 2.8], spill: 0.22, lumps: 5, tuft: 0.35, plank: 0, brick: 0 },
-  hydrofull: { wall: 0.6, keep: 0.1, top: 6.5 },
-}; // draft, render only: wall, gap kept off the slots, rim top, board length range, most board turn (deg), bulge and jitter (mm), chances of a joint gap, a stone, stone edging, a corner post, a cut or rounded corner, a spill, a tuft, a loose plank and a brick per side or corner; lumps per cell
+  planter: { wall: 1.0, keep: 0.08, top: 6.4, board: [4.5, 8.5], turn: 1.8, bulge: 1.0, jitter: 0.15, joint: 0.2, stone: 0, stoneEdge: 0, cut: 0.5, inside: [3.5, 6.5], spill: 0.18, lumps: 2, tuft: 0.25, plank: 0.15, brick: 0.15 },
+  farmplot: { wall: 1.0, keep: 0.15, top: 3.2, board: [5, 10], turn: 2.2, bulge: 0.45, jitter: 0.12, joint: 0.25, stone: 0.15, stoneEdge: 0.4, cut: 0.5, inside: [1.6, 2.1], spill: 0.22, lumps: 5, tuft: 0.35, plank: 0, brick: 0 },
+  hydrofull: { wall: 0.6, keep: 0.1, top: 6.5, cut: 0.5, inside: [2.5, 4.5] },
+}; // draft, render only: wall, gap kept off the slots, rim top, board length range, most board turn (deg), bulge and jitter (mm), chances of a joint gap, a stone, stone edging and a chamfered (not rounded) outside corner; inside corner diagonal length range (mm); chances of a spill, a tuft, a loose plank and a brick per side; lumps per cell
+export const PLOT_CORNER_SHARE = [0.15, 0.35]; // draft: outside corner chamfer or rounding, diagonal edge as a share of a cell, held off each slot's round area
 export const PLOT_SOIL_GAP_MM = 0.3; // a bed's one soil top sits this far under its lowest slot
 export const PLOT_MOUND_GAP_MM = 0.12; // a slot's soil mound stops this far under the slot
 export const PLOT_CLUTTER = {

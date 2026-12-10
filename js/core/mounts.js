@@ -7,7 +7,8 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds } from './plots.js';
+import { hiddenSpots } from './plotbeds.js';
 
 export { inShape, groupAt };
 
@@ -654,11 +655,15 @@ function plotCover(modules, boxes, byId) {
   const reasons = new Map();
   const shown = new Set();
   const beds = [...plotBeds(modules), ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance)).map((instance) => [instance])];
+  // Spots a shaped bed's corners leave without straight frame, as the render draws it
+  const shaped = new Map(withBeds(modules).filter((instance) => instance.bs !== undefined).map((instance) => [instance.id, instance]));
   for (const bed of beds) {
     const open = [];
     for (const instance of bed) {
+      const shape = shaped.get(instance.id);
+      const gone = shape ? hiddenSpots(basicPlotOf(instance).plot, { mask: shape.bm, cell: shape.bs, group: shape.bg }) : new Set();
       for (const port of instanceMounts(instance)) {
-        const reason = coverOf(port, instance, boxes, byId, true);
+        const reason = coverOf(port, instance, boxes, byId, true) || (gone.has(port.index) ? 'shape' : null);
         reasons.set(`${instance.id}:${port.index}`, reason);
         if (!reason) open.push({ instance, port });
       }

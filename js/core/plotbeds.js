@@ -1,17 +1,16 @@
-import { CELL_MM, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM } from '../config.js';
+import { CELL_MM, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
 import { box, prismZ } from './kit.js';
 import { plotLook, plotPortSpots } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
 
 // Basic plot bodies: one bed shape across a joined group, drawn cell by cell; the Scrappy hydroponic is a seeded vessel
 const PAVE_MM = 2.5; // paving under planters and tanks
+const PAVE_LIP_MM = 0.9; // paving reaches at most this far past the frame, short of a port's front
 const EDGE_MM = CELL_MM / 2; // cell edge from its centre
 const ROOM_MM = 0.15; // a rough frame stays this far inside the cell
 const FIT_KEEP_MM = 0.3; // frame boards stay straight this far round a port
 const SOIL_UNDER_MM = 0.1; // soil edge sits this far inside the frame's outer face
 const BOARD_SINK_MM = 0.1; // planter boards sink this far into the paving
-const POST_RISE_MM = 0.5; // corner posts stand this far over the rim
-const POST_GROW_MM = 0.2; // corner posts are this much wider than the wall
 const KNOT_MM = 6; // spacing of the bulge and tuck knots along a side
 const TOP_JITTER_MM = [-0.25, 0.15]; // board tops vary this much
 const JOINT_MM = [0.25, 0.35]; // a joint gap and an overlap
@@ -34,8 +33,11 @@ const CORNER_THIN = 0.94; // corner boards are a little thinner than the runs
 const CORNER_REACH = [0.37, 0.2]; // cut and rounded corner boards run on past their ends, share of the wall
 const PLANK_MM = [3.2, 5.2, 0.9, 0.35]; // loose plank length range, width, thickness
 const LEG_MM = [0.5, 0.8]; // tank leg half width and inset from the tank face
+const INSIDE_KEEP_MM = 0.3; // an inside corner's diagonal stays this far off the empty cell
+const FILL_INTO_MM = 0.2; // inside corner soil runs this far back into the bed
+const DOME_KEEP_MM = 0.05; // a slot's soil mound stays this far inside the frame
 const TANK_MM = [0.8, 0.5]; // tank water depth and floor thickness
-const SALT = { side: 0x51de, corner: 0xc0e7, cell: 0x0ce1, group: 0x6e0b }; // keeps bed rolls apart
+const SALT = { side: 0x51de, corner: 0xc0e7, cell: 0x0ce1, group: 0x6e0b, inside: 0x1d5e }; // keeps bed rolls apart
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // local sides east, north, west, south
 const SCRAPPY_KINDS = ['crate', 'pool', 'tub', 'barrel']; // what a Scrappy hydroponic was made from
 const TARPS = ['tinBlue', 'paintTeal', 'paintRose']; // tarp lining colours
@@ -306,20 +308,128 @@ function freeAlong(rng, zones, reach, margin) {
   return null;
 }
 
-// What each outside corner of a cell gets: a diagonal cut, a rounded corner, a post, or plain boards
+// What each outside corner of a shaped cell gets: a diagonal cut or a rounded corner; the plain body keeps square corners
 function cornerPlans(cell, frame) {
   return [0, 1, 2, 3].map((corner) => {
     if (!isOpen(cell.mask, corner) || !isOpen(cell.mask, corner + 1)) return null;
+    if (!cell.shaped) return { kind: 'plain', size: 0 };
     const rng = makeRng(mixSeed(cell.seed, SALT.corner + corner));
-    const roll = rng.next();
-    const post = rng.next() < (frame.post || 0);
-    if (!frame.cutMm) return { kind: post ? 'post' : 'plain', size: 0 };
-    const reachA = Math.max(0, ...fitZones(cell.type, corner).map(([, high]) => high));
-    const reachB = Math.max(0, ...fitZones(cell.type, corner + 1).map(([low]) => -low));
-    const size = Math.min(rng.range(...frame.cutMm), frame.cutMax, frame.far - reachA, frame.far - reachB);
-    if (roll < frame.cut + frame.round && size >= frame.cutMm[0] * 0.7) return { kind: roll < frame.cut ? 'cut' : 'round', size };
-    return { kind: post ? 'post' : 'plain', size: 0 };
+    const kind = rng.next() < frame.cut ? 'cut' : 'round';
+    return { kind, size: Math.min((rng.range(...PLOT_CORNER_SHARE) * CELL_MM) / Math.SQRT2, frame.cutMax) };
   });
+}
+
+// Inside corners a cell shares, in its corner frame: both sides joined round an empty diagonal, or one side open beside a diagonal cell
+function insideCorners(cell, frame) {
+  const far = 2 * EDGE_MM - frame.middle;
+  const found = [];
+  for (let corner = 0; corner < 4; corner++) {
+    const [openA, openB, diagonal] = [isOpen(cell.mask, corner), isOpen(cell.mask, corner + 1), hasDiagonal(cell.mask, corner)];
+    if (!openA && !openB && !diagonal) found.push({ corner, at: [frame.middle, frame.middle] });
+    else if (openA && !openB && diagonal) found.push({ corner, at: [frame.middle, far] });
+    else if (!openA && openB && diagonal) found.push({ corner, at: [far, frame.middle] });
+  }
+  return found.map((entry) => ({ ...entry, step: entry.at.map((value) => (value === frame.middle ? 1 : -1)) }));
+}
+
+// Where a side's frame run stops at each end: a cut corner, an inside corner's diagonal, or the cell edge
+function runEnds(cell, side, plans, frame, inside) {
+  return [side - 1, side].map((corner, end) => {
+    const sign = end === 0 ? -1 : 1;
+    const other = end === 0 ? side - 1 : side + 1;
+    if (isOpen(cell.mask, other)) return sign * (frame.far - plans[corner & 3].size);
+    if (inside && hasDiagonal(cell.mask, corner)) return sign * Math.min(EDGE_MM, 2 * EDGE_MM - frame.middle - inside + BOARD_OVERLAP_MM);
+    return sign * EDGE_MM;
+  });
+}
+
+// A polygon clipped to a cell's square
+function clipToCell(points, cell) {
+  let kept = points;
+  for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+    const limit = (axis === 0 ? cell.x : cell.y) + sign * EDGE_MM;
+    const keeps = (point) => sign * (point[axis] - limit) <= 1e-9;
+    const next = [];
+    kept.forEach((point, index) => {
+      const after = kept[(index + 1) % kept.length];
+      if (keeps(point)) next.push(point);
+      if (keeps(point) !== keeps(after)) {
+        const share = (limit - point[axis]) / (after[axis] - point[axis]);
+        next.push([point[0] + (after[0] - point[0]) * share, point[1] + (after[1] - point[1]) * share]);
+      }
+    });
+    kept = next;
+    if (kept.length < 3) return [];
+  }
+  return kept;
+}
+
+// Signed area of an outline, positive when it runs anticlockwise
+const signedArea = (points) => points.reduce((sum, point, index) => {
+  const after = points[(index + 1) % points.length];
+  return sum + point[0] * after[1] - after[0] * point[1];
+}, 0) / 2;
+
+// An outline turned anticlockwise, in world mm from a cell's corner frame
+function cornerOutline(cell, corner, points) {
+  const world = points.map(([a, b]) => pair(cell, corner, a, corner + 1, b));
+  return signedArea(world) < 0 ? world.reverse() : world;
+}
+
+// Distance from a point to a closed outline
+function outlineDistance(points, x, y) {
+  let best = Infinity;
+  points.forEach(([fromX, fromY], index) => {
+    const [toX, toY] = points[(index + 1) % points.length];
+    const [spanX, spanY] = [toX - fromX, toY - fromY];
+    const share = Math.max(0, Math.min(1, ((x - fromX) * spanX + (y - fromY) * spanY) / (spanX * spanX + spanY * spanY || 1)));
+    best = Math.min(best, Math.hypot(x - fromX - spanX * share, y - fromY - spanY * share));
+  });
+  return best;
+}
+
+// One inside corner's part in this cell: a diagonal board or wall, and the soil behind it
+function insidePart(kit, cell, entry, frame, size, low, high, wall, soil) {
+  const { corner, at, step } = entry;
+  const ends = [[at[0] + step[0] * size, at[1]], [at[0], at[1] + step[1] * size]];
+  const along = [ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]].map((value) => value / Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]));
+  const out = [step[0] / Math.SQRT2, step[1] / Math.SQRT2];
+  const [first, last] = [ends[0].map((value, axis) => value - along[axis] * BOARD_OVERLAP_MM), ends[1].map((value, axis) => value + along[axis] * BOARD_OVERLAP_MM)];
+  const half = frame.wall / 2;
+  const band = [first, last].flatMap((point) => [-half, half].map((shift) => point.map((value, axis) => value + out[axis] * shift)));
+  const board = clipToCell(cornerOutline(cell, corner, [band[0], band[2], band[3], band[1]]), cell);
+  if (wall && board.length >= 3 && Math.abs(signedArea(board)) > 0.01) kit.add(wall, prismZ(board, low, high));
+  if (!soil) return;
+  const reach = (frame.far - SOIL_UNDER_MM - frame.middle) * Math.SQRT2;
+  const back = at.map((value, axis) => value - step[axis] * FILL_INTO_MM);
+  const fill = clipToCell(cornerOutline(cell, corner, [back, [ends[0][0] + step[0] * reach, back[1]], [back[0], ends[1][1] + step[1] * reach]]), cell);
+  if (fill.length >= 3 && Math.abs(signedArea(fill)) > 0.01) kit.add('soil', prismZ(fill, soil[0], soil[1]));
+}
+
+// Which of a plot's port spots a shaped bed's corners leave without a straight frame under them, by spot index
+export function hiddenSpots(type, bed) {
+  const hidden = new Set();
+  if (!PLOT_BED[type] || bed.cell === undefined) return hidden;
+  const frame = frameOf(type);
+  const cell = { x: 0, y: 0, mask: bed.mask || 0, type, seed: mixSeed(bed.cell >>> 0, SALT.cell) >>> 0, shaped: true };
+  const plans = cornerPlans(cell, frame);
+  const inside = insideSize(type, bed.group);
+  const half = PLOT_FITTING_HALF[0] + FIT_KEEP_MM;
+  plotPortSpots(type).forEach(([, side, share], index) => {
+    if (!isOpen(cell.mask, side)) return;
+    const [from, to] = runEnds(cell, side, plans, frame, inside);
+    const along = (share - 0.5) * CELL_MM;
+    if (along - half < from || along + half > to) hidden.add(index);
+  });
+  return hidden;
+}
+
+// A joined group's inside corner diagonal, seeded from the group, kept off the empty cell
+function insideSize(type, group) {
+  const spec = PLOT_BED[type];
+  const frame = frameOf(type);
+  const rng = makeRng(mixSeed((group ?? 0) >>> 0, SALT.inside));
+  return Math.min(rng.range(...spec.inside), 2 * (EDGE_MM - frame.middle) - INSIDE_KEEP_MM);
 }
 
 // Outline of a cell's part of the bed: open sides at reach, joined sides at the cell edge, notches at inside corners
@@ -339,7 +449,7 @@ function ring(cell, reach, plans, frame) {
     }
     const plan = openA && openB && plans ? plans[corner] : null;
     if (plan && plan.kind === 'cut') {
-      const line = frame.middle + frame.far - plan.size;
+      const line = frame.middle + frame.far - plan.size + (reach - frame.middle) * Math.SQRT2;
       put(reach, line - reach);
       put(line - reach, reach);
     } else if (plan && plan.kind === 'round') {
@@ -400,17 +510,11 @@ function frameRun(kit, cell, side, [from, to], frame, look, low) {
   });
 }
 
-// A diagonal or rounded board, or a post, at an outside corner
+// A diagonal or rounded board at an outside corner
 function cornerPiece(kit, cell, corner, plan, frame, look, low) {
   if (!plan || plan.kind === 'plain') return;
   const top = frame.top - 0.1;
   const tone = look.stoneEdge ? 'concrete' : look.tone;
-  if (plan.kind === 'post') {
-    const [half, middle] = [frame.wall / 2 + POST_GROW_MM, frame.middle + POST_GROW_MM];
-    const [x, y] = pair(cell, corner, middle, corner + 1, middle);
-    kit.add(tone, box(x - half, y - half, low, x + half, y + half, look.stoneEdge ? frame.top * STONE_MM[2] : frame.top + POST_RISE_MM));
-    return;
-  }
   const from = frame.far - plan.size;
   const points = plan.kind === 'cut' ? [[frame.middle, from], [from, frame.middle]] : [0, 1, 2, 3].map((step) => [from + (frame.middle - from) * Math.cos((step * Math.PI) / 6), from + (frame.middle - from) * Math.sin((step * Math.PI) / 6)]);
   const extra = frame.wall * (plan.kind === 'cut' ? CORNER_REACH[0] : CORNER_REACH[1]);
@@ -423,11 +527,13 @@ function cornerPiece(kit, cell, corner, plan, frame, look, low) {
   }
 }
 
-// Frame round an inside corner, where the bed turns round an empty cell
+// Straight frame round an inside corner, from the diagonal on to the cell edge
 function insideCorner(kit, cell, corner, frame, look, low) {
   const tone = look.stoneEdge ? 'concrete' : look.tone;
   const high = look.stoneEdge ? frame.top * STONE_MM[2] : frame.top;
-  for (const [fromA, toA, fromB, toB] of [[frame.near, EDGE_MM, frame.near, frame.far], [frame.near, frame.far, frame.near, EDGE_MM]]) {
+  const start = frame.middle + look.inside - BOARD_OVERLAP_MM;
+  if (start >= EDGE_MM) return;
+  for (const [fromA, toA, fromB, toB] of [[start, EDGE_MM, frame.near, frame.far], [frame.near, frame.far, start, EDGE_MM]]) {
     const [firstX, firstY] = pair(cell, corner, fromA, corner + 1, fromB);
     const [secondX, secondY] = pair(cell, corner, toA, corner + 1, toB);
     kit.add(tone, box(Math.min(firstX, secondX), Math.min(firstY, secondY), low, Math.max(firstX, secondX), Math.max(firstY, secondY), high));
@@ -482,17 +588,20 @@ function dome(kit, x, y, radius, low, high, rng) {
 }
 
 // Soil mounds under this plot's own slots, and a few low lumps, all under the slots
-function soilTop(kit, cell, look, own, top) {
+function soilTop(kit, cell, look, own, top, plans) {
   const across = PLOT_TYPES[cell.type].slots;
   const inner = own.half - own.wall;
   const pitch = (inner * 2) / across;
   const rng = makeRng(mixSeed(cell.seed, SALT.cell));
   const peak = own.soil - PLOT_MOUND_GAP_MM;
+  // Mounds and lumps keep inside the frame's inner face, cut corners too
+  const outline = ring(cell, look.frame.middle, plans, look.frame);
+  const room = (x, y) => outlineDistance(outline, x, y) - look.frame.wall / 2 - DOME_KEEP_MM;
   if (peak > top + 0.05) {
     for (let row = 0; row < across; row++) {
       for (let column = 0; column < across; column++) {
         const [x, y] = [cell.x - inner + (column + 0.5) * pitch, cell.y - inner + (row + 0.5) * pitch];
-        dome(kit, x, y, pitch * MOUND_SHARE, top - 0.1, peak, rng);
+        dome(kit, x, y, Math.min(pitch * MOUND_SHARE, room(x, y)), top - 0.1, peak, rng);
       }
     }
   }
@@ -500,6 +609,7 @@ function soilTop(kit, cell, look, own, top) {
   for (let lump = 0; lump < look.frame.lumps; lump++) {
     const radius = rng.range(LUMP_MM[0], LUMP_MM[1]);
     const [x, y] = [cell.x + rng.range(-reachOf(2, radius), reachOf(0, radius)), cell.y + rng.range(-reachOf(3, radius), reachOf(1, radius))];
+    if (room(x, y) < radius * 1.1) continue;
     dome(kit, x, y, radius, top - 0.1, Math.min(top + LUMP_MM[2], peak), rng);
   }
 }
@@ -512,7 +622,7 @@ function pave(kit, cell, frame, plans) {
 // Paving under a bed reaches just past the frame's roughest boards, never out in front of a port
 export const paveReach = (type) => {
   const frame = frameOf(type);
-  return Math.min(EDGE_MM - ROOM_MM, frame.far + (frame.bulge || 0) + (frame.jitter || 0));
+  return Math.min(EDGE_MM - ROOM_MM, frame.far + Math.min(PAVE_LIP_MM, (frame.bulge || 0) + (frame.jitter || 0)));
 };
 
 // A planter box or farm plot bed in one cell: frame on open sides, soil to the joined edges
@@ -520,24 +630,25 @@ function boxCell(kit, cell, look, own, top) {
   const frame = look.frame;
   const low = cell.type === 'farmplot' ? 0 : PAVE_MM;
   const plans = cornerPlans(cell, frame);
+  const inside = insideCorners(cell, frame);
   if (cell.type !== 'farmplot') pave(kit, cell, frame, plans);
   for (let side = 0; side < 4; side++) {
     if (!isOpen(cell.mask, side)) continue;
-    const ends = [side - 1, side].map((corner, end) => {
-      const sign = end === 0 ? -1 : 1;
-      const other = end === 0 ? side - 1 : side + 1;
-      return isOpen(cell.mask, other) ? sign * (frame.far - plans[corner & 3].size) : sign * EDGE_MM;
-    });
+    const ends = runEnds(cell, side, plans, frame, look.inside);
     frameRun(kit, cell, side, ends, frame, look, low > 0 ? low - BOARD_SINK_MM : low);
     sideDetails(kit, cell, side, ends, frame, low, makeRng(mixSeed(cell.seed, SALT.side + side + 8)));
   }
-  for (let corner = 0; corner < 4; corner++) {
-    if (plans[corner]) cornerPiece(kit, cell, corner, plans[corner], frame, look, low);
-    else if (!isOpen(cell.mask, corner) && !isOpen(cell.mask, corner + 1) && !hasDiagonal(cell.mask, corner)) insideCorner(kit, cell, corner, frame, look, low);
+  for (let corner = 0; corner < 4; corner++) if (plans[corner]) cornerPiece(kit, cell, corner, plans[corner], frame, look, low);
+  const tone = look.stoneEdge ? 'concrete' : look.tone;
+  const rim = look.stoneEdge ? frame.top * STONE_MM[2] : frame.top;
+  for (const entry of inside) {
+    if (entry.at[0] === frame.middle && entry.at[1] === frame.middle) insideCorner(kit, cell, entry.corner, frame, look, low);
+    insidePart(kit, cell, entry, frame, look.inside, low, rim, tone, null);
   }
   // Soil goes in after the frame, so the frame owns their overlap and ports seat on wood
   kit.add('soil', prismZ(ring(cell, frame.far - SOIL_UNDER_MM, plans, frame), low, top));
-  soilTop(kit, cell, look, own, top);
+  for (const entry of inside) insidePart(kit, cell, entry, frame, look.inside, low, rim, null, [low, top]);
+  soilTop(kit, cell, look, own, top, plans);
 }
 
 // A full hydroponic tank in one cell on steel legs; joined cells run on as one long tank
@@ -545,13 +656,17 @@ function tankCell(kit, cell, look, top) {
   const frame = look.frame;
   const floor = top - TANK_MM[0];
   const legTop = floor - TANK_MM[1];
-  pave(kit, cell, frame, null);
+  const plans = cornerPlans(cell, frame);
+  pave(kit, cell, frame, plans);
   for (let corner = 0; corner < 4; corner++) {
-    const [x, y] = pair(cell, corner, frame.far - LEG_MM[1], corner + 1, frame.far - LEG_MM[1]);
+    const reach = frame.far - LEG_MM[1] - (plans[corner] ? plans[corner].size / 2 : 0);
+    const [x, y] = pair(cell, corner, reach, corner + 1, reach);
     kit.add('steel', box(x - LEG_MM[0], y - LEG_MM[0], PAVE_MM, x + LEG_MM[0], y + LEG_MM[0], legTop + 0.2));
   }
-  const inside = ring(cell, frame.near, null, frame);
-  kit.add('steel', prismZ(ring(cell, frame.far, null, frame), legTop, frame.top));
+  const inside = ring(cell, frame.near, plans, frame);
+  kit.add('steel', prismZ(ring(cell, frame.far, plans, frame), legTop, frame.top));
+  // Inside corners fill with a steel wedge on the tank's outside
+  for (const entry of insideCorners(cell, frame)) insidePart(kit, cell, entry, frame, look.inside, legTop, frame.top, 'steel', null);
   kit.cut(prismZ(inside, floor, frame.top + 1), 'steel');
   kit.add('water', prismZ(inside, floor, top));
 }
@@ -568,10 +683,10 @@ export function plotBed(kit, type, seed, bed = {}) {
   const mask = bed.mask || 0;
   const frame = frameOf(type);
   const groupRng = makeRng(mixSeed((bed.group ?? seed) >>> 0, SALT.group));
-  const look = { frame, tone: PLOT_TONES[groupRng.int(0, PLOT_TONES.length - 1)], stoneEdge: groupRng.chance(frame.stoneEdge || 0) };
+  const look = { frame, tone: PLOT_TONES[groupRng.int(0, PLOT_TONES.length - 1)], stoneEdge: groupRng.chance(frame.stoneEdge || 0), inside: insideSize(type, bed.group ?? seed) };
   const top = (Number.isFinite(bed.soil) ? Math.min(bed.soil, own.soil) : own.soil) - PLOT_SOIL_GAP_MM;
   for (const [x, y] of kit.cellCenters()) {
-    const cell = { x, y, mask, type, seed: mixSeed((bed.cell ?? seed) >>> 0, SALT.cell) >>> 0 };
+    const cell = { x, y, mask, type, seed: mixSeed((bed.cell ?? seed) >>> 0, SALT.cell) >>> 0, shaped: bed.cell !== undefined };
     if (type === 'hydrofull') tankCell(kit, cell, look, top);
     else boxCell(kit, cell, look, own, top);
   }
