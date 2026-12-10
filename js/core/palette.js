@@ -24,6 +24,7 @@ export const GROUPS = {
   rust: [0x9c4b2a, KIND_DETAIL, true],
   steelStub: [0x7b8087, KIND_DETAIL, false],
   rustStub: [0x9c4b2a, KIND_DETAIL, false],
+  holeStub: [0x2b2a27, KIND_DETAIL, false], // dark back of a pipe's open end, drawn only
   moss: [0x5d6b3a, KIND_DETAIL, false], // damp growth near water, drawn only
   stain: [0x8a857b, KIND_CONCRETE, false], // water streaks on concrete, drawn only
   soot: [0x2d2b2a, KIND_DETAIL, true],

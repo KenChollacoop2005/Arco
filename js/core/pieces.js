@@ -1,6 +1,6 @@
 import { box, prismX, prismY, prismZ, cyl, octagon } from './kit.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
-import { CELL_MM } from '../config.js';
+import { CELL_MM, PIPE_RADIUS_MM } from '../config.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cuts run this far past the face they open
@@ -37,7 +37,11 @@ const WHEEL_GROW_MM = 6; // wheel apothem added per story past one
 const WHEEL_UP_MM = 6; // raised wheel apothem, clear under the flume
 const FLUME_MM = [5, 1.2, 3]; // raised wheel flume half width, wall, depth
 const STUB_ZONE_MM = 5.5; // stub reach between the body and the cell line
-const STUB_MM = [2.2, 0.9, 1.15]; // stub half size, bore half size, keel depth share
+const STUB_MM = [1.5 * PIPE_RADIUS_MM, 0.8]; // round pipe radius, 1.5 water lines; hole radius
+const STUB_SIDES = 24; // facets round the pipe, so it reads round
+const STUB_FLANGE_MM = [0.45, 0.35]; // flange collar past the pipe, its thickness
+const STUB_HOLE_MM = [1.4, 0.15]; // hole depth into the open end, dark back thickness
+const STUB_CORE = [0.66, 1.05]; // printed core half size share of the pipe radius, keel depth share
 const STUB_COUNT = [2, 5]; // stubs on the outlet face, by seed
 const STUB_FLOWING = [1, 2]; // stubs that pour, by seed
 const STUB_BAND_MM = [2.5, 3]; // stubs keep this far off the floor and the top
@@ -207,10 +211,40 @@ function wheelup(kit) {
   return axleZ;
 }
 
-// Teardrop section: flat top, pointed keel steeper than 45 degrees
-function teardrop(centerY, centerZ, half, keel) {
+// Round section for a pipe
+function roundSection(centerA, centerZ, radius) {
+  return Array.from({ length: STUB_SIDES }, (unused, side) => {
+    const angle = (side / STUB_SIDES) * Math.PI * 2;
+    return [centerA + radius * Math.cos(angle), centerZ + radius * Math.sin(angle)];
+  });
+}
+
+// Outer half size of a pipe stub, flange included
+const stubHalf = () => STUB_MM[0] + STUB_FLANGE_MM[0];
+
+// Printable teardrop core inside the round pipe: flat top, keel steeper than 45 degrees
+function printCore(centerA, centerZ) {
+  const half = STUB_MM[0] * STUB_CORE[0];
   const side = half * Math.tan(Math.PI / 8);
-  return [[centerY + half, centerZ - side], [centerY + half, centerZ + side], [centerY + side, centerZ + half], [centerY - side, centerZ + half], [centerY - half, centerZ + side], [centerY - half, centerZ - side], [centerY, centerZ - side - half * keel]];
+  return [[centerA + half, centerZ - side], [centerA + half, centerZ + side], [centerA + side, centerZ + half], [centerA - side, centerZ + half], [centerA - half, centerZ + side], [centerA - half, centerZ - side], [centerA, centerZ - side - half * STUB_CORE[1]]];
+}
+
+// Round pipe out of a wall along local x or y: flange at the wall, a dark round hole at the open end
+// Drawn in the shown group; a printed group gets the teardrop core up to split; returns the hole centre
+function pipeStub(kit, axis, [across, centerZ], wall, end, { shown, printed = null, split = end }) {
+  const sweep = axis === 'x' ? prismX : prismY;
+  const out = Math.sign(end - wall) || 1;
+  const [radius, hole] = STUB_MM;
+  const [depth, back] = STUB_HOLE_MM;
+  // The printed core stops short of the hole
+  const coreEnd = out * Math.min(out * split, out * end - (depth + back));
+  if (printed) kit.add(printed, sweep(printCore(across, centerZ), wall - out * SINK_MM, coreEnd));
+  kit.add(shown, sweep(roundSection(across, centerZ, radius), wall - out * SINK_MM, end));
+  kit.add(shown, sweep(roundSection(across, centerZ, radius + STUB_FLANGE_MM[0]), wall - out * SINK_MM, wall + out * STUB_FLANGE_MM[1]));
+  const bore = sweep(roundSection(across, centerZ, hole), end - out * depth, end + out);
+  kit.cut(bore, shown);
+  kit.add('holeStub', sweep(roundSection(across, centerZ, hole + SINK_MM), end - out * (depth + back), end - out * depth + out * SINK_MM));
+  return axis === 'x' ? [end, across, centerZ] : [across, end, centerZ];
 }
 
 // Evenly spread slot centers on one axis, and the jitter each may take
@@ -222,10 +256,9 @@ function slotAxis(low, high, size) {
 
 // Seeded stub spots on the outlet face, one per slot, none overlapping
 function stubSpots(kit, top) {
-  const [half, , keel] = STUB_MM;
-  const below = half * Math.tan(Math.PI / 8) + half * keel;
+  const half = stubHalf();
   const across = slotAxis(kit.clear + half + STUB_GAP_MM, kit.D - kit.clear - half - STUB_GAP_MM, 2 * half);
-  const up = slotAxis(STUB_BAND_MM[0] + below, top - STUB_BAND_MM[1] - half, half + below);
+  const up = slotAxis(STUB_BAND_MM[0] + half, top - STUB_BAND_MM[1] - half, 2 * half);
   const slots = across.centers.flatMap((centerY) => up.centers.map((centerZ) => [centerY, centerZ]));
   const want = Math.min(slots.length, kit.rng.int(STUB_COUNT[0], STUB_COUNT[1]));
   return kit.rng.shuffle(slots).slice(0, want).map(([centerY, centerZ]) => [centerY + kit.rng.range(-across.jitter, across.jitter), centerZ + kit.rng.range(-up.jitter, up.jitter)]);
@@ -234,13 +267,9 @@ function stubSpots(kit, top) {
 // Full body with pipe stubs on local +x; one or two of them pour
 function outletBody(kit, stubGroup, top) {
   const face = kit.W - kit.clear - STUB_ZONE_MM;
-  const [half, bore, keel] = STUB_MM;
+  const half = stubHalf();
   const spots = stubSpots(kit, top);
   const pouring = kit.rng.shuffle(spots.map((spot, index) => index)).slice(0, kit.rng.int(STUB_FLOWING[0], STUB_FLOWING[1]));
-  spots.forEach(([centerY, centerZ], index) => {
-    kit.add(stubGroup, prismX(teardrop(centerY, centerZ, half, keel), face - SINK_MM, kit.W - kit.clear));
-    kit.cut(prismX([[centerY + bore, centerZ], [centerY, centerZ + bore], [centerY - bore, centerZ], [centerY, centerZ - bore]], face + SINK_MM, kit.W - kit.clear + 1), stubGroup);
-  });
   // Seeded outer lengths, render only; flowing stubs clear the cell edge and the stubs under them
   const past = spots.map(() => kit.rng.range(STUB_PAST_MM[0], STUB_PAST_MM[1]));
   const edge = kit.clear; // body face to cell edge
@@ -253,11 +282,8 @@ function outletBody(kit, stubGroup, top) {
   }
   spots.forEach(([centerY, centerZ], index) => {
     const end = kit.W - kit.clear + past[index];
-    if (past[index] > 0) {
-      kit.add(STUB_SHOWN[stubGroup], prismX(teardrop(centerY, centerZ, half, keel), kit.W - kit.clear - SINK_MM, end));
-      kit.cut(prismX([[centerY + bore, centerZ], [centerY, centerZ + bore], [centerY - bore, centerZ], [centerY, centerZ - bore]], kit.W - kit.clear - 1, end + 1), STUB_SHOWN[stubGroup]);
-    }
-    if (pouring.includes(index)) kit.anchors.outlet.push({ at: [end, centerY, centerZ - bore / 2], dir: [1, 0, 0] });
+    const mouth = pipeStub(kit, 'x', [centerY, centerZ], face, end, { shown: STUB_SHOWN[stubGroup], printed: stubGroup, split: kit.W - kit.clear });
+    if (pouring.includes(index)) kit.anchors.outlet.push({ at: mouth, dir: [1, 0, 0] });
   });
   return face;
 }
@@ -310,8 +336,8 @@ function archCurve(from, to, spring, rise, round) {
 
 // Seeded runoff pipes on the two arch faces, each pouring into the stream
 function archPipes(kit, heightAt, faces, open) {
-  const [half, bore, keel] = STUB_MM;
-  const below = half * Math.tan(Math.PI / 8) + half * keel;
+  const half = stubHalf();
+  const below = half;
   const top = kit.H - STUB_BAND_MM[1] - half;
   const spots = [];
   for (let x = kit.inset + half + STUB_GAP_MM; x <= kit.W - kit.inset - half - STUB_GAP_MM; x += half) {
@@ -330,9 +356,7 @@ function archPipes(kit, heightAt, faces, open) {
     // The pipe ends past the cell edge, so it pours clear of the face
     const past = kit.rng.range(STUB_POUR_PAST_MM[0], STUB_POUR_PAST_MM[1]);
     const end = out < 0 ? -past : kit.D + past;
-    kit.add('steelStub', prismY(teardrop(spot.x, centerZ, half, keel), faceY - out * SINK_MM, end));
-    kit.cut(prismY([[spot.x + bore, centerZ], [spot.x, centerZ + bore], [spot.x - bore, centerZ], [spot.x, centerZ - bore]], faceY, end + out), 'steelStub');
-    kit.anchors.outlet.push({ at: [spot.x, end, centerZ - bore / 2], dir: [0, out, 0] });
+    kit.anchors.outlet.push({ at: pipeStub(kit, 'y', [spot.x, centerZ], faceY, end, { shown: 'steelStub' }), dir: [0, out, 0] });
     // A dark streak runs down the face to the curve under the pipe
     const wide = kit.rng.range(ARCHWAY_STAIN_MM[0], ARCHWAY_STAIN_MM[1]) / 2;
     const foot = heightAt(spot.x);
