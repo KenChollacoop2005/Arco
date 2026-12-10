@@ -31,6 +31,10 @@ const PIN_GOLD = ['#fff1bf', '#d9ac43', '#93641a', '#e6c066', '#6a4410']; // gol
 const PIN_SIDE = '#6e4a12'; // metal side under the die-cut edge
 const PIN_LEMON = ['#fffbb4', '#fbe84f', '#e8b52c']; // lemon enamel: lit, body, warm golden shade
 const PIN_RED = ['#f39a92', '#de5c5e', '#b33a41']; // soft red enamel: lit, body, shade
+const PIN_BELL = ['#fffbd2', '#fbe35c', '#f0ad2c']; // bell enamel: light top, body, warm rim
+const PIN_CREAM = ['#fffaf0', '#fde6c8', '#f2c79c']; // oral arm frills: cream to peach
+const PIN_AMBER = ['#fff8b8', '#fbe24e', '#eeb431']; // tentacle enamel, golden yellow
+const PIN_SPECKLE = ['#fffbe0', '#e7a52a']; // bell speckles, light and dark
 const PIN_EDGE = 7; // die-cut metal border round the art, units
 const PIN_LINE = 2; // gold lines between enamel areas, units
 const PIN_TENTACLE = 2.4; // enamel inside a thin tentacle, units
@@ -170,20 +174,104 @@ function groundbreakerArt(group, defs, small) {
   group.append(marker);
 }
 
-// Jellyfish pin outline parts: bell, oral arms, heart, thin tentacles
-const JELLY_BELL = 'M16 48C14 26 30 12 46 12C62 12 76 24 74 46Q68.2 56 62.4 47.5Q56.6 56 50.8 47.5Q45 56 39.2 47.5Q33.4 56 27.6 47.5Q21.8 56 16 48Z';
-const JELLY_ARMS = [
-  'M30 50C24 62 26 76 40 86C54 95 76 94 92 98C100 100 105 95 99 90C93 86 85 90 77 86C63 80 49 79 43 69C39 62 40 56 42 50Z',
-  'M48 50C50 60 56 67 68 71C80 75 92 73 102 79C108 83 106 90 100 88C95 86 93 82 85 82C71 82 57 78 51 70C47 64 45 58 45 50Z',
+// Pin outline helpers: smooth curves through points, tapering ribbons along a line
+const CURVE_STEPS = 5; // samples per segment when a line is made dense
+const fix1 = (value) => Math.round(value * 10) / 10;
+const pointText = ([x, y]) => `${fix1(x)} ${fix1(y)}`;
+// Catmull-Rom spline through points as cubic curves
+function smoothPath(points, closed) {
+  const count = points.length;
+  const at = (index) => (closed ? points[(index + count) % count] : points[Math.max(0, Math.min(count - 1, index))]);
+  let d = `M${pointText(points[0])}`;
+  for (let index = 0; index < (closed ? count : count - 1); index++) {
+    const [p0, p1, p2, p3] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${pointText(c1)} ${pointText(c2)} ${pointText(p2)}`;
+  }
+  return closed ? `${d}Z` : d;
+}
+// Points along the same spline, CURVE_STEPS per segment
+function densePoints(points) {
+  const at = (index) => points[Math.max(0, Math.min(points.length - 1, index))];
+  const out = [];
+  for (let index = 0; index < points.length - 1; index++) {
+    const [p0, p1, p2, p3] = [at(index - 1), at(index), at(index + 1), at(index + 2)];
+    for (let step = 0; step < CURVE_STEPS; step++) {
+      const t = step / CURVE_STEPS;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      out.push([0, 1].map((axis) => 0.5 * (2 * p1[axis] + (-p0[axis] + p2[axis]) * t + (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * t2 + (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * t3)));
+    }
+  }
+  out.push(points.at(-1));
+  return out;
+}
+// Closed outline of a tentacle: width tapers from the root to a fine tip; frilled ones ripple on both edges
+function ribbonPath({ line, width, frill = 0 }) {
+  const spine = densePoints(line);
+  const last = spine.length - 1;
+  const sides = [[], []];
+  spine.forEach((point, index) => {
+    const before = spine[Math.max(0, index - 1)];
+    const after = spine[Math.min(last, index + 1)];
+    const length = Math.hypot(after[0] - before[0], after[1] - before[1]) || 1;
+    const normal = [-(after[1] - before[1]) / length, (after[0] - before[0]) / length];
+    const share = index / last;
+    const half = (width / 2) * (1 - share * 0.94);
+    sides.forEach((side, which) => {
+      const ripple = frill ? 1 + frill * Math.sin(share * Math.PI * 9 + which * 1.7) : 1;
+      const sign = which ? -1 : 1;
+      side.push([point[0] + normal[0] * half * ripple * sign, point[1] + normal[1] * half * ripple * sign]);
+    });
+  });
+  return smoothPath([...sides[0].slice(0, -1), spine[last], ...sides[1].slice(0, -1).reverse()], true);
+}
+
+// Jellyfish bell, drawn upright about its rim centre, then tilted and placed
+const JELLY_TILT_DEG = 17; // bell tilted clockwise from upright
+const JELLY_AT = [36, 54]; // rim centre on the pin
+const JELLY_SCALE = [1, 1]; // bell drawing scale across and down
+const JELLY_DOME = [[-23, 3], [-23.5, -6], [-22, -17], [-18.5, -29], [-12, -40], [-3, -47], [6, -49.5], [14, -46], [20, -37], [23.5, -24], [24.5, -11], [24, 3]]; // mushroom cap, left rim to right rim
+const JELLY_SCALLOPS = [[22.2, 7.6], [19.6, 3.1], [16.4, 8.4], [13.1, 2.8], [10.3, 6.6], [6.9, 2.4], [3.4, 8.9], [-0.4, 3], [-3.3, 6.1], [-6.6, 2.5], [-10.2, 8.2], [-13.8, 2.9], [-16.6, 6.4], [-19.4, 2.6], [-21.6, 7.1]]; // uneven lobes, right to left
+const JELLY_RIBS = [-0.82, -0.64, -0.46, -0.29, -0.12, 0.05, 0.22, 0.4, 0.57, 0.74]; // rib spots across the dome, left to right
+const JELLY_SPECKLES = [[-12, -30, 1.1, 1], [-5, -38, 0.8, 1], [8, -40, 1, 1], [14, -26, 0.9, 1], [-16, -15, 1, 0], [-2, -21, 1.2, 1], [6, -12, 0.9, 0], [17, -10, 1, 0], [-9, -8, 0.8, 0], [2, -31, 0.7, 0]]; // x, y, radius, light (1) or dark (0)
+const JELLY_TOP = [3, -49]; // dome top, for the enamel light
+const tiltPoint = ([localX, localY]) => {
+  const turn = (JELLY_TILT_DEG * Math.PI) / 180;
+  const [x, y] = [localX * JELLY_SCALE[0], localY * JELLY_SCALE[1]];
+  return [JELLY_AT[0] + x * Math.cos(turn) - y * Math.sin(turn), JELLY_AT[1] + x * Math.sin(turn) + y * Math.cos(turn)];
+};
+// Dome half width at a height, from the outline, for ribs that follow the curve
+const domeHalf = (y) => 24 * Math.sqrt(Math.max(0, 1 - ((y - 2) / -52) ** 2));
+const JELLY_BELL = smoothPath([...JELLY_DOME, ...JELLY_SCALLOPS].map(tiltPoint), true);
+const JELLY_RIB_LINES = JELLY_RIBS.map((spot) => smoothPath([-44.5, -38, -28, -16, -5, 0.5].map((y, index) => [spot * domeHalf(y) * (index === 0 ? 0.55 : 0.95) + 2.5 * (1 - index / 5), y]).map(tiltPoint), false));
+const JELLY_DOTS = JELLY_SPECKLES.map(([x, y, r, light]) => ({ at: tiltPoint([x, y]), r, light: light === 1 }));
+const JELLY_BELL_AXIS = [tiltPoint(JELLY_TOP), tiltPoint([0, 4])];
+
+// Oral arms: a ruffled curtain under the bell drifting down and right, back frill and front frill
+const JELLY_FRILL_BACK = [[24, 56], [34, 59], [44, 62], [54, 64], [60, 68], [62, 75], [66, 80], [64, 87], [68, 92], [63, 97], [57, 96], [52, 101], [45, 97], [39, 99], [35, 93], [29, 93], [28, 86], [23, 83], [24, 76], [19, 72], [21, 64]]; // outline points
+const JELLY_FRILL_FRONT = [[30, 60], [40, 63], [50, 66], [54, 72], [57, 78], [55, 84], [58, 89], [52, 91], [47, 94], [42, 90], [37, 92], [34, 86], [30, 84], [30, 77], [26, 72], [27, 65]]; // outline points
+const JELLY_FOLDS = [[[30, 64], [34, 74], [40, 84], [45, 93]], [[38, 64], [44, 73], [49, 82], [53, 90]], [[46, 66], [51, 74], [56, 82], [60, 90]], [[25, 68], [28, 78], [33, 88]]]; // gold folds down the frills
+
+// Tentacles from the rim, drifting right in a gentle current; widths at the root, frill for the ribbon ones
+const JELLY_TENTACLE_LINES = [
+  { line: [[15, 52], [10, 66], [10, 82], [15, 96], [25, 106], [38, 111], [50, 112], [56, 108], [52, 104]], width: 4 },
+  { line: [[19, 54], [17, 68], [20, 82], [29, 93], [45, 101], [64, 106], [84, 109], [102, 110], [113, 106]], width: 3.8 },
+  { line: [[23, 56], [24, 70], [32, 82], [47, 91], [65, 96], [84, 98], [100, 96]], width: 6.4, frill: 0.3 },
+  { line: [[28, 57], [32, 70], [44, 80], [60, 86], [76, 89], [88, 89], [94, 85], [92, 80], [88, 82]], width: 3.6 },
+  { line: [[33, 58], [41, 69], [55, 76], [72, 79], [90, 80], [105, 82], [114, 78]], width: 4 },
+  { line: [[38, 60], [48, 66], [63, 69], [79, 69], [93, 70], [102, 73]], width: 6, frill: 0.32 },
+  { line: [[43, 61], [54, 63], [69, 61], [85, 59], [100, 60], [112, 64], [115, 70]], width: 3.4 },
+  { line: [[48, 62], [59, 60], [72, 55], [86, 52], [98, 52]], width: 3 },
+  { line: [[53, 63], [61, 58], [71, 50], [83, 44], [96, 41], [106, 42], [109, 47], [105, 49]], width: 3 },
 ];
-const JELLY_HEART = 'M95 37C87 31 81 26 81 19.5C81 14.5 84.5 11 89 11C92 11 94 13 95 15.5C96 13 98 11 101 11C105.5 11 109 14.5 109 19.5C109 26 103 31 95 37Z';
-const JELLY_TENTACLES = [
-  'M20 52C15 72 20 92 36 103C50 112 70 112 88 109',
-  'M62 50C70 58 81 62 94 62C102 62 108 65 111 71',
-  'M70 47C78 50 88 50 98 48C105 47 110 50 112 55',
-];
-const JELLY_SMALL_TENTACLES = [0, 1]; // thin tentacles kept at small sizes
-const JELLY_CLOVER = 'M46 33C40 27 40 22 46 22C52 22 52 27 46 33ZM46 33C40 39 35 39 35 33C35 27 40 27 46 33ZM46 33C52 39 57 39 57 33C57 27 52 27 46 33Z';
+const JELLY_SMALL_TENTACLES = [0, 1, 2, 4, 5, 8]; // tentacles kept at small sizes
+const JELLY_TENTACLES = JELLY_TENTACLE_LINES.map(ribbonPath);
+const JELLY_HEART = 'M101 29C96 25.5 92 22.3 92 18.2C92 15 94.3 12.8 97.1 12.8C99 12.8 100.3 14 101 15.6C101.7 14 103 12.8 104.9 12.8C107.7 12.8 110 15 110 18.2C110 22.3 106 25.5 101 29Z'; // small heart, top right
+const JELLY_EDGE = 3.4; // die-cut metal border round the jellyfish, units
+const JELLY_LINE = 0.9; // fine gold lines on the jellyfish, units
+const JELLY_RIB = 0.55; // gold rib lines on the bell, units
 
 // Metal shine and enamel gloss follow a spot on the pin, share across and down
 export function pinLight(svg, across, down) {
@@ -199,27 +287,31 @@ export function pinLight(svg, across, down) {
   gloss.setAttribute('transform', `translate(${((across - 0.5) * reach).toFixed(2)} ${((down - 0.5) * reach).toFixed(2)})`);
 }
 
-// Gradients of a pin: gold metal, moving shine, lemon and red enamel
-function pinDefs(defs) {
-  const ids = { gold: nextId('pin-gold'), shine: nextId('pin-shine'), lemon: nextId('pin-lemon'), red: nextId('pin-red'), clip: nextId('pin-enamel') };
+// Gradients of a pin: gold metal, moving shine, enamels; the bell's light runs along its axis when given
+function pinDefs(defs, bellAxis) {
+  const ids = { gold: nextId('pin-gold'), shine: nextId('pin-shine'), lemon: nextId('pin-lemon'), red: nextId('pin-red'), cream: nextId('pin-cream'), amber: nextId('pin-amber'), bell: nextId('pin-bell'), clip: nextId('pin-enamel') };
   const gold = svgNode('linearGradient', { id: ids.gold, x1: 0, y1: 0, x2: 1, y2: 1 });
   PIN_GOLD.forEach((colour, index) => gold.append(svgNode('stop', { offset: `${(index / (PIN_GOLD.length - 1)) * 100}%`, 'stop-color': colour })));
   const shine = svgNode('linearGradient', { id: ids.shine, class: 'pin-shine', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: VIEW, y2: VIEW });
   for (const [offset, opacity] of [[0, 0], [0.4, 0], [0.48, 0.75], [0.5, 1], [0.53, 0.6], [0.62, 0], [1, 0]]) shine.append(svgNode('stop', { offset, 'stop-color': '#fffef6', 'stop-opacity': opacity }));
-  const enamel = (id, [lit, body, shade]) => {
-    const gradient = svgNode('linearGradient', { id, x1: 0.1, y1: 0, x2: 0.8, y2: 1 });
+  const enamel = (id, [lit, body, shade], axis) => {
+    const gradient = svgNode('linearGradient', axis ? { id, gradientUnits: 'userSpaceOnUse', x1: axis[0][0], y1: axis[0][1], x2: axis[1][0], y2: axis[1][1] } : { id, x1: 0.1, y1: 0, x2: 0.8, y2: 1 });
     gradient.append(svgNode('stop', { offset: '0%', 'stop-color': lit }), svgNode('stop', { offset: '45%', 'stop-color': body }), svgNode('stop', { offset: '100%', 'stop-color': shade }));
     return gradient;
   };
-  defs.append(gold, shine, enamel(ids.lemon, PIN_LEMON), enamel(ids.red, PIN_RED));
+  defs.append(gold, shine, enamel(ids.lemon, PIN_LEMON), enamel(ids.red, PIN_RED), enamel(ids.cream, PIN_CREAM), enamel(ids.amber, PIN_AMBER), enamel(ids.bell, PIN_BELL, bellAxis));
   return ids;
 }
 
 // Die-cut enamel pin: gold edge following the art, enamel fills, gold lines, a moving shine and a softer enamel gloss
+// parts: areas [{d, fill, fine}], open tentacles, lines (strings or {d, width}), dots, gloss; edge and line widths
 function enamelPin(group, defs, parts, small) {
-  const ids = pinDefs(defs);
-  const areas = parts.areas;
+  const ids = pinDefs(defs, parts.bellAxis);
+  const edge = parts.edge || PIN_EDGE;
+  const line = parts.line || PIN_LINE;
+  const areas = small ? parts.areas.filter((area) => !area.fine) : parts.areas;
   const tentacles = small ? parts.tentacles.filter((unused, index) => parts.smallTentacles.includes(index)) : parts.tentacles;
+  const lines = (!small && parts.lines ? parts.lines : []).map((entry) => (typeof entry === 'string' ? { d: entry, width: line } : entry));
   const outline = (attributes) => {
     const layer = svgNode('g', { 'stroke-linejoin': 'round', 'stroke-linecap': 'round', ...attributes });
     for (const area of areas) layer.append(svgNode('path', { d: area.d }));
@@ -227,17 +319,18 @@ function enamelPin(group, defs, parts, small) {
     return layer;
   };
   group.append(
-    outline({ fill: PIN_SIDE, stroke: PIN_SIDE, 'stroke-width': PIN_EDGE, transform: `translate(${PIN_SIDE_OFFSET[0]} ${PIN_SIDE_OFFSET[1]})` }),
-    outline({ fill: `url(#${ids.gold})`, stroke: `url(#${ids.gold})`, 'stroke-width': PIN_EDGE, class: 'pin-metal' }),
+    outline({ fill: PIN_SIDE, stroke: PIN_SIDE, 'stroke-width': edge, transform: `translate(${PIN_SIDE_OFFSET[0]} ${PIN_SIDE_OFFSET[1]})` }),
+    outline({ fill: `url(#${ids.gold})`, stroke: `url(#${ids.gold})`, 'stroke-width': edge, class: 'pin-metal' }),
   );
   const clip = svgNode('clipPath', { id: ids.clip });
-  const enamel = svgNode('g', { stroke: `url(#${ids.gold})`, 'stroke-width': PIN_LINE, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  const enamel = svgNode('g', { stroke: `url(#${ids.gold})`, 'stroke-width': line, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
   for (const area of areas) {
-    enamel.append(svgNode('path', { d: area.d, fill: `url(#${area.red ? ids.red : ids.lemon})` }));
+    enamel.append(svgNode('path', { d: area.d, fill: `url(#${ids[area.fill || 'lemon']})` }));
     clip.append(svgNode('path', { d: area.d }));
   }
   for (const d of tentacles) enamel.append(svgNode('path', { d, fill: 'none', stroke: `url(#${ids.lemon})`, 'stroke-width': PIN_TENTACLE }));
-  if (!small && parts.lines) for (const d of parts.lines) enamel.append(svgNode('path', { d, fill: 'none' }));
+  if (!small && parts.dots) for (const dot of parts.dots) enamel.append(svgNode('circle', { cx: fix1(dot.at[0]), cy: fix1(dot.at[1]), r: dot.r, fill: PIN_SPECKLE[dot.light ? 0 : 1], stroke: 'none' }));
+  for (const entry of lines) enamel.append(svgNode('path', { d: entry.d, fill: 'none', 'stroke-width': entry.width }));
   defs.append(clip);
   group.append(enamel);
   // Softer enamel gloss, clipped to the enamel
@@ -247,20 +340,34 @@ function enamelPin(group, defs, parts, small) {
   gloss.append(glossMove);
   group.append(gloss);
   // Bright metal shine over the edge and the lines
-  const shine = outline({ fill: 'none', stroke: `url(#${ids.shine})`, 'stroke-width': PIN_EDGE, class: 'pin-glint' });
-  for (const area of areas) shine.append(svgNode('path', { d: area.d, fill: 'none', 'stroke-width': PIN_LINE }));
-  if (!small && parts.lines) for (const d of parts.lines) shine.append(svgNode('path', { d, fill: 'none', 'stroke-width': PIN_LINE }));
+  const shine = outline({ fill: 'none', stroke: `url(#${ids.shine})`, 'stroke-width': edge, class: 'pin-glint' });
+  for (const area of areas) shine.append(svgNode('path', { d: area.d, fill: 'none', 'stroke-width': line }));
+  for (const entry of lines) shine.append(svgNode('path', { d: entry.d, fill: 'none', 'stroke-width': entry.width }));
   group.append(shine);
 }
 
-// PLAYER ONE: a lemon jellyfish with curling arms and a small red heart
+// PLAYER ONE: a tall tilted jellyfish with a ribbed bell, ruffled frills and long drifting tentacles, and a small red heart
 function playerOneArt(group, defs, small) {
   enamelPin(group, defs, {
-    areas: [...JELLY_ARMS.map((d) => ({ d })), { d: JELLY_BELL }, { d: JELLY_HEART, red: true }],
-    tentacles: JELLY_TENTACLES,
-    smallTentacles: JELLY_SMALL_TENTACLES,
-    lines: ['M22 45C21 29 33 19 46 19C59 19 70 28 69 44', JELLY_CLOVER],
-    gloss: ['M24 36C26 25 34 18 44 17C37 21 31 28 29 38Z', 'M86 15C88 13 91 13 92 15C90 16 88 17 87 19Z', 'M44 74C50 82 62 86 76 87C64 89 50 86 43 78Z'],
+    areas: [
+      ...JELLY_TENTACLES.map((d, index) => ({ d, fill: 'amber', fine: !JELLY_SMALL_TENTACLES.includes(index) })),
+      { d: smoothPath(JELLY_FRILL_BACK, true), fill: 'cream' },
+      { d: smoothPath(JELLY_FRILL_FRONT, true), fill: 'cream' },
+      { d: JELLY_BELL, fill: 'bell' },
+      { d: JELLY_HEART, fill: 'red' },
+    ],
+    tentacles: [],
+    smallTentacles: [],
+    lines: [...JELLY_RIB_LINES.map((d) => ({ d, width: JELLY_RIB })), ...JELLY_FOLDS.map((points) => ({ d: smoothPath(points, false), width: JELLY_LINE * 0.8 }))],
+    dots: JELLY_DOTS,
+    bellAxis: JELLY_BELL_AXIS,
+    edge: JELLY_EDGE,
+    line: JELLY_LINE,
+    gloss: [
+      smoothPath([[-19, -20], [-16, -32], [-8, -42], [-12.5, -32], [-15.5, -20]].map(tiltPoint), true),
+      'M95 15.5C96.5 14 98.5 14 99 15C97.5 15.6 96.5 16.6 96 18Z',
+      smoothPath([[32, 66], [38, 74], [44, 82], [37, 76]], true),
+    ],
   }, small);
 }
 
