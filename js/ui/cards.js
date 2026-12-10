@@ -82,7 +82,9 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
     }
     // A returned site piece still off the plinth shows its demolition cost
     if (entry.site > 0) card.append(node('span', 'card-site', COPY.siteCard));
-    if (entry.refused && count > 0) {
+    // A locked card stays readable and says nothing on press: its tooltip tells when it opens
+    if (entry.locked) card.setAttribute('aria-disabled', 'true');
+    else if (entry.refused && count > 0) {
       card.classList.add('is-out');
       card.title = entry.refused;
       pressable(card, () => onRefuse && onRefuse(entry));
