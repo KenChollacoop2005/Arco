@@ -39,7 +39,11 @@ const DOME_KEEP_MM = 0.05; // a slot's soil mound stays this far inside the fram
 const TANK_MM = [0.8, 0.5]; // tank water depth and floor thickness
 const SALT = { side: 0x51de, corner: 0xc0e7, cell: 0x0ce1, group: 0x6e0b, inside: 0x1d5e }; // keeps bed rolls apart
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // local sides east, north, west, south
-const SCRAPPY_KINDS = ['crate', 'pool', 'tub', 'barrel']; // what a Scrappy hydroponic was made from
+const SCRAPPY_KINDS = ['crate', 'pool', 'tub', 'barrel', 'twin']; // what a Scrappy hydroponic was made from; twin: two bathtubs side by side
+const TWIN_GAP_MM = 0.2; // half the gap between twin bathtubs
+const TWIN_END_MM = 0.5; // thinnest twin bathtub end wall
+const TWIN_BEND_MM = 0.8; // twin bathtub corner radius, small so ports at the gap still sit on both tubs
+const TWIN_PIPE_MM = [0.3, 0.45]; // twin bathtub joining pipe half thickness and spread, share of the slot pitch
 const TARPS = ['tinBlue', 'paintTeal', 'paintRose']; // tarp lining colours
 const TUBS = ['paintRose', 'concrete', 'tinGrey', 'paintTeal']; // old bathtub enamels
 const BARRELS = ['rust', 'tinBlue', 'paintOchre']; // cut-down barrel paints
@@ -188,6 +192,33 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
     brick(kit, centerX + signX * (SCRAPPY_FACE_MM - 1.2), centerY + signY * (SCRAPPY_FACE_MM - 1.2), pallet, 45 + tilt());
     return;
   }
+  if (kind === 'twin') {
+    // Two bathtubs side by side, one per column of slots, joined by two small pipes
+    const enamel = TUBS[rng.int(0, TUBS.length - 1)];
+    const feet = PAVE_MM + VESSEL_LIFT_MM;
+    const column = (half - wall) / 2;
+    for (const sign of [-1, 1]) {
+      const [near, far] = [centerX + sign * TWIN_GAP_MM, centerX + sign * SCRAPPY_FACE_MM];
+      const [lowX, highX] = [Math.min(near, far), Math.max(near, far)];
+      const middleX = (lowX + highX) / 2;
+      for (const [x, signY] of [[lowX + 0.9, 1], [lowX + 0.9, -1], [highX - 0.9, 1], [highX - 0.9, -1]]) kit.add('steel', box(x - 0.4, centerY + signY * (SCRAPPY_FACE_MM - 1.4) - 0.4, PAVE_MM, x + 0.4, centerY + signY * (SCRAPPY_FACE_MM - 1.4) + 0.4, feet + 0.3));
+      kit.add(enamel, prismZ(rounded(middleX, centerY, (highX - lowX) / 2, SCRAPPY_FACE_MM, TWIN_BEND_MM), feet, top));
+      const well = rounded(centerX + sign * column, centerY, column - TWIN_GAP_MM - wall, Math.min(half - wall, SCRAPPY_FACE_MM - TWIN_END_MM), TWIN_BEND_MM);
+      kit.cut(prismZ(well, feet + wall, top + 1), enamel);
+      kit.add('water', prismZ(well, feet + wall, soil));
+    }
+    const reach = TWIN_GAP_MM + wall + 0.3;
+    for (const signY of [-1, 1]) {
+      const [y, z] = [centerY + signY * column * TWIN_PIPE_MM[1] * 2, (feet + top) / 2];
+      kit.add('steel', box(centerX - reach, y - TWIN_PIPE_MM[0], z - TWIN_PIPE_MM[0], centerX + reach, y + TWIN_PIPE_MM[0], z + TWIN_PIPE_MM[0]));
+    }
+    // An old tap at one end
+    const end = rng.chance(0.5) ? 1 : -1;
+    const tapX = centerX + end * (SCRAPPY_FACE_MM - 0.6);
+    kit.add('steel', box(tapX - 0.3, centerY - 0.3, top - 0.2, tapX + 0.3, centerY + 0.3, top + 1.2));
+    kit.add('steel', box(tapX - end * 1.0 - 0.22, centerY - 0.22, top + 0.85, tapX + 0.22, centerY + 0.22, top + 1.2));
+    return;
+  }
   if (kind === 'tub') {
     const enamel = TUBS[rng.int(0, TUBS.length - 1)];
     const [halfX, halfY] = [half, half * TUB_NARROW];
@@ -216,7 +247,6 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
   }
   kit.cut(prismZ(round(centerX, centerY, SCRAPPY_FACE_MM, SCRAPPY_FACE_MM), floor - 1, top + 1), 'steel');
   kit.add('water', prismZ(round(centerX, centerY, radius - wall, radius - wall), floor + wall, soil));
-  if (rng.chance(0.5)) ropeRound(kit, centerX, centerY, SCRAPPY_FACE_MM, floor + (top - floor) * 0.55);
 }
 
 const isOpen = (mask, side) => (mask & (1 << (side & 3))) === 0;
