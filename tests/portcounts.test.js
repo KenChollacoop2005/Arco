@@ -10,8 +10,8 @@ import { SPECIAL_MODULES } from '../js/config.js';
 import { parsePuzzle } from '../js/core/daily.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 
-// Per seed: modules, power, water in, water out, line ports, measured at 0.3.3 (commit 4fc9133)
-const BEFORE = [[33, 33, 13, 16, 17], [26, 37, 13, 15, 22], [24, 23, 20, 43, 12], [30, 30, 14, 19, 27], [39, 39, 20, 19, 23], [38, 52, 20, 26, 32], [59, 74, 46, 52, 35], [19, 14, 6, 7, 7]];
+// Per seed: modules, power, water in, water out, line ports; water ports re-typed by the source rule (Ken, Run H1)
+const BEFORE = [[33, 33, 20, 7, 17], [26, 37, 22, 5, 22], [24, 23, 22, 37, 12], [30, 30, 22, 9, 27], [39, 39, 31, 8, 23], [38, 52, 34, 12, 32], [59, 74, 61, 31, 35], [19, 14, 8, 5, 7]];
 const TODAY = '2026-12-04'; // today when this test was written (Run F4C)
 const TODAY_HASH = 'f0b37f3da4e2e7c4'; // SHA-256 of today's file, LF line ends, first 16 hex digits
 const RULE_DAY = '2026-12-05'; // first Daily under the water source rule (Run F4L)

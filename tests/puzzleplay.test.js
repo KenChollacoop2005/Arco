@@ -11,6 +11,7 @@ import { variantKey } from '../js/core/grid.js';
 import { dailyNumber, puzzleStart, trayLeft, layoutOf, scoreChange, shareText, playScore, SHARE_MARKS, submitStatus } from '../js/core/puzzleplay.js';
 
 const FAST_DAY = '2026-12-18'; // a daily from before drawn lines, kept as a fixture
+const FIXTURE_POINTS = 0; // par layout under the water source rule: its pump is a junction (Ken, Run H1)
 const puzzle = parsePuzzle(readFileSync(new URL(`./fixtures/daily-${FAST_DAY}.json`, import.meta.url), 'utf8'));
 const variants = new Map(puzzle.tray.map((entry) => [entry.key, entry.variant]));
 
@@ -52,7 +53,7 @@ test('the par layout built in puzzle mode converts back to the same layout and s
   assert.deepEqual(layout, puzzle.par.layout);
   const report = playScore(puzzle, layout);
   assert.equal(report.valid, true);
-  assert.equal(report.score.points, puzzle.par.points);
+  assert.equal(report.score.points, FIXTURE_POINTS);
   const left = trayLeft(puzzle, build.modules);
   assert.equal(left.reduce((sum, entry) => sum + entry.count, 0), puzzle.tray.reduce((sum, entry) => sum + entry.count, 0) - layout.pieces.length);
 });
@@ -159,8 +160,8 @@ test('share text: title with the share of par, a row of squares per resident, po
   const text = shareText({ title: 'Arco Daily #30', residents: puzzle.residents, evaluations: report.evaluations, score: report.score, par: puzzle.par.points, link: 'https://example.org/arco/' });
   const lines = text.split('\n');
   assert.equal(lines.length, puzzle.residents.length + 3);
-  assert.equal(lines[0], 'Arco Daily #30 · 100% of par');
-  assert.equal(lines[lines.length - 2], `${puzzle.par.points} pts · par ${puzzle.par.points}`);
+  assert.equal(lines[0], `Arco Daily #30 · ${Math.round(100 * FIXTURE_POINTS / puzzle.par.points)}% of par`);
+  assert.equal(lines[lines.length - 2], `${FIXTURE_POINTS} pts · par ${puzzle.par.points}`);
   assert.equal(lines[lines.length - 1], 'https://example.org/arco/');
   puzzle.residents.forEach((resident, index) => {
     const result = report.evaluations.find((entry) => entry.id === resident.id);

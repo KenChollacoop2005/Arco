@@ -127,9 +127,9 @@ test('all-time boards read user_stats: order, ties, your place, and the first sh
   addResults(env, players[1].user.id, days(5));
   addResults(env, players[2].user.id, days(5));
   addResults(env, players[3].user.id, days(1));
-  env.DB.db.prepare("INSERT INTO badges (id, name, description, art, colour, created) VALUES ('early', 'Early', 'd', 'early', '#000000', 0)").run();
+  env.DB.db.prepare("INSERT INTO badges (id, name, description, art, colour, created) VALUES ('early', 'Early', 'd', 'early', '#000000', 0), ('tester', 'Tester', 'd', 'tester', '#000000', 0)").run();
   const grant = env.DB.db.prepare('INSERT INTO user_badges (user_id, badge_id, granted) VALUES (?, ?, ?)');
-  grant.run(players[2].user.id, 'creator', 1);
+  grant.run(players[2].user.id, 'tester', 1);
   grant.run(players[2].user.id, 'early', 2);
   const board = async (token) => (await call(env, 'GET', '/boards?kind=streak', { token })).body;
   let shown = await board(players[3].token);
@@ -137,12 +137,12 @@ test('all-time boards read user_stats: order, ties, your place, and the first sh
   assert.deepEqual(shown.you, { rank: 4, total: 4, value: 1 });
   assert.deepEqual(shown.top[1].badge, { id: 'early', name: 'Early', art: 'early', colour: '#000000' }, 'newest badge when nothing is pinned');
   assert.equal(shown.top[0].badge, null);
-  await call(env, 'POST', '/account/showcase', { token: players[2].token, body: { badges: ['creator'] } });
+  await call(env, 'POST', '/account/showcase', { token: players[2].token, body: { badges: ['tester'] } });
   shown = await board();
-  assert.equal(shown.top[1].badge.id, 'creator', 'a pinned badge comes first');
+  assert.equal(shown.top[1].badge.id, 'tester', 'a pinned badge comes first');
   assert.equal(shown.you, null);
   const daily = await call(env, 'GET', '/leaderboard?puzzle=arco-2026-11-01');
-  assert.deepEqual(daily.body.top.map((row) => [row.username, row.badge && row.badge.id]), [['p1', null], ['p2', null], ['p3', 'creator'], ['p4', null]]);
+  assert.deepEqual(daily.body.top.map((row) => [row.username, row.badge && row.badge.id]), [['p1', null], ['p2', null], ['p3', 'tester'], ['p4', null]]);
 });
 
 test('avatar: a saved resident\'s looks and name, or back to the grey peg', async () => {

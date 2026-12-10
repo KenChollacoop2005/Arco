@@ -128,7 +128,7 @@ test('every gap span is one straight piece between walls of different masses, wi
       }
     }
   }
-  assert.ok(spans >= 3, `${spans} spans`);
+  assert.ok(spans >= 2, `${spans} spans`); // 2 since four-way turns changed the set (Ken, Run H1)
 });
 
 test('no generated pipe passes through a module body', () => {

@@ -215,8 +215,9 @@ test('names like <img> come back as plain text; rename, sync, profile and boards
   assert.deepEqual([synced.collection.length, synced.residents[0].data.rarity], [1, 'common']);
   // The badge tool's SQL on the real local engine
   const grant = join(persistDir, 'grant.sql');
-  await writeFile(grant, badgeSql({ player: id, badge: 'creator', note: 'test' }));
+  await writeFile(grant, `INSERT INTO badges (id, name, description, art, colour, created) VALUES ('tester', 'Tester', 'd', 'tester', '#000000', 0);
+${badgeSql({ player: id, badge: 'tester', note: 'test' })}`);
   execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'arco', '--local', '--persist-to', join(persistDir, 'ranked'), '--file', grant], { cwd: SERVER, shell: process.platform === 'win32', stdio: 'ignore', env: { ...process.env, CI: '1' } });
   const badges = (await call('ranked', 'GET', `/profile?id=${id}`)).body.badges;
-  assert.deepEqual(badges.map((badge) => [badge.id, badge.showcase]), [['creator', true]]);
+  assert.deepEqual(badges.map((badge) => [badge.id, badge.showcase]), [['tester', true]]);
 });
