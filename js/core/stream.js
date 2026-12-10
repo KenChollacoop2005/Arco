@@ -57,6 +57,20 @@ export function archWetCell(stream, instance) {
   return -1;
 }
 
+// A water wheel's flow along its local x from a stream record: -1 when the water runs toward local -x
+export function wheelFlow(stream, instance) {
+  if (!stream || instance.family !== 'wheel') return 1;
+  const along = [[1, 0], [0, 1], [-1, 0], [0, -1]][instance.rot & 3];
+  return (stream.alongX ? along[0] : along[1]) * stream.flow < 0 ? -1 : 1;
+}
+
+// Wheels marked with their flow, render only; others as they are
+export const withFlow = (modules, stream) => modules.map((instance) => {
+  if (instance.family !== 'wheel') return instance;
+  const { wf, ...plain } = instance;
+  return wheelFlow(stream, instance) < 0 ? { ...plain, wf: -1 } : plain;
+});
+
 // Marks an arch wet over the stream, with the span cell the water crosses
 export function markArch(stream, instance) {
   delete instance.wet;

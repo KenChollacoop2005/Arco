@@ -1410,6 +1410,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   const kit = createKit(variant, clearance);
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;
+  // Port spots of the plain body, for looks that dress them
+  kit.ports = options.ports || [];
   kit.looked = look !== undefined;
   kit.baseSeed = worn.seed;
   // Arcology basic looks only: an older group skin never draws a garden piece

@@ -386,7 +386,7 @@ async function showStructure(result, options = {}) {
   rig.setModelHeight(heightMm, false);
   view.fitLight(heightMm);
   for (const listener of app.structureListeners) listener(result, 'start');
-  await modules.setStructure(result.modules, { animate: !reducedMotion && !query('#skipAnimation').checked, only: options.only });
+  await modules.setStructure(result.modules, { animate: !reducedMotion && !query('#skipAnimation').checked, only: options.only, stream: result.stream || null });
   if (token !== showToken) return false;
   for (const listener of app.structureListeners) listener(result, 'ready');
   return true;

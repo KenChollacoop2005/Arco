@@ -1,6 +1,6 @@
 import { box, prismX, prismY, prismZ, cyl, octagon } from './kit.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
-import { CELL_MM, PIPE_RADIUS_MM, STREAM_CHANNEL_MM } from '../config.js';
+import { CELL_MM, PIPE_RADIUS_MM, STREAM_CHANNEL_MM, STREAM_SINK_MM } from '../config.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cuts run this far past the face they open
@@ -36,6 +36,21 @@ const WHEEL_SIDES_MM = 8; // wheel thickness across the flow
 const WHEEL_GROW_MM = 6; // wheel apothem added per story past one
 const WHEEL_UP_MM = 6; // raised wheel apothem, clear under the flume
 const FLUME_MM = [5, 1.2, 3]; // raised wheel flume half width, wall, depth
+const WHEEL_LOOK_MM = [11.2, 4.6, 0.55, 1.1]; // drawn wheel radius, ring offset across, ring thickness, ring depth
+const WHEEL_DIP = 0.175; // share of the wheel's height under the water
+const WHEEL_PADDLES = 14; // flat paddles round the rim
+const WHEEL_PADDLE_MM = [0.35, 2.4, 0.5]; // paddle thickness, reach in from the rim, reach past it
+const WHEEL_SPOKES = 8; // spokes in each ring
+const WHEEL_SPOKE_MM = 0.45; // spoke width
+const WHEEL_HUB_MM = [1.5, 0.6]; // hub radius, axle radius
+const WHEEL_ROUND = 48; // ring pieces round the wheel
+const WHEEL_FRAME_MM = [0.45, 1.2, 0.9, 1.4]; // support post half size, post offset along the flow, cross beam depth, post top past the axle
+const WHEEL_EDGE_MM = [7, 1.4]; // channel half width and edging stone width, as the stream
+const WHEEL_BOX_MM = [3, 3.5, 8, 0.3]; // housing half width, depth, least height, cap overhang
+const WHEEL_BOX_ABOVE_MM = 2.5; // housing rises this far past its port
+const WHEEL_CHURN_MM = [0.25, 0.9, 0.04]; // churn blob radius range, lift over the water
+const WHEEL_CHURN_BLOBS = 9; // churn blobs where the paddles dip in
+const WHEEL_PRINT = { concrete: 'printConcrete', steel: 'printSteel', wheel: 'printWheel' }; // printed body groups, never drawn
 const STUB_ZONE_MM = 5.5; // stub reach between the body and the cell line
 const STUB_MM = [1.5 * PIPE_RADIUS_MM, 0.8]; // round pipe radius, 1.5 water lines; hole radius
 const STUB_SIDES = 24; // facets round the pipe, so it reads round
@@ -208,7 +223,115 @@ function wheelOn(kit, base, apothem, pierTop) {
 // Base water wheel: stands in the stream, flow along its length
 function wheel(kit) {
   const apothem = Math.min(WHEEL_MM[0] + (kit.stories - 1) * WHEEL_GROW_MM, kit.W / 2 - kit.clear - 0.5);
+  const first = kit.ops.length;
   wheelOn(kit, 0, apothem, apothem + WHEEL_MM[1] + WHEEL_MM[3] + 2);
+  if (!kit.forms) return;
+  // Meshes print the same body but draw a timber wheel; ports keep reading the plain body
+  for (const op of kit.ops.slice(first)) if (WHEEL_PRINT[op.group]) op.group = WHEEL_PRINT[op.group];
+  kit.anchors.spinY = [];
+  timberWheel(kit);
+}
+
+// Ring piece of an annulus in the xz plane, swept across y
+const ringPiece = (centerX, centerZ, inner, outer, from, to) => [[centerX + inner * Math.cos(from), centerZ + inner * Math.sin(from)], [centerX + outer * Math.cos(from), centerZ + outer * Math.sin(from)], [centerX + outer * Math.cos(to), centerZ + outer * Math.sin(to)], [centerX + inner * Math.cos(to), centerZ + inner * Math.sin(to)]];
+
+// Flat board from one radius to another at an angle, in the xz plane
+function radialBoard(centerX, centerZ, angle, inner, outer, half) {
+  const [along, side] = [[Math.cos(angle), Math.sin(angle)], [-Math.sin(angle), Math.cos(angle)]];
+  const at = (reach, offset) => [centerX + along[0] * reach + side[0] * offset, centerZ + along[1] * reach + side[1] * offset];
+  return [at(inner, -half), at(outer, -half), at(outer, half), at(inner, half)];
+}
+
+// Drawn water wheel: two rings, spokes to a hub, flat paddles, dipping into the stream; turns with the flow under it
+function timberWheel(kit) {
+  const [radius, ringOff, ringThick, ringDeep] = WHEEL_LOOK_MM;
+  const centerX = kit.W / 2;
+  const middle = kit.D / 2;
+  const water = -STREAM_SINK_MM;
+  const axleZ = water + radius * (1 - 2 * WHEEL_DIP);
+  // wf -1: the stream runs toward local -x here, so the bottom paddles move that way
+  const flow = kit.variant.wf === -1 ? -1 : 1;
+  const turning = flow > 0 ? 'wheelTimber' : 'wheelTimberBack';
+  const round = (reach) => Array.from({ length: WHEEL_ROUND / 2 }, (unused, step) => {
+    const angle = (step / (WHEEL_ROUND / 2)) * Math.PI * 2;
+    return [centerX + reach * Math.cos(angle), axleZ + reach * Math.sin(angle)];
+  });
+  for (const side of [-1, 1]) {
+    const ringY = middle + side * ringOff;
+    for (let step = 0; step < WHEEL_ROUND; step++) {
+      const from = (step / WHEEL_ROUND) * Math.PI * 2;
+      kit.add(turning, prismY(ringPiece(centerX, axleZ, radius - ringDeep, radius, from - 0.002, from + (Math.PI * 2) / WHEEL_ROUND + 0.002), ringY - ringThick / 2, ringY + ringThick / 2));
+    }
+    for (let spoke = 0; spoke < WHEEL_SPOKES; spoke++) {
+      const angle = ((spoke + (side > 0 ? 0.5 : 0)) / WHEEL_SPOKES) * Math.PI * 2;
+      kit.add(turning, prismY(radialBoard(centerX, axleZ, angle, WHEEL_HUB_MM[0] - SINK_MM, radius - ringDeep + SINK_MM, WHEEL_SPOKE_MM / 2), ringY - WHEEL_SPOKE_MM / 2, ringY + WHEEL_SPOKE_MM / 2));
+    }
+  }
+  // Paddles between the rings, evenly spaced
+  const [paddleHalf, paddleIn, paddleOut] = WHEEL_PADDLE_MM;
+  for (let paddle = 0; paddle < WHEEL_PADDLES; paddle++) {
+    const angle = (paddle / WHEEL_PADDLES) * Math.PI * 2;
+    kit.add(turning, prismY(radialBoard(centerX, axleZ, angle, radius - paddleIn, radius + paddleOut, paddleHalf / 2), middle - ringOff - ringThick / 2, middle + ringOff + ringThick / 2));
+  }
+  // Hub and axle, out to the supports on the edging stones
+  const [channel, edge] = WHEEL_EDGE_MM;
+  const [postHalf, postOff, beamDeep, postPast] = WHEEL_FRAME_MM;
+  const axle = WHEEL_HUB_MM[1];
+  const posts = [middle - channel - edge / 2, middle + channel + edge / 2];
+  kit.add(turning, prismY(round(WHEEL_HUB_MM[0]), middle - ringOff, middle + ringOff));
+  kit.add(turning, prismY(round(axle), posts[0] - postHalf, posts[1] + postHalf));
+  // Two posts and a cross beam on each edging stone, outside the channel; the axle rests on the beam
+  for (const postY of posts) {
+    const across = [postY - postHalf, postY + postHalf];
+    for (const side of [-1, 1]) kit.add('timberStub', box(centerX + side * postOff - postHalf, across[0], 0, centerX + side * postOff + postHalf, across[1], axleZ + axle + postPast));
+    const reach = postOff + postHalf + SINK_MM;
+    kit.add('timberStub', box(centerX - reach, across[0] - SINK_MM, axleZ - axle - beamDeep, centerX + reach, across[1] + SINK_MM, axleZ - axle));
+    kit.add('timberStub', box(centerX - reach, across[0] - SINK_MM, axleZ + axle + postPast - beamDeep / 2, centerX + reach, across[1] + SINK_MM, axleZ + axle + postPast + beamDeep / 2));
+  }
+  housingBox(kit, middle - channel, middle + channel, centerX - postOff - postHalf, centerX + postOff + postHalf);
+  // White churn where the paddles come down into the water, upstream of the axle
+  const depth = axleZ - water;
+  const entry = centerX - flow * Math.sqrt(Math.max(0, radius * radius - depth * depth));
+  for (let blob = 0; blob < WHEEL_CHURN_BLOBS; blob++) {
+    const size = kit.rng.range(WHEEL_CHURN_MM[0], WHEEL_CHURN_MM[1]);
+    const at = [entry + flow * kit.rng.range(-0.6, 1.6), middle + kit.rng.range(-ringOff, ringOff)];
+    kit.add('churn', cyl(at[0], at[1], water, water + WHEEL_CHURN_MM[2] + kit.rng.range(0, 0.03), size, size, 9));
+  }
+  kit.anchors.spinY = [[centerX, axleZ]];
+}
+
+// Small concrete housing beside the channel, on the wheel's power port; the port itself never moves
+function housingBox(kit, channelLow, channelHigh, postsFrom, postsTo) {
+  const port = kit.ports.find((spot) => spot.type === 'power') || { position: [kit.W / 2 + 6, kit.clear, 6], normal: [0, -1, 0] };
+  const [half, deep, least, cap] = WHEEL_BOX_MM;
+  const [x, y, z] = port.position;
+  const [normalX, normalY] = port.normal;
+  const [, edge] = WHEEL_EDGE_MM;
+  const top = Math.max(least, z + WHEEL_BOX_ABOVE_MM);
+  const room = 0.5; // the box reaches just past its port along the face
+  let low;
+  let high;
+  if (normalY !== 0) {
+    // On a long face: set off to the side away from the posts, as deep as the edging allows
+    const [fromX, toX] = x < kit.W / 2 ? [Math.max(kit.clear, x - 2 * half + room), x + room] : [x - room, Math.min(kit.W - kit.clear, x + 2 * half - room)];
+    const clearOfPosts = toX < postsFrom || fromX > postsTo;
+    // Stops at the channel edge, or at the posts when it would meet them
+    const postFace = WHEEL_FRAME_MM[0] + edge / 2 + SINK_MM;
+    const stop = normalY < 0 ? (clearOfPosts ? channelLow - SINK_MM : channelLow - postFace) : clearOfPosts ? channelHigh + SINK_MM : channelHigh + postFace;
+    const faceY = y;
+    const inner = normalY < 0 ? Math.min(faceY + deep, stop) : Math.max(faceY - deep, stop);
+    low = [fromX, Math.min(faceY, inner)];
+    high = [toX, Math.max(faceY, inner)];
+  } else {
+    // On an end face: beside the channel, on the deck and edging
+    const faceX = x;
+    const inner = faceX - normalX * deep;
+    const [fromY, toY] = y < kit.D / 2 ? [Math.max(kit.clear, y - 2 * half), Math.min(channelLow, y + half)] : [Math.max(channelHigh, y - half), Math.min(kit.D - kit.clear, y + 2 * half)];
+    low = [Math.min(faceX, inner), fromY];
+    high = [Math.max(faceX, inner), toY];
+  }
+  kit.add('concreteStub', box(low[0], low[1], 0, high[0], high[1], top));
+  kit.add('concreteStub', box(low[0] - cap, low[1] - cap, top - SINK_MM, high[0] + cap, high[1] + cap, top + cap));
 }
 
 // Raised wheel: one pier rises to carry a flume that pours onto the wheel

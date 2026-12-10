@@ -1,5 +1,5 @@
 import { CONNECTOR_CLEARANCE_MM } from '../config.js';
-import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SWAY, PANEL_GROUPS, PANEL_MARK } from './palette.js';
+import { GROUPS, KIND_SPIN, KIND_SPIN_X, KIND_SPIN_Y, KIND_SPIN_Y_BACK, KIND_SWAY, PANEL_GROUPS, PANEL_MARK } from './palette.js';
 import { panelFaces } from './panelfaces.js';
 import { buildRecipe } from './recipes.js';
 import { variantMounts } from './mounts.js';
@@ -11,6 +11,7 @@ const CREASE_DEG = 28; // edge angle drawn as a line
 const PROBE_TOL_MM3 = 0.05; // volume slack for the socket test
 const MESH_TOL_MM = 0.001; // features smaller than this are merged
 const PRINT_FLIPPED = ['archway']; // families printed upside down
+const PORT_LOOK_FAMILIES = ['wheel']; // piece looks that dress their own port spots
 
 export async function loadManifold(factory, options = {}) {
   const wasm = await factory(options);
@@ -147,6 +148,7 @@ export function createSolids(wasm) {
     let vertexTotal = 0;
     let indexTotal = 0;
     for (const [group, solid] of solids) {
+      if (GROUPS[group][3]) continue;
       // Panels split per face, so only the broad faces get the cell grid
       const mesh = PANEL_GROUPS.includes(group) ? panelFaces(toMesh(solid)) : toMesh(solid);
       parts.push({ group, mesh });
@@ -173,7 +175,7 @@ export function createSolids(wasm) {
         if (kind === KIND_SPIN && anchors.spin) {
           meta[at + 1] = anchors.spin[0];
           meta[at + 2] = anchors.spin[1];
-        } else if ((kind === KIND_SPIN_X && anchors.spinX) || (kind === KIND_SPIN_Y && anchors.spinY)) {
+        } else if ((kind === KIND_SPIN_X && anchors.spinX) || ((kind === KIND_SPIN_Y || kind === KIND_SPIN_Y_BACK) && anchors.spinY)) {
           // Nearest axle of this kind, in the plane it turns in
           const [first, second] = kind === KIND_SPIN_X ? [1, 2] : [0, 2];
           const point = [mesh.positions[vertex * 3], mesh.positions[vertex * 3 + 1], mesh.positions[vertex * 3 + 2]];
@@ -226,7 +228,7 @@ export function createSolids(wasm) {
   function buildVariant(variant, options = {}) {
     const clearance = options.clearance === undefined ? CONNECTOR_CLEARANCE_MM : options.clearance;
     // Amenity forms keep clear of the variant's port spots
-    const ports = AMENITY_IDS.includes(variant.family) ? variantMounts(variant) : [];
+    const ports = AMENITY_IDS.includes(variant.family) || PORT_LOOK_FAMILIES.includes(variant.family) ? variantMounts(variant) : [];
     const recipe = buildRecipe(variant, clearance, { dress: options.render !== false, forms: true, ports });
     const bin = new Set();
     try {

@@ -120,7 +120,7 @@ vTall = 1.0;
 vTone = 0.0;
 #endif
 if (uEffects > 0.5 && aMeta.x > 5.5) {
-  float angle = uTime * uSpin;
+  float angle = uTime * uSpin * (aMeta.x > 6.5 ? -1.0 : 1.0);
   vec2 arm = transformed.xz - aMeta.yz;
   transformed.xz = aMeta.yz + vec2(arm.x * cos(angle) - arm.y * sin(angle), arm.x * sin(angle) + arm.y * cos(angle));
 } else if (uEffects > 0.5 && aMeta.x > 4.5) {

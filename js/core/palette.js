@@ -9,12 +9,13 @@ export const KIND_SWAY = 3;
 export const KIND_SPIN = 4;
 export const KIND_SPIN_X = 5; // turns about a local x axle
 export const KIND_SPIN_Y = 6; // turns about a local y axle
+export const KIND_SPIN_Y_BACK = 7; // turns about a local y axle the other way
 
 // Detail groups whose faces show a cell grid, as vertex meta y
 export const PANEL_GROUPS = ['solar', 'solarFaded'];
 export const PANEL_MARK = 1; // meta y of a panel vertex
 
-// Group fields: color, kind, printed
+// Group fields: color, kind, printed, print only (never drawn)
 export const GROUPS = {
   concrete: [0xb7b3aa, KIND_CONCRETE, true],
   dark: [0x8d8982, KIND_CONCRETE, true],
@@ -25,6 +26,13 @@ export const GROUPS = {
   steelStub: [0x7b8087, KIND_DETAIL, false],
   rustStub: [0x9c4b2a, KIND_DETAIL, false],
   holeStub: [0x2b2a27, KIND_DETAIL, false], // dark back of a pipe's open end, drawn only
+  printConcrete: [0xb7b3aa, KIND_CONCRETE, true, true], // the water wheel's printed body, never drawn
+  printSteel: [0x7b8087, KIND_CONCRETE, true, true],
+  printWheel: [0x7a5a3c, KIND_CONCRETE, true, true],
+  wheelTimber: [0x7a5a3c, KIND_SPIN_Y, false], // drawn water wheel, turning with the flow along local +x
+  wheelTimberBack: [0x7a5a3c, KIND_SPIN_Y_BACK, false], // the same, turning the other way
+  timberStub: [0x6b5139, KIND_DETAIL, false], // drawn wheel supports
+  churn: [0xf4f6f4, KIND_DETAIL, false], // white water where paddles dip in
   moss: [0x5d6b3a, KIND_DETAIL, false], // damp growth near water, drawn only
   mossDeep: [0x3f5a2a, KIND_DETAIL, false], // moss patches, drawn only
   mossYellow: [0x8c9a3c, KIND_DETAIL, false],

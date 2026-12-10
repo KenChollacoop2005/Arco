@@ -5,6 +5,7 @@ import { fitModules, meshKey } from '../core/amenityfit.js';
 import { withLooks } from '../core/basiclooks.js';
 import { withJoins, withBeds } from '../core/plots.js';
 import { hashString } from '../core/rng.js';
+import { withFlow } from '../core/stream.js';
 import { planeDistance } from '../core/section.js';
 import { POSE_SIZE } from '../core/physics.js';
 import { GROUPS, KIND_GLASS } from '../core/palette.js';
@@ -196,7 +197,7 @@ export function createModuleView(view, requestGeometry) {
     let order = 0;
     // Amenities fitted to their neighbours and what rests on them
     // Touching plots join into one bed, worked out from the layout each time
-    fitModules(withBeds(withJoins(withLooks(modules)))).forEach((shown, index) => {
+    fitModules(withBeds(withJoins(withLooks(withFlow(modules, options.stream || null))))).forEach((shown, index) => {
       const instance = modules[index];
       const animate = moving.has(instance.id);
       const key = meshKey(shown);
