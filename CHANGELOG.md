@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.10 (Dec 10, 2026)
+
+- Puzzles no longer use arches, so Infinite codes make the same puzzles they made before 0.4.9.
+- An arch you place yourself can span to any module on the same floor, not only a building, as long as it stands.
+
 ## 0.4.9 (Dec 10, 2026)
 
 - Arches: a thick concrete arch spans a 1, 2 or 3 cell gap between two modules on the same floor, with a flat deck you can keep building on. On the plinth it stands on piers. Over the stream it gets runoff pipes, moss and stains at the waterline. Up in the air it has no piers and keys into its neighbours. The 1 and 2 cell arches are in the Arcology Decor tab; the 3 cell arch unlocks later. Sandbox builds and new puzzle sites can use arches too.
