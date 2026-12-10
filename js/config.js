@@ -722,7 +722,8 @@ export const PLOT_CORNER_SHARE = [0.15, 0.35]; // draft: outside corner chamfer 
 export const PLOT_SOIL_GAP_MM = 0.3; // a bed's one soil top sits this far under its lowest slot
 export const PLOT_MOUND_GAP_MM = 0.12; // a slot's soil mound stops this far under the slot
 export const PLOT_CLUTTER = {
-  chance: 0.2, // a prop on an open bed side
+  chance: 0.5, // a prop by an edge cell of a bed
+  scale: [1.5, 1.9], // seeded prop size, before shrinking to fit
   light: 0.5, // share of props the light preset draws
   keepMm: 1.2, // clear gap between a prop and a port fitting along the side
   cornerMm: 3.5, // clear distance from a cell corner
