@@ -14,6 +14,11 @@ const FLECK_MM = [0.13, 1.1, 1.0]; // fleck radius, spread, hop height
 const FLECK_SPEED = [1.3, 2.1]; // hops per second, range
 const FLECK_ALPHA = 0.85; // fleck strength
 const WATER_LOOK = 0xffffff; // ripples and flecks, white water
+const PUDDLE_MM = [1.6, 2.3]; // puddle radius range, seeded per spot
+const PUDDLE_WOBBLE = 0.28; // puddle outline wobble, share of its radius
+const PUDDLE_POINTS = 14; // puddle outline corners
+const PUDDLE_LOOK = [0xa9c4cc, 0.5]; // shallow water colour and strength
+const PUDDLE_RIPPLE = [0.35, 0.5]; // puddle ripple speed and strength, gentler than open water
 
 // A plan point over the stream's open water, from its plain record
 export function overStream(record, point) {
@@ -102,6 +107,73 @@ void main() {
   });
 }
 
+function puddleMaterial() {
+  return new THREE.ShaderMaterial({
+    clipping: true,
+    clippingPlanes: sectionPlanes,
+    uniforms: { uTime: sharedUniforms.uTime, uEffects: sharedUniforms.uEffects, uColor: { value: new THREE.Color(PUDDLE_LOOK[0]) } },
+    vertexShader: `attribute vec2 aLocal;
+attribute float aPhase;
+varying vec2 vLocal;
+varying float vPhase;
+${CLIP_VERTEX}
+void main() {
+  vLocal = aLocal;
+  vPhase = aPhase;
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  #include <clipping_planes_vertex>
+  gl_Position = projectionMatrix * mvPosition;
+}`,
+    fragmentShader: `uniform float uTime;
+uniform float uEffects;
+uniform vec3 uColor;
+varying vec2 vLocal;
+varying float vPhase;
+#include <clipping_planes_pars_fragment>
+void main() {
+  #include <clipping_planes_fragment>
+  float reach = length(vLocal);
+  float body = 1.0 - smoothstep(0.75, 1.0, reach);
+  float age = fract(uTime * uEffects * ${PUDDLE_RIPPLE[0].toFixed(2)} + vPhase);
+  float ring = (1.0 - smoothstep(0.0, 0.12, abs(reach - age))) * (1.0 - age) * ${PUDDLE_RIPPLE[1].toFixed(2)};
+  gl_FragColor = vec4(mix(uColor, vec3(1.0), ring), body * ${PUDDLE_LOOK[1].toFixed(2)} + ring * 0.3);
+}`,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+// Shallow irregular patches: a fan whose rim wobbles by seed; aLocal runs 0 at the middle to 1 at the rim
+function puddleGeometry(spots) {
+  const positions = [];
+  const local = [];
+  const phase = [];
+  const index = [];
+  for (const at of spots) {
+    const base = positions.length / 3;
+    const seed = spotSeed(at);
+    const radius = PUDDLE_MM[0] + (PUDDLE_MM[1] - PUDDLE_MM[0]) * seed;
+    positions.push(at[0], at[1], at[2] + LIFT_MM);
+    local.push(0, 0);
+    phase.push(seed);
+    for (let step = 0; step <= PUDDLE_POINTS; step++) {
+      const angle = (step / PUDDLE_POINTS) * Math.PI * 2;
+      const wobble = 1 + PUDDLE_WOBBLE * (Math.sin(angle * 2 + seed * 9) * 0.6 + Math.sin(angle * 3 + seed * 23) * 0.4);
+      positions.push(at[0] + Math.cos(angle) * radius * wobble, at[1] + Math.sin(angle) * radius * wobble, at[2] + LIFT_MM);
+      local.push(Math.cos(angle), Math.sin(angle));
+      phase.push(seed);
+      if (step > 0) index.push(base, base + step, base + step + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('aLocal', new THREE.Float32BufferAttribute(local, 2));
+  geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(phase, 1));
+  geometry.setIndex(index);
+  return geometry;
+}
+
 // Ripple discs, flat at each spot: {at, reach}
 function rippleGeometry(spots) {
   const positions = [];
@@ -156,18 +228,31 @@ function fleckGeometry(spots) {
   return geometry;
 }
 
-// Where pours land: ripples on water, flecks where an arch pour splashes; render only
-export function createLandings() {
+// A pour that lands on the plinth over the stream falls on to the water surface instead
+export function intoStream(pour, record, surface) {
+  if (pour.land !== 'solid' || pour.points[1][2] !== 0 || !overStream(record, pour.points[1])) return pour;
+  const foot = [pour.points[1][0], pour.points[1][1], -surface];
+  return { ...pour, land: 'water', points: [pour.points[0], foot], drop: pour.drop + surface, length: Math.max(pour.length, pour.drop + surface) };
+}
+
+// Where pours land: a puddle with a ripple on a solid top, a ripple ring on water,
+// flecks where water hits a solid and where an arch pour splashes; light: no flecks; render only
+export function createLandings(light = () => false) {
   const ripple = rippleMaterial();
   const fleck = fleckMaterial();
+  const puddle = puddleMaterial();
   return {
-    warm: [ripple, fleck],
+    warm: [ripple, fleck, puddle],
     // pours already sent to the water surface where they fall in the stream; returns meshes
     meshes(pours) {
       const meshes = [];
-      const water = pours.filter((pour) => pour.drop > 0 && pour.land === 'water').map((pour) => pour.points[1]);
+      const landed = pours.filter((pour) => pour.drop > 0);
+      const feet = (list) => list.map((pour) => pour.points[1]);
+      const water = feet(landed.filter((pour) => pour.land === 'water'));
+      const solid = feet(landed.filter((pour) => pour.land === 'solid'));
       if (water.length) meshes.push(new THREE.Mesh(rippleGeometry(water.map((at) => ({ at, reach: RIPPLE_MM[0] }))), ripple));
-      const splashing = pours.filter((pour) => pour.drop > 0 && pour.land === 'water' && pour.family === 'archway').map((pour) => [pour.points[1][0], pour.points[1][1], pour.points[1][2] + LIFT_MM]);
+      if (solid.length) meshes.push(new THREE.Mesh(puddleGeometry(solid), puddle));
+      const splashing = light() ? [] : feet(landed.filter((pour) => pour.land === 'solid' || (pour.land === 'water' && pour.family === 'archway'))).map((at) => [at[0], at[1], at[2] + LIFT_MM]);
       if (splashing.length) meshes.push(new THREE.Mesh(fleckGeometry(splashing), fleck));
       for (const mesh of meshes) mesh.renderOrder = 2;
       return meshes;

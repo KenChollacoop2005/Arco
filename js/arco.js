@@ -190,7 +190,7 @@ const drawing = createDrawing(view, rig, modules, query('#overlay'), query('#tit
 const section = createSection(view, modules);
 const decor = createDecor(view);
 const strings = createStrings(view);
-const waterworks = createWaterworks(view);
+const waterworks = createWaterworks(view, () => !!app.toggles && app.toggles.light);
 const SPINNING = ['turbine', 'wheel', 'wheelup']; // families that turn with Effects on
 
 export const app = {

@@ -5,7 +5,7 @@ import { hashString } from '../core/rng.js';
 import { cellInPlinth } from '../core/grid.js';
 import { sharedUniforms, sectionPlanes, PLINTH_COLOR, PLINTH_ROUGHNESS } from './materials.js';
 import { plinthEdgeMm, PLINTH_TOP_BEVEL_MM } from './scene.js';
-import { createLandings } from './landings.js';
+import { createLandings, intoStream } from './landings.js';
 
 const RIM_MM = (PLINTH_DIAMETER_CELLS * CELL_MM) / 2; // plinth radius
 const CHANNEL_MM = STREAM_CHANNEL_MM; // stream width
@@ -159,7 +159,7 @@ const shadeOf = (hex, alpha = null) => {
 };
 
 // Stream and pours; render only, never picked or exported
-export function createWaterworks(view) {
+export function createWaterworks(view, light = () => false) {
   const group = new THREE.Group();
   view.scene.add(group);
   const streamMaterial = flowMaterial(STREAM_COLOR, STREAM_OPACITY);
@@ -172,7 +172,8 @@ export function createWaterworks(view) {
   const veilMaterials = VEILS.map(([, opacity]) => new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
   const grateMaterial = new THREE.MeshStandardMaterial({ color: GRATE.color, roughness: 0.5, metalness: 0.6 });
   const foamMaterial = foamShader();
-  const landings = createLandings();
+  const landings = createLandings(light);
+  let streamShown = null;
   // Plinth cut under the channel: a box, clipped only inside all five planes
   const cutPlanes = [0, 1, 2, 3, 4].map(() => new THREE.Plane());
   view.plinth.material.clippingPlanes = cutPlanes;
@@ -209,6 +210,7 @@ export function createWaterworks(view) {
 
   // Sunk channel from a flush culvert to the rim wall, then the fall
   function setStream(record) {
+    streamShown = record;
     drop('stream');
     falls.stream = [];
     setCut(OFF_BOX, OFF_BOX, 0);
@@ -377,8 +379,9 @@ export function createWaterworks(view) {
   }
 
   // Pours from the stubs, as the analysis worker traced them
-  function setPours(pours) {
+  function setPours(traced) {
     drop('pours');
+    const pours = traced.map((pour) => intoStream(pour, streamShown, CHANNEL_SINK_MM[0]));
     const byFamily = {};
     for (const pour of pours) {
       const look = POUR_LOOK[pour.look] ? pour.look : pour.family;
