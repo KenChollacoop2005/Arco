@@ -58,7 +58,7 @@ test('twelve chapters: each opens by watching, every hands-on step waits on an a
       }
       const text = step.bubble ? step.bubble.text : '';
       assert.ok(!/[{}]/.test(text), `${chapter.id}: unfilled ${text}`);
-      assert.ok(!/[–—]/.test(text), `${chapter.id} has a dash`);
+      assert.ok(!/[\u2013\u2014]/.test(text), `${chapter.id} has a dash`);
     }
   });
   const last = chapters[chapters.length - 1].steps.at(-1);

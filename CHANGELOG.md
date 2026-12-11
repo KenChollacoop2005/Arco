@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.16 (Dec 11, 2026)
+
+- New: Learn the basics, a hands-on tutorial in twelve short chapters. It builds one small puzzle with you, from the camera and the site to water, power, wants, standing up and beating par.
+- Each chapter shows a part, then you do it. Bubbles point at the piece, port or panel they talk about, and the timeline lets you go back to any step you have reached.
+- Identify (the button or Q) names whatever is under the pointer, with one line on what it does.
+- How to play opens with Learn the basics and its chapter list. The old cards are below it as Quick reference.
+- Before your first Daily the game offers the tutorial once. Skip and it never asks again.
+- The tutorial uses its own puzzle: it records no scores, streaks or results and never touches the Daily.
+
 ## 0.4.15 (Dec 10, 2026)
 
 - The notebook and trowel in the Arcology corner are two and a half times bigger, and the stray line on the trowel blade is gone.
