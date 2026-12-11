@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.17 (Dec 11, 2026)
+
+- The tutorial is laid out like a museum guide: where you are at the top left, the scene in the middle, one text box at a time, the timeline and buttons at the bottom.
+- Each step points at one thing: it gets an outline and a line from the box, and the rest of the scene or screen fades back. Only that thing can be used.
+- Before each hands-on step a ghost cursor shows how it is done. Then a yellow Your turn box says exactly what to do, a yellow ghost marks where the piece goes, and a green box says when it worked.
+- The timeline is a track you can drag or click to go back to any step you have reached. Hover it to see what each step is.
+- Identify shows a blue banner, rings whatever you point at and names it, including every tutorial button.
+- Text boxes are shorter, and each one stays up long enough to read.
+
 ## 0.4.16 (Dec 11, 2026)
 
 - New: Learn the basics, a hands-on tutorial in twelve short chapters. It builds one small puzzle with you, from the camera and the site to water, power, wants, standing up and beating par.

@@ -46,7 +46,7 @@ export function createTimeline({ copy, run, seek }) {
   const hoverLine = node('div', 'tut-track-hover');
   hoverLine.hidden = true;
   const knob = node('div', 'tut-knob');
-  knob.innerHTML = '<span></span><span></span>';
+  knob.append(node('span'), node('span'));
   track.append(reachedFill, nowFill, marks, hoverLine, knob);
   const names = node('div', 'tut-chapter-names');
   const preview = node('div', 'tut-preview');

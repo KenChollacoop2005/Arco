@@ -92,6 +92,10 @@ export class FakeElement {
     node.parentNode = parent;
     parent.children.splice(parent.children.indexOf(this), 0, node);
   }
+  replaceWith(node) {
+    this.before(node);
+    this.remove();
+  }
   remove() {
     if (!this.parentNode) return;
     this.parentNode.children = this.parentNode.children.filter((child) => child !== this);

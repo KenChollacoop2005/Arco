@@ -11,8 +11,32 @@ const CARRY_SCALE = 0.62; // carried card size
 const CARRY_OFFSET = [-18, 34]; // carried card hangs below the tip
 const PATH_STEPS = 48; // points along a drawn path
 
-const CURSOR = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 2 L4 20 L9 15.5 L12.5 22.5 L15.6 21 L12.2 14.2 L18.6 14.2 Z" fill="#fff" stroke="#16131f" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-const MOUSE = '<svg viewBox="0 0 40 56" aria-hidden="true"><rect class="m-body" x="2" y="2" width="36" height="52" rx="18"/><path class="m-left" d="M20 2 A18 18 0 0 0 2 20 L2 22 L20 22 Z"/><path class="m-right" d="M20 2 A18 18 0 0 1 38 20 L38 22 L20 22 Z"/><rect class="m-wheel" x="17" y="9" width="6" height="11" rx="3"/><line class="m-split" x1="20" y1="2" x2="20" y2="22"/><line class="m-split" x1="2" y1="22" x2="38" y2="22"/></svg>';
+const CURSOR = [['path', { d: 'M4 2 L4 20 L9 15.5 L12.5 22.5 L15.6 21 L12.2 14.2 L18.6 14.2 Z', fill: '#fff', stroke: '#16131f', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }]]; // pointer arrow, 24 unit grid
+const MOUSE = [
+  ['rect', { class: 'm-body', x: 2, y: 2, width: 36, height: 52, rx: 18 }],
+  ['path', { class: 'm-left', d: 'M20 2 A18 18 0 0 0 2 20 L2 22 L20 22 Z' }],
+  ['path', { class: 'm-right', d: 'M20 2 A18 18 0 0 1 38 20 L38 22 L20 22 Z' }],
+  ['rect', { class: 'm-wheel', x: 17, y: 9, width: 6, height: 11, rx: 3 }],
+  ['line', { class: 'm-split', x1: 20, y1: 2, x2: 20, y2: 22 }],
+  ['line', { class: 'm-split', x1: 2, y1: 22, x2: 38, y2: 22 }],
+]; // mouse drawing, 40 by 56
+
+// SVG drawing from shape data
+function drawing(shapes, viewBox, size) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('aria-hidden', 'true');
+  if (size) {
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+  }
+  for (const [tag, attributes] of shapes) {
+    const shape = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, String(value));
+    svg.append(shape);
+  }
+  return svg;
+}
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -22,7 +46,10 @@ export function mouseIcon(gesture) {
   const icon = document.createElement('span');
   icon.className = 'tut-mouse';
   icon.dataset.gesture = gesture;
-  icon.innerHTML = `${MOUSE}<span class="tut-mouse-arrows" aria-hidden="true"></span>`;
+  const arrows = document.createElement('span');
+  arrows.className = 'tut-mouse-arrows';
+  arrows.setAttribute('aria-hidden', 'true');
+  icon.append(drawing(MOUSE, '0 0 40 56'), arrows);
   return icon;
 }
 
@@ -38,7 +65,7 @@ export function createDemo(layer, { point, element }) {
   svg.append(trail);
   const cursor = document.createElement('div');
   cursor.className = 'tut-demo-cursor';
-  cursor.innerHTML = CURSOR;
+  cursor.append(drawing(CURSOR, '0 0 24 24', 30));
   const button = mouseIcon('click');
   button.classList.add('tut-demo-button');
   cursor.append(button);

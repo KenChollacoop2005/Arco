@@ -4,16 +4,20 @@ import { createTimeline } from './timeline.js';
 const EXIT_NOTE_MS = 4200; // the come-back note stays this long
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ICONS = {
-  prev: '<path d="M15 4 L7 12 L15 20"/>',
-  exit: '<path d="M6 6 L18 18 M18 6 L6 18"/>',
-  identify: '<circle cx="10" cy="10" r="5.5"/><path d="M14 14 L20 20"/>',
-  pause: '<path d="M8 5 V19 M16 5 V19"/>',
-  play: '<path d="M8 5 L18 12 L8 19 Z" class="is-solid"/>',
-  replay: '<path d="M19 12 A7 7 0 1 1 15.5 5.9"/><path d="M14 2.5 L17 6 L13 8.5" class="is-tip"/>',
-  next: '<path d="M9 4 L17 12 L9 20"/>',
-  comfy: '<text x="12" y="17" text-anchor="middle">Aa</text>',
-}; // button glyphs on a 24 unit grid
-const TITLE_CUBE = '<path d="M16 3 L28 9.5 L16 16 L4 9.5 Z" class="cube-top"/><path d="M4 9.5 L16 16 L16 29 L4 22.5 Z" class="cube-left"/><path d="M28 9.5 L16 16 L16 29 L28 22.5 Z" class="cube-right"/>'; // drawn cube in the title box
+  prev: [['path', { d: 'M15 4 L7 12 L15 20' }]],
+  exit: [['path', { d: 'M6 6 L18 18 M18 6 L6 18' }]],
+  identify: [['circle', { cx: 10, cy: 10, r: 5.5 }], ['path', { d: 'M14 14 L20 20' }]],
+  pause: [['path', { d: 'M8 5 V19 M16 5 V19' }]],
+  play: [['path', { d: 'M8 5 L18 12 L8 19 Z', class: 'is-solid' }]],
+  replay: [['path', { d: 'M19 12 A7 7 0 1 1 15.5 5.9' }], ['path', { d: 'M14 2.5 L17 6 L13 8.5', class: 'is-tip' }]],
+  next: [['path', { d: 'M9 4 L17 12 L9 20' }]],
+  comfy: [['text', { x: 12, y: 17, 'text-anchor': 'middle' }, 'Aa']],
+}; // button glyphs on a 24 unit grid: shape, attributes, text
+const TITLE_CUBE = [
+  ['path', { d: 'M16 3 L28 9.5 L16 16 L4 9.5 Z', class: 'cube-top' }],
+  ['path', { d: 'M4 9.5 L16 16 L16 29 L4 22.5 Z', class: 'cube-left' }],
+  ['path', { d: 'M28 9.5 L16 16 L16 29 L28 22.5 Z', class: 'cube-right' }],
+]; // drawn cube in the title box
 
 const node = (tag, className, text = '') => {
   const element = document.createElement(tag);
@@ -21,11 +25,16 @@ const node = (tag, className, text = '') => {
   if (text) element.textContent = text;
   return element;
 };
-const glyph = (markup, size = 24) => {
+const glyph = (shapes, size = 24) => {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
   svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = markup;
+  for (const [tag, attributes, text] of shapes) {
+    const shape = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) shape.setAttribute(name, String(value));
+    if (text) shape.textContent = text;
+    svg.append(shape);
+  }
   return svg;
 };
 // Square button: icon, its key in the corner, a name for readers

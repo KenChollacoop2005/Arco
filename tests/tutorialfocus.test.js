@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDom } from './fakedom.js';
+import { createTutorialRun, flattenChapters, WATCH_MS } from '../js/tutorial/engine.js';
+import { stepFocus, clickAllowed, stepPanels, PANEL_SELECTORS } from '../js/tutorial/focus.js';
+import { stepPositions, nearestStep, stepEnd } from '../js/tutorial/timeline.js';
+import { BASICS_TUTORIAL } from '../js/tutorial/basics.js';
+import { TUTOR_COPY } from '../js/ui/tutorialcopy.js';
+
+installFakeDom();
+globalThis.requestAnimationFrame = () => 0;
+globalThis.cancelAnimationFrame = () => {};
+const { createTutorialChrome } = await import('../js/tutorial/chrome.js');
+
+// A scene that keeps the ops it was given, so a rewind can be compared
+function fakeScene() {
+  let ops = [];
+  return {
+    snapshot: () => ({ ops: ops.slice() }),
+    restore: (snap) => {
+      ops = snap.ops.slice();
+    },
+    apply: (op) => {
+      ops.push(JSON.stringify(op));
+    },
+    state: () => ops.slice(),
+    leave: () => {},
+  };
+}
+function fakeClock() {
+  let now = 0;
+  let timers = [];
+  let next = 1;
+  return {
+    now: () => now,
+    setTimeout(callback, ms) {
+      timers.push({ id: next, at: now + ms, callback });
+      return next++;
+    },
+    clearTimeout(id) {
+      timers = timers.filter((timer) => timer.id !== id);
+    },
+    tick(ms) {
+      const end = now + ms;
+      for (;;) {
+        timers.sort((first, second) => first.at - second.at);
+        const due = timers[0];
+        if (!due || due.at > end) break;
+        timers.shift();
+        now = due.at;
+        due.callback();
+      }
+      now = end;
+    },
+  };
+}
+const STEPS = flattenChapters(BASICS_TUTORIAL.chapters);
+const basicsRun = (options = {}) => createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: fakeScene(), clock: fakeClock(), ...options });
+const firstDo = (kind) => STEPS.findIndex((step) => step.mode === 'do' && step.wait.action.kind === kind);
+
+test('focus: in a focused step only the target can be clicked', () => {
+  const inside = { x: 50, y: 50 };
+  const outside = { x: 500, y: 500 };
+  const ui = { kind: 'ui', rects: [{ left: 10, top: 10, right: 100, bottom: 100 }], panels: ['build'] };
+  assert.equal(clickAllowed({ zone: 'panel', panel: 'build', point: inside }, ui), true, 'inside the cut-out');
+  assert.equal(clickAllowed({ zone: 'panel', panel: 'build', point: outside }, ui), false, 'same panel, outside the cut-out');
+  assert.equal(clickAllowed({ zone: 'canvas', point: inside }, ui), true, 'canvas under the cut-out');
+  assert.equal(clickAllowed({ zone: 'canvas', point: outside }, ui), false, 'canvas outside the cut-out');
+  assert.equal(clickAllowed({ zone: 'other', point: outside }, ui), false);
+  assert.equal(clickAllowed({ zone: 'tutorial', point: outside }, ui), true, 'the tutorial controls always work');
+  const scene = { kind: '3d', rects: [], panels: ['build'] };
+  assert.equal(clickAllowed({ zone: 'canvas', point: outside }, scene), true, 'a 3D step acts in the scene');
+  assert.equal(clickAllowed({ zone: 'panel', panel: 'build', point: outside }, scene), true, 'a panel the step uses');
+  assert.equal(clickAllowed({ zone: 'panel', panel: 'residents', point: outside }, scene), false, 'a panel the step does not use');
+  assert.equal(clickAllowed({ zone: 'other', point: outside }, scene), false);
+  // Every step of the basics has a focus or a centred box, and only names panels that exist
+  for (const step of STEPS) {
+    const focus = stepFocus(step);
+    if (step.focus) assert.ok(focus.targets.length > 0 && focus.kind !== 'none', `${step.chapterId} ${step.inChapter}`);
+    for (const panel of stepPanels(step)) assert.ok(PANEL_SELECTORS[panel], panel);
+  }
+  // Every hands-on step shows first and names a target or an action to watch
+  for (const step of STEPS.filter((entry) => entry.mode === 'do')) assert.ok(step.demo && step.demo.length, `${step.chapterId} ${step.inChapter} has a demo`);
+});
+
+test('wrong attempts do not advance a hands-on step', () => {
+  const place = firstDo('place');
+  const refused = [];
+  const run = createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: fakeScene(), clock: fakeClock(), hooks: { refused: (step, action) => refused.push(action) } });
+  run.start(place);
+  const want = STEPS[place].wait.action;
+  assert.equal(run.notify({ kind: 'place', piece: want.piece, cell: [9, 9, 0] }), false, 'wrong spot');
+  assert.equal(run.notify({ kind: 'place', piece: 'market', cell: want.cell }), false, 'wrong piece');
+  assert.equal(run.notify({ kind: 'house', resident: 'r1', home: 'home' }), false, 'wrong kind');
+  assert.equal(run.allow({ kind: 'line-start', piece: 'catcher' }), false, 'an action the step does not allow');
+  assert.equal(refused.length, 1);
+  const state = run.state();
+  assert.equal(state.index, place);
+  assert.equal(state.doneHere, false);
+  assert.equal(run.next(), false);
+  assert.equal(run.state().index, place);
+  assert.equal(run.notify({ ...want }), true, 'the right one');
+  assert.equal(run.state().doneHere, true);
+});
+
+test('Next stays disabled until a Your turn step is done', () => {
+  for (const index of STEPS.map((step, at) => (step.mode === 'do' ? at : -1)).filter((at) => at >= 0)) {
+    const run = basicsRun();
+    run.start(index);
+    assert.equal(run.state().canNext, false, `${index} before`);
+    assert.equal(run.next(), false);
+    assert.equal(run.state().index, index);
+    assert.equal(run.notify(STEPS[index].wait.action), true, `${index} takes its own action`);
+    assert.equal(run.state().canNext, true, `${index} after`);
+  }
+});
+
+test('seeking snaps to a reached step and rewinds the scene to exactly that step', () => {
+  const positions = stepPositions(BASICS_TUTORIAL.chapters);
+  assert.equal(positions.length, STEPS.length);
+  assert.equal(positions[0], 0);
+  for (let index = 1; index < positions.length; index++) assert.ok(positions[index] > positions[index - 1]);
+  assert.equal(stepEnd(positions, positions.length - 1), 1);
+  // Snapping: the nearest start, never past the last step reached
+  assert.equal(nearestStep(positions, positions[12] + 0.001, 40), 12);
+  assert.equal(nearestStep(positions, 0.99, 20), 20);
+  const scene = fakeScene();
+  const clock = fakeClock();
+  const run = createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene, clock });
+  run.start(0);
+  const seen = new Map();
+  for (let guard = 0; guard < 2000 && run.state().index < 30; guard++) {
+    const { index, step, doneHere } = run.state();
+    if (!seen.has(index)) seen.set(index, scene.state());
+    if (step.mode === 'do' && !doneHere) run.notify(step.wait.action);
+    clock.tick(100);
+  }
+  const reached = run.state().reached;
+  for (const target of [3, 12, 18, 26]) {
+    const snapped = nearestStep(positions, positions[target], reached);
+    assert.equal(snapped, target);
+    run.jump(snapped);
+    assert.equal(run.state().index, target);
+    assert.deepEqual(scene.state(), seen.get(target), `scene at step ${target}`);
+  }
+  // A joined step lands on the one it needs
+  const joined = STEPS.findIndex((step) => step.joined);
+  assert.ok(joined > 0);
+  const later = basicsRun();
+  later.start(joined + 2);
+  later.jump(joined);
+  assert.equal(later.state().index, joined - 1);
+});
+
+test('a timed step counts only once its box is shown', () => {
+  const clock = fakeClock();
+  const run = createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: fakeScene(), clock, waitForShow: true });
+  run.start(0);
+  clock.tick(WATCH_MS * 4);
+  assert.equal(run.state().index, 0, 'not shown yet, so it waits');
+  assert.equal(run.shown(run.state().visit + 1), false, 'a stale show is ignored');
+  assert.equal(run.shown(run.state().visit), true);
+  clock.tick(WATCH_MS * 4);
+  assert.equal(run.state().index, 1);
+});
+
+test('Identify pauses the run and resumes it, by button or key', () => {
+  const run = createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: fakeScene(), clock: fakeClock() });
+  run.start(1);
+  const held = [];
+  const session = { run: () => run };
+  const chrome = createTutorialChrome(session, {
+    copy: TUTOR_COPY,
+    busy: () => false,
+    exit: () => {},
+    onIdentify: (on) => held.push(on),
+    identify: { idAt: () => null, portAt: () => null, lineAt: () => null, instanceOf: () => null, isSite: () => false, isAnchor: () => false },
+  });
+  chrome.render(run.state());
+  assert.equal(run.state().playing, true);
+  chrome.identify.set(true);
+  assert.equal(run.state().playing, false, 'on: paused');
+  chrome.identify.set(false);
+  assert.equal(run.state().playing, true, 'off: playing again');
+  // Q from the keyboard does the same; a run paused before stays paused
+  const key = (name) => window.listeners.keydown.forEach((handler) => handler({ key: name, target: document.body, preventDefault() {}, stopImmediatePropagation() {} }));
+  key('q');
+  assert.equal(run.state().playing, false);
+  key('q');
+  assert.equal(run.state().playing, true);
+  run.pause();
+  key('q');
+  key('q');
+  assert.equal(run.state().playing, false, 'paused before, paused after');
+  assert.deepEqual(held, [true, false, true, false, true, false], 'the tutorial box steps aside while Identify is on');
+  chrome.remove();
+});
