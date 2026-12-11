@@ -3,7 +3,8 @@ import { CELL_MM, STORY_MM, TUTOR_FOCUS } from '../config.js';
 import { plinthEdgeMm } from '../render/scene.js';
 import { createTutorialRun } from './engine.js';
 import { createTutorialScene, TUTORIAL_WORLD } from './scene.js';
-import { createTutorialOverlay } from './overlay.js';
+import { createTutorialOverlay, DIM_MS, OUTLINE_MS, LEADER_MS, BOX_MS } from './overlay.js';
+import { createDemo } from './demo.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 import { PANEL_SELECTORS, stepPanels, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
@@ -21,6 +22,9 @@ const SETTLE_FRAMES = 3; // world and camera still for this many frames before t
 const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves
 const TURNS_DEG = [0, 45, -45, 90, -90, 135, -135, 180]; // camera turns tried to see a hidden target
 const HIDE_TOLERANCE_MM = 1.5; // hits this close in front of a point still count as reaching it
+const DEMO_LEAD_MS = 250; // the demo starts this long after the box is in
+const WORK_PAD_PX = 36; // a demo path's area the box keeps clear
+const DROP_LIFT = 0.12; // a demo drops this share up a spot's height
 
 // Convex hull of screen points, for outlines that follow a piece's silhouette
 function hullOf(points) {
@@ -55,6 +59,9 @@ export function createTutorialSession(app, hooks) {
   let options = null;
   let shownVisit = -1;
   let token = 0;
+  let demo = null;
+  // show: the demo plays and the game waits; turn: the player acts
+  let phase = 'turn';
 
   const viewRect = () => hooks.canvas.getBoundingClientRect();
   // Screen point of a world point in mm, or null behind the camera
@@ -266,13 +273,16 @@ export function createTutorialSession(app, hooks) {
     const shown = done && step.doneBubble ? step.doneBubble : step.bubble;
     const focus = stepFocus(step);
     const targets = done && step.doneBubble && step.doneBubble.at ? [step.doneBubble.at] : focus.targets;
-    const variant = done ? 'nice' : step.mode === 'do' ? 'turn' : step.accent === 'warn' ? 'warn' : 'info';
+    const showing = step.mode === 'do' && !done && phase === 'show';
+    const variant = done ? 'nice' : showing ? 'show' : step.mode === 'do' ? 'turn' : step.accent === 'warn' ? 'warn' : 'info';
+    const action = step.wait && step.wait.action;
     const chapter = state.chapters[state.chapter];
     return {
       variant,
       label: hooks.copy.labels[variant] || '',
       text: shown ? shown.text : '',
-      act: done ? '' : step.act || '',
+      act: done || showing ? '' : step.act || '',
+      mouse: !done && action && action.kind === 'camera' ? action.gesture : null,
       counter: `${step.inChapter + 1}/${chapter.steps.length}`,
       actions: step.actions || null,
       kind: targets.length === 0 ? 'none' : targets.every(isSceneTarget) ? '3d' : 'ui',
@@ -296,22 +306,91 @@ export function createTutorialSession(app, hooks) {
     }
     if (chrome) chrome.render(state);
     if (state.visit === shownVisit) {
+      if (state.doneHere) {
+        if (demo) demo.stop();
+        phase = 'turn';
+        tutorGhost(null);
+      }
       overlay.update(viewOf(state));
       return;
     }
     shownVisit = state.visit;
     const mine = ++token;
+    if (demo) demo.stop();
+    tutorGhost(null);
+    phase = step.mode === 'do' && step.demo && !state.doneHere ? 'show' : 'turn';
     overlay.clear();
     showPanels(step);
     frameTargets(stepFocus(step).targets, mine).then((ready) => {
       if (!ready || mine !== token || !run) return;
       overlay.show(viewOf(run.state()));
+      overlay.setWork(workOf(step));
+      if (phase === 'show') setTimeout(() => playDemo(step, mine), DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS + DEMO_LEAD_MS);
+      else yourTurn(step, mine);
     });
+  }
+
+  // Screen point of a demo target: a UI centre, a scene anchor, a spot's footprint centre, a share of the free screen or an offset
+  function pointOf(target) {
+    if (!target) return null;
+    if (target.screen) {
+      const room = safe();
+      return { x: room.left + (room.right - room.left) * target.screen[0], y: room.top + (room.bottom - room.top) * target.screen[1] };
+    }
+    if (target.near) {
+      const base = pointOf(target.near);
+      return base ? { x: base.x + (target.dx || 0), y: base.y + (target.dy || 0) } : null;
+    }
+    if (target.spot) {
+      const box = scene.spotBox(target.spot);
+      return screenOf(new THREE.Vector3((box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, box.min[2] + (box.max[2] - box.min[2]) * DROP_LIFT));
+    }
+    const found = locate(target);
+    if (!found) return null;
+    return found.anchor || { x: (found.rect.left + found.rect.right) / 2, y: (found.rect.top + found.rect.bottom) / 2 };
+  }
+
+  // Screen the player works in for a step: its demo path, kept free of the box
+  function workOf(step) {
+    if (step.mode !== 'do' || !step.demo) return [];
+    const points = [];
+    for (const move of step.demo) for (const target of [...(move.drag || []), ...(move.line || []), move.click, move.to, move.from]) if (target) points.push(pointOf(target));
+    const known = points.filter(Boolean);
+    if (known.length < 2) return [];
+    const box = boundsOf(known);
+    return [{ left: box.left - WORK_PAD_PX, top: box.top - WORK_PAD_PX, right: box.right + WORK_PAD_PX, bottom: box.bottom + WORK_PAD_PX }];
+  }
+
+  // Show: the demo plays once, then the yellow box takes over
+  async function playDemo(step, mine) {
+    if (mine !== token || !run || !overlay) return;
+    if (!demo) demo = createDemo(overlay.element, { point: pointOf, element: (target) => (isSceneTarget(target) ? null : uiElement(target)) });
+    const finished = await demo.play(step.demo);
+    if (!finished || mine !== token || !run) return;
+    phase = 'turn';
+    overlay.update(viewOf(run.state()));
+    yourTurn(step, mine);
+  }
+
+  // Your turn: a pulsing yellow ghost of the piece at its spot
+  function yourTurn(step, mine) {
+    if (step.mode !== 'do' || !step.ghost || run.state().doneHere) return;
+    const instance = scene.spotInstance(step.ghost.spot);
+    Promise.resolve(hooks.modules.prepare([instance])).then(() => {
+      if (mine === token && run && phase === 'turn' && !run.state().doneHere) hooks.modules.setTutorGhost(instance);
+    });
+  }
+  function tutorGhost(instance) {
+    if (hooks.modules.setTutorGhost) hooks.modules.setTutorGhost(instance);
   }
 
   // The lock: game actions pass through the step's allow list
   function allow(action) {
     if (!run) return true;
+    if (phase === 'show') {
+      overlay.refuse(hooks.copy.watchFirst);
+      return false;
+    }
     const named = scene.named(action);
     if (run.allow(named)) return true;
     const step = run.state().step;
@@ -337,10 +416,12 @@ export function createTutorialSession(app, hooks) {
     if (!run || !current || run.state().ended) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (clickAllowed({ ...zoneOf(target), point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;
+    const spot = zoneOf(target);
+    const watching = phase === 'show' && spot.zone !== 'tutorial';
+    if (!watching && clickAllowed({ ...spot, point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (event.type === 'click' || event.type === 'pointerdown') overlay.refuse(hooks.copy.notNow);
+    if (event.type === 'click' || event.type === 'pointerdown') overlay.refuse(watching ? hooks.copy.watchFirst : hooks.copy.notNow);
   }
 
   return {
@@ -354,7 +435,13 @@ export function createTutorialSession(app, hooks) {
     locate,
     // Screen point where a scene target shows unhidden, or null
     seen: (target) => shownPoint(target),
+    // Screen point a demo move uses
+    demoPoint: (target) => pointOf(target),
+    // Screen point of a world point in mm
+    screenOf: (mm) => screenOf(new THREE.Vector3(...mm)),
     lockFocus: () => (run ? lockFocus() : null),
+    // show while a demo plays, turn otherwise
+    phase: () => phase,
     zoneOf,
     // Starts a tutorial; at: step to open on; onExit gets the reason
     start(tutorial, { at = 0, comfy = false, onExit = () => {}, onChapter = () => {}, onFinish = () => {} } = {}) {
@@ -362,10 +449,10 @@ export function createTutorialSession(app, hooks) {
       options = { onExit, onChapter, onFinish };
       current = tutorial;
       shownVisit = -1;
-      app.tutorial = { allow, did: (action) => run && run.notify(scene.named(action)), check: (report) => this.check(report) };
+      app.tutorial = { allow, did: (action) => run && phase !== 'show' && run.notify(scene.named(action)), check: (report) => this.check(report) };
       hooks.hideTitle();
       hooks.setMode('puzzle');
-      if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => run && run.notify(action) }, tutorial.data);
+      if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => run && phase !== 'show' && run.notify(action) }, tutorial.data);
       overlay = createTutorialOverlay({ locate, safe, avoid, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
@@ -415,6 +502,10 @@ export function createTutorialSession(app, hooks) {
     stop(reason = 'exit') {
       if (!run) return;
       token++;
+      if (demo) demo.remove();
+      demo = null;
+      phase = 'turn';
+      tutorGhost(null);
       run.stop();
       scene.leave();
       overlay.remove();

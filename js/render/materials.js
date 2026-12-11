@@ -39,6 +39,7 @@ const DRAWING_KEEP = 0.6; // tint kept in drawing mode
 const BLUE = 'vec3(0.14, 0.27, 0.78)'; // drafting blue
 const RED = 'vec3(0.8, 0.16, 0.16)'; // fail red
 const ORANGE = 'vec3(0.91, 0.35, 0.05)'; // signal orange
+const YELLOW = 'vec3(1.0, 0.84, 0.29)'; // tutorial Your turn yellow
 const PAPER = 'vec3(0.965, 0.957, 0.937)'; // drawing paper
 export const SWAY_SPEED = 1.9; // tarp sway rate, shared with plants
 const BLADE_SPIN_SHARE = 2.5; // blade rotors turn this much faster than drums and wheels
@@ -62,6 +63,7 @@ export const STATE_FULL = 7;
 export const STATE_GARDEN_PLOT = 8; // another plot while Garden mode is on
 export const STATE_GARDEN_REST = 9; // not a plot while Garden mode is on
 export const STATE_GARDEN_FOCUS = 10; // the plot Garden mode is on
+export const STATE_TUTOR = 11; // the tutorial's pulsing Your turn ghost
 
 export const sharedUniforms = {
   uTime: { value: 0 },
@@ -175,7 +177,7 @@ if (vState > 3.5 && vState < 4.5) discard;
 if (vPhase < ${SKETCH_END.toFixed(2)}) discard;
 if (vPhase < ${POUR_MID.toFixed(2)} && vLocal.z > vTall * 0.5) discard;
 if (vKind > 0.5 && vPhase < ${DETAIL_START.toFixed(2)}) discard;
-if (vState > 1.5 && vState < 3.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
+if (((vState > 1.5 && vState < 3.5) || vState > 10.5) && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
 `;
 
 const FRAGMENT_COLOR = `
@@ -216,6 +218,7 @@ if (vState > 2.5 && vState < 3.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${RED
 if (vState > 4.5 && vState < 5.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${ORANGE}, ${glsl(HIGHLIGHT_MIX)});
 if (vState > 5.5 && vState < 6.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREEN}, ${glsl(ROOM_MIX)});
 if (vState > 6.5 && vState < 7.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREY}, ${glsl(FULL_MIX)});
+if (vState > 10.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${YELLOW}, ${glsl(TUTOR_FOCUS.ghostMix)} + ${glsl(TUTOR_FOCUS.ghostPulse)} * sin(uTime * ${glsl(2 * 3.141592653589793)} / ${glsl(TUTOR_FOCUS.pulseS)}));
 // Garden spotlight: the rest dims and greys, other plots dim less, a pool of light round the focused plot
 if (uFocus > 0.0) {
   #ifdef ARCO_PLINTH

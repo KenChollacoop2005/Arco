@@ -9,7 +9,7 @@ import { withFlow } from '../core/stream.js';
 import { planeDistance } from '../core/section.js';
 import { POSE_SIZE } from '../core/physics.js';
 import { GROUPS, KIND_GLASS } from '../core/palette.js';
-import { createModuleMaterials, sectionPlanes, STATE_NORMAL, STATE_GHOST, STATE_INVALID } from './materials.js';
+import { createModuleMaterials, sectionPlanes, STATE_NORMAL, STATE_GHOST, STATE_INVALID, STATE_TUTOR } from './materials.js';
 import { createSketch } from './sketch.js';
 
 const BUILD_LEAD_S = 0.08; // pause before the first module
@@ -87,6 +87,7 @@ export function createModuleView(view, requestGeometry) {
   let records = new Map();
   let generation = 0;
   let ghost = null;
+  let tutorGhost = null;
   let lights = new Map();
 
   function clear() {
@@ -230,25 +231,24 @@ export function createModuleView(view, requestGeometry) {
     if (missing.length > 0) await requestGeometry(missing, storePart);
   }
 
-  function dropGhost() {
-    if (!ghost) return;
-    view.scene.remove(ghost.mesh);
-    ghost.mesh.geometry.dispose();
-    ghost.mesh.dispose();
-    ghost = null;
+  function dropGhost(slot) {
+    if (!slot) return;
+    view.scene.remove(slot.mesh);
+    slot.mesh.geometry.dispose();
+    slot.mesh.dispose();
   }
 
-  // Stippled preview of a part, red when invalid
-  function setGhost(instance, invalid) {
+  // One ghost mesh for a part, made again when the part changes
+  function ghostOf(slot, instance, state) {
     const key = instance ? meshKey(instance) : '';
     const part = cache.get(key);
     if (!part) {
-      if (ghost) ghost.mesh.visible = false;
+      if (slot) slot.mesh.visible = false;
       view.requestRender();
-      return;
+      return slot;
     }
-    if (!ghost || ghost.key !== key) {
-      dropGhost();
+    if (!slot || slot.key !== key) {
+      dropGhost(slot);
       const geometry = new THREE.BufferGeometry();
       for (const name of ['position', 'color', 'aMeta']) geometry.setAttribute(name, part.geometry.getAttribute(name));
       geometry.setIndex(part.geometry.getIndex());
@@ -257,15 +257,31 @@ export function createModuleView(view, requestGeometry) {
       const mesh = new THREE.InstancedMesh(geometry, materials.lit, 1);
       mesh.frustumCulled = false;
       view.scene.add(mesh);
-      ghost = { key, mesh, anim };
+      slot = { key, mesh, anim };
     }
-    ghost.mesh.setMatrixAt(0, restMatrix(instance));
-    ghost.mesh.instanceMatrix.needsUpdate = true;
-    ghost.anim.setXYZW(0, DONE_START, invalid ? STATE_INVALID : STATE_GHOST, instance.h * STORY_MM, GHOST_TONE);
-    ghost.anim.needsUpdate = true;
-    ghost.mesh.visible = true;
+    slot.mesh.setMatrixAt(0, restMatrix(instance));
+    slot.mesh.instanceMatrix.needsUpdate = true;
+    slot.anim.setXYZW(0, DONE_START, state, instance.h * STORY_MM, GHOST_TONE);
+    slot.anim.needsUpdate = true;
+    slot.mesh.visible = true;
     view.requestRender();
+    return slot;
   }
+
+  // Stippled preview of a part, red when invalid
+  function setGhost(instance, invalid) {
+    ghost = ghostOf(ghost, instance, invalid ? STATE_INVALID : STATE_GHOST);
+  }
+
+  // The tutorial's pulsing yellow ghost at a target spot
+  function setTutorGhost(instance) {
+    if (instance) tutorGhost = ghostOf(tutorGhost, instance, STATE_TUTOR);
+    else if (tutorGhost) {
+      tutorGhost.mesh.visible = false;
+      view.requestRender();
+    }
+  }
+  view.onFrame(() => !!tutorGhost && tutorGhost.mesh.visible);
 
   function setState(id, state) {
     const record = records.get(id);
@@ -367,6 +383,7 @@ export function createModuleView(view, requestGeometry) {
     setState,
     setLights,
     setGhost,
+    setTutorGhost,
     setClip,
     setPoses,
     restPoses,

@@ -1,4 +1,5 @@
 import { placeBox, leaderStart } from './focus.js';
+import { mouseIcon } from './demo.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const DIM_MS = 200; // focus order 1: the scene fades or the screen dims
@@ -11,7 +12,7 @@ const BOX_GAP_PX = 72; // box sits this far from its target
 const MOVE_AGAIN_PX = 48; // the box is placed again once its target moved this far
 const HINT_MS = 2600; // a refusal hint stays this long
 const SHAKE_MS = 420; // box shake on a refusal
-export const ACCENTS = { info: 'var(--tut-white)', turn: 'var(--tut-yellow)', nice: 'var(--tut-green)', warn: 'var(--tut-red)', ident: 'var(--tut-blue)' }; // box, line and outline colour by variant
+export const ACCENTS = { info: 'var(--tut-white)', show: 'var(--tut-white)', turn: 'var(--tut-yellow)', nice: 'var(--tut-green)', warn: 'var(--tut-red)', ident: 'var(--tut-blue)' }; // box, line and outline colour by variant
 
 const svgNode = (name, attributes = {}) => {
   const element = document.createElementNS(SVG_NS, name);
@@ -67,9 +68,10 @@ export function createTutorialOverlay(hooks) {
   const count = node('span', 'tut-box-count');
   const text = node('p', 'tut-box-text');
   const act = node('p', 'tut-box-act');
+  const mouse = node('div', 'tut-box-mouse');
   const hint = node('p', 'tut-box-hint');
   const actions = node('div', 'tut-box-actions');
-  body.append(count, text, act, hint, actions);
+  body.append(count, text, mouse, act, hint, actions);
   box.append(head, body);
   root.append(svg, box);
   document.body.append(root);
@@ -98,6 +100,11 @@ export function createTutorialOverlay(hooks) {
     head.hidden = !next.label;
     count.textContent = next.counter || '';
     text.textContent = next.text;
+    if (mouse.dataset.gesture !== (next.mouse || '')) {
+      mouse.dataset.gesture = next.mouse || '';
+      mouse.replaceChildren(...(next.mouse ? [mouseIcon(next.mouse)] : []));
+    }
+    mouse.hidden = !next.mouse;
     act.textContent = next.act;
     act.hidden = !next.act;
     actions.replaceChildren();

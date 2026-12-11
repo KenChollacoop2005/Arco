@@ -813,6 +813,9 @@ export const TUTOR_FOCUS = {
   grey: 0.85, // how much colour faded pieces lose
   padMm: 1.2, // focus box grows this much so the target's edges stay sharp
   boxes: 2, // most targets kept in full colour at once
+  ghostMix: 0.7, // yellow on the Your turn ghost
+  ghostPulse: 0.25, // how far its yellow swings each pulse
+  pulseS: 1.2, // seconds per pulse, as the outlines
 }; // tutorial 3D focus: the target stays, the rest fades
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most

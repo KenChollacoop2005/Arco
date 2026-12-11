@@ -1,8 +1,9 @@
 // Tutorial copy, draft until Ken approves it; {name} marks are filled in
 export const TUTOR_COPY = {
-  labels: { turn: 'Your turn', nice: 'Nice', warn: 'Watch out', ident: 'Identify' },
+  labels: { show: 'Watch', turn: 'Your turn', nice: 'Nice', warn: 'Watch out', ident: 'Identify' },
   niceDefault: 'That is it.',
   notNow: 'Not yet. Follow the highlighted step.',
+  watchFirst: 'Watch first. Your turn comes next.',
   title: 'Learning the basics',
   chapterTitle: '{number} · {title}',
   prev: 'Previous step',

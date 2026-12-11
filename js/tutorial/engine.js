@@ -68,6 +68,11 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
   let doneHere = false;
 
   const current = () => steps[index] || null;
+  // A joined step needs the one before it live, so going back lands there
+  const landing = (target) => {
+    while (target > 0 && steps[target].joined) target--;
+    return target;
+  };
   const tell = () => hooks.changed && hooks.changed(state());
 
   function stopTimer() {
@@ -145,7 +150,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     doneHere = true;
     tell();
     if (!playing) return;
-    if (step.mode === 'do') startTimer(DONE_PAUSE_MS, () => advance());
+    if (step.mode === 'do') startTimer(step.donePause || DONE_PAUSE_MS, () => advance());
     else advance();
   }
 
@@ -218,14 +223,14 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     prev() {
       if (index <= 0) return false;
       ended = false;
-      enter(index - 1);
+      enter(landing(index - 1));
       return true;
     },
     // Any step already reached
     jump(target) {
       if (target < 0 || target > reached || target >= steps.length) return false;
       ended = false;
-      enter(target);
+      enter(landing(target));
       return true;
     },
     replayChapter() {
