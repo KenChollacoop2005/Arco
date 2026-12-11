@@ -18,6 +18,8 @@ import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_GARDEN_FOCUS, STAT
 import { setupGarden } from './ui/garden.js';
 import { setupJournal } from './ui/journal.js';
 import { setupFarmCorner } from './ui/farmcorner.js';
+import { setupTagTips } from './ui/tagtips.js';
+import { createDailyClock } from './ui/dailyclock.js';
 import { createPlants } from './render/plants.js';
 import { createBedClutter } from './render/bedclutter.js';
 import { isPlot } from './core/plots.js';
@@ -161,6 +163,7 @@ view.onFrame((delta) => rig.update(delta));
 rig.onChange(() => view.requestRender());
 
 setupLegend(query('#legend'));
+setupTagTips();
 
 const MODES = ['generate', 'puzzle', 'collection', 'drawing', 'arcology']; // top bar tabs
 const MODE_SETTING = 'arco.mode'; // tab open at the last visit
@@ -1380,6 +1383,21 @@ function openTenancy(reward, game = null, points = null, envelope = null) {
   });
 }
 loadAccountDailies();
+// Today's Daily done: the puzzle panel counts down to the next one
+const completeLine = query('#puzzleComplete');
+const completeClock = createDailyClock({
+  onTick: (time) => { completeLine.textContent = COPY.puzzleComplete.replace('{time}', time); },
+  onEnd: () => refreshComplete(),
+});
+function refreshComplete() {
+  const show = app.mode === 'puzzle' && query('input[name="puzzleKind"][value="daily"]').checked && dailyDone();
+  completeLine.hidden = !show;
+  if (show) completeClock.start();
+  else completeClock.stop();
+}
+app.modeListeners.push(refreshComplete);
+accountListeners.push(refreshComplete);
+for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', refreshComplete);
 puzzle.submit.addEventListener('click', () => {
   const report = residents.report();
   if (!app.game || !report || !report.valid || report.puzzle !== app.puzzle) return;
@@ -1389,6 +1407,7 @@ puzzle.submit.addEventListener('click', () => {
   // Signed in stats wait for the server's answer
   if (game.kind === 'daily' && api.user()) accountDailies = null;
   results.open(report, game, saved.stored ? '' : COPY.resultsSaveFailed);
+  refreshComplete();
   // Only a Daily goes to the server; Infinite stays on this device
   if (game.kind === 'daily') board.post(game, report);
 });

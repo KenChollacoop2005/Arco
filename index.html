@@ -32,11 +32,17 @@
         <button role="tab" data-mode="drawing" aria-selected="false" data-copy="tabDrawing"></button>
       </nav>
     </div>
-    <!-- Score counter: takes the logo's place in puzzle mode -->
+    <!-- Score bar: 0 to 200% of par, a flag at par, a cursor with points and percent -->
     <div class="score-tab" id="scoreTab" hidden>
-      <span class="score-label" data-copy="scoreTitle"></span>
-      <strong class="score-points" id="scorePoints" role="status" aria-live="polite">0%</strong>
-      <span class="score-percent" id="scorePercent"></span>
+      <div class="score-track" id="scoreTrack">
+        <div class="score-fill" id="scoreFill"></div>
+        <div class="score-sparkles" id="scoreSparkles" aria-hidden="true"></div>
+        <div class="score-flag" id="scoreFlag" aria-hidden="true">
+          <svg viewBox="0 0 16 26" width="16" height="26"><path d="M2 26V2" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M2.8 2.5L14 6L2.8 9.5Z" fill="currentColor"/></svg>
+          <span class="score-flag-label" id="scoreParLabel"></span>
+        </div>
+        <div class="score-cursor" id="scoreCursor"><span class="score-readout" id="scoreReadout" role="status" aria-live="polite"></span></div>
+      </div>
       <button type="button" class="score-help" id="scoreHelp" aria-expanded="false" aria-controls="scoreRules" data-copy-title="scoreHelp">?</button>
       <div class="score-rules" id="scoreRules" hidden>
         <p class="score-rules-title" data-copy="scoreRulesTitle"></p>
@@ -111,6 +117,7 @@
 
       <section class="panel puzzle-panel puzzle-only" id="puzzlePanel" aria-label="Puzzle">
         <div class="drawer-body">
+          <p class="puzzle-complete" id="puzzleComplete" role="status" hidden></p>
           <span class="tip-wrap" id="puzzleSubmitWrap">
             <button type="button" class="primary" id="puzzleSubmit" data-copy="puzzleSubmit" aria-describedby="puzzleCheck" disabled></button>
             <span class="tip" id="puzzleCheck" role="tooltip"></span>
@@ -281,7 +288,7 @@
             <label><input type="radio" name="arcologyTray" value="owned"><span data-copy="arcologyOwnedTab"></span></label>
             <label><input type="radio" name="arcologyTray" value="decor"><span data-copy="arcologyDecorTab"></span></label>
           </fieldset>
-          <div class="field-row">
+          <div class="field-row build-filters">
             <input type="search" id="buildSearch" class="search" data-copy-placeholder="searchModules" aria-label="Search saved modules" autocomplete="off" spellcheck="false">
             <select id="buildCategory" class="select" aria-label="Category"></select>
           </div>

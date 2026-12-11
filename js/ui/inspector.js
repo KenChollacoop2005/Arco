@@ -6,6 +6,7 @@ import { placementOf } from '../core/placement.js';
 import { portUse, supplyTotals } from '../core/services.js';
 import { variantMounts } from '../core/mounts.js';
 import { COPY } from './copy.js';
+import { withTip } from './tagtips.js';
 import { bindDrawer } from './drawers.js';
 import { footprintText, floorText, categoryLabel, pieceName } from './cards.js';
 import { pairKey } from '../core/wiring.js';
@@ -348,19 +349,13 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const core = !!variant.hub;
     const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : pieceName(variant));
     if (core) {
-      const lock = node('span', 'anchor-chip', COPY.arcologyCoreChip);
-      lock.title = COPY.arcologyCoreNote;
+      const lock = withTip(node('span', 'anchor-chip', COPY.arcologyCoreChip), COPY.tagTips.core);
       lock.prepend(lockIcon());
       name.append(' ', lock);
     }
-    if (site) {
-      const tag = node('span', 'anchor-chip site-chip', COPY.siteChip);
-      tag.title = COPY.siteNote;
-      name.append(' ', tag);
-    }
+    if (site) name.append(' ', withTip(node('span', 'anchor-chip site-chip', COPY.siteChip), COPY.tagTips.site));
     if (anchored) {
-      const lock = node('span', 'anchor-chip', COPY.anchorChip);
-      lock.title = COPY.anchorNote;
+      const lock = withTip(node('span', 'anchor-chip', COPY.anchorChip), COPY.tagTips.anchor);
       lock.prepend(lockIcon());
       name.append(' ', lock);
     }
@@ -453,7 +448,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
         for (const group of strings) {
           const row = node('li');
           const what = node('span', '', `${COPY.wireTypes[group.type]} ${COPY.wireTo} ${label(group.far.module)}${group.count > 1 ? ` ×${group.count}` : ''}`);
-          if (group.manual) what.append(node('span', 'manual-tag', COPY.wireManual));
+          if (group.manual) what.append(withTip(node('span', 'manual-tag', COPY.wireManual), COPY.tagTips.manual));
           const cut = node('button', 'plain', COPY.wireCut);
           cut.type = 'button';
           cut.addEventListener('click', () => wire.cut(group));
@@ -580,15 +575,14 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const family = FAMILIES[variant.family];
     const top = node('div', 'inspector-head');
     const name = node('p', 'inspector-name', variant.hub ? COPY.arcologyCoreName : pieceName(variant));
-    const chip = (text, note, locked) => {
-      const tag = node('span', `anchor-chip${locked ? '' : ' site-chip'}`, text);
-      tag.title = note;
+    const chip = (text, tip, locked) => {
+      const tag = withTip(node('span', `anchor-chip${locked ? '' : ' site-chip'}`, text), tip);
       if (locked) tag.prepend(lockIcon());
       name.append(' ', tag);
     };
-    if (variant.hub) chip(COPY.arcologyCoreChip, COPY.arcologyCoreNote, true);
-    if (state.site) chip(COPY.siteChip, COPY.siteNote, false);
-    if (state.anchored) chip(COPY.anchorChip, COPY.anchorNote, true);
+    if (variant.hub) chip(COPY.arcologyCoreChip, COPY.tagTips.core, true);
+    if (state.site) chip(COPY.siteChip, COPY.tagTips.site, false);
+    if (state.anchored) chip(COPY.anchorChip, COPY.tagTips.anchor, true);
     const bricks = Number.isInteger(state.bricks) ? state.bricks : null;
     top.append(name, node('p', 'inspector-sub', [floorText(variant), ...(bricks !== null ? [bricksLine(bricks)] : [])].join(' · ')));
     body.append(top);

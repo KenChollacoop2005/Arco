@@ -59,14 +59,15 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     for (const listener of growListeners) listener(growing);
   }
 
-  // Saved modules that pass the search and the category filter
+  // Saved modules that pass the search and the category filter; puzzles have neither
   function shown() {
-    const text = search.value.trim().toLowerCase();
+    const filtered = app.mode !== 'puzzle';
+    const text = filtered ? search.value.trim().toLowerCase() : '';
     const tab = trayTab();
     return cards().filter((entry) => {
       const family = FAMILIES[entry.variant.family];
       if (entry.tab && entry.tab !== tab) return false;
-      if (category.value !== ALL && family.category !== category.value) return false;
+      if (filtered && category.value !== ALL && family.category !== category.value) return false;
       return !text || family.label.toLowerCase().includes(text) || family.id.includes(text) || family.group.toLowerCase().includes(text) || pieceName(entry.variant).toLowerCase().includes(text) || (entry.rarity || '').includes(text);
     });
   }
@@ -389,6 +390,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   app.modeListeners.push(() => {
     if (!active() && moving() !== null) pick(null);
     refreshGhost();
+    refreshPalette();
   });
   collectionPanel.onChange((list) => {
     // Switched off families stay out of the palette

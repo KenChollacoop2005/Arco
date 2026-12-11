@@ -60,9 +60,9 @@
   --rarity-rare: #2346c7;
   --rarity-legendary: #c08a00;
   --rarity-strip: 6px; /* resident and owned cards: left rarity strip */
-  --score-tab-width: 120px; /* score counter */
+  --score-tab-width: 120px; /* Arcology status box, the old score counter's size */
+  --score-bar-width: 760px; /* puzzle score bar across the top */
   --score-tab-top: 10px; /* counter sits on the bar and hangs into the scene */
-  --score-flash-ms: 700ms; /* gain or loss flash */
   --results-width: 420px; /* results sheet */
   --ui: 1; /* UI scale from the window height, set by script */
   --loading-width: 340px; /* loading card */
@@ -70,7 +70,7 @@
 }
 
 /* Every floating box scales together with the window height */
-.topbar, .edge-tab, .column, .assembly, .title-block, .results, .legend, .toast, .bottom-note, .score-tab, .arcology-status, .loading-card { zoom: var(--ui); }
+.topbar, .edge-tab, .column, .assembly, .title-block, .results, .legend, .toast, .bottom-note, .arcology-status, .loading-card { zoom: var(--ui); } /* the score bar sits in the top bar, so it takes the bar's zoom once */
 
 * { box-sizing: border-box; }
 
@@ -1051,23 +1051,32 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .puzzle-week[hidden] { display: none; }
 .puzzle-week select { font: inherit; color: var(--ink); }
 
-/* Score counter hanging from the top bar */
+/* Score bar hanging from the top bar: 0 to 200% of par, a flag at par */
 .score-tab {
   position: absolute;
   top: var(--score-tab-top);
   left: 50%;
   transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
-  min-width: var(--score-tab-width);
-  padding: 4px 22px 6px;
+  width: var(--score-bar-width);
+  padding: 20px 40px 26px 18px;
   background: var(--paper);
   border: 1px solid var(--ink);
   box-shadow: 0 2px 0 var(--ink);
   z-index: 6;
 }
-.score-label { font: 9px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
-.score-help { position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; padding: 0; border: 1px solid var(--hairline); background: var(--paper); font: 10px/1 var(--font-mono); color: var(--ink-soft); cursor: pointer; }
+.score-track { position: relative; height: 14px; border: 1px solid var(--ink); background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--hairline) calc(25% - 1px) 25%); }
+.score-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--fail); }
+.score-tab.is-invalid .score-fill { opacity: 0.45; }
+.score-flag { position: absolute; bottom: -1px; z-index: 2; color: var(--ink); transform: translateX(-2px); pointer-events: none; }
+.score-flag svg { display: block; }
+.score-flag-label { position: absolute; left: 17px; top: -3px; font: 600 10px/1.2 var(--font-mono); letter-spacing: 0.06em; white-space: nowrap; }
+.score-cursor { --share: 0; position: absolute; top: -4px; bottom: -4px; z-index: 3; width: 2px; margin-left: -1px; background: var(--ink); }
+.score-readout { position: absolute; top: calc(100% + 3px); left: 0; transform: translateX(calc(var(--share) * -100%)); font: 600 11px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.score-sparkles { position: absolute; inset: 0; z-index: 1; display: none; pointer-events: none; }
+.score-tab.is-full .score-sparkles { display: block; }
+.score-sparkle { position: absolute; left: var(--x); top: 40%; width: 5px; height: 5px; background: color-mix(in srgb, #8a4fd0 calc(100% - var(--shade)), #ffffff); opacity: 0; animation: score-sparkle var(--pace) var(--delay) ease-out infinite; }
+@keyframes score-sparkle { 0% { opacity: 0; transform: translateY(2px) rotate(45deg) scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px) rotate(45deg) scale(1); } }
+.score-help { position: absolute; top: 50%; right: 10px; margin-top: -8px; width: 16px; height: 16px; padding: 0; border: 1px solid var(--hairline); background: var(--paper); font: 10px/1 var(--font-mono); color: var(--ink-soft); cursor: pointer; }
 .score-help:hover, .score-help[aria-expanded='true'] { border-color: var(--ink); color: var(--ink); }
 .score-rules { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); width: 260px; padding: 8px 10px; background: var(--paper); border: 1px solid var(--ink); font-size: 12px; text-align: left; }
 .score-rules-title { margin: 0 0 4px; font: 9px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
@@ -1075,17 +1084,6 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .score-rule-value { display: inline-block; min-width: 28px; font-family: var(--font-mono); }
 .score-rule-value.is-gain { color: var(--pass); }
 .score-rule-value.is-loss { color: var(--fail); }
-.score-points { display: inline-block; font: 800 30px/1 var(--font-wordmark); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
-.score-percent { font: 10px/1.3 var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
-.score-tab.is-invalid .score-points { color: var(--ink-soft); }
-.score-tab.is-gain { animation: score-flash-gain var(--score-flash-ms) ease-out; }
-.score-tab.is-loss { animation: score-flash-loss var(--score-flash-ms) ease-out; }
-.score-tab.is-gain .score-points { animation: score-swell var(--score-flash-ms) ease-out; }
-.score-tab.is-loss .score-points { animation: score-shake var(--score-flash-ms) ease-out; }
-@keyframes score-flash-gain { 0%, 30% { color: var(--pass); border-color: var(--pass); background: #e6f3ea; } }
-@keyframes score-flash-loss { 0%, 30% { color: var(--fail); border-color: var(--fail); background: #f8e6e6; } }
-@keyframes score-swell { 0% { transform: scale(1); } 25% { transform: scale(1.22); } 100% { transform: scale(1); } }
-@keyframes score-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-5px); } 30% { transform: translateX(5px); } 45% { transform: translateX(-4px); } 60% { transform: translateX(3px); } 75% { transform: translateX(-1px); } }
 .score-float {
   position: fixed;
   z-index: 6;
@@ -1109,7 +1107,7 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 }
 @keyframes score-fade { 0% { opacity: 0; } 12%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .score-tab.is-gain .score-points, .score-tab.is-loss .score-points { animation: none; }
+  .score-sparkle { animation: none; opacity: 0.8; transform: rotate(45deg); }
   .score-float { animation-name: score-fade; transform: translate(-50%, -100%); }
 }
 
@@ -1569,7 +1567,7 @@ body.is-garden #scene { cursor: pointer; }
   --farm-notebook-tilt: 6deg; /* notebook, clockwise */
   --farm-trowel-tilt: -25deg; /* trowel, counter-clockwise */
 }
-.farm-corner { position: fixed; right: var(--gap); bottom: var(--gap); width: var(--farm-corner-width); height: var(--farm-corner-height); z-index: 4; pointer-events: none; zoom: var(--ui); }
+.farm-corner { position: fixed; right: var(--gap); bottom: var(--gap); width: var(--farm-corner-width); height: var(--farm-corner-height); z-index: 4; pointer-events: none; }
 body[data-mode='arcology'] .column-right { bottom: calc(var(--gap) + var(--farm-corner-height) + var(--panel-gap)); }
 .farm-button { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: none; }
 .farm-button .farm-art-svg { display: block; overflow: visible; pointer-events: none; }
@@ -1662,3 +1660,11 @@ body[data-mode='arcology'] .column-right { bottom: calc(var(--gap) + var(--farm-
 .book-fly { position: fixed; z-index: 31; pointer-events: none; transform-origin: center; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.3)); }
 .book-fly svg { display: block; width: 100%; height: 100%; }
 .farm-button.is-away .farm-art { visibility: hidden; }
+
+/* Puzzle screen: the Daily done line, no tray filters, tag tips */
+.puzzle-complete { margin: 0; padding: 6px 8px; border: 1px solid var(--pass); color: var(--pass); font: 600 11px/1.3 var(--font-mono); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; text-align: center; }
+.puzzle-complete[hidden] { display: none; }
+body[data-mode='puzzle'] .build-filters { display: none; }
+.has-tip { cursor: help; }
+.tag-tooltip { position: fixed; z-index: 40; max-width: 240px; padding: 5px 8px; background: var(--ink); color: var(--paper); font: 12px/1.35 var(--font-ui); pointer-events: none; }
+.tag-tooltip[hidden] { display: none; }

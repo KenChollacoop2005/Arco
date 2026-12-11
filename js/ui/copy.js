@@ -14,6 +14,7 @@ export const COPY = {
   titleSignIn: 'Sign in',
   titleSignUp: 'Sign up',
   titleDailyDone: 'Done · next in {time}',
+  puzzleComplete: 'Puzzle complete · next in {time}', // draft: top of the puzzle panel once today's Daily is done
   titleStreak: 'Streak {streak}',
   titleProfileLabel: '{username}, player {playerId}',
   titleDimWidth: '4 bays',
@@ -136,8 +137,14 @@ export const COPY = {
   anchorNote: 'This piece anchors the site (a core, the ground floor, or under one), so it stays put.',
   anchorChip: 'Anchor',
   siteChip: 'Site piece',
-  siteNote: 'Part of the site. Moving it costs 1 point and it has to sit on another module. Turning it in place also costs 1 point. Returning it to the tray costs 3 points (demolition), even if you place it back later.',
   siteCard: 'Site · -3',
+  tagTips: { // draft: short hover tips on tags
+    site: 'Part of the starting site. Moving or turning it costs 1 point; returning it to the tray costs 3.',
+    anchor: 'Holds the site up, so it cannot be moved, turned or returned.',
+    core: 'Part of the plinth. It cannot be moved, removed or skinned.',
+    manual: 'A line you drew yourself, not one laid automatically.',
+    siteCard: 'A site piece you returned to the tray. Returning it cost 3 points.',
+  },
   demolishTitle: 'Remove this site piece? Removing a site piece costs 3 points (demolition).',
   demolishOk: 'Remove',
   demolishSkip: "Don't ask again today",
@@ -560,9 +567,12 @@ export const COPY = {
     unstable: 'Stability check failed: the {name} does not stand',
   },
   scoreLabel: 'Points',
-  scoreTitle: 'Score',
   scorePts: 'pts',
-  scorePar: 'par',
+  scoreReadout: '{points} pts · {percent}%', // draft: readout under the score bar cursor
+  scoreReadoutLabel: '{points} points, {percent}% of par',
+  scoreParFlag: 'Par {points}', // draft: label on the par flag
+  parReached: 'Par reached', // score exactly at par
+  parBeaten: 'Par beaten', // score above par
   scoreHelp: 'How points work',
   scoreRulesTitle: 'How points work',
   scoreRules: {

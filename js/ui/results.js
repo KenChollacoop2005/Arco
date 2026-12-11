@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { causeText } from './scoretab.js';
+import { causeText, parWords } from './scoretab.js';
 import { shareText, shortShareText, dailyNumber } from '../core/puzzleplay.js';
 import { applyFrame } from './residentview.js';
 import { applicationWaiting } from '../core/application.js';
@@ -93,7 +93,8 @@ export function setupResults(app, hooks) {
     const { game, report } = shown;
     const score = report.score;
     query('#resultsPoints').textContent = String(score.points);
-    query('#resultsPercent').textContent = `${score.percent}% ${COPY.scoreOfPar} (${COPY.resultsPar} ${game.puzzle.par.points})`;
+    const words = parWords(score.percent);
+    query('#resultsPercent').textContent = `${score.percent}% ${COPY.scoreOfPar} (${COPY.resultsPar} ${game.puzzle.par.points})${words ? ` · ${words}` : ''}`;
     fillStats();
     fillResidents(query('#resultsResidents'), report, game);
     share.textContent = shareText({ title: shareTitle(game), residents: game.puzzle.residents, evaluations: report.evaluations, score, par: game.puzzle.par.points, link: siteLink() });

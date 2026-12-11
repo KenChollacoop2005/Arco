@@ -1,6 +1,7 @@
 import { FAMILIES } from '../core/catalog.js';
 import { footprintSize } from '../core/grid.js';
 import { COPY } from './copy.js';
+import { withTip } from './tagtips.js';
 import { floorOf, topFloorOf } from '../core/residents.js';
 import { confirmAt } from './confirm.js';
 import { basicSourceId } from '../core/fx.js';
@@ -81,7 +82,7 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
       card.title = entry.locked;
     }
     // A returned site piece still off the plinth shows its demolition cost
-    if (entry.site > 0) card.append(node('span', 'card-site', COPY.siteCard));
+    if (entry.site > 0) card.append(withTip(node('span', 'card-site', COPY.siteCard), COPY.tagTips.siteCard));
     // A locked card stays readable and says nothing on press: its tooltip tells when it opens
     if (entry.locked) card.setAttribute('aria-disabled', 'true');
     else if (entry.refused && count > 0) {
