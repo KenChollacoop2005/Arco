@@ -137,7 +137,7 @@ body.has-title .toast { z-index: calc(var(--title-z) + 2); }
 .title-button.is-primary:hover { background: #000; }
 .title-button-label { font: 800 22px/1 var(--font-wordmark); letter-spacing: 0.08em; text-transform: uppercase; }
 .title-button-note { font: 11px var(--font-mono); letter-spacing: 0.12em; }
-.title-button-status { font: 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--grow); }
+.title-button-status { font: 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--grow); font-variant-numeric: tabular-nums; }
 .title-button-status[hidden] { display: none; }
 .title-button.is-locked { color: var(--ink-soft); border-style: dashed; }
 .title-lock { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); stroke: currentColor; }

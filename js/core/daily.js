@@ -28,6 +28,13 @@ export function easternMidnightAfter(now = new Date()) {
   throw new Error(`no Eastern midnight after ${now.toISOString()}`);
 }
 
+// Time left as H:MM:SS, never below zero
+export function countdownText(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const two = (value) => String(value).padStart(2, '0');
+  return `${Math.floor(total / 3600)}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
+}
+
 export const dailyId = (date) => DAILY_PREFIX + date;
 export const dailyPath = (date) => `${PUZZLE_DIR}${date}.json`;
 

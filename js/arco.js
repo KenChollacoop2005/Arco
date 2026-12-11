@@ -1070,6 +1070,8 @@ const puzzleStore = createPuzzleStore(browserStore);
 puzzleStore.load();
 // Signed in: the account's played, streak and wins from the server, never this device's count
 let accountDailies = null;
+// Today's Daily finished, on this device or on the account
+const dailyDone = () => !!puzzleStore.daily(easternDate()) || (!!accountDailies && accountDailies.lastDaily === easternDate());
 const accountListeners = [];
 function puzzleStats(game) {
   if (game.kind === 'infinite') {
@@ -1429,6 +1431,7 @@ const titleScreen = setupTitleScreen(api, {
   hooks: {
     today: () => easternDate(),
     accountDailies: () => accountDailies,
+    dailyDone: () => dailyDone(),
     daily() {
       titleScreen.hide();
       const daily = query('input[name="puzzleKind"][value="daily"]');
@@ -1438,9 +1441,9 @@ const titleScreen = setupTitleScreen(api, {
       }
       setMode('puzzle');
     },
-    sandbox() {
+    arcology() {
       titleScreen.hide();
-      setMode('generate');
+      setMode('arcology');
     },
     howToPlay: () => tutorial.show(),
     collection() {
@@ -1492,11 +1495,12 @@ api.onChange(() => phoneCard.update());
 window.addEventListener('resize', () => phoneCard.update());
 api.onChange((user) => {
   if (!user) afterSignIn = null;
-  if (user && afterSignIn === 'collection' && titleScreen.isOpen()) {
+  if (user && (afterSignIn === 'collection' || afterSignIn === 'arcology') && titleScreen.isOpen()) {
+    const next = afterSignIn;
     afterSignIn = null;
     account.close();
     titleScreen.hide();
-    setMode('collection');
+    setMode(next);
   }
 });
 query('#wordmarkButton').addEventListener('click', () => {

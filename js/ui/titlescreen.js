@@ -7,6 +7,7 @@ import { applyFrame } from './residentview.js';
 import { createSignInForm } from './account.js';
 import { betaStampSvg } from './badgeart.js';
 import { VERSION } from '../config.js';
+import { createDailyClock } from './dailyclock.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LOCK_PATH = 'M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v7h-9z'; // small padlock, 16 unit box
@@ -65,7 +66,7 @@ const lockIcon = () => {
 };
 
 // Title screen: drawn ARCO, the tagline and the main menu
-// hooks: today(), daily(), sandbox(), collection(), profile(), afterSignIn(then), accountDailies()
+// hooks: today(), dailyDone(), daily(), arcology(), collection(), profile(), afterSignIn(then), accountDailies()
 export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   let shown = false;
   let played = false;
@@ -99,17 +100,25 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const dailyDate = node('span', 'title-button-note');
   const dailyStatus = node('span', 'title-button-status');
   daily.append(dailyDate, dailyStatus);
-  const sandbox = button('title-sandbox', COPY.titleSandbox);
-  const howTo = button('title-howto', COPY.tutorialOpen);
+  const arcology = button('title-arcology', COPY.titleArcology);
   const collection = button('title-collection', COPY.titleCollection);
+  const howTo = button('title-howto', COPY.tutorialOpen);
   const account = node('div', 'title-account');
-  menu.append(daily, sandbox, howTo, collection, account);
+  menu.append(daily, arcology, collection, howTo, account);
+  // Second line on a finished Daily, counting down to the next one
+  const clock = createDailyClock({
+    onTick: (time) => { dailyStatus.textContent = fill(COPY.titleDailyDone, { time }); },
+    onEnd: () => render(),
+  });
   // Sign in and sign up open here, under their pair, as wide as the menu
   const signInForm = createSignInForm(api, { withTabs: false, className: 'title-signin-form' });
   let formTab = null;
 
   daily.addEventListener('click', () => hooks.daily());
-  sandbox.addEventListener('click', () => hooks.sandbox());
+  arcology.addEventListener('click', () => {
+    if (api.user()) hooks.arcology();
+    else openForm('signin', 'arcology');
+  });
   howTo.addEventListener('click', () => hooks.howToPlay && hooks.howToPlay());
   collection.addEventListener('click', () => {
     if (api.user()) hooks.collection();
@@ -166,15 +175,20 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
     const today = hooks.today();
     dailyDate.textContent = capsDate(today);
     const stats = user ? hooks.accountDailies() : null;
+    const done = !!(hooks.dailyDone && hooks.dailyDone());
     let status = '';
-    if (stats && stats.lastDaily === today) status = COPY.titlePlayed;
-    else if (stats && stats.stats.streak > 0) status = fill(COPY.titleStreak, { streak: stats.stats.streak });
+    if (!done && stats && stats.stats.streak > 0) status = fill(COPY.titleStreak, { streak: stats.stats.streak });
     dailyStatus.textContent = status;
-    dailyStatus.hidden = !status;
-    collection.classList.toggle('is-locked', !user);
-    collection.querySelector('.title-lock')?.remove();
-    if (!user) collection.append(lockIcon());
-    collection.title = user ? '' : COPY.collectionLocked;
+    dailyStatus.hidden = !status && !done;
+    daily.classList.toggle('is-done', done);
+    if (done && shown) clock.start();
+    else clock.stop();
+    for (const [element, locked] of [[collection, COPY.collectionLocked], [arcology, COPY.arcologyLocked]]) {
+      element.classList.toggle('is-locked', !user);
+      element.querySelector('.title-lock')?.remove();
+      if (!user) element.append(lockIcon());
+      element.title = user ? '' : locked;
+    }
     renderAccount(user);
   }
 
@@ -194,6 +208,7 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   function hide() {
     shown = false;
     formTab = null;
+    clock.stop();
     screen.hidden = true;
     document.body.classList.remove('has-title');
     skip();

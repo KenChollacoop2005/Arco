@@ -98,7 +98,7 @@ function screenWith(api, overrides = {}) {
       today: () => '2026-11-30',
       accountDailies: () => null,
       daily: () => calls.push('daily'),
-      sandbox: () => calls.push('sandbox'),
+      arcology: () => calls.push('arcology'),
       collection: () => calls.push('collection'),
       profile: () => calls.push('profile'),
       afterSignIn: (then) => calls.push(`after:${then || ''}`),
@@ -116,11 +116,13 @@ test('signed out: date on the Daily, Collection locked, sign in and sign up side
   assert.equal(screen.querySelector('.title-tagline').textContent, 'A daily puzzle in concrete.');
   assert.equal(screen.querySelector('.title-daily .title-button-note').textContent, 'NOV 30 2026');
   assert.equal(screen.querySelector('.title-daily .title-button-status').hidden, true);
-  assert.deepEqual(['.title-daily', '.title-sandbox', '.title-collection'].map((name) => screen.querySelector(name).querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.titleSandbox, COPY.titleCollection]);
+  // Ken, Run H2 interface: Daily, Arcology, Collection, How to play; no Sandbox
+  assert.deepEqual([...screen.querySelector('.title-menu').children].filter((element) => element.classList.contains('title-button')).map((element) => element.querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.titleArcology, COPY.titleCollection, COPY.tutorialOpen]);
+  assert.equal(screen.querySelector('.title-sandbox'), null);
   assert.ok(screen.querySelector('.title-collection').classList.contains('is-locked'));
+  assert.ok(screen.querySelector('.title-arcology').classList.contains('is-locked'));
   screen.querySelector('.title-daily').click();
-  screen.querySelector('.title-sandbox').click();
-  assert.deepEqual(calls, ['daily', 'sandbox']);
+  assert.deepEqual(calls, ['daily']);
   title.hide();
   assert.equal(screen.hidden, true);
   assert.ok(!document.body.classList.contains('has-title'));
@@ -177,24 +179,26 @@ test('the build plays once per page load; a click or a key skips it; reduced mot
   assert.equal(artOf(third).classList.contains('is-drawing'), false, 'reduced motion: finished title');
 });
 
-test('signed in: Played or the streak from the account, the Collection opens', () => {
+test('signed in: the streak, then a countdown once the Daily is done; the Collection and Arcology open', () => {
   const api = fakeApi();
   let dailies = { stats: { streak: 4 }, lastDaily: '2026-11-29' };
-  const { screen, title, calls } = screenWith(api, { accountDailies: () => dailies });
+  const { screen, title, calls } = screenWith(api, { accountDailies: () => dailies, dailyDone: () => dailies.lastDaily === '2026-11-30' });
   title.show();
   api.set({ username: 'Ken', playerId: '#000-002', avatar: null });
   const status = screen.querySelector('.title-daily .title-button-status');
   assert.equal(status.textContent, 'Streak 4');
   dailies = { stats: { streak: 5 }, lastDaily: '2026-11-30' };
   title.render();
-  assert.equal(screen.querySelector('.title-daily .title-button-status').textContent, COPY.titlePlayed);
+  assert.match(screen.querySelector('.title-daily .title-button-status').textContent, /^Done · next in \d+:\d\d:\d\d$/);
   assert.ok(!screen.querySelector('.title-collection').classList.contains('is-locked'));
   screen.querySelector('.title-collection').click();
+  screen.querySelector('.title-arcology').click();
   assert.equal(screen.querySelector('.title-name').textContent, 'Ken');
   assert.equal(screen.querySelector('.title-id').textContent, '#000-002');
   assert.equal(screen.querySelector('.title-signin-form'), null);
   screen.querySelector('.title-me').click();
-  assert.deepEqual(calls, ['collection', 'profile'], 'the player button opens the profile sheet');
+  assert.deepEqual(calls, ['collection', 'arcology', 'profile'], 'the player button opens the profile sheet');
+  title.hide();
 });
 
 test('the page: title section, wordmark button, Sandbox tab, no placeholder x, styles linked', () => {
