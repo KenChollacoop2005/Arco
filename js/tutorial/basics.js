@@ -47,8 +47,9 @@ const chapters = [
   {
     id: 'welcome',
     steps: [
-      watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }], wait: { ms: 6000 } }),
+      watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }], wait: { ms: 6000 } }),
       watch('welcome', 'teach', null, { wait: { ms: 5200 } }),
+      doStep('welcome', 'identifyDo', { ui: '.tut-identify-btn' }, { kind: 'identify', on: true }, { highlight: [{ ui: '.tut-identify-btn' }], doneBubble: say('welcome', 'identifyDone', { piece: 'home' }) }),
     ],
   },
   {
@@ -67,7 +68,8 @@ const chapters = [
       watch('site', 'plinth', { cell: [3, -3, 0] }, { scene: [{ op: 'camera', home: true }] }),
       watch('site', 'sitePieces', { piece: 'podium' }, { scene: [{ op: 'site', add: ['podium', 'relay'] }], highlight: [{ piece: 'home' }, { piece: 'podium' }], wait: { ms: 5200 } }),
       watch('site', 'moveCost', { piece: 'relay' }, { highlight: [{ piece: 'relay' }], wait: { ms: 5200 } }),
-      watch('site', 'tray', { ui: '#buildDrawer' }, { scene: [{ op: 'tray', set: { topHome: 1, deck: 1 } }, { op: 'drawer', id: 'buildDrawer', open: true }], highlight: [{ ui: '#buildPalette' }], wait: { ms: 5600 } }),
+      doStep('site', 'trayDo', { ui: '#buildDrawer > summary' }, { kind: 'drawer', id: 'buildDrawer', open: true }, { scene: [{ op: 'tray', set: { topHome: 1, deck: 1 } }], highlight: [{ ui: '#buildDrawer > summary' }], result: [{ op: 'drawer', id: 'buildDrawer', open: true }] }),
+      watch('site', 'tray', { ui: '#buildPalette' }, { highlight: [{ ui: '#buildPalette' }], wait: { ms: 5600 } }),
     ],
   },
   {

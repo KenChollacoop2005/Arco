@@ -81,6 +81,7 @@ export function createTutorialChrome(session, hooks) {
       identifyButton.textContent = on ? copy.identifyOn : copy.identify;
       const run = session.run();
       if (!run) return;
+      run.notify({ kind: 'identify', on });
       if (on) {
         playingBefore = run.state().playing;
         run.pause();

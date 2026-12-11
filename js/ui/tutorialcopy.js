@@ -48,6 +48,8 @@ export const TUTOR_COPY = {
       title: 'Welcome',
       daily: 'Each day the Daily gives you a few residents and a shared site. House them all happily, beat par, and come back tomorrow for a new one.',
       teach: 'This tutorial builds one small puzzle with you, one idea at a time. Watch each part, then try it yourself.',
+      identifyDo: 'Press Identify, or Q, then point at anything to see what it is.',
+      identifyDone: 'Point at the home, a port or a panel. Press Q again to carry on.',
     },
     camera: {
       title: 'Camera',
@@ -63,6 +65,7 @@ export const TUTOR_COPY = {
       plinth: 'This round plinth is the site. Pieces sit on a grid of square cells and stack up in floors.',
       sitePieces: 'Some pieces stand on the site from the start. The ones on the ground hold it up and cannot move.',
       moveCost: 'Pieces higher up can move. Moving one costs {siteMove} point, and sending one back to the tray costs {demolition}.',
+      trayDo: 'Open the Build box to see your tray.',
       tray: 'Your tray holds the pieces you can add. You do not have to use them all: each one left over earns {unused} points, up to {unusedCap}.',
     },
     residents: {
