@@ -5,6 +5,7 @@ import { usernameProblem, USERNAME_MIN, USERNAME_MAX } from '../core/username.js
 import { applyFrame } from './residentview.js';
 import { playerHash, boardsHash, friendsHash, settingsHash } from '../core/route.js';
 import { VERSION } from '../config.js';
+import { withEye } from './passwordeye.js';
 
 const RECOVERY_INPUT_MAX = 40; // typed recovery code with spaces or dashes
 
@@ -82,15 +83,37 @@ export function createSignInForm(api, { tab: first = 'signin', withTabs = true, 
     const password = textInput('password', tab === 'signup' ? 'new-password' : 'current-password', { minLength: tab === 'signup' ? 8 : 1 });
     form.append(field(COPY.accountUsername, username));
     if (tab === 'signup') form.append(node('p', 'account-hint', COPY.accountUsernameHint));
-    form.append(field(COPY.accountPassword, password));
+    form.append(field(COPY.accountPassword, withEye(password)));
     if (tab === 'signup') form.append(node('p', 'account-hint', COPY.accountPasswordHint));
+    // Sign up: the password typed twice; no account until both match
+    const confirm = tab === 'signup' ? textInput('password', 'new-password', { minLength: 8 }) : null;
+    const mismatch = node('p', 'account-mismatch', COPY.accountPasswordMismatch);
+    mismatch.setAttribute('role', 'alert');
+    mismatch.hidden = true;
+    if (confirm) form.append(field(COPY.accountConfirmPassword, withEye(confirm)), mismatch);
     const go = node('button', 'primary', tab === 'signup' ? COPY.accountSignUp : COPY.accountSignIn);
     go.type = 'submit';
     form.append(go);
+    const matches = () => !confirm || confirm.value === password.value;
+    const checkMatch = () => {
+      if (!confirm) return;
+      mismatch.hidden = confirm.value === '' || matches();
+      go.disabled = !matches() || confirm.value === '';
+    };
+    if (confirm) {
+      password.addEventListener('input', checkMatch);
+      confirm.addEventListener('input', checkMatch);
+      checkMatch();
+    }
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      if (!matches()) {
+        checkMatch();
+        return;
+      }
       const name = username.value.trim();
       const result = await busy(form, () => (tab === 'signup' ? api.signUp(name, password.value) : api.signIn(name, password.value)), tab === 'signup' ? name : null);
+      checkMatch();
       if (!result.ok) password.select();
     });
     parts.push(form);
@@ -116,7 +139,7 @@ export function createSignInForm(api, { tab: first = 'signin', withTabs = true, 
     const code = textInput('text', 'off', { maxLength: RECOVERY_INPUT_MAX, className: 'account-code' });
     const password = textInput('password', 'new-password', { minLength: 8 });
     const go = makeButton('primary', COPY.recoverySubmit, 'submit');
-    form.append(node('p', 'account-hint', COPY.recoveryFormHint), field(COPY.accountUsername, username), field(COPY.recoveryCodeLabel, code), field(COPY.accountNewPassword, password), node('p', 'account-hint', COPY.accountPasswordHint), go);
+    form.append(node('p', 'account-hint', COPY.recoveryFormHint), field(COPY.accountUsername, username), field(COPY.recoveryCodeLabel, code), field(COPY.accountNewPassword, withEye(password)), node('p', 'account-hint', COPY.accountPasswordHint), go);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const result = await busy(form, () => api.recover(username.value.trim(), code.value, password.value));

@@ -1,3 +1,4 @@
+import { withEye } from './passwordeye.js';
 import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
 
@@ -64,7 +65,7 @@ function askRecoveryPassword(api, problem = null) {
     password.autocomplete = 'current-password';
     password.required = true;
     const label = node('label', 'recovery-field');
-    label.append(node('span', '', COPY.accountPassword), password);
+    label.append(node('span', '', COPY.accountPassword), withEye(password));
     const status = node('p', 'sheet-status recovery-status', problem ? errorText(problem) : '');
     status.setAttribute('role', 'status');
     const go = node('button', 'primary recovery-continue', COPY.recoveryAskMake);

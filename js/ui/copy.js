@@ -14,6 +14,10 @@ export const COPY = {
   titleSignIn: 'Sign in',
   titleSignUp: 'Sign up',
   titleDailyDone: 'Done · next in {time}',
+  accountConfirmPassword: 'Confirm password', // draft: sign up, the password typed again
+  accountPasswordMismatch: 'The passwords do not match.',
+  passwordShow: 'Show password',
+  passwordHide: 'Hide password',
   puzzleComplete: 'Puzzle complete · next in {time}', // draft: top of the puzzle panel once today's Daily is done
   titleStreak: 'Streak {streak}',
   titleProfileLabel: '{username}, player {playerId}',

@@ -134,7 +134,10 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
       signInForm.setTab(tab);
     }
     renderAccount(api.user());
-    if (formTab) signInForm.focus();
+    if (!formTab) return;
+    signInForm.focus();
+    // Bring the whole form, button included, on screen
+    signInForm.element.scrollIntoView({ block: 'nearest' });
   }
 
   function renderAccount(user) {

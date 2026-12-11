@@ -1,3 +1,4 @@
+import { withEye } from './passwordeye.js';
 import { COPY } from './copy.js';
 import { usernameProblem, USERNAME_MIN, USERNAME_MAX } from '../core/username.js';
 import { playerHash } from '../core/route.js';
@@ -160,7 +161,7 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     const next = textInput('password', 'new-password', { minLength: 8 });
     const status = node('p', 'blueprint-status');
     status.setAttribute('role', 'status');
-    form.append(node('p', 'blueprint-note', COPY.accountPasswordHint), field(COPY.accountCurrentPassword, current), field(COPY.accountNewPassword, next), makeButton('blueprint-button', COPY.accountSave, 'submit'), status);
+    form.append(node('p', 'blueprint-note', COPY.accountPasswordHint), field(COPY.accountCurrentPassword, withEye(current)), field(COPY.accountNewPassword, withEye(next)), makeButton('blueprint-button', COPY.accountSave, 'submit'), status);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const result = await busy(form, status, () => api.changePassword(current.value, next.value));
@@ -178,7 +179,7 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     const password = textInput('password', 'current-password');
     const status = node('p', 'blueprint-status');
     status.setAttribute('role', 'status');
-    form.append(node('p', 'blueprint-note', user.hasRecovery === false ? COPY.recoverySettingsNone : COPY.recoverySettingsHint), field(COPY.accountPassword, password), makeButton('blueprint-button', COPY.recoveryMake, 'submit'), status);
+    form.append(node('p', 'blueprint-note', user.hasRecovery === false ? COPY.recoverySettingsNone : COPY.recoverySettingsHint), field(COPY.accountPassword, withEye(password)), makeButton('blueprint-button', COPY.recoveryMake, 'submit'), status);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const result = await busy(form, status, () => api.newRecovery(password.value));
@@ -206,7 +207,7 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
       const password = textInput('password', 'current-password');
       const status = node('p', 'blueprint-status');
       status.setAttribute('role', 'status');
-      form.append(node('p', 'blueprint-note', COPY.accountDeleteAsk), field(COPY.accountPassword, password), makeButton('blueprint-button is-danger', COPY.accountDeleteConfirm, 'submit'), status);
+      form.append(node('p', 'blueprint-note', COPY.accountDeleteAsk), field(COPY.accountPassword, withEye(password)), makeButton('blueprint-button is-danger', COPY.accountDeleteConfirm, 'submit'), status);
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const result = await busy(form, status, () => api.deleteAccount(password.value));
