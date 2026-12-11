@@ -2,7 +2,7 @@ import * as THREE from '../../vendor/three/three.module.min.js';
 import {
   BUILD_MS_PER_MODULE, TURBINE_RPM, TARP_SWAY_MM, WINDOW_WARM, WINDOW_GLOW_STRENGTH, SIGN_GLOW_STRENGTH, LAMP_GLOW_STRENGTH,
   LAMP_DAY_GLOW, LAMP_WARM, LAMP_OFF_SHADE, WINDOW_DAY_GLOW, FLICKER_PERIOD_S, FLICKER_OFF_SHARE, BEACON_PERIOD_S, BEACON_ON_SHARE,
-  GARDEN_FOCUS,
+  GARDEN_FOCUS, TUTOR_FOCUS,
 } from '../config.js';
 
 const BOARD_MM = 3.2; // board mark spacing
@@ -74,6 +74,9 @@ export const sharedUniforms = {
   uGlow: { value: 0 },
   uFocus: { value: 0 },
   uFocusAt: { value: new THREE.Vector3() },
+  uTutor: { value: 0 },
+  uTutorMin: { value: Array.from({ length: TUTOR_FOCUS.boxes }, () => new THREE.Vector3(1, 1, 1)) },
+  uTutorMax: { value: Array.from({ length: TUTOR_FOCUS.boxes }, () => new THREE.Vector3(-1, -1, -1)) },
 };
 const vec3 = (rgb) => `vec3(${rgb.map(glsl).join(', ')})`;
 
@@ -159,6 +162,9 @@ varying float vPanel;
 varying vec3 vWorld;
 uniform float uFocus;
 uniform vec3 uFocusAt;
+uniform float uTutor;
+uniform vec3 uTutorMin[${TUTOR_FOCUS.boxes}];
+uniform vec3 uTutorMax[${TUTOR_FOCUS.boxes}];
 float arcoHash(vec3 point) {
   return fract(sin(dot(point, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -226,6 +232,21 @@ if (uFocus > 0.0) {
   diffuseColor.rgb *= 1.0 - focusShade * (focusRest * ${glsl(GARDEN_FOCUS.restDim)} + focusPlot * ${glsl(GARDEN_FOCUS.plotDim)});
   diffuseColor.rgb *= 1.0 + uFocus * step(9.5, vState) * ${glsl(GARDEN_FOCUS.lift)};
 }
+// Tutorial focus: pieces outside the target boxes lose colour and fade to a screen door
+#ifndef ARCO_PLINTH
+if (uTutor > 0.0) {
+  float tutorIn = 0.0;
+  for (int box = 0; box < ${TUTOR_FOCUS.boxes}; box++) {
+    vec3 inside = step(uTutorMin[box], vWorld) * step(vWorld, uTutorMax[box]);
+    tutorIn = max(tutorIn, inside.x * inside.y * inside.z);
+  }
+  float tutorRest = uTutor * (1.0 - tutorIn);
+  float tutorGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(tutorGrey), tutorRest * ${glsl(TUTOR_FOCUS.grey)});
+  float tutorNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (tutorNoise > mix(1.0, ${glsl(TUTOR_FOCUS.keep)}, tutorRest)) discard;
+}
+#endif
 if (uDrawing > 0.5) {
   float keep = step(0.5, vState);
   diffuseColor.rgb = mix(${PAPER}, diffuseColor.rgb, keep * ${glsl(DRAWING_KEEP)});

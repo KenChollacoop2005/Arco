@@ -62,6 +62,8 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
   let timerLeft = 0;
   let comfyOn = comfy;
   let ended = false;
+  // Counts step entries, so a step entered again reads as new
+  let visit = 0;
   // True once the current step was finished on this visit, so the scene holds its outcome
   let doneHere = false;
 
@@ -118,6 +120,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
       snapshots.set(target, scene.snapshot());
     } else sceneAt(target);
     index = target;
+    visit++;
     doneHere = false;
     reached = Math.max(reached, target);
     const step = current();
@@ -164,6 +167,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     const step = current();
     return {
       index,
+      visit,
       step,
       steps,
       chapter: step ? step.chapter : 0,

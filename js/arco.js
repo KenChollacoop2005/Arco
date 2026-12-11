@@ -1,4 +1,4 @@
-import { GARDEN_TICK_MS, GARDEN_FOCUS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE, MODULE_TEST_HASH } from './config.js';
+import { GARDEN_TICK_MS, GARDEN_FOCUS, TUTOR_FOCUS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE, MODULE_TEST_HASH } from './config.js';
 import { quickClick } from './core/pointer.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
@@ -1555,6 +1555,13 @@ const tutorialSession = createTutorialSession(app, {
   placing: () => residentPanel.placing(),
   checkLabel: { label: TUTOR_COPY.check, blocked: TUTOR_COPY.checkBlocked, ready: TUTOR_COPY.checkReady },
   copy: TUTOR_COPY,
+  // Tutorial 3D focus: boxes kept in full colour, the rest faded by amount
+  sceneFocus: (boxes, amount) => {
+    sharedUniforms.uTutor.value = boxes.length > 0 ? amount : 0;
+    sharedUniforms.uTutorMin.value.forEach((corner, index) => (boxes[index] ? corner.fromArray(boxes[index][0]).subScalar(TUTOR_FOCUS.padMm) : corner.set(1, 1, 1)));
+    sharedUniforms.uTutorMax.value.forEach((corner, index) => (boxes[index] ? corner.fromArray(boxes[index][1]).addScalar(TUTOR_FOCUS.padMm) : corner.set(-1, -1, -1)));
+    view.requestRender();
+  },
 });
 app.tutorialSession = tutorialSession;
 // Starts the basics tutorial; at: a step, or null to continue; origin: where Exit returns

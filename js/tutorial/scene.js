@@ -1,5 +1,5 @@
-import { PIECE_ID_BASE } from '../config.js';
-import { variantKey } from '../core/grid.js';
+import { PIECE_ID_BASE, CELL_MM, STORY_MM } from '../config.js';
+import { variantKey, instanceCells } from '../core/grid.js';
 import { anchorIds } from '../core/puzzle.js';
 import { trayLeft } from '../core/puzzleplay.js';
 import { residentRecord } from '../core/roster.js';
@@ -9,6 +9,7 @@ import { routeLine } from './route.js';
 export const TUTORIAL_WORLD = 'tutorial'; // the puzzle world a tutorial plays in
 const GESTURE_PX = 6; // pointer travel that makes a camera gesture count
 const CONTROL_STATES = { 0: 'rotate', 1: 'zoom', 2: 'pan' }; // orbit control states by gesture
+const DRAWERS = ['buildDrawer', 'residentsDrawer']; // drawers a step opens, kept in snapshots
 
 const copyOf = (value) => JSON.parse(JSON.stringify(value));
 
@@ -26,6 +27,9 @@ export function createTutorialScene(app, hooks, data) {
   let afterReady = [];
   let seen = { modules: [], homes: {}, wires: new Set(), selected: null, stable: null };
   let ghostOn = false;
+  // Screen ops still waiting for the build, so a snapshot holds their outcome
+  let pendingCard;
+  let pendingCamera = null;
 
   // Stand-in puzzle for the pieces, tray and residents on stage so far
   let shownPuzzle = null;
@@ -125,7 +129,11 @@ export function createTutorialScene(app, hooks, data) {
     return routeLine(base, wiring, { module: connection.a.module, type: typeOf(stored.a) || (stored.type === 'water' ? 'water-out' : 'power') }, { module: connection.b.module, type: typeOf(stored.b) || (stored.type === 'water' ? 'water-in' : 'power') }, stored.type);
   }
 
-  const instanceOf = (name, cell, rot, id) => ({ ...variantOfKey.get(names.tray[name]), x: cell[0], y: cell[1], z: cell[2], rot, id });
+  // A piece by name, site or tray, standing at a cell
+  const instanceOf = (name, cell, rot, id) => {
+    const variant = names.site[name] !== undefined ? puzzle.site.find((entry) => entry.id === names.site[name]) : variantOfKey.get(names.tray[name]);
+    return { ...variant, x: cell[0], y: cell[1], z: cell[2], rot, id };
+  };
 
   // One step op; camera, ghosts and selection act on the screen, the rest on the world
   function apply(op, { instant = false } = {}) {
@@ -201,7 +209,9 @@ export function createTutorialScene(app, hooks, data) {
         break;
       }
       case 'camera':
+        pendingCamera = op;
         whenReady(() => {
+          if (pendingCamera === op) pendingCamera = null;
           if (op.home) hooks.rig.home(instant);
           else if (op.frame) {
             const box = hooks.modules.boxOf(idOf(op.frame, (work || live()).modules));
@@ -220,7 +230,11 @@ export function createTutorialScene(app, hooks, data) {
         whenReady(() => hooks.select(op.piece === null ? null : idOf(op.piece, live().modules)));
         break;
       case 'card':
-        whenReady(() => hooks.residents.select(op.resident));
+        pendingCard = op.resident;
+        whenReady(() => {
+          pendingCard = undefined;
+          hooks.residents.select(op.resident);
+        });
         break;
       case 'drawer': {
         const drawer = document.getElementById(op.id);
@@ -351,16 +365,33 @@ export function createTutorialScene(app, hooks, data) {
     apply,
     snapshot() {
       const state = work ? copyOf(work) : live();
-      return { ...state, pose: hooks.rig.pose(), selected: hooks.residents.selected() };
+      const drawers = Object.fromEntries(DRAWERS.map((id) => [id, !!(document.getElementById(id) || {}).open]));
+      return { ...state, pose: hooks.rig.pose(), camera: pendingCamera, selected: pendingCard !== undefined ? pendingCard : hooks.residents.selected(), drawers };
     },
     restore(snap) {
       work = null;
       afterReady = [];
+      pendingCard = undefined;
+      pendingCamera = null;
       show(snap);
-      hooks.rig.glideTo(snap.pose, true);
+      for (const [id, open] of Object.entries(snap.drawers || {})) apply({ op: 'drawer', id, open });
+      if (snap.camera) apply(snap.camera, { instant: true });
+      else hooks.rig.glideTo(snap.pose, true);
       hooks.residents.select(snap.selected);
       remember();
     },
+    // A tray piece standing at a spot, for ghosts and framing
+    spotInstance: (spot) => instanceOf(spot.piece, spot.cell, spot.rot || 0, -1),
+    // World box in mm a piece would fill at a spot
+    spotBox(spot) {
+      const instance = instanceOf(spot.piece, spot.cell, spot.rot || 0, -1);
+      const cells = instanceCells(instance);
+      const xs = cells.map(([x]) => x);
+      const ys = cells.map(([, y]) => y);
+      return { min: [Math.min(...xs) * CELL_MM, Math.min(...ys) * CELL_MM, instance.z * STORY_MM], max: [(Math.max(...xs) + 1) * CELL_MM, (Math.max(...ys) + 1) * CELL_MM, (instance.z + instance.h) * STORY_MM] };
+    },
+    // True while the world on show is still being built or has screen ops waiting
+    busy: () => !!work || building || afterReady.length > 0,
     // Transient marks of a step go when it ends
     leave() {
       if (ghostOn) hooks.modules.setGhost(null, false);

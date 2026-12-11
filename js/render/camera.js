@@ -300,6 +300,8 @@ export function createCameraRig(canvas, reducedMotion) {
       if (tween) return { direction: tween.toDirection.toArray(), zoom: tween.toZoom, target: tween.toTarget.toArray() };
       return { direction: currentDirection().toArray(), zoom: currentZoom(), target: controls.target.toArray() };
     },
+    // True while a view change is still easing
+    gliding: () => !!tween,
     // Glides to a pose; azimuth and elevation in degrees stand in for a direction
     glideTo(pose, immediate = false) {
       following = false;

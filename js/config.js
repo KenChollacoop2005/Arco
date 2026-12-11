@@ -808,6 +808,12 @@ export const GARDEN_FOCUS = {
   poolMm: [16, 70], // light pool round the focused plot: fully lit inside, gone past
   fadeMs: 450, // fade in and out, matched to the camera glide
 }; // draft: Garden mode spotlight
+export const TUTOR_FOCUS = {
+  keep: 0.35, // share of each faded piece still drawn
+  grey: 0.85, // how much colour faded pieces lose
+  padMm: 1.2, // focus box grows this much so the target's edges stay sharp
+  boxes: 2, // most targets kept in full colour at once
+}; // tutorial 3D focus: the target stays, the rest fades
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair

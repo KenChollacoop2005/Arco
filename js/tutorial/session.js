@@ -1,18 +1,51 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { CELL_MM, STORY_MM } from '../config.js';
+import { CELL_MM, STORY_MM, TUTOR_FOCUS } from '../config.js';
+import { plinthEdgeMm } from '../render/scene.js';
 import { createTutorialRun } from './engine.js';
 import { createTutorialScene, TUTORIAL_WORLD } from './scene.js';
 import { createTutorialOverlay } from './overlay.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
-import { PANEL_SELECTORS, stepPanels } from './focus.js';
+import { PANEL_SELECTORS, stepPanels, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
 
-const FREE_UI = ['canvas', '.tut-chrome', '.tut-overlay', '.tut-ident', 'dialog', '[role="dialog"]', '[role="alertdialog"]', '#residentsDrawer', '#buildPalette', '#buildDrawer > summary', '#buildRotate', '#buildReturn', '#inspectorBody details > summary', '.legend', '#scoreTab']; // screen parts the lock never blocks; game actions in them pass the gates
-const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside free parts
-const SAFE_SIDE_PX = 8; // bubbles keep this far from the side columns
+const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
+const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
+const SAFE_SIDE_PX = 8; // boxes keep this far from the frame
+const CUT_PAD_PX = 8; // a UI cut-out reaches this far past its target
+const PORT_RING_PX = 14; // ring radius round a port tip
+const PORT_BOX_MM = 2; // a port's world box reaches this far round its tip
+const PLINTH_SAMPLES = 48; // points along the plinth rim outline
+const PLINTH_DEPTH_MM = 18; // plinth depth under the deck
+const SEEN_MARGIN_PX = 24; // a target counts as on screen this far inside the free screen
+const SETTLE_FRAMES = 3; // world and camera still for this many frames before the focus shows
+const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves
+const TURNS_DEG = [0, 45, -45, 90, -90, 135, -135, 180]; // camera turns tried to see a hidden target
+const HIDE_TOLERANCE_MM = 1.5; // hits this close in front of a point still count as reaching it
 
-// Runs one tutorial in the game: scene, steps, bubbles and the input lock
-// hooks: game parts (puzzleUi, builder, residents, rig, modules, canvas, lines, select, setMode) and copy
+// Convex hull of screen points, for outlines that follow a piece's silhouette
+function hullOf(points) {
+  const sorted = [...points].sort((first, second) => first.x - second.x || first.y - second.y);
+  const cross = (origin, first, second) => (first.x - origin.x) * (second.y - origin.y) - (first.y - origin.y) * (second.x - origin.x);
+  const half = (list) => {
+    const out = [];
+    for (const point of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], point) <= 0) out.pop();
+      out.push(point);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+const boundsOf = (points) => {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+};
+const toRect = (rect) => ({ left: rect.left, top: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top });
+
+// Runs one tutorial in the game: scene, steps, focus, boxes and the input lock
+// hooks: game parts (puzzleUi, builder, residents, rig, modules, canvas, lines, select, setMode, sceneFocus) and copy
 export function createTutorialSession(app, hooks) {
   let scene = null;
   let run = null;
@@ -20,57 +53,139 @@ export function createTutorialSession(app, hooks) {
   let chrome = null;
   let current = null;
   let options = null;
+  let shownVisit = -1;
+  let token = 0;
 
   const viewRect = () => hooks.canvas.getBoundingClientRect();
   // Screen point of a world point in mm, or null behind the camera
-  function screenOf(point) {
-    const projected = point.clone().project(hooks.rig.camera);
+  function screenOf(point, camera = hooks.rig.camera) {
+    const projected = point.clone().project(camera);
     if (projected.z > 1) return null;
     const rect = viewRect();
     return { x: rect.left + ((projected.x + 1) / 2) * rect.width, y: rect.top + ((1 - projected.y) / 2) * rect.height };
-  }
-  // Screen rect around a world box
-  function screenBox(box) {
-    const points = [];
-    for (let corner = 0; corner < 8; corner++) {
-      const point = screenOf(new THREE.Vector3(corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z));
-      if (point) points.push(point);
-    }
-    if (points.length === 0) return null;
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
-    return { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
   }
   const elementRect = (element) => {
     if (!element || element.offsetParent === null) return null;
     const rect = element.getBoundingClientRect();
     return rect.width === 0 && rect.height === 0 ? null : { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
   };
+  const uiElement = (target) => {
+    if (target.resident) return document.querySelector(`#residentCards > [data-id="${target.resident}"]`);
+    if (target.tray) return document.querySelector(`#buildPalette [data-key="${scene.trayKey(target.tray)}"]`);
+    if (target.ui) return document.querySelector(target.ui);
+    return null;
+  };
 
-  // A step target on screen: piece, cell, port, resident card, tray card or UI element
-  function resolve(target) {
-    if (!target || !scene) return null;
+  // World geometry of a scene target: its box, the module it belongs to and points that may show it
+  function worldOf(target) {
+    if (!scene) return null;
     if (target.piece !== undefined) {
       const id = scene.idOf(target.piece);
       const box = id === null ? null : hooks.modules.boxOf(id);
-      return box ? screenBox(box) : null;
+      return box ? { box, id } : null;
     }
+    if (target.spot) {
+      const spot = scene.spotBox(target.spot);
+      return { box: new THREE.Box3(new THREE.Vector3(...spot.min), new THREE.Vector3(...spot.max)), id: null };
+    }
+    if (target.cell) {
+      const [x, y, z] = target.cell;
+      return { box: new THREE.Box3(new THREE.Vector3(x * CELL_MM, y * CELL_MM, z * STORY_MM), new THREE.Vector3((x + 1) * CELL_MM, (y + 1) * CELL_MM, (z + 1) * STORY_MM)), id: null };
+    }
+    if (target.port) {
+      const id = scene.idOf(target.port.piece);
+      const port = id === null ? null : hooks.lines.portsOf(id).find((entry) => (!target.port.type || entry.type === target.port.type) && (target.port.index === undefined || entry.index === target.port.index));
+      if (!port) return null;
+      const tip = new THREE.Vector3(...port.tip);
+      return { box: new THREE.Box3(tip.clone().subScalar(PORT_BOX_MM), tip.clone().addScalar(PORT_BOX_MM)), id, tip, keep: hooks.modules.boxOf(id) };
+    }
+    if (target.plinth) {
+      const radius = plinthEdgeMm();
+      return { box: new THREE.Box3(new THREE.Vector3(-radius, -radius, -PLINTH_DEPTH_MM), new THREE.Vector3(radius, radius, 0)), id: null, plinth: radius };
+    }
+    return null;
+  }
+
+  // Points on a box that could show it: top middle, then the middle of each upright face
+  function samplesOf(world) {
+    if (world.tip) return [world.tip];
+    const { min, max } = world.box;
+    const middle = world.box.getCenter(new THREE.Vector3());
+    return [new THREE.Vector3(middle.x, middle.y, max.z), new THREE.Vector3(min.x, middle.y, middle.z), new THREE.Vector3(max.x, middle.y, middle.z), new THREE.Vector3(middle.x, min.y, middle.z), new THREE.Vector3(middle.x, max.y, middle.z), middle];
+  }
+
+  // A world point nothing else stands in front of, seen through a camera
+  const raycaster = new THREE.Raycaster();
+  function reaches(point, ownId, camera) {
+    const projected = point.clone().project(camera);
+    raycaster.setFromCamera(new THREE.Vector2(projected.x, projected.y), camera);
+    const along = point.clone().sub(raycaster.ray.origin).dot(raycaster.ray.direction);
+    const hits = hooks.modules.pickPoints(raycaster);
+    return !hits.some((hit) => hit.id !== ownId && hit.point.distanceTo(raycaster.ray.origin) < along - HIDE_TOLERANCE_MM);
+  }
+
+  // First point of a scene target that is on screen in the free area and not hidden, or null
+  function shownPoint(target, camera = hooks.rig.camera) {
+    const world = worldOf(target);
+    if (!world) return null;
+    if (world.plinth) return { x: 0, y: 0 };
+    const free = safe();
+    for (const point of samplesOf(world)) {
+      const screen = screenOf(point, camera);
+      if (!screen || screen.x < free.left + SEEN_MARGIN_PX || screen.x > free.right - SEEN_MARGIN_PX || screen.y < free.top + SEEN_MARGIN_PX || screen.y > free.bottom - SEEN_MARGIN_PX) continue;
+      if (reaches(point, world.id, camera)) return screen;
+    }
+    return null;
+  }
+
+  // Where a target is on screen: outline shape, bounds, the dot's spot and the world box to keep
+  function locate(target) {
+    if (!target || !scene) return null;
+    if (!isSceneTarget(target)) {
+      const rect = elementRect(uiElement(target));
+      return rect ? { kind: 'ui', rect: { left: rect.left, top: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height }, shape: 'rect', anchor: null } : null;
+    }
+    const world = worldOf(target);
+    if (!world) return null;
+    if (world.tip) {
+      const tip = screenOf(world.tip);
+      if (!tip) return null;
+      return { kind: '3d', shape: 'circle', circle: { ...tip, r: PORT_RING_PX }, rect: { left: tip.x - PORT_RING_PX, top: tip.y - PORT_RING_PX, right: tip.x + PORT_RING_PX, bottom: tip.y + PORT_RING_PX }, anchor: tip, keep: world.keep };
+    }
+    if (world.plinth) {
+      const rim = [];
+      for (let sample = 0; sample < PLINTH_SAMPLES; sample++) {
+        const turn = (sample / PLINTH_SAMPLES) * Math.PI * 2;
+        const point = screenOf(new THREE.Vector3(Math.cos(turn) * world.plinth, Math.sin(turn) * world.plinth, 0));
+        if (point) rim.push(point);
+      }
+      return rim.length > 2 ? { kind: '3d', shape: 'poly', points: hullOf(rim), rect: boundsOf(rim), anchor: null, keep: world.box } : null;
+    }
+    const corners = [];
+    for (let corner = 0; corner < 8; corner++) {
+      const point = screenOf(new THREE.Vector3(corner & 1 ? world.box.max.x : world.box.min.x, corner & 2 ? world.box.max.y : world.box.min.y, corner & 4 ? world.box.max.z : world.box.min.z));
+      if (point) corners.push(point);
+    }
+    if (corners.length < 3) return null;
+    const camera = hooks.rig.camera;
+    const anchor = samplesOf(world).map((point) => (reaches(point, world.id, camera) ? screenOf(point) : null)).find(Boolean) || screenOf(world.box.getCenter(new THREE.Vector3()));
+    return { kind: '3d', shape: 'poly', points: hullOf(corners), rect: boundsOf(corners), anchor, keep: world.box };
+  }
+
+  // Old style lookup kept for scripts and the scene: a rect for boxes, a point for cells and ports
+  function resolve(target) {
+    if (!target || !scene) return null;
     if (target.cell) {
       const [x, y, z] = target.cell;
       return screenOf(new THREE.Vector3((x + 0.5) * CELL_MM, (y + 0.5) * CELL_MM, z * STORY_MM));
     }
-    if (target.port) {
-      const id = scene.idOf(target.port.piece);
-      const port = hooks.lines.portsOf(id).find((entry) => (!target.port.type || entry.type === target.port.type) && (target.port.index === undefined || entry.index === target.port.index));
-      return port ? screenOf(new THREE.Vector3(...port.tip)) : null;
-    }
-    if (target.resident) return elementRect(document.querySelector(`#residentCards > [data-id="${target.resident}"]`));
-    if (target.tray) return elementRect(document.querySelector(`#buildPalette [data-key="${scene.trayKey(target.tray)}"]`));
-    if (target.ui) return elementRect(document.querySelector(target.ui));
-    return null;
+    const found = locate(target);
+    if (!found) return null;
+    if (found.shape === 'circle') return { x: found.circle.x, y: found.circle.y };
+    return toRect(found.rect);
   }
 
-  // Panels a step uses stay; the rest of the game's panels fade out
+  // Panels a step uses stay; the rest of the game's panels go
   function showPanels(step) {
     const used = new Set(step ? stepPanels(step) : []);
     for (const [key, selector] of Object.entries(PANEL_SELECTORS)) {
@@ -78,32 +193,95 @@ export function createTutorialSession(app, hooks) {
       if (element) element.classList.toggle('tut-used', used.has(key));
     }
   }
-  const visibleRect = (element) => {
-    if (!element || element.offsetParent === null || element.classList.contains('tut-gone')) return null;
-    const rect = element.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 ? rect : null;
+  const shownRect = (selector) => {
+    const element = document.querySelector(selector);
+    const rect = element && element.getClientRects().length > 0 ? element.getBoundingClientRect() : null;
+    return rect && rect.width > 0 ? { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom } : null;
   };
 
-  // Free screen between the panels in use, under the title block and over the bottom bar
+  // Free screen: the stage over the bottom bar
   function safe() {
     const rect = viewRect();
-    let left = rect.left;
-    let right = rect.right;
-    for (const [key, selector] of Object.entries(PANEL_SELECTORS)) {
+    const bar = shownRect('.tut-bar');
+    return { left: rect.left + SAFE_SIDE_PX, right: rect.right - SAFE_SIDE_PX, top: rect.top + SAFE_SIDE_PX, bottom: (bar ? bar.top : rect.bottom) - SAFE_SIDE_PX };
+  }
+  // Screen a box must leave free: the frame and every game panel the step shows
+  function avoid() {
+    const rects = ['.tut-title', '.tut-bar', '.tut-comfy'].map(shownRect);
+    for (const selector of Object.values(PANEL_SELECTORS)) {
       const element = document.querySelector(selector);
-      const panel = element && element.classList.contains('tut-used') ? visibleRect(element) : null;
-      if (!panel || key === 'score') continue;
-      if (panel.left + panel.width / 2 < rect.left + rect.width / 2) left = Math.max(left, panel.right + SAFE_SIDE_PX);
-      else right = Math.min(right, panel.left - SAFE_SIDE_PX);
+      if (element && element.classList.contains('tut-used')) rects.push(shownRect(selector));
     }
-    const bar = document.querySelector('.tut-bar');
-    const bottom = bar ? bar.getBoundingClientRect().top - SAFE_SIDE_PX : rect.bottom;
-    const score = document.querySelector('#scoreTab.tut-used');
-    const top = score && score.offsetParent ? score.getBoundingClientRect().bottom + SAFE_SIDE_PX : rect.top + SAFE_SIDE_PX;
-    return { left, right, top, bottom };
+    return rects.filter(Boolean);
   }
 
-  // What the run's current step shows
+  // Waits until the world is built and the camera still; false if the step changed meanwhile
+  function settle(mine) {
+    return new Promise((resolve) => {
+      let still = 0;
+      const end = performance.now() + SETTLE_MAX_MS;
+      const tick = () => {
+        if (mine !== token) return resolve(false);
+        still = scene.busy() || hooks.rig.gliding() ? 0 : still + 1;
+        if (still >= SETTLE_FRAMES || performance.now() > end) return resolve(true);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  // Camera turned round its target and moved onto a point, for trying views without moving
+  function trialCamera(turnDeg, center) {
+    const camera = hooks.rig.camera.clone();
+    const pose = hooks.rig.pose();
+    const pivot = new THREE.Vector3(...pose.target);
+    const offset = camera.position.clone().sub(pivot).applyAxisAngle(new THREE.Vector3(0, 0, 1), (turnDeg * Math.PI) / 180);
+    const goal = center || pivot;
+    camera.position.copy(goal).add(offset);
+    camera.up.set(0, 0, 1);
+    camera.lookAt(goal);
+    camera.updateMatrixWorld(true);
+    return { camera, pose: { direction: offset.clone().normalize().toArray(), zoom: pose.zoom, target: goal.toArray() } };
+  }
+
+  // Eases the camera until every scene target shows, or at least the first
+  async function frameTargets(targets, mine) {
+    if (!(await settle(mine))) return false;
+    const scenic = targets.filter(isSceneTarget);
+    if (scenic.length === 0 || scenic.every((target) => shownPoint(target))) return true;
+    const world = worldOf(scenic[0]);
+    const center = world ? world.box.getCenter(new THREE.Vector3()) : null;
+    const tries = [];
+    for (const turn of TURNS_DEG) tries.push(trialCamera(turn, null), ...(center ? [trialCamera(turn, center)] : []));
+    const pick = tries.find((trial) => scenic.every((target) => shownPoint(target, trial.camera))) || tries.find((trial) => shownPoint(scenic[0], trial.camera));
+    if (!pick) return true;
+    hooks.rig.glideTo(pick.pose);
+    return settle(mine);
+  }
+
+  // What the box says and points at for the run's current step
+  function viewOf(state) {
+    const step = state.step;
+    const done = step.mode === 'do' && state.doneHere;
+    const shown = done && step.doneBubble ? step.doneBubble : step.bubble;
+    const focus = stepFocus(step);
+    const targets = done && step.doneBubble && step.doneBubble.at ? [step.doneBubble.at] : focus.targets;
+    const variant = done ? 'nice' : step.mode === 'do' ? 'turn' : step.accent === 'warn' ? 'warn' : 'info';
+    const chapter = state.chapters[state.chapter];
+    return {
+      variant,
+      label: hooks.copy.labels[variant] || '',
+      text: shown ? shown.text : '',
+      act: done ? '' : step.act || '',
+      counter: `${step.inChapter + 1}/${chapter.steps.length}`,
+      actions: step.actions || null,
+      kind: targets.length === 0 ? 'none' : targets.every(isSceneTarget) ? '3d' : 'ui',
+      targets,
+      anchor: shown && shown.at ? shown.at : targets[0] || null,
+    };
+  }
+
+  // What the run's current step shows: a new step frames its target, then focuses in order
   function render(state) {
     if (!overlay) return;
     const step = state.step;
@@ -112,21 +290,23 @@ export function createTutorialSession(app, hooks) {
       showPanels(null);
       return;
     }
-    showPanels(step);
     if (step.final && options && !options.finished) {
       options.finished = true;
       options.onFinish();
     }
-    const done = step.mode === 'do' && state.doneHere;
-    const shown = done && step.doneBubble ? step.doneBubble : step.bubble;
-    overlay.show({
-      bubble: shown ? { text: shown.text, label: step.mode === 'do' ? (done ? hooks.copy.done : hooks.copy.yourTurn) : '', at: shown.at, actions: step.actions || null } : null,
-      highlight: done ? [] : step.highlight || [],
-      spotlight: !done && !!step.spotlight,
-      accent: step.accent,
-      done,
-    });
     if (chrome) chrome.render(state);
+    if (state.visit === shownVisit) {
+      overlay.update(viewOf(state));
+      return;
+    }
+    shownVisit = state.visit;
+    const mine = ++token;
+    overlay.clear();
+    showPanels(step);
+    frameTargets(stepFocus(step).targets, mine).then((ready) => {
+      if (!ready || mine !== token || !run) return;
+      overlay.show(viewOf(run.state()));
+    });
   }
 
   // The lock: game actions pass through the step's allow list
@@ -139,15 +319,25 @@ export function createTutorialSession(app, hooks) {
     return false;
   }
 
-  // Clicks outside the free parts of the screen are held back
+  // The step's focus for the click lock: its kind, cut-outs and panels
+  function lockFocus() {
+    const step = run.state().step;
+    const focus = stepFocus(step);
+    const rects = focus.kind !== 'ui' ? [] : focus.targets.map(locate).filter(Boolean).map((found) => ({ left: found.rect.left - CUT_PAD_PX, top: found.rect.top - CUT_PAD_PX, right: found.rect.right + CUT_PAD_PX, bottom: found.rect.bottom + CUT_PAD_PX }));
+    return { kind: focus.kind, rects, panels: stepPanels(step) };
+  }
+  function zoneOf(element) {
+    if (TUTORIAL_UI.some((selector) => element.closest(selector))) return { zone: 'tutorial' };
+    if (element.closest('canvas')) return { zone: 'canvas' };
+    const found = Object.entries(PANEL_SELECTORS).find(([, selector]) => element.closest(selector));
+    return found ? { zone: 'panel', panel: found[0] } : { zone: 'other' };
+  }
+  // Clicks outside the focus are held back
   function lockListener(event) {
-    if (!run || !current) return;
+    if (!run || !current || run.state().ended) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (FREE_UI.some((selector) => target.closest(selector))) return;
-    const step = run.state().step;
-    if (step && (step.ui || []).some((selector) => target.closest(selector))) return;
-    if (target.closest('#puzzleSubmit') && step && run.allow({ kind: 'check' })) return;
+    if (clickAllowed({ ...zoneOf(target), point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (event.type === 'click' || event.type === 'pointerdown') overlay.refuse(hooks.copy.notNow);
@@ -159,17 +349,24 @@ export function createTutorialSession(app, hooks) {
     state: () => (run ? run.state() : null),
     run: () => run,
     scene: () => scene,
+    overlay: () => overlay,
     resolve,
+    locate,
+    // Screen point where a scene target shows unhidden, or null
+    seen: (target) => shownPoint(target),
+    lockFocus: () => (run ? lockFocus() : null),
+    zoneOf,
     // Starts a tutorial; at: step to open on; onExit gets the reason
     start(tutorial, { at = 0, comfy = false, onExit = () => {}, onChapter = () => {}, onFinish = () => {} } = {}) {
       if (run) this.stop('restart');
       options = { onExit, onChapter, onFinish };
       current = tutorial;
+      shownVisit = -1;
       app.tutorial = { allow, did: (action) => run && run.notify(scene.named(action)), check: (report) => this.check(report) };
       hooks.hideTitle();
       hooks.setMode('puzzle');
       if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => run && run.notify(action) }, tutorial.data);
-      overlay = createTutorialOverlay({ resolve, safe, action: (id) => this.stop(id) });
+      overlay = createTutorialOverlay({ locate, safe, avoid, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
       scene.reset();
@@ -217,6 +414,7 @@ export function createTutorialSession(app, hooks) {
     },
     stop(reason = 'exit') {
       if (!run) return;
+      token++;
       run.stop();
       scene.leave();
       overlay.remove();
