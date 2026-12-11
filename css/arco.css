@@ -1435,7 +1435,7 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-bricks { grid-row: 2; font: 800 30px/1 var(--font-wordmark); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Your Arcology: modules, housed and on notice on one line */
 .inspector-counts { display: flex; flex-wrap: wrap; margin: -2px 0 6px; font: 12px var(--font-mono); color: var(--ink); }
-.inspector-counts span:not(:empty) + span:not(:empty)::before { content: ' b7'; margin: 0 6px; color: var(--ink-soft); }
+.inspector-counts span:not(:empty) + span:not(:empty)::before { content: '\00b7'; margin: 0 6px; color: var(--ink-soft); }
 .inspector-pending { color: var(--fail); }
 .arcology-breakdown { position: absolute; top: calc(100% + 8px); left: 50%; width: 260px; transform: translateX(-50%); display: grid; gap: 8px; padding: 12px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
 .arcology-breakdown h3 { margin: 0; font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
@@ -1478,8 +1478,6 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .legend[open] { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
 
 /* Garden mode: seed strip under the focused plot, hover tip, drag chip */
-.arcology-garden kbd { font: 400 10px/1 var(--font-mono); padding: 1px 4px; border: 1px solid var(--hairline); margin-left: 4px; }
-.arcology-garden[aria-pressed="true"] { border-color: var(--ink); background: var(--paper-deep); }
 .seed-strip {
   position: fixed;
   z-index: 30;
@@ -1556,7 +1554,6 @@ body.is-garden #scene { cursor: pointer; }
 .journal-unknown { width: 28px; height: 28px; display: grid; place-items: center; border: 1px dashed var(--hairline); border-radius: 50%; font: 400 14px/1 var(--font-mono); }
 .journal-name { font-size: 12px; line-height: 1.15; }
 .journal-meta { font: 400 10px/1.2 var(--font-mono); color: var(--ink-soft); }
-.arcology-journal[aria-pressed="true"] { border-color: var(--ink); background: var(--paper-deep); }
 
 /* Residents tray (Arcology): laid out like the Build tray; the list scrolls past six */
 .resident-filters { display: contents; }
@@ -1564,3 +1561,36 @@ body.is-garden #scene { cursor: pointer; }
 #residentPins[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* Name pins over homes: no pointer, rarity strip on the left */
+
+/* Farming corner: notebook and trowel, bottom right of the Arcology */
+:root {
+  --farm-corner-width: 300px; /* corner box, room for the tilted trowel */
+  --farm-corner-height: 150px; /* corner box height, kept free under the right column */
+  --farm-lift: -4px; /* hover lift */
+  --farm-grow: 1.08; /* hover growth */
+  --farm-hover-ms: 150ms; /* hover ease */
+  --farm-notebook-tilt: 6deg; /* notebook, clockwise */
+  --farm-trowel-tilt: -25deg; /* trowel, counter-clockwise */
+}
+.farm-corner { position: fixed; right: var(--gap); bottom: var(--gap); width: var(--farm-corner-width); height: var(--farm-corner-height); z-index: 4; pointer-events: none; zoom: var(--ui); }
+body[data-mode='arcology'] .column-right { bottom: calc(var(--gap) + var(--farm-corner-height) + var(--panel-gap)); }
+.farm-button { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: none; }
+.farm-button .farm-art-svg { display: block; overflow: visible; pointer-events: none; }
+.farm-button .farm-art-svg * { pointer-events: visiblePainted; }
+.farm-notebook { right: 8px; bottom: 4px; width: 113px; height: 139px; }
+.farm-trowel { right: 84px; bottom: 36px; width: 201px; height: 67px; z-index: 1; }
+.farm-art { display: block; transform: rotate(var(--tilt)); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.16)); transition: transform var(--farm-hover-ms) ease-out, filter var(--farm-hover-ms) ease-out; }
+.farm-notebook .farm-art { --tilt: var(--farm-notebook-tilt); }
+.farm-trowel .farm-art { --tilt: var(--farm-trowel-tilt); }
+.farm-button:hover .farm-art, .farm-button:focus-visible .farm-art, .farm-button[aria-pressed='true'] .farm-art { transform: translateY(var(--farm-lift)) rotate(var(--tilt)) scale(var(--farm-grow)); filter: drop-shadow(0 9px 10px rgba(0, 0, 0, 0.26)); }
+.farm-button:focus-visible { outline: none; }
+.farm-button:focus-visible .farm-art-svg { outline: 2px solid var(--blue); outline-offset: 3px; }
+.farm-button:disabled { cursor: default; }
+.farm-button:disabled .farm-art { opacity: 0.72; filter: grayscale(0.5); transform: rotate(var(--tilt)); }
+.farm-stamp { font-family: var(--font-mono); font-weight: 400; }
+.farm-button::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(-50%); padding: 3px 8px; background: var(--ink); color: var(--paper); font: 12px/1.3 var(--font-ui); white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--farm-hover-ms) ease-out; }
+.farm-trowel::after { bottom: calc(100% + 46px); left: 62%; }
+.farm-button:hover::after, .farm-button:focus-visible::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .farm-art, .farm-button::after { transition: none; }
+}

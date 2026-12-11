@@ -17,6 +17,7 @@ import { createPicker } from './render/picking.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_GARDEN_FOCUS, STATE_GARDEN_PLOT, STATE_GARDEN_REST, sharedUniforms } from './render/materials.js';
 import { setupGarden } from './ui/garden.js';
 import { setupJournal } from './ui/journal.js';
+import { setupFarmCorner } from './ui/farmcorner.js';
 import { createPlants } from './render/plants.js';
 import { createBedClutter } from './render/bedclutter.js';
 import { isPlot } from './core/plots.js';
@@ -1186,7 +1187,9 @@ const plants = createPlants(view, toggles.light);
 // Props round the plot beds; the light preset draws fewer
 const bedClutter = createBedClutter(view, toggles.light);
 view.onFrame(() => plants.swaying());
-const gardenButton = query('#arcologyGarden');
+// Farming corner: the notebook opens the Field Journal, the trowel Garden mode
+const farmCorner = setupFarmCorner({ host: document.body });
+const gardenButton = farmCorner.trowel;
 garden = setupGarden(app, {
   canvas,
   rig,
@@ -1225,11 +1228,10 @@ view.onFrame((delta) => {
   }
   return true;
 });
-gardenButton.title = COPY.gardenKeyTitle;
 gardenButton.addEventListener('click', () => (garden.active() ? garden.leave() : garden.enter(app.selection.length === 1 ? app.selection[0] : null)));
 // Field Journal: a panel in the Arcology and a section in the Collection
 setupJournal(app, {
-  button: query('#arcologyJournal'),
+  button: farmCorner.notebook,
   section: query('#fieldJournal'),
   crops: () => (api.user() && arcology.state() ? arcology.farm.crops() : null),
   load: () => (api.user() ? arcology.load({ show: false }) : Promise.resolve()),

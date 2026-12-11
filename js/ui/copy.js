@@ -798,6 +798,11 @@ export const COPY = {
   claimFailed: 'Could not record the seedling. Try again in a moment.',
   claimRefused: { 'not-grown': 'The seedling is still growing.', tried: 'These neighbours already tried. Replant one of them to try again.', 'no-seedling': 'That slot has no seedling to record.' },
   journalButton: 'Field Journal',
+  farmJournalTip: 'Field Journal', // draft: notebook tooltip in the farming corner
+  farmGardenTip: 'Garden mode', // draft: trowel tooltip
+  farmJournalCoverTop: 'Field', // draft: written on the notebook label
+  farmJournalCoverBottom: 'Journal',
+  farmTrowelStamp: 'GARDEN MODE', // draft: stamped on the trowel blade
   journalTitle: 'Field Journal',
   journalClose: 'Close',
   journalCount: '{found} of {total} crops found',
