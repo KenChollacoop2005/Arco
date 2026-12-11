@@ -53,6 +53,11 @@ test('journal body: discovered crops only, tall cards by tier with the tier colo
   assert.equal(cards[0].style['--tier-colour'], TIER_COLOURS[1]);
   assert.ok(Object.values(TIER_COLOURS).every((colour) => !Object.values(RARITY_COLOURS).includes(colour)), 'tier colours kept apart from rarity');
   assert.equal(journalBody({ found: [] }).querySelectorAll('.journal-crop').length, 0);
+  // Ken, Dec 10: resident-sized cards with picture, tier name and grow time, no found date
+  assert.ok(body.querySelector('.journal-crops').classList.contains('cards') && cards[0].classList.contains('card'), 'the resident card grid and shape');
+  assert.equal(cards[0].querySelector('.journal-tier-name').textContent, 'Field crops');
+  assert.match(cards[0].querySelector('.journal-meta').textContent, /grow time$/);
+  assert.ok(!/Found|Dec/.test(body.textContent), 'no found date');
 });
 
 test('journal book: contents, discoveries two to a page by tier, progress and milestones on one spread', async () => {

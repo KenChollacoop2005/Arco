@@ -1,5 +1,4 @@
 import { COPY } from './copy.js';
-import { writtenLine } from '../core/signature.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const INK = '#1d1e20'; // outline ink, as the title
@@ -16,7 +15,7 @@ const WOOD_GRAIN = '#8a5a30'; // handle grain lines
 const STEEL = '#b4bbc0'; // trowel blade
 const STEEL_DARK = '#8e969b'; // ferrule and blade ridge
 const STAMP = '#3b4247'; // stamped blade letters
-const LABEL_TEXT_UNITS = 0.36; // written label size, font units to view box
+const LABEL_TEXT_SIZE = 9.5; // cover label letters, view box units
 const NOTEBOOK_VIEW = [84, 104]; // notebook drawing box
 const TROWEL_VIEW = [150, 50]; // trowel drawing box
 const ART_SCALE = 1.34; // drawn size on screen, times the view box
@@ -27,10 +26,11 @@ function svgNode(tag, attributes = {}) {
   return element;
 }
 
-// One written word centred on x, baseline at y
-function written(text, x, y, scale) {
-  const line = writtenLine(text);
-  return svgNode('path', { d: line.d, transform: `translate(${x - (line.width * scale) / 2} ${y}) scale(${scale})`, fill: 'none', stroke: INK, 'stroke-width': 1.1 / scale, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+// One word in the UI face, centred on x, baseline at y
+function labelText(text, x, y) {
+  const word = svgNode('text', { x, y, 'text-anchor': 'middle', fill: INK, 'font-size': LABEL_TEXT_SIZE, class: 'farm-cover-text' });
+  word.textContent = text;
+  return word;
 }
 
 // Hardback field notebook with a written label and a sprout sticker
@@ -44,8 +44,8 @@ export function notebookSvg() {
     svgNode('path', { d: 'M7 3H14V97H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z', fill: SPINE }),
     svgNode('path', { d: 'M3.6 30H14M3.6 70H14', stroke: '#3a4434', 'stroke-width': 0.8 }),
     svgNode('rect', { x: 21, y: 15, width: 44, height: 31, rx: 1.5, fill: LABEL, stroke: INK, 'stroke-width': 0.8 }),
-    written(COPY.farmJournalCoverTop, 43, 26.5, LABEL_TEXT_UNITS),
-    written(COPY.farmJournalCoverBottom, 43, 38.5, LABEL_TEXT_UNITS),
+    labelText(COPY.farmJournalCoverTop, 43, 28.5),
+    labelText(COPY.farmJournalCoverBottom, 43, 40),
     svgNode('circle', { cx: 40, cy: 71, r: 12, fill: STICKER, stroke: '#bfb397', 'stroke-width': 0.8 }),
     svgNode('path', { d: 'M33 78.5Q40 75.5 47 78.5', fill: 'none', stroke: SOIL, 'stroke-width': 1.6, 'stroke-linecap': 'round' }),
     svgNode('path', { d: 'M40 77.5C40 73 40 70 40.5 66', fill: 'none', stroke: SPROUT, 'stroke-width': 1.3, 'stroke-linecap': 'round' }),
@@ -70,7 +70,6 @@ export function trowelSvg() {
     svgNode('path', { d: 'M72 23.2H81V26.8H72Z', fill: STEEL_DARK, stroke: INK, 'stroke-width': 1 }),
     svgNode('path', { d: 'M80 19C93 7 122 5 148 25C122 45 93 43 80 31Q77.5 25 80 19Z', fill: STEEL, stroke: INK, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }),
     svgNode('path', { d: 'M84 21.3Q114 20.5 141 25', fill: 'none', stroke: STEEL_DARK, 'stroke-width': 0.6 }),
-    svgNode('path', { d: 'M88 13Q100 9.5 112 10', fill: 'none', stroke: '#e6eaec', 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
     stamp,
   );
   return svg;

@@ -814,12 +814,12 @@ export const COPY = {
   journalButton: 'Field Journal',
   farmJournalTip: 'Field Journal', // draft: notebook tooltip in the farming corner
   farmGardenTip: 'Garden mode', // draft: trowel tooltip
-  farmJournalCoverTop: 'Field', // draft: written on the notebook label
+  farmJournalCoverTop: 'Field', // draft: on the notebook label
   farmJournalCoverBottom: 'Journal',
   farmTrowelStamp: 'GARDEN MODE', // draft: stamped on the trowel blade
   journalTitle: 'Field Journal',
   journalCount: '{found} of {total} crops found',
-  journalFound: 'Found {date}, grows in {time}',
+  journalGrowTime: '{time} grow time', // draft: under the tier on a Collection crop card
   journalLikedBy: 'Liked by {names}',
   journalContents: 'Contents', // draft: Field Journal book, first page
   journalDiscoveries: 'Discoveries',
@@ -841,7 +841,7 @@ export const COPY = {
   journalHeight: { ground: 'on the ground', low: 'low up', high: 'high up' },
   journalPlot: { planter: 'in a planter', farmplot: 'in a farm plot', hydro: 'in a hydroponic' },
   journalTierLine: 'Tier {tier} · {name}',
-  journalTierHeading: 'Tier {tier}: {name}', // draft: written tier heading in the book
+  journalTierHeading: 'Tier {tier} · {name}', // draft: tier heading in the book
   tierNames: { 1: 'Field crops', 2: 'Kitchen garden', 3: 'Market garden', 4: 'Specialty', 5: 'Heirloom' }, // draft: one name per crop tier
   journalPrevPage: 'Previous page',
   journalNextPage: 'Next page',
@@ -902,10 +902,8 @@ export const COPY = {
   arcologyKeepRent: '{name} pays {rent} of rent. Taking them out would leave {used} used of {total}.',
   arcologyClearRent: 'The build needs their rent. Taking everyone out would leave {used} used of {total}.', // draft
   arcologyBricksLabel: 'Bricks',
-  arcologyHoused: '{count} housed',
-  arcologyModules: '{count} modules', // draft: module count beside housed in Your Arcology
-  arcologyModule: '{count} module',
-  arcologyPending: '{count} on notice',
+  arcologyHoused: 'Housed residents', // draft: row under Modules in Your Arcology
+  arcologyPending: 'On notice', // draft: row shown only while someone is on notice
   arcologyBreakdownTitle: 'Where the Bricks come from',
   arcologyBase: 'Base allowance',
   arcologyRentLine: 'Rent, {name}',

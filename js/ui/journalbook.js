@@ -1,5 +1,4 @@
 import { CROPS, CROP_IDS, isStarter } from '../core/crops.js';
-import { writtenLine } from '../core/signature.js';
 import { COPY } from './copy.js';
 import { cropIcon, cropName, timeText } from './garden.js';
 import { milestones, journalCount } from './journal.js';
@@ -8,15 +7,16 @@ import { notebookSvg } from './farmcorner.js';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CROPS_PER_PAGE = 2; // discoveries on one page, one per half
 const SKETCH_PX = 92; // crop sketch size on a page
-const HEADING_PX = 34; // written heading height, capline to descender
-const SMALL_HEADING_PX = 22; // written tier heading height
 const TURN_MS = 200; // one page turn, half out and half in
-const FLY_MS = 380; // notebook flight between the corner and the centre
-const FLY_SCALE_AT_CENTRE = 3.2; // notebook size at the centre, times its corner size
+const FLY_MS = 420; // notebook flight from the corner onto the book's right half
+const COVER_MS = 360; // cover swing, lifting then laying flat to the left
+const COVER_STEPS = 12; // keyframes along the cover swing
+const COVER_PERSPECTIVE_PX = 2200; // depth for the lifting cover, as the book
+const NOTEBOOK_COVER_BOX = [3, 3, 72, 94]; // the cover's box in the notebook drawing
+const BACKDROP_SHADE = 'rgba(29, 30, 32, 0.34)'; // dim behind the open book
 const INK_LINE_WOBBLE = 1.4; // hand drawn progress line wobble, px
 const INK_LINE_STEPS = 24; // points along the progress line
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' };
-const WRITTEN_BOX = [-22, 13]; // written text top and bottom in font units, so every heading shares one size
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 function node(tag, className, text) {
@@ -74,15 +74,8 @@ export function bookPages(crops) {
   return pages;
 }
 
-// Written heading as a stroked SVG, sized by its height in px
-function written(text, heightPx, className) {
-  const line = writtenLine(text);
-  const pad = 3;
-  const box = [-pad, WRITTEN_BOX[0] - pad, line.width + pad * 2, WRITTEN_BOX[1] - WRITTEN_BOX[0] + pad * 2];
-  const svg = svgNode('svg', { class: className, viewBox: box.join(' '), height: heightPx, width: (heightPx * box[2]) / box[3], role: 'img', 'aria-label': text });
-  svg.append(svgNode('path', { d: line.d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-  return svg;
-}
+// A page heading in the UI face
+const heading = (text, className, tag = 'h3') => node(tag, className, text);
 
 // Progress drawn as an ink line over a pencil guide
 function inkLine(share) {
@@ -174,7 +167,7 @@ export function createJournalBook(hooks) {
   function pageBody(page, index) {
     const body = node('div', 'book-page-body');
     if (page.kind === 'contents') {
-      body.append(written(COPY.journalTitle, HEADING_PX * 1.3, 'book-heading book-title'), written(COPY.journalContents, HEADING_PX, 'book-heading'));
+      body.append(heading(COPY.journalTitle, 'book-heading book-title', 'h2'), heading(COPY.journalContents, 'book-heading'));
       const list = node('ol', 'book-contents');
       const discoveries = pages.findIndex((entry) => entry.kind === 'crops');
       const progress = pages.findIndex((entry) => entry.kind === 'progress');
@@ -189,24 +182,24 @@ export function createJournalBook(hooks) {
       }
       body.append(list);
     } else if (page.kind === 'crops') {
-      if (page.first) body.append(written(COPY.journalDiscoveries, HEADING_PX, 'book-heading'));
+      if (page.first) body.append(heading(COPY.journalDiscoveries, 'book-heading'));
       if (page.entries.length === 0) body.append(node('p', 'book-note', COPY.journalNone));
       for (const entry of page.entries) {
         const half = node('div', 'book-half');
-        if (entry.tierHead) half.append(written(fill(COPY.journalTierHeading, { tier: CROPS[entry.id].tier, name: COPY.tierNames[CROPS[entry.id].tier] }), SMALL_HEADING_PX, 'book-tier'));
+        if (entry.tierHead) half.append(heading(fill(COPY.journalTierHeading, { tier: CROPS[entry.id].tier, name: COPY.tierNames[CROPS[entry.id].tier] }), 'book-tier', 'p'));
         half.append(cropEntry(entry, hooks.likedBy));
         body.append(half);
       }
     } else if (page.kind === 'progress') {
       const count = journalCount(hooks.crops() || {});
       const next = nextMilestone(count.found);
-      body.append(written(COPY.journalProgress, HEADING_PX, 'book-heading'));
+      body.append(heading(COPY.journalProgress, 'book-heading'));
       body.append(node('p', 'book-big-count', fill(COPY.journalFoundOf, count)));
       body.append(inkLine(count.found / Math.max(1, count.total)));
       body.append(node('p', 'book-next', !next ? COPY.journalAllReached : next.left === 1 ? COPY.journalNextOne : fill(COPY.journalNextMany, { count: next.left })));
     } else if (page.kind === 'milestones') {
       const found = journalCount(hooks.crops() || {}).found;
-      body.append(written(COPY.journalMilestones, HEADING_PX, 'book-heading'));
+      body.append(heading(COPY.journalMilestones, 'book-heading'));
       const list = node('ul', 'book-milestones');
       for (const mark of milestones()) {
         const reached = found >= mark.count;
@@ -251,54 +244,109 @@ export function createJournalBook(hooks) {
     }).finally(() => { busy = false; });
   }
 
-  // The notebook flies between its corner and the centre
-  function fly(toCentre) {
-    const from = source && source.querySelector('svg');
-    if (!from || hooks.reducedMotion()) return Promise.resolve();
-    const rect = from.getBoundingClientRect();
+  // The closed notebook: its cover drawn to fill the book's right half exactly
+  function makeGhost() {
     const ghost = node('div', 'book-fly');
-    ghost.append(notebookSvg());
-    Object.assign(ghost.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+    const art = notebookSvg();
+    art.setAttribute('viewBox', NOTEBOOK_COVER_BOX.join(' '));
+    art.setAttribute('preserveAspectRatio', 'none');
+    ghost.append(art);
+    const half = book.getBoundingClientRect();
+    Object.assign(ghost.style, { left: `${half.left + half.width / 2}px`, top: `${half.top}px`, width: `${half.width / 2}px`, height: `${half.height}px` });
     document.body.append(ghost);
-    source.classList.add('is-away');
-    const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
-    const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
-    const corner = { transform: 'translate(0, 0) rotate(6deg) scale(1)', opacity: 1 };
-    const centre = { transform: `translate(${dx}px, ${dy}px) rotate(0deg) scale(${FLY_SCALE_AT_CENTRE})`, opacity: 0.0 };
-    const middle = { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) rotate(1deg) scale(${FLY_SCALE_AT_CENTRE * 0.85})`, opacity: 1, offset: 0.8 };
-    const frames = toCentre ? [corner, middle, centre] : [centre, { ...middle, offset: 0.2 }, corner];
-    return ghost.animate(frames, { duration: FLY_MS, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }).finished.then(() => {
-      ghost.remove();
-      if (!toCentre) source.classList.remove('is-away');
-    });
+    return { ghost, half: { left: half.left + half.width / 2, top: half.top, width: half.width / 2, height: half.height } };
   }
 
-  function open(from = null) {
+  // From the corner notebook to the right half: move, grow and straighten, never fade
+  function flight(half) {
+    const art = source.querySelector('svg').getBoundingClientRect();
+    const tilt = parseFloat(getComputedStyle(source.querySelector('.farm-art')).getPropertyValue('--tilt')) || 0;
+    const cover = source.getBoundingClientRect();
+    const scale = [(cover.width * (NOTEBOOK_COVER_BOX[2] / 84)) / half.width, (cover.height * (NOTEBOOK_COVER_BOX[3] / 104)) / half.height];
+    const dx = art.left + art.width / 2 - (half.left + half.width / 2);
+    const dy = art.top + art.height / 2 - (half.top + half.height / 2);
+    return [
+      { transform: `translate(${dx}px, ${dy}px) rotate(${tilt}deg) scale(${scale[0]}, ${scale[1]})` },
+      { transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)' },
+    ];
+  }
+
+  // Cover swing about the spine, with the left half wiped in under it
+  function swing(ghost, opening) {
+    const coverFrames = [];
+    const wipeFrames = [];
+    for (let step = 0; step <= COVER_STEPS; step++) {
+      const share = step / COVER_STEPS;
+      const angle = share * 180;
+      // First half: the cover lifts on the right; second half: the inside lays down on the left
+      coverFrames.push({ transform: `perspective(${COVER_PERSPECTIVE_PX}px) rotateY(${-Math.min(angle, 90)}deg)`, visibility: angle < 90 ? 'visible' : 'hidden' });
+      const left = angle <= 90 ? 50 : 50 * (1 - Math.sin(((angle - 90) * Math.PI) / 180));
+      wipeFrames.push({ clipPath: `inset(0 0 0 ${left.toFixed(2)}%)` });
+    }
+    if (!opening) {
+      coverFrames.reverse();
+      wipeFrames.reverse();
+    }
+    const timing = { duration: COVER_MS, easing: 'linear' };
+    return Promise.all([ghost.animate(coverFrames, timing).finished, book.animate(wipeFrames, timing).finished]);
+  }
+
+  async function open(from = null) {
     if (!backdrop.hidden || busy) return;
     source = from;
     spread = 0;
     render();
     busy = true;
     hooks.opened(true);
-    fly(true).then(() => {
-      backdrop.hidden = false;
-      if (!hooks.reducedMotion()) book.animate([{ transform: 'scale(0.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: FLY_MS / 2, easing: 'ease-out' });
+    backdrop.hidden = false;
+    const moving = source && source.querySelector('svg') && !hooks.reducedMotion();
+    try {
+      if (moving) {
+        book.style.clipPath = 'inset(0 0 0 50%)';
+        book.style.visibility = 'hidden';
+        const { ghost, half } = makeGhost();
+        source.classList.add('is-away');
+        const shade = backdrop.animate([{ backgroundColor: 'rgba(29, 30, 32, 0)' }, { backgroundColor: BACKDROP_SHADE }], { duration: FLY_MS, easing: 'ease-out' });
+        await ghost.animate(flight(half), { duration: FLY_MS, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }).finished;
+        await shade.finished;
+        book.style.visibility = '';
+        book.style.clipPath = '';
+        ghost.style.visibility = 'hidden';
+        ghost.style.transformOrigin = 'left center';
+        await swing(ghost, true);
+        ghost.remove();
+      }
       next.focus({ preventScroll: true });
-    }).finally(() => { busy = false; });
+    } finally {
+      busy = false;
+    }
   }
 
-  function shut() {
+  async function shut() {
     if (backdrop.hidden || busy) return;
     busy = true;
-    const fade = hooks.reducedMotion() ? Promise.resolve() : book.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0.6)', opacity: 0 }], { duration: FLY_MS / 2, easing: 'ease-in' }).finished;
-    fade.then(() => {
+    const moving = source && source.querySelector('svg') && !hooks.reducedMotion();
+    try {
+      if (moving) {
+        const { ghost, half } = makeGhost();
+        ghost.style.transformOrigin = 'left center';
+        book.style.clipPath = 'inset(0 0 0 50%)';
+        await swing(ghost, false);
+        book.style.visibility = 'hidden';
+        ghost.style.transformOrigin = '';
+        const shade = backdrop.animate([{ backgroundColor: BACKDROP_SHADE }, { backgroundColor: 'rgba(29, 30, 32, 0)' }], { duration: FLY_MS, easing: 'ease-in', fill: 'forwards' });
+        await ghost.animate(flight(half).reverse(), { duration: FLY_MS, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }).finished;
+        ghost.remove();
+        shade.cancel();
+      }
+    } finally {
       backdrop.hidden = true;
-      return fly(false);
-    }).finally(() => {
+      book.style.clipPath = '';
+      book.style.visibility = '';
       busy = false;
       if (source) source.classList.remove('is-away');
       hooks.opened(false);
-    });
+    }
   }
 
   close.addEventListener('click', shut);

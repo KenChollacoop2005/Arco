@@ -31,7 +31,7 @@ import { shownLights } from './core/lights.js';
 import { worldBodies } from './core/pipes.js';
 import { portStem, tipEnds, playablePort } from './core/portview.js';
 import { createPortMarks } from './render/portmarks.js';
-import { createInspector, countsParts } from './ui/inspector.js';
+import { createInspector, showCounts } from './ui/inspector.js';
 import { setupExport } from './ui/exportpanel.js';
 import { setupCollection } from './ui/collection.js';
 import { confirmAt, confirmWithCheck } from './ui/confirm.js';
@@ -1174,13 +1174,10 @@ arcology = setupArcology(app, {
   select: (id) => select(id, false),
   selected: selectedModule,
   goArcology: () => setMode('arcology'),
-  // Housed and on notice update the inspector line in place
+  // Housed and on notice update the inspector rows in place
   countsChanged(counts) {
-    const line = query('.inspector-counts');
-    if (!line) return;
-    const [housedText, pendingText] = countsParts(counts);
-    line.querySelector('.inspector-housed').textContent = housedText;
-    line.querySelector('.inspector-pending').textContent = pendingText;
+    const list = query('.inspector-counts');
+    if (list) showCounts(list, counts);
   },
   test: moduleTestRoute ? moduleTestOptions : null,
 });

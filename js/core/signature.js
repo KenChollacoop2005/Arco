@@ -315,19 +315,3 @@ export function playerSignature(username, playerId) {
   const line = (points) => points.map(([px, py], index) => `${index ? 'L' : 'M'}${round(px)} ${round(py)}`).join('');
   return { strokes: shaped.map(line), box, lead: lead ? lead[0] : null, ink: SIGN_INKS.blueBlack };
 }
-
-// Plain written text as one SVG path, for drawn labels and headings
-export function writtenLine(text, font = 'neat') {
-  let x = 0;
-  let [top, bottom] = [0, 0];
-  const parts = [];
-  for (const char of plain(text)) {
-    const shape = glyph(font, char);
-    for (const stroke of shape.strokes) {
-      for (const [, py] of stroke) [top, bottom] = [Math.min(top, py), Math.max(bottom, py)];
-      parts.push(stroke.map(([px, py], index) => `${index ? 'L' : 'M'}${px + x} ${py}`).join(''));
-    }
-    x += shape.width;
-  }
-  return { d: parts.join(''), width: x, top, bottom };
-}
