@@ -1237,6 +1237,7 @@ setupJournal(app, {
   load: () => (api.user() ? arcology.load({ show: false }) : Promise.resolve()),
   onChange: (listener) => arcology.farm.onChange(listener),
   likedBy: (crop) => arcology.likedBy(crop),
+  reducedMotion: () => reducedMotion,
 });
 // Plants follow the garden store, the plan and the mode
 function refreshPlants() {

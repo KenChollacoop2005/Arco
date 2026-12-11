@@ -2,6 +2,7 @@ import { ARCOLOGY_BASIC, PLOT_TYPES } from '../config.js';
 import { CROPS, CROP_IDS, isStarter } from '../core/crops.js';
 import { COPY } from './copy.js';
 import { cropIcon, cropName, timeText } from './garden.js';
+import { createJournalBook } from './journalbook.js';
 
 // Field Journal: every crop by tier, found or still a "?", and the pieces discoveries unlock
 const TIERS = [0, 1, 2, 3, 4, 5]; // tiers shown, starters first
@@ -62,23 +63,15 @@ export function journalBody(crops, likedBy = () => []) {
   return body;
 }
 
-// hooks: button, section (Collection), crops() or null, load() for the Collection when not loaded yet, onChange(cb)
+// hooks: button (the corner notebook), section (Collection), crops() or null, load(), onChange(cb), likedBy(id), reducedMotion()
 export function setupJournal(app, hooks) {
-  const panel = node('section', 'journal-panel');
-  panel.id = 'journalPanel';
-  panel.hidden = true;
-  panel.setAttribute('aria-label', COPY.journalTitle);
-  document.body.append(panel);
+  const book = createJournalBook({
+    crops: hooks.crops,
+    likedBy: hooks.likedBy,
+    reducedMotion: hooks.reducedMotion || (() => false),
+    opened: (on) => hooks.button.setAttribute('aria-pressed', String(on)),
+  });
 
-  function renderPanel() {
-    if (panel.hidden) return;
-    const head = node('div', 'journal-head');
-    const close = node('button', 'plain', COPY.journalClose);
-    close.type = 'button';
-    close.addEventListener('click', () => toggle(false));
-    head.append(node('h2', 'journal-title', COPY.journalTitle), close);
-    panel.replaceChildren(head, journalBody(hooks.crops() || { found: [], tries: {} }, hooks.likedBy));
-  }
   function renderSection() {
     const crops = hooks.crops();
     hooks.section.hidden = !crops;
@@ -88,27 +81,22 @@ export function setupJournal(app, hooks) {
     const count = journalCount(crops);
     hooks.section.querySelector('.archive-count').textContent = `${count.found} / ${count.total}`;
   }
-  function toggle(open = panel.hidden) {
-    panel.hidden = !open;
-    hooks.button.setAttribute('aria-pressed', String(open));
-    renderPanel();
+  function toggle(open = !book.isOpen()) {
+    if (open) book.open(hooks.button);
+    else book.close();
   }
 
-  hooks.button.title = COPY.journalTitle;
   hooks.button.addEventListener('click', () => toggle());
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden && app.tool !== 'garden') toggle(false);
-  });
   app.modeListeners.push((mode) => {
-    if (mode !== 'arcology') toggle(false);
+    if (mode !== 'arcology') book.close();
     if (mode === 'collection') {
       if (!hooks.crops()) hooks.load().then(renderSection, () => {});
       renderSection();
     }
   });
   hooks.onChange(() => {
-    renderPanel();
+    book.render();
     if (app.mode === 'collection') renderSection();
   });
-  return { toggle, open: () => !panel.hidden, render: () => { renderPanel(); renderSection(); } };
+  return { toggle, open: book.isOpen, render: () => { book.render(); renderSection(); } };
 }

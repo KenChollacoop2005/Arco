@@ -50,3 +50,25 @@ test('journal body: counts finds, shows unknown crops as "?" with tries, starter
   assert.ok(!body.textContent.includes('Saffron'));
   assert.equal(body.querySelectorAll('.is-reached').length, 0);
 });
+
+test('journal book: contents, discoveries two to a page by tier, progress and milestones on one spread', async () => {
+  installFakeDom();
+  const { bookPages, recipeText, nextMilestone, tierLine } = await import('../js/ui/journalbook.js');
+  const empty = bookPages({ found: [] });
+  assert.deepEqual(empty.map((page) => page.kind), ['contents', 'crops', 'progress', 'milestones']);
+  assert.deepEqual(empty[1].entries, [], 'no discoveries: one page with the note');
+  const found = ['saffron', 'barley', 'pea', 'sunflower', 'wheat'].map((crop, index) => ({ crop, at: index + 1 }));
+  const pages = bookPages({ found });
+  assert.deepEqual(pages.map((page) => page.kind), ['contents', 'crops', 'crops', 'blank', 'progress', 'milestones']);
+  assert.deepEqual(pages.slice(1, 3).map((page) => page.entries.map((entry) => entry.id)), [['barley', 'pea'], ['sunflower', 'saffron']], 'starters left out, sorted by tier');
+  assert.deepEqual(pages[2].entries.map((entry) => entry.tierHead), [true, true], 'a tier heading where the tier changes');
+  assert.deepEqual(pages[1].entries.map((entry) => entry.tierHead), [true, false]);
+  assert.equal(pages.findIndex((page) => page.kind === 'progress') % 2, 0, 'progress opens on a left page');
+  assert.equal(recipeText('barley'), 'Grown from 2 wheat');
+  assert.equal(recipeText('sunflower'), 'Grown from barley and clover');
+  assert.equal(recipeText('moonflower'), 'Grown from saffron and lotus, in shade, high up');
+  assert.equal(recipeText('wheat'), '');
+  assert.deepEqual(nextMilestone(3), { id: 'hydro', count: 5, left: 2 });
+  assert.equal(nextMilestone(30), null);
+  assert.equal(tierLine(2), 'Tier 2 · Kitchen garden');
+});
