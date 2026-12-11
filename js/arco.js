@@ -1540,7 +1540,7 @@ const tutorialSession = createTutorialSession(app, {
   },
   idAt: (event) => picker.idAt(event),
   placing: () => residentPanel.placing(),
-  checkLabel: { label: TUTOR_COPY.check, blocked: TUTOR_COPY.checkBlocked },
+  checkLabel: { label: TUTOR_COPY.check, blocked: TUTOR_COPY.checkBlocked, ready: TUTOR_COPY.checkReady },
   copy: TUTOR_COPY,
 });
 app.tutorialSession = tutorialSession;

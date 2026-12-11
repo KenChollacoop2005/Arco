@@ -39,6 +39,8 @@ export function stepAllows(step, action) {
 
 // Time a timed step runs, stretched for comfy reading when it shows a bubble
 export function stepTime(step, comfy) {
+  // A step held open waits for a button, never for time
+  if (step.wait && step.wait.ms === Infinity) return Infinity;
   const base = step.wait && Number.isFinite(step.wait.ms) ? step.wait.ms : WATCH_MS;
   return comfy && step.bubble ? Math.round(base * COMFY_FACTOR) : base;
 }
@@ -75,7 +77,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
   function startTimer(ms, then) {
     stopTimer();
     timerLeft = ms;
-    if (!playing) return;
+    if (!playing || !Number.isFinite(ms)) return;
     timerEnds = clock.now() + ms;
     timer = clock.setTimeout(() => {
       timer = null;
@@ -165,7 +167,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
       comfy: comfyOn,
       ended,
       doneHere,
-      canNext: !!step && !ended && (step.mode !== 'do' || done.has(index)),
+      canNext: !!step && !ended && !step.final && (step.mode !== 'do' || done.has(index)),
       canPrev: index > 0,
     };
   }
@@ -197,7 +199,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     next() {
       const step = current();
       if (!step || ended) return false;
-      if (step.mode === 'do' && !done.has(index)) return false;
+      if (step.final || (step.mode === 'do' && !done.has(index))) return false;
       if (step.mode !== 'do') done.add(index);
       advance();
       return true;

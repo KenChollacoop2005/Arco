@@ -222,6 +222,15 @@ export function createTutorialScene(app, hooks, data) {
       case 'card':
         whenReady(() => hooks.residents.select(op.resident));
         break;
+      case 'drawer': {
+        const drawer = document.getElementById(op.id);
+        if (drawer && drawer.open !== op.open) {
+          quiet++;
+          drawer.open = op.open;
+          quiet--;
+        }
+        break;
+      }
       default:
         break;
     }

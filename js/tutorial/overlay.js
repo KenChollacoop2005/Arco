@@ -38,7 +38,10 @@ export function createTutorialOverlay(hooks) {
   const hint = document.createElement('p');
   hint.className = 'tut-bubble-hint';
   hint.hidden = true;
-  bubble.append(label, text, hint);
+  const actions = document.createElement('div');
+  actions.className = 'tut-bubble-actions';
+  actions.hidden = true;
+  bubble.append(label, text, hint, actions);
   root.append(svg, bubble);
   document.body.append(root);
 
@@ -152,6 +155,17 @@ export function createTutorialOverlay(hooks) {
         text.textContent = view.bubble.text;
         label.textContent = view.bubble.label || '';
         label.hidden = !view.bubble.label;
+        actions.replaceChildren();
+        for (const entry of view.bubble.actions || []) {
+          const press = document.createElement('button');
+          press.type = 'button';
+          press.className = `tut-btn${entry.primary ? ' is-primary' : ''}`;
+          press.textContent = entry.label;
+          press.addEventListener('click', () => hooks.action && hooks.action(entry.id));
+          actions.append(press);
+        }
+        actions.hidden = !(view.bubble.actions && view.bubble.actions.length);
+        bubble.classList.toggle('has-actions', !actions.hidden);
       }
       bubble.classList.toggle('is-done', !!view.done);
       hint.hidden = true;

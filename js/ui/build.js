@@ -167,7 +167,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
 
   function rotate() {
     if (picked) {
-      if (!allowed({ kind: 'turn', key: picked.key })) return;
+      if (!allowed(moving() !== null ? { kind: 'turn', key: picked.key, id: moving() } : { kind: 'turn', key: picked.key })) return;
       turn = nextRot(turn);
       refreshGhost();
     } else if (app.selection.length === 0) {

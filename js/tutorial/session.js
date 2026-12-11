@@ -6,7 +6,7 @@ import { createTutorialOverlay } from './overlay.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 
-const FREE_UI = ['canvas', '.tut-chrome', '.tut-overlay', '.tut-ident', 'dialog', '[role="dialog"]', '.confirm-pop', '#residentCards', '#residentsDrawer > summary', '#buildDrawer > summary', '.legend', '#scoreTab']; // screen parts the lock never blocks
+const FREE_UI = ['canvas', '.tut-chrome', '.tut-overlay', '.tut-ident', 'dialog', '[role="dialog"]', '[role="alertdialog"]', '#residentsDrawer', '#buildPalette', '#buildDrawer > summary', '#buildRotate', '#buildReturn', '#inspectorBody details > summary', '.legend', '#scoreTab']; // screen parts the lock never blocks; game actions in them pass the gates
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside free parts
 const SAFE_SIDE_PX = 8; // bubbles keep this far from the side columns
 
@@ -60,7 +60,7 @@ export function createTutorialSession(app, hooks) {
     }
     if (target.port) {
       const id = scene.idOf(target.port.piece);
-      const port = hooks.lines.portsOf(id).find((entry) => !target.port.type || entry.type === target.port.type);
+      const port = hooks.lines.portsOf(id).find((entry) => (!target.port.type || entry.type === target.port.type) && (target.port.index === undefined || entry.index === target.port.index));
       return port ? screenOf(new THREE.Vector3(...port.tip)) : null;
     }
     if (target.resident) return elementRect(document.querySelector(`#residentCards > [data-id="${target.resident}"]`));
@@ -91,10 +91,14 @@ export function createTutorialSession(app, hooks) {
       overlay.hide();
       return;
     }
+    if (step.final && options && !options.finished) {
+      options.finished = true;
+      options.onFinish();
+    }
     const done = step.mode === 'do' && state.doneHere;
     const shown = done && step.doneBubble ? step.doneBubble : step.bubble;
     overlay.show({
-      bubble: shown ? { text: shown.text, label: step.mode === 'do' ? (done ? hooks.copy.done : hooks.copy.yourTurn) : '', at: shown.at } : null,
+      bubble: shown ? { text: shown.text, label: step.mode === 'do' ? (done ? hooks.copy.done : hooks.copy.yourTurn) : '', at: shown.at, actions: step.actions || null } : null,
       highlight: done ? [] : step.highlight || [],
       spotlight: !done && !!step.spotlight,
       accent: step.accent,
@@ -143,7 +147,7 @@ export function createTutorialSession(app, hooks) {
       hooks.hideTitle();
       hooks.setMode('puzzle');
       if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => run && run.notify(action) }, tutorial.data);
-      overlay = createTutorialOverlay({ resolve, safe });
+      overlay = createTutorialOverlay({ resolve, safe, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
       scene.reset();
@@ -155,7 +159,11 @@ export function createTutorialSession(app, hooks) {
           changed: render,
           refused: () => {},
           chapterDone: (chapter) => options.onChapter(chapter),
-          finished: () => options.onFinish(),
+          finished: () => {
+            if (options.finished) return;
+            options.finished = true;
+            options.onFinish();
+          },
         },
       });
       chrome = createTutorialChrome(this, {
@@ -181,7 +189,9 @@ export function createTutorialSession(app, hooks) {
       const par = fresh.puzzle && fresh.puzzle.par ? fresh.puzzle.par.points : 0;
       const points = fresh.score ? fresh.score.points : 0;
       const stable = !(fresh.problems || []).includes('unstable');
-      run.notify({ kind: 'check', valid: !!fresh.valid, stable, beaten: !!fresh.valid && points > par, points });
+      const took = run.notify({ kind: 'check', valid: !!fresh.valid, stable, beaten: !!fresh.valid && points > par, points });
+      const step = run.state().step;
+      if (!took && step && step.mode === 'do') overlay.refuse(step.hint || hooks.copy.notNow);
     },
     stop(reason = 'exit') {
       if (!run) return;

@@ -23,7 +23,7 @@ const SITE = {
   podium: at(piece('podium', '2x2', 1, 21), 1, 0, 0, 0, 2),
   relay: at(piece('powerroom', '1x1', 1, 71), 1, 0, 1, 0, 3),
   catcher: at(piece('raincatcher', '1x1', 1, 33, true), -2, 0, 0, 0, 4),
-  pump: at(piece('smallpump', '1x1', 1, 42, true), -2, 1, 0, 0, 5),
+  pump: at(piece('smallpump', '1x1', 1, 28, true), -2, 1, 0, 0, 5),
   tower: at(piece('podium', '1x1', 2, 51), 0, -2, 0, 0, 6),
   turbine: at(piece('turbine', '1x1', 1, 62, true), 0, -2, 2, 1, 7),
 };
@@ -124,6 +124,9 @@ if (deckAt(DECK_HANGING) === 'pass') fail('the hanging deck stands');
 if (deckAt(SPOTS.deck) !== 'pass') fail('the deck on the podium does not stand');
 const hanging = scorePuzzleLayout(puzzle, { ...walked, pieces: [...placed(['topHome', 'market']), { key: keyOf('deck'), ...DECK_HANGING }] });
 if (hanging.valid || hanging.problems.join() !== 'unstable') fail(`the hanging deck reads ${hanging.problems.join(', ') || 'valid'}, not unstable`);
+
+// Every line the player draws joins its ports without a bend
+for (const [name, connection] of Object.entries(lines)) if (connection.pivots.length > 0) fail(`the ${name} line needs ${connection.pivots.length} bends`);
 
 console.log(`best ${bestScore.score.points}, par ${parPoints}, walked ${walkedScore.score.points}, before the garden ${beforeGarden.score.points}`);
 console.log(Object.entries(lines).map(([name, connection]) => `${name} ${connection.a.module}.${connection.a.index}-${connection.b.module}.${connection.b.index} bends ${connection.pivots.length}`).join('\n'));

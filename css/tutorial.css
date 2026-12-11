@@ -222,3 +222,6 @@
   color: var(--paper);
   font: 400 14px/1.3 var(--font-ui);
 }
+.tut-bubble.has-actions { pointer-events: auto; }
+.tut-bubble-actions { display: flex; gap: 8px; margin-top: 12px; }
+.tut-bubble-actions[hidden] { display: none; }

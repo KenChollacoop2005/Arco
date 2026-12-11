@@ -198,18 +198,18 @@ export function setupPuzzle(app, hooks) {
   function renderSubmit() {
     const report = hooks.residents.report();
     const current = !!app.puzzle && !!report && report.puzzle === app.puzzle;
+    // A world may name the button its own way, such as Check
+    const own = externals.has(app.world) ? externals.get(app.world).check : null;
     submit.disabled = !current || !report.valid || app.showingPar;
     if (!app.puzzle || app.showingPar) check.textContent = '';
     else if (!current) check.textContent = loading.has(app.world) ? '' : COPY.puzzleScoring;
     else {
       const state = submitStatus(report);
-      check.textContent = state.ready ? COPY.puzzleReady : problemText(state);
+      check.textContent = state.ready ? (own && own.ready ? own.ready : COPY.puzzleReady) : problemText(state);
       // The line a blocked Submit names is lit in the scene
       if (hooks.flagLine) hooks.flagLine(!state.ready && state.problem === 'bad-wire' && state.detail ? state.detail.points : null);
     }
     const label = submitLabel(current ? report : null, app.showingPar);
-    // A world may name the button its own way, such as Check
-    const own = externals.has(app.world) ? externals.get(app.world).check : null;
     submit.textContent = own ? (label.blocked ? own.blocked.replace('{reason}', label.text.slice(label.text.indexOf(':') + 1).trim()) : own.label) : label.text;
     submit.classList.toggle('is-blocked', label.blocked);
   }
