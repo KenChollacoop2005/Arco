@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.13 (Dec 10, 2026)
+
+- Less under each arch: a few small things beside the door; on the other side a table, stall or bench with a couple of small things, a few small things alone, or nothing. Plenty of floor stays clear.
+- 1-cell arches vary between a bench, a slim planter, a stack of crates, a barrel and a sack.
+
 ## 0.4.12 (Dec 10, 2026)
 
 - The water wheel's port sits in the middle of its concrete box.
