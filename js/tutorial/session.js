@@ -5,6 +5,7 @@ import { createTutorialScene, TUTORIAL_WORLD } from './scene.js';
 import { createTutorialOverlay } from './overlay.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
+import { PANEL_SELECTORS, stepPanels } from './focus.js';
 
 const FREE_UI = ['canvas', '.tut-chrome', '.tut-overlay', '.tut-ident', 'dialog', '[role="dialog"]', '[role="alertdialog"]', '#residentsDrawer', '#buildPalette', '#buildDrawer > summary', '#buildRotate', '#buildReturn', '#inspectorBody details > summary', '.legend', '#scoreTab']; // screen parts the lock never blocks; game actions in them pass the gates
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside free parts
@@ -69,18 +70,37 @@ export function createTutorialSession(app, hooks) {
     return null;
   }
 
-  // Free screen between the side columns, under the bar and over the timeline
+  // Panels a step uses stay; the rest of the game's panels fade out
+  function showPanels(step) {
+    const used = new Set(step ? stepPanels(step) : []);
+    for (const [key, selector] of Object.entries(PANEL_SELECTORS)) {
+      const element = document.querySelector(selector);
+      if (element) element.classList.toggle('tut-used', used.has(key));
+    }
+  }
+  const visibleRect = (element) => {
+    if (!element || element.offsetParent === null || element.classList.contains('tut-gone')) return null;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 ? rect : null;
+  };
+
+  // Free screen between the panels in use, under the title block and over the bottom bar
   function safe() {
     const rect = viewRect();
-    const left = document.querySelector('#puzzlePanel');
-    const right = document.querySelector('#inspectorBody');
-    const bar = document.querySelector('.tut-chrome-bar');
-    const leftEdge = left && left.offsetParent ? left.getBoundingClientRect().right + SAFE_SIDE_PX : rect.left;
-    const rightEdge = right && right.offsetParent ? right.getBoundingClientRect().left - SAFE_SIDE_PX : rect.right;
+    let left = rect.left;
+    let right = rect.right;
+    for (const [key, selector] of Object.entries(PANEL_SELECTORS)) {
+      const element = document.querySelector(selector);
+      const panel = element && element.classList.contains('tut-used') ? visibleRect(element) : null;
+      if (!panel || key === 'score') continue;
+      if (panel.left + panel.width / 2 < rect.left + rect.width / 2) left = Math.max(left, panel.right + SAFE_SIDE_PX);
+      else right = Math.min(right, panel.left - SAFE_SIDE_PX);
+    }
+    const bar = document.querySelector('.tut-bar');
     const bottom = bar ? bar.getBoundingClientRect().top - SAFE_SIDE_PX : rect.bottom;
-    const score = document.querySelector('#scoreTab');
-    const top = score && score.offsetParent ? score.getBoundingClientRect().bottom + SAFE_SIDE_PX : rect.top;
-    return { left: leftEdge, right: rightEdge, top, bottom };
+    const score = document.querySelector('#scoreTab.tut-used');
+    const top = score && score.offsetParent ? score.getBoundingClientRect().bottom + SAFE_SIDE_PX : rect.top + SAFE_SIDE_PX;
+    return { left, right, top, bottom };
   }
 
   // What the run's current step shows
@@ -89,8 +109,10 @@ export function createTutorialSession(app, hooks) {
     const step = state.step;
     if (!step || state.ended) {
       overlay.hide();
+      showPanels(null);
       return;
     }
+    showPanels(step);
     if (step.final && options && !options.finished) {
       options.finished = true;
       options.onFinish();
@@ -201,6 +223,7 @@ export function createTutorialSession(app, hooks) {
       if (chrome) chrome.remove();
       for (const type of LOCKED_EVENTS) document.removeEventListener(type, lockListener, true);
       document.body.classList.remove('tutorial-on');
+      showPanels(null);
       run = null;
       overlay = null;
       chrome = null;

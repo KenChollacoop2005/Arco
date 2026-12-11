@@ -6,7 +6,7 @@ const POINT_RING_PX = 14; // highlight ring radius on a point
 const HINT_MS = 2600; // a refusal hint stays this long
 const SHAKE_MS = 420; // highlight shake length
 const DIM_ALPHA = 0.16; // spotlight dims the rest this much
-export const ACCENTS = { ink: 'var(--blue)', water: 'var(--water)', power: 'var(--power)', fail: 'var(--fail)', pass: 'var(--pass)' }; // bubble and highlight colours
+export const ACCENTS = { ink: 'var(--tut-white)', water: 'var(--tut-white)', power: 'var(--tut-white)', fail: 'var(--tut-red)', pass: 'var(--tut-green)' }; // bubble and highlight colours
 
 const svgNode = (name, attributes = {}) => {
   const element = document.createElementNS(SVG_NS, name);

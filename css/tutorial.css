@@ -1,6 +1,6 @@
 /* Guided tutorial: bubbles, marks and the drafting chrome */
 .tut-overlay {
-  --tut-accent: var(--blue);
+  --tut-accent: var(--tut-white);
   position: fixed;
   inset: 0;
   z-index: 28; /* over the panels, under dialogs */
@@ -28,26 +28,24 @@
 .tut-marks { animation: tut-breathe 2.4s ease-in-out infinite; }
 .tut-leader {
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 1;
+  stroke: var(--tut-accent);
+  stroke-width: 2;
 }
-.tut-leader-foot { fill: var(--tut-accent); stroke: var(--paper); stroke-width: 1.5; }
-.tut-overlay.is-shaking .tut-marks,
-.tut-overlay.is-shaking .tut-bubble { animation: tut-shake 0.42s ease-in-out; }
-
+.tut-leader-foot { fill: var(--tut-accent); }
+.tut-overlay.is-shaking .tut-marks { animation: tut-shake 0.42s ease-in-out; }
 .tut-bubble {
   position: absolute;
   top: 0;
   left: 0;
   width: max-content;
-  max-width: 340px;
-  padding: 12px 14px 12px 16px;
-  background: var(--field-bg);
-  border: 1px solid var(--ink);
-  border-left: 4px solid var(--tut-accent);
-  box-shadow: 3px 3px 0 var(--hairline);
-  font: 400 15px/1.45 var(--font-ui);
-  color: var(--ink);
+  max-width: 440px;
+  padding: 12px 16px;
+  background: var(--tut-box);
+  border: 2.5px solid var(--tut-accent);
+  border-radius: 3px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  font: 400 19px/1.45 var(--font-ui);
+  color: var(--tut-text);
 }
 .tut-bubble[hidden] { display: none; }
 .tut-bubble-label {
@@ -64,9 +62,9 @@
 .tut-bubble-hint {
   margin: 8px 0 0;
   padding-top: 6px;
-  border-top: 1px dashed var(--hairline);
-  font-size: 13px;
-  color: var(--ink-soft);
+  border-top: 1px solid var(--tut-edge-dim);
+  font-size: 15px;
+  color: var(--tut-yellow);
 }
 .tut-bubble-hint[hidden] { display: none; }
 
@@ -84,7 +82,36 @@
   .tut-marks { animation: none; }
 }
 
-/* Puzzle panel parts a tutorial does not use */
+/* Tutorial frame: dark backdrop, game panels only when a step uses them */
+:root {
+  --tut-box: rgba(22, 19, 31, 0.94); /* text box and button fill */
+  --tut-text: #f4f1ea; /* text on the dark boxes */
+  --tut-text-soft: #a9a4b5; /* labels and counters */
+  --tut-edge: #8d8899; /* chrome border, the Ponder grey */
+  --tut-edge-dim: #48445a; /* disabled border */
+  --tut-white: #f4f1ea; /* accent: explanation */
+  --tut-yellow: #ffd54a; /* accent: your turn */
+  --tut-green: #7fd58c; /* accent: nice */
+  --tut-red: #ff6b6b; /* accent: watch out */
+  --tut-blue: #9fd0ff; /* accent: identify */
+  --tut-purple: #6f62a8; /* timeline: reached */
+  --tut-backdrop: #2b2d31; /* scene backdrop while the tutorial runs */
+  --tut-btn: clamp(40px, 5vh, 54px); /* square button size */
+  --tut-top-room: 108px; /* screen kept for the title block */
+  --tut-bar-room: calc(var(--tut-btn) + 92px); /* screen kept for the bottom bar */
+  --tut-fade-ms: 200ms; /* panels fade this fast */
+}
+.tutorial-on .stage {
+  top: 0;
+  background: radial-gradient(ellipse 80% 70% at 50% 46%, #34363c 0%, var(--tut-backdrop) 60%, #232428 100%);
+}
+.tutorial-on .topbar { visibility: hidden; }
+.tutorial-on .legend,
+.tutorial-on .edge-tab,
+.tutorial-on #parPanel,
+.tutorial-on #skinPanel,
+.tutorial-on #arcologyPanel,
+.tutorial-on #printDrawer,
 .tutorial-on #puzzleReset,
 .tutorial-on #puzzlePanel fieldset.seg,
 .tutorial-on #puzzleWeekWrap,
@@ -93,46 +120,62 @@
 .tutorial-on #puzzleNew,
 .tutorial-on #puzzleAdvanced,
 .tutorial-on #puzzleComplete { display: none !important; }
-.tutorial-on .topbar [role="tab"]:not([aria-selected="true"]) { opacity: 0.35; }
+.tutorial-on :is(#puzzlePanel, #residentsDrawer, #buildDrawer, #rightColumn > .inspector-panel, #rightColumn > .action-panel, #residentPanel):not(.tut-used),
+.tutorial-on #scoreTab:not(.tut-used) { display: none !important; }
+.tutorial-on :is(#puzzlePanel, #residentsDrawer, #buildDrawer, #rightColumn > .inspector-panel, #rightColumn > .action-panel, #residentPanel, #scoreTab).tut-used { animation: tut-fade-in var(--tut-fade-ms) ease; }
+@keyframes tut-fade-in { from { opacity: 0; } }
+.tutorial-on #scoreTab.tut-used { visibility: visible; }
+.tutorial-on .column {
+  top: calc(var(--tut-top-room) / var(--ui));
+  bottom: calc(var(--tut-bar-room) / var(--ui));
+}
 
-/* Title block at the top of the left column */
-.tut-chrome-title {
-  display: grid;
-  gap: 2px;
-  padding: 0 0 10px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--hairline);
-}
-.tut-title-label {
-  font: 500 11px/1.2 var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-.tut-title-name {
-  font: 600 26px/1.05 var(--font-wordmark);
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  color: var(--ink);
-}
-.tut-title-count { font: 400 12px/1.3 var(--font-mono); color: var(--ink-soft); }
-
-/* Timeline bar along the bottom of the stage */
-.tut-chrome-bar {
+/* Title block, top left: drawn icon, what you are learning, chapter, step */
+.tut-title {
   position: fixed;
-  bottom: 16px;
+  top: 20px;
+  left: 24px;
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.tut-title-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  background: var(--tut-box);
+  border: 2px solid var(--tut-edge);
+  border-radius: 3px;
+}
+.tut-title-icon svg { width: 40px; height: 40px; }
+.tut-title-icon .cube-top { fill: #dcd6c8; }
+.tut-title-icon .cube-left { fill: #a9a392; }
+.tut-title-icon .cube-right { fill: #c4bead; }
+.tut-title-words { display: grid; gap: 3px; color: var(--tut-text); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.tut-title-label { font: 400 13px/1.1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tut-text-soft); }
+.tut-title-name { font: 600 28px/1.1 var(--font-ui); }
+.tut-title-count { font: 400 14px/1.2 var(--font-mono); color: var(--tut-text-soft); }
+
+/* Bottom bar: timeline across, square buttons under it */
+.tut-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
   z-index: 29;
   display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--field-bg);
-  border: 1px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--hairline);
+  justify-items: center;
+  gap: 12px;
+  width: min(80vw, 1280px);
+  transform: translateX(-50%);
   font: 400 13px/1.2 var(--font-ui);
 }
 .tut-timeline {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+  width: 100%;
   height: 18px;
 }
 .tut-chapter {
@@ -141,10 +184,10 @@
   gap: 2px;
   min-width: 0;
   padding: 0 2px;
-  border-bottom: 2px solid var(--hairline);
+  border-bottom: 3px solid var(--tut-edge-dim);
 }
-.tut-chapter.is-past { border-bottom-color: var(--ink-soft); }
-.tut-chapter.is-current { border-bottom-color: var(--blue); }
+.tut-chapter.is-past { border-bottom-color: var(--tut-white); }
+.tut-chapter.is-current { border-bottom-color: var(--tut-purple); }
 .tut-tick {
   flex: 1 1 0;
   min-width: 3px;
@@ -161,35 +204,69 @@
   bottom: 0;
   width: 1px;
   height: 7px;
-  background: var(--hairline);
+  background: var(--tut-edge-dim);
 }
-.tut-tick.is-reached::after { background: var(--ink); height: 9px; }
-.tut-tick.is-current::after { width: 3px; height: 16px; margin-left: -1px; background: var(--blue); }
+.tut-tick.is-reached::after { background: var(--tut-text); height: 9px; }
+.tut-tick.is-current::after { width: 3px; height: 16px; margin-left: -1px; background: var(--tut-white); }
 .tut-tick:disabled { cursor: default; }
-.tut-tick:not(:disabled):hover::after { height: 14px; }
-.tut-controls {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.tut-controls-side { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tut-buttons { display: flex; gap: clamp(14px, 1.8vw, 28px); }
 .tut-btn {
   min-height: 30px;
   padding: 4px 10px;
-  border: 1px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font: 500 13px/1 var(--font-ui);
+  border: 2px solid var(--tut-edge);
+  border-radius: 3px;
+  background: var(--tut-box);
+  color: var(--tut-text);
+  font: 500 14px/1 var(--font-ui);
   cursor: pointer;
 }
-.tut-btn:disabled { opacity: 0.35; cursor: default; }
-.tut-btn.is-primary { background: var(--ink); color: var(--paper); }
-.tut-btn[aria-pressed="true"].tut-identify-btn { background: var(--blue); border-color: var(--blue); color: var(--paper); }
-.tut-chrome-bar.is-do .tut-next:not(:disabled) { outline: 2px solid var(--pass); outline-offset: 1px; }
-.tut-step-count { margin-left: 4px; font: 400 12px/1 var(--font-mono); color: var(--ink-soft); }
-.tut-comfy { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); cursor: pointer; }
+.tut-btn:hover:not(:disabled) { border-color: var(--tut-text); }
+.tut-btn:disabled { border-color: var(--tut-edge-dim); color: var(--tut-edge-dim); cursor: default; }
+.tut-sq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tut-btn);
+  height: var(--tut-btn);
+  min-height: 0;
+  padding: 0;
+}
+.tut-sq svg {
+  width: 52%;
+  height: 52%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.tut-sq svg .is-solid { fill: currentColor; stroke: none; }
+.tut-sq svg text { fill: currentColor; stroke: none; font: 700 12px/1 var(--font-ui); }
+.tut-key {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font: 400 10px/1 var(--font-mono);
+  color: var(--tut-text-soft);
+}
+.tut-btn:disabled .tut-key { color: var(--tut-edge-dim); }
+.tut-btn[aria-pressed="true"].tut-identify-btn { border-color: var(--tut-blue); color: var(--tut-blue); }
+.tut-bar.is-do .tut-next:not(:disabled) { border-color: var(--tut-green); color: var(--tut-green); }
+
+/* Comfy reading, bottom right */
+.tut-comfy {
+  position: fixed;
+  right: 24px;
+  bottom: 14px;
+  z-index: 29;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.tut-comfy-label { font: 400 11px/1 var(--font-mono); color: var(--tut-text-soft); }
+.tut-comfy-btn[aria-pressed="true"] { border-color: var(--tut-green); color: var(--tut-green); }
+.tut-comfy-btn svg { width: 70%; height: 70%; }
+.tut-comfy-btn svg text { font-size: 13px; }
 
 /* Identify card */
 .tut-ident {
