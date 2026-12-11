@@ -1,11 +1,12 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, TIER_COLOURS } from '../config.js';
 import { CROPS, CROP_IDS, isStarter } from '../core/crops.js';
 import { COPY } from './copy.js';
 import { cropIcon, cropName, timeText } from './garden.js';
-import { createJournalBook } from './journalbook.js';
+import { createJournalBook, tierLine } from './journalbook.js';
 
-// Field Journal: every crop by tier, found or still a "?", and the pieces discoveries unlock
-const TIERS = [0, 1, 2, 3, 4, 5]; // tiers shown, starters first
+// Field Journal: discovered crops by tier, the book in the Arcology and cards in the Collection
+const TIERS = [1, 2, 3, 4, 5]; // tiers shown; starters are not finds
+const CARD_PICTURE_PX = 112; // crop picture on a Collection card
 const DATE_STYLE = { month: 'short', day: 'numeric' };
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
@@ -27,35 +28,29 @@ export function journalCount(crops) {
   return { found: CROP_IDS.filter((id) => !isStarter(id) && found.has(id)).length, total: CROP_IDS.filter((id) => !isStarter(id)).length };
 }
 
-// The journal's body: count, milestones, then one card per crop by tier
+// The Collection's journal: discovered crops only, by tier, as tall cards with a tier bar
 export function journalBody(crops, likedBy = () => []) {
   const found = new Map((crops.found || []).map((entry) => [entry.crop, entry.at]));
   const count = journalCount(crops);
   const body = node('div', 'journal-body');
   body.append(node('p', 'journal-count', fill(COPY.journalCount, count)));
-  const marks = node('ol', 'journal-milestones');
-  for (const mark of milestones()) {
-    const reached = count.found >= mark.count;
-    const item = node('li', reached ? 'is-reached' : '', fill(reached ? COPY.journalUnlocked : COPY.journalUnlockAt, { count: mark.count, name: COPY.arcologyBasicNames[mark.id] || mark.id }));
-    marks.append(item);
-  }
-  body.append(marks);
+  if (count.found === 0) body.append(node('p', 'journal-none', COPY.journalNone));
   for (const tier of TIERS) {
-    const ids = CROP_IDS.filter((id) => CROPS[id].tier === tier);
+    const ids = CROP_IDS.filter((id) => CROPS[id].tier === tier && !isStarter(id) && found.has(id));
     if (ids.length === 0) continue;
-    body.append(node('p', 'journal-tier', tier === 0 ? COPY.journalStarters : fill(COPY.gardenTier, { tier })));
+    body.append(node('p', 'journal-tier', tierLine(tier)));
     const list = node('ul', 'journal-crops');
     for (const id of ids) {
-      const known = isStarter(id) || found.has(id);
-      const card = node('li', known ? 'journal-crop' : 'journal-crop is-unknown');
-      if (known) {
-        card.append(cropIcon(id, 28), node('span', 'journal-name', cropName(id)), node('span', 'journal-meta', found.has(id) ? fill(COPY.journalFound, { date: new Date(found.get(id)).toLocaleDateString('en-US', DATE_STYLE), time: timeText(CROPS[id].growMs) }) : timeText(CROPS[id].growMs)));
-      } else {
-        const tries = (crops.tries || {})[id];
-        card.append(node('span', 'journal-unknown', '?'), node('span', 'journal-name', COPY.journalUnknown), node('span', 'journal-meta', tries && tries.tries > 0 ? fill(COPY.journalTried, { count: tries.tries }) : fill(COPY.journalNeighbours, { count: Object.values(CROPS[id].recipe.near).reduce((sum, value) => sum + value, 0) })));
-      }
+      const card = node('li', 'journal-crop');
+      card.dataset.tier = String(tier);
+      card.style.setProperty('--tier-colour', TIER_COLOURS[tier]);
+      const picture = node('div', 'journal-picture');
+      picture.append(cropIcon(id, CARD_PICTURE_PX));
+      const words = node('div', 'journal-words');
+      words.append(node('span', 'journal-name', cropName(id)), node('span', 'journal-tier-name', COPY.tierNames[tier] || ''), node('span', 'journal-meta', fill(COPY.journalFound, { date: new Date(found.get(id)).toLocaleDateString('en-US', DATE_STYLE), time: timeText(CROPS[id].growMs) })));
       const fans = likedBy(id);
-      if (fans.length > 0) card.append(node('span', 'journal-meta journal-liked', fill(COPY.journalLikedBy, { names: fans.join(', ') })));
+      if (fans.length > 0) words.append(node('span', 'journal-meta journal-liked', fill(COPY.journalLikedBy, { names: fans.join(', ') })));
+      card.append(picture, words);
       list.append(card);
     }
     body.append(list);

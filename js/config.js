@@ -422,6 +422,7 @@ export const BRIDGE_FAMILIES = ["walkway", "bridge", "gantry"]; // join masses, 
 export const RESIDENT_RECORD_VERSION = 1; // resident record format
 export const RESIDENT_RARITIES = ["common", "rare", "landmark", "exotic"]; // resident rarity tiers; only the server grants above common
 export const RARITY_COLOURS = { common: "#7f7d78", rare: "#3d6fd1", landmark: "#b97a0c", exotic: "#c4513a" }; // concrete grey, blueprint blue, deep marigold, brick red; 3:1 on paper and dark
+export const TIER_COLOURS = { 1: "#7aa04a", 2: "#3e9488", 3: "#8a6a4a", 4: "#a24d84", 5: "#5b4fa8" }; // crop tiers: leaf green, teal, soil brown, plum, violet; kept apart from the rarity colours
 export const DEFAULT_RESIDENT_SOURCE = "daily"; // source of residents saved before the field
 export const DEFAULT_RESIDENT_COLLECTED = Date.UTC(2026, 10, 30, 6, 41); // collected time before the field: Nov 30 2026 01:41 Eastern
 export const DEFAULT_RESIDENT_RARITY = "common"; // rarity when none is stored

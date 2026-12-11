@@ -805,13 +805,7 @@ export const COPY = {
   farmTrowelStamp: 'GARDEN MODE', // draft: stamped on the trowel blade
   journalTitle: 'Field Journal',
   journalCount: '{found} of {total} crops found',
-  journalUnlockAt: '{name} at {count} found',
-  journalUnlocked: '{name}, unlocked at {count}',
-  journalStarters: 'Starter seeds',
   journalFound: 'Found {date}, grows in {time}',
-  journalUnknown: 'Not found yet',
-  journalTried: 'Tried {count} times',
-  journalNeighbours: 'Bred from {count} neighbours',
   journalLikedBy: 'Liked by {names}',
   journalContents: 'Contents', // draft: Field Journal book, first page
   journalDiscoveries: 'Discoveries',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CELL_MM, STORY_MM } from '../js/config.js';
+import { CELL_MM, STORY_MM, TIER_COLOURS, RARITY_COLOURS } from '../js/config.js';
 import { basicById } from '../js/core/arcology.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { gardenPieceOf } from '../js/core/gardendecor.js';
@@ -36,19 +36,23 @@ test('journal pieces draw their own looked bodies inside one cell; their plain b
   }
 });
 
-test('journal body: counts finds, shows unknown crops as "?" with tries, starters always known', () => {
+// Ken, Run H2 interface: discovered crops only, by tier, no silhouettes and no milestones
+test('journal body: discovered crops only, tall cards by tier with the tier colour, empty tiers hidden', () => {
   installFakeDom();
-  const crops = { found: [{ crop: 'barley', at: Date.UTC(2026, 11, 8) }], tries: { saffron: { tries: 2, last: 'k' } } };
-  assert.deepEqual(journalCount(crops), { found: 1, total: 40 });
+  const crops = { found: [{ crop: 'barley', at: Date.UTC(2026, 11, 8) }, { crop: 'saffron', at: Date.UTC(2026, 11, 9) }], tries: { lotus: { tries: 2, last: 'k' } } };
+  assert.deepEqual(journalCount(crops), { found: 2, total: 40 });
   const body = journalBody(crops);
-  assert.ok(body.textContent.includes('1 of 40 crops found'));
+  assert.ok(body.textContent.includes('2 of 40 crops found'));
   const cards = body.querySelectorAll('.journal-crop');
-  assert.equal(cards.length, 43);
-  assert.equal(body.querySelectorAll('.is-unknown').length, 39);
-  assert.ok(body.textContent.includes('Tried 2 times'));
-  assert.ok(body.textContent.includes('Barley'));
-  assert.ok(!body.textContent.includes('Saffron'));
-  assert.equal(body.querySelectorAll('.is-reached').length, 0);
+  assert.deepEqual(cards.map((card) => card.dataset.tier), ['1', '4']);
+  assert.deepEqual(body.querySelectorAll('.journal-tier').map((head) => head.textContent), ['Tier 1 · Field crops', 'Tier 4 · Specialty']);
+  assert.ok(body.textContent.includes('Barley') && body.textContent.includes('Saffron'));
+  assert.ok(!body.textContent.includes('Wheat'), 'starters are not finds');
+  assert.ok(!body.textContent.includes('Lotus') && !body.textContent.includes('?'), 'no silhouettes for tries');
+  assert.equal(body.querySelectorAll('.journal-milestones').length, 0, 'milestones live in the Arcology book');
+  assert.equal(cards[0].style['--tier-colour'], TIER_COLOURS[1]);
+  assert.ok(Object.values(TIER_COLOURS).every((colour) => !Object.values(RARITY_COLOURS).includes(colour)), 'tier colours kept apart from rarity');
+  assert.equal(journalBody({ found: [] }).querySelectorAll('.journal-crop').length, 0);
 });
 
 test('journal book: contents, discoveries two to a page by tier, progress and milestones on one spread', async () => {
