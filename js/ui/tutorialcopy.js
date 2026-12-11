@@ -105,7 +105,7 @@ export const TUTOR_COPY = {
       leftOver: 'Leaving pieces in the tray is fine. Each spare one earns {unused} points, up to {unusedCap}.',
       topDo: 'Homes can stack on homes.',
       topHint: 'Put the housing unit on the yellow spot, on top of the home.',
-      acts: { placeDo: 'Drag the deck access to the yellow spot', rotateDo: 'Click the deck access, then press R', returnDo: 'Click it, then Return to tray', topDo: 'Drag the housing unit to the yellow spot' },
+      acts: { placeDo: 'Drag the deck access to the yellow spot', rotateDo: 'Click the deck access, then press R', returnDo: 'Click the deck access, then Return to tray', topDo: 'Drag the housing unit to the yellow spot' },
       nice: { placeDo: 'Placed.', rotateDo: 'Turned.', returnDo: 'Back in the tray.', topDo: 'Two homes, one on top of the other.' },
     },
     housing: {
@@ -130,7 +130,7 @@ export const TUTOR_COPY = {
       pump: 'A pump pushes water higher. It needs power to run.',
       pumpDo: 'Feed the pump from the catcher.',
       pumpHint: 'Draw the pipe from the catcher to the pump.',
-      acts: { bendDo: "Click the catcher's outlet, then empty space", unbendDo: 'Right click', finishDo: "Click the home's inlet", pumpDo: "Click the catcher's outlet, then the pump's inlet" },
+      acts: { bendDo: "Click the catcher's outlet, then empty space", unbendDo: 'Right click anywhere', finishDo: "Click the home's inlet", pumpDo: "Click the catcher's outlet, then the pump's inlet" },
       nice: { bendDo: 'A bend.', unbendDo: 'Bend gone.', finishDo: 'Water now reaches the home.', pumpDo: 'The pump has water. It still needs power.' },
     },
     power: {
@@ -161,7 +161,7 @@ export const TUTOR_COPY = {
       moveDo: 'Move the noisy power room away.',
       moveHint: 'Move the power room to the yellow spot.',
       worth: 'Moving it cost {siteMove} point. The noise would have cost {hateCost}.',
-      acts: { houseDo: 'Drag Ivy onto the top home', marketDo: 'Drag the market stall to the yellow spot', moveDo: 'Right click it, then click the yellow spot' },
+      acts: { houseDo: 'Drag Ivy onto the top home', marketDo: 'Drag the market stall to the yellow spot', moveDo: 'Right click the power room, then the yellow spot' },
       nice: { houseDo: 'Ivy moved in.', marketDo: 'Her market want is met.', moveDo: 'No more noise next to Ivy.' },
     },
     standing: {
@@ -178,7 +178,7 @@ export const TUTOR_COPY = {
       bar: 'The score bar shows your points. The flag marks par, the score to beat.',
       earns: 'Needs, wants and dreams met earn points.',
       costs: 'Missed needs and wants, hates, moves and returns cost points.',
-      happy: 'A happy resident earns {happy} more.',
+      happy: 'A happy resident earns {happy} points more.',
       happyMeans: 'Happy means every want met, no hate, and the dream if they have one.',
       gardenDo: "Mira's dream: a roof garden.",
       gardenHint: 'Put the roof garden on the yellow spot, on top of the top home.',

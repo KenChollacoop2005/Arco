@@ -1,5 +1,7 @@
 // Tutorial runner: chapters of steps, waits, input gates and a snapshot per step for rewind
-export const WATCH_MS = 4200; // a watch step with no time of its own lasts this long
+export const WATCH_MS = 4200; // a watch step with no time of its own lasts at least this long
+export const READ_LEAD_MS = 1200; // focus order and a first look before reading starts
+export const READ_MS_PER_CHAR = 55; // reading time per character of box text
 export const DONE_PAUSE_MS = 900; // a finished hands-on step waits this long before moving on
 export const COMFY_FACTOR = 1.8; // comfy reading stretches timed steps that show a bubble
 export const ALWAYS_ALLOWED = ['camera', 'identify', 'select', 'hover']; // actions no step locks
@@ -41,7 +43,8 @@ export function stepAllows(step, action) {
 export function stepTime(step, comfy) {
   // A step held open waits for a button, never for time
   if (step.wait && step.wait.ms === Infinity) return Infinity;
-  const base = step.wait && Number.isFinite(step.wait.ms) ? step.wait.ms : WATCH_MS;
+  const reading = step.bubble && step.bubble.text ? READ_LEAD_MS + step.bubble.text.length * READ_MS_PER_CHAR : 0;
+  const base = step.wait && Number.isFinite(step.wait.ms) ? step.wait.ms : Math.max(WATCH_MS, reading);
   return comfy && step.bubble ? Math.round(base * COMFY_FACTOR) : base;
 }
 
@@ -49,7 +52,8 @@ const realClock = { now: () => Date.now(), setTimeout: (callback, ms) => setTime
 
 // scene: {snapshot(), restore(snap), apply(op, {instant}), leave(step)}
 // hooks: {changed(state), refused(step, action), chapterDone(chapter), finished()}
-export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClock, comfy = false }) {
+// waitForShow: a timed step counts only once shown() says its box is on screen
+export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClock, comfy = false, waitForShow = false }) {
   const steps = flattenChapters(chapters);
   const starts = chapterStarts(steps);
   const snapshots = new Map();
@@ -62,6 +66,8 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
   let timerLeft = 0;
   let comfyOn = comfy;
   let ended = false;
+  // True while a timed step waits for its box to show
+  let unseen = false;
   // Counts step entries, so a step entered again reads as new
   let visit = 0;
   // True once the current step was finished on this visit, so the scene holds its outcome
@@ -130,7 +136,9 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     reached = Math.max(reached, target);
     const step = current();
     applyStep(step, { instant: false, outcome: false });
-    if (step.mode !== 'do') startTimer(stepTime(step, comfyOn), () => complete(index));
+    unseen = waitForShow && step.mode !== 'do';
+    if (step.mode !== 'do' && !unseen) startTimer(stepTime(step, comfyOn), () => complete(index));
+    else timerLeft = 0;
     tell();
   }
 
@@ -255,10 +263,18 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
       playing = true;
       const step = current();
       if (step && !ended) {
-        if (step.mode !== 'do' && !doneHere) startTimer(timerLeft > 0 ? timerLeft : stepTime(step, comfyOn), () => complete(index));
+        if (step.mode !== 'do' && !doneHere && !unseen) startTimer(timerLeft > 0 ? timerLeft : stepTime(step, comfyOn), () => complete(index));
         else if (doneHere) advance();
       }
       tell();
+    },
+    // The current step's box is on screen: its time starts now
+    shown(atVisit) {
+      if (!unseen || atVisit !== visit) return false;
+      unseen = false;
+      const step = current();
+      if (step && step.mode !== 'do' && !doneHere && !ended) startTimer(stepTime(step, comfyOn), () => complete(index));
+      return true;
     },
     pause() {
       if (!playing) return;

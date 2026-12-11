@@ -329,6 +329,8 @@ export function createTutorialSession(app, hooks) {
       if (!ready || mine !== token || !run) return;
       overlay.show(viewOf(run.state()));
       overlay.setWork(workOf(step));
+      const visit = run.state().visit;
+      setTimeout(() => mine === token && run && run.shown(visit), DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS);
       if (phase === 'show') setTimeout(() => playDemo(step, mine), DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS + DEMO_LEAD_MS);
       else yourTurn(step, mine);
     });
@@ -484,6 +486,7 @@ export function createTutorialSession(app, hooks) {
         chapters: tutorial.chapters,
         scene,
         comfy,
+        waitForShow: true,
         hooks: {
           changed: render,
           refused: () => {},
