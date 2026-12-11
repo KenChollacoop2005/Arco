@@ -2,6 +2,13 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.12 (Dec 10, 2026)
+
+- The water wheel's port sits in the middle of its concrete box.
+- One human scale, set by the Core's door, now sizes arch doors, the things under arches and the odds and ends round farm plots.
+- Every arch door is the same full size. The arches on piers spring higher so the door fits, with a flatter curve.
+- Under an arch: market stalls, tables with chairs, benches and planters join the crates and barrels, anywhere but a clear path down the middle.
+
 ## 0.4.11 (Dec 10, 2026)
 
 - Supply rows: water reads blue and power yellow in the Arcology and puzzle panels.
