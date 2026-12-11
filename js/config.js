@@ -728,6 +728,12 @@ export const PLOT_BED = {
 export const PLOT_CORNER_SHARE = [0.15, 0.35]; // draft: outside corner chamfer or rounding, diagonal edge as a share of a cell, held off each slot's round area
 export const PLOT_SOIL_GAP_MM = 0.3; // a bed's one soil top sits this far under its lowest slot
 export const PLOT_MOUND_GAP_MM = 0.12; // a slot's soil mound stops this far under the slot
+// Human scale: the Core's door height, which the amenities match; person-sized props are shares of it
+export const HUMAN_MM = 11.5; // door height, mm
+export const HUMAN_SHARES = { door: 1, doorWide: 0.52, barrel: 0.5, crate: 0.33, benchSeat: 0.25, tableTop: 0.4, chairSeat: 0.25, counter: 0.45, awning: 0.95, bin: 0.4, sacks: 0.2, planter: 0.25 }; // height shares of HUMAN_MM; doorWide is the door width
+export const PLOT_HUMAN_SHARES = { crate: 0.33, bucket: 0.25, can: 0.25, bag: 0.2, pot: 0.22, pile: 0.12, trowel: 0.2, fork: 0.2 }; // farming props by height share (tools by length); the rest keep their own size
+export const PLOT_HUMAN_SPREAD = [0.92, 1.08]; // seeded size spread round a human-scale prop
+
 export const PLOT_CLUTTER = {
   chance: 0.5, // a prop by an edge cell of a bed
   scale: [1.5, 1.9], // seeded prop size, before shrinking to fit

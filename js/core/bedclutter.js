@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, PLOT_CLUTTER, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_CORNER_SHARE } from '../config.js';
+import { CELL_MM, STORY_MM, PLOT_CLUTTER, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_CORNER_SHARE, HUMAN_MM, PLOT_HUMAN_SHARES, PLOT_HUMAN_SPREAD } from '../config.js';
 import { instanceCells, cellInPlinth } from './grid.js';
 import { basicPlotOf, plotJoins, plotPortSpots, withBeds } from './plots.js';
 import { frameOf, paveReach, hiddenSpots } from './plotbeds.js';
@@ -18,6 +18,16 @@ const ALONG_TRIES = 8; // seeded spots tried along one side
 const CORNER_LEAN_MM = 0.4; // a corner prop sits up to this much in from the cell edges
 export const CLUTTER_RADIUS = { pile: 1.3, bag: 1.0, can: 1.1, trowel: 0.9, fork: 0.9, bucket: 0.9, crate: 1.2, pot: 0.75, tuft: 0.7, stone: 0.55, leaves: 0.9, mushroom: 0.45 }; // prop footprint radius, mm
 const SIDE_STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // world sides east, north, west, south
+const PROP_UNIT_MM = { crate: 1.1, bucket: 1.07, can: 1.05, bag: 0.78, pot: 0.88, pile: 0.85, trowel: 1.8, fork: 1.8 }; // drawn prop height (tools: length) at scale 1
+
+// A person-sized prop's scale from the human scale, spread by the seeded draw; others keep the draw
+function propScale(kind, draw) {
+  if (!PLOT_HUMAN_SHARES[kind]) return draw;
+  const [low, high] = PLOT_CLUTTER.scale;
+  const share = (draw - low) / (high - low);
+  const spread = PLOT_HUMAN_SPREAD[0] + share * (PLOT_HUMAN_SPREAD[1] - PLOT_HUMAN_SPREAD[0]);
+  return ((HUMAN_MM * PLOT_HUMAN_SHARES[kind]) / PROP_UNIT_MM[kind]) * spread;
+}
 
 // Outer reach of a plot type's frame at its roughest
 function frameReach(type) {
@@ -100,7 +110,9 @@ export function clutterSpots(modules) {
     const rng = makeRng(mixSeed(hashString(`${cellX},${cellY},${instance.z}`), SALT));
     if (!rng.chance(PLOT_CLUTTER.chance)) continue;
     const kind = pickKind(rng);
-    const want = rng.range(...PLOT_CLUTTER.scale);
+    const want = propScale(kind, rng.range(...PLOT_CLUTTER.scale));
+    // A person-sized prop never shrinks to fit: it finds room or is left out
+    const least = PLOT_HUMAN_SHARES[kind] ? want : MIN_SCALE;
     const turn = rng.range(0, Math.PI * 2);
     const pick = rng.next();
     // Along a side, clear of its port spots and the cell corners
@@ -119,7 +131,7 @@ export function clutterSpots(modules) {
     for (const side of roomAt ? open : []) {
       if (!open.includes((side + 1) & 3)) continue;
       tries.push(() => {
-        for (let scale = want; scale >= MIN_SCALE; scale -= SCALE_STEP) {
+        for (let scale = want; scale >= least; scale -= SCALE_STEP) {
           const radius = CLUTTER_RADIUS[kind] * scale;
           const at = EDGE_MM - WALL_KEEP_MM - radius - rng.range(0, CORNER_LEAN_MM);
           if (!roomAt(at, radius) || !offFits(side, at, radius) || !offFits((side + 1) & 3, -at, radius)) continue;
@@ -133,7 +145,7 @@ export function clutterSpots(modules) {
     // Then along an open side inside the cell, shrunk to fit if it must be
     for (const side of open) {
       tries.push(() => {
-        for (let scale = want; scale >= MIN_SCALE; scale -= SCALE_STEP) {
+        for (let scale = want; scale >= least; scale -= SCALE_STEP) {
           const radius = CLUTTER_RADIUS[kind] * scale;
           const [low, high] = [reach + FRAME_KEEP_MM + radius, EDGE_MM - WALL_KEEP_MM - radius];
           const room = EDGE_MM - PLOT_CLUTTER.cornerMm - radius;
