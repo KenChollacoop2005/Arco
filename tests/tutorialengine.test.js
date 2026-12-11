@@ -252,3 +252,36 @@ test('replay chapter goes back to its first step', () => {
   assert.equal(run.state().index, 2);
   assert.deepEqual(scene.pieces(), ['home', 'roof', 'pump']);
 });
+
+test('Next on a last watch step finishes its chapter, once', () => {
+  const { scene, run, events } = setup();
+  run.start(2);
+  run.pause();
+  run.next();
+  scene.act({ op: 'add', id: 'pipe' });
+  run.notify({ kind: 'line', type: 'water', ends: [1, 4] });
+  run.next();
+  assert.equal(run.state().index, 4);
+  run.prev();
+  run.next();
+  assert.deepEqual(events.chapters, []);
+  run.next();
+  assert.deepEqual(events.chapters, ['two']);
+  assert.equal(events.finished, 1);
+});
+
+test('a final step holds: no timer ends it and Next is refused', () => {
+  const scene = fakeScene();
+  const clock = fakeClock();
+  const chapters = [{ id: 'end', steps: [{ mode: 'watch', wait: { ms: 100 } }, { mode: 'watch', final: true, bubble: { text: 'bye' }, wait: { ms: Infinity } }] }];
+  const run = createTutorialRun({ chapters, scene, clock, comfy: true });
+  run.start();
+  clock.tick(100);
+  assert.equal(run.state().index, 1);
+  clock.tick(WATCH_MS * 10);
+  assert.equal(run.state().index, 1);
+  assert.equal(run.state().ended, false);
+  assert.equal(run.state().canNext, false);
+  assert.equal(run.next(), false);
+  assert.equal(stepTime(chapters[0].steps[1], true), Infinity);
+});
