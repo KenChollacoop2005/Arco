@@ -91,6 +91,10 @@ export function createTutorialSession(app, hooks) {
       const box = id === null ? null : hooks.modules.boxOf(id);
       return box ? { box, id } : null;
     }
+    if (target.module !== undefined) {
+      const box = hooks.modules.boxOf(target.module);
+      return box ? { box, id: target.module } : null;
+    }
     if (target.spot) {
       const spot = scene.spotBox(target.spot);
       return { box: new THREE.Box3(new THREE.Vector3(...spot.min), new THREE.Vector3(...spot.max)), id: null };
@@ -384,6 +388,25 @@ export function createTutorialSession(app, hooks) {
     if (hooks.modules.setTutorGhost) hooks.modules.setTutorGhost(instance);
   }
 
+  // Identify: the screen shape round a piece, a port or the plinth
+  function identShape(outline) {
+    if (outline.port) {
+      const port = hooks.lines.portsOf(outline.port.module).find((entry) => entry.index === outline.port.index && entry.type === outline.port.type);
+      const tip = port ? screenOf(new THREE.Vector3(...port.tip)) : null;
+      return tip ? { shape: 'circle', circle: { ...tip, r: PORT_RING_PX }, rect: null } : null;
+    }
+    return locate(outline);
+  }
+  // True when the pointer is over the plinth's top
+  function onPlinth(event) {
+    const rect = viewRect();
+    const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, hooks.rig.camera);
+    const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), new THREE.Vector3());
+    return !!hit && Math.hypot(hit.x, hit.y) <= plinthEdgeMm();
+  }
+
   // The lock: game actions pass through the step's allow list
   function allow(action) {
     if (!run) return true;
@@ -483,7 +506,10 @@ export function createTutorialSession(app, hooks) {
           instanceOf: (id) => hooks.builder.snapshot().modules.find((instance) => instance.id === id) || null,
           isSite: (id) => tutorial.data.puzzle.site.some((instance) => instance.id === id),
           isAnchor: (id) => anchorIds(tutorial.data.puzzle.site).has(id),
+          onPlinth,
+          shapeOf: identShape,
         },
+        onIdentify: (on) => overlay && overlay.hold(on),
       });
       run.start(at);
     },

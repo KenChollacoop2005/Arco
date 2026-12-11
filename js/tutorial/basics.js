@@ -70,7 +70,7 @@ const chapters = [
       watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }] }),
       watch('welcome', 'goal', null),
       watch('welcome', 'teach', null),
-      doStep('welcome', 'identifyDo', ui('.tut-identify-btn'), { kind: 'identify', on: true }, { demo: [{ click: ui('.tut-identify-btn') }], doneBubble: say('welcome', 'identifyDone', piece('home')), donePause: READ_PAUSE_MS }),
+      doStep('welcome', 'identifyDo', ui('.tut-identify-btn'), { kind: 'identify', on: true }, { demo: [{ click: ui('.tut-identify-btn') }], doneBubble: say('welcome', 'identifyDone') }),
     ],
   },
   {

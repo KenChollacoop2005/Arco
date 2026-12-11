@@ -61,7 +61,7 @@ export function stepPanels(step) {
   return Object.keys(PANEL_SELECTORS).filter((key) => used.has(key));
 }
 
-export const SCENE_TARGETS = ['piece', 'spot', 'cell', 'port', 'plinth']; // target kinds that live in the 3D scene
+export const SCENE_TARGETS = ['piece', 'module', 'spot', 'cell', 'port', 'plinth']; // target kinds that live in the 3D scene
 const CENTER_SHARE = 0.1; // a box with nothing to point at sits this far down the free screen
 const TARGET_WEIGHT = 12; // covering the target costs this much more than covering a work area
 const EDGE_WEIGHT = 4; // running out of the free screen costs this much per pixel of area

@@ -85,6 +85,8 @@ export function createTutorialOverlay(hooks) {
   let fadeShown = -1;
   let fadeBoxes = '';
   let hintTimer = null;
+  // Identify holds the box and the focus back until it ends
+  let held = false;
 
   const later = (ms, callback) => timers.push(setTimeout(callback, ms));
   const stopTimers = () => {
@@ -142,7 +144,7 @@ export function createTutorialOverlay(hooks) {
 
   // 3D focus: the scene keeps the targets' boxes and fades the rest
   function drawFade(found, now) {
-    const amount = view.kind === '3d' ? clamp((now - started) / DIM_MS, 0, 1) : 0;
+    const amount = view.kind === '3d' && !held ? clamp((now - started) / DIM_MS, 0, 1) : 0;
     const boxes = view.kind === '3d' ? found.filter((place) => place && place.keep).slice(0, hooks.keepBoxes).map((place) => [place.keep.min.toArray(), place.keep.max.toArray()]) : [];
     const key = JSON.stringify(boxes);
     if (amount === fadeShown && key === fadeBoxes) return;
@@ -258,6 +260,12 @@ export function createTutorialOverlay(hooks) {
       void root.offsetWidth;
       root.classList.add('is-shaking');
       setTimeout(() => root.classList.remove('is-shaking'), SHAKE_MS);
+    },
+    // Identify on: the box, line, outline and fade step aside
+    hold(on) {
+      held = !!on;
+      root.classList.toggle('is-held', held);
+      fadeShown = -1;
     },
     // Work areas the box must also leave free, such as a ghost spot or a demo path
     setWork(rects) {

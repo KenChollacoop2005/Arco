@@ -43,7 +43,7 @@ const setIcon = (button, icon) => button.querySelector('svg').replaceWith(glyph(
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (match, key) => (values[key] !== undefined ? values[key] : match));
 
 // Tutorial frame: title block, timeline, button row, Comfy reading, Identify and keys
-// hooks: copy, identify (identifyAt hooks), busy() true while the game holds something, exit(reason)
+// hooks: copy, identify (identifyAt hooks), onIdentify(on), busy() true while the game holds something, exit(reason)
 export function createTutorialChrome(session, hooks) {
   const copy = hooks.copy;
   const title = node('div', 'tut-chrome tut-title');
@@ -85,6 +85,7 @@ export function createTutorialChrome(session, hooks) {
     copy,
     changed(on) {
       identifyButton.setAttribute('aria-pressed', String(on));
+      if (hooks.onIdentify) hooks.onIdentify(on);
       const run = session.run();
       if (!run) return;
       run.notify({ kind: 'identify', on });
