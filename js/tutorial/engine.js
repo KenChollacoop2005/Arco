@@ -126,13 +126,20 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     tell();
   }
 
+  // A step counts as done once; the last one of a chapter finishes it
+  function markDone(at) {
+    const step = steps[at];
+    const first = !done.has(at);
+    done.add(at);
+    if (at + 1 < steps.length) reached = Math.max(reached, at + 1);
+    if (first && step.inChapter === chapters[step.chapter].steps.length - 1 && hooks.chapterDone) hooks.chapterDone(chapters[step.chapter]);
+  }
+
   function complete(at) {
     if (at !== index || ended) return;
     const step = current();
-    done.add(at);
+    markDone(at);
     doneHere = true;
-    if (at + 1 < steps.length) reached = Math.max(reached, at + 1);
-    if (step.inChapter === chapters[step.chapter].steps.length - 1 && hooks.chapterDone) hooks.chapterDone(chapters[step.chapter]);
     tell();
     if (!playing) return;
     if (step.mode === 'do') startTimer(DONE_PAUSE_MS, () => advance());
@@ -200,7 +207,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
       const step = current();
       if (!step || ended) return false;
       if (step.final || (step.mode === 'do' && !done.has(index))) return false;
-      if (step.mode !== 'do') done.add(index);
+      if (step.mode !== 'do') markDone(index);
       advance();
       return true;
     },

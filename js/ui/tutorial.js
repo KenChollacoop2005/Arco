@@ -1,4 +1,5 @@
 import { COPY } from './copy.js';
+import { TUTOR_COPY } from './tutorialcopy.js';
 import { openPaperPop } from './paperpop.js';
 import { traitIcon } from './residentview.js';
 import { POINTS } from '../config.js';
@@ -62,8 +63,48 @@ function writeSeen() {
   }
 }
 
-// How to play: guided cards with a small looping scene each
-// view: createView(canvas) returns the mini 3D view; hooks: startDaily()
+// Learn the basics block: start or continue, and the chapters to replay
+// basics: chapters(), progress(), start(at, origin), chapterStart(index)
+function basicsBlock(basics, origin, close) {
+  const copy = TUTOR_COPY.howTo;
+  const chapters = basics.chapters();
+  const progress = basics.progress();
+  const done = chapters.filter((chapter) => progress.done.includes(chapter.id)).length;
+  const block = node('section', 'basics-block');
+  const head = node('div', 'basics-head');
+  const words = node('div', 'basics-words');
+  words.append(node('h2', 'paper-pop-title basics-title', copy.title), node('p', 'basics-line', copy.line));
+  if (done > 0) words.append(node('p', 'basics-count', fill(copy.progress, { done, count: chapters.length })));
+  const start = node('button', 'primary basics-start', progress.finished ? copy.again : done > 0 ? copy.continue : copy.start);
+  start.type = 'button';
+  start.addEventListener('click', () => {
+    close();
+    basics.start(progress.finished ? 0 : null, origin);
+  });
+  head.append(words, start);
+  const list = node('ol', 'basics-chapters');
+  list.setAttribute('aria-label', copy.chapters);
+  chapters.forEach((chapter, index) => {
+    const item = node('li');
+    const finished = progress.done.includes(chapter.id);
+    const replay = node('button', `basics-chapter${finished ? ' is-done' : ''}`);
+    replay.type = 'button';
+    replay.append(node('span', 'basics-chapter-number', String(index + 1)), node('span', 'basics-chapter-name', chapter.title));
+    replay.disabled = !finished;
+    replay.title = finished ? copy.replayTip : copy.lockedTip;
+    replay.addEventListener('click', () => {
+      close();
+      basics.start(basics.chapterStart(index), origin);
+    });
+    item.append(replay);
+    list.append(item);
+  });
+  block.append(head, list);
+  return block;
+}
+
+// How to play: Learn the basics on top, then guided cards with a small looping scene each
+// view: createView(canvas) returns the mini 3D view; hooks: startDaily(), basics
 export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
   let open = null;
 
@@ -78,8 +119,8 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
     if (user && !user.tutorialSeen) api.markTutorial();
   }
 
-  // inDaily: the last card starts the Daily instead of just closing
-  function show({ inDaily = false } = {}) {
+  // inDaily: the last card starts the Daily instead of just closing; origin: where a tutorial returns to
+  function show({ inDaily = false, origin = 'menu' } = {}) {
     if (open) return open;
     let index = 0;
     let started = 0;
@@ -144,6 +185,7 @@ export function setupTutorial(api, { createView, reducedMotion, hooks = {} }) {
     const buttons = node('div', 'tutorial-buttons');
     buttons.append(back, next);
     nav.append(skip, dots, buttons);
+    if (hooks.basics) pop.body.append(basicsBlock(hooks.basics, origin, () => pop.close()), node('h3', 'tutorial-reference', TUTOR_COPY.howTo.reference));
     pop.body.append(stage, title, text, nav);
 
     // Overlay pieces made per card, moved each frame

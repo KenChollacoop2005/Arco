@@ -21,6 +21,27 @@ export const TUTOR_COPY = {
   stepOf: 'Step {number} of {count}',
   keys: 'Arrows step, Space plays or pauses, Q identifies, Esc exits',
   timelineLocked: 'Finish the steps before this one first.',
+  // How to play: the basics block above the quick reference cards
+  howTo: {
+    title: 'Learn the basics',
+    line: 'A hands-on walk through one small puzzle, about 5 minutes.',
+    start: 'Start',
+    continue: 'Continue',
+    again: 'Start again',
+    progress: '{done} of {count} chapters done',
+    chapters: 'Chapters',
+    replayTip: 'Replay this chapter',
+    lockedTip: 'Reach this chapter in the tutorial first',
+    reference: 'Quick reference',
+  },
+  // First Daily offer, once, before any Daily
+  offer: {
+    kicker: 'Welcome',
+    title: 'New here?',
+    line: 'Learn the basics (about 5 minutes).',
+    start: 'Start',
+    skip: 'Skip, I know how to play',
+  },
   // Chapters: a title and the bubble text of each step, in order
   chapters: {
     welcome: {

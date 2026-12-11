@@ -107,6 +107,10 @@ import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
 import { TUTOR_COPY } from './ui/tutorialcopy.js';
+import { BASICS_TUTORIAL } from './tutorial/basics.js';
+import { flattenChapters, chapterStarts } from './tutorial/engine.js';
+import { readProgress, markChapter, markFinished, markOffered as markBasicsOffered, offerDue, resumeStep } from './tutorial/progress.js';
+import { showBasicsOffer } from './tutorial/offer.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -1484,7 +1488,7 @@ const titleScreen = setupTitleScreen(api, {
       titleScreen.hide();
       setMode('arcology');
     },
-    howToPlay: () => tutorial.show(),
+    howToPlay: () => tutorial.show({ origin: 'menu' }),
     collection() {
       titleScreen.hide();
       setMode('collection');
@@ -1519,9 +1523,18 @@ const phoneCard = setupPhoneCard({
 app.modeListeners.push(() => phoneCard.update());
 
 // How to play, opened by itself on a first Daily
+const BASICS_STARTS = chapterStarts(flattenChapters(BASICS_TUTORIAL.chapters));
 const tutorial = setupTutorial(api, {
   createView: (canvas) => createTutorView(canvas, { prepare: (records) => modules.prepare(records), partOf: (key) => modules.partOf(key) }),
   reducedMotion: () => reducedMotion,
+  hooks: {
+    basics: {
+      chapters: () => BASICS_TUTORIAL.chapters,
+      progress: () => readProgress(),
+      start: (at, origin) => startBasics({ at, origin }),
+      chapterStart: (index) => BASICS_STARTS[index],
+    },
+  },
 });
 const dailyChosen = () => query('input[name="puzzleKind"][value="daily"]').checked;
 // Guided tutorial in the game, on its own puzzle world
@@ -1544,12 +1557,48 @@ const tutorialSession = createTutorialSession(app, {
   copy: TUTOR_COPY,
 });
 app.tutorialSession = tutorialSession;
+// Starts the basics tutorial; at: a step, or null to continue; origin: where Exit returns
+function startBasics({ at = null, origin = 'menu' } = {}) {
+  const progress = readProgress();
+  const step = at === null ? resumeStep(progress, BASICS_TUTORIAL.chapters, (index) => BASICS_STARTS[index]) : at;
+  tutorialSession.start(BASICS_TUTORIAL, {
+    at: step,
+    onChapter: (chapter) => markChapter(chapter.id),
+    onFinish: () => markFinished(),
+    onExit: (reason) => leaveBasics(reason, origin),
+  });
+}
+// After the tutorial: today's Daily, the menu, or back where it started
+function leaveBasics(reason, origin) {
+  if (reason === 'restart') return;
+  if (reason === 'menu' || (reason !== 'daily' && origin === 'menu')) {
+    titleScreen.show();
+    return;
+  }
+  const daily = query('input[name="puzzleKind"][value="daily"]');
+  if (reason === 'daily' && !daily.checked) {
+    daily.checked = true;
+    daily.dispatchEvent(new Event('change'));
+  }
+  setMode('puzzle');
+}
+// A Daily played on this device or the account; null while the account's list loads
+function dailyPlayed() {
+  if (puzzleStore.dailyStats(easternDate()).played > 0) return true;
+  if (!api.user()) return false;
+  return accountDailies ? accountDailies.stats.played > 0 : null;
+}
+// First Daily: the tutorial is offered once, before any Daily is played
 const offerTutorial = () => {
-  if (app.mode === 'puzzle' && !app.tutorial && !titleScreen.isOpen() && !phoneCard.isShown()) tutorial.maybeShow({ daily: dailyChosen() });
+  if (app.mode !== 'puzzle' || app.tutorial || titleScreen.isOpen() || phoneCard.isShown() || tutorial.isOpen() || !dailyChosen()) return;
+  const played = dailyPlayed();
+  if (played === null || !offerDue({ dailyPlayed: played, progress: readProgress() })) return;
+  markBasicsOffered();
+  showBasicsOffer({ copy: TUTOR_COPY.offer, onStart: () => startBasics({ at: 0, origin: 'daily' }), onSkip: () => {} });
 };
 app.modeListeners.push(offerTutorial);
 for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', offerTutorial);
-query('#puzzleHowTo').addEventListener('click', () => tutorial.show({ inDaily: dailyChosen() }));
+query('#puzzleHowTo').addEventListener('click', () => tutorial.show({ inDaily: dailyChosen(), origin: 'puzzle' }));
 api.onChange(() => phoneCard.update());
 window.addEventListener('resize', () => phoneCard.update());
 api.onChange((user) => {
