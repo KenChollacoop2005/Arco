@@ -1,0 +1,254 @@
+// Tutorial runner: chapters of steps, waits, input gates and a snapshot per step for rewind
+export const WATCH_MS = 4200; // a watch step with no time of its own lasts this long
+export const DONE_PAUSE_MS = 900; // a finished hands-on step waits this long before moving on
+export const COMFY_FACTOR = 1.8; // comfy reading stretches timed steps that show a bubble
+export const ALWAYS_ALLOWED = ['camera', 'identify', 'select', 'hover']; // actions no step locks
+
+// Steps in order, each knowing its chapter
+export function flattenChapters(chapters) {
+  const steps = [];
+  chapters.forEach((chapter, chapterIndex) => {
+    chapter.steps.forEach((step, inChapter) => steps.push({ ...step, chapter: chapterIndex, chapterId: chapter.id, inChapter, index: steps.length }));
+  });
+  return steps;
+}
+
+// First step index of each chapter
+export const chapterStarts = (steps) => steps.reduce((starts, step) => (step.inChapter === 0 ? [...starts, step.index] : starts), []);
+
+const sameValue = (first, second) => JSON.stringify(first) === JSON.stringify(second);
+
+// An action fits a pattern: same kind and every field the pattern names; ends match in any order
+export function matchAction(pattern, action) {
+  if (!pattern || !action || pattern.kind !== action.kind) return false;
+  return Object.entries(pattern).every(([field, value]) => {
+    if (field === 'kind') return true;
+    if (field === 'ends') return Array.isArray(action.ends) && sameValue([...value].sort(), [...action.ends].sort());
+    return sameValue(value, action[field]);
+  });
+}
+
+// Whether a step lets an action through: always-allowed kinds, its wait, or its allow list
+export function stepAllows(step, action) {
+  if (!step || !action) return false;
+  if (ALWAYS_ALLOWED.includes(action.kind)) return true;
+  if (step.mode !== 'do') return false;
+  if (step.wait && step.wait.action && matchAction(step.wait.action, action)) return true;
+  return (step.allow || []).some((pattern) => matchAction(pattern, action));
+}
+
+// Time a timed step runs, stretched for comfy reading when it shows a bubble
+export function stepTime(step, comfy) {
+  const base = step.wait && Number.isFinite(step.wait.ms) ? step.wait.ms : WATCH_MS;
+  return comfy && step.bubble ? Math.round(base * COMFY_FACTOR) : base;
+}
+
+const realClock = { now: () => Date.now(), setTimeout: (callback, ms) => setTimeout(callback, ms), clearTimeout: (handle) => clearTimeout(handle) };
+
+// scene: {snapshot(), restore(snap), apply(op, {instant}), leave(step)}
+// hooks: {changed(state), refused(step, action), chapterDone(chapter), finished()}
+export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClock, comfy = false }) {
+  const steps = flattenChapters(chapters);
+  const starts = chapterStarts(steps);
+  const snapshots = new Map();
+  const done = new Set();
+  let index = -1;
+  let reached = 0;
+  let playing = true;
+  let timer = null;
+  let timerEnds = 0;
+  let timerLeft = 0;
+  let comfyOn = comfy;
+  let ended = false;
+  // True once the current step was finished on this visit, so the scene holds its outcome
+  let doneHere = false;
+
+  const current = () => steps[index] || null;
+  const tell = () => hooks.changed && hooks.changed(state());
+
+  function stopTimer() {
+    if (timer !== null) clock.clearTimeout(timer);
+    timer = null;
+  }
+
+  // Timed steps count down only while playing
+  function startTimer(ms, then) {
+    stopTimer();
+    timerLeft = ms;
+    if (!playing) return;
+    timerEnds = clock.now() + ms;
+    timer = clock.setTimeout(() => {
+      timer = null;
+      timerLeft = 0;
+      then();
+    }, ms);
+  }
+
+  // Ops of one step, and its expected outcome when skipping past it
+  function applyStep(step, { instant, outcome }) {
+    for (const op of step.scene || []) scene.apply(op, { instant });
+    if (outcome) for (const op of step.result || []) scene.apply(op, { instant: true });
+  }
+
+  // Scene at the start of a step: its snapshot, or the nearest earlier one played forward
+  function sceneAt(target) {
+    if (snapshots.has(target)) {
+      scene.restore(snapshots.get(target));
+      return;
+    }
+    let from = target;
+    while (from > 0 && !snapshots.has(from)) from--;
+    if (snapshots.has(from)) scene.restore(snapshots.get(from));
+    else snapshots.set(from, scene.snapshot());
+    for (let at = from; at < target; at++) {
+      applyStep(steps[at], { instant: true, outcome: true });
+      snapshots.set(at + 1, scene.snapshot());
+    }
+  }
+
+  // live: the scene already stands where the target starts, so it is kept, not restored
+  function enter(target, { live = false } = {}) {
+    stopTimer();
+    if (current() && scene.leave) scene.leave(current());
+    if (live) {
+      // A hands-on step finished differently replaces everything after it
+      if (doneHere && current() && current().mode === 'do') for (const key of [...snapshots.keys()]) if (key > target) snapshots.delete(key);
+      snapshots.set(target, scene.snapshot());
+    } else sceneAt(target);
+    index = target;
+    doneHere = false;
+    reached = Math.max(reached, target);
+    const step = current();
+    applyStep(step, { instant: false, outcome: false });
+    if (step.mode !== 'do') startTimer(stepTime(step, comfyOn), () => complete(index));
+    tell();
+  }
+
+  function complete(at) {
+    if (at !== index || ended) return;
+    const step = current();
+    done.add(at);
+    doneHere = true;
+    if (at + 1 < steps.length) reached = Math.max(reached, at + 1);
+    if (step.inChapter === chapters[step.chapter].steps.length - 1 && hooks.chapterDone) hooks.chapterDone(chapters[step.chapter]);
+    tell();
+    if (!playing) return;
+    if (step.mode === 'do') startTimer(DONE_PAUSE_MS, () => advance());
+    else advance();
+  }
+
+  // On to the next step; past the last one the tutorial is finished
+  function advance() {
+    if (index + 1 >= steps.length) {
+      stopTimer();
+      if (scene.leave) scene.leave(current());
+      ended = true;
+      tell();
+      if (hooks.finished) hooks.finished();
+      return;
+    }
+    const step = current();
+    enter(index + 1, { live: step.mode !== 'do' || doneHere });
+  }
+
+  function state() {
+    const step = current();
+    return {
+      index,
+      step,
+      steps,
+      chapter: step ? step.chapter : 0,
+      chapters,
+      reached,
+      done: new Set(done),
+      playing,
+      comfy: comfyOn,
+      ended,
+      doneHere,
+      canNext: !!step && !ended && (step.mode !== 'do' || done.has(index)),
+      canPrev: index > 0,
+    };
+  }
+
+  return {
+    state,
+    steps,
+    // Begins at a step, the scene played forward to it
+    start(at = 0) {
+      ended = false;
+      enter(Math.max(0, Math.min(at, steps.length - 1)));
+    },
+    // The player did something; a matching wait finishes the step
+    notify(action) {
+      const step = current();
+      if (!step || ended || step.mode !== 'do' || doneHere || !step.wait || !step.wait.action) return false;
+      if (!matchAction(step.wait.action, action)) return false;
+      complete(index);
+      return true;
+    },
+    // Whether an action may happen now; a refused one is reported
+    allow(action) {
+      const step = current();
+      if (ended || !step) return true;
+      if (stepAllows(step, action)) return true;
+      if (hooks.refused) hooks.refused(step, action);
+      return false;
+    },
+    next() {
+      const step = current();
+      if (!step || ended) return false;
+      if (step.mode === 'do' && !done.has(index)) return false;
+      if (step.mode !== 'do') done.add(index);
+      advance();
+      return true;
+    },
+    prev() {
+      if (index <= 0) return false;
+      ended = false;
+      enter(index - 1);
+      return true;
+    },
+    // Any step already reached
+    jump(target) {
+      if (target < 0 || target > reached || target >= steps.length) return false;
+      ended = false;
+      enter(target);
+      return true;
+    },
+    replayChapter() {
+      const step = current();
+      if (!step) return false;
+      ended = false;
+      enter(starts[step.chapter]);
+      return true;
+    },
+    play() {
+      if (playing) return;
+      playing = true;
+      const step = current();
+      if (step && !ended) {
+        if (step.mode !== 'do' && !doneHere) startTimer(timerLeft > 0 ? timerLeft : stepTime(step, comfyOn), () => complete(index));
+        else if (doneHere) advance();
+      }
+      tell();
+    },
+    pause() {
+      if (!playing) return;
+      playing = false;
+      if (timer !== null) timerLeft = Math.max(0, timerEnds - clock.now());
+      stopTimer();
+      tell();
+    },
+    setComfy(on) {
+      comfyOn = !!on;
+      tell();
+    },
+    // Ends timers; the scene stays as it is
+    stop() {
+      stopTimer();
+      if (current() && scene.leave) scene.leave(current());
+      ended = true;
+    },
+    chapterStart: (chapter) => starts[chapter],
+  };
+}

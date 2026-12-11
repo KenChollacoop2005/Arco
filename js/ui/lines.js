@@ -39,6 +39,10 @@ export function setupLines(app, hooks) {
   let refusedUntil = 0;
   let refusedText = '';
   let lastEvent = null;
+  // A guided run may refuse a step of drawing and hears of bends
+  const allowed = (action) => !hooks.allow || hooks.allow(action);
+  const told = (action) => hooks.did && hooks.did(action);
+  const endOf = (port) => ({ module: port.module, index: port.index });
 
   // Carrying a resident: ports and lines take no hover or click
   const blocked = () => !!(hooks.blocked && hooks.blocked());
@@ -349,6 +353,7 @@ export function setupLines(app, hooks) {
   }
 
   async function finish(port) {
+    if (!allowed({ kind: 'line', type: drawing.type, ends: [drawing.start.module, port.module] })) return;
     const oriented = orient(drawing.start, port);
     const forward = oriented.connection.a.module === drawing.start.module && oriented.connection.a.index === drawing.start.index;
     const pivots = drawing.points.slice(1).map((point) => [...point]);
@@ -378,10 +383,12 @@ export function setupLines(app, hooks) {
   }
 
   function addPivot() {
+    if (!allowed({ kind: 'bend', type: drawing.type })) return;
     drawing.points.push(drawing.ghost.point);
     drawing.redo = [];
     placedChanged();
     hooks.setStates(null);
+    told({ kind: 'bend', type: drawing.type, bends: drawing.points.length - 1 });
   }
 
   function back() {
@@ -390,9 +397,11 @@ export function setupLines(app, hooks) {
       end();
       return true;
     }
+    if (!allowed({ kind: 'unbend', type: drawing.type })) return true;
     drawing.redo.push(drawing.points.pop());
     placedChanged();
     if (lastEvent) move(lastEvent);
+    told({ kind: 'unbend', type: drawing.type, bends: drawing.points.length - 1 });
     return true;
   }
 
@@ -438,7 +447,7 @@ export function setupLines(app, hooks) {
   }
 
   async function cut() {
-    if (!selected) return;
+    if (!selected || !allowed({ kind: 'cut', type: selected.type })) return;
     const { from, to, manual } = selected.string;
     // With automatic lines on, the two ports also stay unwired
     const wiring = hooks.autoLines() ? cutLine(hooks.wiring(), from, to, selected.type, !!manual) : withCut(hooks.wiring(), from, to, selected.type, !!manual);
@@ -453,6 +462,7 @@ export function setupLines(app, hooks) {
     if (drawing || !enabled() || app.tool) return false;
     const port = nearestPort(event, portsNow());
     const picked = port ? pickUpEnd(hooks.wiring(), port) : null;
+    if (picked && !allowed({ kind: 'pickup-line', port: endOf(port) })) return true;
     const from = picked ? portsNow().find((entry) => endKey(entry) === endKey(picked.from)) : null;
     if (!from || !hooks.holdWiring(picked.wiring)) return false;
     showCard(null);
@@ -468,6 +478,7 @@ export function setupLines(app, hooks) {
     if (!port) return;
     event.stopImmediatePropagation();
     event.preventDefault();
+    if (!allowed({ kind: 'line-start', port: endOf(port), module: port.module, type: stringTypeOf(port.type) })) return;
     // Touch has no hover: a tap shows the card for a moment
     if (event.pointerType === 'touch') {
       cardUntil = performance.now() + CARD_TAP_MS;
@@ -594,7 +605,15 @@ export function setupLines(app, hooks) {
     startFrom(endPoint) {
       if (!enabled()) return;
       const port = portsNow().find((entry) => endKey(entry) === endKey(endPoint));
-      if (port) begin(port);
+      if (port && allowed({ kind: 'line-start', port: endOf(port), module: port.module, type: stringTypeOf(port.type) })) begin(port);
+    },
+    // Port under the pointer among those shown, for hover help
+    portAt: (event) => (enabled() ? nearestPort(event, shownPorts()) : null),
+    // Ports of one module with their tip points, for tutorial marks
+    portsOf: (module) => portsNow().filter((port) => port.module === module).map((port) => ({ ...port, tip: tipOf(port) })),
+    // Ends a line being drawn
+    cancel: () => {
+      if (drawing) end();
     },
     render,
   };

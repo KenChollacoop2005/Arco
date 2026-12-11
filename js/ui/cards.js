@@ -69,6 +69,7 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
   for (const entry of entries) {
     const { card, family } = cardShell(entry);
     const count = entry.count === undefined ? Infinity : entry.count;
+    if (entry.key) card.dataset.key = entry.key;
     card.title = `${categoryLabel(family)}, ${family.group}`;
     card.append(node('span', 'card-count', entry.countLabel || countText(count)));
     if (entry.note) card.append(node('span', 'card-note', entry.note));

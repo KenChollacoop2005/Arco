@@ -105,6 +105,7 @@ import { setupTimePopover } from './ui/timepop.js';
 import { setupArcology } from './ui/arcology.js';
 import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
+import { createTutorialSession } from './tutorial/session.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -316,6 +317,7 @@ const picker = createPicker(canvas, rig, modules, {
   },
   onDouble(id) {
     const box = id ? modules.boxOf(id) : null;
+    if (app.tutorial) app.tutorial.did(box ? { kind: 'frame', id } : { kind: 'home-view' });
     if (box) rig.frame(box);
     else rig.home(false);
   },
@@ -473,6 +475,7 @@ const builder = setupBuild(app, canvas, modules, collectionPanel, {
   idAt: (event) => picker.idAt(event),
   moved: (id, instance) => residents.follow(id, instance),
   rewire: () => rewire(),
+  allow: (action) => !app.tutorial || app.tutorial.allow(action),
 });
 setupSlideovers(app);
 const growTool = setupGrowTool(app, canvas, { pointAt: (event, back) => picker.pointAt(event, back), zone: createZone(view), builder });
@@ -705,6 +708,7 @@ app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
   fits: fitsHome,
+  allow: (action) => !app.tutorial || app.tutorial.allow(action),
   // Arcology cards and drawer: rent while deployed, perk tags
   extraOf: (record) => (arcology && app.mode === 'arcology' ? arcology.cardInfo(record) : null),
   select: (id) => select(id, false),
@@ -850,6 +854,8 @@ async function rewire() {
 const portMarks = createPortMarks(view, () => reducedMotion || query('#skipAnimation').checked);
 const lineTool = setupLines(app, {
   canvas,
+  allow: (action) => !app.tutorial || app.tutorial.allow(action),
+  did: (action) => app.tutorial && app.tutorial.did(action),
   project: (point) => {
     const projected = new THREE.Vector3(...point).project(rig.camera);
     return [projected.x, projected.y];
@@ -1397,6 +1403,11 @@ accountListeners.push(refreshComplete);
 for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', refreshComplete);
 puzzle.submit.addEventListener('click', () => {
   const report = residents.report();
+  // The tutorial's Check scores for its step and records nothing
+  if (app.tutorial) {
+    app.tutorial.check(report);
+    return;
+  }
   if (!app.game || !report || !report.valid || report.puzzle !== app.puzzle) return;
   residentPanel.cancel();
   const game = app.game;
@@ -1512,8 +1523,25 @@ const tutorial = setupTutorial(api, {
   reducedMotion: () => reducedMotion,
 });
 const dailyChosen = () => query('input[name="puzzleKind"][value="daily"]').checked;
+// Guided tutorial in the game, on its own puzzle world
+const tutorialSession = createTutorialSession(app, {
+  puzzleUi: puzzle,
+  builder,
+  residents,
+  rig,
+  modules,
+  canvas,
+  lines: lineTool,
+  select: (id) => select(id, false),
+  setMode,
+  hideTitle: () => {
+    if (titleScreen.isOpen()) titleScreen.hide();
+  },
+  copy: COPY.tutor,
+});
+app.tutorialSession = tutorialSession;
 const offerTutorial = () => {
-  if (app.mode === 'puzzle' && !titleScreen.isOpen() && !phoneCard.isShown()) tutorial.maybeShow({ daily: dailyChosen() });
+  if (app.mode === 'puzzle' && !app.tutorial && !titleScreen.isOpen() && !phoneCard.isShown()) tutorial.maybeShow({ daily: dailyChosen() });
 };
 app.modeListeners.push(offerTutorial);
 for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', offerTutorial);

@@ -208,7 +208,9 @@ export function setupPuzzle(app, hooks) {
       if (hooks.flagLine) hooks.flagLine(!state.ready && state.problem === 'bad-wire' && state.detail ? state.detail.points : null);
     }
     const label = submitLabel(current ? report : null, app.showingPar);
-    submit.textContent = label.text;
+    // A world may name the button its own way, such as Check
+    const own = externals.has(app.world) ? externals.get(app.world).check : null;
+    submit.textContent = own ? (label.blocked ? own.blocked.replace('{reason}', label.text.slice(label.text.indexOf(':') + 1).trim()) : own.label) : label.text;
     submit.classList.toggle('is-blocked', label.blocked);
   }
 
@@ -216,8 +218,8 @@ export function setupPuzzle(app, hooks) {
     parked.set(app.world, { build: hooks.builder.snapshot(), records: hooks.residents.list(), stream: app.stream || null });
   }
 
-  // Shows one world: its build, history, residents and tray
-  function apply(world) {
+  // Shows one world: its build, history, residents and tray; only: ids that build in
+  function apply(world, only = null) {
     const state = parked.get(world) || { build: EMPTY_BUILD, records: [], stream: null };
     app.world = world;
     const external = externals.get(world);
@@ -230,7 +232,7 @@ export function setupPuzzle(app, hooks) {
     app.stream = state.stream;
     refreshTray(state.build.modules);
     hooks.residents.setRecords(state.records, state.build.modules);
-    hooks.showBuild(state.build.modules);
+    hooks.showBuild(state.build.modules, only ? { only } : {});
     renderIntro();
     renderSubmit();
     for (const listener of gameListeners) listener(app.game);
@@ -239,11 +241,11 @@ export function setupPuzzle(app, hooks) {
   }
 
   // A par on show is dropped, never parked; the player's build is already parked
-  function show(world) {
+  function show(world, only = null) {
     if (app.showingPar) app.showingPar = false;
     else if (world === app.world) return;
     else park();
-    apply(world);
+    apply(world, only);
   }
 
   // Par layout builds in on top of the site, every piece locked
@@ -344,6 +346,8 @@ export function setupPuzzle(app, hooks) {
   // Puzzle tab: the chosen kind, loaded on first visit
   let entered = false;
   function enter() {
+    // A guided run holds the tab with its own world
+    if (app.tutorial) return;
     // The tray is the main tool here, so Build opens on the first visit
     if (!entered) query('#buildDrawer').open = true;
     entered = true;
@@ -407,11 +411,12 @@ export function setupPuzzle(app, hooks) {
     showPar,
     thumbOf,
     // Shows another screen's world: its stand-in puzzle, tray, build and residents
-    openWorld(world, { puzzle, tray, build, records, plinth = null, stream = null }) {
-      externals.set(world, { puzzle, tray, plinth });
+    // check: {label, blocked} names Submit for this world; only: ids that build in
+    openWorld(world, { puzzle, tray, build, records, plinth = null, stream = null, check = null, only = null }) {
+      externals.set(world, { puzzle, tray, plinth, check });
       parked.set(world, { build, records, stream });
       if (app.world === world) app.world = null;
-      show(world);
+      show(world, only);
     },
     // Shows a world opened before, as it was parked; false when there is none
     showWorld(world) {

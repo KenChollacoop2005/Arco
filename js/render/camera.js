@@ -295,6 +295,18 @@ export function createCameraRig(canvas, reducedMotion) {
       following = false;
       moveTo(currentDirection(), clampZoom(Math.max(1, (span * FRAME_FILL) / size)), center, false);
     },
+    // Where the camera looks from, or is gliding to: direction, zoom and target
+    pose() {
+      if (tween) return { direction: tween.toDirection.toArray(), zoom: tween.toZoom, target: tween.toTarget.toArray() };
+      return { direction: currentDirection().toArray(), zoom: currentZoom(), target: controls.target.toArray() };
+    },
+    // Glides to a pose; azimuth and elevation in degrees stand in for a direction
+    glideTo(pose, immediate = false) {
+      following = false;
+      const direction = pose.direction ? new THREE.Vector3(...pose.direction) : viewDirection(pose.azimuth ?? CAMERA_AZIMUTH_DEG, pose.elevation ?? CAMERA_ELEVATION_DEG);
+      const target = pose.target ? new THREE.Vector3(...pose.target) : new THREE.Vector3(0, 0, targetHeight());
+      moveTo(direction, clampZoom(pose.zoom ?? 1), target, immediate);
+    },
     update(delta) {
       let moving = false;
       if (tween) {

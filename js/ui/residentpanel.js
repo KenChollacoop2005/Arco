@@ -42,6 +42,8 @@ export function setupResidentPanel(app, residents, hooks) {
   let pressed = null;
   let placing = null;
   const boxStatus = query('#residentsStatus');
+  // A guided run may refuse picking up, housing or moving someone
+  const allowed = (action) => !hooks.allow || hooks.allow(action);
   const peek = document.createElement('p');
   peek.className = 'score-peek';
   peek.hidden = true;
@@ -86,7 +88,7 @@ export function setupResidentPanel(app, residents, hooks) {
     moveButton.disabled = record.home === null || !!placing;
     backButton.disabled = record.home === null || !!placing;
     // Daily residents join the Collection only through the server's offers
-    query('#residentSave').hidden = (app.mode === 'puzzle' && app.world === 'daily') || app.mode === 'arcology';
+    query('#residentSave').hidden = (app.mode === 'puzzle' && app.world === 'daily') || app.mode === 'arcology' || !!app.tutorial;
   }
 
   function render() {
@@ -170,6 +172,7 @@ export function setupResidentPanel(app, residents, hooks) {
       (placing.mode === 'place' ? boxStatus : status).textContent = COPY.residentNoRoom;
       return true;
     }
+    if (!allowed({ kind: 'house', resident: placing.id, home: id })) return true;
     const record = recordOf(placing.id);
     stop();
     boxStatus.textContent = '';
@@ -203,7 +206,7 @@ export function setupResidentPanel(app, residents, hooks) {
     }
     if (record.home === null) {
       residents.select(record.id);
-      start(record, 'place');
+      if (allowed({ kind: 'pick-resident', resident: record.id })) start(record, 'place');
       return;
     }
     cancel();
@@ -212,7 +215,7 @@ export function setupResidentPanel(app, residents, hooks) {
 
   // Dragging an unplaced card starts placing without redrawing the list
   function drag(record) {
-    if (record.home !== null) return;
+    if (record.home !== null || !allowed({ kind: 'pick-resident', resident: record.id })) return;
     start(record, 'place', true);
   }
 
@@ -235,7 +238,7 @@ export function setupResidentPanel(app, residents, hooks) {
   // Back to tray: unplaced again, in the Residents box
   backButton.addEventListener('click', () => {
     const record = recordOf(residents.selected());
-    if (!record || record.home === null || placing) return;
+    if (!record || record.home === null || placing || !allowed({ kind: 'unhouse', resident: record.id })) return;
     if (!residents.assign(record.id, null)) return;
     status.textContent = '';
     boxStatus.textContent = `${record.name} ${COPY.residentBackDone}`;
@@ -243,7 +246,7 @@ export function setupResidentPanel(app, residents, hooks) {
   });
   moveButton.addEventListener('click', () => {
     const record = recordOf(residents.selected());
-    if (record && record.home !== null) start(record, 'move');
+    if (record && record.home !== null && allowed({ kind: 'move-resident', resident: record.id })) start(record, 'move');
   });
   hooks.canvas.addEventListener('pointermove', hover);
   hooks.canvas.addEventListener('pointerleave', () => {
@@ -276,6 +279,10 @@ export function setupResidentPanel(app, residents, hooks) {
   // A moved resident pressed back onto the residents tray leaves their home
   function toTray() {
     const record = recordOf(placing.id);
+    if (record && !allowed({ kind: 'unhouse', resident: record.id })) {
+      cancel();
+      return;
+    }
     stop();
     status.textContent = '';
     if (!record || !residents.assign(record.id, null)) {
@@ -377,7 +384,7 @@ export function setupResidentPanel(app, residents, hooks) {
     // Picks up a housed resident, as Move does
     move(id) {
       const record = recordOf(id);
-      if (!record || record.home === null || placing) return false;
+      if (!record || record.home === null || placing || !allowed({ kind: 'move-resident', resident: id })) return false;
       residents.select(id);
       start(record, 'move');
       return true;

@@ -40,6 +40,9 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   let growing = false;
   const growListeners = [];
   const copyListeners = [];
+  // A guided run may refuse an action; refused ones do nothing here
+  const allowed = (action) => !hooks.allow || hooks.allow(action);
+  const cellOf = (instance) => [instance.x, instance.y, instance.z];
 
   // The wiring tool pauses placing, moving and module keys
   const active = () => (app.mode === 'generate' || app.mode === 'puzzle' || app.mode === 'arcology') && !app.tool;
@@ -77,7 +80,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     const empty = query('#buildEmpty');
     empty.hidden = (emptyText ? list : cards()).length > 0;
     empty.textContent = emptyText || COPY.buildEmpty;
-    renderBuildCards(palette, list, { onPick: pick, onDrag: (entry) => pick(entry, true), onRefuse: (entry) => refuse(entry.refused), pressedKey: picked ? picked.key : '' });
+    renderBuildCards(palette, list, { onPick: (entry) => allowed({ kind: 'pick', key: entry.key }) && pick(entry), onDrag: (entry) => allowed({ kind: 'pick', key: entry.key }) && pick(entry, true), onRefuse: (entry) => refuse(entry.refused), pressedKey: picked ? picked.key : '' });
   }
 
   // A card that cannot be placed now says why
@@ -164,13 +167,16 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
 
   function rotate() {
     if (picked) {
+      if (!allowed({ kind: 'turn', key: picked.key })) return;
       turn = nextRot(turn);
       refreshGhost();
     } else if (app.selection.length === 0) {
       status.textContent = COPY.buildSelectFirst;
     } else {
+      const id = app.selection[app.selection.length - 1];
+      if (!allowed({ kind: 'rotate', id })) return;
       status.textContent = '';
-      report(build.rotate(app.selection[app.selection.length - 1]));
+      report(build.rotate(id));
     }
   }
 
@@ -189,6 +195,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       return;
     }
     const ids = app.selection.slice();
+    if (!allowed({ kind: 'return', ids })) return;
     // A button asks at the button; the Delete key at the selected piece
     const anchor = event && event.currentTarget instanceof Element ? event.currentTarget : (hooks.anchorOf && hooks.anchorOf(ids)) || palette;
     if (!(await removeOk(ids, anchor))) return;
@@ -231,7 +238,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   clearButton.addEventListener('click', async (event) => {
     const at = event.detail > 0 ? { x: event.clientX, y: event.clientY } : clearButton;
     const text = document.body.dataset.mode === 'arcology' ? COPY.confirmClearArcology : COPY.confirmClear;
-    if (build.modules.length === 0 || !(await confirmAt(at, text, COPY.clear))) return;
+    if (build.modules.length === 0 || !allowed({ kind: 'clear' }) || !(await confirmAt(at, text, COPY.clear))) return;
     if (build.clear()) step(true);
   });
   // Back to the last generated or grown structure, as one undo step
@@ -279,6 +286,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     const key = event.key.toLowerCase();
     const command = event.ctrlKey || event.metaKey;
     if (!active() || TYPING_TAGS.includes(event.target.tagName)) return;
+    if (command && (key === 'z' || key === 'y') && moving() === null && !allowed({ kind: 'undo' })) {
+      event.preventDefault();
+      return;
+    }
     // Undo while moving only puts the module back
     if (command && moving() !== null && (key === 'z' || key === 'y')) pick(null);
     else if (command && key === 'z' && !event.shiftKey) step(build.undo());
@@ -305,6 +316,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   // A moved module goes to its new spot, keeping its id and residents
   function placeMoved(ghost) {
     const id = moving();
+    if (ghost.ok && !allowed({ kind: 'move', id, cell: cellOf(ghost.instance), rot: ghost.instance.rot & 3 })) return;
     const result = ghost.ok ? build.move(id, ghost.instance) : ghost;
     if (!result.ok) {
       status.textContent = result.reason;
@@ -352,6 +364,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       refuse(picked.refused);
       return true;
     }
+    if (ghost.ok && !allowed({ kind: 'place', key: picked.key, cell: cellOf(ghost.instance), rot: ghost.instance.rot & 3 })) return true;
     const result = ghost.ok ? build.place(ghost.instance) : ghost;
     if (result.ok) apply(new Set([result.id]));
     else {
@@ -374,6 +387,10 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     event.preventDefault();
     event.stopPropagation();
     if (!tray) {
+      pick(null);
+      return;
+    }
+    if (!allowed({ kind: 'return', ids: [id] })) {
       pick(null);
       return;
     }
@@ -481,6 +498,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     // Shift right-click: back to the tray in a puzzle, deleted in the sandbox; false when refused
     async takeAway(id, point = null) {
       if (!active() || picked) return false;
+      if (!allowed({ kind: 'return', ids: [id] })) return false;
       if (build.isLocked(id) && tray) {
         status.textContent = lockNote(id);
         return false;
@@ -494,6 +512,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     // Right-click on a placed module picks it up to move; false when refused
     lift(id) {
       if (!active() || picked) return false;
+      if (!allowed({ kind: 'lift', id })) return false;
       const result = build.lift(id);
       if (!result.ok) {
         status.textContent = build.isLocked(id) && tray ? lockNote(id) : result.reason;
