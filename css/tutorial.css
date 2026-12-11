@@ -126,7 +126,8 @@
 :root {
   --tut-box: rgba(22, 19, 31, 0.94); /* text box and button fill */
   --tut-text: #f4f1ea; /* text on the dark boxes */
-  --tut-text-soft: #a9a4b5; /* labels and counters */
+  --tut-text-soft: #c4bfd0; /* labels and counters */
+  --tut-ink-shadow: 0 0 2px #000, 0 0 4px rgba(0, 0, 0, 0.8), 0 1px 2px #000; /* frame text readable on a light scene */
   --tut-edge: #8d8899; /* chrome border, the Ponder grey */
   --tut-edge-dim: #48445a; /* disabled border */
   --tut-white: #f4f1ea; /* accent: explanation */
@@ -194,7 +195,7 @@
 .tut-title-icon .cube-top { fill: #dcd6c8; }
 .tut-title-icon .cube-left { fill: #a9a392; }
 .tut-title-icon .cube-right { fill: #c4bead; }
-.tut-title-words { display: grid; gap: 3px; color: var(--tut-text); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.tut-title-words { display: grid; gap: 3px; color: var(--tut-text); text-shadow: var(--tut-ink-shadow); }
 .tut-title-label { font: 400 13px/1.1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tut-text-soft); }
 .tut-title-name { font: 600 28px/1.1 var(--font-ui); }
 .tut-title-count { font: 400 14px/1.2 var(--font-mono); color: var(--tut-text-soft); }
@@ -303,7 +304,7 @@
   justify-items: center;
   gap: 4px;
 }
-.tut-comfy-label { font: 400 11px/1 var(--font-mono); color: var(--tut-text-soft); }
+.tut-comfy-label { font: 400 11px/1 var(--font-mono); color: var(--tut-text-soft); text-shadow: var(--tut-ink-shadow); }
 .tut-comfy-btn[aria-pressed="true"] { border-color: var(--tut-green); color: var(--tut-green); }
 .tut-comfy-btn svg { width: 70%; height: 70%; }
 .tut-comfy-btn svg text { font-size: 13px; }

@@ -36,7 +36,13 @@ const tray = (name) => ({ tray: name });
 const linePorts = (name) => [BASICS_LINES[name].a, BASICS_LINES[name].b].map((end) => ({ port: { piece: LINE_NAMES[end.module], index: end.index } }));
 
 const watch = (chapter, key, focus, extra = {}) => ({ mode: 'watch', focus, bubble: say(chapter, key), ...extra });
-const doStep = (chapter, key, focus, action, extra = {}) => ({ mode: 'do', focus, bubble: say(chapter, key), wait: { action }, ...extra });
+// Exact action line and Nice box from the chapter's copy
+function doStep(chapter, key, focus, action, extra = {}) {
+  const copy = TUTOR_COPY.chapters[chapter];
+  const act = copy.acts && copy.acts[key] ? fill(copy.acts[key]) : '';
+  const nice = copy.nice && copy.nice[key] ? fill(copy.nice[key]) : TUTOR_COPY.niceDefault;
+  return { mode: 'do', focus, bubble: say(chapter, key), act, doneBubble: { text: nice, at: null }, wait: { action }, ...extra };
+}
 
 // A line step: the player draws it between two pulsing ports; the outcome replays it on rewind
 function lineStep(chapter, key, hintKey, name, type, ends, extra = {}) {
@@ -52,8 +58,9 @@ const chapters = [
   {
     id: 'welcome',
     steps: [
-      watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }], wait: { ms: 6000 } }),
-      watch('welcome', 'teach', null, { wait: { ms: 5200 } }),
+      watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }] }),
+      watch('welcome', 'goal', null),
+      watch('welcome', 'teach', null),
       doStep('welcome', 'identifyDo', ui('.tut-identify-btn'), { kind: 'identify', on: true }, { doneBubble: say('welcome', 'identifyDone', piece('home')) }),
     ],
   },
@@ -71,10 +78,13 @@ const chapters = [
     id: 'site',
     steps: [
       watch('site', 'plinth', { plinth: true }, { scene: [{ op: 'camera', home: true }] }),
-      watch('site', 'sitePieces', [piece('podium'), piece('home')], { scene: [{ op: 'site', add: ['podium', 'relay'] }], wait: { ms: 5200 } }),
-      watch('site', 'moveCost', piece('relay'), { wait: { ms: 5200 } }),
+      watch('site', 'grid', { plinth: true }),
+      watch('site', 'sitePieces', [piece('podium'), piece('home')], { scene: [{ op: 'site', add: ['podium', 'relay'] }] }),
+      watch('site', 'anchors', piece('podium')),
+      watch('site', 'canMove', piece('relay')),
+      watch('site', 'moveCost', piece('relay')),
       doStep('site', 'trayDo', ui('#buildDrawer > summary'), { kind: 'drawer', id: 'buildDrawer', open: true }, { scene: [{ op: 'tray', set: { topHome: 1, deck: 1 } }], result: [{ op: 'drawer', id: 'buildDrawer', open: true }] }),
-      watch('site', 'tray', ui('#buildPalette'), { wait: { ms: 5600 } }),
+      watch('site', 'tray', ui('#buildPalette')),
     ],
   },
   {
@@ -82,10 +92,12 @@ const chapters = [
     steps: [
       watch('residents', 'meet', card('r1'), { scene: [{ op: 'drawer', id: 'residentsDrawer', open: true }] }),
       doStep('residents', 'openDo', card('r1'), { kind: 'card', resident: 'r1' }, { allow: [{ kind: 'pick-resident', resident: 'r1' }], result: [{ op: 'card', resident: 'r1' }] }),
-      watch('residents', 'needs', ui('#residentDetail .need-chips'), { wait: { ms: 5200 } }),
+      watch('residents', 'needs', ui('#residentDetail .need-chips')),
+      watch('residents', 'needPoints', ui('#residentDetail .need-chips')),
       watch('residents', 'wants', ui('#residentDetail [data-kind="want"]')),
       watch('residents', 'hates', ui('#residentDetail [data-kind="hate"]')),
       watch('residents', 'dream', ui('#residentDetail [data-kind="dream"]')),
+      watch('residents', 'dreamPoints', ui('#residentDetail [data-kind="dream"]')),
     ],
   },
   {
@@ -93,7 +105,7 @@ const chapters = [
     steps: [
       watch('placing', 'how', tray('deck'), { scene: [{ op: 'drawer', id: 'buildDrawer', open: true }] }),
       doStep('placing', 'placeDo', spot('deck', DECK_FIRST), { kind: 'place', piece: 'deck', cell: DECK_FIRST.cell }, { allow: [{ kind: 'pick', piece: 'deck' }, { kind: 'turn', piece: 'deck' }], hint: hint('placing', 'placeHint'), result: [{ op: 'place', piece: 'deck', cell: DECK_FIRST.cell, rot: DECK_FIRST.rot }] }),
-      watch('placing', 'ghost', piece('deck'), { wait: { ms: 5200 } }),
+      watch('placing', 'ghost', piece('deck')),
       doStep('placing', 'rotateDo', piece('deck'), { kind: 'rotate', piece: 'deck' }, { allow: [{ kind: 'lift', piece: 'deck' }, { kind: 'move', piece: 'deck' }], hint: hint('placing', 'rotateHint'), result: [{ op: 'rotate', piece: 'deck', rot: 1 }] }),
       doStep('placing', 'returnDo', piece('deck'), { kind: 'return', piece: 'deck' }, { hint: hint('placing', 'returnHint'), result: [{ op: 'return', piece: 'deck' }] }),
       watch('placing', 'leftOver', tray('deck')),
@@ -105,18 +117,19 @@ const chapters = [
     steps: [
       watch('housing', 'how', card('r1'), { scene: [{ op: 'camera', home: true }] }),
       doStep('housing', 'houseDo', piece('home'), { kind: 'house', resident: 'r1', home: 'home' }, { allow: [{ kind: 'pick-resident', resident: 'r1' }], hint: hint('housing', 'houseHint'), result: [{ op: 'house', resident: 'r1', home: 'home' }] }),
-      watch('housing', 'notYet', ui('#inspectorBody'), { accent: 'warn', wait: { ms: 5200 } }),
+      watch('housing', 'notYet', ui('#inspectorBody'), { accent: 'warn' }),
     ],
   },
   {
     id: 'water',
     steps: [
       watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher', 'pump'] }, { op: 'camera', pose: { azimuth: 240, elevation: 45, zoom: 1.25 } }] }),
-      watch('water', 'ports', linePorts('catcherHome'), { wait: { ms: 5600 } }),
+      watch('water', 'ports', linePorts('catcherHome')),
       doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
       doStep('water', 'unbendDo', null, { kind: 'unbend' }, { allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
       lineStep('water', 'finishDo', 'lineHint', 'catcherHome', 'water', ['catcher', 'home'], { focus: linePorts('catcherHome')[1] }),
-      watch('water', 'head', [piece('topHome'), piece('catcher')], { accent: 'warn', wait: { ms: 6000 } }),
+      watch('water', 'head', piece('catcher')),
+      watch('water', 'tooHigh', [piece('topHome'), piece('catcher')], { accent: 'warn' }),
       watch('water', 'pump', piece('pump')),
       lineStep('water', 'pumpDo', 'pumpHint', 'catcherPump', 'water', ['catcher', 'pump']),
     ],
@@ -126,7 +139,8 @@ const chapters = [
     steps: [
       watch('power', 'source', piece('turbine'), { scene: [{ op: 'site', add: ['tower', 'turbine'] }, { op: 'camera', pose: { azimuth: 90, elevation: 45, zoom: 1.25 } }] }),
       lineStep('power', 'homeDo', 'homeHint', 'turbineHome', 'power', ['turbine', 'home']),
-      watch('power', 'reach', piece('relay'), { wait: { ms: 6000 } }),
+      watch('power', 'reach', piece('turbine')),
+      watch('power', 'relay', piece('relay')),
       lineStep('power', 'pumpDo', 'pumpHint', 'turbinePump', 'power', ['turbine', 'pump']),
       lineStep('power', 'liftDo', 'liftHint', 'pumpTop', 'water', ['pump', 'topHome']),
       lineStep('power', 'topDo', 'topHint', 'turbineTop', 'power', ['turbine', 'topHome']),
@@ -135,9 +149,10 @@ const chapters = [
   {
     id: 'wants',
     steps: [
-      watch('wants', 'arrive', card('r2'), { scene: [{ op: 'residents', add: ['r2'] }, { op: 'camera', home: true }], wait: { ms: 5600 } }),
+      watch('wants', 'arrive', card('r2'), { scene: [{ op: 'residents', add: ['r2'] }, { op: 'camera', home: true }] }),
       doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
-      watch('wants', 'noise', piece('relay'), { accent: 'warn', wait: { ms: 5600 } }),
+      watch('wants', 'neighbour', piece('home')),
+      watch('wants', 'noise', piece('relay'), { accent: 'warn' }),
       doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { scene: [{ op: 'tray', set: { market: 1 } }, { op: 'camera', pose: { azimuth: 90, elevation: 65, zoom: 1.25 } }], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
       doStep('wants', 'moveDo', spot('relay', S.relayMove), { kind: 'move', piece: 'relay', cell: S.relayMove.cell }, { allow: [{ kind: 'lift', piece: 'relay' }, { kind: 'turn' }], hint: hint('wants', 'moveHint'), result: [{ op: 'move', piece: 'relay', cell: S.relayMove.cell }] }),
       watch('wants', 'worth', piece('relay')),
@@ -147,16 +162,18 @@ const chapters = [
     id: 'standing',
     steps: [
       watch('standing', 'hanging', piece('deck'), { accent: 'warn', scene: [{ op: 'place', piece: 'deck', cell: S.deckHanging.cell, rot: S.deckHanging.rot }, { op: 'camera', frame: 'deck' }] }),
-      watch('standing', 'blocked', ui('#puzzleSubmit'), { accent: 'warn', wait: { ms: 5200 } }),
+      watch('standing', 'blocked', ui('#puzzleSubmit'), { accent: 'warn' }),
       doStep('standing', 'fixDo', spot('deck', S.deck), { kind: 'report', stable: true }, { scene: [{ op: 'camera', pose: { azimuth: 90, elevation: 65, zoom: 1.25 } }], allow: [{ kind: 'lift', piece: 'deck' }, { kind: 'move', piece: 'deck', cell: S.deck.cell }, { kind: 'turn', piece: 'deck' }, { kind: 'rotate', piece: 'deck' }, { kind: 'return', piece: 'deck' }], hint: hint('standing', 'fixHint'), doneBubble: say('standing', 'fixed', piece('home')), result: [{ op: 'move', piece: 'deck', cell: S.deck.cell, rot: S.deck.rot }] }),
     ],
   },
   {
     id: 'score',
     steps: [
-      watch('score', 'bar', ui('#scoreTab'), { scene: [{ op: 'camera', home: true }], wait: { ms: 5200 } }),
-      watch('score', 'earns', ui('#scoreTab'), { wait: { ms: 5600 } }),
+      watch('score', 'bar', ui('#scoreTab'), { scene: [{ op: 'camera', home: true }] }),
+      watch('score', 'earns', ui('#scoreTab')),
+      watch('score', 'costs', ui('#scoreTab'), { accent: 'warn' }),
       watch('score', 'happy', card('r1')),
+      watch('score', 'happyMeans', card('r1')),
       doStep('score', 'gardenDo', spot('garden', S.garden), { kind: 'place', piece: 'garden', cell: S.garden.cell }, { scene: [{ op: 'tray', set: { garden: 1 } }], allow: [{ kind: 'pick', piece: 'garden' }, { kind: 'turn', piece: 'garden' }], hint: hint('score', 'gardenHint'), result: [{ op: 'place', piece: 'garden', cell: S.garden.cell }] }),
       doStep('score', 'checkDo', ui('#puzzleSubmit'), { kind: 'check', beaten: true }, { allow: [{ kind: 'check' }], hint: hint('score', 'checkHint'), doneBubble: say('score', 'beaten', ui('#scoreTab')) }),
     ],
@@ -164,7 +181,7 @@ const chapters = [
   {
     id: 'ready',
     steps: [
-      watch('ready', 'recap', null, { wait: { ms: 7000 } }),
+      watch('ready', 'recap', null),
       {
         mode: 'watch',
         final: true,

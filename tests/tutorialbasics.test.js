@@ -66,6 +66,25 @@ test('twelve chapters: each opens by watching, every hands-on step waits on an a
   assert.deepEqual(last.actions.map((entry) => entry.id), ['daily', 'menu']);
 });
 
+test('every box is short: two sentences at most, and each hands-on step names its exact action', () => {
+  const MAX_TEXT = 90; // characters in one box
+  const MAX_ACT = 50; // characters in the action line
+  for (const chapter of BASICS_TUTORIAL.chapters) {
+    for (const step of chapter.steps) {
+      const texts = [step.bubble && step.bubble.text, step.doneBubble && step.doneBubble.text, step.hint].filter(Boolean);
+      for (const text of texts) {
+        assert.ok(text.length <= MAX_TEXT, `${chapter.id}: ${text}`);
+        assert.ok(text.split(/[.?!](?:\s|$)/).filter((part) => part.trim()).length <= 2, `${chapter.id}: ${text}`);
+        assert.ok(!/[\u2013\u2014{}]/.test(text), `${chapter.id}: ${text}`);
+      }
+      if (step.mode === 'do') {
+        assert.ok(step.act && step.act.length <= MAX_ACT, `${chapter.id}: ${step.act}`);
+        assert.ok(step.doneBubble && step.doneBubble.text, `${chapter.id} has a Nice box`);
+      }
+    }
+  }
+});
+
 test('the tutorial never reaches stats, the Daily, the board or the server', () => {
   const folder = new URL('../js/tutorial/', import.meta.url);
   for (const file of readdirSync(folder)) {
