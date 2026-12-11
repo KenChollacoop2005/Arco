@@ -16,7 +16,7 @@ import { pourPaths } from '../js/core/falls.js';
 import { stringContext } from '../js/core/strings.js';
 import { streamFrom } from '../js/core/stream.js';
 import { basicById } from '../js/core/arcology.js';
-import { ARCOLOGY_BASIC } from '../js/config.js';
+import { ARCOLOGY_BASIC, HUMAN_MM, HUMAN_SHARES } from '../js/config.js';
 import { generatePuzzle, layoutModules } from '../js/core/puzzle.js';
 import { getRapier, getSolids } from './helpers.js';
 
@@ -293,41 +293,51 @@ test('a raised arch over full modules takes the plinth look, over anything else 
   }
 });
 
-test('under a plinth-look arch: a seeded door in a reveal on one pier, never at a port, and clutter along both piers with the middle clear', () => {
-  let doors = 0;
+test('under a plinth-look arch: the same human-scale door on every width below the springing, never at a port; clutter anywhere but the middle path, the door and ports, never overlapping or under the curve', () => {
+  const doorTall = HUMAN_MM * HUMAN_SHARES.door;
+  const kinds = new Set();
   for (const fp of FAMILIES.archway.footprints) {
     for (let seed = 1; seed <= 30; seed++) {
       const variant = normalizeVariant({ family: 'archway', fp, h: 1, seed: seed * 131, mask: 0, roof: false });
-      const { ops, kit } = buildRecipe(variant, undefined, { forms: true });
-      const drawnBoxes = ops.filter((op) => ['woodStub', 'timberStub', 'darkStub', 'steelStub', 'rustStub', 'concreteStub'].includes(op.group));
-      const leaf = ops.filter((op) => op.group === 'woodStub' && op.shape.kind === 'box' && op.shape.max[2] - op.shape.min[2] > 3.9);
-      const reveal = ops.filter((op) => op.group === 'concreteStub');
-      if (reveal.length) {
-        doors++;
-        assert.equal(reveal.length, 3, `${fp} seed ${seed} jambs and head`);
-        assert.ok(ops.filter((op) => op.group === 'darkStub' && op.shape.kind === 'box' && op.shape.max[1] - op.shape.min[1] > 2).length >= 2, `${fp} seed ${seed} two strap hinges`);
+      const { ops, kit, anchors } = buildRecipe(variant, undefined, { forms: true });
+      const name = `${fp} seed ${seed}`;
+      // One door, the same size everywhere, standing on the floor
+      const { door } = anchors;
+      assert.ok(door, `${name} door`);
+      assert.ok(Math.abs(door.tall - doorTall) < 1e-9 && Math.abs(door.half * 2 - HUMAN_MM * HUMAN_SHARES.doorWide) < 1e-9, `${name} door size`);
+      const leaf = ops.find((op) => op.group === 'woodStub' && op.shape.kind === 'box' && Math.abs(op.shape.max[2] - doorTall) < 1e-9 && op.shape.min[2] === 0);
+      assert.ok(leaf, `${name} door leaf`);
+      // The door's reveal head stays under the springing: the pier face is solid up to there
+      const reveal = ops.filter((op) => op.group === 'concreteStub' && op.shape.max[2] > doorTall);
+      for (const op of reveal) assert.ok(op.shape.max[2] <= kit.H - 6 - 1e-9, `${name} reveal under the band`);
+      const path = [kit.W / 2 - 0.2 * 25, kit.W / 2 + 0.2 * 25];
+      const items = anchors.clutter;
+      for (const [index, item] of items.entries()) {
+        kinds.add(item.kind);
+        assert.ok(item.x1 <= path[0] + 1e-9 || item.x0 >= path[1] - 1e-9, `${name} ${item.kind} in the path`);
+        assert.ok(item.y0 >= kit.inset && item.y1 <= kit.D - kit.inset, `${name} ${item.kind} under the arch`);
+        // In front of the door stays clear
+        const outX = door.side === 0 ? [door.x, door.x + 1.4 + door.half * 2] : [door.x - 1.4 - door.half * 2, door.x];
+        const blocks = item.x1 > outX[0] && item.x0 < outX[1] && item.y1 > door.y - door.half && item.y0 < door.y + door.half;
+        assert.ok(!blocks, `${name} ${item.kind} blocks the door`);
+        for (const other of items.slice(index + 1)) assert.ok(item.x1 <= other.x0 || other.x1 <= item.x0 || item.y1 <= other.y0 || other.y1 <= item.y0, `${name} ${item.kind} overlaps ${other.kind}`);
       }
-      // The middle third of the opening stays clear for its whole depth
-      const span = kit.W - 2 * (kit.inset + 4.5);
-      const mid = [kit.W / 2 - span / 6, kit.W / 2 + span / 6];
-      for (const op of drawnBoxes) {
-        const [low, high] = op.shape.kind === 'box' ? [op.shape.min[0], op.shape.max[0]] : [op.shape.center[0] - op.shape.radiusLow, op.shape.center[0] + op.shape.radiusLow];
-        assert.ok(high <= mid[0] || low >= mid[1], `${fp} seed ${seed} ${op.group} in the walkway`);
+      // Every drawn piece stands on the floor or on another piece, never in the path
+      for (const op of ops.filter((entry) => ['woodStub', 'timberStub', 'darkStub', 'steelStub', 'rustStub', 'clothTeal', 'accentRed', 'signGreen', 'mossDeep', 'mossOlive', 'mossYellow'].includes(entry.group))) {
+        const xs = op.shape.kind === 'box' ? [op.shape.min[0], op.shape.max[0]] : op.shape.kind === 'cyl' ? [op.shape.center[0] - op.shape.radiusLow, op.shape.center[0] + op.shape.radiusLow] : [Math.min(...op.shape.poly.map(([x]) => x)), Math.max(...op.shape.poly.map(([x]) => x))];
+        assert.ok(xs[1] <= path[0] + 1e-6 || xs[0] >= path[1] - 1e-6, `${name} ${op.group} reaches the path`);
       }
-      assert.ok(drawnBoxes.length > 6, `${fp} seed ${seed} has clutter`);
+      // A port where the door was moves the door
+      const at = [door.x, door.y, 2];
+      const moved = buildRecipe(variant, undefined, { forms: true, ports: [{ position: at }] }).anchors;
+      assert.ok(!moved.door || Math.abs(moved.door.y - at[1]) > door.half + 0.8 + 1.5 - 1e-9 || moved.door.side !== door.side, `${name} door at a port`);
+      for (const item of moved.clutter) assert.ok(item.x1 < at[0] - 1.5 || item.x0 > at[0] + 1.5 || item.y1 < at[1] - 1.5 || item.y0 > at[1] + 1.5, `${name} ${item.kind} at a port`);
       // Nothing drawn under it in the air or over water
       for (const av of [ARCH_OVER_WATER, ARCH_IN_AIR]) {
-        const other = buildRecipe({ ...variant, av, wet: av === ARCH_OVER_WATER ? 1 : undefined }, undefined, { forms: true }).ops;
-        assert.ok(!other.some((op) => op.group === 'concreteStub' || op.group === 'woodStub'), `${fp} look ${av} no door`);
-      }
-      // A port on the door's face moves the door
-      if (reveal.length) {
-        const head = reveal.find((op) => op.shape.max[1] - op.shape.min[1] < 5 && op.shape.max[2] - op.shape.min[2] < 1);
-        const at = [(head.shape.min[0] + head.shape.max[0]) / 2, (head.shape.min[1] + head.shape.max[1]) / 2, 2];
-        const moved = buildRecipe(variant, undefined, { forms: true, ports: [{ position: at }] }).ops.filter((op) => op.group === 'concreteStub');
-        for (const op of moved) assert.ok(op.shape.max[1] < at[1] - 1.5 || op.shape.min[1] > at[1] + 1.5 || Math.abs((op.shape.min[0] + op.shape.max[0]) / 2 - at[0]) > 2.5, `${fp} seed ${seed} door at a port`);
+        const other = buildRecipe({ ...variant, av, wet: av === ARCH_OVER_WATER ? 1 : undefined }, undefined, { forms: true });
+        assert.ok(!other.anchors.door && !other.ops.some((op) => op.group === 'woodStub'), `${fp} look ${av} no door`);
       }
     }
   }
-  assert.ok(doors > 60, `doors ${doors}`);
+  for (const kind of ['crate', 'barrel', 'planter', 'booth', 'table', 'bench']) assert.ok(kinds.has(kind), `some ${kind}`);
 });
