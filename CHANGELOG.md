@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.15 (Dec 10, 2026)
+
+- The notebook and trowel in the Arcology corner are two and a half times bigger, and the stray line on the trowel blade is gone.
+- The Field Journal cover and headings use the plain UI typeface instead of handwriting.
+- Opening the journal no longer fades: the notebook lands on the right half of the book at full size and its cover swings open. Closing runs the same way back.
+- Your Arcology shows "Click a module to inspect it" again, with Modules and Housed residents as rows.
+- Collection crop cards are the size of resident cards and show the picture, the tier and the grow time.
+- The par flag on the score bar is green.
+
 ## 0.4.14 (Dec 10, 2026)
 
 - Main menu: Daily puzzle, Arcology, Collection, How to play. After today's Daily it shows the time to the next one.
