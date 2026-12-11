@@ -22,6 +22,7 @@ export const TUTOR_COPY = {
   checkReady: 'Ready to check',
   stepOf: 'Step {number} of {count}',
   timelineLocked: 'Finish the steps before this one first.',
+  previewHead: '{number} · {title}, step {step}',
   // How to play: the basics block above the quick reference cards
   howTo: {
     title: 'Learn the basics',

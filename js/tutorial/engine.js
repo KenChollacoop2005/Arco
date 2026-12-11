@@ -191,6 +191,16 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
   return {
     state,
     steps,
+    // Share of the current step's time gone, 0 to 1; hands-on steps sit at 0 until done
+    progress() {
+      const step = current();
+      if (!step || ended) return 0;
+      if (doneHere) return 1;
+      const total = stepTime(step, comfyOn);
+      if (!Number.isFinite(total) || total <= 0) return 0;
+      const left = timer !== null ? Math.max(0, timerEnds - clock.now()) : timerLeft > 0 ? timerLeft : total;
+      return Math.min(1, Math.max(0, 1 - left / total));
+    },
     // Begins at a step, the scene played forward to it
     start(at = 0) {
       ended = false;

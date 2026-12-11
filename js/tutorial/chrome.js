@@ -1,4 +1,5 @@
 import { createIdentify } from './identify.js';
+import { createTimeline } from './timeline.js';
 
 const EXIT_NOTE_MS = 4200; // the come-back note stays this long
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -56,9 +57,7 @@ export function createTutorialChrome(session, hooks) {
   title.append(titleIcon, titleWords);
 
   const bar = node('div', 'tut-chrome tut-bar');
-  const timeline = node('div', 'tut-timeline');
-  timeline.setAttribute('role', 'group');
-  timeline.setAttribute('aria-label', copy.timeline);
+  const timeline = createTimeline({ copy, run: () => session.run(), seek: (target) => session.run() && session.run().jump(target) });
   const buttons = node('div', 'tut-buttons');
   const prev = squareButton('tut-prev', 'prev', 'A', copy.prev, () => session.run().prev());
   const exit = squareButton('tut-exit', 'exit', 'Esc', copy.exit, () => hooks.exit('exit'));
@@ -72,7 +71,7 @@ export function createTutorialChrome(session, hooks) {
   const replay = squareButton('tut-replay', 'replay', 'S', copy.replay, () => session.run().replayChapter());
   const next = squareButton('tut-next', 'next', 'D', copy.next, () => session.run().next());
   buttons.append(prev, exit, identifyButton, play, replay, next);
-  bar.append(timeline, buttons);
+  bar.append(timeline.element, buttons);
   const comfy = squareButton('tut-comfy-btn', 'comfy', '', copy.comfy, () => session.run().setComfy(!session.run().state().comfy));
   comfy.setAttribute('aria-pressed', 'false');
   const comfyWrap = node('div', 'tut-chrome tut-comfy');
@@ -96,50 +95,12 @@ export function createTutorialChrome(session, hooks) {
     },
   });
 
-  // Timeline: a block per chapter, a tick per step; ticks reached can be pressed
-  let built = 0;
-  function buildTimeline(state) {
-    timeline.replaceChildren();
-    state.chapters.forEach((chapter, chapterIndex) => {
-      const block = node('div', 'tut-chapter');
-      block.style.flexGrow = String(chapter.steps.length);
-      block.title = chapter.title;
-      block.dataset.chapter = String(chapterIndex);
-      const start = session.run().chapterStart(chapterIndex);
-      chapter.steps.forEach((step, inChapter) => {
-        const tick = node('button', 'tut-tick');
-        tick.type = 'button';
-        tick.dataset.index = String(start + inChapter);
-        tick.setAttribute('aria-label', fill(copy.stepOf, { number: inChapter + 1, count: chapter.steps.length }));
-        tick.addEventListener('click', () => {
-          const target = start + inChapter;
-          if (target <= session.run().state().reached) session.run().jump(target);
-        });
-        block.append(tick);
-      });
-      timeline.append(block);
-    });
-    built = state.steps.length;
-  }
-
   function render(state) {
     if (!state || !state.step) return;
-    if (built !== state.steps.length) buildTimeline(state);
+    timeline.render(state);
     const chapter = state.chapters[state.chapter];
     titleName.textContent = fill(copy.chapterTitle, { number: state.chapter + 1, title: chapter.title });
     titleCount.textContent = fill(copy.stepOf, { number: state.step.inChapter + 1, count: chapter.steps.length });
-    for (const tick of timeline.querySelectorAll('.tut-tick')) {
-      const index = Number(tick.dataset.index);
-      tick.classList.toggle('is-current', index === state.index);
-      tick.classList.toggle('is-reached', index <= state.reached);
-      tick.disabled = index > state.reached;
-      tick.title = index > state.reached ? copy.timelineLocked : '';
-    }
-    for (const block of timeline.querySelectorAll('.tut-chapter')) {
-      const index = Number(block.dataset.chapter);
-      block.classList.toggle('is-current', index === state.chapter);
-      block.classList.toggle('is-past', index < state.chapter);
-    }
     prev.disabled = !state.canPrev;
     next.disabled = !state.canNext;
     setIcon(play, state.playing ? 'pause' : 'play');
@@ -179,6 +140,7 @@ export function createTutorialChrome(session, hooks) {
     element: bar,
     remove() {
       identify.remove();
+      timeline.remove();
       window.removeEventListener('keydown', onKey, true);
       title.remove();
       bar.remove();
