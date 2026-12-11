@@ -26,4 +26,9 @@ export function setupLegend(legend) {
   legend.querySelector('summary').addEventListener('click', () => {
     writeSetting(STORAGE_KEY, legend.open ? 'closed' : 'open');
   });
+  // Its height, so a column can end just above it
+  if (typeof ResizeObserver === 'undefined') return;
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--legend-height', `${legend.offsetHeight}px`);
+  }).observe(legend);
 }

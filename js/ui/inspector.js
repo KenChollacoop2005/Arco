@@ -162,6 +162,21 @@ function rows(pairs) {
   return list;
 }
 
+const fillCount = (template, count) => template.replace('{count}', String(count));
+
+// Housed and on notice as text, for the line under Your Arcology
+export function countsParts({ housed, pending }) {
+  return [fillCount(COPY.arcologyHoused, housed), pending > 0 ? fillCount(COPY.arcologyPending, pending) : ''];
+}
+
+// Arcology line: module count, housed and on notice
+function arcologyCounts(moduleCount, counts) {
+  const line = node('p', 'inspector-counts');
+  const [housedText, pendingText] = countsParts(counts);
+  line.append(node('span', '', fillCount(moduleCount === 1 ? COPY.arcologyModule : COPY.arcologyModules, moduleCount)), node('span', 'inspector-housed', housedText), node('span', 'inspector-pending', pendingText));
+  return line;
+}
+
 // Small padlock drawn as an outline
 function lockIcon() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -504,8 +519,10 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   function playStructureView(state) {
     const { structure, checks, printOf, flows } = state;
     const top = node('div', 'inspector-head');
-    top.append(node('p', 'inspector-name', state.arcology ? COPY.inspectorArcology : COPY.structure), node('p', 'inspector-sub', COPY.inspectorNone));
-    top.append(rows([[COPY.modules, String(structure.modules.length)]]));
+    top.append(node('p', 'inspector-name', state.arcology ? COPY.inspectorArcology : COPY.structure));
+    if (state.arcology && state.counts) top.append(arcologyCounts(structure.modules.length, state.counts));
+    top.append(node('p', 'inspector-sub', COPY.inspectorNone));
+    if (!state.arcology || !state.counts) top.append(rows([[COPY.modules, String(structure.modules.length)]]));
     body.append(top);
     supplySection(flows, state.arcology ? state.isPlot || (() => false) : null);
     const advanced = drawer('advanced', COPY.advanced);

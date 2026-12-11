@@ -574,7 +574,8 @@ body[data-mode='collection'] .archive { display: grid; }
 body[data-mode='collection'] .stage,
 body[data-mode='collection'] .column,
 body[data-mode='collection'] .legend { display: none; }
-body[data-mode='arcology'] .legend { left: auto; right: var(--gap); bottom: var(--gap); } /* Arcology: Controls anchored bottom right at every width */
+body[data-mode='arcology'] .legend { left: var(--gap); right: auto; bottom: var(--gap); width: var(--panel-left-width); } /* Arcology: Controls anchored bottom left at every width */
+body[data-mode='arcology'] .column-left { bottom: calc(var(--gap) + var(--legend-height, 40px) + var(--panel-gap)); } /* left drawers end just above Controls */
 .archive {
   --paper: #202224;
   --paper-deep: #17191a;
@@ -1432,8 +1433,10 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-status.is-over .arcology-bar-fill { background: var(--fail); }
 .arcology-status.is-over .arcology-bricks { color: var(--fail); }
 .arcology-bricks { grid-row: 2; font: 800 30px/1 var(--font-wordmark); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.arcology-meta { grid-row: 4; display: flex; gap: 10px; font: 10px var(--font-mono); color: var(--ink-soft); }
-.arcology-pending:not(:empty) { color: var(--fail); }
+/* Your Arcology: modules, housed and on notice on one line */
+.inspector-counts { display: flex; flex-wrap: wrap; margin: -2px 0 6px; font: 12px var(--font-mono); color: var(--ink); }
+.inspector-counts span:not(:empty) + span:not(:empty)::before { content: ' b7'; margin: 0 6px; color: var(--ink-soft); }
+.inspector-pending { color: var(--fail); }
 .arcology-breakdown { position: absolute; top: calc(100% + 8px); left: 50%; width: 260px; transform: translateX(-50%); display: grid; gap: 8px; padding: 12px; background: var(--paper); border: 1px solid var(--ink); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); }
 .arcology-breakdown h3 { margin: 0; font: 600 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 .arcology-breakdown dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font: 12px var(--font-mono); }

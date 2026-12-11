@@ -58,7 +58,7 @@ const buildState = (modules, wiring, stamp, covered, stream = null) => ({
 });
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
-// hooks: api, puzzleUi, builder, residents, collection (saved designs), moduleView, starter(seed), select(id), selected()
+// hooks: api, puzzleUi, builder, residents, collection (saved designs), moduleView, starter(seed), select(id), selected(), countsChanged(counts)
 // hooks.test: module test page options {unlimited, instant}: no locks, Bricks or copy limits
 export function setupArcology(app, hooks) {
   const test = hooks.test || null;
@@ -337,7 +337,10 @@ export function setupArcology(app, hooks) {
     }
   }
 
-  // Top centre: Bricks used of capacity, residents housed, notices pending
+  // Housed and on notice, shown beside the module count
+  const counts = () => ({ housed: housed().length, pending: liveResidents().filter((entry) => entry.notice).length });
+
+  // Top centre: Bricks used of capacity; counts in the inspector line
   function renderStatus() {
     const records = hooks.residents.list();
     const cap = capacity(records);
@@ -345,9 +348,7 @@ export function setupArcology(app, hooks) {
     query('#arcologyBricks').textContent = `${used} / ${cap.total}`;
     query('#arcologyBarFill').style.width = `${Math.min(100, (used / Math.max(1, cap.total)) * 100).toFixed(1)}%`;
     statusWrap.classList.toggle('is-over', used > cap.total);
-    query('#arcologyHoused').textContent = fill(COPY.arcologyHoused, { count: housed(records).length });
-    const pending = liveResidents().filter((entry) => entry.notice).length;
-    query('#arcologyPending').textContent = pending > 0 ? fill(COPY.arcologyPending, { count: pending }) : '';
+    hooks.countsChanged && hooks.countsChanged(counts());
     if (!breakdown.hidden) renderBreakdown();
     renderPerks();
   }
@@ -790,5 +791,6 @@ export function setupArcology(app, hooks) {
       growTick();
     },
     state: () => data,
+    counts,
   };
 }

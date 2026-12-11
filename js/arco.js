@@ -28,7 +28,7 @@ import { shownLights } from './core/lights.js';
 import { worldBodies } from './core/pipes.js';
 import { portStem, tipEnds, playablePort } from './core/portview.js';
 import { createPortMarks } from './render/portmarks.js';
-import { createInspector } from './ui/inspector.js';
+import { createInspector, countsParts } from './ui/inspector.js';
 import { setupExport } from './ui/exportpanel.js';
 import { setupCollection } from './ui/collection.js';
 import { confirmAt, confirmWithCheck } from './ui/confirm.js';
@@ -276,7 +276,7 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), printDrawer: query('#printDrawer') }, selected);
+  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -1170,6 +1170,14 @@ arcology = setupArcology(app, {
   select: (id) => select(id, false),
   selected: selectedModule,
   goArcology: () => setMode('arcology'),
+  // Housed and on notice update the inspector line in place
+  countsChanged(counts) {
+    const line = query('.inspector-counts');
+    if (!line) return;
+    const [housedText, pendingText] = countsParts(counts);
+    line.querySelector('.inspector-housed').textContent = housedText;
+    line.querySelector('.inspector-pending').textContent = pendingText;
+  },
   test: moduleTestRoute ? moduleTestOptions : null,
 });
 app.analysisListeners.push(() => arcology.refreshSupply());

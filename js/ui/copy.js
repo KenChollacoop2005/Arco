@@ -866,6 +866,8 @@ export const COPY = {
   arcologyClearRent: 'The build needs their rent. Taking everyone out would leave {used} used of {total}.', // draft
   arcologyBricksLabel: 'Bricks',
   arcologyHoused: '{count} housed',
+  arcologyModules: '{count} modules', // draft: module count beside housed in Your Arcology
+  arcologyModule: '{count} module',
   arcologyPending: '{count} on notice',
   arcologyBreakdownTitle: 'Where the Bricks come from',
   arcologyBase: 'Base allowance',
