@@ -47,6 +47,10 @@ test('the drawn wheel dips 15 to 20% into the water, its supports and housing st
     const housing = ops.find((op) => op.group === 'concreteStub').shape;
     const onFace = port.position.every((value, axis) => value >= housing.min[axis] - 1e-6 && value <= housing.max[axis] + 1e-6);
     assert.ok(onFace, `seed ${seed} port ${port.position} on the housing`);
+    const across = port.normal[1] !== 0 ? 0 : 1;
+    // Centred, unless an end-face port sits at the channel edge
+    const atEdge = across === 1 && Math.abs(Math.abs(port.position[1] - kit.D / 2) - STREAM_CHANNEL_MM / 2) < 1.2;
+    for (const axis of atEdge ? [2] : [across, 2]) assert.ok(Math.abs((housing.min[axis] + housing.max[axis]) / 2 - port.position[axis]) < 1e-6, `seed ${seed} port centred on the housing, axis ${axis}`);
     // Paddles: evenly spaced, 12 to 16 of them
     const paddles = ops.filter((op) => op.group === 'wheelTimber' && op.shape.kind === 'prism' && op.shape.poly.length === 4 && Math.abs(op.shape.to - op.shape.from) > 9);
     assert.ok(paddles.length >= 12 && paddles.length <= 16, `seed ${seed} paddles ${paddles.length}`);

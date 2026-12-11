@@ -46,8 +46,8 @@ const WHEEL_HUB_MM = [1.5, 0.6]; // hub radius, axle radius
 const WHEEL_ROUND = 48; // ring pieces round the wheel
 const WHEEL_FRAME_MM = [0.45, 1.2, 0.9, 1.4]; // support post half size, post offset along the flow, cross beam depth, post top past the axle
 const WHEEL_EDGE_MM = [7, 1.4]; // channel half width and edging stone width, as the stream
-const WHEEL_BOX_MM = [3, 3.5, 8, 0.3]; // housing half width, depth, least height, cap overhang
-const WHEEL_BOX_ABOVE_MM = 2.5; // housing rises this far past its port
+const WHEEL_BOX_MM = [3, 3.5, 1.2, 0.3]; // housing half width, depth, least half width, cap overhang
+const WHEEL_BOX_ABOVE_MM = 2.5; // housing rises at least this far past its port
 const WHEEL_CHURN_MM = [0.25, 0.9, 0.04]; // churn blob radius range, lift over the water
 const WHEEL_CHURN_BLOBS = 9; // churn blobs where the paddles dip in
 const WHEEL_PRINT = { concrete: 'printConcrete', steel: 'printSteel', wheel: 'printWheel' }; // printed body groups, never drawn
@@ -320,17 +320,23 @@ function timberWheel(kit) {
 // Small concrete housing beside the channel, on the wheel's power port; the port itself never moves
 function housingBox(kit, channelLow, channelHigh, postsFrom, postsTo) {
   const port = kit.ports.find((spot) => spot.type === 'power') || { position: [kit.W / 2 + 6, kit.clear, 6], normal: [0, -1, 0] };
-  const [half, deep, least, cap] = WHEEL_BOX_MM;
+  const [wide, deep, least, cap] = WHEEL_BOX_MM;
   const [x, y, z] = port.position;
   const [normalX, normalY] = port.normal;
   const [, edge] = WHEEL_EDGE_MM;
-  const top = Math.max(least, z + WHEEL_BOX_ABOVE_MM);
-  const room = 0.5; // the box reaches just past its port along the face
+  // Centred on the port: as high over it as under it
+  const top = Math.max(2 * z, z + WHEEL_BOX_ABOVE_MM);
+  // Narrower near a cell edge, so the port stays in the middle
+  const along = normalY !== 0 ? x : y;
+  const span = normalY !== 0 ? kit.W : kit.D;
+  // On an end face it also stops at the channel edge
+  const toChannel = normalY !== 0 ? wide : y < kit.D / 2 ? channelLow - y : y - channelHigh;
+  const half = Math.max(least, Math.min(wide, toChannel, along - kit.clear, span - kit.clear - along));
   let low;
   let high;
   if (normalY !== 0) {
-    // On a long face: set off to the side away from the posts, as deep as the edging allows
-    const [fromX, toX] = x < kit.W / 2 ? [Math.max(kit.clear, x - 2 * half + room), x + room] : [x - room, Math.min(kit.W - kit.clear, x + 2 * half - room)];
+    // On a long face: as deep as the edging allows
+    const [fromX, toX] = [x - half, x + half];
     const clearOfPosts = toX < postsFrom || fromX > postsTo;
     // Stops at the channel edge, or at the posts when it would meet them
     const postFace = WHEEL_FRAME_MM[0] + edge / 2 + SINK_MM;
@@ -343,7 +349,9 @@ function housingBox(kit, channelLow, channelHigh, postsFrom, postsTo) {
     // On an end face: beside the channel, on the deck and edging
     const faceX = x;
     const inner = faceX - normalX * deep;
-    const [fromY, toY] = y < kit.D / 2 ? [Math.max(kit.clear, y - 2 * half), Math.min(channelLow, y + half)] : [Math.max(channelHigh, y - half), Math.min(kit.D - kit.clear, y + 2 * half)];
+    // A port right at the channel edge: the box slides back out of the water
+    const slide = y < kit.D / 2 ? Math.min(0, channelLow - (y + half)) : Math.max(0, channelHigh - (y - half));
+    const [fromY, toY] = [y - half + slide, y + half + slide];
     low = [Math.min(faceX, inner), fromY];
     high = [Math.max(faceX, inner), toY];
   }
