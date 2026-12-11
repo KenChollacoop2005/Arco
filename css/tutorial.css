@@ -83,3 +83,142 @@
 @media (prefers-reduced-motion: reduce) {
   .tut-marks { animation: none; }
 }
+
+/* Puzzle panel parts a tutorial does not use */
+.tutorial-on #puzzleReset,
+.tutorial-on #puzzlePanel fieldset.seg,
+.tutorial-on #puzzleWeekWrap,
+.tutorial-on #puzzleIntro,
+.tutorial-on #puzzleHowTo,
+.tutorial-on #puzzleNew,
+.tutorial-on #puzzleAdvanced,
+.tutorial-on #puzzleComplete { display: none !important; }
+.tutorial-on .topbar [role="tab"]:not([aria-selected="true"]) { opacity: 0.35; }
+
+/* Title block at the top of the left column */
+.tut-chrome-title {
+  display: grid;
+  gap: 2px;
+  padding: 0 0 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.tut-title-label {
+  font: 500 11px/1.2 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.tut-title-name {
+  font: 600 26px/1.05 var(--font-wordmark);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.tut-title-count { font: 400 12px/1.3 var(--font-mono); color: var(--ink-soft); }
+
+/* Timeline bar along the bottom of the stage */
+.tut-chrome-bar {
+  position: fixed;
+  bottom: 16px;
+  z-index: 29;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--field-bg);
+  border: 1px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--hairline);
+  font: 400 13px/1.2 var(--font-ui);
+}
+.tut-timeline {
+  display: flex;
+  gap: 6px;
+  height: 18px;
+}
+.tut-chapter {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+  border-bottom: 2px solid var(--hairline);
+}
+.tut-chapter.is-past { border-bottom-color: var(--ink-soft); }
+.tut-chapter.is-current { border-bottom-color: var(--blue); }
+.tut-tick {
+  flex: 1 1 0;
+  min-width: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+  cursor: pointer;
+}
+.tut-tick::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--hairline);
+}
+.tut-tick.is-reached::after { background: var(--ink); height: 9px; }
+.tut-tick.is-current::after { width: 3px; height: 16px; margin-left: -1px; background: var(--blue); }
+.tut-tick:disabled { cursor: default; }
+.tut-tick:not(:disabled):hover::after { height: 14px; }
+.tut-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tut-controls-side { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tut-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 13px/1 var(--font-ui);
+  cursor: pointer;
+}
+.tut-btn:disabled { opacity: 0.35; cursor: default; }
+.tut-btn.is-primary { background: var(--ink); color: var(--paper); }
+.tut-btn[aria-pressed="true"].tut-identify-btn { background: var(--blue); border-color: var(--blue); color: var(--paper); }
+.tut-chrome-bar.is-do .tut-next:not(:disabled) { outline: 2px solid var(--pass); outline-offset: 1px; }
+.tut-step-count { margin-left: 4px; font: 400 12px/1 var(--font-mono); color: var(--ink-soft); }
+.tut-comfy { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-soft); cursor: pointer; }
+
+/* Identify card */
+.tut-ident {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 41;
+  display: grid;
+  gap: 3px;
+  max-width: 280px;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 13px/1.35 var(--font-ui);
+  pointer-events: none;
+}
+.tut-ident[hidden] { display: none; }
+.tut-ident strong { font-weight: 600; }
+.tut-identify canvas { cursor: help !important; }
+
+/* Note after leaving */
+.tut-exit-note {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 41;
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 14px/1.3 var(--font-ui);
+}

@@ -609,6 +609,11 @@ export function setupLines(app, hooks) {
     },
     // Port under the pointer among those shown, for hover help
     portAt: (event) => (enabled() ? nearestPort(event, shownPorts()) : null),
+    // Line under the pointer, for hover help
+    lineAt: (event) => {
+      const entry = nearestString(event);
+      return entry ? { type: entry.type } : null;
+    },
     // Ports of one module with their tip points, for tutorial marks
     portsOf: (module) => portsNow().filter((port) => port.module === module).map((port) => ({ ...port, tip: tipOf(port) })),
     // Ends a line being drawn

@@ -3,6 +3,8 @@ import { CELL_MM, STORY_MM } from '../config.js';
 import { createTutorialRun } from './engine.js';
 import { createTutorialScene, TUTORIAL_WORLD } from './scene.js';
 import { createTutorialOverlay } from './overlay.js';
+import { createTutorialChrome, showExitNote } from './chrome.js';
+import { anchorIds } from '../core/puzzle.js';
 
 const FREE_UI = ['canvas', '.tut-chrome', '.tut-overlay', '.tut-ident', 'dialog', '[role="dialog"]', '.confirm-pop', '#residentCards', '#residentsDrawer > summary', '#buildDrawer > summary', '.legend', '#scoreTab']; // screen parts the lock never blocks
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside free parts
@@ -76,7 +78,8 @@ export function createTutorialSession(app, hooks) {
     const leftEdge = left && left.offsetParent ? left.getBoundingClientRect().right + SAFE_SIDE_PX : rect.left;
     const rightEdge = right && right.offsetParent ? right.getBoundingClientRect().left - SAFE_SIDE_PX : rect.right;
     const bottom = bar ? bar.getBoundingClientRect().top - SAFE_SIDE_PX : rect.bottom;
-    const top = document.querySelector('.tut-chrome-title') ? document.querySelector('.tut-chrome-title').getBoundingClientRect().bottom + SAFE_SIDE_PX : rect.top;
+    const score = document.querySelector('#scoreTab');
+    const top = score && score.offsetParent ? score.getBoundingClientRect().bottom + SAFE_SIDE_PX : rect.top;
     return { left: leftEdge, right: rightEdge, top, bottom };
   }
 
@@ -132,7 +135,7 @@ export function createTutorialSession(app, hooks) {
     scene: () => scene,
     resolve,
     // Starts a tutorial; at: step to open on; onExit gets the reason
-    start(tutorial, { at = 0, comfy = false, onExit = () => {}, onChapter = () => {}, onFinish = () => {}, makeChrome = null } = {}) {
+    start(tutorial, { at = 0, comfy = false, onExit = () => {}, onChapter = () => {}, onFinish = () => {} } = {}) {
       if (run) this.stop('restart');
       options = { onExit, onChapter, onFinish };
       current = tutorial;
@@ -155,7 +158,19 @@ export function createTutorialSession(app, hooks) {
           finished: () => options.onFinish(),
         },
       });
-      chrome = makeChrome ? makeChrome(this) : null;
+      chrome = createTutorialChrome(this, {
+        copy: hooks.copy,
+        busy: () => hooks.builder.holding() || hooks.lines.drawing() || hooks.placing() !== null,
+        exit: (reason) => this.stop(reason),
+        identify: {
+          idAt: hooks.idAt,
+          portAt: (event) => hooks.lines.portAt(event),
+          lineAt: (event) => hooks.lines.lineAt(event),
+          instanceOf: (id) => hooks.builder.snapshot().modules.find((instance) => instance.id === id) || null,
+          isSite: (id) => tutorial.data.puzzle.site.some((instance) => instance.id === id),
+          isAnchor: (id) => anchorIds(tutorial.data.puzzle.site).has(id),
+        },
+      });
       run.start(at);
     },
     // Check pressed in the tutorial world: a result for the step, never a submission
@@ -184,6 +199,7 @@ export function createTutorialSession(app, hooks) {
       if (hooks.lines.cancel) hooks.lines.cancel();
       const done = options;
       options = null;
+      if (reason === 'exit') showExitNote(hooks.copy.exitNote);
       if (done) done.onExit(reason);
     },
     world: TUTORIAL_WORLD,

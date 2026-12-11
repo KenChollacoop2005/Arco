@@ -1457,10 +1457,4 @@ export const COPY = {
   arcologyForeman: 'Foreman',
   arcologyGraced: '{name} was covered by a clinic: one more filing to recover.',
   arcologyWarned: '{name} got a warning instead of a notice: one more filing to recover.',
-  // Guided tutorial: bubbles, controls and hover help
-  tutor: {
-    yourTurn: 'Your turn',
-    done: 'Done',
-    notNow: 'Not yet. Follow the highlighted step.',
-  },
 };

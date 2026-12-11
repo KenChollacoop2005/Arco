@@ -74,7 +74,7 @@ export function createTutorialScene(app, hooks, data) {
       tray: (modules) => trayLeft(shown, modules).map((entry) => ({ ...entry, thumb: hooks.puzzleUi.thumbOf(entry.variant) })),
       build: buildState(copyOf(state.modules), copyOf(state.wiring), shown),
       records: copyOf(state.records),
-      check: hooks.check,
+      check: hooks.checkLabel,
       only: only && only.size > 0 ? only : null,
     });
     quiet--;

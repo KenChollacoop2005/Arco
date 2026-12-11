@@ -106,6 +106,7 @@ import { setupArcology } from './ui/arcology.js';
 import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
+import { TUTOR_COPY } from './ui/tutorialcopy.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -1537,7 +1538,10 @@ const tutorialSession = createTutorialSession(app, {
   hideTitle: () => {
     if (titleScreen.isOpen()) titleScreen.hide();
   },
-  copy: COPY.tutor,
+  idAt: (event) => picker.idAt(event),
+  placing: () => residentPanel.placing(),
+  checkLabel: { label: TUTOR_COPY.check, blocked: TUTOR_COPY.checkBlocked },
+  copy: TUTOR_COPY,
 });
 app.tutorialSession = tutorialSession;
 const offerTutorial = () => {
