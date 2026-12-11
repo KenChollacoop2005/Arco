@@ -293,7 +293,7 @@ test('a raised arch over full modules takes the plinth look, over anything else 
   }
 });
 
-test('under a plinth-look arch: the same human-scale door on every width below the springing, never at a port; clutter anywhere but the middle path, the door and ports, never overlapping or under the curve', () => {
+test('under a plinth-look arch: the same human-scale door on every width below the springing, never at a port; clutter clear of a door-wide path down the middle, the door and ports, never overlapping', () => {
   const doorTall = HUMAN_MM * HUMAN_SHARES.door;
   const kinds = new Set();
   for (const fp of FAMILIES.archway.footprints) {
@@ -310,7 +310,8 @@ test('under a plinth-look arch: the same human-scale door on every width below t
       // The door's reveal head stays under the springing: the pier face is solid up to there
       const reveal = ops.filter((op) => op.group === 'concreteStub' && op.shape.max[2] > doorTall);
       for (const op of reveal) assert.ok(op.shape.max[2] <= kit.H - 6 - 1e-9, `${name} reveal under the band`);
-      const path = [kit.W / 2 - 0.2 * 25, kit.W / 2 + 0.2 * 25];
+      const doorWide = HUMAN_MM * HUMAN_SHARES.doorWide;
+      const path = [kit.W / 2 - doorWide / 2, kit.W / 2 + doorWide / 2];
       const items = anchors.clutter;
       for (const [index, item] of items.entries()) {
         kinds.add(item.kind);
@@ -339,5 +340,39 @@ test('under a plinth-look arch: the same human-scale door on every width below t
       }
     }
   }
-  for (const kind of ['crate', 'barrel', 'planter', 'booth', 'table', 'bench']) assert.ok(kinds.has(kind), `some ${kind}`);
+  for (const kind of ['crates', 'barrel', 'planter', 'slimPlanter', 'sack', 'booth', 'table', 'bench']) assert.ok(kinds.has(kind), `some ${kind}`);
+});
+
+test('arch clutter keeps a small budget: totals by size, a few small pieces beside the door, one big piece a side at most, and 1-cell arches vary', () => {
+  const TOTALS = { '1x1': [1, 3], '1x2': [2, 6], '1x3': [3, 8] };
+  const BIG = ['booth', 'table', 'bench'];
+  const BESIDE_DOOR = ['barrel', 'crates', 'slimPlanter', 'sack'];
+  const narrowKinds = new Set();
+  let bareSides = 0;
+  for (const fp of FAMILIES.archway.footprints) {
+    for (let seed = 1; seed <= 50; seed++) {
+      const { anchors } = buildRecipe(normalizeVariant({ family: 'archway', fp, h: 1, seed: seed * 977, mask: 0, roof: false }), undefined, { forms: true });
+      const name = `${fp} seed ${seed}`;
+      const items = anchors.clutter;
+      const [fewest, most] = TOTALS[fp];
+      assert.ok(items.length >= fewest && items.length <= most, `${name} ${items.length} pieces`);
+      for (const side of [0, 1]) {
+        const here = items.filter((item) => item.side === side);
+        if (here.length === 0) bareSides++;
+        assert.ok(here.filter((item) => BIG.includes(item.kind)).length <= 1, `${name} side ${side} one big piece at most`);
+        if (side === anchors.door.side) {
+          assert.ok(here.length <= 3, `${name} at most 3 beside the door`);
+          for (const item of here) assert.ok(BESIDE_DOOR.includes(item.kind), `${name} ${item.kind} beside the door`);
+        }
+      }
+      if (fp === '1x1') {
+        for (const item of items) {
+          assert.ok(['bench', 'slimPlanter', 'crates', 'barrel', 'sack'].includes(item.kind), `${name} ${item.kind} under a 1-cell arch`);
+          narrowKinds.add(item.kind);
+        }
+      }
+    }
+  }
+  assert.ok(narrowKinds.size >= 4, `1-cell kinds ${[...narrowKinds]}`);
+  assert.ok(bareSides > 0, 'some sides are left bare');
 });

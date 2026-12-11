@@ -88,13 +88,18 @@ const ARCHWAY_LEAF_MM = [0.25, 0.45, 0.08]; // leaf stand-off, plank width, seam
 const ARCHWAY_STRAP_MM = [0.35, 0.12, 0.72]; // hinge strap height, thickness, reach across the leaf
 const ARCHWAY_DOOR_TRIES = 6; // seeded spots tried before a door is skipped
 const ARCHWAY_PORT_KEEP_MM = 1.5; // door and clutter keep this far from any port
-const ARCHWAY_PATH_SHARE = 0.4; // clear walking path down the middle, share of a cell
 const ARCHWAY_DOOR_CLEAR = 1; // clear ground in front of a door, in door widths
-const ARCHWAY_CLUTTER_KEEP_MM = 0.3; // gap between clutter pieces and off the arch ends
-const ARCHWAY_CLUTTER_TRIES = 60; // seeded placements tried per arch
-const ARCHWAY_CLUTTER_FILL = [0.25, 0.45]; // share of the free floor clutter may take, by seed
-const ARCHWAY_CLUTTER_HUG = 0.55; // chance a wall piece sits against a pier
-const ARCHWAY_CLUTTER_KINDS = [['crate', 4], ['barrel', 3], ['bin', 2], ['sacks', 2], ['planter', 2], ['booth', 1.5], ['table', 1.5], ['bench', 1.5]]; // kinds and weights
+const ARCHWAY_CLUTTER_KEEP_MM = 0.3; // gap between clutter pieces, off the path and the arch ends
+const ARCHWAY_CLUTTER_TRIES = 12; // seeded spots tried per piece
+const ARCHWAY_TOTALS = { 1: [1, 3], 2: [2, 6], 3: [3, 8] }; // pieces per arch by cells spanned
+const ARCHWAY_DOOR_SMALLS = [1, 3]; // small pieces beside a door
+const ARCHWAY_SIDE_PLANS = [['wall', 3], ['out', 2.5], ['smalls', 2.5], ['bare', 2]]; // a plain side: big piece on the wall, big piece out, small pieces only, or bare
+const ARCHWAY_SIDE_SMALLS = [[0, 2], [1, 3]]; // small pieces with a big one, and alone
+const ARCHWAY_DOOR_KINDS = [['barrel', 2], ['crates', 3], ['slimPlanter', 2], ['sack', 2]]; // small or medium pieces beside a door
+const ARCHWAY_SMALL_KINDS = [['barrel', 2], ['crates', 3], ['slimPlanter', 2], ['sack', 2], ['bin', 1.5], ['planter', 1.5]]; // small pieces on a plain side
+const ARCHWAY_BIG_KINDS = [['booth', 1], ['table', 1], ['bench', 1]]; // one big piece at most per side
+const ARCHWAY_NARROW_SMALLS = [['barrel', 1], ['crates', 1], ['slimPlanter', 1], ['sack', 1]]; // 1-cell arch small pieces
+const ARCHWAY_CRATE_STACK = [1, 3]; // crates in a stack
 const ARCHWAY_HEAD_ROOM_MM = 0.6; // clutter keeps under the arch curve
 const MOSS_REACH_MM = 5.5; // moss climbs at most this high
 const MOSS_CLUSTER_MM = 1.2; // one moss cluster per this run of face, before bare spots
@@ -691,7 +696,7 @@ function archDoor(kit, [from, to], spring, [front, back]) {
     kit.anchors.door = { side, x: faceX, y: centerY, half, tall };
     // Kept clear: the reveal and the ground in front of the door
     const clearX = depth + half * 2 * ARCHWAY_DOOR_CLEAR;
-    return { x0: Math.min(faceX, faceX + out * clearX), x1: Math.max(faceX, faceX + out * clearX), y0: centerY - reach, y1: centerY + reach };
+    return { side, x0: Math.min(faceX, faceX + out * clearX), x1: Math.max(faceX, faceX + out * clearX), y0: centerY - reach, y1: centerY + reach };
   }
   return null;
 }
@@ -699,11 +704,12 @@ function archDoor(kit, [from, to], spring, [front, back]) {
 // Person-sized clutter, from the human scale: footprint across and along (local x, y) and height
 const humanMm = (share) => HUMAN_MM * HUMAN_SHARES[share];
 const CLUTTER_SIZES = {
-  crate: () => [humanMm('crate'), humanMm('crate'), humanMm('crate')],
+  crates: () => [humanMm('crate'), humanMm('crate'), humanMm('crate')],
   barrel: () => [humanMm('barrel') * 0.68, humanMm('barrel') * 0.68, humanMm('barrel')],
   bin: () => [humanMm('bin') * 0.7, humanMm('bin') * 0.85, humanMm('bin')],
-  sacks: () => [humanMm('sacks') * 1, humanMm('sacks') * 1.5, humanMm('sacks')],
+  sack: () => [humanMm('sacks') * 1.1, humanMm('sacks') * 1.4, humanMm('sacks')],
   planter: () => [humanMm('planter') * 1.2, humanMm('planter') * 1.2, humanMm('planter') * 2.2],
+  slimPlanter: () => [humanMm('planter') * 0.7, humanMm('planter') * 1.8, humanMm('planter') * 1.9],
   booth: () => [humanMm('counter') * 0.7, humanMm('counter') * 1.5, humanMm('awning')],
   table: () => [humanMm('tableTop') * 1, humanMm('tableTop') * 2.4, humanMm('tableTop') * 1.25],
   bench: () => [humanMm('benchSeat') * 0.9, humanMm('benchSeat') * 3.4, humanMm('benchSeat') * 1.8],
@@ -718,9 +724,17 @@ function drawClutter(kit, kind, [x0, x1, y0, y1], top, out) {
   // Across measured from the wall side (0) to the path side (1)
   const at = (share) => (out > 0 ? x0 + wide * share : x1 - wide * share);
   const span = (from, to) => [Math.min(at(from), at(to)), Math.max(at(from), at(to))];
-  if (kind === 'crate') {
-    kit.add('woodStub', box(x0, y0, 0, x1, y1, top));
-    kit.add('timberStub', box(x0 - 0.05, y0 - 0.05, top * 0.45, x1 + 0.05, y1 + 0.05, top * 0.55));
+  if (kind === 'crates') {
+    // A stack of equal crates, each with a slat band, the upper ones turned a little
+    const size = humanMm('crate');
+    const count = Math.max(1, Math.round(top / size));
+    for (let level = 0; level < count; level++) {
+      const shift = level === 0 ? 0 : kit.rng.range(-0.25, 0.25);
+      const [low, high] = [level * size - (level ? SINK_MM : 0), (level + 1) * size];
+      const inset = level === 0 ? 0 : 0.3;
+      kit.add('woodStub', box(x0 + inset, y0 + inset + shift, low, x1 - inset, y1 - inset + shift, high));
+      kit.add('timberStub', box(x0 + inset, y0 + inset + shift, low + size * 0.45, x1 - inset, y1 - inset + shift, low + size * 0.55));
+    }
   } else if (kind === 'barrel') {
     const radius = Math.min(wide, long) / 2;
     kit.add(kit.rng.chance(0.5) ? 'rustStub' : 'steelStub', cyl(middleX, middleY, 0, top, radius * 0.92, radius * 0.92, 16));
@@ -728,10 +742,15 @@ function drawClutter(kit, kind, [x0, x1, y0, y1], top, out) {
   } else if (kind === 'bin') {
     kit.add('steelStub', box(x0, y0, 0, x1, y1, top - 0.3));
     kit.add('darkStub', box(x0 - 0.08, y0 - 0.08, top - 0.3 - SINK_MM, x1 + 0.08, y1 + 0.08, top));
-  } else if (kind === 'sacks') {
-    kit.add('woodStub', box(x0, y0, 0, x1, middleY - 0.05, top * 0.75));
-    kit.add('woodStub', box(x0, middleY + 0.05, 0, x1, y1, top * 0.7));
-    kit.add('woodStub', box(x0 + wide * 0.15, y0 + long * 0.25, top * 0.7 - SINK_MM, x1 - wide * 0.15, y1 - long * 0.25, top));
+  } else if (kind === 'sack') {
+    kit.add('woodStub', box(x0, y0, 0, x1, y1, top * 0.75));
+    kit.add('woodStub', box(x0 + wide * 0.15, y0 + long * 0.15, top * 0.75 - SINK_MM, x1 - wide * 0.15, y1 - long * 0.15, top));
+  } else if (kind === 'slimPlanter') {
+    const pot = humanMm('planter');
+    kit.add('concreteStub', box(x0, y0, 0, x1, y1, pot));
+    kit.add('darkStub', box(x0 + 0.3, y0 + 0.3, pot - 0.25, x1 - 0.3, y1 - 0.3, pot + 0.05));
+    const tone = kit.rng.pick(['mossDeep', 'mossOlive', 'mossYellow']);
+    for (const share of [0.25, 0.75]) kit.add(tone, cyl(middleX, y0 + long * share, pot, top, wide * 0.4, wide * 0.22, 8));
   } else if (kind === 'planter') {
     const pot = top / 2.2;
     kit.add('concreteStub', box(x0, y0, 0, x1, y1, pot));
@@ -781,38 +800,89 @@ function drawClutter(kit, kind, [x0, x1, y0, y1], top, out) {
   }
 }
 
-// Seeded clutter under the arch: anywhere but a clear path down the middle, the door's ground and the ports
+// Seeded clutter under the arch, a small budget per side: beside the door, or a plain side's plan
 function archClutter(kit, [from, to], heightAt, spring, [front, back], door) {
+  const cells = Math.round(kit.W / CELL_MM);
+  const narrow = cells === 1;
   const middle = kit.W / 2;
-  const path = (ARCHWAY_PATH_SHARE * CELL_MM) / 2;
   const keep = ARCHWAY_CLUTTER_KEEP_MM;
+  // The clear path down the middle is as wide as a door
+  const path = (HUMAN_MM * HUMAN_SHARES.doorWide) / 2 + keep;
   const ceiling = (x) => Math.max(spring, heightAt(x)) - ARCHWAY_HEAD_ROOM_MM;
   const ports = kit.ports || [];
   const placed = door ? [{ ...door, kind: 'door' }] : [];
   const sides = [[from + keep, middle - path], [middle + path, to - keep]];
-  const floor = sides.reduce((sum, [low, high]) => sum + Math.max(0, high - low), 0) * (back - front);
-  const fill = kit.rng.range(ARCHWAY_CLUTTER_FILL[0], ARCHWAY_CLUTTER_FILL[1]) * floor;
-  let used = 0;
   const free = (x0, x1, y0, y1) => placed.every((other) => x1 + keep <= other.x0 || x0 >= other.x1 + keep || y1 + keep <= other.y0 || y0 >= other.y1 + keep)
     && ports.every(({ position: [x, y] }) => x < x0 - ARCHWAY_PORT_KEEP_MM || x > x1 + ARCHWAY_PORT_KEEP_MM || y < y0 - ARCHWAY_PORT_KEEP_MM || y > y1 + ARCHWAY_PORT_KEEP_MM);
-  for (let attempt = 0; attempt < ARCHWAY_CLUTTER_TRIES && used < fill; attempt++) {
-    const kind = kit.rng.weighted(ARCHWAY_CLUTTER_KINDS);
-    const side = kit.rng.int(0, 1);
+  const doorSide = door ? door.side : -1;
+  // Places one piece on a side; where: 'wall' against the pier, 'out' toward the path, 'door' beside the door, 'any'
+  const put = (side, kind, where) => {
     const [low, high] = sides[side];
     const out = side === 0 ? 1 : -1;
     let [across, along, tall] = CLUTTER_SIZES[kind]();
-    // Small square-ish pieces may turn a quarter
-    if (['crate', 'bin', 'sacks'].includes(kind) && kit.rng.chance(0.5)) [across, along] = [along, across];
-    if (across > high - low || along > back - front - 2 * keep) continue;
-    const hug = kit.rng.chance(ARCHWAY_CLUTTER_HUG);
-    const x0 = hug ? (side === 0 ? low : high - across) : kit.rng.range(low, high - across);
-    const x1 = x0 + across;
-    const y0 = kit.rng.range(front + keep, back - keep - along);
-    const y1 = y0 + along;
-    if (tall > Math.min(ceiling(x0), ceiling(x1)) || !free(x0, x1, y0, y1)) continue;
-    drawClutter(kit, kind, [x0, x1, y0, y1], tall, out);
-    placed.push({ kind, x0, x1, y0, y1, top: tall });
-    used += across * along;
+    if (kind === 'crates') tall *= kit.rng.int(ARCHWAY_CRATE_STACK[0], ARCHWAY_CRATE_STACK[1]);
+    if (['bin', 'sack'].includes(kind) && kit.rng.chance(0.5) && along <= high - low) [across, along] = [along, across];
+    if (across > high - low || along > back - front - 2 * keep) return false;
+    for (let attempt = 0; attempt < ARCHWAY_CLUTTER_TRIES; attempt++) {
+      const hug = where === 'wall' || where === 'door' || (where === 'any' && kit.rng.chance(0.5));
+      let x0 = hug ? (side === 0 ? low : high - across) : kit.rng.range(low, high - across);
+      // Out from the wall: nearer the path than the wall
+      if (where === 'out') x0 = side === 0 ? kit.rng.range((low + high - across) / 2, high - across) : kit.rng.range(low, (low + high - across) / 2);
+      let y0 = kit.rng.range(front + keep, back - keep - along);
+      // Beside the door: just past one jamb
+      if (where === 'door') {
+        const gap = kit.rng.range(keep, keep + 1.5);
+        y0 = kit.rng.chance(0.5) ? door.y1 + gap : door.y0 - gap - along;
+        if (y0 < front + keep || y0 + along > back - keep) continue;
+      }
+      // A stack too tall for the curve loses crates
+      while (kind === 'crates' && tall > Math.min(ceiling(x0), ceiling(x0 + across)) && tall > humanMm('crate') + 1e-9) tall -= humanMm('crate');
+      if (tall > Math.min(ceiling(x0), ceiling(x0 + across)) || !free(x0, x0 + across, y0, y0 + along)) continue;
+      drawClutter(kit, kind, [x0, x0 + across, y0, y0 + along], tall, out);
+      placed.push({ kind, side, x0, x1: x0 + across, y0, y1: y0 + along, top: tall });
+      return true;
+    }
+    return false;
+  };
+  const smallKinds = narrow ? ARCHWAY_NARROW_SMALLS : ARCHWAY_SMALL_KINDS;
+  // Plans: [side, kind, where] in order, big pieces first
+  const plan = [[], []];
+  for (const side of [0, 1]) {
+    if (side === doorSide) {
+      const count = kit.rng.int(ARCHWAY_DOOR_SMALLS[0], ARCHWAY_DOOR_SMALLS[1]);
+      for (let index = 0; index < count; index++) plan[side].push([kit.rng.weighted(ARCHWAY_DOOR_KINDS), 'door']);
+      continue;
+    }
+    const choice = kit.rng.weighted(ARCHWAY_SIDE_PLANS);
+    if (choice === 'bare') continue;
+    const big = choice !== 'smalls';
+    if (big) plan[side].push([narrow ? 'bench' : kit.rng.weighted(ARCHWAY_BIG_KINDS), choice]);
+    const [least, most] = ARCHWAY_SIDE_SMALLS[big ? 0 : 1];
+    const count = kit.rng.int(least, most);
+    for (let index = 0; index < count; index++) plan[side].push([kit.rng.weighted(smallKinds), 'any']);
+  }
+  // Keep the planned total in range: trim small pieces, or add them beside the door, then on a plain side
+  const [fewest, most] = ARCHWAY_TOTALS[cells] || ARCHWAY_TOTALS[3];
+  const total = () => plan[0].length + plan[1].length;
+  // Loose pieces go first, then extras beside the door, never its last one
+  const trimmable = (side) => {
+    const loose = plan[side].findIndex(([, where]) => where === 'any');
+    if (loose >= 0) return loose;
+    return side === doorSide && plan[side].length > 1 ? plan[side].length - 1 : -1;
+  };
+  while (total() > most) {
+    const order = plan[0].length >= plan[1].length ? [0, 1] : [1, 0];
+    const side = order.find((entry) => trimmable(entry) >= 0);
+    if (side === undefined) break;
+    plan[side].splice(trimmable(side), 1);
+  }
+  for (const side of [0, 1]) for (const entry of plan[side]) put(side, ...entry);
+  const placedCount = () => placed.length - (door ? 1 : 0);
+  // Pieces that found no room are made up for, beside the door first, then anywhere on a plain side
+  for (let attempt = 0; attempt < ARCHWAY_CLUTTER_TRIES && placedCount() < fewest; attempt++) {
+    const besideDoor = doorSide >= 0 && placed.filter((entry) => entry.side === doorSide).length < ARCHWAY_DOOR_SMALLS[1] && attempt % 2 === 0;
+    if (besideDoor) put(doorSide, kit.rng.weighted(ARCHWAY_DOOR_KINDS), 'door');
+    else put(doorSide === 0 ? 1 : doorSide === 1 ? 0 : kit.rng.int(0, 1), kit.rng.weighted(smallKinds), 'any');
   }
   kit.anchors.clutter = placed.filter((entry) => entry.kind !== 'door');
 }
