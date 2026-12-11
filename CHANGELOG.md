@@ -2,6 +2,16 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.14 (Dec 10, 2026)
+
+- Main menu: Daily puzzle, Arcology, Collection, How to play. After today's Daily it shows the time to the next one.
+- In the Arcology, Controls sits bottom left and the housed count moved under Your Arcology.
+- A drawn notebook and trowel sit in the Arcology's bottom right corner. The notebook opens the Field Journal as a book you page through; the trowel is the Garden button.
+- The Collection journal shows only the crops you have found, as tall cards coloured by tier.
+- The puzzle score is a bar from 0 to twice par with a par flag. It turns from red to yellow, green and violet, and throws confetti when you pass par.
+- After the Daily the puzzle panel counts down to the next one. Tags explain themselves on hover. Puzzles no longer show the tray search.
+- Sign-up asks for the password twice. Every password field has a button that shows or hides it.
+
 ## 0.4.13 (Dec 10, 2026)
 
 - Less under each arch: a few small things beside the door; on the other side a table, stall or bench with a couple of small things, a few small things alone, or nothing. Plenty of floor stays clear.
