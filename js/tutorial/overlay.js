@@ -11,6 +11,7 @@ const CUT_RADIUS_PX = 10; // cut-out corner radius
 const BOX_GAP_PX = 72; // box sits this far from its target
 const MOVE_AGAIN_PX = 48; // the box is placed again once its target moved this far
 const HINT_MS = 2600; // a refusal hint stays this long
+export const SWAP_PX = 160; // a next box this near the current one swaps in place with no fade
 const SHAKE_MS = 420; // box shake on a refusal
 export const ACCENTS = { info: 'var(--tut-white)', show: 'var(--tut-white)', turn: 'var(--tut-yellow)', nice: 'var(--tut-green)', warn: 'var(--tut-red)', ident: 'var(--tut-blue)' }; // box, line and outline colour by variant
 
@@ -65,13 +66,18 @@ export function createTutorialOverlay(hooks) {
   const box = node('div', 'tut-box');
   const head = node('div', 'tut-box-head');
   const body = node('div', 'tut-box-body');
+  const main = node('div', 'tut-box-main');
+  const side = node('div', 'tut-box-side');
   const count = node('span', 'tut-box-count');
   const text = node('p', 'tut-box-text');
   const act = node('p', 'tut-box-act');
   const mouse = node('div', 'tut-box-mouse');
+  const keys = node('div', 'tut-box-keys');
   const hint = node('p', 'tut-box-hint');
   const actions = node('div', 'tut-box-actions');
-  body.append(count, text, mouse, act, hint, actions);
+  main.append(text, act, hint, actions);
+  side.append(count, mouse, keys);
+  body.append(main, side);
   box.append(head, body);
   root.append(svg, box);
   document.body.append(root);
@@ -87,6 +93,9 @@ export function createTutorialOverlay(hooks) {
   let hintTimer = null;
   // Identify holds the box and the focus back until it ends
   let held = false;
+  // True while the last step's box stays up for the next one
+  let kept = false;
+  let keepTimer = null;
 
   const later = (ms, callback) => timers.push(setTimeout(callback, ms));
   const stopTimers = () => {
@@ -107,6 +116,17 @@ export function createTutorialOverlay(hooks) {
       mouse.replaceChildren(...(next.mouse ? [mouseIcon(next.mouse)] : []));
     }
     mouse.hidden = !next.mouse;
+    const capsWanted = (next.keys || []).join(' ');
+    if (keys.dataset.keys !== capsWanted) {
+      keys.dataset.keys = capsWanted;
+      keys.replaceChildren(...(next.keys || []).map((key) => {
+        const cap = document.createElement('kbd');
+        cap.className = 'tut-cap';
+        cap.textContent = key;
+        return cap;
+      }));
+    }
+    keys.hidden = !(next.keys && next.keys.length);
     act.textContent = next.act;
     act.hidden = !next.act;
     actions.replaceChildren();
@@ -153,20 +173,31 @@ export function createTutorialOverlay(hooks) {
     if (hooks.sceneFocus) hooks.sceneFocus(boxes, amount);
   }
 
-  // Box beside its anchor target, leader from the box to the dot on the target
-  function drawBoxAndLeader(found, now) {
+  // Where the box goes for the view now: its size, the leader level and the spot beside the anchor
+  function layout(found) {
     const anchorPlace = view.anchor ? (view.anchor === view.targets[0] ? found[0] : hooks.locate(view.anchor)) : null;
     const size = { width: box.offsetWidth, height: box.offsetHeight };
-    const lead = body.offsetTop + text.offsetTop + Math.min(text.offsetHeight, 28) / 2;
+    const lead = body.offsetTop + main.offsetTop + text.offsetTop + Math.min(text.offsetHeight, 28) / 2;
     const middle = anchorPlace ? anchorPlace.anchor || { x: (anchorPlace.rect.left + anchorPlace.rect.right) / 2, y: (anchorPlace.rect.top + anchorPlace.rect.bottom) / 2 } : null;
+    return { anchorPlace, size, lead, middle };
+  }
+  function spotFor(found, { anchorPlace, size, lead, middle }) {
+    const others = found.filter(Boolean).map((place) => padded(place.rect, CUT_PAD_PX));
+    const target = anchorPlace ? padded(anchorPlace.rect, CUT_PAD_PX) : null;
+    const spot = placeBox({ size, anchor: middle, target, avoid: [...hooks.avoid(), ...others, ...(view.work || [])], safe: hooks.safe(), gap: BOX_GAP_PX, lead });
+    return { ...spot, width: size.width, height: size.height, middle };
+  }
+  function moveBox(spot) {
+    placed = spot;
+    box.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
+  }
+
+  // Box beside its anchor target, leader from the box to the dot on the target
+  function drawBoxAndLeader(found, now) {
+    const shape = layout(found);
+    const { anchorPlace, size, lead, middle } = shape;
     const stale = !placed || placed.width !== size.width || placed.height !== size.height || (middle && (!placed.middle || Math.hypot(middle.x - placed.middle.x, middle.y - placed.middle.y) > MOVE_AGAIN_PX)) || (!middle && placed.middle);
-    if (stale) {
-      const others = found.filter(Boolean).map((place) => padded(place.rect, CUT_PAD_PX));
-      const target = anchorPlace ? padded(anchorPlace.rect, CUT_PAD_PX) : null;
-      const spot = placeBox({ size, anchor: middle, target, avoid: [...hooks.avoid(), ...others, ...(view.work || [])], safe: hooks.safe(), gap: BOX_GAP_PX, lead });
-      placed = { ...spot, width: size.width, height: size.height, middle };
-      box.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
-    }
+    if (stale) moveBox(spotFor(found, shape));
     if (!anchorPlace || !leaderFrom) {
       leader.setAttribute('visibility', 'hidden');
       dot.setAttribute('visibility', 'hidden');
@@ -198,8 +229,18 @@ export function createTutorialOverlay(hooks) {
     frame = requestAnimationFrame(draw);
   }
 
-  function clear() {
+  // keep: a box on screen stays for up to keepMs until the next one decides to swap or fade
+  function clear({ keep = false, keepMs = 0 } = {}) {
     stopTimers();
+    clearTimeout(keepTimer);
+    if (keep && view && root.classList.contains('is-box')) {
+      kept = true;
+      root.classList.add('is-kept');
+      keepTimer = setTimeout(() => kept && clear(), keepMs);
+      return;
+    }
+    kept = false;
+    root.classList.remove('is-kept');
     cancelAnimationFrame(frame);
     frame = 0;
     view = null;
@@ -218,8 +259,39 @@ export function createTutorialOverlay(hooks) {
     element: root,
     box,
     // A new step: dim, then outline, then the leader, then the box; share: part of the order's time left
+    // A box already up whose next spot is near swaps in place at once; returns swap or fade
     show(next, share = 1) {
+      const before = kept && placed ? { x: placed.x, y: placed.y } : null;
+      clearTimeout(keepTimer);
+      root.classList.remove('is-kept');
+      if (before) {
+        stopTimers();
+        view = { ...next, work: next.work || [] };
+        root.dataset.kind = next.kind;
+        fill(next);
+        const found = view.targets.map(hooks.locate);
+        const spot = spotFor(found, layout(found));
+        if (Math.hypot(spot.x - before.x, spot.y - before.y) <= SWAP_PX) {
+          kept = false;
+          root.classList.add('is-swap', 'is-dim', 'is-outline', 'is-box');
+          root.classList.remove('is-shaking');
+          hint.hidden = true;
+          moveBox(spot);
+          const now = performance.now();
+          started = now - DIM_MS;
+          leaderFrom = now - LEADER_MS;
+          fadeShown = -1;
+          cancelAnimationFrame(frame);
+          draw();
+          requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('is-swap')));
+          return 'swap';
+        }
+      }
+      // A box moving somewhere clearly different goes at once, then the new one fades in
+      root.classList.add('is-swap');
       clear();
+      void box.offsetWidth;
+      root.classList.remove('is-swap');
       view = next;
       root.hidden = false;
       root.dataset.kind = next.kind;
@@ -236,6 +308,7 @@ export function createTutorialOverlay(hooks) {
         later((DIM_MS + OUTLINE_MS + LEADER_MS) * share, () => root.classList.add('is-box'));
       }
       draw();
+      return 'fade';
     },
     // Same step, new words: the box changes in place
     update(next) {

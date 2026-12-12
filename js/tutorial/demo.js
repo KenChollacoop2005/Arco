@@ -38,7 +38,9 @@ function drawing(shapes, viewBox, size) {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-// Small mouse drawing for a camera gesture: which button, which way
+const GESTURE_ARROWS = { rotate: ['\u2190', '\u2192'], pan: ['\u2191', '\u2193'], zoom: ['\u2191', '\u2193'] }; // the two arrows of each gesture
+
+// Small mouse drawing for a camera gesture: which button, which way; arrows are real parts so they take room
 export function mouseIcon(gesture) {
   const icon = document.createElement('span');
   icon.className = 'tut-mouse';
@@ -46,6 +48,12 @@ export function mouseIcon(gesture) {
   const arrows = document.createElement('span');
   arrows.className = 'tut-mouse-arrows';
   arrows.setAttribute('aria-hidden', 'true');
+  for (const [index, glyph] of (GESTURE_ARROWS[gesture] || []).entries()) {
+    const arrow = document.createElement('span');
+    arrow.className = `tut-mouse-arrow is-${index === 0 ? 'first' : 'second'}`;
+    arrow.textContent = glyph;
+    arrows.append(arrow);
+  }
   icon.append(drawing(MOUSE, '0 0 40 56'), arrows);
   return icon;
 }

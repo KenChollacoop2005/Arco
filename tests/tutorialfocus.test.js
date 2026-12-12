@@ -223,3 +223,16 @@ test('your turn takes the action at once: no watch-first refusal and no wait on 
   assert.ok(!/phase !== 'show' && run\.notify/.test(session), 'actions count during the demo');
   assert.equal(TUTOR_COPY.watchFirst, undefined);
 });
+
+test('box icons take their own room: the mouse arrows are real parts, and a near next box swaps in place', async () => {
+  const { mouseIcon } = await import('../js/tutorial/demo.js');
+  const { SWAP_PX } = await import('../js/tutorial/overlay.js');
+  assert.equal(SWAP_PX, 160);
+  for (const gesture of ['rotate', 'pan', 'zoom']) {
+    const icon = mouseIcon(gesture);
+    assert.equal(icon.querySelectorAll('.tut-mouse-arrow').length, 2, gesture);
+  }
+  const css = (await import('node:fs')).readFileSync(new URL('../css/tutorial.css', import.meta.url), 'utf8');
+  assert.ok(!/tut-mouse-arrows::(before|after)/.test(css), 'no drawn-on arrows that take no room');
+  assert.ok(/\.tut-box-side\s*\{/.test(css) && /\.tut-box-body\s*\{[^}]*grid-template-columns/.test(css), 'text and icons sit in their own columns');
+});

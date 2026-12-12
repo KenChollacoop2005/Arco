@@ -8,7 +8,7 @@ import { createDemo } from './demo.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 import { PANEL_SELECTORS, stepPanels, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
-import { cameraEaseMs, orderShare } from './pace.js';
+import { cameraEaseMs, orderShare, STEP_GAP_MS } from './pace.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
@@ -272,6 +272,14 @@ export function createTutorialSession(app, hooks) {
     return settle(mine);
   }
 
+  // Key caps a hands-on step uses: Identify's Q and any key its demo presses
+  function keysOf(step) {
+    if (step.mode !== 'do') return [];
+    const keys = (step.demo || []).filter((move) => move.key).map((move) => move.key);
+    if (step.wait && step.wait.action && step.wait.action.kind === 'identify') keys.unshift('Q');
+    return [...new Set(keys)];
+  }
+
   // What the box says and points at for the run's current step
   function viewOf(state) {
     const step = state.step;
@@ -289,6 +297,7 @@ export function createTutorialSession(app, hooks) {
       text: shown ? shown.text : '',
       act: done || showing ? '' : step.act || '',
       mouse: !done && action && action.kind === 'camera' ? action.gesture : null,
+      keys: done ? [] : keysOf(step),
       counter: `${step.inChapter + 1}/${chapter.steps.length}`,
       actions: step.actions || null,
       kind: targets.length === 0 ? 'none' : targets.every(isSceneTarget) ? '3d' : 'ui',
@@ -325,14 +334,14 @@ export function createTutorialSession(app, hooks) {
     if (demo) demo.stop();
     tutorGhost(null);
     phase = step.mode === 'do' && step.demo && !state.doneHere ? 'show' : 'turn';
-    overlay.clear();
+    overlay.clear({ keep: true, keepMs: STEP_GAP_MS });
     showPanels(step);
     const began = performance.now();
     frameTargets(stepFocus(step).targets, mine).then((ready) => {
       if (!ready || mine !== token || !run) return;
       const share = orderShare(performance.now() - began);
-      const order = (DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS) * share;
-      overlay.show(viewOf(run.state()), share);
+      const swapped = overlay.show(viewOf(run.state()), share) === 'swap';
+      const order = swapped ? 0 : (DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS) * share;
       overlay.setWork(workOf(step));
       const visit = run.state().visit;
       setTimeout(() => mine === token && run && run.shown(visit), order);
