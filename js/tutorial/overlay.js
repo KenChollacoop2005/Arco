@@ -2,10 +2,10 @@ import { placeBox, leaderStart } from './focus.js';
 import { mouseIcon } from './demo.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-export const DIM_MS = 200; // focus order 1: the scene fades or the screen dims
-export const OUTLINE_MS = 150; // focus order 2: the target's outline comes in
-export const LEADER_MS = 200; // focus order 3: the leader draws out to the target
-export const BOX_MS = 200; // focus order 4: the box fades in
+export const DIM_MS = 60; // focus order 1: the scene fades or the screen dims
+export const OUTLINE_MS = 50; // focus order 2: the target's outline comes in
+export const LEADER_MS = 70; // focus order 3: the leader draws out to the target
+export const BOX_MS = 70; // focus order 4: the box fades in; the four make STEP_GAP_MS
 const CUT_PAD_PX = 8; // a UI cut-out reaches this far past its target
 const CUT_RADIUS_PX = 10; // cut-out corner radius
 const BOX_GAP_PX = 72; // box sits this far from its target
@@ -217,22 +217,23 @@ export function createTutorialOverlay(hooks) {
   return {
     element: root,
     box,
-    // A new step: dim, then outline, then the leader, then the box
-    show(next) {
+    // A new step: dim, then outline, then the leader, then the box; share: part of the order's time left
+    show(next, share = 1) {
       clear();
       view = next;
       root.hidden = false;
       root.dataset.kind = next.kind;
+      root.style.setProperty('--tut-order', String(share));
       fill(next);
-      started = performance.now();
+      started = performance.now() - DIM_MS * (1 - share);
       if (next.kind === 'none') root.classList.add('is-box');
       else {
         root.classList.add('is-dim');
-        later(DIM_MS, () => root.classList.add('is-outline'));
-        later(DIM_MS + OUTLINE_MS, () => {
-          leaderFrom = performance.now();
+        later(DIM_MS * share, () => root.classList.add('is-outline'));
+        later((DIM_MS + OUTLINE_MS) * share, () => {
+          leaderFrom = performance.now() - LEADER_MS * (1 - share);
         });
-        later(DIM_MS + OUTLINE_MS + LEADER_MS, () => root.classList.add('is-box'));
+        later((DIM_MS + OUTLINE_MS + LEADER_MS) * share, () => root.classList.add('is-box'));
       }
       draw();
     },

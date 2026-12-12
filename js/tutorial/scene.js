@@ -5,6 +5,7 @@ import { trayLeft } from '../core/puzzleplay.js';
 import { residentRecord } from '../core/roster.js';
 import { serviceBase, drawnRoute, emptyWiring, endKey, pairKey } from '../core/wiring.js';
 import { routeLine } from './route.js';
+import { cameraEaseMs, viewDirection } from './pace.js';
 
 export const TUTORIAL_WORLD = 'tutorial'; // the puzzle world a tutorial plays in
 const GESTURE_PX = 6; // pointer travel that makes a camera gesture count
@@ -212,11 +213,12 @@ export function createTutorialScene(app, hooks, data) {
         pendingCamera = op;
         whenReady(() => {
           if (pendingCamera === op) pendingCamera = null;
-          if (op.home) hooks.rig.home(instant);
+          const from = hooks.rig.pose().direction;
+          if (op.home) hooks.rig.home(instant, cameraEaseMs(from, viewDirection()) / 1000);
           else if (op.frame) {
             const box = hooks.modules.boxOf(idOf(op.frame, (work || live()).modules));
-            if (box) hooks.rig.frame(box);
-          } else hooks.rig.glideTo(op.pose, instant);
+            if (box) hooks.rig.frame(box, cameraEaseMs(from, from) / 1000);
+          } else hooks.rig.glideTo(op.pose, instant, cameraEaseMs(from, op.pose.direction || viewDirection(op.pose.azimuth, op.pose.elevation)) / 1000);
         });
         break;
       case 'ghost':

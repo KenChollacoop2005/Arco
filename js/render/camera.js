@@ -139,9 +139,10 @@ export function createCameraRig(canvas, reducedMotion) {
     }
   }
 
-  function startTween(direction, zoom, target) {
+  function startTween(direction, zoom, target, seconds = VIEW_TWEEN_S) {
     tween = {
       time: 0,
+      seconds,
       fromDirection: currentDirection(),
       toDirection: direction.clone().normalize(),
       fromZoom: currentZoom(),
@@ -151,8 +152,8 @@ export function createCameraRig(canvas, reducedMotion) {
     };
   }
 
-  // Jump or glide to a direction, zoom and target
-  function moveTo(direction, zoom, target, immediate) {
+  // Jump or glide to a direction, zoom and target; seconds: the glide's length
+  function moveTo(direction, zoom, target, immediate, seconds = VIEW_TWEEN_S) {
     if (immediate || reducedMotion) {
       controls.target.copy(target);
       axis.set(target.x, target.y);
@@ -161,7 +162,7 @@ export function createCameraRig(canvas, reducedMotion) {
       controls.update();
       notify();
     } else {
-      startTween(direction, zoom, target);
+      startTween(direction, zoom, target, seconds);
     }
   }
 
@@ -169,7 +170,7 @@ export function createCameraRig(canvas, reducedMotion) {
     for (const callback of changeCallbacks) callback();
   }
 
-  function home(immediate) {
+  function home(immediate, seconds = VIEW_TWEEN_S) {
     following = true;
     fitHeight = goalHeight;
     span = computeSpan(Math.max(MIN_FIT_HEIGHT_MM, fitHeight));
@@ -178,7 +179,8 @@ export function createCameraRig(canvas, reducedMotion) {
       viewDirection(CAMERA_AZIMUTH_DEG, CAMERA_ELEVATION_DEG),
       1,
       new THREE.Vector3(0, 0, targetHeight()),
-      immediate
+      immediate,
+      seconds
     );
   }
 
@@ -289,11 +291,11 @@ export function createCameraRig(canvas, reducedMotion) {
       following = false;
       moveTo(new THREE.Vector3(plan.x * across, plan.y * across, direction.z), currentZoom(), controls.target.clone(), false);
     },
-    frame(box) {
+    frame(box, seconds = VIEW_TWEEN_S) {
       const center = box.getCenter(new THREE.Vector3());
       const size = Math.max(MIN_FRAME_SIZE_MM, box.getSize(new THREE.Vector3()).length());
       following = false;
-      moveTo(currentDirection(), clampZoom(Math.max(1, (span * FRAME_FILL) / size)), center, false);
+      moveTo(currentDirection(), clampZoom(Math.max(1, (span * FRAME_FILL) / size)), center, false, seconds);
     },
     // Where the camera looks from, or is gliding to: direction, zoom and target
     pose() {
@@ -303,16 +305,16 @@ export function createCameraRig(canvas, reducedMotion) {
     // True while a view change is still easing
     gliding: () => !!tween,
     // Glides to a pose; azimuth and elevation in degrees stand in for a direction
-    glideTo(pose, immediate = false) {
+    glideTo(pose, immediate = false, seconds = VIEW_TWEEN_S) {
       following = false;
       const direction = pose.direction ? new THREE.Vector3(...pose.direction) : viewDirection(pose.azimuth ?? CAMERA_AZIMUTH_DEG, pose.elevation ?? CAMERA_ELEVATION_DEG);
       const target = pose.target ? new THREE.Vector3(...pose.target) : new THREE.Vector3(0, 0, targetHeight());
-      moveTo(direction, clampZoom(pose.zoom ?? 1), target, immediate);
+      moveTo(direction, clampZoom(pose.zoom ?? 1), target, immediate, seconds);
     },
     update(delta) {
       let moving = false;
       if (tween) {
-        tween.time = Math.min(1, tween.time + delta / VIEW_TWEEN_S);
+        tween.time = Math.min(1, tween.time + delta / tween.seconds);
         const eased = tween.time * tween.time * (3 - 2 * tween.time);
         const direction = tween.fromDirection.clone().lerp(tween.toDirection, eased).normalize();
         controls.target.lerpVectors(tween.fromTarget, tween.toTarget, eased);

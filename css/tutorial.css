@@ -17,12 +17,12 @@
 .tut-dim {
   fill: #000;
   opacity: 0;
-  transition: opacity 200ms ease;
+  transition: opacity calc(60ms * var(--tut-order, 1)) ease; /* DIM_MS */
 }
 .tut-overlay.is-dim[data-kind="ui"] .tut-dim { opacity: 0.6; }
 .tut-outlines {
   opacity: 0;
-  transition: opacity 150ms ease;
+  transition: opacity calc(50ms * var(--tut-order, 1)) ease; /* OUTLINE_MS */
 }
 .tut-overlay.is-outline .tut-outlines { opacity: 1; }
 .tut-line {
@@ -58,7 +58,7 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
   color: var(--tut-text);
   opacity: 0;
-  transition: opacity 200ms ease;
+  transition: opacity calc(70ms * var(--tut-order, 1)) ease; /* BOX_MS */
 }
 .tut-overlay.is-box .tut-box { opacity: 1; }
 .tut-box-head {
@@ -106,7 +106,7 @@
 .tut-box.has-actions { pointer-events: auto; }
 .tut-box-actions { display: flex; gap: 8px; margin-top: 12px; }
 /* Show, then do: the ghost cursor, its dashed path, clicks and keys */
-.tut-demo { position: fixed; inset: 0; pointer-events: none; z-index: 2; transition: opacity 300ms ease; }
+.tut-demo { position: fixed; inset: 0; pointer-events: none; z-index: 2; transition: opacity 225ms ease; }
 .tut-demo[hidden] { display: none; }
 .tut-demo.is-fading { opacity: 0; }
 .tut-demo-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -183,7 +183,7 @@
   --tut-btn: clamp(40px, 5vh, 54px); /* square button size */
   --tut-top-room: 108px; /* screen kept for the title block */
   --tut-bar-room: calc(var(--tut-btn) + 92px); /* screen kept for the bottom bar */
-  --tut-fade-ms: 200ms; /* panels fade this fast */
+  --tut-fade-ms: 150ms; /* panels fade this fast */
 }
 .tutorial-on .stage {
   top: 0;

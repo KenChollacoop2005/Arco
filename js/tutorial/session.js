@@ -8,6 +8,7 @@ import { createDemo } from './demo.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 import { PANEL_SELECTORS, stepPanels, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
+import { cameraEaseMs, orderShare } from './pace.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
@@ -18,11 +19,11 @@ const PORT_BOX_MM = 2; // a port's world box reaches this far round its tip
 const PLINTH_SAMPLES = 48; // points along the plinth rim outline
 const PLINTH_DEPTH_MM = 18; // plinth depth under the deck
 const SEEN_MARGIN_PX = 24; // a target counts as on screen this far inside the free screen
-const SETTLE_FRAMES = 3; // world and camera still for this many frames before the focus shows
+const SETTLE_FRAMES = 2; // world and camera still for this many frames before the focus shows
 const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves
 const TURNS_DEG = [0, 45, -45, 90, -90, 135, -135, 180]; // camera turns tried to see a hidden target
 const HIDE_TOLERANCE_MM = 1.5; // hits this close in front of a point still count as reaching it
-const DEMO_LEAD_MS = 250; // the demo starts this long after the box is in
+const DEMO_LEAD_MS = 190; // the demo starts this long after the box is in
 const WORK_PAD_PX = 36; // a demo path's area the box keeps clear
 const DROP_LIFT = 0.12; // a demo drops this share up a spot's height
 
@@ -228,6 +229,7 @@ export function createTutorialSession(app, hooks) {
 
   // Waits until the world is built and the camera still; false if the step changed meanwhile
   function settle(mine) {
+    if (mine === token && !scene.busy() && !hooks.rig.gliding()) return Promise.resolve(true);
     return new Promise((resolve) => {
       let still = 0;
       const end = performance.now() + SETTLE_MAX_MS;
@@ -266,7 +268,7 @@ export function createTutorialSession(app, hooks) {
     for (const turn of TURNS_DEG) tries.push(trialCamera(turn, null), ...(center ? [trialCamera(turn, center)] : []));
     const pick = tries.find((trial) => scenic.every((target) => shownPoint(target, trial.camera))) || tries.find((trial) => shownPoint(scenic[0], trial.camera));
     if (!pick) return true;
-    hooks.rig.glideTo(pick.pose);
+    hooks.rig.glideTo(pick.pose, false, cameraEaseMs(hooks.rig.pose().direction, pick.pose.direction) / 1000);
     return settle(mine);
   }
 
@@ -325,13 +327,16 @@ export function createTutorialSession(app, hooks) {
     phase = step.mode === 'do' && step.demo && !state.doneHere ? 'show' : 'turn';
     overlay.clear();
     showPanels(step);
+    const began = performance.now();
     frameTargets(stepFocus(step).targets, mine).then((ready) => {
       if (!ready || mine !== token || !run) return;
-      overlay.show(viewOf(run.state()));
+      const share = orderShare(performance.now() - began);
+      const order = (DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS) * share;
+      overlay.show(viewOf(run.state()), share);
       overlay.setWork(workOf(step));
       const visit = run.state().visit;
-      setTimeout(() => mine === token && run && run.shown(visit), DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS);
-      if (phase === 'show') setTimeout(() => playDemo(step, mine), DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS + DEMO_LEAD_MS);
+      setTimeout(() => mine === token && run && run.shown(visit), order);
+      if (phase === 'show') setTimeout(() => playDemo(step, mine), order + DEMO_LEAD_MS);
       else yourTurn(step, mine);
     });
   }
@@ -369,7 +374,7 @@ export function createTutorialSession(app, hooks) {
 
   // Show: the demo plays once, then the yellow box takes over
   async function playDemo(step, mine) {
-    if (mine !== token || !run || !overlay) return;
+    if (mine !== token || !run || !overlay || phase !== 'show') return;
     if (!demo) demo = createDemo(overlay.element, { point: pointOf, element: (target) => (isSceneTarget(target) ? null : uiElement(target)) });
     const finished = await demo.play(step.demo);
     if (!finished || mine !== token || !run) return;
@@ -409,15 +414,30 @@ export function createTutorialSession(app, hooks) {
     return !!hit && Math.hypot(hit.x, hit.y) <= plinthEdgeMm();
   }
 
+  // The player acts during the demo: it stops and their turn starts at once
+  function takeOver() {
+    if (phase !== 'show' || !run) return;
+    if (demo) demo.stop();
+    phase = 'turn';
+    if (overlay) overlay.update(viewOf(run.state()));
+    yourTurn(run.state().step, token);
+  }
+  // A game action the player did; it may finish the step, even mid demo
+  function did(action) {
+    if (!run) return false;
+    const took = run.notify(action);
+    if (took) takeOver();
+    return took;
+  }
+
   // The lock: game actions pass through the step's allow list
   function allow(action) {
     if (!run) return true;
-    if (phase === 'show') {
-      overlay.refuse(hooks.copy.watchFirst);
-      return false;
-    }
     const named = scene.named(action);
-    if (run.allow(named)) return true;
+    if (run.allow(named)) {
+      takeOver();
+      return true;
+    }
     const step = run.state().step;
     overlay.refuse(step && step.hint ? step.hint : hooks.copy.notNow);
     return false;
@@ -442,11 +462,10 @@ export function createTutorialSession(app, hooks) {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const spot = zoneOf(target);
-    const watching = phase === 'show' && spot.zone !== 'tutorial';
-    if (!watching && clickAllowed({ ...spot, point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;
+    if (clickAllowed({ ...spot, point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (event.type === 'click' || event.type === 'pointerdown') overlay.refuse(watching ? hooks.copy.watchFirst : hooks.copy.notNow);
+    if (event.type === 'click' || event.type === 'pointerdown') overlay.refuse(hooks.copy.notNow);
   }
 
   return {
@@ -474,10 +493,10 @@ export function createTutorialSession(app, hooks) {
       options = { onExit, onChapter, onFinish };
       current = tutorial;
       shownVisit = -1;
-      app.tutorial = { allow, did: (action) => run && phase !== 'show' && run.notify(scene.named(action)), check: (report) => this.check(report) };
+      app.tutorial = { allow, did: (action) => did(scene.named(action)), check: (report) => this.check(report) };
       hooks.hideTitle();
       hooks.setMode('puzzle');
-      if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => run && phase !== 'show' && run.notify(action) }, tutorial.data);
+      if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => did(action) }, tutorial.data);
       overlay = createTutorialOverlay({ locate, safe, avoid, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
@@ -526,7 +545,7 @@ export function createTutorialSession(app, hooks) {
       const par = fresh.puzzle && fresh.puzzle.par ? fresh.puzzle.par.points : 0;
       const points = fresh.score ? fresh.score.points : 0;
       const stable = !(fresh.problems || []).includes('unstable');
-      const took = run.notify({ kind: 'check', valid: !!fresh.valid, stable, beaten: !!fresh.valid && points > par, points });
+      const took = did({ kind: 'check', valid: !!fresh.valid, stable, beaten: !!fresh.valid && points > par, points });
       const step = run.state().step;
       if (!took && step && step.mode === 'do') overlay.refuse(step.hint || hooks.copy.notNow);
     },

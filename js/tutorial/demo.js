@@ -1,11 +1,8 @@
 // Show, then do: a ghost cursor acts out a step before the player tries it
+import { demoSpeed } from './pace.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
-const MOVE_MS = 950; // cursor travel between two points
-const CLICK_MS = 380; // one click ripple
-const PAUSE_MS = 260; // rest between moves
-const KEY_MS = 700; // a key cap shows this long
-const MOUSE_MS = 2400; // a camera gesture plays this long
-const FADE_MS = 300; // the demo layer fades out
+export const DEMO_TIMES = { move: 710, click: 285, pause: 195, key: 525, mouse: 1200, fade: 225 }; // full speed move times, ms; a long demo plays faster
 const ARC_SHARE = 0.18; // dashed path bows up by this share of its length
 const CARRY_SCALE = 0.62; // carried card size
 const CARRY_OFFSET = [-18, 34]; // carried card hangs below the tip
@@ -76,6 +73,18 @@ export function createDemo(layer, { point, element }) {
   let carry = null;
   let playing = 0;
   let drawn = [];
+  // Share of full time each move takes in this demo
+  let speed = 1;
+  const time = (key) => DEMO_TIMES[key] * speed;
+  // Planned and real time so far; a demo behind its plan shortens what is left
+  let began = 0;
+  let planned = 0;
+  function pace(ms) {
+    const behind = performance.now() - began - planned;
+    planned += ms;
+    return Math.max(0, ms - Math.max(0, behind));
+  }
+  const hold = (ms) => wait(pace(ms));
 
   function place(spot) {
     at = spot;
@@ -95,8 +104,9 @@ export function createDemo(layer, { point, element }) {
     const along = (t) => ({ x: (1 - t) ** 2 * from.x + 2 * (1 - t) * t * bend.x + t * t * to.x, y: (1 - t) ** 2 * from.y + 2 * (1 - t) * t * bend.y + t * t * to.y });
     if (dashed) drawn = [from];
     const start = performance.now();
+    const span = pace(time('move'));
     while (run === playing) {
-      const t = Math.min(1, (performance.now() - start) / MOVE_MS);
+      const t = span > 0 ? Math.min(1, (performance.now() - start) / span) : 1;
       const spot = along(ease(t));
       place(spot);
       if (dashed && drawn.length < PATH_STEPS * t + 1) {
@@ -119,10 +129,10 @@ export function createDemo(layer, { point, element }) {
       ring.className = 'tut-demo-ring';
       ring.style.transform = `translate(${at.x}px, ${at.y}px)`;
       root.append(ring);
-      await wait(CLICK_MS / (times > 1 ? 2 : 1));
+      await hold(time('click') / (times > 1 ? 2 : 1));
       press(which, false);
-      setTimeout(() => ring.remove(), CLICK_MS * 2);
-      if (times > 1) await wait(CLICK_MS / 3);
+      setTimeout(() => ring.remove(), time('click') * 2);
+      if (times > 1) await hold(time('click') / 3);
     }
   }
 
@@ -148,7 +158,7 @@ export function createDemo(layer, { point, element }) {
     cap.textContent = key;
     cap.style.transform = `translate(${at.x + 30}px, ${at.y - 34}px)`;
     root.append(cap);
-    await wait(KEY_MS);
+    await hold(time('key'));
     cap.remove();
   }
 
@@ -157,7 +167,7 @@ export function createDemo(layer, { point, element }) {
     icon.classList.add('tut-demo-mouse', 'is-playing');
     icon.style.transform = `translate(${at.x - 28}px, ${at.y - 40}px)`;
     root.append(icon);
-    await wait(MOUSE_MS);
+    await hold(time('mouse'));
     icon.remove();
   }
 
@@ -172,7 +182,7 @@ export function createDemo(layer, { point, element }) {
       const [from, to] = move.drag.map(point);
       if (!from || !to) return false;
       place(from);
-      await wait(PAUSE_MS);
+      await hold(time('pause'));
       press(move.button || 'left', true);
       if (move.carry) lift(move.drag[0]);
       await travel(to, true, run);
@@ -196,7 +206,7 @@ export function createDemo(layer, { point, element }) {
       await travel(to, !!move.dashed, run);
     } else if (move.key) await keyCap(move.key);
     else if (move.mouse) await gesture(move.mouse);
-    await wait(PAUSE_MS);
+    await hold(time('pause'));
     return true;
   }
 
@@ -204,6 +214,9 @@ export function createDemo(layer, { point, element }) {
     // Plays a script once; resolves when it ends or is stopped
     async play(script) {
       const run = ++playing;
+      speed = demoSpeed(script, DEMO_TIMES);
+      began = performance.now();
+      planned = 0;
       drawn = [];
       drawTrail();
       root.hidden = false;
@@ -218,7 +231,7 @@ export function createDemo(layer, { point, element }) {
       }
       if (run !== playing) return false;
       root.classList.add('is-fading');
-      await wait(FADE_MS);
+      await hold(time('fade'));
       if (run !== playing) return false;
       this.stop();
       return true;

@@ -195,3 +195,31 @@ test('Identify pauses the run and resumes it, by button or key', () => {
   assert.deepEqual(held, [true, false, true, false, true, false], 'the tutorial box steps aside while Identify is on');
   chrome.remove();
 });
+
+test('pace: every demo fits 1.5 s, camera eases take 600 to 900 ms, a new box is in within 250 ms', async () => {
+  const { demoLength, demoSpeed, cameraEaseMs, viewDirection, orderShare, DEMO_MAX_MS, DEMO_SLACK_MS, STEP_GAP_MS } = await import('../js/tutorial/pace.js');
+  const { DEMO_TIMES } = await import('../js/tutorial/demo.js');
+  const { DIM_MS, OUTLINE_MS, LEADER_MS, BOX_MS } = await import('../js/tutorial/overlay.js');
+  assert.equal(DEMO_MAX_MS, 1500);
+  for (const step of STEPS.filter((entry) => entry.demo)) {
+    const played = demoLength(step.demo, DEMO_TIMES) * demoSpeed(step.demo, DEMO_TIMES);
+    assert.ok(played <= DEMO_MAX_MS - DEMO_SLACK_MS + 1, `${step.chapterId} ${step.inChapter}: ${played} ms`);
+  }
+  assert.equal(cameraEaseMs(viewDirection(0, 28), viewDirection(0, 28)), 600);
+  assert.equal(cameraEaseMs(viewDirection(0, 28), viewDirection(180, 28)), 900);
+  const half = cameraEaseMs(viewDirection(0, 28), viewDirection(50, 28));
+  assert.ok(half > 600 && half < 900, String(half));
+  assert.equal(DIM_MS + OUTLINE_MS + LEADER_MS + BOX_MS, STEP_GAP_MS);
+  assert.equal(STEP_GAP_MS, 250);
+  assert.equal(orderShare(0), 1);
+  assert.equal(orderShare(125), 0.5);
+  assert.equal(orderShare(400), 0, 'a long settle leaves no order time');
+});
+
+test('your turn takes the action at once: no watch-first refusal and no wait on the demo', async () => {
+  const { readFileSync } = await import('node:fs');
+  const session = readFileSync(new URL('../js/tutorial/session.js', import.meta.url), 'utf8');
+  assert.ok(!session.includes('watchFirst'), 'no read-first refusal');
+  assert.ok(!/phase !== 'show' && run\.notify/.test(session), 'actions count during the demo');
+  assert.equal(TUTOR_COPY.watchFirst, undefined);
+});
