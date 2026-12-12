@@ -257,3 +257,30 @@ test('panels build up: once a step uses a panel it rests in every later step and
   assert.ok(carried.length >= 5, 'the last lesson ends with most panels introduced');
   assert.deepEqual(panelStates([], null).resting, []);
 });
+
+test('scripted camera moves never look down more steeply than the game view', async () => {
+  const { clampDirection, clampPose, viewDirection, CAMERA_TOP_DEG } = await import('../js/tutorial/pace.js');
+  const { CAMERA_ELEVATION_DEG } = await import('../js/config.js');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(CAMERA_TOP_DEG, CAMERA_ELEVATION_DEG);
+  const pitch = (direction) => (Math.asin(direction[2] / Math.hypot(...direction)) * 180) / Math.PI;
+  const steep = clampDirection(viewDirection(70, 65));
+  assert.ok(Math.abs(pitch(steep) - CAMERA_ELEVATION_DEG) < 1e-6);
+  const heading = (direction) => Math.atan2(direction[0], -direction[1]);
+  assert.ok(Math.abs(heading(steep) - heading(viewDirection(70, 65))) < 1e-9, 'the heading stays');
+  assert.deepEqual(clampDirection(viewDirection(70, 10)).map((v) => v.toFixed(9)), viewDirection(70, 10).map((v) => v.toFixed(9)), 'a lower view is left alone');
+  assert.ok(Math.abs(pitch(clampDirection([0, 0, 1])) - CAMERA_ELEVATION_DEG) < 1e-6, 'straight down is brought back');
+  assert.equal(clampPose({ azimuth: 90, elevation: 65 }).elevation, CAMERA_ELEVATION_DEG);
+  for (const step of flattenChapters(BASICS_TUTORIAL.chapters)) {
+    for (const op of step.scene || []) {
+      if (op.op === 'camera' && op.pose) assert.ok((op.pose.elevation ?? CAMERA_ELEVATION_DEG) <= CAMERA_ELEVATION_DEG, 'the data asks for no steeper view');
+    }
+  }
+  const scene = readFileSync(new URL('../js/tutorial/scene.js', import.meta.url), 'utf8');
+  const session = readFileSync(new URL('../js/tutorial/session.js', import.meta.url), 'utf8');
+  assert.ok(!/rig\.glideTo\((?!clampPose|pose,)/.test(scene), 'scene glides go through clampPose');
+  assert.match(scene, /rig\.frame\(box, [^)]*, to\)/);
+  assert.match(session, /clampDirection\(turned/);
+  assert.match(session, /frameTargets\(stepSceneTargets\(step\)/, 'the camera turns until the demo\'s pieces show too');
+  assert.match(session, /if \(onPiece\) return hits\.length > 0 && hits\[0\]\.id === ownId/, 'a piece counts as seen only where a click lands on it');
+});

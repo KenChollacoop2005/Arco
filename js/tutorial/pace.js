@@ -17,6 +17,25 @@ export function viewDirection(azimuthDeg = CAMERA_AZIMUTH_DEG, elevationDeg = CA
   return [Math.cos(elevation) * Math.sin(azimuth), -Math.cos(elevation) * Math.cos(azimuth), Math.sin(elevation)];
 }
 
+export const CAMERA_TOP_DEG = CAMERA_ELEVATION_DEG; // scripted views never look down more steeply than the game's view
+
+// A view direction no steeper than the game's own view, same heading
+export function clampDirection(direction, topDeg = CAMERA_TOP_DEG) {
+  const [x, y, z] = direction;
+  const length = Math.hypot(x, y, z) || 1;
+  const top = radians(topDeg);
+  if (z / length <= Math.sin(top) + 1e-9) return [x / length, y / length, z / length];
+  const flat = Math.hypot(x, y);
+  const heading = flat > 1e-6 ? [x / flat, y / flat] : viewDirection(CAMERA_AZIMUTH_DEG, 0).slice(0, 2);
+  return [heading[0] * Math.cos(top), heading[1] * Math.cos(top), Math.sin(top)];
+}
+
+// A scripted camera pose held to the game's view pitch
+export function clampPose(pose) {
+  if (pose.direction) return { ...pose, direction: clampDirection(pose.direction) };
+  return { ...pose, elevation: Math.min(pose.elevation ?? CAMERA_TOP_DEG, CAMERA_TOP_DEG) };
+}
+
 // Angle in degrees between two directions
 export function turnDeg(from, to) {
   const length = (vector) => Math.hypot(...vector) || 1;

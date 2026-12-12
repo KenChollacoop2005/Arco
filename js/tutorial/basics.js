@@ -76,7 +76,7 @@ const chapters = [
   {
     id: 'camera',
     steps: [
-      watch('camera', 'orbit', piece('home'), { scene: [{ op: 'camera', pose: { azimuth: 70, elevation: 32, zoom: 1.15 } }], wait: { ms: 3800 } }),
+      watch('camera', 'orbit', piece('home'), { scene: [{ op: 'camera', pose: { azimuth: 70, zoom: 1.15 } }], wait: { ms: 3800 } }),
       doStep('camera', 'orbitDo', null, { kind: 'camera', gesture: 'rotate' }, { demo: [{ mouse: 'rotate' }] }),
       doStep('camera', 'panDo', null, { kind: 'camera', gesture: 'pan' }, { demo: [{ mouse: 'pan' }] }),
       doStep('camera', 'zoomDo', null, { kind: 'camera', gesture: 'zoom' }, { demo: [{ mouse: 'zoom' }] }),
@@ -132,7 +132,7 @@ const chapters = [
   {
     id: 'water',
     steps: [
-      watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher', 'pump'] }, { op: 'camera', pose: { azimuth: 240, elevation: 45, zoom: 1.25 } }] }),
+      watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher', 'pump'] }, { op: 'camera', pose: { azimuth: 240, zoom: 1.25 } }] }),
       watch('water', 'ports', linePorts('catcherHome')),
       doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: near(linePorts('catcherHome')[0], BEND_AT), dashed: true }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
       doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, demo: [{ from: near(linePorts('catcherHome')[0], BEND_AT) }, { click: near(linePorts('catcherHome')[0], BEND_AT), button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
@@ -146,7 +146,7 @@ const chapters = [
   {
     id: 'power',
     steps: [
-      watch('power', 'source', piece('turbine'), { scene: [{ op: 'site', add: ['tower', 'turbine'] }, { op: 'camera', pose: { azimuth: 90, elevation: 45, zoom: 1.25 } }] }),
+      watch('power', 'source', piece('turbine'), { scene: [{ op: 'site', add: ['tower', 'turbine'] }, { op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }] }),
       lineStep('power', 'homeDo', 'homeHint', 'turbineHome', 'power', ['turbine', 'home']),
       watch('power', 'reach', piece('turbine')),
       watch('power', 'relay', piece('relay')),
@@ -162,7 +162,7 @@ const chapters = [
       doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { demo: carryTo(card('r2'), piece('topHome')), allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
       watch('wants', 'neighbour', piece('home')),
       watch('wants', 'noise', piece('relay'), { accent: 'warn' }),
-      doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, { op: 'camera', pose: { azimuth: 90, elevation: 65, zoom: 1.25 } }], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
+      doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, { op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
       doStep('wants', 'moveDo', spot('relay', S.relayMove), { kind: 'move', piece: 'relay', cell: S.relayMove.cell }, { demo: rightMove('relay', spot('relay', S.relayMove)), ghost: spot('relay', S.relayMove), allow: [{ kind: 'lift', piece: 'relay' }, { kind: 'turn' }], hint: hint('wants', 'moveHint'), result: [{ op: 'move', piece: 'relay', cell: S.relayMove.cell }] }),
       watch('wants', 'worth', piece('relay')),
     ],
@@ -172,7 +172,7 @@ const chapters = [
     steps: [
       watch('standing', 'hanging', piece('deck'), { accent: 'warn', scene: [{ op: 'place', piece: 'deck', cell: S.deckHanging.cell, rot: S.deckHanging.rot }, { op: 'camera', frame: 'deck' }] }),
       watch('standing', 'blocked', ui('#puzzleSubmit'), { accent: 'warn' }),
-      doStep('standing', 'fixDo', spot('deck', DECK_FIX), { kind: 'report', stable: true }, { demo: rightMove('deck', spot('deck', DECK_FIX)), ghost: spot('deck', DECK_FIX), scene: [{ op: 'camera', pose: { azimuth: 90, elevation: 65, zoom: 1.25 } }], allow: [{ kind: 'lift', piece: 'deck' }, { kind: 'move', piece: 'deck', cell: S.deck.cell }, { kind: 'turn', piece: 'deck' }, { kind: 'rotate', piece: 'deck' }, { kind: 'return', piece: 'deck' }], hint: hint('standing', 'fixHint'), doneBubble: say('standing', 'fixed', piece('home')), donePause: READ_PAUSE_MS, result: [{ op: 'move', piece: 'deck', cell: S.deck.cell, rot: S.deck.rot }] }),
+      doStep('standing', 'fixDo', spot('deck', DECK_FIX), { kind: 'report', stable: true }, { demo: rightMove('deck', spot('deck', DECK_FIX)), ghost: spot('deck', DECK_FIX), scene: [{ op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }], allow: [{ kind: 'lift', piece: 'deck' }, { kind: 'move', piece: 'deck', cell: S.deck.cell }, { kind: 'turn', piece: 'deck' }, { kind: 'rotate', piece: 'deck' }, { kind: 'return', piece: 'deck' }], hint: hint('standing', 'fixHint'), doneBubble: say('standing', 'fixed', piece('home')), donePause: READ_PAUSE_MS, result: [{ op: 'move', piece: 'deck', cell: S.deck.cell, rot: S.deck.rot }] }),
     ],
   },
   {

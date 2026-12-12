@@ -291,11 +291,11 @@ export function createCameraRig(canvas, reducedMotion) {
       following = false;
       moveTo(new THREE.Vector3(plan.x * across, plan.y * across, direction.z), currentZoom(), controls.target.clone(), false);
     },
-    frame(box, seconds = VIEW_TWEEN_S) {
+    frame(box, seconds = VIEW_TWEEN_S, direction = null) {
       const center = box.getCenter(new THREE.Vector3());
       const size = Math.max(MIN_FRAME_SIZE_MM, box.getSize(new THREE.Vector3()).length());
       following = false;
-      moveTo(currentDirection(), clampZoom(Math.max(1, (span * FRAME_FILL) / size)), center, false, seconds);
+      moveTo(direction ? new THREE.Vector3(...direction) : currentDirection(), clampZoom(Math.max(1, (span * FRAME_FILL) / size)), center, false, seconds);
     },
     // Where the camera looks from, or is gliding to: direction, zoom and target
     pose() {

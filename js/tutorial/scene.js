@@ -5,7 +5,7 @@ import { trayLeft } from '../core/puzzleplay.js';
 import { residentRecord } from '../core/roster.js';
 import { serviceBase, drawnRoute, emptyWiring, endKey, pairKey } from '../core/wiring.js';
 import { routeLine } from './route.js';
-import { cameraEaseMs, viewDirection } from './pace.js';
+import { cameraEaseMs, viewDirection, clampDirection, clampPose } from './pace.js';
 
 export const TUTORIAL_WORLD = 'tutorial'; // the puzzle world a tutorial plays in
 const GESTURE_PX = 6; // pointer travel that makes a camera gesture count
@@ -217,8 +217,12 @@ export function createTutorialScene(app, hooks, data) {
           if (op.home) hooks.rig.home(instant, cameraEaseMs(from, viewDirection()) / 1000);
           else if (op.frame) {
             const box = hooks.modules.boxOf(idOf(op.frame, (work || live()).modules));
-            if (box) hooks.rig.frame(box, cameraEaseMs(from, from) / 1000);
-          } else hooks.rig.glideTo(op.pose, instant, cameraEaseMs(from, op.pose.direction || viewDirection(op.pose.azimuth, op.pose.elevation)) / 1000);
+            const to = clampDirection(from);
+            if (box) hooks.rig.frame(box, cameraEaseMs(from, to) / 1000, to);
+          } else {
+            const pose = clampPose(op.pose);
+            hooks.rig.glideTo(pose, instant, cameraEaseMs(from, pose.direction || viewDirection(pose.azimuth, pose.elevation)) / 1000);
+          }
         });
         break;
       case 'ghost':
@@ -378,7 +382,7 @@ export function createTutorialScene(app, hooks, data) {
       show(snap);
       for (const [id, open] of Object.entries(snap.drawers || {})) apply({ op: 'drawer', id, open });
       if (snap.camera) apply(snap.camera, { instant: true });
-      else hooks.rig.glideTo(snap.pose, true);
+      else hooks.rig.glideTo(clampPose(snap.pose), true);
       hooks.residents.select(snap.selected);
       remember();
     },

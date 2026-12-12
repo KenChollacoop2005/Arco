@@ -8,7 +8,7 @@ import { createDemo } from './demo.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 import { PANEL_SELECTORS, panelStates, stepPanels, stepTargets, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
-import { cameraEaseMs, orderShare, STEP_GAP_MS } from './pace.js';
+import { cameraEaseMs, clampDirection, orderShare, STEP_GAP_MS } from './pace.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
@@ -128,11 +128,12 @@ export function createTutorialSession(app, hooks) {
 
   // A world point nothing else stands in front of, seen through a camera
   const raycaster = new THREE.Raycaster();
-  function reaches(point, ownId, camera) {
+  function reaches(point, ownId, camera, onPiece = false) {
     const projected = point.clone().project(camera);
     raycaster.setFromCamera(new THREE.Vector2(projected.x, projected.y), camera);
     const along = point.clone().sub(raycaster.ray.origin).dot(raycaster.ray.direction);
     const hits = hooks.modules.pickPoints(raycaster);
+    if (onPiece) return hits.length > 0 && hits[0].id === ownId; // a click there lands on the piece itself
     return !hits.some((hit) => hit.id !== ownId && hit.point.distanceTo(raycaster.ray.origin) < along - HIDE_TOLERANCE_MM);
   }
 
@@ -145,7 +146,7 @@ export function createTutorialSession(app, hooks) {
     for (const point of samplesOf(world)) {
       const screen = screenOf(point, camera);
       if (!screen || screen.x < free.left + SEEN_MARGIN_PX || screen.x > free.right - SEEN_MARGIN_PX || screen.y < free.top + SEEN_MARGIN_PX || screen.y > free.bottom - SEEN_MARGIN_PX) continue;
-      if (reaches(point, world.id, camera)) return screen;
+      if (reaches(point, world.id, camera, world.id !== null && !world.tip)) return screen;
     }
     return null;
   }
@@ -180,7 +181,7 @@ export function createTutorialSession(app, hooks) {
     }
     if (corners.length < 3) return null;
     const camera = hooks.rig.camera;
-    const anchor = samplesOf(world).map((point) => (reaches(point, world.id, camera) ? screenOf(point) : null)).find(Boolean) || screenOf(world.box.getCenter(new THREE.Vector3()));
+    const anchor = samplesOf(world).map((point) => (reaches(point, world.id, camera, world.id !== null) ? screenOf(point) : null)).find(Boolean) || screenOf(world.box.getCenter(new THREE.Vector3()));
     return { kind: '3d', shape: 'poly', points: hullOf(corners), rect: boundsOf(corners), anchor, keep: world.box };
   }
 
@@ -251,7 +252,8 @@ export function createTutorialSession(app, hooks) {
     const camera = hooks.rig.camera.clone();
     const pose = hooks.rig.pose();
     const pivot = new THREE.Vector3(...pose.target);
-    const offset = camera.position.clone().sub(pivot).applyAxisAngle(new THREE.Vector3(0, 0, 1), (turnDeg * Math.PI) / 180);
+    const turned = camera.position.clone().sub(pivot).applyAxisAngle(new THREE.Vector3(0, 0, 1), (turnDeg * Math.PI) / 180);
+    const offset = new THREE.Vector3(...clampDirection(turned.toArray())).multiplyScalar(turned.length());
     const goal = center || pivot;
     camera.position.copy(goal).add(offset);
     camera.up.set(0, 0, 1);
@@ -277,6 +279,12 @@ export function createTutorialSession(app, hooks) {
     if (!pick) return true;
     hooks.rig.glideTo(pick.pose, false, cameraEaseMs(hooks.rig.pose().direction, pick.pose.direction) / 1000);
     return settle(mine);
+  }
+
+  // Scene parts a step points at and its demo clicks: the camera turns until all show
+  function stepSceneTargets(step) {
+    const fromDemo = (step.demo || []).flatMap((move) => [...(move.drag || []), ...(move.line || []), move.click, move.to, move.from]).filter((target) => target && isSceneTarget(target));
+    return [...stepFocus(step).targets, ...fromDemo.filter((target) => !stepFocus(step).targets.some((known) => JSON.stringify(known) === JSON.stringify(target)))];
   }
 
   // UI parts a step points at or its demo uses, scrolled into view inside their drawer
@@ -351,7 +359,7 @@ export function createTutorialSession(app, hooks) {
     overlay.clear({ keep: true, keepMs: STEP_GAP_MS });
     showPanels(step);
     const began = performance.now();
-    frameTargets(stepFocus(step).targets, mine, stepUiTargets(step)).then((ready) => {
+    frameTargets(stepSceneTargets(step), mine, stepUiTargets(step)).then((ready) => {
       if (!ready || mine !== token || !run) return;
       const share = orderShare(performance.now() - began);
       const swapped = overlay.show(viewOf(run.state()), share) === 'swap';
