@@ -1,13 +1,13 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, STORY_MM, TUTOR_FOCUS } from '../config.js';
 import { plinthEdgeMm } from '../render/scene.js';
-import { createTutorialRun } from './engine.js';
+import { createTutorialRun, flattenChapters, ALWAYS_ALLOWED } from './engine.js';
 import { createTutorialScene, TUTORIAL_WORLD } from './scene.js';
 import { createTutorialOverlay, DIM_MS, OUTLINE_MS, LEADER_MS, BOX_MS } from './overlay.js';
 import { createDemo } from './demo.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
-import { PANEL_SELECTORS, stepPanels, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
+import { PANEL_SELECTORS, panelStates, stepPanels, stepTargets, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
 import { cameraEaseMs, orderShare, STEP_GAP_MS } from './pace.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
@@ -197,12 +197,15 @@ export function createTutorialSession(app, hooks) {
     return toRect(found.rect);
   }
 
-  // Panels a step uses stay; the rest of the game's panels go
+  // Panels the step uses are full, ones earlier steps used rest, the rest stay hidden
   function showPanels(step) {
-    const used = new Set(step ? stepPanels(step) : []);
+    const earlier = step && current ? [...(current.prelude || []), ...flattenChapters(current.chapters).slice(0, step.index)] : [];
+    const { used, resting } = step ? panelStates(earlier, step) : { used: [], resting: [] };
     for (const [key, selector] of Object.entries(PANEL_SELECTORS)) {
       const element = document.querySelector(selector);
-      if (element) element.classList.toggle('tut-used', used.has(key));
+      if (!element) continue;
+      element.classList.toggle('tut-used', used.includes(key));
+      element.classList.toggle('tut-rest', resting.includes(key));
     }
   }
   const shownRect = (selector) => {
@@ -217,12 +220,12 @@ export function createTutorialSession(app, hooks) {
     const bar = shownRect('.tut-bar');
     return { left: rect.left + SAFE_SIDE_PX, right: rect.right - SAFE_SIDE_PX, top: rect.top + SAFE_SIDE_PX, bottom: (bar ? bar.top : rect.bottom) - SAFE_SIDE_PX };
   }
-  // Screen a box must leave free: the frame and every game panel the step shows
+  // Screen a box must leave free: the frame and every game panel on screen
   function avoid() {
     const rects = ['.tut-title', '.tut-bar', '.tut-comfy'].map(shownRect);
     for (const selector of Object.values(PANEL_SELECTORS)) {
       const element = document.querySelector(selector);
-      if (element && element.classList.contains('tut-used')) rects.push(shownRect(selector));
+      if (element && (element.classList.contains('tut-used') || element.classList.contains('tut-rest'))) rects.push(shownRect(selector));
     }
     return rects.filter(Boolean);
   }
@@ -258,8 +261,12 @@ export function createTutorialSession(app, hooks) {
   }
 
   // Eases the camera until every scene target shows, or at least the first
-  async function frameTargets(targets, mine) {
+  async function frameTargets(targets, mine, panelTargets = []) {
     if (!(await settle(mine))) return false;
+    for (const target of panelTargets) {
+      const element = uiElement(target);
+      if (element && element.offsetParent !== null) element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     const scenic = targets.filter(isSceneTarget);
     if (scenic.length === 0 || scenic.every((target) => shownPoint(target))) return true;
     const world = worldOf(scenic[0]);
@@ -270,6 +277,13 @@ export function createTutorialSession(app, hooks) {
     if (!pick) return true;
     hooks.rig.glideTo(pick.pose, false, cameraEaseMs(hooks.rig.pose().direction, pick.pose.direction) / 1000);
     return settle(mine);
+  }
+
+  // UI parts a step points at or its demo uses, scrolled into view inside their drawer
+  function stepUiTargets(step) {
+    const moves = step.demo || [];
+    const fromDemo = moves.flatMap((move) => [...(move.drag || []), ...(move.line || []), move.click, move.to, move.from]);
+    return [...stepTargets(step), ...fromDemo].filter((target) => target && !isSceneTarget(target));
   }
 
   // Key caps a hands-on step uses: Identify's Q and any key its demo presses
@@ -337,7 +351,7 @@ export function createTutorialSession(app, hooks) {
     overlay.clear({ keep: true, keepMs: STEP_GAP_MS });
     showPanels(step);
     const began = performance.now();
-    frameTargets(stepFocus(step).targets, mine).then((ready) => {
+    frameTargets(stepFocus(step).targets, mine, stepUiTargets(step)).then((ready) => {
       if (!ready || mine !== token || !run) return;
       const share = orderShare(performance.now() - began);
       const swapped = overlay.show(viewOf(run.state()), share) === 'swap';
@@ -444,7 +458,7 @@ export function createTutorialSession(app, hooks) {
     if (!run) return true;
     const named = scene.named(action);
     if (run.allow(named)) {
-      takeOver();
+      if (named && !ALWAYS_ALLOWED.includes(named.kind)) takeOver();
       return true;
     }
     const step = run.state().step;

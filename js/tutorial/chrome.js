@@ -84,8 +84,9 @@ export function createTutorialChrome(session, hooks) {
   const comfy = squareButton('tut-comfy-btn', 'comfy', '', copy.comfy, () => session.run().setComfy(!session.run().state().comfy));
   comfy.setAttribute('aria-pressed', 'false');
   const comfyWrap = node('div', 'tut-chrome tut-comfy');
-  comfyWrap.append(comfy, node('span', 'tut-comfy-label', copy.comfyShort));
-  document.body.append(title, bar, comfyWrap);
+  comfyWrap.append(node('span', 'tut-comfy-label', copy.comfyShort), comfy);
+  bar.append(comfyWrap);
+  document.body.append(title, bar);
 
   // Identify pauses the run while it is on
   let playingBefore = false;

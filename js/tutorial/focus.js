@@ -61,6 +61,13 @@ export function stepPanels(step) {
   return Object.keys(PANEL_SELECTORS).filter((key) => used.has(key));
 }
 
+// Panels by state: used now, or resting once an earlier step used them
+export function panelStates(earlier, step) {
+  const used = stepPanels(step);
+  const seen = new Set(earlier.flatMap(stepPanels));
+  return { used, resting: Object.keys(PANEL_SELECTORS).filter((key) => seen.has(key) && !used.includes(key)) };
+}
+
 export const SCENE_TARGETS = ['piece', 'module', 'spot', 'cell', 'port', 'plinth']; // target kinds that live in the 3D scene
 const CENTER_SHARE = 0.1; // a box with nothing to point at sits this far down the free screen
 const TARGET_WEIGHT = 12; // covering the target costs this much more than covering a work area

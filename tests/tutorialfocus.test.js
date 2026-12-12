@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from './fakedom.js';
 import { createTutorialRun, flattenChapters, WATCH_MS } from '../js/tutorial/engine.js';
-import { stepFocus, clickAllowed, stepPanels, PANEL_SELECTORS } from '../js/tutorial/focus.js';
+import { stepFocus, clickAllowed, stepPanels, panelStates, PANEL_SELECTORS } from '../js/tutorial/focus.js';
 import { stepPositions, nearestStep, stepEnd } from '../js/tutorial/timeline.js';
-import { BASICS_TUTORIAL } from '../js/tutorial/basics.js';
+import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from '../js/tutorial/basics.js';
 import { TUTOR_COPY } from '../js/ui/tutorialcopy.js';
 
 installFakeDom();
@@ -235,4 +235,25 @@ test('box icons take their own room: the mouse arrows are real parts, and a near
   const css = (await import('node:fs')).readFileSync(new URL('../css/tutorial.css', import.meta.url), 'utf8');
   assert.ok(!/tut-mouse-arrows::(before|after)/.test(css), 'no drawn-on arrows that take no room');
   assert.ok(/\.tut-box-side\s*\{/.test(css) && /\.tut-box-body\s*\{[^}]*grid-template-columns/.test(css), 'text and icons sit in their own columns');
+});
+
+test('panels build up: once a step uses a panel it rests in every later step and lesson', () => {
+  const lessons = BASICS_LESSONS.map((lesson, index) => lessonTutorial(index));
+  let carried = [];
+  for (const lesson of lessons) {
+    const steps = flattenChapters(lesson.chapters);
+    const first = panelStates(lesson.prelude, steps[0]);
+    for (const key of carried) assert.ok(first.used.includes(key) || first.resting.includes(key), `${lesson.id} starts with ${key} shown`);
+    const seen = new Set(lesson.prelude.flatMap(stepPanels));
+    steps.forEach((step, index) => {
+      const { used, resting } = panelStates([...lesson.prelude, ...steps.slice(0, index)], step);
+      assert.deepEqual(used, stepPanels(step));
+      for (const key of seen) assert.ok(used.includes(key) || resting.includes(key), `${key} stays at ${step.id || index}`);
+      for (const key of resting) assert.ok(seen.has(key) && !used.includes(key));
+      for (const key of used) seen.add(key);
+    });
+    carried = [...seen];
+  }
+  assert.ok(carried.length >= 5, 'the last lesson ends with most panels introduced');
+  assert.deepEqual(panelStates([], null).resting, []);
 });

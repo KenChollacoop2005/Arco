@@ -208,8 +208,9 @@
   --tut-purple: #6f62a8; /* timeline: reached */
   --tut-backdrop: #2b2d31; /* scene backdrop while the tutorial runs */
   --tut-btn: clamp(40px, 5vh, 54px); /* square button size */
-  --tut-top-room: 108px; /* screen kept for the title block */
-  --tut-bar-room: calc(var(--tut-btn) + 92px); /* screen kept for the bottom bar */
+  --tut-rest-opacity: 0.35; /* a panel introduced earlier, waiting */
+  --tut-bar-max: 1280px; /* widest the bottom bar gets */
+  --tut-bar-side: calc((max(var(--panel-left-width), var(--panel-right-width)) + 2 * var(--gap)) * var(--ui)); /* the bar stays clear of both columns */
   --tut-fade-ms: 150ms; /* panels fade this fast */
 }
 .tutorial-on .stage {
@@ -217,58 +218,44 @@
   background: radial-gradient(ellipse 80% 70% at 50% 46%, #34363c 0%, var(--tut-backdrop) 60%, #232428 100%);
 }
 .tutorial-on .topbar { visibility: hidden; }
-.tutorial-on .legend,
-.tutorial-on .edge-tab,
-.tutorial-on #parPanel,
-.tutorial-on #skinPanel,
-.tutorial-on #arcologyPanel,
-.tutorial-on #printDrawer,
-.tutorial-on #puzzleReset,
-.tutorial-on #puzzlePanel fieldset.seg,
-.tutorial-on #puzzleWeekWrap,
-.tutorial-on #puzzleIntro,
-.tutorial-on #puzzleHowTo,
-.tutorial-on #puzzleNew,
-.tutorial-on #puzzleAdvanced,
-.tutorial-on #puzzleComplete { display: none !important; }
-.tutorial-on :is(#puzzlePanel, #residentsDrawer, #buildDrawer, #rightColumn > .inspector-panel, #rightColumn > .action-panel, #residentPanel):not(.tut-used),
-.tutorial-on #scoreTab:not(.tut-used) { display: none !important; }
-.tutorial-on :is(#puzzlePanel, #residentsDrawer, #buildDrawer, #rightColumn > .inspector-panel, #rightColumn > .action-panel, #residentPanel, #scoreTab).tut-used { animation: tut-fade-in var(--tut-fade-ms) ease; }
+.tutorial-on :is(.legend, .edge-tab) { display: none !important; }
+.tutorial-on .column > :not(.tut-used, .tut-rest, .mode-pane),
+.tutorial-on .column .mode-pane > :not(.tut-used, .tut-rest) { visibility: hidden !important; } /* not yet introduced: keeps its real place */
+.tutorial-on #scoreTab:not(.tut-used, .tut-rest) { visibility: hidden !important; }
+.tutorial-on :is(.tut-used, .tut-rest) { visibility: visible; animation: tut-fade-in var(--tut-fade-ms) ease; transition: opacity var(--tut-fade-ms) ease, filter var(--tut-fade-ms) ease; }
+.tutorial-on .tut-rest { opacity: var(--tut-rest-opacity); filter: grayscale(1); }
+.tutorial-on .tut-rest * { pointer-events: none !important; }
 @keyframes tut-fade-in { from { opacity: 0; } }
-.tutorial-on #scoreTab.tut-used { visibility: visible; }
-.tutorial-on .column {
-  top: calc(var(--tut-top-room) / var(--ui));
-  bottom: calc(var(--tut-bar-room) / var(--ui));
-}
 
-/* Title block, top left: drawn icon, what you are learning, chapter, step */
+/* Title block in the top bar's band: drawn icon, lesson, chapter, step */
 .tut-title {
   position: fixed;
-  top: 20px;
-  left: 24px;
+  top: 6px;
+  left: var(--gap);
   z-index: 29;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   pointer-events: none;
+  zoom: var(--ui);
 }
 .tut-title-icon {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 40px;
+  height: 40px;
   background: var(--tut-box);
   border: 2px solid var(--tut-edge);
   border-radius: 3px;
 }
-.tut-title-icon svg { width: 40px; height: 40px; }
+.tut-title-icon svg { width: 26px; height: 26px; }
 .tut-title-icon .cube-top { fill: #dcd6c8; }
 .tut-title-icon .cube-left { fill: #a9a392; }
 .tut-title-icon .cube-right { fill: #c4bead; }
-.tut-title-words { display: grid; gap: 3px; color: var(--tut-text); text-shadow: var(--tut-ink-shadow); }
-.tut-title-label { font: 400 13px/1.1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tut-text-soft); }
-.tut-title-name { font: 600 28px/1.1 var(--font-ui); }
-.tut-title-count { font: 400 14px/1.2 var(--font-mono); color: var(--tut-text-soft); }
+.tut-title-words { display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: start; gap: 3px 12px; color: var(--tut-text); text-shadow: var(--tut-ink-shadow); }
+.tut-title-label { grid-column: 1 / -1; font: 400 11px/1.1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--tut-text-soft); }
+.tut-title-name { font: 600 20px/1.1 var(--font-ui); white-space: nowrap; }
+.tut-title-count { font: 400 12px/1.2 var(--font-mono); color: var(--tut-text-soft); white-space: nowrap; }
 
 /* Bottom bar: timeline across, square buttons under it */
 .tut-bar {
@@ -279,7 +266,7 @@
   display: grid;
   justify-items: center;
   gap: 12px;
-  width: min(80vw, 1280px);
+  width: min(var(--tut-bar-max), 100vw - 2 * var(--tut-bar-side));
   transform: translateX(-50%);
   font: 400 13px/1.2 var(--font-ui);
 }
@@ -411,15 +398,14 @@
 .tut-btn[aria-pressed="true"].tut-identify-btn { border-color: var(--tut-blue); color: var(--tut-blue); }
 .tut-bar.is-do .tut-next:not(:disabled) { border-color: var(--tut-green); color: var(--tut-green); }
 
-/* Comfy reading, bottom right */
+/* Comfy reading, at the right end of the button row */
 .tut-comfy {
-  position: fixed;
-  right: 24px;
-  bottom: 14px;
-  z-index: 29;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .tut-comfy-label { font: 400 11px/1 var(--font-mono); color: var(--tut-text-soft); text-shadow: var(--tut-ink-shadow); }
 .tut-comfy-btn[aria-pressed="true"] { border-color: var(--tut-green); color: var(--tut-green); }
