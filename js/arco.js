@@ -71,6 +71,7 @@ import { createResidentMarks } from './render/residents.js';
 import { createHighlight } from './render/highlight.js';
 import { setupResidents } from './ui/residents.js';
 import { setupResidentPanel } from './ui/residentpanel.js';
+import { setupDrawerFit } from './ui/drawerfit.js';
 import { createRagdoll } from './ui/ragdoll.js';
 import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY } from './core/roster.js';
 import { GUEST_SCOPE, scopeOf, scopedKey, sessionPlayer, moveSharedKeys, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
@@ -1466,6 +1467,9 @@ function lockCollection() {
 }
 lockCollection();
 api.onChange(lockCollection);
+
+// Residents and Build share the left column's height; Build always shows a full row
+setupDrawerFit(query('#leftColumn'), ['#residentsDrawer', '#buildDrawer'], { keepRow: ['#buildDrawer'] });
 
 // Title screen on every fresh load, except profile and boards links
 let afterSignIn = null;

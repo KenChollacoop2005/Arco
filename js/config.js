@@ -169,6 +169,9 @@ export const STRING_LIGHTS_SAG = [0.06, 0.12]; // string light sag, share of the
 export const STRING_BULB_GAP_MM = 3; // spacing of bulbs along a run
 export const STRING_BULB_MM = 0.55; // bulb radius
 
+// Side drawers
+export const DRAWER_CARD_MIN_PX = 110; // cards shrink to this width before a drawer scrolls
+
 // Toggles
 export const LIGHT_CORES_MAX = 4; // cores at or under this: light preset
 export const LIGHT_MEMORY_GB_MAX = 4; // memory at or under this: light preset

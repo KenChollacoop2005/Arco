@@ -53,7 +53,6 @@
   --panel-right-width: 268px; /* inspector and action boxes */
   --panel-gap: 8px; /* space between stacked boxes */
   --legend-room: 80px; /* kept free under the boxes for the legend */
-  --build-scroll-max: 52vh; /* Build box scrolls past this height */
   --seg-pad: 8px; /* side padding inside segment buttons */
   --card-min: 100px;
   --rarity-uncommon: #2f9e78;
@@ -197,8 +196,8 @@ body[data-mode='drawing'] [data-pane='drawing'] { display: flex; }
 .panel > summary::after { content: '+'; color: var(--ink-soft); }
 .panel[open] > summary::after { content: '\2212'; }
 .panel > .drawer-body { padding-top: 12px; }
-.build-panel > .drawer-body { max-height: var(--build-scroll-max); overflow-y: auto; scrollbar-width: thin; }
-.inspector-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.build-panel > .drawer-body, .residents-panel > .drawer-body { overflow-y: auto; scrollbar-width: thin; } /* drawerfit.js caps their height */
+.inspector-panel, .resident-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; } /* right column panels shrink and scroll inside */
 .inspector-panel > .drawer:last-child { border-bottom: 0; }
 .action-panel { padding: 10px 14px; }
 .action-note { margin: 6px 0 0; }
