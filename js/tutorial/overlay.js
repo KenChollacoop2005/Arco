@@ -188,8 +188,14 @@ export function createTutorialOverlay(hooks) {
     return { ...spot, width: size.width, height: size.height, middle };
   }
   function moveBox(spot) {
+    const far = !!placed && root.classList.contains('is-box') && Math.hypot(spot.x - placed.x, spot.y - placed.y) > SWAP_PX;
     placed = spot;
+    if (far) {
+      box.classList.add('is-hop');
+      void box.offsetWidth;
+    }
     box.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`;
+    if (far) requestAnimationFrame(() => box.classList.remove('is-hop'));
   }
 
   // Box beside its anchor target, leader from the box to the dot on the target

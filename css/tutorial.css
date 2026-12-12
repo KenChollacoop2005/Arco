@@ -61,6 +61,7 @@
   transition: opacity 70ms ease; /* BOX_MS: a moved box always fades in */
 }
 .tut-overlay.is-box .tut-box { opacity: 1; }
+.tut-overlay.is-box .tut-box.is-hop { opacity: 0; transition: none; } /* a far re-placed box fades in again */
 .tut-box-head {
   padding: 6px 16px 5px;
   background: var(--tut-accent);

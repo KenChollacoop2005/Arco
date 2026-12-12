@@ -284,3 +284,12 @@ test('scripted camera moves never look down more steeply than the game view', as
   assert.match(session, /frameTargets\(stepSceneTargets\(step\)/, 'the camera turns until the demo\'s pieces show too');
   assert.match(session, /if \(onPiece\) return hits\.length > 0 && hits\[0\]\.id === ownId/, 'a piece counts as seen only where a click lands on it');
 });
+
+test('a box placed again far from where it was fades in again instead of jumping', async () => {
+  const { readFileSync } = await import('node:fs');
+  const overlay = readFileSync(new URL('../js/tutorial/overlay.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../css/tutorial.css', import.meta.url), 'utf8');
+  assert.match(overlay, /const far = !!placed && root\.classList\.contains\('is-box'\) && Math\.hypot\(spot\.x - placed\.x, spot\.y - placed\.y\) > SWAP_PX;/);
+  assert.match(overlay, /box\.classList\.add\('is-hop'\)/);
+  assert.match(css, /\.tut-overlay\.is-box \.tut-box\.is-hop \{ opacity: 0; transition: none; \}/);
+});
