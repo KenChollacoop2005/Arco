@@ -2,6 +2,18 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.18 (Dec 12, 2026)
+
+- How to play opens a list of four short lessons. Each one shows whether you have started it, finished it or not tried it yet. The old card-by-card quick reference is gone.
+- The tutorial is split into four lessons: getting around, residents and homes, water and power, and finishing a puzzle. Each starts where the last left off, and you can play them in any order.
+- The tutorial moves faster: shorter camera moves and demos, less waiting between boxes, and you can act as soon as a box tells you to.
+- Mouse and key pictures in a text box have their own space, so they never cover the words. A box that only moves a little changes in place instead of fading.
+- Panels come in when a lesson first needs them and then stay, greyed out, in the same place as in a real puzzle.
+- Clicking a resident's card in the tutorial opens her card without picking her up.
+- The tutorial camera never looks down more steeply than the normal game view.
+- The Residents and Build drawers share the height of the screen and scroll inside themselves, so the page never scrolls and Build always shows a full row of cards.
+- Locked Collection and Arcology tabs show a padlock. The main menu reads Daily puzzle, How to play, Collection, Arcology. The beta stamp no longer touches the drawing's measuring line.
+
 ## 0.4.17 (Dec 11, 2026)
 
 - The tutorial is laid out like a museum guide: where you are at the top left, the scene in the middle, one text box at a time, the timeline and buttons at the bottom.
