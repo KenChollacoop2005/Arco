@@ -4,7 +4,7 @@ import { installFakeDom } from './fakedom.js';
 
 installFakeDom();
 const { COPY } = await import('../js/ui/copy.js');
-const { openArcologyHelp, ARCOLOGY_HELP_CARDS } = await import('../js/ui/arcologyhelp.js');
+const { openArcologyHelp, ARCOLOGY_HELP_CARDS, stepFor } = await import('../js/ui/arcologyhelp.js');
 
 const show = (pop, id) => {
   const at = ARCOLOGY_HELP_CARDS.indexOf(id);
@@ -43,4 +43,11 @@ test('How the Arcology works: the Core and supply card names the draft numbers f
   assert.ok(card.textContent.includes(`(${ARCOLOGY_SOURCE_BRICKS.water} Bricks, enough for ${ARCOLOGY_WATER_SUPPLY.tank} residents each)`));
   assert.doesNotMatch(card.textContent, /\{\w+\}/, 'every number filled in');
   pop.close();
+});
+
+test('arrow keys step the cards and stop at the ends', () => {
+  assert.equal(stepFor('ArrowRight', 0, 8), 1);
+  assert.equal(stepFor('ArrowRight', 7, 8), 7);
+  assert.equal(stepFor('ArrowLeft', 0, 8), 0);
+  assert.equal(stepFor('x', 3, 8), null);
 });

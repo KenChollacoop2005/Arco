@@ -4,12 +4,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { installFakeDom } from './fakedom.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { BASICS_PUZZLE, BASICS_ANSWER, BASICS_LINES, BASICS_NAMES, BASICS_SPOTS } from '../js/tutorial/basicspuzzle.js';
-import { BASICS_TUTORIAL } from '../js/tutorial/basics.js';
+import { BASICS_TUTORIAL, BASICS_LESSONS } from '../js/tutorial/basics.js';
 import { flattenChapters, chapterStarts } from '../js/tutorial/engine.js';
-import { BASICS_PROGRESS_KEY, readProgress, markChapter, markFinished, markOffered, offerDue, resumeStep } from '../js/tutorial/progress.js';
+import { BASICS_PROGRESS_KEY, readProgress, markChapter, markFinished, markOffered, offerDue, resumeStep, markLessonStarted, markLessonDone, lessonState, lessonResume } from '../js/tutorial/progress.js';
 
 installFakeDom();
 const { showBasicsOffer } = await import('../js/tutorial/offer.js');
+const { setupTutorial } = await import('../js/ui/tutorial.js');
 
 const OPS = ['site', 'tray', 'residents', 'place', 'move', 'rotate', 'return', 'house', 'line', 'unline', 'camera', 'ghost', 'select', 'card', 'drawer']; // scene ops the game adapter knows
 const fakeStore = () => {
@@ -105,7 +106,7 @@ test('the tutorial never reaches stats, the Daily, the board or the server', () 
 
 test('progress lives under one key; Continue opens the first chapter not finished', () => {
   const store = fakeStore();
-  assert.deepEqual(readProgress(store), { done: [], finished: false, offered: false });
+  assert.deepEqual(readProgress(store), { done: [], lessons: [], started: [], finished: false, offered: false });
   markChapter('welcome', store);
   markChapter('welcome', store);
   markChapter('camera', store);
@@ -116,7 +117,7 @@ test('progress lives under one key; Continue opens the first chapter not finishe
   markFinished(store);
   assert.equal(resumeStep(readProgress(store), BASICS_TUTORIAL.chapters, (index) => starts[index]), 0);
   store.setItem(BASICS_PROGRESS_KEY, '{not json');
-  assert.deepEqual(readProgress(store), { done: [], finished: false, offered: false });
+  assert.deepEqual(readProgress(store), { done: [], lessons: [], started: [], finished: false, offered: false });
 });
 
 test('the first Daily offer is due once: never after it shows, the tutorial is finished or a Daily is played', () => {
@@ -145,4 +146,47 @@ test('the offer: Start starts, Skip or closing skips, each once', () => {
   document.body.querySelector('.sheet-close').click();
   assert.deepEqual(counts, { start: 1, skip: 2 });
   assert.equal(document.body.querySelector('.basics-offer'), null);
+});
+
+test('four lessons cover the twelve chapters in order, three each', () => {
+  assert.deepEqual(BASICS_LESSONS.map((lesson) => lesson.title), ['Getting around', 'Residents and homes', 'Water and power', 'Finishing a puzzle']);
+  assert.deepEqual(BASICS_LESSONS.flatMap((lesson) => lesson.chapters), BASICS_TUTORIAL.chapters.map((chapter) => chapter.id));
+  assert.ok(BASICS_LESSONS.every((lesson) => lesson.chapters.length === 3));
+});
+
+test('lesson progress: new, started, done; Continue opens the first chapter not finished; none is locked', () => {
+  const store = fakeStore();
+  const [first, second] = BASICS_LESSONS;
+  assert.deepEqual(BASICS_LESSONS.map((lesson) => lessonState(readProgress(store), lesson)), ['new', 'new', 'new', 'new']);
+  markLessonStarted(second.id, store);
+  assert.equal(lessonState(readProgress(store), second), 'started');
+  assert.equal(lessonResume(readProgress(store), second), 0);
+  markChapter('welcome', store);
+  assert.equal(lessonState(readProgress(store), first), 'started');
+  assert.equal(lessonResume(readProgress(store), first), 1);
+  markLessonDone(first.id, store);
+  assert.equal(lessonState(readProgress(store), first), 'done');
+  assert.equal(lessonResume(readProgress(store), first), 0, 'a done lesson replays from its start');
+});
+
+test('How to play is the lesson menu: four cards with their state and nothing else to press', () => {
+  const started = [];
+  const states = ['done', 'started', 'new', 'new'];
+  const menu = setupTutorial({ hooks: { lessons: { list: () => BASICS_LESSONS.map((lesson) => ({ ...lesson, topics: lesson.chapters })), state: (index) => states[index], start: (index, origin) => started.push([index, origin]) } } });
+  menu.show({ origin: 'puzzle' });
+  const sheet = document.querySelector('.lesson-sheet');
+  const cards = [...sheet.querySelectorAll('.lesson-card')];
+  assert.equal(cards.length, 4);
+  assert.ok(cards[0].querySelector('.lesson-tick'), 'a done lesson shows a tick');
+  assert.deepEqual(cards.map((card) => card.querySelector('.lesson-state').textContent), ['Replay', 'Continue', 'Start', 'Start']);
+  assert.deepEqual([...sheet.querySelectorAll('button')].filter((button) => !button.classList.contains('lesson-card')).map((button) => button.className), ['plain sheet-close'], 'Close is the only other button');
+  assert.equal(sheet.querySelector('.tutorial-stage, .tutorial-dots'), null, 'no quick reference');
+  cards[2].click();
+  assert.deepEqual(started, [[2, 'puzzle']]);
+  assert.equal(menu.isOpen(), false);
+});
+
+test('the quick reference is gone from the live code', () => {
+  const live = ['../js/arco.js', '../js/ui/tutorial.js', '../js/ui/copy.js', '../index.html'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
+  for (const word of ['tutorview', 'core/tutorial.js', 'tutorialCards', 'TUTORIAL_CARDS', 'quick-reference']) assert.ok(!live.includes(word), word);
 });

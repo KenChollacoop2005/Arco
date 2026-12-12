@@ -1,5 +1,5 @@
-export const BASICS_PROGRESS_KEY = 'arco.basics'; // finished chapters, finished and offered
-const EMPTY = { done: [], finished: false, offered: false }; // progress before anything is played
+export const BASICS_PROGRESS_KEY = 'arco.basics'; // finished chapters and lessons, started lessons, offered
+const EMPTY = { done: [], lessons: [], started: [], finished: false, offered: false }; // progress before anything is played
 
 const browserStore = () => {
   try {
@@ -15,8 +15,11 @@ export function readProgress(store = browserStore()) {
     const raw = store ? store.getItem(BASICS_PROGRESS_KEY) : null;
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object') return { ...EMPTY };
+    const ids = (list) => (Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
     return {
-      done: Array.isArray(parsed.done) ? parsed.done.filter((id) => typeof id === 'string') : [],
+      done: ids(parsed.done),
+      lessons: ids(parsed.lessons),
+      started: ids(parsed.started),
       finished: parsed.finished === true,
       offered: parsed.offered === true,
     };
@@ -42,6 +45,23 @@ export function updateProgress(change, store = browserStore()) {
 export const markChapter = (id, store) => updateProgress((progress) => ({ ...progress, done: progress.done.includes(id) ? progress.done : [...progress.done, id] }), store);
 export const markFinished = (store) => updateProgress((progress) => ({ ...progress, finished: true }), store);
 export const markOffered = (store) => updateProgress((progress) => ({ ...progress, offered: true }), store);
+const withId = (list, id) => (list.includes(id) ? list : [...list, id]);
+export const markLessonStarted = (id, store) => updateProgress((progress) => ({ ...progress, started: withId(progress.started, id) }), store);
+export const markLessonDone = (id, store) => updateProgress((progress) => ({ ...progress, lessons: withId(progress.lessons, id) }), store);
+
+// A lesson's card state: done, started or new
+export function lessonState(progress, lesson) {
+  if (progress.lessons.includes(lesson.id) || lesson.chapters.every((id) => progress.done.includes(id))) return 'done';
+  if (progress.started.includes(lesson.id) || lesson.chapters.some((id) => progress.done.includes(id))) return 'started';
+  return 'new';
+}
+
+// Chapter a lesson opens on: the first not finished, or its start when done or new
+export function lessonResume(progress, lesson) {
+  if (lessonState(progress, lesson) === 'done') return 0;
+  const index = lesson.chapters.findIndex((id) => !progress.done.includes(id));
+  return Math.max(0, index);
+}
 
 // The first-Daily offer: only before any Daily, only once, never after the tutorial
 export const offerDue = ({ dailyPlayed, progress }) => !dailyPlayed && !progress.finished && !progress.offered;

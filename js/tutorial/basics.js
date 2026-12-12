@@ -209,3 +209,11 @@ export const BASICS_TUTORIAL = {
   chapters,
   data: { puzzle: BASICS_PUZZLE, names: BASICS_NAMES, lines: BASICS_LINES },
 };
+
+// Four lessons over the chapters, in order
+export const BASICS_LESSONS = [
+  { id: 'around', chapters: ['welcome', 'camera', 'site'] },
+  { id: 'homes', chapters: ['residents', 'placing', 'housing'] },
+  { id: 'services', chapters: ['water', 'power', 'wants'] },
+  { id: 'finishing', chapters: ['standing', 'score', 'ready'] },
+].map((lesson) => ({ ...lesson, title: TUTOR_COPY.lessons[lesson.id] }));

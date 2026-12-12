@@ -23,24 +23,23 @@ export const TUTOR_COPY = {
   stepOf: 'Step {number} of {count}',
   timelineLocked: 'Finish the steps before this one first.',
   previewHead: '{number} · {title}, step {step}',
-  // How to play: the basics block above the quick reference cards
+  // How to play: the lesson menu
   howTo: {
     title: 'Learn the basics',
-    line: 'A hands-on walk through one small puzzle, about 5 minutes.',
+    line: 'Four short lessons, about a minute or two each',
+    lesson: 'Lesson {number}',
     start: 'Start',
     continue: 'Continue',
-    again: 'Start again',
-    progress: '{done} of {count} chapters done',
-    chapters: 'Chapters',
-    replayTip: 'Replay this chapter',
-    lockedTip: 'Reach this chapter in the tutorial first',
-    reference: 'Quick reference',
+    replay: 'Replay',
+    doneLabel: 'Done',
+    lessons: 'Lessons',
   },
+  lessons: { around: 'Getting around', homes: 'Residents and homes', services: 'Water and power', finishing: 'Finishing a puzzle' },
   // First Daily offer, once, before any Daily
   offer: {
     kicker: 'Welcome',
     title: 'New here?',
-    line: 'Learn the basics (about 5 minutes).',
+    line: 'Learn the basics in four short lessons. The first takes about a minute.',
     start: 'Start',
     skip: 'Skip, I know how to play',
   },

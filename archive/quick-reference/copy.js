@@ -1,0 +1,32 @@
+// Quick reference copy keys, moved unchanged from js/ui/copy.js (they sat inside COPY)
+export const QUICK_REFERENCE_COPY = {
+  tutorialSkip: 'Skip',
+  tutorialStartDaily: 'Start the Daily',
+  tutorialCards: {
+    goal: { title: 'The goal', text: "Add pieces to the building and give every resident a home they're happy in. Reaching par counts as a win, and every point above it pushes your high score." },
+    place: { title: 'Placing pieces', text: 'Site pieces are already standing. Drag extra pieces from the tray onto the site to build on them. Whatever you add has to stand up.' },
+    move: { title: 'Moving and taking back', text: 'Moving a pre-existing site piece costs {siteMove}, and sending one back to the tray costs {demolition}. Undo takes back your last move.' },
+    residents: { title: 'Residents', text: 'Drag a resident into a home. Their card shows what they need, want and hate, and sometimes a dream.' },
+    ports: { title: 'Ports', text: 'Each piece comes with its own ports. Lines run from port to port, so check what each one does before you draw.' },
+    power: { title: 'Power', text: 'Draw a wire from a power port to the ports that need it. A wire reaches {wireCells} cells from a source, and a relay starts it again. Pumps need power too.' },
+    water: { title: 'Water', text: 'Draw a pipe from a water source. Going up costs more than going sideways, and pumps push water higher.' },
+    scoring: { title: 'Scoring', text: 'Each need covered scores {needMet} and each want done {wantMet}; a hate costs {hate}. A perfectly happy resident adds {happy}, and each unused tray piece adds {unused}. Your result is a share of par.' },
+    arcology: { title: 'Your Arcology', text: `Playing Dailies earns residents and ${DELIVERIES}: open the Puzzle rewards envelope and sign for one approved resident a day. They build up your own Arcology, a building that stays yours from day to day.` }, // draft: Run F4C adds the envelope and signing
+    daily: { title: 'The Daily', text: 'You get one ranked submission a day, and a new puzzle comes at midnight Eastern. Play every day for a streak, or open Infinite to practise any difficulty.' },
+  },
+  tutorialTray: 'Tray',
+  tutorialArcologySteps: ['Daily', `Residents and ${DELIVERIES}`, 'Your Arcology'],
+  tutorialResidentTray: 'Residents',
+  tutorialResidentNames: ['M. Okafor', 'J. Lind', 'R. Sato'],
+  tutorialTrayPiece: 'Housing unit',
+  tutorialScore: 'Score',
+  tutorialPar: 'Par',
+  tutorialUndo: 'Undo',
+  tutorialUndoKeys: 'Ctrl Z',
+  tutorialCardRows: { needs: 'Needs', wants: 'Wants', hates: 'Hates', dream: 'Dream' },
+  tutorialCardItems: { power: 'Power', water: 'Water', want: 'Floor 3 or higher', hate: 'Industry nearby', dream: 'A roof garden' },
+  tutorialResults: { needs: 'Needs covered', wants: 'Wants done', hates: 'Hates', happy: 'Happy residents', unused: 'Unused pieces', total: 'Total', share: 'Share of par' },
+  tutorialCalendar: 'Daily',
+  tutorialStreak: 'Streak {streak}',
+  tutorialMidnight: 'New puzzle at midnight Eastern',
+};

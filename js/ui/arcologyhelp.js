@@ -1,6 +1,5 @@
 import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
-import { stepFor } from '../core/tutorial.js';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SOURCE_BRICKS,
   ARCOLOGY_WATER_SUPPLY,
@@ -15,6 +14,15 @@ const SCENE_SPEND = 3; // Bricks the drawn module uses (3 cells at 1 a cell)
 const SCENE_FREE = 9; // Bricks free before it is placed
 const SCENE_CAP = 20; // the drawn allowance
 const SCENE_PERK_VALUE = 2; // the example perk's size
+
+// Next card index for a key, or null when the key does nothing
+export function stepFor(key, index, count) {
+  if (key === 'ArrowRight') return Math.min(count - 1, index + 1);
+  if (key === 'ArrowLeft') return Math.max(0, index - 1);
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
 
 function node(tag, className, text) {
   const element = document.createElement(tag);

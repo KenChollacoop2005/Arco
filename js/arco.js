@@ -91,7 +91,6 @@ import { setupRecoveryCodes } from './ui/recoverycode.js';
 import { openFeedback } from './ui/feedback.js';
 import { setupPhoneCard, isSmallTouch } from './ui/phonecard.js';
 import { setupTutorial } from './ui/tutorial.js';
-import { createTutorView } from './render/tutorview.js';
 import { setupAccount } from './ui/account.js';
 import { setupBoard } from './ui/board.js';
 import { setupProfilePage } from './ui/profilepage.js';
@@ -107,9 +106,9 @@ import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
 import { TUTOR_COPY } from './ui/tutorialcopy.js';
-import { BASICS_TUTORIAL } from './tutorial/basics.js';
+import { BASICS_TUTORIAL, BASICS_LESSONS } from './tutorial/basics.js';
 import { flattenChapters, chapterStarts } from './tutorial/engine.js';
-import { readProgress, markChapter, markFinished, markOffered as markBasicsOffered, offerDue, resumeStep } from './tutorial/progress.js';
+import { readProgress, markChapter, markFinished, markOffered as markBasicsOffered, offerDue, lessonState, lessonResume } from './tutorial/progress.js';
 import { showBasicsOffer } from './tutorial/offer.js';
 
 // One UI scale for every box, from the window height
@@ -1522,17 +1521,15 @@ const phoneCard = setupPhoneCard({
 });
 app.modeListeners.push(() => phoneCard.update());
 
-// How to play, opened by itself on a first Daily
+// How to play: the lesson menu
 const BASICS_STARTS = chapterStarts(flattenChapters(BASICS_TUTORIAL.chapters));
-const tutorial = setupTutorial(api, {
-  createView: (canvas) => createTutorView(canvas, { prepare: (records) => modules.prepare(records), partOf: (key) => modules.partOf(key) }),
-  reducedMotion: () => reducedMotion,
+const chapterIndex = (id) => BASICS_TUTORIAL.chapters.findIndex((chapter) => chapter.id === id);
+const tutorial = setupTutorial({
   hooks: {
-    basics: {
-      chapters: () => BASICS_TUTORIAL.chapters,
-      progress: () => readProgress(),
-      start: (at, origin) => startBasics({ at, origin }),
-      chapterStart: (index) => BASICS_STARTS[index],
+    lessons: {
+      list: () => BASICS_LESSONS.map((lesson) => ({ ...lesson, topics: lesson.chapters.map((id) => BASICS_TUTORIAL.chapters[chapterIndex(id)].title) })),
+      state: (index) => lessonState(readProgress(), BASICS_LESSONS[index]),
+      start: (index, origin) => startLesson(index, origin),
     },
   },
 });
@@ -1564,12 +1561,16 @@ const tutorialSession = createTutorialSession(app, {
   },
 });
 app.tutorialSession = tutorialSession;
-// Starts the basics tutorial; at: a step, or null to continue; origin: where Exit returns
-function startBasics({ at = null, origin = 'menu' } = {}) {
-  const progress = readProgress();
-  const step = at === null ? resumeStep(progress, BASICS_TUTORIAL.chapters, (index) => BASICS_STARTS[index]) : at;
+// Starts a lesson where it was left; origin: where Exit returns
+function startLesson(index, origin = 'menu') {
+  const lesson = BASICS_LESSONS[index];
+  const chapter = lesson.chapters[lessonResume(readProgress(), lesson)];
+  startBasics({ at: BASICS_STARTS[chapterIndex(chapter)], origin });
+}
+// Starts the basics tutorial at a step; origin: where Exit returns
+function startBasics({ at = 0, origin = 'menu' } = {}) {
   tutorialSession.start(BASICS_TUTORIAL, {
-    at: step,
+    at,
     onChapter: (chapter) => markChapter(chapter.id),
     onFinish: () => markFinished(),
     onExit: (reason) => leaveBasics(reason, origin),
@@ -1601,11 +1602,11 @@ const offerTutorial = () => {
   const played = dailyPlayed();
   if (played === null || !offerDue({ dailyPlayed: played, progress: readProgress() })) return;
   markBasicsOffered();
-  showBasicsOffer({ copy: TUTOR_COPY.offer, onStart: () => startBasics({ at: 0, origin: 'daily' }), onSkip: () => {} });
+  showBasicsOffer({ copy: TUTOR_COPY.offer, onStart: () => startLesson(0, 'daily'), onSkip: () => {} });
 };
 app.modeListeners.push(offerTutorial);
 for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', offerTutorial);
-query('#puzzleHowTo').addEventListener('click', () => tutorial.show({ inDaily: dailyChosen(), origin: 'puzzle' }));
+query('#puzzleHowTo').addEventListener('click', () => tutorial.show({ origin: 'puzzle' }));
 api.onChange(() => phoneCard.update());
 window.addEventListener('resize', () => phoneCard.update());
 api.onChange((user) => {
