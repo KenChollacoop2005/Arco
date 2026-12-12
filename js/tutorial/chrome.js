@@ -52,14 +52,14 @@ const setIcon = (button, icon) => button.querySelector('svg').replaceWith(glyph(
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (match, key) => (values[key] !== undefined ? values[key] : match));
 
 // Tutorial frame: title block, timeline, button row, Comfy reading, Identify and keys
-// hooks: copy, identify (identifyAt hooks), onIdentify(on), busy() true while the game holds something, exit(reason)
+// hooks: copy, title, identify (identifyAt hooks), onIdentify(on), busy() true while the game holds something, exit(reason)
 export function createTutorialChrome(session, hooks) {
   const copy = hooks.copy;
   const title = node('div', 'tut-chrome tut-title');
   const titleIcon = node('div', 'tut-title-icon');
   titleIcon.append(glyph(TITLE_CUBE, 32));
   const titleWords = node('div', 'tut-title-words');
-  const titleLabel = node('span', 'tut-title-label', copy.title);
+  const titleLabel = node('span', 'tut-title-label', hooks.title || copy.title);
   const titleName = node('strong', 'tut-title-name');
   const titleCount = node('span', 'tut-title-count');
   titleWords.append(titleLabel, titleName, titleCount);

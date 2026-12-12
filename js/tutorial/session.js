@@ -278,12 +278,12 @@ export function createTutorialSession(app, hooks) {
     const focus = stepFocus(step);
     const targets = done && step.doneBubble && step.doneBubble.at ? [step.doneBubble.at] : focus.targets;
     const showing = step.mode === 'do' && !done && phase === 'show';
-    const variant = done ? 'nice' : showing ? 'show' : step.mode === 'do' ? 'turn' : step.accent === 'warn' ? 'warn' : 'info';
+    const variant = done ? 'nice' : showing ? 'show' : step.mode === 'do' ? 'turn' : step.accent === 'warn' || step.accent === 'nice' ? step.accent : 'info';
     const action = step.wait && step.wait.action;
     const chapter = state.chapters[state.chapter];
     return {
       variant,
-      label: hooks.copy.labels[variant] || '',
+      label: step.label || hooks.copy.labels[variant] || '',
       text: shown ? shown.text : '',
       act: done || showing ? '' : step.act || '',
       mouse: !done && action && action.kind === 'camera' ? action.gesture : null,
@@ -487,6 +487,7 @@ export function createTutorialSession(app, hooks) {
         scene,
         comfy,
         waitForShow: true,
+        prelude: tutorial.prelude || [],
         hooks: {
           changed: render,
           refused: () => {},
@@ -500,6 +501,7 @@ export function createTutorialSession(app, hooks) {
       });
       chrome = createTutorialChrome(this, {
         copy: hooks.copy,
+        title: tutorial.title || hooks.copy.title,
         busy: () => hooks.builder.holding() || hooks.lines.drawing() || hooks.placing() !== null,
         exit: (reason) => this.stop(reason),
         identify: {

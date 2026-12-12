@@ -34,6 +34,11 @@ export const TUTOR_COPY = {
     doneLabel: 'Done',
     lessons: 'Lessons',
   },
+  lessonTitle: 'Lesson {number}: {title}',
+  lessonDone: 'Lesson {number} done',
+  lessonNext: 'Next up: {title}.',
+  nextLesson: 'Next lesson',
+  backToLessons: 'Back to lessons',
   lessons: { around: 'Getting around', homes: 'Residents and homes', services: 'Water and power', finishing: 'Finishing a puzzle' },
   // First Daily offer, once, before any Daily
   offer: {
@@ -190,9 +195,8 @@ export const TUTOR_COPY = {
     ready: {
       title: "You're ready",
       recap: 'That is the basics: place, house, connect, keep it standing and beat par.',
-      end: 'You can replay any chapter from How to play.',
+      end: 'You can replay any lesson from How to play.',
       daily: "Play today's Daily",
-      menu: 'Back to menu',
     },
   },
   // Identify mode: a name and one line for whatever is under the pointer

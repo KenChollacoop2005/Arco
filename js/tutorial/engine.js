@@ -53,7 +53,8 @@ const realClock = { now: () => Date.now(), setTimeout: (callback, ms) => setTime
 // scene: {snapshot(), restore(snap), apply(op, {instant}), leave(step)}
 // hooks: {changed(state), refused(step, action), chapterDone(chapter), finished()}
 // waitForShow: a timed step counts only once shown() says its box is on screen
-export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClock, comfy = false, waitForShow = false }) {
+// prelude: steps before this run, played with their outcomes to make the first snapshot
+export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClock, comfy = false, waitForShow = false, prelude = [] }) {
   const steps = flattenChapters(chapters);
   const starts = chapterStarts(steps);
   const snapshots = new Map();
@@ -114,7 +115,10 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     let from = target;
     while (from > 0 && !snapshots.has(from)) from--;
     if (snapshots.has(from)) scene.restore(snapshots.get(from));
-    else snapshots.set(from, scene.snapshot());
+    else {
+      for (const step of prelude) applyStep(step, { instant: true, outcome: true });
+      snapshots.set(from, scene.snapshot());
+    }
     for (let at = from; at < target; at++) {
       applyStep(steps[at], { instant: true, outcome: true });
       snapshots.set(at + 1, scene.snapshot());

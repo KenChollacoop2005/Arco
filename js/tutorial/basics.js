@@ -17,7 +17,7 @@ const NUMBERS = {
   happy: POINTS.happy,
   wireCells: WIRE_BUDGET_CELLS,
 }; // numbers the text quotes, read from the rules
-const fill = (text) => text.replace(/\{(\w+)\}/g, (match, key) => (NUMBERS[key] !== undefined ? NUMBERS[key] : match));
+const fill = (text, values = NUMBERS) => text.replace(/\{(\w+)\}/g, (match, key) => (values[key] !== undefined ? values[key] : match));
 const S = BASICS_SPOTS;
 const LINE_NAMES = { 1: 'home', 4: 'catcher', 5: 'pump', 7: 'turbine', 1000: 'topHome' }; // line end modules by name
 const DECK_FIRST = { cell: [2, -2, 0], rot: 0 }; // where the deck goes the first time it is placed
@@ -195,9 +195,11 @@ const chapters = [
         mode: 'watch',
         final: true,
         focus: null,
+        accent: 'nice',
+        label: fill(TUTOR_COPY.lessonDone, { number: 4 }),
         bubble: say('ready', 'end'),
         wait: { ms: Infinity },
-        actions: [{ id: 'daily', label: TUTOR_COPY.chapters.ready.daily, primary: true }, { id: 'menu', label: TUTOR_COPY.chapters.ready.menu }],
+        actions: [{ id: 'daily', label: TUTOR_COPY.chapters.ready.daily, primary: true }, { id: 'lessons', label: TUTOR_COPY.backToLessons }],
       },
     ],
   },
@@ -217,3 +219,35 @@ export const BASICS_LESSONS = [
   { id: 'services', chapters: ['water', 'power', 'wants'] },
   { id: 'finishing', chapters: ['standing', 'score', 'ready'] },
 ].map((lesson) => ({ ...lesson, title: TUTOR_COPY.lessons[lesson.id] }));
+
+// A lesson's end box: next lesson or back to the lessons; the last lesson ends in its own chapter
+function lessonEnd(index) {
+  const next = BASICS_LESSONS[index + 1];
+  return {
+    mode: 'watch',
+    final: true,
+    focus: null,
+    accent: 'nice',
+    label: fill(TUTOR_COPY.lessonDone, { number: index + 1 }),
+    bubble: { text: fill(TUTOR_COPY.lessonNext, { title: next.title }), at: null },
+    wait: { ms: Infinity },
+    actions: [{ id: 'next', label: TUTOR_COPY.nextLesson, primary: true }, { id: 'lessons', label: TUTOR_COPY.backToLessons }],
+  };
+}
+
+// One lesson as its own run: its chapters, and every step before it as the prelude
+export function lessonTutorial(index) {
+  const lesson = BASICS_LESSONS[index];
+  const own = chapters.filter((chapter) => lesson.chapters.includes(chapter.id));
+  const before = chapters.slice(0, chapters.indexOf(own[0]));
+  const last = own[own.length - 1];
+  const ended = index + 1 < BASICS_LESSONS.length ? [...own.slice(0, -1), { ...last, steps: [...last.steps, lessonEnd(index)] }] : own;
+  return {
+    id: `${BASICS_ID}-${lesson.id}`,
+    lesson: index,
+    title: fill(TUTOR_COPY.lessonTitle, { number: index + 1, title: lesson.title }),
+    chapters: ended,
+    prelude: before.flatMap((chapter) => chapter.steps),
+    data: BASICS_TUTORIAL.data,
+  };
+}

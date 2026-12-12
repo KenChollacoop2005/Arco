@@ -106,9 +106,9 @@ import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
 import { TUTOR_COPY } from './ui/tutorialcopy.js';
-import { BASICS_TUTORIAL, BASICS_LESSONS } from './tutorial/basics.js';
+import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from './tutorial/basics.js';
 import { flattenChapters, chapterStarts } from './tutorial/engine.js';
-import { readProgress, markChapter, markFinished, markOffered as markBasicsOffered, offerDue, lessonState, lessonResume } from './tutorial/progress.js';
+import { readProgress, markChapter, markFinished, markOffered as markBasicsOffered, offerDue, lessonState, lessonResume, markLessonStarted, markLessonDone } from './tutorial/progress.js';
 import { showBasicsOffer } from './tutorial/offer.js';
 
 // One UI scale for every box, from the window height
@@ -1522,7 +1522,6 @@ const phoneCard = setupPhoneCard({
 app.modeListeners.push(() => phoneCard.update());
 
 // How to play: the lesson menu
-const BASICS_STARTS = chapterStarts(flattenChapters(BASICS_TUTORIAL.chapters));
 const chapterIndex = (id) => BASICS_TUTORIAL.chapters.findIndex((chapter) => chapter.id === id);
 const tutorial = setupTutorial({
   hooks: {
@@ -1561,34 +1560,42 @@ const tutorialSession = createTutorialSession(app, {
   },
 });
 app.tutorialSession = tutorialSession;
-// Starts a lesson where it was left; origin: where Exit returns
+// Starts a lesson where it was left, on its own run; origin: where Exit returns
 function startLesson(index, origin = 'menu') {
   const lesson = BASICS_LESSONS[index];
-  const chapter = lesson.chapters[lessonResume(readProgress(), lesson)];
-  startBasics({ at: BASICS_STARTS[chapterIndex(chapter)], origin });
-}
-// Starts the basics tutorial at a step; origin: where Exit returns
-function startBasics({ at = 0, origin = 'menu' } = {}) {
-  tutorialSession.start(BASICS_TUTORIAL, {
+  const run = lessonTutorial(index);
+  const at = chapterStarts(flattenChapters(run.chapters))[lessonResume(readProgress(), lesson)];
+  markLessonStarted(lesson.id);
+  tutorialSession.start(run, {
     at,
     onChapter: (chapter) => markChapter(chapter.id),
-    onFinish: () => markFinished(),
-    onExit: (reason) => leaveBasics(reason, origin),
+    onFinish: () => {
+      markChapter(lesson.chapters[lesson.chapters.length - 1]);
+      markLessonDone(lesson.id);
+      if (index === BASICS_LESSONS.length - 1) markFinished();
+    },
+    onExit: (reason) => leaveLesson(reason, origin, index),
   });
 }
-// After the tutorial: today's Daily, the menu, or back where it started
-function leaveBasics(reason, origin) {
+// After a lesson: the next one, the lesson menu, today's Daily, or back where it started
+function leaveLesson(reason, origin, index) {
   if (reason === 'restart') return;
-  if (reason === 'menu' || (reason !== 'daily' && origin === 'menu')) {
-    titleScreen.show();
+  if (reason === 'next' && index + 1 < BASICS_LESSONS.length) {
+    startLesson(index + 1, origin);
     return;
   }
-  const daily = query('input[name="puzzleKind"][value="daily"]');
-  if (reason === 'daily' && !daily.checked) {
-    daily.checked = true;
-    daily.dispatchEvent(new Event('change'));
+  if (reason === 'daily') {
+    const daily = query('input[name="puzzleKind"][value="daily"]');
+    if (!daily.checked) {
+      daily.checked = true;
+      daily.dispatchEvent(new Event('change'));
+    }
+    setMode('puzzle');
+    return;
   }
-  setMode('puzzle');
+  if (origin === 'menu') titleScreen.show();
+  else setMode('puzzle');
+  if (reason === 'lessons') tutorial.show({ origin });
 }
 // A Daily played on this device or the account; null while the account's list loads
 function dailyPlayed() {

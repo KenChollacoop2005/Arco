@@ -4,8 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { installFakeDom } from './fakedom.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { BASICS_PUZZLE, BASICS_ANSWER, BASICS_LINES, BASICS_NAMES, BASICS_SPOTS } from '../js/tutorial/basicspuzzle.js';
-import { BASICS_TUTORIAL, BASICS_LESSONS } from '../js/tutorial/basics.js';
-import { flattenChapters, chapterStarts } from '../js/tutorial/engine.js';
+import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from '../js/tutorial/basics.js';
+import { flattenChapters, chapterStarts, createTutorialRun } from '../js/tutorial/engine.js';
 import { BASICS_PROGRESS_KEY, readProgress, markChapter, markFinished, markOffered, offerDue, resumeStep, markLessonStarted, markLessonDone, lessonState, lessonResume } from '../js/tutorial/progress.js';
 
 installFakeDom();
@@ -64,7 +64,7 @@ test('twelve chapters: each opens by watching, every hands-on step waits on an a
   });
   const last = chapters[chapters.length - 1].steps.at(-1);
   assert.equal(last.final, true);
-  assert.deepEqual(last.actions.map((entry) => entry.id), ['daily', 'menu']);
+  assert.deepEqual(last.actions.map((entry) => entry.id), ['daily', 'lessons']);
 });
 
 test('every box is short: two sentences at most, and each hands-on step names its exact action', () => {
@@ -189,4 +189,42 @@ test('How to play is the lesson menu: four cards with their state and nothing el
 test('the quick reference is gone from the live code', () => {
   const live = ['../js/arco.js', '../js/ui/tutorial.js', '../js/ui/copy.js', '../index.html'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
   for (const word of ['tutorview', 'core/tutorial.js', 'tutorialCards', 'TUTORIAL_CARDS', 'quick-reference']) assert.ok(!live.includes(word), word);
+});
+
+// A scene that only records the ops it is given, as its whole state
+function opScene() {
+  let ops = [];
+  return {
+    ops: () => ops.slice(),
+    snapshot: () => ({ ops: ops.slice() }),
+    restore: (snap) => {
+      ops = snap.ops.slice();
+    },
+    apply: (op) => ops.push(JSON.stringify(op)),
+  };
+}
+const quietClock = { now: () => 0, setTimeout: () => 0, clearTimeout: () => {} };
+
+test('each lesson is its own run and starts from the exact scene of its first step in the whole tutorial', () => {
+  const all = flattenChapters(BASICS_TUTORIAL.chapters);
+  BASICS_LESSONS.forEach((lesson, index) => {
+    const run = lessonTutorial(index);
+    assert.deepEqual(run.chapters.map((chapter) => chapter.id), lesson.chapters, 'the timeline holds only this lesson');
+    const whole = opScene();
+    createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: whole, clock: quietClock }).start(all.findIndex((step) => step.chapterId === lesson.chapters[0]));
+    const alone = opScene();
+    createTutorialRun({ chapters: run.chapters, scene: alone, clock: quietClock, prelude: run.prelude }).start(0);
+    assert.deepEqual(alone.ops(), whole.ops(), lesson.id);
+  });
+});
+
+test('a lesson ends in a Lesson done box: Next lesson and Back to lessons, the last one offers the Daily', () => {
+  BASICS_LESSONS.forEach((lesson, index) => {
+    const end = lessonTutorial(index).chapters.at(-1).steps.at(-1);
+    assert.equal(end.final, true);
+    assert.equal(end.label, `Lesson ${index + 1} done`);
+    assert.deepEqual(end.actions.map((entry) => entry.id), index < 3 ? ['next', 'lessons'] : ['daily', 'lessons']);
+  });
+  assert.equal(lessonTutorial(0).prelude.length, 0);
+  assert.equal(lessonTutorial(3).title, 'Lesson 4: Finishing a puzzle');
 });

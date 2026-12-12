@@ -285,3 +285,14 @@ test('a final step holds: no timer ends it and Next is refused', () => {
   assert.equal(run.next(), false);
   assert.equal(stepTime(chapters[0].steps[1], true), Infinity);
 });
+
+test('a prelude is played with its outcomes before the first snapshot, and a rewind keeps it', () => {
+  const scene = fakeScene();
+  const prelude = [{ mode: 'watch', scene: [{ op: 'add', id: 'a' }] }, { mode: 'do', wait: { action: { kind: 'x' } }, result: [{ op: 'add', id: 'b' }] }];
+  const run = createTutorialRun({ chapters: [{ id: 'c', steps: [{ mode: 'watch', scene: [{ op: 'add', id: 'c' }] }, { mode: 'watch' }] }], scene, clock: fakeClock(), prelude });
+  run.start(0);
+  assert.deepEqual(scene.pieces(), ['a', 'b', 'c']);
+  run.next();
+  run.prev();
+  assert.deepEqual(scene.pieces(), ['a', 'b', 'c']);
+});
