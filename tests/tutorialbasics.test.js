@@ -228,3 +228,18 @@ test('a lesson ends in a Lesson done box: Next lesson and Back to lessons, the l
   assert.equal(lessonTutorial(0).prelude.length, 0);
   assert.equal(lessonTutorial(3).title, 'Lesson 4: Finishing a puzzle');
 });
+
+test('the first resident click only opens her card: no pick-up there, and the card panel comes in', () => {
+  const steps = flattenChapters(BASICS_TUTORIAL.chapters);
+  const open = steps.find((step) => step.wait && step.wait.action && step.wait.action.kind === 'card');
+  assert.ok(open, 'a step waits for the card');
+  assert.ok(!(open.allow || []).some((action) => action.kind === 'pick-resident'), 'no pick-up in the card step');
+  assert.ok((open.panels || []).includes('card'));
+  const run = createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: { snapshot: () => ({}), restore: () => {}, apply: () => {} }, clock: quietClock });
+  run.start(open.index);
+  assert.equal(run.allow({ kind: 'pick-resident', resident: 'r1' }), false);
+  const first = steps.findIndex((step) => (step.allow || []).some((action) => action.kind === 'pick-resident'));
+  assert.ok(first > open.index, 'pick-up opens only in a later move-in step');
+  const panel = readFileSync(new URL('../js/ui/residentpanel.js', import.meta.url), 'utf8');
+  assert.match(panel, /kind: 'pick-resident', resident: record\.id, quiet: true/);
+});

@@ -206,7 +206,7 @@ export function setupResidentPanel(app, residents, hooks) {
     }
     if (record.home === null) {
       residents.select(record.id);
-      if (allowed({ kind: 'pick-resident', resident: record.id })) start(record, 'place');
+      if (allowed({ kind: 'pick-resident', resident: record.id, quiet: true })) start(record, 'place'); // quiet: the select alone may be the step
       return;
     }
     cancel();

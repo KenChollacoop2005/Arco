@@ -461,6 +461,7 @@ export function createTutorialSession(app, hooks) {
       if (named && !ALWAYS_ALLOWED.includes(named.kind)) takeOver();
       return true;
     }
+    if (action && action.quiet) return false;
     const step = run.state().step;
     overlay.refuse(step && step.hint ? step.hint : hooks.copy.notNow);
     return false;

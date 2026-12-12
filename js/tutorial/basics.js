@@ -100,7 +100,7 @@ const chapters = [
     id: 'residents',
     steps: [
       watch('residents', 'meet', card('r1'), { scene: [{ op: 'drawer', id: 'residentsDrawer', open: true }] }),
-      doStep('residents', 'openDo', card('r1'), { kind: 'card', resident: 'r1' }, { demo: [{ click: card('r1') }], allow: [{ kind: 'pick-resident', resident: 'r1' }], result: [{ op: 'card', resident: 'r1' }] }),
+      doStep('residents', 'openDo', card('r1'), { kind: 'card', resident: 'r1' }, { demo: [{ click: card('r1') }], panels: ['card'], result: [{ op: 'card', resident: 'r1' }] }),
       watch('residents', 'needs', ui('#residentDetail .need-chips')),
       watch('residents', 'needPoints', ui('#residentDetail .need-chips')),
       watch('residents', 'wants', ui('#residentDetail [data-kind="want"]')),
