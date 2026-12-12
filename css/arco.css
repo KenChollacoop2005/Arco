@@ -148,7 +148,7 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
 .tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
 /* Signed out the Collection tab reads as locked */
 .tabs button.is-locked { color: var(--ink-soft); text-decoration: line-through dotted var(--hairline); }
-.tabs button.is-locked::after { content: ''; display: inline-block; width: 7px; height: 6px; margin-left: 5px; border: 1.2px solid currentColor; border-top-width: 2.4px; border-radius: 1px; vertical-align: 1px; }
+.tabs .tab-lock { margin-left: 5px; vertical-align: -1px; stroke: currentColor; } /* the title screen's padlock */
 .tabs button:hover { color: var(--ink); }
 
 /* Side columns: clear holders for stacked floating boxes */

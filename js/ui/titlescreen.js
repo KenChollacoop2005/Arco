@@ -59,8 +59,9 @@ export function titleArtSvg() {
   return svg;
 }
 
-const lockIcon = () => {
-  const svg = svgNode('svg', { class: 'title-lock', viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
+// The padlock drawn on locked buttons and tabs
+export const lockIcon = (className = 'title-lock') => {
+  const svg = svgNode('svg', { class: className, viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': 'true' });
   svg.append(svgNode('path', { d: LOCK_PATH, fill: 'none', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }));
   return svg;
 };
@@ -104,7 +105,7 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const collection = button('title-collection', COPY.titleCollection);
   const howTo = button('title-howto', COPY.tutorialOpen);
   const account = node('div', 'title-account');
-  menu.append(daily, arcology, collection, howTo, account);
+  menu.append(daily, howTo, collection, arcology, account);
   // Second line on a finished Daily, counting down to the next one
   const clock = createDailyClock({
     onTick: (time) => { dailyStatus.textContent = fill(COPY.titleDailyDone, { time }); },

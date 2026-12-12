@@ -117,7 +117,7 @@ test('signed out: date on the Daily, Collection locked, sign in and sign up side
   assert.equal(screen.querySelector('.title-daily .title-button-note').textContent, 'NOV 30 2026');
   assert.equal(screen.querySelector('.title-daily .title-button-status').hidden, true);
   // Ken, Run H2 interface: Daily, Arcology, Collection, How to play; no Sandbox
-  assert.deepEqual([...screen.querySelector('.title-menu').children].filter((element) => element.classList.contains('title-button')).map((element) => element.querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.titleArcology, COPY.titleCollection, COPY.tutorialOpen]);
+  assert.deepEqual([...screen.querySelector('.title-menu').children].filter((element) => element.classList.contains('title-button')).map((element) => element.querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.tutorialOpen, COPY.titleCollection, COPY.titleArcology]);
   assert.equal(screen.querySelector('.title-sandbox'), null);
   assert.ok(screen.querySelector('.title-collection').classList.contains('is-locked'));
   assert.ok(screen.querySelector('.title-arcology').classList.contains('is-locked'));
@@ -230,4 +230,15 @@ test('the title carries a beta stamp that reads the version from config', async 
   assert.equal(stamp.getAttribute('aria-label'), COPY.titleBetaLabel.replace('{version}', VERSION));
   assert.ok(stamp.textContent.includes(COPY.titleBeta));
   assert.ok(stamp.textContent.includes(`v${VERSION}`));
+});
+
+test('locked top bar tabs use the title screen padlock, not a drawn box', async () => {
+  const { lockIcon } = await import('../js/ui/titlescreen.js');
+  const icon = lockIcon('tab-lock');
+  assert.equal(icon.getAttribute('class'), 'tab-lock');
+  assert.ok(icon.querySelector('path'));
+  const css = readFileSync(new URL('../css/arco.css', import.meta.url), 'utf8');
+  assert.ok(!/is-locked::after/.test(css), 'no drawn box after a locked tab');
+  const app = readFileSync(new URL('../js/arco.js', import.meta.url), 'utf8');
+  assert.match(app, /tab\.append\(lockIcon\('tab-lock'\)\)/);
 });

@@ -98,7 +98,7 @@ import { setupBoardsPage } from './ui/boardspage.js';
 import { setupPages } from './ui/pages.js';
 import { setupSettingsPage } from './ui/settingspage.js';
 import { setupFriendsPage } from './ui/friendspage.js';
-import { setupTitleScreen } from './ui/titlescreen.js';
+import { setupTitleScreen, lockIcon } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
 import { setupTimePopover } from './ui/timepop.js';
 import { setupArcology } from './ui/arcology.js';
@@ -1458,6 +1458,8 @@ function lockCollection() {
   for (const mode of ACCOUNT_MODES) {
     const tab = query(`.tabs button[data-mode="${mode}"]`);
     tab.classList.toggle('is-locked', locked);
+    tab.querySelector('.tab-lock')?.remove();
+    if (locked) tab.append(lockIcon('tab-lock'));
     tab.title = locked ? (mode === 'collection' ? COPY.collectionLocked : COPY.arcologyLocked) : '';
   }
   if (locked && ACCOUNT_MODES.includes(app.mode)) setMode('generate');
