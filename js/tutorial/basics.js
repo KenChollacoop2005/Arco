@@ -42,6 +42,7 @@ const spot = (name, place) => ({ spot: { piece: name, cell: place.cell, rot: pla
 const ui = (selector) => ({ ui: selector });
 const card = (id) => ({ resident: id });
 const tray = (name) => ({ tray: name });
+const TURBINE_PORT = { port: { piece: 'turbine', index: 0 } }; // the turbine's boxes point at its power port, which holds still
 const linePorts = (name) => [BASICS_LINES[name].a, BASICS_LINES[name].b].map((end) => ({ port: { piece: LINE_NAMES[end.module], index: end.index } }));
 
 // Camera op framing pieces, ports and spots
@@ -162,11 +163,11 @@ const chapters = [
   {
     id: 'power',
     steps: [
-      watch('power', 'source', piece('turbine'), { scene: [{ op: 'site', add: ['tower', 'turbine'] }, fit([piece('turbine'), piece('pump'), piece('topHome')])] }),
+      watch('power', 'source', piece('turbine'), { bubble: say('power', 'source', TURBINE_PORT), scene: [{ op: 'site', add: ['tower', 'turbine'] }, fit([piece('turbine'), piece('pump'), piece('topHome')])] }),
       lineStep('power', 'pumpDo', 'pumpHint', 'turbinePump', 'power', ['turbine', 'pump'], { scene: [portView('turbinePump', { turn: PUMP_TURN_DEG })] }),
       lineStep('power', 'topDo', 'topHint', 'turbineTop', 'power', ['turbine', 'topHome']),
       lineStep('power', 'homeDo', 'homeHint', 'turbineHome', 'power', ['turbine', 'home']),
-      watch('power', 'reach', piece('turbine')),
+      watch('power', 'reach', piece('turbine'), { bubble: say('power', 'reach', TURBINE_PORT) }),
       watch('power', 'relay', [piece('relay'), piece('podium')]),
     ],
   },

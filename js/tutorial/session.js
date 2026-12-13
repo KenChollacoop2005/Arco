@@ -22,6 +22,7 @@ const PORT_BOX_MM = 2; // a port's world box reaches this far round its tip
 const PLINTH_SAMPLES = 48; // points along the plinth rim outline
 const PLINTH_DEPTH_MM = 18; // plinth depth under the deck
 const SIDE_PANEL_MIN_PX = 60; // a panel this tall or taller bounds the scene at its side
+const ANCHOR_KEEP_PX = 24; // a recalculated anchor moves the box only past this far
 const SEEN_MARGIN_PX = 24; // a target counts as on screen this far inside the free screen
 const SETTLE_FRAMES = 2; // world and camera still for this many frames before the focus shows
 const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves, once a glide or close view is done
@@ -73,6 +74,8 @@ export function createTutorialSession(app, hooks) {
   // show: the demo plays and the game waits; turn: the player acts
   let phase = 'turn';
 
+  // One world anchor point per target for the step on screen
+  const anchors = new Map();
   const viewRect = () => hooks.canvas.getBoundingClientRect();
   // Screen point of a world point in mm, or null behind the camera
   function screenOf(point, camera = hooks.rig.camera) {
@@ -189,9 +192,23 @@ export function createTutorialSession(app, hooks) {
       if (point) corners.push(point);
     }
     if (corners.length < 3) return null;
+    return { kind: '3d', shape: 'poly', points: hullOf(corners), rect: boundsOf(corners), anchor: anchorOf(target, world), keep: world.box };
+  }
+
+  // A piece's anchor: the step's first unhidden sample, kept while it shows; a new one replaces it only past ANCHOR_KEEP_PX
+  function anchorOf(target, world) {
+    const key = JSON.stringify(target);
     const camera = hooks.rig.camera;
-    const anchor = samplesOf(world).map((point) => (reaches(point, world.id, camera, world.id !== null) ? screenOf(point) : null)).find(Boolean) || screenOf(world.box.getCenter(new THREE.Vector3()));
-    return { kind: '3d', shape: 'poly', points: hullOf(corners), rect: boundsOf(corners), anchor, keep: world.box };
+    const kept = anchors.get(key);
+    if (kept && kept.box.equals(world.box) && reaches(kept.point, world.id, camera, world.id !== null)) return screenOf(kept.point);
+    const point = samplesOf(world).find((sample) => reaches(sample, world.id, camera, world.id !== null)) || world.box.getCenter(new THREE.Vector3());
+    if (kept && kept.box.equals(world.box)) {
+      const was = screenOf(kept.point);
+      const now = screenOf(point);
+      if (was && now && Math.hypot(was.x - now.x, was.y - now.y) <= ANCHOR_KEEP_PX) return was;
+    }
+    anchors.set(key, { point, box: world.box.clone() });
+    return screenOf(point);
   }
 
   // Old style lookup kept for scripts and the scene: a rect for boxes, a point for cells and ports
@@ -413,6 +430,7 @@ export function createTutorialSession(app, hooks) {
       return;
     }
     shownVisit = state.visit;
+    anchors.clear();
     const mine = ++token;
     // Identify left on from its own step closes when the next step is about something else
     if (chrome && chrome.identify.active() && !identStep(step)) chrome.identify.set(false);

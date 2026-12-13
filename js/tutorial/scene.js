@@ -347,6 +347,7 @@ export function createTutorialScene(app, hooks, data) {
       }
       case 'camera':
         pendingCamera = op;
+        closeWaiting = null;
         whenReady(() => {
           if (pendingCamera === op) pendingCamera = null;
           const from = hooks.rig.pose().direction;
@@ -360,7 +361,11 @@ export function createTutorialScene(app, hooks, data) {
             closeWaiting = op;
             const giveUp = performance.now() + CLOSE_WAIT_MS;
             const tryClose = () => {
-              if (closeWaiting !== op || (pendingCamera && pendingCamera !== op)) return;
+              if (closeWaiting !== op) return;
+              if (pendingCamera && pendingCamera !== op) {
+                closeWaiting = null;
+                return;
+              }
               const close = closeView(op);
               if (!close && performance.now() < giveUp) return requestAnimationFrame(tryClose);
               closeWaiting = null;
@@ -530,6 +535,7 @@ export function createTutorialScene(app, hooks, data) {
       afterReady = [];
       pendingCard = undefined;
       pendingCamera = null;
+      closeWaiting = null;
       show(snap);
       for (const [id, open] of Object.entries(snap.drawers || {})) apply({ op: 'drawer', id, open });
       if (snap.camera) apply(snap.camera, { instant: true });
