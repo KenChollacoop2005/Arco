@@ -777,7 +777,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 
 /* Works permit: the perk card under the ID, a laminated work licence in teal, not paper */
 /* Equal rows: the ID card sets both heights, the permit adds none */
-.resident-id-pair { display: grid; grid-auto-rows: 1fr; gap: 10px; }
+.resident-id-col.has-permit { grid-template-rows: 1fr 1fr auto; }
 .resident-permit {
   --permit-ink: #10292a;
   --permit-soft: #4b6362;

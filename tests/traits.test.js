@@ -241,3 +241,18 @@ test('Daily dates: before the people count the community want counts homes, from
   assert.equal(scoringResidents({ date: '2026-12-08', residents }), residents);
   assert.equal(scoringResidents({ residents }), residents, 'Infinite and the Arcology');
 });
+
+test('every need, want, hate and dream has a filled description with no status, under 36 words', async () => {
+  const { traitDetail } = await import('../js/ui/residentview.js');
+  const { WANTS, HATES, DREAMS } = await import('../js/core/residents.js');
+  const sample = { cells: 2, floor: 3, floors: 5, homes: 2, steps: 8, type: 'clinic', resident: 'r2' };
+  const all = [['need', 'water'], ['need', 'power'], ...Object.keys(WANTS).map((id) => ['want', id]), ...Object.keys(HATES).map((id) => ['hate', id]), ...Object.keys(DREAMS).map((id) => ['dream', id]), ['want', 'amenityCells'], ['hate', 'amenityCells']];
+  for (const [kind, id] of all) {
+    const trait = id === 'amenityCells' ? { ...sample, id: 'amenity' } : { ...sample, id, ...(id === 'amenity' ? { cells: undefined } : {}) };
+    const text = traitDetail(kind, trait, (other) => `Name ${other}`);
+    assert.ok(text.length > 0, `${kind}:${id} has a description`);
+    assert.ok(!/[{}]|undefined|NaN/.test(text), `${kind}:${id} is filled: ${text}`);
+    assert.ok(text.split(/\s+/).length < 36, `${kind}:${id} is short`);
+    assert.ok(!/[\u2013\u2014]/.test(text), `${kind}:${id} has no dashes`);
+  }
+});

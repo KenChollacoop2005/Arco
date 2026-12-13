@@ -1,5 +1,6 @@
 import { COPY } from './copy.js';
-import { HAPPY_SEGMENTS, PERKS } from '../config.js';
+import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS } from '../config.js';
+import { COMMUNITY_NEIGHBOURS } from '../core/residents.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
@@ -40,17 +41,31 @@ function node(tag, className, text) {
   return element;
 }
 
-// Trait label with its parameters filled in
-export function traitText(kind, trait, nameOf = (id) => id) {
-  const id = trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id;
-  // Wants and hates a perk adds
-  if (trait.perk && COPY.perkTraits[`${kind}:${trait.perk}`]) return COPY.perkTraits[`${kind}:${trait.perk}`];
-  const template = COPY.traits[`${kind}:${id}`] || trait.id;
+const RULE_VALUES = { outward: OUTWARD_REACH_CELLS, community: COMMUNITY_NEIGHBOURS, near: AMENITY_NEAR_CELLS }; // fixed numbers a description names
+const traitKey = (kind, trait) => `${kind}:${trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id}`;
+// A trait template with its parameters, its Exotic rule numbers and fixed rule numbers filled in
+function fillTrait(template, trait, nameOf) {
+  const rules = EXOTIC_DREAM_RULES[trait.id] || {};
   return template.replace(/\{(\w+)\}/g, (match, field) => {
     if (field === 'resident') return nameOf(trait.resident);
     if (field === 'type') return String(trait.type).replace(/_/g, ' ');
-    return String(trait[field]);
+    if (trait[field] !== undefined) return String(trait[field]);
+    return String(rules[field] !== undefined ? rules[field] : RULE_VALUES[field]);
   });
+}
+
+// Trait label with its parameters filled in
+export function traitText(kind, trait, nameOf = (id) => id) {
+  // Wants and hates a perk adds
+  if (trait.perk && COPY.perkTraits[`${kind}:${trait.perk}`]) return COPY.perkTraits[`${kind}:${trait.perk}`];
+  return fillTrait(COPY.traits[traitKey(kind, trait)] || trait.id, trait, nameOf);
+}
+
+// Longer description of a need, want, hate or dream, with no status: what counts and how it is measured
+export function traitDetail(kind, trait, nameOf = (id) => id) {
+  if (trait.perk) return '';
+  const template = COPY.traitDetails[traitKey(kind, trait)];
+  return template ? fillTrait(template, trait, nameOf) : '';
 }
 
 export const reasonText = (code) => COPY.reasons[code] || code;
@@ -205,10 +220,11 @@ function needChips(record, evaluation, placed, supply = null) {
     const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet;
     const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${status}`);
     chip.dataset.need = need;
+    const detail = traitDetail('need', { id: need });
     if (judged) {
       chip.title = reasonText(judged.reason);
       reasons.push(`${label}: ${reasonText(judged.reason)}`);
-    }
+    } else if (detail) reasons.push(`${label}: ${detail}`);
     line.append(chip);
   });
   return withReason(line, reasons.join(' '));
@@ -223,10 +239,11 @@ function traitLine(kind, trait, judged, nameOf, placed, index) {
   line.tabIndex = 0;
   const label = traitText(kind, trait, nameOf);
   line.append(traitIcon(kind, solid, label), node('span', 'trait-label', label));
-  if (!placed) return line;
+  const detail = traitDetail(kind, trait, nameOf);
+  if (!placed) return withReason(line, detail);
   const good = kind === 'hate' ? !judged.triggered : judged.met;
   line.append(node('span', `chip ${good ? 'chip-full' : kind === 'hate' ? 'chip-dry' : 'chip-partial'}`, kind === 'hate' ? (judged.triggered ? COPY.traitTriggered : COPY.traitClear) : judged.met ? COPY.traitMet : COPY.traitNotMet));
-  return withReason(line, reasonText(judged.reason));
+  return withReason(line, [detail, reasonText(judged.reason)].filter(Boolean).join(' '));
 }
 
 // Perk section: name, what it gives, what it needs or costs, and whether it is at work

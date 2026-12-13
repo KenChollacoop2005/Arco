@@ -14,6 +14,7 @@ import { confettiPuff } from '../ui/confetti.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
+const READING = '.has-reason'; // condition lines open their description at any step
 const IDENTIFY_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']; // stopped first, on the window, while Identify is on
 const SAFE_SIDE_PX = 8; // boxes keep this far from the frame
 const CUT_PAD_PX = 8; // a UI cut-out reaches this far past its target
@@ -605,6 +606,7 @@ export function createTutorialSession(app, hooks) {
     if (!run || !current || run.state().ended) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
+    if (target.closest(READING) && !target.closest('button')) return;
     const spot = zoneOf(target);
     if (clickAllowed({ ...spot, point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;
     event.preventDefault();

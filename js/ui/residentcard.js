@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
-import { traitText, traitIcon, perkTier } from './residentview.js';
+import { traitText, traitDetail, traitIcon, perkTier, withReason } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
 import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_VIEW } from '../core/residentid.js';
@@ -68,7 +68,7 @@ function personality(record, nameOf) {
       const item = node('li', 'id-card-trait');
       item.dataset.kind = kind;
       item.append(traitIcon(kind, true, label), node('span', '', label));
-      list.append(item);
+      list.append(withReason(item, traitDetail(kind, trait, nameOf)));
     }
     block.append(list);
     column.append(block);
@@ -386,13 +386,13 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   const idColumn = node('div', 'resident-id-col');
   // ID, then the works permit when the resident has perks, then Equip
   const idCard = residentIdCard(record, origin, id, notice, perks);
-  let cards = idCard;
+  idColumn.append(idCard);
   if (hasPerks(perks)) {
     // Permit shares the ID card's row size
-    cards = node('div', 'resident-id-pair');
-    cards.append(idCard, permitCard(record, origin, id, perks));
+    idColumn.classList.add('has-permit');
+    idColumn.append(permitCard(record, origin, id, perks));
   }
-  idColumn.append(cards, equipRow(record, equipped, equip));
+  idColumn.append(equipRow(record, equipped, equip));
   if (perk && !perks) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
   const file = node('article', 'id-card resident-file');
   file.dataset.rarity = origin.rarity;

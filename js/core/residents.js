@@ -21,7 +21,7 @@ import { lightPlan } from './lights.js';
 const LOOKS_SALT = 0x10c5; // keeps the looks seed apart from the trait rolls
 const RARITY_TRAIT_SALT = 0x7a3f; // keeps rarity trait rolls apart from the base roll
 const SIDE_DIRS = 4; // analysis face dirs below this are walls
-const COMMUNITY_NEIGHBOURS = 2; // people next door the community want needs
+export const COMMUNITY_NEIGHBOURS = 2; // people next door the community want needs
 
 // Families counted as industry
 export const INDUSTRY_FAMILIES = Object.keys(FAMILIES).filter((id) => FAMILIES[id].categories.includes('industrial'));
