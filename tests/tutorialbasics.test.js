@@ -279,3 +279,14 @@ test('Lesson 1: two short welcome boxes, an Identify hover step that waits, and 
   assert.equal(tagged.length, 1, 'the tags sit in one existing box');
   assert.deepEqual(tagged[0].chips.map((chip) => chip.kind), ['site', 'anchor']);
 });
+
+test('Lesson 2: building upward in general, and residents move in the main way the game uses: click, then click', () => {
+  const placing = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'placing').steps;
+  assert.ok(placing.some((step) => step.bubble.text === 'You can build upward: most pieces sit on top of others.'));
+  assert.ok(!placing.some((step) => /stack on homes/.test(step.bubble.text)));
+  for (const id of ['housing', 'wants']) {
+    const house = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === id).steps.find((step) => step.wait && step.wait.action && step.wait.action.kind === 'house');
+    assert.match(house.act, /^Click \w+, then the /);
+    assert.deepEqual(house.demo.map((move) => Object.keys(move).filter((key) => key !== 'dashed')), [['click'], ['click']], 'the demo shows the same clicks');
+  }
+});

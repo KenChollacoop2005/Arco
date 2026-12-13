@@ -51,6 +51,7 @@ function doStep(chapter, key, focus, action, extra = {}) {
 
 // Demo scripts: a drag with the piece carried, a line between ports, clicks
 const carryTo = (from, to) => [{ drag: [from, to], carry: true }];
+const clickTo = (from, to) => [{ click: from }, { click: to, dashed: true }];
 const rightMove = (name, to) => [{ click: piece(name), button: 'right' }, { to, dashed: true }, { click: to }];
 
 // A line step: the player draws it between two pulsing ports; the outcome replays it on rewind
@@ -128,7 +129,7 @@ const chapters = [
     id: 'housing',
     steps: [
       watch('housing', 'how', card('r1'), { scene: [{ op: 'camera', home: true }] }),
-      doStep('housing', 'houseDo', piece('home'), { kind: 'house', resident: 'r1', home: 'home' }, { demo: carryTo(card('r1'), piece('home')), allow: [{ kind: 'pick-resident', resident: 'r1' }], hint: hint('housing', 'houseHint'), result: [{ op: 'house', resident: 'r1', home: 'home' }] }),
+      doStep('housing', 'houseDo', piece('home'), { kind: 'house', resident: 'r1', home: 'home' }, { demo: clickTo(card('r1'), piece('home')), allow: [{ kind: 'pick-resident', resident: 'r1' }], hint: hint('housing', 'houseHint'), result: [{ op: 'house', resident: 'r1', home: 'home' }] }),
       watch('housing', 'notYet', ui('#inspectorBody'), { accent: 'warn' }),
     ],
   },
@@ -162,7 +163,7 @@ const chapters = [
     id: 'wants',
     steps: [
       watch('wants', 'arrive', card('r2'), { scene: [{ op: 'residents', add: ['r2'] }, { op: 'camera', home: true }] }),
-      doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { demo: carryTo(card('r2'), piece('topHome')), allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
+      doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { demo: clickTo(card('r2'), piece('topHome')), allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
       watch('wants', 'neighbour', piece('home')),
       watch('wants', 'noise', piece('relay'), { accent: 'warn' }),
       doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, { op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
