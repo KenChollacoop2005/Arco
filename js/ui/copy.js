@@ -800,7 +800,6 @@ export const COPY = {
   farmGardenTip: 'Garden mode', // draft: trowel tooltip
   farmJournalCoverTop: 'Field', // draft: on the notebook label
   farmJournalCoverBottom: 'Journal',
-  farmTrowelStamp: 'GARDEN MODE', // draft: stamped on the trowel blade
   journalTitle: 'Field Journal',
   journalCount: '{found} of {total} crops found',
   journalGrowTime: '{time} grow time', // draft: under the tier on a Collection crop card

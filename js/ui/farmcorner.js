@@ -7,14 +7,12 @@ const SPINE = '#46513e'; // notebook spine, darker cloth
 const PAGES = '#f3eee0'; // page block edge
 const LABEL = '#efe9d8'; // cover label paper
 const BAND = '#26282a'; // elastic band
-const STICKER = '#ece5d2'; // sprout sticker paper
-const SPROUT = '#6f9a4f'; // sprout leaves
-const SOIL = '#7a5a3c'; // soil under the sprout
+const STICKER_AT = [40, 71]; // sprout sticker centre on the cover
+const STICKER_SCALE = 12 / 56; // sticker drawing (radius 56 of 120) to the cover's 12
 const WOOD = '#b07a45'; // trowel handle
 const WOOD_GRAIN = '#8a5a30'; // handle grain lines
 const STEEL = '#b4bbc0'; // trowel blade
 const STEEL_DARK = '#8e969b'; // ferrule and blade ridge
-const STAMP = '#3b4247'; // stamped blade letters
 const LABEL_TEXT_SIZE = 9.5; // cover label letters, view box units
 const NOTEBOOK_VIEW = [84, 104]; // notebook drawing box
 const TROWEL_VIEW = [150, 50]; // trowel drawing box
@@ -33,6 +31,26 @@ function labelText(text, x, y) {
   return word;
 }
 
+// Ken's sprout sticker, drawn in a 120 box, set on the cover at its own colours and line weights
+function sproutSticker() {
+  const [x, y] = STICKER_AT;
+  const group = svgNode('g', { transform: `translate(${x - 60 * STICKER_SCALE} ${y - 60 * STICKER_SCALE}) scale(${STICKER_SCALE})` });
+  const line = { fill: 'none', stroke: '#2b2b28', 'stroke-linecap': 'round' };
+  const edge = { stroke: '#2b2b28', 'stroke-width': 2.5, 'stroke-linejoin': 'round' };
+  group.append(
+    svgNode('circle', { cx: 60, cy: 60, r: 56, fill: '#f3ecd9', stroke: '#2b2b28', 'stroke-width': 3 }),
+    svgNode('circle', { cx: 60, cy: 60, r: 49, fill: 'none', stroke: '#c9bd9c', 'stroke-width': 1.5, 'stroke-dasharray': '3 4' }),
+    svgNode('path', { d: 'M60 86 C60 74 58 66 61 54', ...line, 'stroke-width': 9 }),
+    svgNode('path', { d: 'M60 86 C60 74 58 66 61 54', ...line, stroke: '#5a9a48', 'stroke-width': 4 }),
+    svgNode('path', { d: 'M30 88 Q60 80 90 88 Q86 96 60 96 Q34 96 30 88 Z', fill: '#7a5a3a', ...edge }),
+    svgNode('path', { d: 'M61 56 C55 40 40 34 27 38 C30 52 44 60 61 56 Z', fill: '#6aa84f', ...edge }),
+    svgNode('path', { d: 'M60 55 C48 48 40 43 32 40', ...line, stroke: '#3f7a3a', 'stroke-width': 1.8 }),
+    svgNode('path', { d: 'M61 52 C64 34 78 25 94 27 C93 43 80 53 61 52 Z', fill: '#82bf5e', ...edge }),
+    svgNode('path', { d: 'M62 51 C72 44 80 37 89 31', ...line, stroke: '#3f7a3a', 'stroke-width': 1.8 }),
+  );
+  return group;
+}
+
 // Hardback field notebook with a written label and a sprout sticker
 export function notebookSvg() {
   const svg = svgNode('svg', { class: 'farm-art-svg', viewBox: `0 0 ${NOTEBOOK_VIEW[0]} ${NOTEBOOK_VIEW[1]}`, width: NOTEBOOK_VIEW[0] * ART_SCALE, height: NOTEBOOK_VIEW[1] * ART_SCALE, 'aria-hidden': 'true' });
@@ -46,21 +64,15 @@ export function notebookSvg() {
     svgNode('rect', { x: 21, y: 15, width: 44, height: 31, rx: 1.5, fill: LABEL, stroke: INK, 'stroke-width': 0.8 }),
     labelText(COPY.farmJournalCoverTop, 43, 28.5),
     labelText(COPY.farmJournalCoverBottom, 43, 40),
-    svgNode('circle', { cx: 40, cy: 71, r: 12, fill: STICKER, stroke: '#bfb397', 'stroke-width': 0.8 }),
-    svgNode('path', { d: 'M33 78.5Q40 75.5 47 78.5', fill: 'none', stroke: SOIL, 'stroke-width': 1.6, 'stroke-linecap': 'round' }),
-    svgNode('path', { d: 'M40 77.5C40 73 40 70 40.5 66', fill: 'none', stroke: SPROUT, 'stroke-width': 1.3, 'stroke-linecap': 'round' }),
-    svgNode('path', { d: 'M40.3 69C36 69.5 33.2 66.5 33.5 62.5C37.5 62.5 40 65 40.3 69Z', fill: SPROUT, stroke: INK, 'stroke-width': 0.6 }),
-    svgNode('path', { d: 'M40.6 66.5C44.5 66.8 47.5 64 47.4 60C43.5 60 41 62.5 40.6 66.5Z', fill: SPROUT, stroke: INK, 'stroke-width': 0.6 }),
+    sproutSticker(),
     svgNode('rect', { x: 64, y: 3, width: 3.4, height: 94, fill: BAND }),
   );
   return svg;
 }
 
-// Garden trowel, wooden handle, Garden mode stamped on the blade
+// Garden trowel, wooden handle, a plain blade with its centre line
 export function trowelSvg() {
   const svg = svgNode('svg', { class: 'farm-art-svg', viewBox: `0 0 ${TROWEL_VIEW[0]} ${TROWEL_VIEW[1]}`, width: TROWEL_VIEW[0] * ART_SCALE, height: TROWEL_VIEW[1] * ART_SCALE, 'aria-hidden': 'true' });
-  const stamp = svgNode('text', { x: 113, y: 27.8, 'text-anchor': 'middle', fill: STAMP, 'font-size': 7, 'letter-spacing': 0.3, class: 'farm-stamp' });
-  stamp.textContent = COPY.farmTrowelStamp;
   svg.append(
     svgNode('path', { d: 'M6 18.5Q4 25 6 31.5L58 30Q61 25 58 20Z', fill: WOOD, stroke: INK, 'stroke-width': 1.3, 'stroke-linejoin': 'round' }),
     svgNode('path', { d: 'M18 22.5Q34 21.5 52 23M22 27.5Q38 28.5 54 27', fill: 'none', stroke: WOOD_GRAIN, 'stroke-width': 0.7, 'stroke-linecap': 'round' }),
@@ -70,12 +82,11 @@ export function trowelSvg() {
     svgNode('path', { d: 'M72 23.2H81V26.8H72Z', fill: STEEL_DARK, stroke: INK, 'stroke-width': 1 }),
     svgNode('path', { d: 'M80 19C93 7 122 5 148 25C122 45 93 43 80 31Q77.5 25 80 19Z', fill: STEEL, stroke: INK, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }),
     svgNode('path', { d: 'M84 21.3Q114 20.5 141 25', fill: 'none', stroke: STEEL_DARK, 'stroke-width': 0.6 }),
-    stamp,
   );
   return svg;
 }
 
-// Bottom right of the Arcology: the notebook and the trowel; their owners add the clicks
+// Top right of the Arcology, beside the right column: the notebook and the trowel; their owners add the clicks
 export function setupFarmCorner({ host }) {
   const corner = document.createElement('div');
   corner.className = 'farm-corner arcology-only';
