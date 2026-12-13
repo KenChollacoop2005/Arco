@@ -177,7 +177,8 @@ if (vState > 3.5 && vState < 4.5) discard;
 if (vPhase < ${SKETCH_END.toFixed(2)}) discard;
 if (vPhase < ${POUR_MID.toFixed(2)} && vLocal.z > vTall * 0.5) discard;
 if (vKind > 0.5 && vPhase < ${DETAIL_START.toFixed(2)}) discard;
-if (((vState > 1.5 && vState < 3.5) || vState > 10.5) && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
+if (vState > 1.5 && vState < 3.5 && mod(floor(gl_FragCoord.x), 2.0) < 0.5 && mod(floor(gl_FragCoord.y), 2.0) < 0.5) discard; // carried ghost keeps 3 pixels in 4
+if (vState > 10.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5) discard;
 `;
 
 const FRAGMENT_COLOR = `
@@ -243,7 +244,8 @@ if (uTutor > 0.0) {
     vec3 inside = step(uTutorMin[box], vWorld) * step(vWorld, uTutorMax[box]);
     tutorIn = max(tutorIn, inside.x * inside.y * inside.z);
   }
-  float tutorRest = uTutor * (1.0 - tutorIn);
+  float tutorCarried = step(1.5, vState) * step(vState, 3.5) + step(10.5, vState); // ghosts and carried pieces never fade
+  float tutorRest = uTutor * (1.0 - tutorIn) * (1.0 - min(tutorCarried, 1.0));
   float tutorGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(tutorGrey), tutorRest * ${glsl(TUTOR_FOCUS.grey)});
   float tutorNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

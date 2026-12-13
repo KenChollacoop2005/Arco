@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { CELL_MM, STORY_MM, TUTOR_FOCUS } from '../config.js';
+import { instanceCells } from '../core/grid.js';
 import { plinthEdgeMm } from '../render/scene.js';
 import { createTutorialRun, flattenChapters, ALWAYS_ALLOWED } from './engine.js';
 import { createTutorialScene, TUTORIAL_WORLD } from './scene.js';
@@ -293,6 +294,27 @@ export function createTutorialSession(app, hooks) {
     return [...stepFocus(step).targets, ...fromDemo.filter((target) => !stepFocus(step).targets.some((known) => JSON.stringify(known) === JSON.stringify(target)))];
   }
 
+  // Pieces a spot rests on: modules whose top is the spot's floor under its cells
+  function underSpot(spot) {
+    const instance = scene.spotInstance(spot);
+    const cells = new Set(instanceCells(instance).map(([x, y]) => `${x},${y}`));
+    return hooks.builder.snapshot().modules.filter((entry) => entry.z + entry.h === instance.z && instanceCells(entry).some(([x, y]) => cells.has(`${x},${y}`))).map((entry) => ({ module: entry.id }));
+  }
+  // What a hands-on step uses stays in full colour: its targets, the piece it moves, the spot and what is under it
+  function keepTargets(step) {
+    if (step.mode !== 'do') return [];
+    const used = [...stepSceneTargets(step)];
+    const action = step.wait && step.wait.action;
+    if (action && action.piece && ['move', 'rotate', 'return', 'lift'].includes(action.kind)) used.push({ piece: action.piece });
+    for (const target of [...used]) if (target.spot) used.push(...underSpot(target.spot));
+    if (step.ghost && step.ghost.spot) used.push(...underSpot(step.ghost.spot));
+    const seen = new Set();
+    return used.filter((target) => {
+      const key = JSON.stringify(target);
+      return !seen.has(key) && seen.add(key);
+    });
+  }
+
   // UI parts a step points at or its demo uses, scrolled into view inside their drawer
   function stepUiTargets(step) {
     const moves = step.demo || [];
@@ -332,6 +354,7 @@ export function createTutorialSession(app, hooks) {
       kind: targets.length === 0 ? 'none' : targets.every(isSceneTarget) ? '3d' : 'ui',
       targets,
       anchor: shown && shown.at ? shown.at : targets[0] || null,
+      keep: keepTargets(step),
     };
   }
 

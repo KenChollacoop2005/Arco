@@ -815,7 +815,7 @@ export const TUTOR_FOCUS = {
   keep: 0.35, // share of each faded piece still drawn
   grey: 0.85, // how much colour faded pieces lose
   padMm: 1.2, // focus box grows this much so the target's edges stay sharp
-  boxes: 2, // most targets kept in full colour at once
+  boxes: 6, // most pieces kept in full colour at once: target, moved piece, spot and what is under
   ghostMix: 0.7, // yellow on the Your turn ghost
   ghostPulse: 0.25, // how far its yellow swings each pulse
   pulseS: 1.2, // seconds per pulse, as the outlines

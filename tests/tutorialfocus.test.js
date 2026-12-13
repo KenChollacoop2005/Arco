@@ -292,3 +292,13 @@ test('a box placed again far from where it was fades in again instead of jumping
   assert.match(overlay, /box\.classList\.add\('is-hop'\)/);
   assert.match(css, /\.tut-overlay\.is-box \.tut-box\.is-hop \{ opacity: 0; transition: none; \}/);
 });
+
+test('a carried or placement ghost never takes the tutorial fade and keeps 3 pixels in 4', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../js/render/materials.js', import.meta.url), 'utf8');
+  assert.ok(/tutorCarried = step\(1\.5, vState\) \* step\(vState, 3\.5\)/.test(source), 'ghost states are exempt from the fade');
+  assert.ok(/tutorRest = uTutor \* \(1\.0 - tutorIn\) \* \(1\.0 - min\(tutorCarried, 1\.0\)\)/.test(source));
+  assert.ok(/vState > 1\.5 && vState < 3\.5 && mod\(floor\(gl_FragCoord\.x\), 2\.0\) < 0\.5 && mod\(floor\(gl_FragCoord\.y\), 2\.0\) < 0\.5\) discard/.test(source), 'one pixel in four discarded');
+  const { TUTOR_FOCUS } = await import('../js/config.js');
+  assert.ok(TUTOR_FOCUS.boxes >= 4, 'room for target, moved piece, spot and what is under it');
+});

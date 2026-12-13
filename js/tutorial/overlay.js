@@ -165,7 +165,8 @@ export function createTutorialOverlay(hooks) {
   // 3D focus: the scene keeps the targets' boxes and fades the rest
   function drawFade(found, now) {
     const amount = view.kind === '3d' && !held ? clamp((now - started) / DIM_MS, 0, 1) : 0;
-    const boxes = view.kind === '3d' ? found.filter((place) => place && place.keep).slice(0, hooks.keepBoxes).map((place) => [place.keep.min.toArray(), place.keep.max.toArray()]) : [];
+    const kept = [...found, ...(view.keep || []).map(hooks.locate)];
+    const boxes = view.kind === '3d' ? kept.filter((place) => place && place.keep).slice(0, hooks.keepBoxes).map((place) => [place.keep.min.toArray(), place.keep.max.toArray()]) : [];
     const key = JSON.stringify(boxes);
     if (amount === fadeShown && key === fadeBoxes) return;
     fadeShown = amount;
