@@ -50,3 +50,41 @@ test('trait focus: what each trait points at', () => {
   const power = traitFocus('need', { id: 'power' }, context(1, { analysis: { ...context(1).analysis, flows } }));
   assert.deepEqual([power.modules, power.lines.length], [[3, 4], 1]);
 });
+
+test('every need, want, hate and dream maps to a range visual, and each visual makes its shape', async () => {
+  const { WANTS, HATES, DREAMS } = await import('../js/core/residents.js');
+  const { TRAIT_VISUALS, traitVisuals } = await import('../js/core/focus.js');
+  const KNOWN = ['sphere', 'box', 'touch', 'view', 'light', 'plane', 'route'];
+  const ids = [...['water', 'power'].map((id) => ['need', id]), ...Object.keys(WANTS).map((id) => ['want', id]), ...Object.keys(HATES).map((id) => ['hate', id]), ...Object.keys(DREAMS).map((id) => ['dream', id])];
+  assert.equal(Object.keys(TRAIT_VISUALS).length, ids.length, 'no visual for a condition that does not exist');
+  for (const [kind, id] of ids) {
+    const visuals = traitVisuals(kind, id);
+    assert.ok(Array.isArray(visuals), `${kind}:${id} has a visual`);
+    assert.ok(visuals.every((visual) => KNOWN.includes(visual)), `${kind}:${id} ${visuals}`);
+    const trait = { id, cells: 2, floor: 3, floors: 4, homes: 2, steps: 8, type: 'clinic', resident: 'b' };
+    const focus = traitFocus(kind, trait, context(1));
+    const types = focus.shapes.map((shape) => shape.type);
+    if (visuals.includes('sphere')) assert.ok(types.includes('sphere'), `${kind}:${id} sphere`);
+    if (visuals.includes('light')) assert.equal(types.filter((type) => type === 'sphere').length, focus.rings.length, `${kind}:${id} one sphere per lit light`);
+    if (['box', 'touch', 'view'].some((visual) => visuals.includes(visual))) assert.ok(types.includes('box'), `${kind}:${id} box`);
+    if (visuals.includes('plane')) assert.ok(focus.shapes.some((shape) => shape.type === 'plane' && Number.isFinite(shape.z)), `${kind}:${id} plane`);
+    if (visuals.length === 0 || visuals.every((visual) => visual === 'route')) assert.equal(focus.shapes.length, 0, `${kind}:${id} highlight only`);
+    assert.equal(focus.tone, kind === 'need' ? id : kind);
+  }
+  // Before the resident is placed: no shape at all
+  assert.deepEqual(traitFocus('want', { id: 'calm', cells: 2 }, context(1, { home: null })).shapes, []);
+});
+
+test('range shapes measure as their rules do', () => {
+  // Home 1: one cell at 0,0, floors 1 to 3
+  const calm = traitFocus('want', { id: 'calm', cells: 2 }, context(1)).shapes[0];
+  assert.deepEqual([calm.min, calm.max], [[-2 * CELL_MM, -2 * CELL_MM, 0], [3 * CELL_MM, 3 * CELL_MM, 5 * STORY_MM]], 'cells on every axis, never under the plinth');
+  const farm = traitFocus('want', { id: 'farm', cells: 4 }, context(1)).shapes[0];
+  assert.deepEqual([farm.core.min, farm.core.max, farm.radius], [[CELL_MM / 2, CELL_MM / 2, STORY_MM / 2], [CELL_MM / 2, CELL_MM / 2, 2.5 * STORY_MM], 4 * CELL_MM], 'straight-line cells from the cell centres');
+  const glare = traitFocus('hate', { id: 'glare' }, context(1)).shapes;
+  assert.equal(glare.length, 0, 'an unlit floodlight has no reach');
+  const lit = traitFocus('want', { id: 'lit' }, context(1)).shapes;
+  assert.deepEqual(lit.map((shape) => [shape.core.min, shape.radius]), [[[10, 20, 30], 2 * CELL_MM]], 'a lit light reaches its radius');
+  assert.equal(traitFocus('want', { id: 'high', floor: 3 }, context(1)).shapes[0].z, 2 * STORY_MM);
+  assert.equal(traitFocus('want', { id: 'neighbour' }, context(1)).shapes.length, 5, 'four sides and above, nothing under the plinth');
+});
