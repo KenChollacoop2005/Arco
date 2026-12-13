@@ -149,7 +149,7 @@ export function setupPuzzle(app, hooks) {
     if (thumbs.has(key)) return thumbs.get(key);
     const part = hooks.moduleView.partOf(key);
     if (part) {
-      thumbs.set(key, makeThumb(part));
+      thumbs.set(key, makeThumb(part, variant));
       return thumbs.get(key);
     }
     if (!asked.has(key)) {

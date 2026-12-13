@@ -1,4 +1,5 @@
 import { box, prismX, prismY, cyl, octagon } from './kit.js';
+import { makeRng, mixSeed } from './rng.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const BLOCK_MM = [3.2, 2.2, 2]; // cinder block length, width, height
@@ -68,6 +69,26 @@ const CISTERN_STREAKS = [0, 4]; // rain streaks under the top, by look
 const CISTERN_STREAK_MM = [0.35, 0.05, [2, 4.5]]; // streak half width, stand-out, length range
 const CISTERN_DAMP_CHANCE = 0.5; // odds of a damp line round the tank foot
 const CISTERN_DAMP_MM = 1.4; // damp line height over the pad
+const CISTERN_OPEN_TOPS = ['funnel', 'twin', 'basin', 'square']; // open tops a funnel roll becomes, by look
+const CISTERN_OPEN_SALT = 0x6f70656e; // open top roll, apart from the tank's own rolls
+const CISTERN_TRAY_TOP = 'funnel'; // the plain tray body always shows the open funnel
+const CISTERN_EAST_MM = 20.7; // nothing but the spout reaches past this east of the cell origin
+const TWIN_MM = [4, 4.75, 4.2]; // twin tank radius, centre offset west and east of the middle
+const TWIN_SLAB_MM = [0.8, 0.6]; // shared slab rise and margin past the tanks
+const TWIN_PIPE_MM = [0.7, 3.2]; // joining pipe radius and height
+const TWIN_RIM_MM = 0.8; // twin tank wall left round the open top
+const TWIN_SIDES = 14; // twin tank facets
+const BASIN_SHIFT_MM = 1; // basin centre west of the middle, keeping the east side clear
+const BASIN_STEPS_MM = [[8.5, 2.2], [7.9, 4.2]]; // stepped outside: radius and top of each step
+const BASIN_BOWL_MM = [7.3, 8.4, 8.4]; // bowl outside radius low, radius at the rim, rim height
+const BASIN_HOLLOW_MM = [5.4, 6.4, 7.6]; // hollow floor height, radius at the floor, radius at the rim
+const BASIN_WATER_MM = 1; // water depth over the hollow floor
+const BASIN_LIP_MM = [1.1, 0.9, 0.7]; // overflow notch half width, depth, lip stand-out
+const BASIN_STAIN_MM = [0.55, 0.06]; // stain half width under the lip, stand-out
+const SQUARE_HALF_MM = 7.4; // square tank half size
+const SQUARE_RIM_MM = [1.1, 1.8]; // square wall thickness, open drop to the water
+const PLANK_MM = [1.1, 0.25, 0.5, 3]; // walkway plank width, gap, thickness, plank count
+const PLANK_SHIFT_MM = 1.6; // walkway west of the middle, so water shows east of it
 
 // Cinder blocks and a pallet; some boards are scrap sheet, the gaps uneven
 function pallet(kit) {
@@ -278,6 +299,14 @@ function solararray(kit) {
   }
 }
 
+// Top style of a cistern look: the tray body is the funnel; a funnel roll becomes one of the open tops
+function cisternTop(kit, rolled) {
+  if (!kit.looked) return CISTERN_TRAY_TOP;
+  if (rolled !== 'funnel') return rolled;
+  return makeRng(mixSeed(kit.variant.seed >>> 0, CISTERN_OPEN_SALT)).pick(CISTERN_OPEN_TOPS);
+}
+export const CISTERN_OPEN = CISTERN_OPEN_TOPS;
+
 // Rain cistern: a squat board-formed concrete tank under a catch top, an overflow spout east
 // Look: tank height, top style, bands, a west ladder and weathering; the pad and spout never move (the port sits there)
 function cistern(kit) {
@@ -285,12 +314,27 @@ function cistern(kit) {
   kit.slab('concrete', kit.clear, 0, CISTERN_PAD_MM);
   const [radius, wallRange] = CISTERN_TANK_MM;
   const wall = kit.rng.range(...wallRange);
+  const lid = cisternTop(kit, kit.rng.pick(CISTERN_LIDS));
+  kit.cisternTop = lid;
+  if (lid === 'twin') twinTanks(kit, wall);
+  else if (lid === 'basin') settlingBasin(kit);
+  else if (lid === 'square') squareTank(kit, wall);
+  else roundTank(kit, wall, lid);
+  // Overflow spout through the east wall to the cell edge
+  const [spout, spoutZ] = CISTERN_SPOUT_MM;
+  kit.add('concrete', prismX(octagon(centerY, spoutZ, spout), Math.min(centerX + radius, CISTERN_EAST_MM) - 1, kit.W - kit.clear));
+  kit.add('soot', prismX(octagon(centerY, spoutZ, spout * 0.55), kit.W - kit.clear - 0.4, kit.W - kit.clear + 0.05));
+}
+
+// The round tank: lid, bands, ladder and weathering, in the rolls the cistern always had
+function roundTank(kit, wall, lid) {
+  const [centerX, centerY] = [kit.W / 2, kit.D / 2];
+  const [radius] = CISTERN_TANK_MM;
   kit.add('concrete', cyl(centerX, centerY, CISTERN_PAD_MM - SINK_MM, wall, radius, radius, CISTERN_SIDES));
   // Board marks: a thin dark seam at every pour
   const [pour, seam, depth] = CISTERN_BOARD_MM;
   for (let z = CISTERN_PAD_MM + pour; z < wall - pour / 2; z += pour) kit.add('dark', cyl(centerX, centerY, z, z + seam, radius + depth, radius + depth, CISTERN_SIDES));
   // Top: an open catch funnel, a flat lid with a hatch, or a low cone, each lid with a vent
-  const lid = kit.rng.pick(CISTERN_LIDS);
   const [lip, lipRise, rim] = CISTERN_LIP_MM;
   if (lid === 'funnel') {
     kit.add('concrete', cyl(centerX, centerY, wall - SINK_MM, wall + lipRise, radius, lip, CISTERN_SIDES));
@@ -342,10 +386,83 @@ function cistern(kit) {
     kit.add('soot', box(x0, y0, wall - length, x1, y1, wall - 0.3));
   }
   if (kit.rng.chance(CISTERN_DAMP_CHANCE)) kit.add('dark', cyl(centerX, centerY, CISTERN_PAD_MM - SINK_MM, CISTERN_PAD_MM + CISTERN_DAMP_MM, radius + depth * 1.5, radius + depth * 1.5, CISTERN_SIDES));
-  // Overflow spout through the east wall to the cell edge
-  const [spout, spoutZ] = CISTERN_SPOUT_MM;
-  kit.add('concrete', prismX(octagon(centerY, spoutZ, spout), centerX + radius - 1, kit.W - kit.clear));
-  kit.add('soot', prismX(octagon(centerY, spoutZ, spout * 0.55), kit.W - kit.clear - 0.4, kit.W - kit.clear + 0.05));
+}
+
+// Board seams round a round wall
+function roundSeams(kit, centerX, centerY, radius, from, to, sides) {
+  const [pour, seam, depth] = CISTERN_BOARD_MM;
+  for (let z = from + pour; z < to - pour / 2; z += pour) kit.add('dark', cyl(centerX, centerY, z, z + seam, radius + depth, radius + depth, sides));
+}
+
+// Twin tanks: two narrow open tanks on one shared slab, joined by a short pipe
+function twinTanks(kit, wall) {
+  const centerY = kit.D / 2;
+  const [radius, west, east] = TWIN_MM;
+  const centers = [kit.W / 2 - west, kit.W / 2 + east];
+  const [rise, margin] = TWIN_SLAB_MM;
+  const base = CISTERN_PAD_MM + rise;
+  kit.add('concrete', box(centers[0] - radius - margin, centerY - radius - margin, CISTERN_PAD_MM - SINK_MM, centers[1] + radius, centerY + radius + margin, base));
+  for (const centerX of centers) {
+    kit.add('concrete', cyl(centerX, centerY, base - SINK_MM, wall, radius, radius, TWIN_SIDES));
+    roundSeams(kit, centerX, centerY, radius, base, wall, TWIN_SIDES);
+    kit.cut(cyl(centerX, centerY, wall - SQUARE_RIM_MM[1], wall + 0.5, radius - TWIN_RIM_MM, radius - TWIN_RIM_MM, TWIN_SIDES), 'concrete');
+    kit.add('water', cyl(centerX, centerY, wall - SQUARE_RIM_MM[1] - 0.2, wall - SQUARE_RIM_MM[1] + 0.6, radius - TWIN_RIM_MM + 0.1, radius - TWIN_RIM_MM + 0.1, TWIN_SIDES));
+  }
+  const [pipe, pipeZ] = TWIN_PIPE_MM;
+  kit.add('steel', prismX(octagon(centerY, base + pipeZ, pipe), centers[0] + radius - 1, centers[1] - radius + 1));
+  for (const x of [centers[0] + radius + 0.2, centers[1] - radius - 0.2]) kit.add('rust', prismX(octagon(centerY, base + pipeZ, pipe * 1.5), x - 0.2, x + 0.2));
+}
+
+// Settling basin: a wide shallow bowl on stepped rings, an overflow lip south with a stain down from it
+function settlingBasin(kit) {
+  const [centerX, centerY] = [kit.W / 2 - BASIN_SHIFT_MM, kit.D / 2];
+  let from = CISTERN_PAD_MM;
+  for (const [radius, top] of BASIN_STEPS_MM) {
+    kit.add('concrete', cyl(centerX, centerY, from - SINK_MM, top, radius, radius, CISTERN_SIDES));
+    from = top;
+  }
+  const [low, high, rim] = BASIN_BOWL_MM;
+  kit.add('concrete', cyl(centerX, centerY, from - SINK_MM, rim, low, high, CISTERN_SIDES));
+  const [floor, hollowLow, hollowHigh] = BASIN_HOLLOW_MM;
+  const hollowAt = (z) => hollowLow + ((hollowHigh - hollowLow) * (z - floor)) / (rim - floor);
+  kit.cut(cyl(centerX, centerY, floor, rim + 0.5, hollowLow, hollowAt(rim + 0.5), CISTERN_SIDES), 'concrete');
+  const waterTop = floor + BASIN_WATER_MM;
+  kit.add('water', cyl(centerX, centerY, floor - 0.2, waterTop, hollowLow + 0.1, hollowAt(waterTop) + 0.1, CISTERN_SIDES));
+  // Overflow notch and lip on the south rim
+  const [half, notch, standOut] = BASIN_LIP_MM;
+  const face = (radius) => centerY - radius * Math.cos(Math.PI / CISTERN_SIDES);
+  kit.cut(box(centerX - half, face(high) - 1, rim - notch, centerX + half, face(hollowHigh) + 0.4, rim + 0.5), 'concrete');
+  const lipZ = rim - notch;
+  kit.add('concrete', box(centerX - half, face(high) - standOut, lipZ - 0.5, centerX + half, face(high) + 0.4, lipZ));
+  // Stain down the bowl and both steps under the lip
+  const [stain, out] = BASIN_STAIN_MM;
+  const slope = [[face(low) - out, from], [face(high) - out, lipZ - 0.5], [face(high) + 0.3, lipZ - 0.5], [face(low) + 0.3, from]];
+  kit.add('dark', prismX(slope, centerX - stain, centerX + stain));
+  BASIN_STEPS_MM.forEach(([radius, top], step) => {
+    const bottom = step === 0 ? CISTERN_PAD_MM : BASIN_STEPS_MM[step - 1][1];
+    const inner = step + 1 < BASIN_STEPS_MM.length ? BASIN_STEPS_MM[step + 1][0] : low;
+    kit.add('dark', box(centerX - stain * (1.2 + 0.2 * (1 - step)), face(radius) - out, bottom, centerX + stain * (1.2 + 0.2 * (1 - step)), face(inner) + 0.3, top + out));
+  });
+}
+
+// Square open tank: squared board-formed walls, water inside, a plank walkway across north to south
+function squareTank(kit, wall) {
+  const [centerX, centerY] = [kit.W / 2, kit.D / 2];
+  const half = SQUARE_HALF_MM;
+  const [thick, drop] = SQUARE_RIM_MM;
+  kit.add('concrete', box(centerX - half, centerY - half, CISTERN_PAD_MM - SINK_MM, centerX + half, centerY + half, wall));
+  const [pour, seam, depth] = CISTERN_BOARD_MM;
+  for (let z = CISTERN_PAD_MM + pour; z < wall - pour / 2; z += pour) kit.add('dark', box(centerX - half - depth, centerY - half - depth, z, centerX + half + depth, centerY + half + depth, z + seam));
+  const inner = half - thick;
+  kit.cut(box(centerX - inner, centerY - inner, wall - drop, centerX + inner, centerY + inner, wall + 0.5), 'concrete');
+  kit.add('water', box(centerX - inner - 0.1, centerY - inner - 0.1, wall - drop - 0.2, centerX + inner + 0.1, centerY + inner + 0.1, wall - drop + 0.6));
+  // Walkway planks resting on the north and south walls
+  const [plank, gap, plankThick, count] = PLANK_MM;
+  const start = centerX - PLANK_SHIFT_MM - (count * plank + (count - 1) * gap) / 2;
+  for (let index = 0; index < count; index++) {
+    const x = start + index * (plank + gap);
+    kit.add('wood', box(x, centerY - half + thick / 3, wall - SINK_MM, x + plank, centerY + half - thick / 3, wall + plankThick));
+  }
 }
 
 export const SALVAGE_RECIPES = { scrapsolar, scrapwater, waterworks, solararray, cistern };

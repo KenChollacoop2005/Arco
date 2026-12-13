@@ -107,3 +107,44 @@ test('the Solar array and Rain cistern get seeded looks that change nothing else
     }
   }
 });
+
+// Ken, Run T5: three more open-top cisterns; about half of all cisterns are open, every top keeps the port clear
+test('Rain cistern tops: twin tanks, settling basin and square tank join the funnel as open tops, ports clear', async () => {
+  const { CISTERN_OPEN } = await import('../js/core/salvage.js');
+  const { shapeBounds } = await import('../js/core/wires.js');
+  const { isMidSource } = await import('../js/core/fx.js');
+  const entry = basicPieces().find((item) => item.id === 'cistern');
+  const plainPorts = JSON.stringify(variantMounts(entry.variant));
+  const tray = buildRecipe(entry.variant);
+  assert.equal(tray.kit.cisternTop, 'funnel', 'the tray body is the open funnel');
+  const cells = Array.from({ length: 400 }, (_, index) => ({ ...entry.variant, id: 1, x: index % 20, y: Math.floor(index / 20), z: 0, rot: 0 }));
+  const looked = withLooks(cells);
+  const seen = new Map();
+  for (const instance of looked) {
+    const { ops, kit } = buildRecipe(instance);
+    const top = kit.cisternTop;
+    seen.set(top, (seen.get(top) || 0) + 1);
+    assert.equal(variantKey(instance), entry.key, `${top}: same footprint and key`);
+    assert.equal(bricksOfKey(variantKey(instance), []), entry.bricks, `${top}: same price`);
+    assert.ok(isMidSource(instance), `${top}: same supply`);
+    assert.equal(JSON.stringify(variantMounts(instance)), plainPorts, `${top}: same ports`);
+    const [port] = variantMounts(instance);
+    const edge = kit.W - kit.clear;
+    const spot = { min: [edge - 1.2, port.position[1] - 2, 5.8], max: [edge + 2, port.position[1] + 2, 8.2] };
+    const blocking = ops.filter((op) => !op.cut).filter((op) => {
+      const bounds = shapeBounds(op.shape);
+      return [0, 1, 2].every((axis) => bounds.max[axis] > spot.min[axis] && bounds.min[axis] < spot.max[axis]);
+    });
+    assert.ok(blocking.every((op) => op.shape.kind === 'prism' && op.shape.axes[2][0] === 1), `${top}: only the spout at the port`);
+    if (!CISTERN_OPEN.includes(top)) continue;
+    assert.ok(ops.some((op) => op.group === 'water' && !op.cut), `${top}: water shows`);
+    if (top === 'funnel') continue;
+    for (const op of ops.filter((item) => !item.cut)) {
+      const bounds = shapeBounds(op.shape);
+      assert.ok(bounds.min[0] >= kit.clear - 0.01 && bounds.min[1] >= kit.clear - 0.01 && bounds.max[1] <= kit.D - kit.clear + 0.01 && bounds.max[0] <= edge + 0.06, `${top}: inside its cell`);
+    }
+  }
+  for (const top of [...CISTERN_OPEN, 'flat', 'cone']) assert.ok(seen.get(top) > 0, `${top} comes up`);
+  const open = CISTERN_OPEN.reduce((sum, top) => sum + (seen.get(top) || 0), 0) / looked.length;
+  assert.ok(open > 0.4 && open < 0.6, `open tops ${open}`);
+});

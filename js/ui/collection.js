@@ -1,5 +1,6 @@
 import { rasterThumb, detailAzimuth } from '../core/thumb.js';
 import { variantKey } from '../core/grid.js';
+import { basicSourceId } from '../core/fx.js';
 import { COPY } from './copy.js';
 import { showToast } from './toast.js';
 import { download } from './exportpanel.js';
@@ -9,13 +10,14 @@ const THUMB_PX = 96; // thumbnail edge in pixels
 const FILE_NAME = 'arco-collection.json'; // export file name
 const THUMB_VIEW_KEY = 'arco.thumbView'; // which thumbnail view saved pictures use
 const THUMB_VIEW_VERSION = '2'; // 2: turned to the most detailed faces
+const THUMB_TURNS_DEG = { solararray: 180 }; // basic pieces drawn from the other side, so panels face the viewer
 
 // Picture of a cached part as a PNG data URL
-export function makeThumb(part) {
+export function makeThumb(part, variant = null) {
   try {
     const { position, color } = part.geometry.attributes;
     const index = part.geometry.index.array;
-    const view = { azimuth: detailAzimuth(position.array, index, color.array) };
+    const view = { azimuth: detailAzimuth(position.array, index, color.array) + (THUMB_TURNS_DEG[basicSourceId(variant)] || 0) };
     const pixels = rasterThumb(position.array, index, color.array, THUMB_PX, { view });
     const canvas = document.createElement('canvas');
     canvas.width = THUMB_PX;

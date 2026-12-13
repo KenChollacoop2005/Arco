@@ -561,7 +561,7 @@ export function setupArcology(app, hooks) {
     };
     const plainPart = hooks.moduleView.partOf(variantKey(group.plain));
     // Only the selected piece changes; others of its kind keep their own look
-    const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart) : '', !selected.skin, () => wear(selected.id, null), plainPart ? '' : 'card-default')];
+    const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart, group.plain) : '', !selected.skin, () => wear(selected.id, null), plainPart ? '' : 'card-default')];
     choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, selected.skin === entry.key, () => wear(selected.id, entry.key))));
     list.replaceChildren(...items);
     if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
