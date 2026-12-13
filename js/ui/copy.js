@@ -658,8 +658,17 @@ export const COPY = {
   accountViewProfile: 'View profile',
   accountBoards: 'Leaderboards',
   accountFriends: 'Friends',
-  accountSettings: 'Account settings',
-  settingsKicker: 'Account settings',
+  accountSettings: 'Settings',
+  settingsKicker: 'Settings',
+  settingsGame: 'Game', // draft
+  settingsControls: 'On-screen controls', // draft
+  settingsControlsNote: 'Undo, Redo, zoom and Reset view as buttons at the bottom of the screen, for a trackpad or no scroll wheel.', // draft
+  controlsBar: 'On-screen controls', // draft
+  controlsUndo: 'Undo', // draft
+  controlsRedo: 'Redo', // draft
+  controlsZoom: 'Zoom', // draft
+  controlsReset: 'Reset view', // draft
+  controlsResetTitle: 'Reset the view, like double clicking empty space', // draft
   friendsKicker: 'Friends',
   friendsCount: '{count} of {max}',
   friendsToday: 'Today',
@@ -669,7 +678,7 @@ export const COPY = {
   friendsBoard: 'Friends board',
   boardsPlayer: 'Player',
   settingsDanger: 'Danger zone',
-  settingsSignedOut: 'Sign in to change your account settings.',
+  settingsSignedOut: 'Sign in to change your name, password and account.',
   // Recovery codes (draft for Ken)
   recoveryKicker: 'Recovery code',
   recoveryTitle: 'Your recovery code',

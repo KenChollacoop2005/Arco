@@ -68,6 +68,7 @@ export const TUTOR_COPY = {
       orbitDo: 'Orbit round the building to see another side.',
       panDo: 'You can also move the view up and down.',
       zoomDo: 'Zoom in for a closer look.',
+      zoomNote: 'No scroll wheel? Turn on on-screen controls in Settings.',
       frameDo: 'Framing brings one piece to the middle.',
       frameDone: 'To reset the view, double click empty space or press Home.',
       acts: { orbitDo: 'Drag on empty space', panDo: 'Right drag up or down', zoomDo: 'Scroll the mouse wheel', frameDo: 'Double click the home' },

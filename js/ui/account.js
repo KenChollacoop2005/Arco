@@ -206,6 +206,13 @@ export function setupAccount(api, { button, panel, feedback = null }) {
   // Menu foot: the version, small
   const foot = () => {
     const element = node('div', 'account-foot');
+    // Settings hold game options too, so signed out players reach them here
+    if (!api.user()) {
+      const settings = node('a', 'account-link account-settings-link', COPY.settingsKicker);
+      settings.href = settingsHash();
+      settings.addEventListener('click', () => close());
+      element.append(settings);
+    }
     if (feedback) {
       const report = makeButton('account-link account-feedback', COPY.feedbackOpen);
       report.addEventListener('click', () => {

@@ -68,7 +68,7 @@ function pepperOf(env) {
 }
 
 // Public view of a user row
-const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen });
+const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen, settings: settingsOf(row.settings) });
 
 // Ticket to make a first recovery code
 const recoveryOffer = async (row, pepper) => (row.recovery_hash ? {} : { recoveryTicket: await passwordTicket(row, Date.now() + PASSWORD_TICKET_MS, pepper) });
@@ -271,6 +271,26 @@ async function deleteAccount(request, env) {
 }
 
 // How to play seen on the account
+// Game settings on the account: known names only, each true or false
+const ACCOUNT_SETTINGS = ['onscreenControls']; // settings the account keeps
+function settingsOf(text) {
+  try {
+    const stored = text ? JSON.parse(text) : {};
+    return Object.fromEntries(ACCOUNT_SETTINGS.filter((name) => typeof stored[name] === 'boolean').map((name) => [name, stored[name]]));
+  } catch {
+    return {};
+  }
+}
+async function saveSettings(request, env) {
+  const user = await needUser(request, env);
+  const { settings } = await readBody(request);
+  if (!settings || typeof settings !== 'object' || Object.entries(settings).some(([name, value]) => !ACCOUNT_SETTINGS.includes(name) || typeof value !== 'boolean')) return { status: 400, body: { error: 'bad-settings' } };
+  const current = await env.DB.prepare('SELECT settings FROM users WHERE id = ?1').bind(user.id).first();
+  const next = { ...settingsOf(current && current.settings), ...settings };
+  const row = await env.DB.prepare('UPDATE users SET settings = ?1 WHERE id = ?2 RETURNING *').bind(JSON.stringify(next), user.id).first();
+  return { status: 200, body: { user: userView(row) } };
+}
+
 async function tutorialSeen(request, env) {
   const user = await needUser(request, env);
   const row = await env.DB.prepare('UPDATE users SET tutorial_seen = 1 WHERE id = ?1 RETURNING *').bind(user.id).first();
@@ -811,6 +831,7 @@ const ROUTES = {
   'POST /recover': recoverAccount,
   'POST /feedback': sendFeedback,
   'POST /account/tutorial': tutorialSeen,
+  'POST /account/settings': saveSettings,
   'POST /account/showcase': setShowcase,
   'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,

@@ -80,3 +80,18 @@ test('the account remembers that How to play was seen', async () => {
   assert.equal(seen.body.user.tutorialSeen, true);
   assert.equal((await call(env, 'GET', '/me', undefined, { token: made.body.token })).body.user.tutorialSeen, true);
 });
+
+// Ken, Run T5: on-screen controls follow the account to every device
+test('the account keeps game settings, known names and true or false only', async () => {
+  const env = freshEnv();
+  const made = await call(env, 'POST', '/signup', { username: 'set_one', password: PASSWORD });
+  assert.deepEqual(made.body.user.settings, {});
+  assert.equal((await call(env, 'POST', '/account/settings', { settings: { onscreenControls: true } })).status, 401);
+  const saved = await call(env, 'POST', '/account/settings', { settings: { onscreenControls: true } }, { token: made.body.token });
+  assert.deepEqual(saved.body.user.settings, { onscreenControls: true });
+  assert.deepEqual((await call(env, 'GET', '/me', undefined, { token: made.body.token })).body.user.settings, { onscreenControls: true });
+  assert.equal((await call(env, 'POST', '/account/settings', { settings: { onscreenControls: 'yes' } }, { token: made.body.token })).status, 400);
+  assert.equal((await call(env, 'POST', '/account/settings', { settings: { theme: true } }, { token: made.body.token })).status, 400);
+  const off = await call(env, 'POST', '/account/settings', { settings: { onscreenControls: false } }, { token: made.body.token });
+  assert.deepEqual(off.body.user.settings, { onscreenControls: false });
+});

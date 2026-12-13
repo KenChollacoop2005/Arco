@@ -95,9 +95,9 @@ function dangerSketch() {
   return svg;
 }
 
-// Account settings: a blueprint sheet with rename, password and the danger zone
-// hooks: openSignIn()
-export function setupSettingsPage(api, { page, close, openSignIn }) {
+// Settings: game options for everyone, then rename, password and the danger zone when signed in
+// hooks: openSignIn(); controls: the on-screen controls setting
+export function setupSettingsPage(api, { page, close, openSignIn, controls = null }) {
   let shown = false;
   let deleting = false;
 
@@ -129,6 +129,20 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     const block = node('section', 'blueprint-section');
     block.append(node('h3', 'blueprint-heading', title), form);
     return block;
+  }
+
+  // Game options, saved on this device and on the account when signed in
+  function gameSection() {
+    const form = node('div', 'blueprint-form settings-game');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'settings-controls';
+    box.checked = controls.on();
+    box.addEventListener('change', () => controls.set(box.checked));
+    const label = node('label', 'blueprint-check');
+    label.append(box, node('span', 'blueprint-label', COPY.settingsControls));
+    form.append(label, node('p', 'blueprint-note', COPY.settingsControlsNote));
+    return section(COPY.settingsGame, form);
   }
 
   function renameForm(user) {
@@ -229,6 +243,7 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
         close();
         openSignIn();
       });
+      if (controls) sheet.append(gameSection());
       sheet.append(node('p', 'blueprint-note', COPY.settingsSignedOut), signIn);
       page.replaceChildren(sheet);
       return;
@@ -238,7 +253,9 @@ export function setupSettingsPage(api, { page, close, openSignIn }) {
     const view = node('a', 'blueprint-link settings-view-profile', COPY.accountViewProfile);
     view.href = playerHash(user.playerId);
     who.append(view);
-    sheet.append(who, section(COPY.accountChangeName, renameForm(user)), section(COPY.accountChangePassword, passwordForm()), section(COPY.recoverySection, recoveryForm(user)), dangerZone());
+    sheet.append(who);
+    if (controls) sheet.append(gameSection());
+    sheet.append(section(COPY.accountChangeName, renameForm(user)), section(COPY.accountChangePassword, passwordForm()), section(COPY.recoverySection, recoveryForm(user)), dangerZone());
     page.replaceChildren(sheet);
   }
 

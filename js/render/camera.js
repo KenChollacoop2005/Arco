@@ -304,6 +304,14 @@ export function createCameraRig(canvas, reducedMotion) {
     },
     // True while a view change is still easing
     gliding: () => !!tween,
+    // Zoom factor now, and a zoom set at once from on-screen controls
+    zoom: () => currentZoom(),
+    zoomTo(zoom) {
+      tween = null;
+      setZoom(zoom);
+      controls.update();
+      notify();
+    },
     // Glides to a pose; azimuth and elevation in degrees stand in for a direction
     glideTo(pose, immediate = false, seconds = VIEW_TWEEN_S) {
       following = false;

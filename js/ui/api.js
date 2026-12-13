@@ -139,6 +139,12 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
       if (result.ok && session) write({ ...session, user: result.data.user });
       return result;
     },
+    // Game settings kept on the account, such as on-screen controls
+    async saveSettings(settings) {
+      const result = await request('POST', '/account/settings', { settings });
+      if (result.ok && session) write({ ...session, user: result.data.user });
+      return result;
+    },
     writeSync: (lists) => request('POST', '/sync', lists),
     // Owned items, rewards and Deliveries: the server rolls and stores; this only asks and shows
     owned: () => request('GET', '/owned'),

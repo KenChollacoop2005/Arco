@@ -98,6 +98,7 @@ import { setupProfilePage } from './ui/profilepage.js';
 import { setupBoardsPage } from './ui/boardspage.js';
 import { setupPages } from './ui/pages.js';
 import { setupSettingsPage } from './ui/settingspage.js';
+import { createControlsSetting, setupScreenControls } from './ui/screencontrols.js';
 import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen, lockIcon } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
@@ -1111,6 +1112,8 @@ function puzzleStats(game) {
 
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
+const controlsSetting = createControlsSetting(api);
+setupScreenControls(app, rig, controlsSetting);
 // Animation replays: fake data only, so the reward and ownership endpoints are cut off here
 const debugRoute = location.hash === DEBUG_HASH;
 if (debugRoute) for (const name of DEBUG_OFFLINE) api[name] = async () => ({ ok: false, error: 'offline' });
@@ -1309,7 +1312,7 @@ api.onChange(() => residentArchive.render());
 const pages = setupPages({
   profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, close: () => pages.close() }),
   boards: setupBoardsPage(api, { page: query('#boardsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
-  settings: setupSettingsPage(api, { page: query('#settingsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
+  settings: setupSettingsPage(api, { page: query('#settingsPage'), close: () => pages.close(), openSignIn: () => account.open('signin'), controls: controlsSetting }),
   friends: setupFriendsPage(api, { page: query('#friendsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
   onOpen: () => account.close(),
 });

@@ -94,7 +94,7 @@ const chapters = [
       watch('camera', 'orbit', piece('home'), { scene: [{ op: 'camera', pose: { azimuth: 70, zoom: 1.15 } }] }),
       doStep('camera', 'orbitDo', null, { kind: 'camera', gesture: 'rotate' }, { demo: [{ mouse: 'rotate' }] }),
       doStep('camera', 'panDo', null, { kind: 'camera', gesture: 'pan' }, { demo: [{ mouse: 'pan' }] }),
-      doStep('camera', 'zoomDo', null, { kind: 'camera', gesture: 'zoom' }, { demo: [{ mouse: 'zoom' }] }),
+      doStep('camera', 'zoomDo', null, { kind: 'camera', gesture: 'zoom' }, { demo: [{ mouse: 'zoom' }], note: { text: TUTOR_COPY.chapters.camera.zoomNote, icon: 'settings' } }),
       doStep('camera', 'frameDo', piece('home'), { kind: 'frame', piece: 'home' }, { demo: [{ click: piece('home'), double: true }], result: [{ op: 'camera', home: true }] }),
       watch('camera', 'frameDone', null),
     ],

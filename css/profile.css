@@ -257,6 +257,8 @@ body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer):not(.movein-pa
 .blueprint-heading { margin: 0; font: 600 12px/1.2 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; }
 .blueprint-form { display: grid; gap: 8px; justify-items: start; }
 .blueprint-field { display: grid; gap: 3px; width: min(320px, 100%); }
+.blueprint-check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.blueprint-check input { width: 16px; height: 16px; accent-color: #fff; }
 .blueprint-label { font: 10px/1.2 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--bp-soft); }
 .blueprint-field input { width: 100%; padding: 7px 9px; border: 1px solid var(--bp-line); background: rgba(255, 255, 255, 0.08); color: #fff; font: 14px var(--font-mono); }
 .blueprint-field input:disabled { opacity: 0.6; }

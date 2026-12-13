@@ -937,6 +937,13 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 /* Wiring tool */
 .wire-bar { top: auto; bottom: var(--gap); }
 .wire-bar .assembly-count { min-width: 300px; max-width: 520px; text-align: left; font-family: var(--font-ui); }
+/* On-screen controls: a small bar at the bottom centre */
+.screen-controls { position: fixed; left: 50%; bottom: var(--gap); transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--paper); border: 1px solid var(--ink); }
+.screen-controls[hidden] { display: none; }
+.screen-control { min-width: 30px; height: 28px; padding: 0 6px; border: 1px solid var(--hairline); background: var(--field-bg); color: var(--ink); font: 16px/1 var(--font-mono); cursor: pointer; }
+.screen-control.is-word { font: 11px/1 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+.screen-control:hover, .screen-control:focus-visible { border-color: var(--ink); }
+.screen-zoom { width: 132px; margin: 0 6px; accent-color: var(--ink); }
 .wire-peek-note { display: block; max-width: 34ch; margin: 2px 0 1px; white-space: normal; font: 11px/1.35 var(--font-ui); color: var(--ink-soft); }
 .wire-peek { position: fixed; left: 0; top: 0; z-index: 9; margin: 0; padding: 2px 7px; border: 1px solid var(--ink); background: var(--paper); font: 12px var(--font-mono); pointer-events: none; white-space: nowrap; }
 .port-card { position: fixed; left: 0; top: 0; z-index: 9; min-width: 150px; padding: 6px 9px; border: 1px solid var(--ink); background: var(--paper); font: 12px/1.4 var(--font-ui); pointer-events: none; }
