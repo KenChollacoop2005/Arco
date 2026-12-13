@@ -137,6 +137,11 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   function refreshGhost() {
     const ghost = active() && picked ? ghostAt(pointerEvent) : null;
     moduleView.setGhost(ghost ? ghost.instance : null, ghost ? !ghost.ok : false);
+    // A spot can change the variant (its roof), so its own mesh may not be built yet
+    if (ghost && moduleView.hasPart && !moduleView.hasPart(ghost.instance)) {
+      const held = picked;
+      moduleView.prepare([ghost.instance]).then(() => picked === held && refreshGhost(), () => {});
+    }
     if (picked && active()) status.textContent = ghost && !ghost.ok ? ghost.reason : pickedText();
   }
 

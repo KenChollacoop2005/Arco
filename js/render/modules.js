@@ -88,6 +88,9 @@ export function createModuleView(view, requestGeometry) {
   let generation = 0;
   let ghost = null;
   let tutorGhost = null;
+  // Where the placement and tutorial ghosts stand, to tell when they coincide
+  let ghostAt = null;
+  let tutorAt = null;
   let lights = new Map();
 
   function clear() {
@@ -271,12 +274,26 @@ export function createModuleView(view, requestGeometry) {
   // Stippled preview of a part, red when invalid
   function setGhost(instance, invalid) {
     ghost = ghostOf(ghost, instance, invalid ? STATE_INVALID : STATE_GHOST);
+    ghostAt = ghost && ghost.mesh.visible ? instance : null;
+    syncTutor();
+  }
+
+  // The yellow target steps aside while the carried piece stands right on it
+  function syncTutor() {
+    if (!tutorGhost || !tutorAt) return;
+    const same = !!ghostAt && ['family', 'x', 'y', 'z'].every((key) => ghostAt[key] === tutorAt[key]) && (ghostAt.rot & 3) === (tutorAt.rot & 3);
+    if (tutorGhost.mesh.visible === !same) return;
+    tutorGhost.mesh.visible = !same;
+    view.requestRender();
   }
 
   // The tutorial's pulsing yellow ghost at a target spot
   function setTutorGhost(instance) {
-    if (instance) tutorGhost = ghostOf(tutorGhost, instance, STATE_TUTOR);
-    else if (tutorGhost) {
+    tutorAt = instance || null;
+    if (instance) {
+      tutorGhost = ghostOf(tutorGhost, instance, STATE_TUTOR);
+      syncTutor();
+    } else if (tutorGhost) {
       tutorGhost.mesh.visible = false;
       view.requestRender();
     }
@@ -384,6 +401,8 @@ export function createModuleView(view, requestGeometry) {
     setLights,
     setGhost,
     setTutorGhost,
+    // True once a variant's mesh is built
+    hasPart: (variant) => cache.has(meshKey(variant)),
     setClip,
     setPoses,
     restPoses,

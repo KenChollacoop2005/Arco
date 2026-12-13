@@ -53,3 +53,23 @@ test('a Collection change or a new structure while a piece is carried never leav
   assert.equal(builder.holding(), false);
   assert.notEqual(states.get(1001), STATE_HIDDEN, 'put down and shown when a structure is adopted');
 });
+
+// Run T5: a carried power room went invisible; the spot gave its ghost a roof, and that mesh was never built
+test('a carried ghost whose mesh is not built yet gets built, then shows', async () => {
+  const { builder } = setup();
+  const prepared = [];
+  const ghosts = [];
+  builder.cancel();
+  const canvas = document.querySelector('canvas');
+  const built = new Set();
+  const moduleView = { setState() {}, setGhost: (instance) => ghosts.push(instance ? instance.seed : null), hasPart: (variant) => built.has(variant.seed), prepare: (variants) => { for (const variant of variants) { prepared.push(variant.seed); built.add(variant.seed); } return Promise.resolve(); } };
+  const app = { mode: 'arcology', tool: null, selection: [], modeListeners: [] };
+  const lifting = setupBuild(app, canvas, moduleView, { onChange() {} }, { show() {}, targetAt: () => ({ x: 3, y: 0 }) });
+  lifting.adopt([{ ...piece(1000, 0), roof: true }]);
+  canvas.dispatch('pointermove', { clientX: 10, clientY: 10 });
+  ghosts.length = 0;
+  assert.equal(lifting.lift(1000), true);
+  assert.deepEqual(prepared, [1000], 'the ghost\'s own variant is built');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.ok(ghosts.filter((seed) => seed === 1000).length >= 2, 'the ghost is shown again once its part is ready');
+});
