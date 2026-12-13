@@ -3,6 +3,7 @@ import { COPY } from './copy.js';
 import { showNote } from './toast.js';
 import { renderBuildCards, CATEGORY_COPY, pieceName } from './cards.js';
 import { confirmAt } from './confirm.js';
+import { letterOf, historyOf } from './keys.js';
 import { FAMILIES } from '../core/catalog.js';
 import { variantKey, cellInPlinth, footprintSize } from '../core/grid.js';
 import { CELL_MM, STORY_MM } from '../config.js';
@@ -288,17 +289,18 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   });
 
   window.addEventListener('keydown', (event) => {
-    const key = event.key.toLowerCase();
+    const key = letterOf(event);
     const command = event.ctrlKey || event.metaKey;
+    const history = historyOf(event);
     if (!active() || TYPING_TAGS.includes(event.target.tagName)) return;
-    if (command && (key === 'z' || key === 'y') && moving() === null && !allowed({ kind: 'undo' })) {
+    if (history && moving() === null && !allowed({ kind: 'undo' })) {
       event.preventDefault();
       return;
     }
     // Undo while moving only puts the module back
-    if (command && moving() !== null && (key === 'z' || key === 'y')) pick(null);
-    else if (command && key === 'z' && !event.shiftKey) step(build.undo());
-    else if (command && (key === 'y' || key === 'z')) step(build.redo());
+    if (history && moving() !== null) pick(null);
+    else if (history === 'undo') step(build.undo());
+    else if (history === 'redo') step(build.redo());
     else if (command) return;
     else if (key === 'r') rotate();
     else if ((key === LEVEL_DOWN_KEY || key === LEVEL_UP_KEY) && picked) {

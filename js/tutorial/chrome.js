@@ -1,5 +1,6 @@
 import { createIdentify } from './identify.js';
 import { createTimeline } from './timeline.js';
+import { letterOf } from '../ui/keys.js';
 
 const EXIT_NOTE_MS = 4200; // the come-back note stays this long
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -138,7 +139,7 @@ export function createTutorialChrome(session, hooks) {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) && event.target.type !== 'checkbox') return;
     const run = session.run();
     if (!run) return;
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const key = event.key && event.key.length === 1 ? letterOf(event) : event.key;
     if (key === 'Escape') {
       if (identify.active()) identify.set(false);
       else if (hooks.busy()) return;

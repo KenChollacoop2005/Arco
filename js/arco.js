@@ -111,6 +111,7 @@ import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from './tutorial/basi
 import { flattenChapters, chapterStarts } from './tutorial/engine.js';
 import { readProgress, markChapter, markFinished, markOffered as markBasicsOffered, offerDue, lessonState, lessonResume, markLessonStarted, markLessonDone } from './tutorial/progress.js';
 import { showBasicsOffer } from './tutorial/offer.js';
+import { letterOf } from './ui/keys.js';
 
 // One UI scale for every box, from the window height
 function applyUiScale() {
@@ -935,7 +936,7 @@ app.modeListeners.push((mode) => {
 });
 refreshShowLines();
 window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
+  if (letterOf(event) !== 'l' || event.ctrlKey || event.metaKey || event.altKey || TYPING_TAGS.includes(event.target.tagName)) return;
   if (app.mode !== 'generate' && !playing()) return;
   toggles.set(lineToggle(), !toggles.get(lineToggle()));
   event.preventDefault();

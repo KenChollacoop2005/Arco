@@ -1,4 +1,5 @@
 import { COPY } from './copy.js';
+import { letterOf, historyOf } from './keys.js';
 import { PIVOT_OFF_MM, WIRE_PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd, samePart } from '../core/wiring.js';
@@ -542,12 +543,13 @@ export function setupLines(app, hooks) {
   cutButton.addEventListener('click', cut);
   window.addEventListener('keydown', (event) => {
     if (TYPING_TAGS.includes(event.target.tagName) || event.altKey) return;
-    const key = event.key.toLowerCase();
+    const key = letterOf(event);
     const command = event.ctrlKey || event.metaKey;
+    const history = historyOf(event);
     let used = false;
     if (drawing) {
-      if (command && key === 'z' && !event.shiftKey) used = back();
-      else if (command && (key === 'y' || key === 'z')) used = forward();
+      if (history === 'undo') used = back();
+      else if (history === 'redo') used = forward();
       else if (command) return;
       else if (key === 'escape') {
         end();

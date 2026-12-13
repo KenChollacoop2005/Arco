@@ -1,5 +1,6 @@
 import { CROP_STAGES, RESIDENT_LIKE_CELLS } from '../config.js';
 import { COPY } from './copy.js';
+import { letterOf } from './keys.js';
 import { isPlot, slotLayout, plotTypeOf, isWetType } from '../core/plots.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
 import { confettiPuff, cssColor } from './confetti.js';
@@ -456,7 +457,7 @@ export function setupGarden(app, hooks) {
 
   window.addEventListener('keydown', (event) => {
     if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const key = event.key;
+    const key = event.key && event.key.length === 1 ? letterOf(event) : event.key || '';
     if (!active()) {
       if (key.toLowerCase() === 'g' && app.mode === 'arcology' && !app.tool && enter(app.selection.length === 1 ? app.selection[0] : null)) event.preventDefault();
       return;
