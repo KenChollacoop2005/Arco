@@ -445,6 +445,19 @@ export function createTutorialSession(app, hooks) {
     return [{ left: box.left - WORK_PAD_PX, top: box.top - WORK_PAD_PX, right: box.right + WORK_PAD_PX, bottom: box.bottom + WORK_PAD_PX }];
   }
 
+  // What a hands-on box may never cover: its targets, and the straight path between the action's points
+  function keepClear() {
+    const step = run && run.state().step;
+    if (!step || step.mode !== 'do') return null;
+    const rects = stepFocus(step).targets.map(locate).filter(Boolean).map((found) => ({ left: found.rect.left - CUT_PAD_PX, top: found.rect.top - CUT_PAD_PX, right: found.rect.right + CUT_PAD_PX, bottom: found.rect.bottom + CUT_PAD_PX }));
+    const points = [];
+    for (const move of step.demo || []) for (const target of [...(move.drag || []), ...(move.line || []), move.from, move.click, move.to]) if (target) points.push(pointOf(target));
+    const known = points.filter(Boolean);
+    const segments = [];
+    for (let index = 1; index < known.length; index++) if (Math.hypot(known[index].x - known[index - 1].x, known[index].y - known[index - 1].y) > 1) segments.push([known[index - 1], known[index]]);
+    return { rects, segments };
+  }
+
   // Show: the demo plays once, then the yellow box takes over
   async function playDemo(step, mine) {
     if (mine !== token || !run || !overlay || phase !== 'show') return;
@@ -580,7 +593,7 @@ export function createTutorialSession(app, hooks) {
       hooks.hideTitle();
       hooks.setMode('puzzle');
       if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => did(action) }, tutorial.data);
-      overlay = createTutorialOverlay({ locate, safe, avoid, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
+      overlay = createTutorialOverlay({ locate, safe, avoid, keepClear, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
       scene.reset();

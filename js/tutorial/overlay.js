@@ -1,4 +1,4 @@
-import { placeBox, leaderStart } from './focus.js';
+import { placeBox, leaderStart, coversKept } from './focus.js';
 import { mouseIcon } from './demo.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -10,6 +10,7 @@ const CUT_PAD_PX = 8; // a UI cut-out reaches this far past its target
 const CUT_RADIUS_PX = 10; // cut-out corner radius
 const BOX_GAP_PX = 72; // box sits this far from its target
 const MOVE_AGAIN_PX = 48; // the box is placed again once its target moved this far
+export const STILL_MS = 150; // the box is placed again only once the view has been still this long
 const HINT_MS = 2600; // a refusal hint stays this long
 export const SWAP_PX = 160; // a next box this near the current one swaps in place with no fade
 const SHAKE_MS = 420; // box shake on a refusal
@@ -46,7 +47,7 @@ const nearestOnRect = (rect, point) => {
 const nearestOf = (points, from) => points.reduce((best, point) => (Math.hypot(point.x - from.x, point.y - from.y) < Math.hypot(best.x - from.x, best.y - from.y) ? point : best));
 
 // One text box with its leader, the target outline, the UI cut-out and the scene fade
-// hooks: locate(target), safe(), avoid(), sceneFocus(boxes, amount), keepBoxes, action(id)
+// hooks: locate(target), safe(), avoid(), sceneFocus(boxes, amount), keepBoxes, action(id), keepClear() what a box may never cover
 export function createTutorialOverlay(hooks) {
   const root = node('div', 'tut-overlay');
   root.hidden = true;
@@ -93,6 +94,10 @@ export function createTutorialOverlay(hooks) {
   let hintTimer = null;
   // Identify holds the box and the focus back until it ends
   let held = false;
+  // Last target positions, when they last moved and when the box was last checked against them
+  let lastSig = '';
+  let movedAt = 0;
+  let checkedAt = 0;
   // True while the last step's box stays up for the next one
   let kept = false;
   let keepTimer = null;
@@ -185,9 +190,10 @@ export function createTutorialOverlay(hooks) {
   function spotFor(found, { anchorPlace, size, lead, middle }) {
     const others = found.filter(Boolean).map((place) => padded(place.rect, CUT_PAD_PX));
     const target = anchorPlace ? padded(anchorPlace.rect, CUT_PAD_PX) : null;
-    const spot = placeBox({ size, anchor: middle, target, avoid: [...hooks.avoid(), ...others, ...(view.work || [])], safe: hooks.safe(), gap: BOX_GAP_PX, lead });
+    const spot = placeBox({ size, anchor: middle, target, avoid: [...hooks.avoid(), ...others, ...(view.work || [])], safe: hooks.safe(), gap: BOX_GAP_PX, lead, keep: keptNow() });
     return { ...spot, width: size.width, height: size.height, middle };
   }
+  const keptNow = () => (hooks.keepClear && view && view.variant !== 'info' && view.variant !== 'warn' ? hooks.keepClear() : null);
   function moveBox(spot) {
     const far = !!placed && root.classList.contains('is-box') && Math.hypot(spot.x - placed.x, spot.y - placed.y) > SWAP_PX;
     placed = spot;
@@ -205,8 +211,21 @@ export function createTutorialOverlay(hooks) {
     const { anchorPlace, size, lead, middle } = shape;
     // A finished step's box stays where it is while it turns green
     if (view.pinned && placed) Object.assign(placed, { width: size.width, height: size.height, middle });
-    const stale = !placed || placed.width !== size.width || placed.height !== size.height || (middle && (!placed.middle || Math.hypot(middle.x - placed.middle.x, middle.y - placed.middle.y) > MOVE_AGAIN_PX)) || (!middle && placed.middle);
-    if (stale) moveBox(spotFor(found, shape));
+    // While the view moves the box holds still; once still for STILL_MS it is placed again if it must be
+    const sig = found.map((place) => (place ? `${Math.round(place.rect.left)},${Math.round(place.rect.top)}` : '-')).join(';');
+    if (sig !== lastSig) {
+      lastSig = sig;
+      movedAt = now;
+    }
+    const still = now - movedAt >= STILL_MS;
+    const resized = !placed || placed.width !== size.width || placed.height !== size.height;
+    const drifted = !!placed && ((middle && (!placed.middle || Math.hypot(middle.x - placed.middle.x, middle.y - placed.middle.y) > MOVE_AGAIN_PX)) || (!middle && placed.middle));
+    const covering = !!placed && movedAt > checkedAt && (() => {
+      const keep = keptNow();
+      return !!keep && coversKept({ left: placed.x, top: placed.y, right: placed.x + size.width, bottom: placed.y + size.height }, keep);
+    })();
+    if (still) checkedAt = now;
+    if (resized || (still && (drifted || covering))) moveBox(spotFor(found, shape));
     if (!anchorPlace || !leaderFrom) {
       leader.setAttribute('visibility', 'hidden');
       dot.setAttribute('visibility', 'hidden');

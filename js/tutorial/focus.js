@@ -98,8 +98,22 @@ const area = (first, second) => Math.max(0, Math.min(first.right, second.right) 
 const boxAt = (x, y, size) => ({ left: x, top: y, right: x + size.width, bottom: y + size.height });
 const clampInto = (value, low, high) => (high < low ? low : Math.min(Math.max(value, low), high));
 
-// Text box spot beside its target, clear of work areas, inside the free screen
-export function placeBox({ size, anchor = null, target = null, avoid = [], safe, gap = 64, lead = 20, margin = 12 }) {
+const KEEP_STEP_PX = 6; // a kept path is tested at points this far apart
+const GRID_STEP_PX = 32; // spots tried over the free screen when no spot beside the target is clear
+const GRID_DISTANCE_WEIGHT = 40; // a grid spot costs this much per pixel from the anchor
+
+// True when a box covers a kept rect or any point of a kept straight path
+export function coversKept(box, keep = {}) {
+  if ((keep.rects || []).some((rect) => area(box, rect) > 0)) return true;
+  return (keep.segments || []).some(([from, to]) => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / KEEP_STEP_PX));
+    for (let index = 0; index <= steps; index++) if (inside({ x: from.x + ((to.x - from.x) * index) / steps, y: from.y + ((to.y - from.y) * index) / steps }, box)) return true;
+    return false;
+  });
+}
+
+// Text box spot beside its target, clear of work areas, inside the free screen; never over what keep names
+export function placeBox({ size, anchor = null, target = null, avoid = [], safe, gap = 64, lead = 20, margin = 12, keep = null }) {
   const room = { left: safe.left + margin, top: safe.top + margin, right: safe.right - margin, bottom: safe.bottom - margin };
   const fit = (spot) => ({ ...spot, x: clampInto(spot.x, room.left, room.right - size.width), y: clampInto(spot.y, room.top, room.bottom - size.height) });
   const cost = (spot) => {
@@ -125,12 +139,19 @@ export function placeBox({ size, anchor = null, target = null, avoid = [], safe,
       { x: aim.left - gap - size.width, y: aim.bottom + gap / 2, side: 'left' },
     ];
   }
+  const clearOf = (spot) => !keep || !coversKept(boxAt(spot.x, spot.y, size), keep);
+  let fitted = options.map(fit);
+  if (keep && !fitted.some(clearOf)) {
+    const sideOf = (spot) => (!anchor ? 'none' : spot.x >= anchor.x ? 'right' : spot.x + size.width <= anchor.x ? 'left' : spot.y + size.height <= anchor.y ? 'above' : 'below');
+    for (let y = room.top; y <= room.bottom - size.height; y += GRID_STEP_PX) for (let x = room.left; x <= room.right - size.width; x += GRID_STEP_PX) fitted.push({ x, y, side: sideOf({ x, y }), grid: true });
+  }
   let best = null;
-  for (const option of options.map(fit)) {
-    const spent = cost(option);
+  for (const option of fitted) {
+    const near = option.grid && anchor ? Math.hypot(option.x + size.width / 2 - anchor.x, option.y + size.height / 2 - anchor.y) * GRID_DISTANCE_WEIGHT : 0;
+    const spent = cost(option) + near + (clearOf(option) ? 0 : Number.MAX_SAFE_INTEGER / 4);
     if (!best || spent < best.cost - 0.5) best = { ...option, cost: spent };
   }
-  return { x: best.x, y: best.y, side: best.side, clear: best.cost < 1 };
+  return { x: best.x, y: best.y, side: best.side, clear: best.cost < 1, keptClear: clearOf(best) };
 }
 
 // Leader start: the box side facing the anchor, level with the first line

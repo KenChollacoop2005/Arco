@@ -302,3 +302,19 @@ test('a carried or placement ghost never takes the tutorial fade and keeps 3 pix
   const { TUTOR_FOCUS } = await import('../js/config.js');
   assert.ok(TUTOR_FOCUS.boxes >= 4, 'room for target, moved piece, spot and what is under it');
 });
+
+test('a box never covers what it must keep clear: the target, the other end or the path between', async () => {
+  const { placeBox, coversKept } = await import('../js/tutorial/focus.js');
+  const safe = { left: 0, top: 0, right: 1366, bottom: 700 };
+  const size = { width: 400, height: 140 };
+  const from = { x: 500, y: 350 };
+  const to = { x: 900, y: 360 };
+  const keep = { rects: [{ left: 486, top: 336, right: 514, bottom: 364 }, { left: 886, top: 346, right: 914, bottom: 374 }], segments: [[from, to]] };
+  const spot = placeBox({ size, anchor: from, target: keep.rects[0], safe, gap: 72, keep });
+  const box = { left: spot.x, top: spot.y, right: spot.x + size.width, bottom: spot.y + size.height };
+  assert.equal(coversKept(box, keep), false, JSON.stringify(spot));
+  assert.equal(spot.keptClear, true);
+  // Without the rule the first spot sits right of the target, on the path
+  const loose = placeBox({ size, anchor: from, target: keep.rects[0], safe, gap: 72 });
+  assert.equal(coversKept({ left: loose.x, top: loose.y, right: loose.x + size.width, bottom: loose.y + size.height }, keep), true);
+});
