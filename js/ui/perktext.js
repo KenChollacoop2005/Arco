@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
-import { perkPosition } from '../core/perks.js';
+import { perkPosition, perkRange } from '../core/perks.js';
 
 const PERCENT = 100; // shares shown in percent
 
@@ -20,10 +20,18 @@ export function perkValue(id, values) {
   return stat ? fill(COPY.perkValues[stat], { value: numberText(value) }) : '';
 }
 
-// Value and where it sits in its range, per upside, for the File
-export function perkRangeLines(perk, rarity) {
+const ROLL_BANDS = [1 / 3, 2 / 3]; // range share under which a roll is low, over which high
+
+// Each upside's roll on its catalogue range: value, low, high, share and a label line
+export function perkRolls(perk, rarity) {
   if (!PERKS[perk.id]) return [];
-  return Object.entries(perk.values).map(([stat, value]) => fill(COPY.perkRange, { value: numberText(value), share: `${Math.round(perkPosition(perk.id, stat, rarity, value) * PERCENT)}%` }));
+  return Object.entries(perk.values).map(([stat, value]) => {
+    const [low, high] = perkRange(perk.id, stat, rarity);
+    const share = perkPosition(perk.id, stat, rarity, value);
+    if (high <= low) return { stat, value, low, high, share: 1, band: 'fixed', text: fill(COPY.perkRollFixed, { value: numberText(value) }) };
+    const band = share < ROLL_BANDS[0] ? 'low' : share > ROLL_BANDS[1] ? 'high' : 'mid';
+    return { stat, value, low, high, share, band, text: fill(COPY.perkRoll, { value: numberText(value), low: numberText(low), high: numberText(high), band: COPY.perkRollBands[band] }) };
+  });
 }
 
 // Temperament word, and its rule once revealed

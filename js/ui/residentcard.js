@@ -4,7 +4,7 @@ import { traitText, traitIcon, perkTier } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
 import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_VIEW } from '../core/residentid.js';
-import { perkName, perkLine, perkDownside, perkRangeLines, preferenceLine } from './perktext.js';
+import { perkName, perkLine, perkDownside, perkRolls, preferenceLine } from './perktext.js';
 import { sexOfName } from '../core/names.js';
 import { avatarFigureEl } from './profilepage.js';
 import { makeResidentFigure, figureKey } from '../core/figure.js';
@@ -309,6 +309,19 @@ function barcodeSvg(text) {
   return svg;
 }
 
+// A perk roll as a thin track from its minimum to maximum, a marker at the value and a label
+function rollMeter(roll) {
+  const meter = node('div', 'permit-roll');
+  meter.dataset.band = roll.band;
+  const track = node('span', 'permit-roll-track');
+  track.setAttribute('aria-hidden', 'true');
+  const mark = node('span', 'permit-roll-mark');
+  mark.style.left = `${Math.round(roll.share * 1000) / 10}%`;
+  track.append(mark);
+  meter.append(track, node('p', 'permit-roll-text', roll.text));
+  return meter;
+}
+
 // Permit number from the ID number: same digits, own order and prefix
 const permitNumber = (number) => `WP ${String(number).replace(/\D/g, '').split('').reverse().join('').padStart(6, '0').slice(0, 6)}`;
 
@@ -348,7 +361,7 @@ function permitCard(record, origin, id, perks) {
     const text = node('div', 'permit-perk-text');
     text.append(node('strong', 'permit-perk-name', perkName(perk.id)), node('p', 'permit-perk-up', perkLine(perk.id, perk.values)));
     if (perkDownside(perk.id)) text.append(node('p', 'permit-perk-down', fill(COPY.permitRestriction, { text: perkDownside(perk.id) })));
-    for (const line of perkRangeLines(perk, origin.rarity)) text.append(node('p', 'permit-perk-range', line));
+    for (const roll of perkRolls(perk, origin.rarity)) text.append(rollMeter(roll));
     item.append(icon, text);
     list.append(item);
   }

@@ -222,3 +222,14 @@ test('signatures: print hands never trail into a scrawl, and a scrawl is looped 
   }
   assert.ok(loops > 300, `loops drawn back on themselves in ${loops} of 1200`);
 });
+
+test('a perk roll reads as a value on its catalogue range, with a band, and a one-value range reads fixed', async () => {
+  const { perkRolls } = await import('../js/ui/perktext.js');
+  const { perkRange } = await import('../js/core/perks.js');
+  const [roll] = perkRolls({ id: 'appraiser', values: { odds: 16 } }, 'rare');
+  assert.deepEqual([roll.low, roll.high], perkRange('appraiser', 'odds', 'rare').slice(0, 2));
+  assert.equal(roll.text, 'Rolled 16 (range 15 to 22.5) · low roll');
+  assert.equal(perkRolls({ id: 'appraiser', values: { odds: 22.5 } }, 'rare')[0].band, 'high');
+  const [fixed] = perkRolls({ id: 'hydrologist', values: { climb: 1 } }, 'rare');
+  assert.deepEqual([fixed.band, fixed.text], ['fixed', 'Fixed at 1']);
+});

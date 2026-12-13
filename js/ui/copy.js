@@ -1326,7 +1326,9 @@ export const COPY = {
     outside: 'Perks work only in the Arcology.',
   },
   perkKinds: { utility: 'Utility', economy: 'Economy', social: 'Social', luck: 'Luck', 'trade-off': 'Trade-offs', unique: 'Unique', pieces: 'Pieces' },
-  perkRange: '{value}, {share} of its range',
+  perkRoll: 'Rolled {value} (range {low} to {high}) · {band}', // draft
+  perkRollBands: { low: 'low roll', mid: 'mid roll', high: 'high roll' }, // draft
+  perkRollFixed: 'Fixed at {value}', // draft: a perk whose range is one value
   perkFrom: 'From {name}',
   perkFromLine: '{perk} from {name}',
   perkActive: 'Active',
@@ -1398,6 +1400,7 @@ export const COPY = {
   debugResidents: 'Residents', // draft
   debugGallery: 'Resident gallery', // draft
   debugNotice: 'Notice to vacate', // draft
+  debugPermits: 'Works permits', // draft
   debugClose: 'Close', // draft
   linesCoveredOne: '1 line removed: its port was covered', // draft: a neighbour covered a port with a line
   linesCovered: '{count} lines removed: their ports were covered', // draft

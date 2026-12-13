@@ -10,9 +10,11 @@ import { renderResidentCards } from './residentview.js';
 import { renderResidentCard } from './residentcard.js';
 import { rollResident } from '../core/residents.js';
 import { residentRecord } from '../core/roster.js';
+import { rollPerks } from '../core/perks.js';
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2]; // replay speed choices
 const GALLERY_SEEDS = [3, 11, 29]; // looks seeds per tier in the gallery
+const PERMIT_SEEDS = { common: 7, rare: 5, landmark: 19, exotic: 44 }; // permit cards per tier in the gallery
 const TIERS = ['common', 'rare', 'landmark', 'exotic']; // every resident tier
 const FAKE_PLAYER = { name: 'drafter', playerId: 4242 }; // the applicant on every fake form
 const FAKE_DATE = '2026-12-01'; // fake Daily date on the form
@@ -212,6 +214,16 @@ function openGallery(hooks) {
   renderResidentCard(notice, fakeRecord(21, 'landmark'), { nameOf: (id) => id, equipped: () => false, equip: async () => ({ ok: false }), notice: true });
   const former = node('ul', 'cards resident-cards debug-cards');
   renderResidentCards(former, [fakeRecord(5, 'common'), fakeRecord(8, 'rare')].map((record, index) => ({ ...record, id: `former-${index}` })), options);
-  page.append(close, node('h3', 'debug-heading', COPY.debugGallery), cards, node('h3', 'debug-heading', COPY.debugNotice), notice, node('h3', 'debug-heading', COPY.sectionFormer), former);
+  // Works permits: one perk for each tier, the most perks on the Exotic
+  const permits = node('div', 'debug-permits');
+  for (const [rarity, seed] of Object.entries(PERMIT_SEEDS)) {
+    const exotic = rarity === 'exotic' ? Object.keys(EXOTICS)[0] : null;
+    const record = fakeRecord(seed, rarity, exotic ? { exotic, name: EXOTICS[exotic].name } : {});
+    const holder = node('div', 'debug-permit');
+    holder.dataset.rarity = rarity;
+    renderResidentCard(holder, record, { nameOf: (id) => id, equipped: () => false, equip: async () => ({ ok: false }), perks: rollPerks(seed, rarity, exotic, { chance: false }) });
+    permits.append(holder);
+  }
+  page.append(close, node('h3', 'debug-heading', COPY.debugGallery), cards, node('h3', 'debug-heading', COPY.debugPermits), permits, node('h3', 'debug-heading', COPY.debugNotice), notice, node('h3', 'debug-heading', COPY.sectionFormer), former);
   document.body.append(page);
 }
