@@ -1,8 +1,8 @@
 // Show, then do: a ghost cursor acts out a step before the player tries it
-import { demoSpeed } from './pace.js';
+import { demoMoveMs, DEMO_FADE_IN_MS } from './pace.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-export const DEMO_TIMES = { move: 710, click: 285, pause: 195, key: 525, mouse: 1200, fade: 225 }; // full speed move times, ms; a long demo plays faster
+export const DEMO_TIMES = { click: 285, pause: 195, key: 525, mouse: 1200, fade: 225 }; // ghost cursor action times, ms; moves time by distance
 const ARC_SHARE = 0.18; // dashed path bows up by this share of its length
 const CARRY_SCALE = 0.62; // carried card size
 const CARRY_OFFSET = [-18, 34]; // carried card hangs below the tip
@@ -81,18 +81,8 @@ export function createDemo(layer, { point, element }) {
   let carry = null;
   let playing = 0;
   let drawn = [];
-  // Share of full time each move takes in this demo
-  let speed = 1;
-  const time = (key) => DEMO_TIMES[key] * speed;
-  // Planned and real time so far; a demo behind its plan shortens what is left
-  let began = 0;
-  let planned = 0;
-  function pace(ms) {
-    const behind = performance.now() - began - planned;
-    planned += ms;
-    return Math.max(0, ms - Math.max(0, behind));
-  }
-  const hold = (ms) => wait(pace(ms));
+  const time = (key) => DEMO_TIMES[key];
+  const hold = (ms) => wait(ms);
 
   function place(spot) {
     at = spot;
@@ -112,7 +102,7 @@ export function createDemo(layer, { point, element }) {
     const along = (t) => ({ x: (1 - t) ** 2 * from.x + 2 * (1 - t) * t * bend.x + t * t * to.x, y: (1 - t) ** 2 * from.y + 2 * (1 - t) * t * bend.y + t * t * to.y });
     if (dashed) drawn = [from];
     const start = performance.now();
-    const span = pace(time('move'));
+    const span = demoMoveMs(length);
     while (run === playing) {
       const t = span > 0 ? Math.min(1, (performance.now() - start) / span) : 1;
       const spot = along(ease(t));
@@ -184,12 +174,12 @@ export function createDemo(layer, { point, element }) {
     if (move.from) {
       const start = point(move.from);
       if (!start) return false;
-      place(start);
+      if (Math.hypot(at.x - start.x, at.y - start.y) > 2) await travel(start, false, run);
     }
     if (move.drag) {
       const [from, to] = move.drag.map(point);
       if (!from || !to) return false;
-      place(from);
+      if (Math.hypot(at.x - from.x, at.y - from.y) > 2) await travel(from, false, run);
       await hold(time('pause'));
       press(move.button || 'left', true);
       if (move.carry) lift(move.drag[0]);
@@ -222,17 +212,16 @@ export function createDemo(layer, { point, element }) {
     // Plays a script once; resolves when it ends or is stopped
     async play(script) {
       const run = ++playing;
-      speed = demoSpeed(script, DEMO_TIMES);
-      began = performance.now();
-      planned = 0;
       drawn = [];
       drawTrail();
-      root.hidden = false;
+      // Every demo starts at the screen centre and fades in there
+      place({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
       root.classList.remove('is-fading');
-      const first = script.find((move) => move.from || move.drag || move.line || move.click || move.to);
-      const start = first ? point(first.from || (first.drag && first.drag[0]) || (first.line && first.line[0]) || first.click || first.to) : null;
-      const view = layer.getBoundingClientRect();
-      place(start ? { x: start.x - 90, y: start.y + 70 } : { x: view.width / 2, y: view.height / 2 });
+      root.classList.add('is-entering');
+      root.hidden = false;
+      void root.offsetWidth;
+      root.classList.remove('is-entering');
+      await hold(DEMO_FADE_IN_MS);
       for (const move of script) {
         if (run !== playing) return false;
         if (!(await perform(move, run))) break;

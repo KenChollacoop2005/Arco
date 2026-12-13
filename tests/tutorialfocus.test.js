@@ -197,15 +197,13 @@ test('Identify pauses the run and resumes it, by button or key', () => {
   chrome.remove();
 });
 
-test('pace: every demo fits 1.5 s, camera eases take 600 to 900 ms, a new box is in within 250 ms', async () => {
-  const { demoLength, demoSpeed, cameraEaseMs, viewDirection, orderShare, DEMO_MAX_MS, DEMO_SLACK_MS, STEP_GAP_MS } = await import('../js/tutorial/pace.js');
-  const { DEMO_TIMES } = await import('../js/tutorial/demo.js');
+test('pace: demo moves take 600 to 800 ms, camera eases take 600 to 900 ms, a new box is in within 250 ms', async () => {
+  const { demoMoveMs, DEMO_FADE_IN_MS, cameraEaseMs, viewDirection, orderShare, STEP_GAP_MS } = await import('../js/tutorial/pace.js');
   const { DIM_MS, OUTLINE_MS, LEADER_MS, BOX_MS } = await import('../js/tutorial/overlay.js');
-  assert.equal(DEMO_MAX_MS, 1500);
-  for (const step of STEPS.filter((entry) => entry.demo)) {
-    const played = demoLength(step.demo, DEMO_TIMES) * demoSpeed(step.demo, DEMO_TIMES);
-    assert.ok(played <= DEMO_MAX_MS - DEMO_SLACK_MS + 1, `${step.chapterId} ${step.inChapter}: ${played} ms`);
-  }
+  assert.equal(demoMoveMs(0), 600);
+  assert.equal(demoMoveMs(5000), 800);
+  for (const px of [40, 300, 700]) assert.ok(demoMoveMs(px) >= 600 && demoMoveMs(px) <= 800, String(px));
+  assert.equal(DEMO_FADE_IN_MS, 150);
   assert.equal(cameraEaseMs(viewDirection(0, 28), viewDirection(0, 28)), 600);
   assert.equal(cameraEaseMs(viewDirection(0, 28), viewDirection(180, 28)), 900);
   const half = cameraEaseMs(viewDirection(0, 28), viewDirection(50, 28));

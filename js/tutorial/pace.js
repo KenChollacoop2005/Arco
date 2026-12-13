@@ -3,8 +3,9 @@ import { CAMERA_AZIMUTH_DEG, CAMERA_ELEVATION_DEG } from '../config.js';
 
 export const CAMERA_EASE_MS = [600, 900]; // a scripted camera move eases this long, short turn to long
 export const CAMERA_FULL_TURN_DEG = 90; // a turn this wide or more takes the longest ease
-export const DEMO_MAX_MS = 1500; // a ghost cursor demo lasts at most this long
-export const DEMO_SLACK_MS = 250; // demos plan this much under the limit for frame timing
+export const DEMO_MOVE_MS = [600, 800]; // a ghost cursor move takes this long, short hop to long
+export const DEMO_MOVE_FULL_PX = 900; // a move this long or more takes the longest time
+export const DEMO_FADE_IN_MS = 150; // the ghost cursor fades in this long at the screen centre
 export const STEP_GAP_MS = 250; // a new box is fully in this long after its step starts showing
 export const DONE_PAUSE_MS = 1200; // a finished hands-on step stays green this long before moving on
 export const READ_BASE_MS = 1200; // a read-only step's time before its text
@@ -60,23 +61,11 @@ export function cameraEaseMs(from, to) {
   return Math.round(CAMERA_EASE_MS[0] + (CAMERA_EASE_MS[1] - CAMERA_EASE_MS[0]) * share);
 }
 
-// Rough length of a demo script at full speed, from its moves' times
-export function demoLength(script, times) {
-  let total = times.fade;
-  for (const move of script) {
-    if (move.drag) total += times.pause * 2 + times.move;
-    else if (move.line) total += times.move * 2 + times.click * 2 + times.pause;
-    else if (move.click) total += times.move + times.click * (move.double ? 5 / 3 : 1) + times.pause;
-    else if (move.to) total += times.move + times.pause;
-    else if (move.key) total += times.key + times.pause;
-    else if (move.mouse) total += times.mouse + times.pause;
-    else total += times.pause;
-  }
-  return total;
+// Time of one ghost cursor move, by how far it goes on screen
+export function demoMoveMs(distancePx) {
+  const share = Math.min(1, Math.max(0, distancePx / DEMO_MOVE_FULL_PX));
+  return Math.round(DEMO_MOVE_MS[0] + (DEMO_MOVE_MS[1] - DEMO_MOVE_MS[0]) * share);
 }
-
-// Share of full speed a demo plays at so it fits the longest demo time
-export const demoSpeed = (script, times) => Math.min(1, (DEMO_MAX_MS - DEMO_SLACK_MS) / demoLength(script, times));
 
 // Share of the focus order left once a step has spent some of its gap settling
 export const orderShare = (spentMs) => Math.min(1, Math.max(0, (STEP_GAP_MS - spentMs) / STEP_GAP_MS));

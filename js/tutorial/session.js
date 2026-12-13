@@ -63,6 +63,8 @@ export function createTutorialSession(app, hooks) {
   let options = null;
   let shownVisit = -1;
   let puffedVisit = -1;
+  // Steps whose demo already played; only Replay plays one again
+  let demoPlayed = new Set();
   let token = 0;
   let demo = null;
   // show: the demo plays and the game waits; turn: the player acts
@@ -364,7 +366,7 @@ export function createTutorialSession(app, hooks) {
     const mine = ++token;
     if (demo) demo.stop();
     tutorGhost(null);
-    phase = step.mode === 'do' && step.demo && !state.doneHere ? 'show' : 'turn';
+    phase = step.mode === 'do' && step.demo && !state.doneHere && !demoPlayed.has(step.index) ? 'show' : 'turn';
     overlay.clear({ keep: true, keepMs: STEP_GAP_MS });
     showPanels(step);
     const began = performance.now();
@@ -424,6 +426,7 @@ export function createTutorialSession(app, hooks) {
   async function playDemo(step, mine) {
     if (mine !== token || !run || !overlay || phase !== 'show') return;
     if (!demo) demo = createDemo(overlay.element, { point: pointOf, element: (target) => (isSceneTarget(target) ? null : uiElement(target)) });
+    demoPlayed.add(step.index);
     const finished = await demo.play(step.demo);
     if (!finished || mine !== token || !run) return;
     phase = 'turn';
@@ -533,6 +536,13 @@ export function createTutorialSession(app, hooks) {
     // Screen point of a world point in mm
     screenOf: (mm) => screenOf(new THREE.Vector3(...mm)),
     lockFocus: () => (run ? lockFocus() : null),
+    // Replay: the chapter starts again and its demos play again
+    replayChapter() {
+      if (!run) return false;
+      const state = run.state();
+      for (const step of state.steps) if (step.chapter === state.chapter) demoPlayed.delete(step.index);
+      return run.replayChapter();
+    },
     // show while a demo plays, turn otherwise
     phase: () => phase,
     zoneOf,
@@ -542,6 +552,7 @@ export function createTutorialSession(app, hooks) {
       options = { onExit, onChapter, onFinish };
       current = tutorial;
       shownVisit = -1;
+      demoPlayed = new Set();
       app.tutorial = { allow, did: (action) => did(scene.named(action)), check: (report) => this.check(report) };
       hooks.hideTitle();
       hooks.setMode('puzzle');

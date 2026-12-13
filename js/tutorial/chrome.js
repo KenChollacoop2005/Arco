@@ -77,7 +77,7 @@ export function createTutorialChrome(session, hooks) {
     if (run.state().playing) run.pause();
     else run.play();
   });
-  const replay = squareButton('tut-replay', 'replay', 'S', copy.replay, () => session.run().replayChapter());
+  const replay = squareButton('tut-replay', 'replay', 'S', copy.replay, () => session.replayChapter());
   const next = squareButton('tut-next', 'next', 'D', copy.next, () => session.run().next());
   buttons.append(prev, exit, identifyButton, play, replay, next);
   bar.append(timeline.element, buttons);
@@ -138,7 +138,7 @@ export function createTutorialChrome(session, hooks) {
       else run.play();
     } else if (key === 'a' || key === 'ArrowLeft') run.prev();
     else if (key === 'd' || key === 'ArrowRight') run.next();
-    else if (key === 's') run.replayChapter();
+    else if (key === 's') session.replayChapter();
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
