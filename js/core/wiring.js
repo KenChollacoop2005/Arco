@@ -67,6 +67,9 @@ export function withoutCoveredLines(wiring, modules) {
 const pivotsOk = (pivots) => Array.isArray(pivots) && pivots.every((point) => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite));
 export const isDrawn = (connection) => Array.isArray(connection.pivots);
 
+// Two ends on one part: only a module's relay port to its own power port may join
+export const samePart = (first, second) => first.module === second.module && !(first.type === 'power' && second.type === 'power' && !!first.relay !== !!second.relay);
+
 // Two ports as a connection: water runs out to in; else why not
 export function orient(first, second) {
   if (sameEnd(first, second)) return { ok: false, reason: 'same-port' };
@@ -173,7 +176,7 @@ export function manualRoute(base, connection) {
   if (oriented.connection.type !== connection.type || !sameEnd(oriented.connection.a, connection.a)) return { ok: false, reason: 'incompatible', points: [], blocker: null };
   const straight = [first.position, second.position];
   const between = (ends) => pathBlocked(context, straight, ends);
-  if (first.module === second.module) return { ok: false, reason: 'same-part', points: straight, blocker: null };
+  if (samePart(first, second)) return { ok: false, reason: 'same-part', points: straight, blocker: null };
   if (connection.type === 'power') {
     const { graph, live } = powerGraph(base.modules, base.mounts, context, base.power);
     const from = live.find((port) => sameEnd(port, first));
@@ -276,7 +279,7 @@ export function drawnRoute(base, connection, wiring) {
   const oriented = orient(first, second);
   if (!oriented.ok) return { ok: false, reason: oriented.reason, points: [], blocker: null };
   if (oriented.connection.type !== connection.type || !sameEnd(oriented.connection.a, connection.a)) return { ok: false, reason: 'incompatible', points: [], blocker: null };
-  if (first.module === second.module) return { ok: false, reason: 'same-part', points: [first.position, second.position], blocker: null };
+  if (samePart(first, second)) return { ok: false, reason: 'same-part', points: [first.position, second.position], blocker: null };
   const points = linePoints(first, second, connection.pivots);
   const start = drawnStart(base, wiring, connection, first, second);
   const checked = checkLine(base.context, connection.type, points, start, [stemLine(first), stemLine(second)]);

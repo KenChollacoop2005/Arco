@@ -1,7 +1,7 @@
 import { COPY } from './copy.js';
 import { PIVOT_OFF_MM, WIRE_PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
 import { FAMILIES } from '../core/catalog.js';
-import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd } from '../core/wiring.js';
+import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd, samePart } from '../core/wiring.js';
 import { attachFx } from '../core/fx.js';
 import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine, pivotOnWall, solidAt } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
@@ -112,7 +112,7 @@ export function setupLines(app, hooks) {
   function finishPorts() {
     if (!drawing) return [];
     const load = portLoad();
-    return portsNow().filter((port) => port.module !== drawing.start.module && orient(drawing.start, port).ok && (load.get(endKey(port)) || 0) < port.capacity);
+    return portsNow().filter((port) => !samePart(port, drawing.start) && orient(drawing.start, port).ok && (load.get(endKey(port)) || 0) < port.capacity);
   }
 
   // Show lines shows lines only; ports follow hover and selection

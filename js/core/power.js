@@ -251,6 +251,8 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     node.connected = false;
     node.fails = new Set();
   }
+  // A box on a module's wall: a relay that never feeds its host
+  const isBox = (node) => node.ports.some((port) => port.relay);
   const searches = new Map();
   // Route search from free ports, regrown for longer reach
   const searchOf = (node, reach) => {
@@ -387,12 +389,13 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     second.left--;
     pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn, order: pins.length });
   }
-  // A module and its box: one unit
+  // A powered module feeds its own box; a box never feeds its module
   function joinOwnBoxes() {
     for (let joined = true; joined;) {
       joined = false;
       for (const node of nodes) {
         const other = nodes.find((entry) => entry.module === node.module && entry !== node);
+        if (isBox(node)) continue;
         if (!node.connected || !other || other.connected || other.kind === 'source' || !pins.some((pin) => !pin.linked && pin.ends.includes(other)) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
         connect(node, other, { fromPort: node.ports[0] || other.ports[0], toPort: other.ports[0] || node.ports[0], route: null, cells: 0, internal: true });
         joined = true;

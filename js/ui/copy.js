@@ -904,7 +904,7 @@ export const COPY = {
   arcologyFormerTitle: 'Former residents',
   tutorialPorts: {
     'power-source': { name: 'Power source', line: 'Power starts here.' },
-    'power-relay': { name: 'Power relay', line: 'Passes power on and restarts a wire.' },
+    'power-relay': { name: 'Power relay', line: 'Passes power on along wires, never into its own piece.' },
     power: { name: 'Power in', line: 'Feeds a piece that needs power.' },
     'water-source': { name: 'Water source', line: 'Water starts here.' },
     'water-out': { name: 'Water out', line: 'Passes on water that came in.' },

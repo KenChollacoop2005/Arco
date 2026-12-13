@@ -281,3 +281,27 @@ test('an unpowered house records the nearest relay in reach and why it does not 
   assert.ok(nearestRelayText({ cells: 3, fed: true, capped: false, linked: false }).endsWith(COPY.whyRelayNoCable));
   assert.equal(nearestRelayText({ cells: 3, fed: true, capped: false, linked: true }), '');
 });
+
+test('a relay never feeds the module it is mounted on: only a wire from it does, and a powered host feeds its outgoing wires', async () => {
+  const { structureResults } = await import('../js/core/residents.js');
+  const box = { ...normalizeVariant({ family: 'housing', fp: '1x1', h: 1, seed: 3, mask: 15, roof: false, jb: 1 }), id: 2, x: 1, y: 0, z: 0, rot: 0 };
+  const modules = [part(1, 'generator', '1x1', 1, -2, 0, 0), box, part(4, 'housing', '1x1', 1, 1, 3, 0)];
+  const relayPort = structureMounts(modules).find((port) => port.module === 2 && port.relay);
+  assert.ok(relayPort, 'the home carries a junction box');
+  const wire = (a, b) => ({ a: { module: a[0], index: a[1] }, b: { module: b[0], index: b[1] }, type: 'power' });
+  const power = (connections) => structureResults(modules, 'relay-host', {}, { wiring: { connections, cuts: [] }, auto: false, decor: false }).services.power.consumers;
+  const R = relayPort.index;
+  // Generator to the box, and the home's own power in wired on to a neighbour: the home stays dark
+  let consumers = power([wire([1, 0], [2, R]), wire([2, 0], [4, 0])]);
+  assert.equal(consumers[2].status, 'dry', 'generator to relay on a home leaves the home unpowered');
+  // Generator to the box, then the box to the home's power in: powered
+  consumers = power([wire([1, 0], [2, R]), wire([2, R], [2, 1])]);
+  assert.equal(consumers[2].status, 'full', 'generator to relay to the home powers it');
+  // The home powered by its own wire feeds a wire out of its box
+  consumers = power([wire([1, 0], [2, 0]), wire([2, R], [4, 0])]);
+  assert.equal(consumers[2].status, 'full');
+  assert.equal(consumers[4].status, 'full', 'a powered host feeds its relay\'s outgoing wires');
+  // Sandbox auto lines: power from a box into its host only by a real wire to a power in
+  const auto = structureResults(modules, 'relay-host', {}, { wiring: { connections: [wire([1, 0], [2, R])], cuts: [] }, auto: true, decor: false }).services.power;
+  for (const link of auto.links.filter((entry) => entry.from === '2:box' && entry.to === '2')) assert.ok(!link.internal && link.toPort && !link.toPort.relay);
+});
