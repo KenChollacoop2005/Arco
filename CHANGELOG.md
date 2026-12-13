@@ -2,6 +2,19 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.20 (Dec 13, 2026)
+
+- The resident ID card and the works permit are always the same height.
+- In the tutorial, port steps zoom in close enough to see the ports, the bend demo clicks where a bend goes, boxes stay pinned to their piece, the market comes after the power room move, the carried power room always shows, and the timeline knob reaches the end on the last box.
+- The Residents drawer always keeps one whole resident card in view.
+- Undo, redo and other shortcuts work on every keyboard layout.
+- Hovering a want, hate, dream or need draws the real space it measures: a sphere, a box, the cells around the home, the view out of a wall, a light's reach or a floor.
+- Click any condition to read what it means, before or after placing the resident. Unmet conditions say what is missing and how to fix it.
+- Head is explained where it first appears: pumps in the tutorial, Identify and while drawing a pipe.
+- New setting: on-screen controls. A bar with undo, redo, a zoom slider and reset view, for players without a scroll wheel. Settings can now be opened when signed out.
+- The Solar array tray picture shows the panels from the front, and the Rain cistern tray picture is the open funnel.
+- Three new open-top Rain cisterns: twin tanks, a settling basin and a square tank with a plank walkway. About half of all cisterns are now open-top.
+
 ## 0.4.19 (Dec 13, 2026)
 
 - A finished Your turn box turns green where it is, with a small green puff at the target. Every box stays up for a time set by how much it says, and demos start at the middle of the screen and move at a steady pace.
