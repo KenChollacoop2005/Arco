@@ -225,8 +225,12 @@ export function createTutorialOverlay(hooks) {
   }
   function spotFor(found, { anchorPlace, size, lead, middle }) {
     const others = found.filter(Boolean).map((place) => padded(place.rect, CUT_PAD_PX));
-    const target = anchorPlace ? padded(anchorPlace.rect, CUT_PAD_PX) : null;
-    const spot = placeBox({ size, anchor: middle, target, avoid: [...hooks.avoid(), ...others, ...(view.work || [])], safe: hooks.safe(), gap: BOX_GAP_PX, lead, keep: keptNow() });
+    // A box kept to one side goes beside every target, not only the anchor
+    const kept = keptNow();
+    const path = kept ? [...kept.rects, ...kept.segments.flat().map((point) => ({ left: point.x, top: point.y, right: point.x, bottom: point.y }))] : [];
+    const sided = view.side && others.length + path.length > 0 ? [...others, ...path].reduce((all, rect) => ({ left: Math.min(all.left, rect.left), top: Math.min(all.top, rect.top), right: Math.max(all.right, rect.right), bottom: Math.max(all.bottom, rect.bottom) })) : null;
+    const target = sided || (anchorPlace ? padded(anchorPlace.rect, CUT_PAD_PX) : null);
+    const spot = placeBox({ size, anchor: middle, target, avoid: [...hooks.avoid(), ...others, ...(view.work || [])], safe: hooks.safe(), gap: BOX_GAP_PX, lead, keep: keptNow(), side: view.side });
     return { ...spot, width: size.width, height: size.height, middle };
   }
   const keptNow = () => (hooks.keepClear && view && view.variant !== 'info' && view.variant !== 'warn' ? hooks.keepClear() : null);

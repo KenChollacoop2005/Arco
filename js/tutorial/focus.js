@@ -100,7 +100,8 @@ const clampInto = (value, low, high) => (high < low ? low : Math.min(Math.max(va
 
 const KEEP_STEP_PX = 6; // a kept path is tested at points this far apart
 const GRID_STEP_PX = 32; // spots tried over the free screen when no spot beside the target is clear
-const GRID_DISTANCE_WEIGHT = 40; // a grid spot costs this much per pixel from the anchor
+const GRID_DISTANCE_WEIGHT = 40;
+const SIDE_WEIGHT = 1e9; // a spot off the step's chosen side loses to any clear spot on it // a grid spot costs this much per pixel from the anchor
 
 // True when a box covers a kept rect or any point of a kept straight path
 export function coversKept(box, keep = {}) {
@@ -113,7 +114,7 @@ export function coversKept(box, keep = {}) {
 }
 
 // Text box spot beside its target, clear of work areas, inside the free screen; never over what keep names
-export function placeBox({ size, anchor = null, target = null, avoid = [], safe, gap = 64, lead = 20, margin = 12, keep = null }) {
+export function placeBox({ size, anchor = null, target = null, avoid = [], safe, gap = 64, lead = 20, margin = 12, keep = null, side = null }) {
   const room = { left: safe.left + margin, top: safe.top + margin, right: safe.right - margin, bottom: safe.bottom - margin };
   const fit = (spot) => ({ ...spot, x: clampInto(spot.x, room.left, room.right - size.width), y: clampInto(spot.y, room.top, room.bottom - size.height) });
   const cost = (spot) => {
@@ -148,10 +149,11 @@ export function placeBox({ size, anchor = null, target = null, avoid = [], safe,
   let best = null;
   for (const option of fitted) {
     const near = option.grid && anchor ? Math.hypot(option.x + size.width / 2 - anchor.x, option.y + size.height / 2 - anchor.y) * GRID_DISTANCE_WEIGHT : 0;
-    const spent = cost(option) + near + (clearOf(option) ? 0 : Number.MAX_SAFE_INTEGER / 4);
-    if (!best || spent < best.cost - 0.5) best = { ...option, cost: spent };
+    const offSide = side && anchor && option.side !== side ? SIDE_WEIGHT : 0;
+    const spent = cost(option) + near + offSide + (clearOf(option) ? 0 : Number.MAX_SAFE_INTEGER / 4);
+    if (!best || spent < best.cost - 0.5) best = { ...option, cost: spent, own: spent - offSide };
   }
-  return { x: best.x, y: best.y, side: best.side, clear: best.cost < 1, keptClear: clearOf(best) };
+  return { x: best.x, y: best.y, side: best.side, clear: best.own < 1, keptClear: clearOf(best) };
 }
 
 // Leader start: the box side facing the anchor, level with the first line

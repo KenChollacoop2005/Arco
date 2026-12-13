@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
-import { PIECE_ID_BASE, CELL_MM, STORY_MM } from '../config.js';
+import { PIECE_ID_BASE, CELL_MM, STORY_MM, CAMERA_ZOOM_MAX } from '../config.js';
 import { variantKey, instanceCells } from '../core/grid.js';
 import { anchorIds } from '../core/puzzle.js';
 import { trayLeft } from '../core/puzzleplay.js';
@@ -15,6 +15,14 @@ const DRAWERS = ['buildDrawer', 'residentsDrawer']; // drawers a step opens, kep
 const FIT_PORT_MM = 6; // a framed port reaches this far round its tip
 const FIT_HEADINGS = 24; // headings tried so every framed port faces the camera
 const FIT_KEEP = 0.05; // pull toward the current heading between near ties
+const CLOSE_ICON_MM = 3.7; // smallest line-end port glyph across, at its shown size
+const CLOSE_ICON_PX = 30; // a close view never shows a port glyph smaller than this
+const CLOSE_WAIT_MS = 6000; // a close view waits this long for its ports to arrive
+const CLOSE_HEADINGS = 72; // headings a close view tries
+const TURN_STEP_DEG = 1; // a close view's turn is taken in steps this small
+const CLOSE_BOX_ROOM_PX = 500; // scene width kept free on the right for the text box
+const CLOSE_CLEAR_MM = 0.5; // a port counts as blocked by anything this far out from its tip
+const UP = new THREE.Vector3(0, 0, 1);
 
 const copyOf = (value) => JSON.parse(JSON.stringify(value));
 
@@ -35,6 +43,8 @@ export function createTutorialScene(app, hooks, data) {
   // Screen ops still waiting for the build, so a snapshot holds their outcome
   let pendingCard;
   let pendingCamera = null;
+  // A close view still waiting for its ports
+  let closeWaiting = null;
 
   // Stand-in puzzle for the pieces, tray and residents on stage so far
   let shownPuzzle = null;
@@ -188,6 +198,74 @@ export function createTutorialScene(app, hooks, data) {
     return { box, direction };
   }
 
+  // Close view on a step's ports: their span takes op.close of the scene's shorter side, left of the box's room
+  function closeView(op) {
+    const camera = hooks.rig.camera;
+    if (!camera.isOrthographicCamera || !hooks.room) return null;
+    const modules = (work || live()).modules;
+    const ends = [];
+    for (const target of op.fit) {
+      if (!target.port) continue;
+      const id = idOf(target.port.piece, modules);
+      const port = id === null ? null : hooks.lines.portsOf(id).find((entry) => entry.index === target.port.index);
+      const body = port && hooks.modules.boxOf(id);
+      if (!body) continue;
+      const tip = new THREE.Vector3(...port.tip);
+      const out = tip.clone().sub(body.getCenter(new THREE.Vector3())).setZ(0);
+      ends.push({ id, tip, out: out.lengthSq() > 1e-9 ? out.normalize() : out });
+    }
+    if (ends.length === 0) return null;
+    const tips = ends.map((end) => end.tip);
+    // Heading where every port faces the camera and nothing stands in front of one; turn: degrees to the left
+    const ray = new THREE.Raycaster();
+    const blocked = (direction) => ends.some((end) => {
+      ray.set(end.tip.clone().addScaledVector(direction, CLOSE_CLEAR_MM), direction);
+      return hooks.modules.pickPoints(ray).some((hit) => hit.id !== end.id);
+    });
+    const now = new THREE.Vector3(...clampDirection(hooks.rig.pose().direction)).setZ(0).normalize();
+    const lift = Math.tan((CAMERA_TOP_DEG * Math.PI) / 180);
+    let direction = null;
+    let best = -Infinity;
+    for (let turn = 0; turn < CLOSE_HEADINGS; turn++) {
+      const angle = (turn / CLOSE_HEADINGS) * Math.PI * 2;
+      const heading = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0);
+      const trial = new THREE.Vector3(...clampDirection([heading.x, heading.y, lift]));
+      if (blocked(trial)) continue;
+      const score = Math.min(...ends.map((end) => end.out.dot(heading))) + FIT_KEEP * heading.dot(now);
+      if (score > best) {
+        best = score;
+        direction = trial;
+      }
+    }
+    if (!direction) return null;
+    // Turn left as far as op.turn allows with every port still clear
+    for (let turn = TURN_STEP_DEG; turn <= (op.turn || 0); turn += TURN_STEP_DEG) {
+      const turned = direction.clone().applyAxisAngle(UP, (-TURN_STEP_DEG * Math.PI) / 180);
+      if (blocked(turned)) break;
+      direction = turned;
+    }
+    const look = direction.clone().negate();
+    const right = new THREE.Vector3().crossVectors(look, UP).normalize();
+    const up = new THREE.Vector3().crossVectors(right, look);
+    const across = tips.map((tip) => tip.dot(right));
+    const rise = tips.map((tip) => tip.dot(up));
+    const extent = Math.max(Math.max(...across) - Math.min(...across), Math.max(...rise) - Math.min(...rise)) + CLOSE_ICON_MM;
+    const room = hooks.room();
+    const view = hooks.canvas.getBoundingClientRect();
+    const shorter = Math.min(room.right - room.left, room.bottom - room.top);
+    const pxPerMm = view.height / (camera.top - camera.bottom);
+    const zoom = Math.min(CAMERA_ZOOM_MAX, Math.max((op.close * shorter) / (extent * pxPerMm), CLOSE_ICON_PX / (CLOSE_ICON_MM * pxPerMm)));
+    const scale = pxPerMm * zoom;
+    const middle = tips.reduce((sum, tip) => sum.add(tip), new THREE.Vector3()).divideScalar(tips.length);
+    middle.addScaledVector(right, (Math.max(...across) + Math.min(...across)) / 2 - middle.dot(right)).addScaledVector(up, (Math.max(...rise) + Math.min(...rise)) / 2 - middle.dot(up));
+    const usable = Math.max(room.right - room.left - CLOSE_BOX_ROOM_PX, extent * scale);
+    const dx = room.left + usable / 2 - (view.left + view.width / 2);
+    const dy = (room.top + room.bottom) / 2 - (view.top + view.height / 2);
+    const target = middle.clone().addScaledVector(right, -dx / scale).addScaledVector(up, dy / scale);
+    if (Math.abs(look.z) > 1e-3) target.addScaledVector(look, (middle.z - target.z) / look.z);
+    return { direction: direction.toArray(), zoom, target: target.toArray() };
+  }
+
   // A piece by name, site or tray, standing at a cell
   const instanceOf = (name, cell, rot, id) => {
     const variant = names.site[name] !== undefined ? puzzle.site.find((entry) => entry.id === names.site[name]) : variantOfKey.get(names.tray[name]);
@@ -277,6 +355,18 @@ export function createTutorialScene(app, hooks, data) {
             const box = hooks.modules.boxOf(idOf(op.frame, (work || live()).modules));
             const to = clampDirection(from);
             if (box) hooks.rig.frame(box, cameraEaseMs(from, to) / 1000, to);
+          } else if (op.fit && op.close) {
+            // Ports come with the flows, a little after the build is ready
+            closeWaiting = op;
+            const giveUp = performance.now() + CLOSE_WAIT_MS;
+            const tryClose = () => {
+              if (closeWaiting !== op || (pendingCamera && pendingCamera !== op)) return;
+              const close = closeView(op);
+              if (!close && performance.now() < giveUp) return requestAnimationFrame(tryClose);
+              closeWaiting = null;
+              if (close) hooks.rig.glideTo(clampPose(close), instant, cameraEaseMs(hooks.rig.pose().direction, close.direction) / 1000);
+            };
+            tryClose();
           } else if (op.fit) {
             const fit = fitView(op);
             if (fit) hooks.rig.frame(fit.box, instant ? 0.001 : cameraEaseMs(from, fit.direction) / 1000, fit.direction);
@@ -452,7 +542,7 @@ export function createTutorialScene(app, hooks, data) {
     // World box in mm a piece would fill at a spot
     spotBox: spotBoxOf,
     // True while the world on show is still being built or has screen ops waiting
-    busy: () => !!work || building || afterReady.length > 0,
+    busy: () => !!work || building || afterReady.length > 0 || !!closeWaiting,
     // Transient marks of a step go when it ends
     leave() {
       if (ghostOn) hooks.modules.setGhost(null, false);

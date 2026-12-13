@@ -21,6 +21,7 @@ const PORT_RING_PX = 14; // ring radius round a port tip
 const PORT_BOX_MM = 2; // a port's world box reaches this far round its tip
 const PLINTH_SAMPLES = 48; // points along the plinth rim outline
 const PLINTH_DEPTH_MM = 18; // plinth depth under the deck
+const SIDE_PANEL_MIN_PX = 60; // a panel this tall or taller bounds the scene at its side
 const SEEN_MARGIN_PX = 24; // a target counts as on screen this far inside the free screen
 const SETTLE_FRAMES = 2; // world and camera still for this many frames before the focus shows
 const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves
@@ -229,6 +230,20 @@ export function createTutorialSession(app, hooks) {
     const bar = shownRect('.tut-bar');
     return { left: rect.left + SAFE_SIDE_PX, right: rect.right - SAFE_SIDE_PX, top: rect.top + SAFE_SIDE_PX, bottom: (bar ? bar.top : rect.bottom) - SAFE_SIDE_PX };
   }
+  // Scene between the side columns, under the title and over the bar
+  function sceneRoom() {
+    const room = safe();
+    const view = viewRect();
+    const third = view.width / 3;
+    const title = shownRect('.tut-title');
+    let { left, right } = room;
+    for (const rect of avoid()) {
+      if (rect.bottom - rect.top < SIDE_PANEL_MIN_PX || rect.top >= room.bottom) continue;
+      if (rect.right <= view.left + third) left = Math.max(left, rect.right);
+      else if (rect.left >= view.right - third) right = Math.min(right, rect.left);
+    }
+    return { left, right, top: Math.max(room.top, title ? title.bottom + SAFE_SIDE_PX : room.top), bottom: room.bottom };
+  }
   // Leaders never run into the tutorial's own frame: the bar with the timeline, the title, Comfy
   function noLeader(point) {
     return ['.tut-bar', '.tut-title', '.tut-comfy'].map(shownRect).some((rect) => rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom);
@@ -275,14 +290,15 @@ export function createTutorialSession(app, hooks) {
   }
 
   // Eases the camera until every scene target shows, or at least the first
-  async function frameTargets(targets, mine, panelTargets = []) {
+  // fixed: the step's close view already keeps its ports in sight, so it is never turned
+  async function frameTargets(targets, mine, panelTargets = [], fixed = false) {
     if (!(await settle(mine))) return false;
     for (const target of panelTargets) {
       const element = uiElement(target);
       if (element && element.offsetParent !== null) element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     const scenic = targets.filter(isSceneTarget);
-    if (scenic.length === 0 || scenic.every((target) => shownPoint(target))) return true;
+    if (fixed || scenic.length === 0 || scenic.every((target) => shownPoint(target))) return true;
     const world = worldOf(scenic[0]);
     const center = world ? world.box.getCenter(new THREE.Vector3()) : null;
     const tries = [];
@@ -365,6 +381,7 @@ export function createTutorialSession(app, hooks) {
       keep: keepTargets(step),
       chips: step.chips || null,
       ports: step.ports || null,
+      side: step.boxSide || null,
     };
   }
 
@@ -405,7 +422,8 @@ export function createTutorialSession(app, hooks) {
     overlay.clear({ keep: true, keepMs: STEP_GAP_MS });
     showPanels(step);
     const began = performance.now();
-    frameTargets(stepSceneTargets(step), mine, stepUiTargets(step)).then((ready) => {
+    const closeView = (step.scene || []).some((op) => op.op === 'camera' && op.close);
+    frameTargets(stepSceneTargets(step), mine, stepUiTargets(step), closeView).then((ready) => {
       if (!ready || mine !== token || !run) return;
       const share = orderShare(performance.now() - began);
       const swapped = overlay.show(viewOf(run.state()), share) === 'swap';
@@ -586,6 +604,7 @@ export function createTutorialSession(app, hooks) {
     overlay: () => overlay,
     resolve,
     locate,
+    sceneRoom,
     // Screen point where a scene target shows unhidden, or null
     seen: (target) => shownPoint(target),
     // Screen point a demo move uses
@@ -613,7 +632,7 @@ export function createTutorialSession(app, hooks) {
       app.tutorial = { allow, did: (action) => did(scene.named(action)), check: (report) => this.check(report) };
       hooks.hideTitle();
       hooks.setMode('puzzle');
-      if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => did(action) }, tutorial.data);
+      if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => did(action), room: sceneRoom }, tutorial.data);
       overlay = createTutorialOverlay({ locate, safe, avoid, keepClear, noLeader, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
