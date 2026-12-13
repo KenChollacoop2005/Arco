@@ -178,9 +178,9 @@ const chapters = [
       doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { demo: clickTo(card('r2'), piece('topHome')), scene: [fit([piece('home'), piece('topHome')])], allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
       watch('wants', 'neighbour', piece('home')),
       watch('wants', 'noise', piece('relay'), { accent: 'warn' }),
-      doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, fit([spot('market', S.market), piece('topHome')], { azimuth: MARKET_AZIMUTH })], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
       doStep('wants', 'moveDo', spot('relay', S.relayMove), { kind: 'move', piece: 'relay', cell: S.relayMove.cell }, { demo: rightMove('relay', spot('relay', S.relayMove)), ghost: spot('relay', S.relayMove), scene: [fit([piece('relay'), spot('relay', S.relayMove)])], allow: [{ kind: 'lift', piece: 'relay' }, { kind: 'turn' }], hint: hint('wants', 'moveHint'), result: [{ op: 'move', piece: 'relay', cell: S.relayMove.cell }] }),
       watch('wants', 'worth', piece('relay')),
+      doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, fit([spot('market', S.market), piece('topHome')], { azimuth: MARKET_AZIMUTH })], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
     ],
   },
   {
