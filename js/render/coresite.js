@@ -16,8 +16,10 @@ const SCENE_SPAN_MM = 56; // scene half length along the edge
 const SCENE_WOBBLE_MM = 1.4; // irregular inner edge of the grass
 const GRASS_MM = 0.3; // grass patch thickness
 const KEEP_OUT_MM = 0.2; // grass middle over the plinth, clear of its surface
-const POND_AT_MM = [east(139), -14]; // pond centre
+export const POND_AT_MM = [east(139), -14]; // pond centre
 const POND_RADIUS_MM = [7.5, 12.5]; // pond half sizes across and along the edge
+// Home view yaw that puts the pond on the left of the screen
+export const POND_VIEW_AZIMUTH_DEG = (Math.atan2(POND_AT_MM[1], POND_AT_MM[0]) * 180) / Math.PI + 180;
 const POND_SINK_MM = 0.04; // water surface just under the grass top, well over the plinth
 const GRASS_TOP_MM = KEEP_OUT_MM + GRASS_MM / 2; // grass top over the plinth
 const POND_BED_MM = 0.08; // dark pond bed over the plinth, under the water

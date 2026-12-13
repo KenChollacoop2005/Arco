@@ -34,6 +34,8 @@ const UNIT_ROUND = 100; // supply units shown to two places
 const roundUnits = (value) => String(Math.round(value * UNIT_ROUND) / UNIT_ROUND);
 const FILE_SCORE_MS = 8000; // longest wait for a fresh score when filing
 const FILE_SEND_MS = 15000; // longest wait for the server to file
+const BRICKS_COUNT_MS = 300; // the Bricks counter counts to a new value
+const BRICKS_HOLD_MS = 4000; // longest a recalculation holds the old value
 // A promise's value, or null once the time runs out
 const withinTime = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => null), new Promise((resolve) => { setTimeout(() => resolve(null), ms); })]);
 
@@ -340,14 +342,42 @@ export function setupArcology(app, hooks) {
   // Housed and on notice, shown beside the module count
   const counts = () => ({ housed: housed().length, pending: liveResidents().filter((entry) => entry.notice).length });
 
-  // Top centre: Bricks used of capacity; counts in the inspector line
-  function renderStatus() {
+  // Bricks counter: the value on screen and the one it counts toward
+  let shownBricks = null;
+  let goalBricks = null;
+  let countFrame = 0;
+  let holdTimer = 0;
+  function drawBricks(used, total) {
+    shownBricks = { used, total };
+    query('#arcologyBricks').textContent = `${used} / ${total}`;
+    query('#arcologyBarFill').style.width = `${Math.min(100, (used / Math.max(1, total)) * 100).toFixed(1)}%`;
+    statusWrap.classList.toggle('is-over', used > total);
+  }
+  function countBricks(used, total) {
+    if (goalBricks && goalBricks.used === used && goalBricks.total === total) return;
+    cancelAnimationFrame(countFrame);
+    goalBricks = { used, total };
+    const from = shownBricks;
+    const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!from || still) {
+      drawBricks(used, total);
+      return;
+    }
+    const started = performance.now();
+    const step = (now) => {
+      const share = Math.min(1, (now - started) / BRICKS_COUNT_MS);
+      drawBricks(Math.round(from.used + (used - from.used) * share), Math.round(from.total + (total - from.total) * share));
+      if (share < 1) countFrame = requestAnimationFrame(step);
+    };
+    countFrame = requestAnimationFrame(step);
+  }
+
+  // Top centre: Bricks used of capacity, held while scores are worked out again; counts in the inspector line
+  function renderStatus(force = false) {
     const records = hooks.residents.list();
-    const cap = capacity(records);
-    const used = usedOf();
-    query('#arcologyBricks').textContent = `${used} / ${cap.total}`;
-    query('#arcologyBarFill').style.width = `${Math.min(100, (used / Math.max(1, cap.total)) * 100).toFixed(1)}%`;
-    statusWrap.classList.toggle('is-over', used > cap.total);
+    clearTimeout(holdTimer);
+    if (!force && shownBricks && hooks.residents.settled && !hooks.residents.settled()) holdTimer = setTimeout(() => renderStatus(true), BRICKS_HOLD_MS);
+    else countBricks(usedOf(), capacity(records).total);
     hooks.countsChanged && hooks.countsChanged(counts());
     if (!breakdown.hidden) renderBreakdown();
     renderPerks();

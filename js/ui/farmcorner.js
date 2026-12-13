@@ -17,6 +17,7 @@ const LABEL_TEXT_SIZE = 9.5; // cover label letters, view box units
 const NOTEBOOK_VIEW = [84, 104]; // notebook drawing box
 const TROWEL_VIEW = [150, 50]; // trowel drawing box
 const ART_SCALE = 1.34; // drawn size on screen, times the view box
+const NOTE_MS = 2500; // note beside an empty trowel stays this long
 
 function svgNode(tag, attributes = {}) {
   const element = document.createElementNS(SVG_NS, tag);
@@ -106,7 +107,29 @@ export function setupFarmCorner({ host }) {
   const trowel = make('farm-trowel', COPY.farmGardenTip, trowelSvg());
   trowel.setAttribute('aria-pressed', 'false');
   notebook.setAttribute('aria-pressed', 'false');
-  corner.append(notebook, trowel);
+  // Note beside the trowel when there is nothing to garden
+  const note = document.createElement('span');
+  note.className = 'farm-note';
+  note.setAttribute('role', 'status');
+  note.hidden = true;
+  corner.append(notebook, trowel, note);
   host.append(corner);
-  return { notebook, trowel, element: corner };
+  let noteTimer = 0;
+  // No plots: the trowel stays solid and clickable, its label says what to do
+  const setEmpty = (empty) => {
+    trowel.classList.toggle('is-empty', empty);
+    trowel.setAttribute('aria-disabled', String(empty));
+    trowel.dataset.tip = empty ? COPY.farmNoPlots : COPY.farmGardenTip;
+    trowel.setAttribute('aria-label', trowel.dataset.tip);
+    if (!empty) note.hidden = true;
+  };
+  const nudge = () => {
+    note.textContent = COPY.farmNoPlots;
+    note.hidden = false;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      note.hidden = true;
+    }, NOTE_MS);
+  };
+  return { notebook, trowel, element: corner, setEmpty, empty: () => trowel.classList.contains('is-empty'), nudge };
 }

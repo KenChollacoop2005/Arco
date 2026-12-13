@@ -813,6 +813,7 @@ export const COPY = {
   journalButton: 'Field Journal',
   farmJournalTip: 'Field Journal', // draft: notebook tooltip in the farming corner
   farmGardenTip: 'Garden mode', // draft: trowel tooltip
+  farmNoPlots: 'Place a planter or farm plot first', // draft: trowel with no plots, its label and note
   farmJournalCoverTop: 'Field', // draft: on the notebook label
   farmJournalCoverBottom: 'Journal',
   journalTitle: 'Field Journal',

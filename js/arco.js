@@ -11,7 +11,7 @@ import { createModuleView } from './render/modules.js';
 import { createDrawing } from './render/drawing.js';
 import { createSection } from './render/section.js';
 import { createDecor } from './render/decor.js';
-import { createCoreSite } from './render/coresite.js';
+import { createCoreSite, POND_VIEW_AZIMUTH_DEG } from './render/coresite.js';
 import { createStrings } from './render/strings.js';
 import { createPicker } from './render/picking.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT, STATE_GARDEN_FOCUS, STATE_GARDEN_PLOT, STATE_GARDEN_REST, sharedUniforms } from './render/materials.js';
@@ -375,6 +375,15 @@ app.modeListeners.push((mode) => {
     query('input[name="drawingView"][value="axon"]').checked = true;
     rig.setView('axon');
   }
+});
+
+// The Arcology's home view puts the pond on the left; its first visit starts there
+let arcologyHomed = false;
+app.modeListeners.push((mode) => {
+  rig.setHomeAzimuth(mode === 'arcology' ? POND_VIEW_AZIMUTH_DEG : null);
+  if (mode !== 'arcology' || arcologyHomed) return;
+  arcologyHomed = true;
+  rig.home(true);
 });
 
 for (const input of document.querySelectorAll('input[name="drawingView"]')) {
@@ -1247,7 +1256,11 @@ view.onFrame((delta) => {
   }
   return true;
 });
-gardenButton.addEventListener('click', () => (garden.active() ? garden.leave() : garden.enter(app.selection.length === 1 ? app.selection[0] : null)));
+gardenButton.addEventListener('click', () => {
+  if (garden.active()) garden.leave();
+  else if (farmCorner.empty()) farmCorner.nudge();
+  else garden.enter(app.selection.length === 1 ? app.selection[0] : null);
+});
 // Field Journal: a panel in the Arcology and a section in the Collection
 setupJournal(app, {
   button: farmCorner.notebook,
@@ -1265,7 +1278,7 @@ function refreshPlants() {
   plants.setShown(!!here && app.mode !== 'drawing');
   bedClutter.set(here ? app.structure.modules : []);
   bedClutter.setShown(!!here && app.mode !== 'drawing');
-  gardenButton.disabled = !here || !app.structure.modules.some(isPlot);
+  farmCorner.setEmpty(!here || !app.structure.modules.some(isPlot));
   garden.refresh();
   view.requestRender();
 }

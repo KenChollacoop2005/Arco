@@ -20,6 +20,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   let hovered = null;
   let hidden = null;
   let token = 0;
+  let stale = false; // evaluations behind the structure or the homes
   const figures = new Map();
   const listeners = [];
 
@@ -63,7 +64,9 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   async function evaluate() {
     const current = ++token;
     const structure = app.structure;
+    stale = true;
     if (!structure || records.length === 0) {
+      stale = false;
       evaluations = new Map();
       points = 0;
       report = null;
@@ -73,11 +76,13 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     try {
       const next = await scorer({ modules: structure.modules, seed: structure.seed, residents: records, assignments: assignmentsOf(records), wiring: wiring() });
       if (current !== token || app.structure !== structure) return;
+      stale = false;
       evaluations = new Map(next.evaluations.map((entry) => [entry.id, entry]));
       points = next.points;
       report = next;
     } catch {
       if (current !== token) return;
+      stale = false;
       evaluations = new Map();
       report = null;
     }
@@ -89,6 +94,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     records = next;
     const find = modules ? (id) => modules.find((instance) => instance.id === id) || null : byId;
     places = Object.fromEntries(records.filter((record) => record.home !== null).map((record) => [record.id, find(record.home)]));
+    stale = records.length > 0;
     refreshMarks();
     notify();
     evaluate();
@@ -102,6 +108,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     places = Object.fromEntries(records.filter((record) => record.home !== null).map((record) => [record.id, byId(record.home)]));
     evaluations = new Map();
     report = null;
+    stale = records.length > 0;
     refreshMarks();
     notify();
   });
@@ -116,6 +123,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   return {
     list: () => records,
     evaluation: (id) => evaluations.get(id) || null,
+    // False while scores are being worked out again
+    settled: () => !stale,
     points: () => points,
     // Last full score report from the scorer
     report: () => report,

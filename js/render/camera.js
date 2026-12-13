@@ -170,13 +170,14 @@ export function createCameraRig(canvas, reducedMotion) {
     for (const callback of changeCallbacks) callback();
   }
 
+  let homeAzimuth = CAMERA_AZIMUTH_DEG; // yaw of the home view, set per world
   function home(immediate, seconds = VIEW_TWEEN_S) {
     following = true;
     fitHeight = goalHeight;
     span = computeSpan(Math.max(MIN_FIT_HEIGHT_MM, fitHeight));
     applyProjection();
     moveTo(
-      viewDirection(CAMERA_AZIMUTH_DEG, CAMERA_ELEVATION_DEG),
+      viewDirection(homeAzimuth, CAMERA_ELEVATION_DEG),
       1,
       new THREE.Vector3(0, 0, targetHeight()),
       immediate,
@@ -256,6 +257,10 @@ export function createCameraRig(canvas, reducedMotion) {
       following = true;
     },
     home,
+    // Yaw the home view uses from now on; null for the usual one
+    setHomeAzimuth(degrees) {
+      homeAzimuth = degrees === null ? CAMERA_AZIMUTH_DEG : degrees;
+    },
     setProjection(kind) {
       const next = kind === 'persp' ? persp : ortho;
       if (next === active) return;
@@ -276,7 +281,7 @@ export function createCameraRig(canvas, reducedMotion) {
           ? new THREE.Vector3(...PLAN_DIRECTION)
           : name === 'elevation'
             ? viewDirection(0, ELEVATION_TILT_DEG)
-            : viewDirection(CAMERA_AZIMUTH_DEG, CAMERA_ELEVATION_DEG);
+            : viewDirection(homeAzimuth, CAMERA_ELEVATION_DEG);
       moveTo(direction, 1, new THREE.Vector3(0, 0, targetHeight()), false);
     },
     // Turns around the plinth until the box's side faces the camera, zoom kept
