@@ -5,7 +5,8 @@ import { installFakeDom } from './fakedom.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { BASICS_PUZZLE, BASICS_ANSWER, BASICS_LINES, BASICS_NAMES, BASICS_SPOTS } from '../js/tutorial/basicspuzzle.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from '../js/tutorial/basics.js';
-import { flattenChapters, chapterStarts, createTutorialRun } from '../js/tutorial/engine.js';
+import { flattenChapters, chapterStarts, createTutorialRun, stepTime } from '../js/tutorial/engine.js';
+import { READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS } from '../js/tutorial/pace.js';
 import { BASICS_PROGRESS_KEY, readProgress, markChapter, markFinished, markOffered, offerDue, resumeStep, markLessonStarted, markLessonDone, lessonState, lessonResume } from '../js/tutorial/progress.js';
 
 installFakeDom();
@@ -244,4 +245,21 @@ test('the first resident click only opens her card: no pick-up there, and the ca
   assert.ok(first > open.index, 'pick-up opens only in a later move-in step');
   const panel = readFileSync(new URL('../js/ui/residentpanel.js', import.meta.url), 'utf8');
   assert.match(panel, /kind: 'pick-resident', resident: record\.id, quiet: true/);
+});
+
+test('every read-only lesson step times by its own text, never a fixed length', () => {
+  for (const chapter of BASICS_TUTORIAL.chapters) {
+    for (const step of chapter.steps) {
+      if (step.mode === 'do') {
+        assert.ok(!step.wait || !('ms' in step.wait), `${chapter.id}: a hands-on step has no timer`);
+        continue;
+      }
+      if (step.final) continue;
+      assert.ok(!step.wait || step.wait.ms === undefined, `${chapter.id}: ${step.bubble.text} has a fixed time`);
+      const time = stepTime(step, false);
+      assert.equal(time, Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, READ_BASE_MS + step.bubble.text.length * READ_MS_PER_CHAR)));
+      assert.equal(stepTime(step, true), Math.round(time * COMFY_FACTOR));
+    }
+  }
+  assert.deepEqual([READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS], [1200, 45, 1800, 5000, 1.5, 1200]);
 });

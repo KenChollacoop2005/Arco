@@ -76,7 +76,7 @@ const chapters = [
   {
     id: 'camera',
     steps: [
-      watch('camera', 'orbit', piece('home'), { scene: [{ op: 'camera', pose: { azimuth: 70, zoom: 1.15 } }], wait: { ms: 3800 } }),
+      watch('camera', 'orbit', piece('home'), { scene: [{ op: 'camera', pose: { azimuth: 70, zoom: 1.15 } }] }),
       doStep('camera', 'orbitDo', null, { kind: 'camera', gesture: 'rotate' }, { demo: [{ mouse: 'rotate' }] }),
       doStep('camera', 'panDo', null, { kind: 'camera', gesture: 'pan' }, { demo: [{ mouse: 'pan' }] }),
       doStep('camera', 'zoomDo', null, { kind: 'camera', gesture: 'zoom' }, { demo: [{ mouse: 'zoom' }] }),
