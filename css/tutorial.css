@@ -116,6 +116,7 @@
   color: var(--tut-accent);
 }
 .tut-box-act::before { content: '\25B8\00A0'; }
+.tut-box[data-variant="nice"] .tut-box-act::before { content: '\2713\00A0'; } /* the action line turned confirmation */
 .tut-box-act[hidden] { display: none; }
 .tut-box-hint {
   max-width: 36ch;

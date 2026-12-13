@@ -1,7 +1,7 @@
 // Tutorial copy, draft until Ken approves it; {name} marks are filled in
 export const TUTOR_COPY = {
   labels: { show: 'Watch', turn: 'Your turn', nice: 'Nice', warn: 'Watch out', ident: 'Identify' },
-  niceDefault: 'That is it.',
+  niceDefault: 'Done',
   notNow: 'Not yet. Follow the highlighted step.',
   title: 'Learning the basics',
   chapterTitle: '{number} · {title}',
@@ -57,6 +57,7 @@ export const TUTOR_COPY = {
       identifyDo: 'Identify tells you what anything on screen is.',
       identifyDone: 'Use Identify any time you are not sure what something is.',
       acts: { identifyDo: 'Press Q, or the Identify button' },
+      nice: { identifyDo: 'Identify: on' },
     },
     camera: {
       title: 'Camera',
@@ -67,7 +68,7 @@ export const TUTOR_COPY = {
       frameDo: 'Framing brings one piece to the middle.',
       frameDone: 'To reset the view, double click empty space or press Home.',
       acts: { orbitDo: 'Drag on empty space', panDo: 'Right drag up or down', zoomDo: 'Scroll the mouse wheel', frameDo: 'Double click the home' },
-      nice: { orbitDo: 'That is orbiting.', panDo: 'The view moved.', zoomDo: 'That is zooming.' },
+      nice: { orbitDo: 'Orbit: done', panDo: 'Pan: done', zoomDo: 'Zoom: done', frameDo: 'Framed' },
     },
     site: {
       title: 'The site',
@@ -80,7 +81,7 @@ export const TUTOR_COPY = {
       trayDo: 'Your pieces wait in the Build box.',
       tray: 'Your tray holds the pieces you can add today.',
       acts: { trayDo: 'Click Build to open it' },
-      nice: { trayDo: 'That is your tray.' },
+      nice: { trayDo: 'Build: open' },
     },
     residents: {
       title: 'Residents',
@@ -93,7 +94,7 @@ export const TUTOR_COPY = {
       dream: 'Mira dreams of a roof garden on her building.',
       dreamPoints: 'A dream come true earns {dreamMet} points. It never costs any.',
       acts: { openDo: "Click Mira's card" },
-      nice: { openDo: 'Her details are on the right.' },
+      nice: { openDo: 'Card: open' },
     },
     placing: {
       title: 'Placing pieces',
@@ -109,7 +110,7 @@ export const TUTOR_COPY = {
       topDo: 'Homes can stack on homes.',
       topHint: 'Put the housing unit on the yellow spot, on top of the home.',
       acts: { placeDo: 'Drag the deck access to the yellow spot', rotateDo: 'Click the deck access, then press R', returnDo: 'Click the deck access, then Return to tray', topDo: 'Drag the housing unit to the yellow spot' },
-      nice: { placeDo: 'Placed.', rotateDo: 'Turned.', returnDo: 'Back in the tray.', topDo: 'Two homes, one on top of the other.' },
+      nice: { placeDo: 'Placed', rotateDo: 'Turned', returnDo: 'Back in the tray', topDo: 'Stacked' },
     },
     housing: {
       title: 'Housing',
@@ -118,7 +119,7 @@ export const TUTOR_COPY = {
       houseHint: 'Mira wants a low floor: use the ground floor home.',
       notYet: 'Her want is met, but not her needs. The home has no water or power yet.',
       acts: { houseDo: 'Drag Mira onto the ground floor home' },
-      nice: { houseDo: 'Mira moved in. Her low floor want is met.' },
+      nice: { houseDo: 'Mira moved in' },
     },
     water: {
       title: 'Water',
@@ -134,7 +135,7 @@ export const TUTOR_COPY = {
       pumpDo: 'Feed the pump from the catcher.',
       pumpHint: 'Draw the pipe from the catcher to the pump.',
       acts: { bendDo: "Click the catcher's outlet, then empty space", unbendDo: 'Right click anywhere', finishDo: "Click the home's inlet", pumpDo: "Click the catcher's outlet, then the pump's inlet" },
-      nice: { bendDo: 'A bend.', unbendDo: 'Bend gone.', finishDo: 'Water now reaches the home.', pumpDo: 'The pump has water. It still needs power.' },
+      nice: { bendDo: 'Bend added', unbendDo: 'Bend gone', finishDo: 'Water reaches the home', pumpDo: 'The pump has water' },
     },
     power: {
       title: 'Power',
@@ -150,7 +151,7 @@ export const TUTOR_COPY = {
       topDo: 'Last, power for the top home.',
       topHint: 'Wire the turbine to the top home.',
       acts: { homeDo: "Click the turbine's port, then the home's", pumpDo: "Click the turbine's port, then the pump's", liftDo: "Click the pump's outlet, then the top home's inlet", topDo: "Click the turbine's port, then the top home's" },
-      nice: { homeDo: 'The home has power now.', pumpDo: 'The pump runs now.', liftDo: 'The top home has water.', topDo: 'Both homes have water and power.' },
+      nice: { homeDo: 'Home powered', pumpDo: 'Pump powered', liftDo: 'Top home has water', topDo: 'Top home powered' },
     },
     wants: {
       title: 'Wants and hates',
@@ -165,7 +166,7 @@ export const TUTOR_COPY = {
       moveHint: 'Move the power room to the yellow spot.',
       worth: 'Moving it cost {siteMove} point. The noise would have cost {hateCost}.',
       acts: { houseDo: 'Drag Ivy onto the top home', marketDo: 'Drag the market stall to the yellow spot', moveDo: 'Right click the power room, then the yellow spot' },
-      nice: { houseDo: 'Ivy moved in.', marketDo: 'Her market want is met.', moveDo: 'No more noise next to Ivy.' },
+      nice: { houseDo: 'Ivy moved in', marketDo: 'Market placed', moveDo: 'Power room moved' },
     },
     standing: {
       title: 'Standing up',
@@ -175,6 +176,7 @@ export const TUTOR_COPY = {
       fixHint: 'Set it down on the yellow spot, or send it back to the tray.',
       fixed: 'Now it stands. Everything you add has to.',
       acts: { fixDo: 'Right click the deck, then click the yellow spot' },
+      nice: { fixDo: 'It stands' },
     },
     score: {
       title: 'Score',
@@ -189,7 +191,7 @@ export const TUTOR_COPY = {
       checkHint: 'Not past par yet. See what each resident still misses.',
       beaten: 'You beat par. In the Daily, this button is Submit and saves your score.',
       acts: { gardenDo: 'Drag the roof garden to the yellow spot', checkDo: 'Press Check' },
-      nice: { gardenDo: "Mira's dream came true." },
+      nice: { gardenDo: 'Dream met', checkDo: 'Par beaten' },
     },
     ready: {
       title: "You're ready",

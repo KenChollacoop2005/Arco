@@ -13,17 +13,17 @@ const PAPER = '#f6f4ee'; // paper-white bits
 const between = ([low, high]) => low + Math.random() * (high - low);
 export const cssColor = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
-// A puff at a screen point; colours are CSS colours
-export function confettiPuff(x, y, colors) {
+// A puff at a screen point; colours are CSS colours; ms and white bits may be set
+export function confettiPuff(x, y, colors, { ms = PUFF_MS, white = WHITE_BITS } = {}) {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');
   layer.className = 'confetti';
   layer.setAttribute('aria-hidden', 'true');
   layer.style.left = `${Math.round(x)}px`;
   layer.style.top = `${Math.round(y)}px`;
-  layer.style.setProperty('--puff-ms', `${PUFF_MS}ms`);
+  layer.style.setProperty('--puff-ms', `${ms}ms`);
   const count = Math.round(between(BITS));
-  for (let index = 0; index < count + WHITE_BITS; index++) {
+  for (let index = 0; index < count + white; index++) {
     const bit = document.createElement('span');
     bit.className = 'confetti-bit';
     const angle = Math.random() * Math.PI * 2;
@@ -39,5 +39,5 @@ export function confettiPuff(x, y, colors) {
     layer.append(bit);
   }
   document.body.append(layer);
-  setTimeout(() => layer.remove(), PUFF_MS + STAGGER_MS);
+  setTimeout(() => layer.remove(), ms + STAGGER_MS);
 }

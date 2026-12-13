@@ -22,7 +22,6 @@ const S = BASICS_SPOTS;
 const LINE_NAMES = { 1: 'home', 4: 'catcher', 5: 'pump', 7: 'turbine', 1000: 'topHome' }; // line end modules by name
 const DECK_FIRST = { cell: [2, -2, 0], rot: 0 }; // where the deck goes the first time it is placed
 const DECK_FIX = { cell: S.deck.cell, rot: S.deckHanging.rot }; // the fix keeps the deck's turn, as moving it does
-const READ_PAUSE_MS = 3800; // a Nice box with more to say stays this long
 const BEND_AT = { dx: 110, dy: -80 }; // empty space the bend demo clicks, from the outlet
 
 // Text box from a chapter's copy key; at points the leader somewhere other than the focus
@@ -40,12 +39,12 @@ const near = (target, offset) => ({ near: target, ...offset });
 const linePorts = (name) => [BASICS_LINES[name].a, BASICS_LINES[name].b].map((end) => ({ port: { piece: LINE_NAMES[end.module], index: end.index } }));
 
 const watch = (chapter, key, focus, extra = {}) => ({ mode: 'watch', focus, bubble: say(chapter, key), ...extra });
-// Exact action line and Nice box from the chapter's copy
+// Exact action line and its short confirmation from the chapter's copy
 function doStep(chapter, key, focus, action, extra = {}) {
   const copy = TUTOR_COPY.chapters[chapter];
   const act = copy.acts && copy.acts[key] ? fill(copy.acts[key]) : '';
-  const nice = copy.nice && copy.nice[key] ? fill(copy.nice[key]) : TUTOR_COPY.niceDefault;
-  return { mode: 'do', focus, bubble: say(chapter, key), act, doneBubble: { text: nice, at: null }, wait: { action }, ...extra };
+  const done = copy.nice && copy.nice[key] ? fill(copy.nice[key]) : TUTOR_COPY.niceDefault;
+  return { mode: 'do', focus, bubble: say(chapter, key), act, done, wait: { action }, ...extra };
 }
 
 // Demo scripts: a drag with the piece carried, a line between ports, clicks
@@ -70,7 +69,8 @@ const chapters = [
       watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }] }),
       watch('welcome', 'goal', null),
       watch('welcome', 'teach', null),
-      doStep('welcome', 'identifyDo', ui('.tut-identify-btn'), { kind: 'identify', on: true }, { demo: [{ click: ui('.tut-identify-btn') }], doneBubble: say('welcome', 'identifyDone') }),
+      doStep('welcome', 'identifyDo', ui('.tut-identify-btn'), { kind: 'identify', on: true }, { demo: [{ click: ui('.tut-identify-btn') }] }),
+      watch('welcome', 'identifyDone', null),
     ],
   },
   {
@@ -80,7 +80,8 @@ const chapters = [
       doStep('camera', 'orbitDo', null, { kind: 'camera', gesture: 'rotate' }, { demo: [{ mouse: 'rotate' }] }),
       doStep('camera', 'panDo', null, { kind: 'camera', gesture: 'pan' }, { demo: [{ mouse: 'pan' }] }),
       doStep('camera', 'zoomDo', null, { kind: 'camera', gesture: 'zoom' }, { demo: [{ mouse: 'zoom' }] }),
-      doStep('camera', 'frameDo', piece('home'), { kind: 'frame', piece: 'home' }, { demo: [{ click: piece('home'), double: true }], doneBubble: say('camera', 'frameDone'), donePause: READ_PAUSE_MS, result: [{ op: 'camera', home: true }] }),
+      doStep('camera', 'frameDo', piece('home'), { kind: 'frame', piece: 'home' }, { demo: [{ click: piece('home'), double: true }], result: [{ op: 'camera', home: true }] }),
+      watch('camera', 'frameDone', null),
     ],
   },
   {
@@ -172,7 +173,8 @@ const chapters = [
     steps: [
       watch('standing', 'hanging', piece('deck'), { accent: 'warn', scene: [{ op: 'place', piece: 'deck', cell: S.deckHanging.cell, rot: S.deckHanging.rot }, { op: 'camera', frame: 'deck' }] }),
       watch('standing', 'blocked', ui('#puzzleSubmit'), { accent: 'warn' }),
-      doStep('standing', 'fixDo', spot('deck', DECK_FIX), { kind: 'report', stable: true }, { demo: rightMove('deck', spot('deck', DECK_FIX)), ghost: spot('deck', DECK_FIX), scene: [{ op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }], allow: [{ kind: 'lift', piece: 'deck' }, { kind: 'move', piece: 'deck', cell: S.deck.cell }, { kind: 'turn', piece: 'deck' }, { kind: 'rotate', piece: 'deck' }, { kind: 'return', piece: 'deck' }], hint: hint('standing', 'fixHint'), doneBubble: say('standing', 'fixed', piece('home')), donePause: READ_PAUSE_MS, result: [{ op: 'move', piece: 'deck', cell: S.deck.cell, rot: S.deck.rot }] }),
+      doStep('standing', 'fixDo', spot('deck', DECK_FIX), { kind: 'report', stable: true }, { demo: rightMove('deck', spot('deck', DECK_FIX)), ghost: spot('deck', DECK_FIX), scene: [{ op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }], allow: [{ kind: 'lift', piece: 'deck' }, { kind: 'move', piece: 'deck', cell: S.deck.cell }, { kind: 'turn', piece: 'deck' }, { kind: 'rotate', piece: 'deck' }, { kind: 'return', piece: 'deck' }], hint: hint('standing', 'fixHint'), result: [{ op: 'move', piece: 'deck', cell: S.deck.cell, rot: S.deck.rot }] }),
+      watch('standing', 'fixed', piece('deck')),
     ],
   },
   {
@@ -184,7 +186,8 @@ const chapters = [
       watch('score', 'happy', card('r1')),
       watch('score', 'happyMeans', card('r1')),
       doStep('score', 'gardenDo', spot('garden', S.garden), { kind: 'place', piece: 'garden', cell: S.garden.cell }, { demo: carryTo(tray('garden'), spot('garden', S.garden)), ghost: spot('garden', S.garden), scene: [{ op: 'tray', set: { garden: 1 } }], allow: [{ kind: 'pick', piece: 'garden' }, { kind: 'turn', piece: 'garden' }], hint: hint('score', 'gardenHint'), result: [{ op: 'place', piece: 'garden', cell: S.garden.cell }] }),
-      doStep('score', 'checkDo', ui('#puzzleSubmit'), { kind: 'check', beaten: true }, { demo: [{ click: ui('#puzzleSubmit') }], allow: [{ kind: 'check' }], hint: hint('score', 'checkHint'), doneBubble: say('score', 'beaten', ui('#scoreTab')), donePause: READ_PAUSE_MS }),
+      doStep('score', 'checkDo', ui('#puzzleSubmit'), { kind: 'check', beaten: true }, { demo: [{ click: ui('#puzzleSubmit') }], allow: [{ kind: 'check' }], hint: hint('score', 'checkHint') }),
+      watch('score', 'beaten', ui('#scoreTab')),
     ],
   },
   {

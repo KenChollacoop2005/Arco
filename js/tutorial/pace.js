@@ -6,7 +6,18 @@ export const CAMERA_FULL_TURN_DEG = 90; // a turn this wide or more takes the lo
 export const DEMO_MAX_MS = 1500; // a ghost cursor demo lasts at most this long
 export const DEMO_SLACK_MS = 250; // demos plan this much under the limit for frame timing
 export const STEP_GAP_MS = 250; // a new box is fully in this long after its step starts showing
-export const DONE_PAUSE_MS = 680; // a finished hands-on step waits this long before moving on
+export const DONE_PAUSE_MS = 1200; // a finished hands-on step stays green this long before moving on
+export const READ_BASE_MS = 1200; // a read-only step's time before its text
+export const READ_MS_PER_CHAR = 45; // reading time per character of box text
+export const READ_MIN_MS = 1800; // shortest a read-only step stays up
+export const READ_MAX_MS = 5000; // longest a read-only step stays up
+export const COMFY_FACTOR = 1.5; // comfy reading multiplies a read-only step's time
+
+// Time a read-only step stays up for its text; the one timing formula
+export function readTime(text, comfy = false) {
+  const base = Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, READ_BASE_MS + (text || '').length * READ_MS_PER_CHAR));
+  return comfy ? Math.round(base * COMFY_FACTOR) : base;
+}
 
 const radians = (degrees) => (degrees * Math.PI) / 180;
 

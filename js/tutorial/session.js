@@ -9,6 +9,7 @@ import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 import { PANEL_SELECTORS, panelStates, stepPanels, stepTargets, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
 import { cameraEaseMs, clampDirection, orderShare, STEP_GAP_MS } from './pace.js';
+import { confettiPuff } from '../ui/confetti.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
@@ -26,6 +27,8 @@ const HIDE_TOLERANCE_MM = 1.5; // hits this close in front of a point still coun
 const DEMO_LEAD_MS = 190; // the demo starts this long after the box is in
 const WORK_PAD_PX = 36; // a demo path's area the box keeps clear
 const DROP_LIFT = 0.12; // a demo drops this share up a spot's height
+const DONE_PUFF = { ms: 600, white: 0 }; // the success puff: short and all green
+const DONE_GREEN = '#7fd58c'; // success green, as --tut-green
 
 // Convex hull of screen points, for outlines that follow a piece's silhouette
 function hullOf(points) {
@@ -59,6 +62,7 @@ export function createTutorialSession(app, hooks) {
   let current = null;
   let options = null;
   let shownVisit = -1;
+  let puffedVisit = -1;
   let token = 0;
   let demo = null;
   // show: the demo plays and the game waits; turn: the player acts
@@ -306,9 +310,9 @@ export function createTutorialSession(app, hooks) {
   function viewOf(state) {
     const step = state.step;
     const done = step.mode === 'do' && state.doneHere;
-    const shown = done && step.doneBubble ? step.doneBubble : step.bubble;
+    const shown = step.bubble;
     const focus = stepFocus(step);
-    const targets = done && step.doneBubble && step.doneBubble.at ? [step.doneBubble.at] : focus.targets;
+    const targets = focus.targets;
     const showing = step.mode === 'do' && !done && phase === 'show';
     const variant = done ? 'nice' : showing ? 'show' : step.mode === 'do' ? 'turn' : step.accent === 'warn' || step.accent === 'nice' ? step.accent : 'info';
     const action = step.wait && step.wait.action;
@@ -317,7 +321,8 @@ export function createTutorialSession(app, hooks) {
       variant,
       label: step.label || hooks.copy.labels[variant] || '',
       text: shown ? shown.text : '',
-      act: done || showing ? '' : step.act || '',
+      act: done ? step.done || hooks.copy.niceDefault : showing ? '' : step.act || '',
+      pinned: done,
       mouse: !done && action && action.kind === 'camera' ? action.gesture : null,
       keys: done ? [] : keysOf(step),
       counter: `${step.inChapter + 1}/${chapter.steps.length}`,
@@ -347,6 +352,10 @@ export function createTutorialSession(app, hooks) {
         if (demo) demo.stop();
         phase = 'turn';
         tutorGhost(null);
+        if (step.mode === 'do' && puffedVisit !== state.visit) {
+          puffedVisit = state.visit;
+          donePuff(step);
+        }
       }
       overlay.update(viewOf(state));
       return;
@@ -370,6 +379,14 @@ export function createTutorialSession(app, hooks) {
       if (phase === 'show') setTimeout(() => playDemo(step, mine), order + DEMO_LEAD_MS);
       else yourTurn(step, mine);
     });
+  }
+
+  // Green puff where the action landed: its last target, or the middle of the view
+  function donePuff(step) {
+    const targets = stepFocus(step).targets;
+    const rect = viewRect();
+    const at = (targets.length && pointOf(targets[targets.length - 1])) || { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    confettiPuff(at.x, at.y, [DONE_GREEN], DONE_PUFF);
   }
 
   // Screen point of a demo target: a UI centre, a scene anchor, a spot's footprint centre, a share of the free screen or an offset

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from './fakedom.js';
-import { createTutorialRun, flattenChapters, WATCH_MS } from '../js/tutorial/engine.js';
+import { createTutorialRun, flattenChapters } from '../js/tutorial/engine.js';
+import { READ_MAX_MS } from '../js/tutorial/pace.js';
 import { stepFocus, clickAllowed, stepPanels, panelStates, PANEL_SELECTORS } from '../js/tutorial/focus.js';
 import { stepPositions, nearestStep, stepEnd } from '../js/tutorial/timeline.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from '../js/tutorial/basics.js';
@@ -156,11 +157,11 @@ test('a timed step counts only once its box is shown', () => {
   const clock = fakeClock();
   const run = createTutorialRun({ chapters: BASICS_TUTORIAL.chapters, scene: fakeScene(), clock, waitForShow: true });
   run.start(0);
-  clock.tick(WATCH_MS * 4);
+  clock.tick(READ_MAX_MS * 4);
   assert.equal(run.state().index, 0, 'not shown yet, so it waits');
   assert.equal(run.shown(run.state().visit + 1), false, 'a stale show is ignored');
   assert.equal(run.shown(run.state().visit), true);
-  clock.tick(WATCH_MS * 4);
+  clock.tick(READ_MAX_MS * 4);
   assert.equal(run.state().index, 1);
 });
 

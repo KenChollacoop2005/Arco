@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTutorialRun, matchAction, stepAllows, flattenChapters, DONE_PAUSE_MS, WATCH_MS, COMFY_FACTOR, stepTime } from '../js/tutorial/engine.js';
+import { createTutorialRun, matchAction, stepAllows, flattenChapters, DONE_PAUSE_MS, COMFY_FACTOR, stepTime } from '../js/tutorial/engine.js';
+import { readTime } from '../js/tutorial/pace.js';
 
 // A scene of named pieces; ops add or remove them
 function fakeScene() {
@@ -219,9 +220,9 @@ test('pause holds timed steps; play resumes the time left', () => {
 });
 
 test('comfy reading stretches timed steps with a bubble only', () => {
-  assert.equal(stepTime({ bubble: { text: 'x' }, wait: { ms: 1000 } }, true), Math.round(1000 * COMFY_FACTOR));
+  assert.equal(stepTime({ bubble: { text: 'x' } }, true), Math.round(readTime('x') * COMFY_FACTOR));
   assert.equal(stepTime({ wait: { ms: 1000 } }, true), 1000);
-  assert.equal(stepTime({ bubble: { text: 'x' } }, false), WATCH_MS);
+  assert.equal(stepTime({ bubble: { text: 'x' } }, false), readTime('x'));
 });
 
 test('chapters report when finished, and the run ends after the last step', () => {
@@ -278,7 +279,7 @@ test('a final step holds: no timer ends it and Next is refused', () => {
   run.start();
   clock.tick(100);
   assert.equal(run.state().index, 1);
-  clock.tick(WATCH_MS * 10);
+  clock.tick(readTime('bye', true) * 10);
   assert.equal(run.state().index, 1);
   assert.equal(run.state().ended, false);
   assert.equal(run.state().canNext, false);

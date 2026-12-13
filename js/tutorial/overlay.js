@@ -202,6 +202,8 @@ export function createTutorialOverlay(hooks) {
   function drawBoxAndLeader(found, now) {
     const shape = layout(found);
     const { anchorPlace, size, lead, middle } = shape;
+    // A finished step's box stays where it is while it turns green
+    if (view.pinned && placed) Object.assign(placed, { width: size.width, height: size.height, middle });
     const stale = !placed || placed.width !== size.width || placed.height !== size.height || (middle && (!placed.middle || Math.hypot(middle.x - placed.middle.x, middle.y - placed.middle.y) > MOVE_AGAIN_PX)) || (!middle && placed.middle);
     if (stale) moveBox(spotFor(found, shape));
     if (!anchorPlace || !leaderFrom) {

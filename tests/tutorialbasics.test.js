@@ -70,9 +70,10 @@ test('twelve chapters: each opens by watching, every hands-on step waits on an a
 test('every box is short: two sentences at most, and each hands-on step names its exact action', () => {
   const MAX_TEXT = 90; // characters in one box
   const MAX_ACT = 50; // characters in the action line
+  const MAX_DONE = 24; // characters in the confirmation that replaces it
   for (const chapter of BASICS_TUTORIAL.chapters) {
     for (const step of chapter.steps) {
-      const texts = [step.bubble && step.bubble.text, step.doneBubble && step.doneBubble.text, step.hint].filter(Boolean);
+      const texts = [step.bubble && step.bubble.text, step.hint].filter(Boolean);
       for (const text of texts) {
         assert.ok(text.length <= MAX_TEXT, `${chapter.id}: ${text}`);
         assert.ok(text.split(/[.?!](?:\s|$)/).filter((part) => part.trim()).length <= 2, `${chapter.id}: ${text}`);
@@ -80,7 +81,8 @@ test('every box is short: two sentences at most, and each hands-on step names it
       }
       if (step.mode === 'do') {
         assert.ok(step.act && step.act.length <= MAX_ACT, `${chapter.id}: ${step.act}`);
-        assert.ok(step.doneBubble && step.doneBubble.text, `${chapter.id} has a Nice box`);
+        assert.ok(step.done && step.done.length <= MAX_DONE, `${chapter.id} has a short confirmation`);
+        assert.equal(step.doneBubble, undefined, `${chapter.id} has no separate Nice box`);
       }
     }
   }

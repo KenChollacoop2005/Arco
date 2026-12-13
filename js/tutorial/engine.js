@@ -1,11 +1,7 @@
 // Tutorial runner: chapters of steps, waits, input gates and a snapshot per step for rewind
-import { DONE_PAUSE_MS } from './pace.js';
+import { DONE_PAUSE_MS, COMFY_FACTOR, readTime } from './pace.js';
 
-export const WATCH_MS = 4200; // a watch step with no time of its own lasts at least this long
-export const READ_LEAD_MS = 1200; // focus order and a first look before reading starts
-export const READ_MS_PER_CHAR = 55; // reading time per character of box text
-export { DONE_PAUSE_MS };
-export const COMFY_FACTOR = 1.8; // comfy reading stretches timed steps that show a bubble
+export { DONE_PAUSE_MS, COMFY_FACTOR };
 export const ALWAYS_ALLOWED = ['camera', 'identify', 'select', 'hover']; // actions no step locks
 
 // Steps in order, each knowing its chapter
@@ -41,13 +37,11 @@ export function stepAllows(step, action) {
   return (step.allow || []).some((pattern) => matchAction(pattern, action));
 }
 
-// Time a timed step runs, stretched for comfy reading when it shows a bubble
+// Time a read-only step stays up: its text's reading time; a held step waits for a button
 export function stepTime(step, comfy) {
-  // A step held open waits for a button, never for time
   if (step.wait && step.wait.ms === Infinity) return Infinity;
-  const reading = step.bubble && step.bubble.text ? READ_LEAD_MS + step.bubble.text.length * READ_MS_PER_CHAR : 0;
-  const base = step.wait && Number.isFinite(step.wait.ms) ? step.wait.ms : Math.max(WATCH_MS, reading);
-  return comfy && step.bubble ? Math.round(base * COMFY_FACTOR) : base;
+  if (step.wait && Number.isFinite(step.wait.ms)) return step.wait.ms; // fixed time, for engine tests only
+  return readTime(step.bubble ? step.bubble.text : '', comfy);
 }
 
 const realClock = { now: () => Date.now(), setTimeout: (callback, ms) => setTimeout(callback, ms), clearTimeout: (handle) => clearTimeout(handle) };
@@ -164,7 +158,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     doneHere = true;
     tell();
     if (!playing) return;
-    if (step.mode === 'do') startTimer(step.donePause || DONE_PAUSE_MS, () => advance());
+    if (step.mode === 'do') startTimer(DONE_PAUSE_MS, () => advance());
     else advance();
   }
 
