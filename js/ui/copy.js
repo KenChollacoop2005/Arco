@@ -188,6 +188,8 @@ export const COPY = {
   outputHeightDown: 'Height: floor {floor}, {delta}',
   outputHeightLevel: 'Height: floor {floor}, standard',
   outputRelay: 'Relay: reach {reach}, carries {carries}',
+  outputPipeReach: 'Pipes: head {head}, {bends} bends', // draft
+  outputWireReach: 'Wires: {cells} cells, {bends} bends', // draft
   passPower: 'Pass-through (power)',
   passWater: 'Pass-through (water)',
   portCardKinds: { 'power-source': 'Power source', 'power-relay': 'Power relay', power: 'Power', 'water-source': 'Water source', 'water-out': 'Water out', 'water-in': 'Water in', line: 'Line hook' },

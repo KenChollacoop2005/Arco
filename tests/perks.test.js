@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
+import { ARCOLOGY_SOURCE_LINES,
   PERKS, PERK_DRAW, PERK_SCALE, PERK_LUCK_REPEAT, MENTOR_LIMIT, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS,
   ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, AMENITY_FUNCTIONS, AMENITY_STRENGTH, AMENITY_FUNCTION_CHANCE, SPECIAL_MODULES, SPECIAL_CHANCE, PREFERENCE_HAPPY,
   PREFERENCE_BOOST, HOME_DEMAND_FLOOR, WATER_SOURCES, GRAVITY_HEAD, PIECE_ID_BASE, OFFER_BASE, DELIVERY_CHANCE, DELIVERY_RARITY_ODDS,
@@ -337,7 +337,7 @@ test('fx: Arcology base stats, perk head and reach reach the solvers and the dra
   assert.equal(headAt([pump], [], { module: PUMP.id }).head, ARCOLOGY_PUMP_HEAD.smallpump + baseValues('plumber').head);
   assert.equal(headAt([tank], [], { module: TANK.id }).gravity, true);
   const [lifted] = attachFx([{ ...TANK }], effectsOf('hydrologist'));
-  assert.deepEqual(headAt([lifted], [], { module: TANK.id }), { head: GRAVITY_HEAD, gravity: false }, 'a lifted source may climb');
+  assert.deepEqual(headAt([lifted], [], { module: TANK.id }), { head: ARCOLOGY_SOURCE_LINES.high.head, gravity: false }, 'a lifted source may climb, at its tier head (Run T6A)');
   // Bends and budgets from the start
   const zigzag = [[0, 0, 0], [25, 0, 0], [25, 25, 0], [50, 25, 0], [50, 50, 0], [75, 50, 0], [75, 75, 0]];
   assert.equal(lineTotals('power', zigzag, { used: 0 }).reason, 'too-many-bends');

@@ -119,3 +119,32 @@ test('every supply piece keeps its ports on the plinth and stacked on a module',
     }
   }
 });
+
+test('Run T6A: each supply tier reaches a little further, in the Arcology only', async () => {
+  const { gravityHead, wireBudget, tierBends } = await import('../js/core/fx.js');
+  const { rolesOf } = await import('../js/core/water.js');
+  const { headAt } = await import('../js/core/drawn.js');
+  const { GRAVITY_HEAD, WIRE_BUDGET_CELLS } = await import('../js/config.js');
+  const ruled = (id) => ({ ...basicById(id).variant, id: PIECE_ID_BASE, x: 0, y: 0, z: 0, rot: 0, fx: { arc, power: 0, budget: 0, head: 0, supply: 0, bends: { power: 0, water: 0 }, baseBudget: 5, heads: {} } });
+  const water = { scrapwater: [3, 6], cistern: [4, 7], water: [5, 8] };
+  for (const [id, [head, bends]] of Object.entries(water)) {
+    const piece = ruled(id);
+    assert.equal(gravityHead(piece), head, `${id} head`);
+    assert.equal(6 + tierBends(piece, 'water'), bends, `${id} pipe bends`);
+    assert.equal(rolesOf(piece, null).find((role) => role.kind === 'source').still, head, `${id} solver head`);
+    assert.equal(headAt([piece], [], { module: piece.id }).head, head, `${id} head at its outlet`);
+  }
+  const power = { scrapsolar: [5, 4], solararray: [7, 6], power: [9, 8] };
+  for (const [id, [cells, bends]] of Object.entries(power)) {
+    const piece = ruled(id);
+    assert.equal(wireBudget(piece), cells, `${id} wire cells`);
+    assert.equal(4 + tierBends(piece, 'power'), bends, `${id} wire bends`);
+    assert.equal(powerRole(piece).reach, cells, `${id} solver reach`);
+  }
+  for (const id of ['cistern', 'water', 'solararray', 'power']) {
+    const plain = { ...basicById(id).variant, id: PIECE_ID_BASE, x: 0, y: 0, z: 0, rot: 0 };
+    assert.equal(gravityHead(plain), GRAVITY_HEAD, `${id} outside the Arcology`);
+    assert.equal(wireBudget(plain), WIRE_BUDGET_CELLS, `${id} wire outside the Arcology`);
+    assert.equal(tierBends(plain, 'water') + tierBends(plain, 'power'), 0, `${id} bends outside the Arcology`);
+  }
+});

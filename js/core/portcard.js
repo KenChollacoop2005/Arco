@@ -1,4 +1,4 @@
-import { GRAVITY_HEAD } from '../config.js';
+import { stillHead } from './water.js';
 import { FAMILIES } from './catalog.js';
 import { portSkin } from './portview.js';
 import { heightBonus } from './power.js';
@@ -38,7 +38,7 @@ function facts(skin, port, services, instance) {
   if (skin === 'water-source') {
     const node = nodeOf(water.nodes, (entry) => ['source', 'pump'].includes(entry.kind));
     if (!node) return [];
-    const head = node.head === null || node.head === undefined ? GRAVITY_HEAD : node.head;
+    const head = node.head === null || node.head === undefined ? stillHead(node) : node.head;
     return [{ key: 'units', value: round(node.supply), unit: 'units' }, { key: 'head', value: head, gravity: node.head === null || node.head === undefined }];
   }
   if (skin === 'water-in') {

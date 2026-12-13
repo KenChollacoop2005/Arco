@@ -851,6 +851,11 @@ export const ARCOLOGY_SCRAPPY_BRICKS = 3; // draft: Bricks of a scrappy source
 export const ARCOLOGY_MID_SUPPLY = 3; // draft: units a solar array or rain cistern supplies (the array gains the solar height bonus)
 export const ARCOLOGY_MID_BRICKS = 7; // draft: Bricks of a mid tier source
 export const ARCOLOGY_HIGH_SUPPLY = 8; // draft: units the generator room or water main supplies
+export const ARCOLOGY_SOURCE_LINES = {
+  scrappy: { head: 3, pipeBends: 6, wire: 5, wireBends: 4 },
+  mid: { head: 4, pipeBends: 7, wire: 7, wireBends: 6 },
+  high: { head: 5, pipeBends: 8, wire: 9, wireBends: 8 },
+}; // draft: Arcology source line limits by tier: pipe head and bends, wire cells and bends
 export const ARCOLOGY_CORE_SEARCH = 6; // rings searched for a free Core cell in an older Arcology
 export const ARCOLOGY_CORE_TRIES = 8; // free cells an older Arcology's Core is tried on before the best is kept
 

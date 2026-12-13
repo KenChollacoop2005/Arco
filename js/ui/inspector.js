@@ -13,6 +13,7 @@ import { pairKey } from '../core/wiring.js';
 import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
+import { tierLines } from '../core/fx.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
@@ -247,6 +248,7 @@ function supplyNotes(variant, flows, homes = true) {
 function outputBlock(variant, flows, arcology = false, homes = true) {
   const { power, water, relay } = serviceOutput(variant, flows);
   const notes = arcology ? supplyNotes(variant, flows, homes) : [];
+  const tier = arcology ? tierLines(variant) : null;
   if (!power && !water && !relay && notes.length === 0) return null;
   const block = node('div', 'output');
   const main = (icon, text) => {
@@ -258,6 +260,7 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
     main('bolt', `${COPY.outputLabel} ${amount(power.supply)}`);
     // The Arcology fixes each source's supply, so height adds nothing there
     if (power.height && !arcology) block.append(node('p', 'output-note', heightText(power.height)));
+    if (tier) block.append(node('p', 'output-note', fillIn(COPY.outputWireReach, { cells: tier.wire, bends: tier.wireBends })));
   }
   if (water) {
     if (water.supply > 0) main('drop', `${COPY.outputLabel} ${amount(water.supply)}`);
@@ -265,6 +268,7 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
     const head = water.head === null ? '' : `${COPY.outputHead} ${water.head}`;
     if (head && water.supply > 0) block.append(node('p', 'output-note', head));
     else if (head) main('drop', head);
+    if (tier) block.append(node('p', 'output-note', fillIn(COPY.outputPipeReach, { head: tier.head, bends: tier.pipeBends })));
   }
   if (relay) main('bolt', fillIn(COPY.outputRelay, { reach: relay.reach, carries: relay.carries }));
   for (const text of notes) block.append(node('p', 'output-note output-supply', text));

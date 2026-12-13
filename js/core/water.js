@@ -7,7 +7,7 @@ import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
 import { plotBeds } from './plots.js';
-import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand, plotDemand, coreUnits } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, sourceUnits, slotDemand, plotDemand, coreUnits, gravityHead, sourceLines } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -130,7 +130,7 @@ export function solveWater({ nodes: given, links }) {
     }
     // Head: a pump resets it, a merge keeps the lowest
     const flows = arrivals.get(node.id).filter((arrival) => arrival.units > 0);
-    if (own > 0 && node.kind !== 'pump') flows.push({ head: node.head === null || node.head === undefined ? GRAVITY_HEAD : node.head, gravity: node.head === null || node.head === undefined, units: own });
+    if (own > 0 && node.kind !== 'pump') flows.push({ head: node.head === null || node.head === undefined ? stillHead(node) : node.head, gravity: node.head === null || node.head === undefined, units: own });
     let head = 0;
     let gravity = true;
     if (node.kind === 'pump') {
@@ -213,6 +213,12 @@ export function consumerStatus(node, solved, inLinks, noLink) {
   return report;
 }
 
+// Head of a node's gravity water: its tier's, else the world's
+export const stillHead = (node) => (node.still === undefined ? GRAVITY_HEAD : node.still);
+
+// A tiered Arcology source's gravity head, kept on its node
+const tierStill = (instance) => (sourceLines(instance) ? { still: gravityHead(instance) } : {});
+
 // A source with its own head (the Arcology Core, a lifted source) pushes like a pump
 const pushed = (node) => node.kind === 'source' && node.head !== null && node.head !== undefined;
 
@@ -235,10 +241,10 @@ export function rolesOf(instance, powered, extra = {}) {
     roles.push({ kind: 'pump', supply: own + fx.supply, head: pumpHead(instance, pump), throughput, row: pump });
   } else if (SOURCE_FAMILIES[instance.family]) {
     // A lifted source pushes like a pump at gravity head, so it may climb a story
-    roles.push({ kind: 'source', supply: units(SOURCE_FAMILIES[instance.family]) + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: SOURCE_FAMILIES[instance.family] });
+    roles.push({ kind: 'source', supply: units(SOURCE_FAMILIES[instance.family]) + fx.supply, head: fx.lift ? gravityHead(instance) : null, ...tierStill(instance), row: SOURCE_FAMILIES[instance.family] });
   } else if (arcOf(instance) && isBasicTank(instance)) {
     // The Arcology's basic tank is a paid, finite source
-    roles.push({ kind: 'source', supply: units('tank') + fx.supply, head: fx.lift ? GRAVITY_HEAD : null, row: 'tank' });
+    roles.push({ kind: 'source', supply: units('tank') + fx.supply, head: fx.lift ? gravityHead(instance) : null, ...tierStill(instance), row: 'tank' });
   } else if (STORE_FAMILIES[instance.family]) {
     // Tanks and springs pass water on and make none
     roles.push({ kind: 'main', supply: 0, head: null });
@@ -376,7 +382,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
   // Trickle off: surplus stays unused, nothing falls
   for (const node of nodes) node.spill = !TRICKLE_ON ? [] : spillOf(world, node, node.members.map((id) => byId.get(id)), consumerAt, context);
   // Estimated water and head at each node while building
-  const estimate = new Map(nodes.map((node) => [node.id, { units: node.kind === 'source' ? node.supply : node.kind === 'pump' ? node.supply : 0, head: node.kind === 'pump' || pushed(node) ? node.head : GRAVITY_HEAD, gravity: node.kind !== 'pump' && !pushed(node), used: 0, entry: null }]));
+  const estimate = new Map(nodes.map((node) => [node.id, { units: node.kind === 'source' ? node.supply : node.kind === 'pump' ? node.supply : 0, head: node.kind === 'pump' || pushed(node) ? node.head : stillHead(node), gravity: node.kind !== 'pump' && !pushed(node), used: 0, entry: null }]));
   const links = [];
   const downstream = (from, to) => {
     const seen = new Set([to]);

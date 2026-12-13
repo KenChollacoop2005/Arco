@@ -1,4 +1,4 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY } from '../config.js';
+import { WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, GRAVITY_HEAD, ARCOLOGY_SOURCE_LINES, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY } from '../config.js';
 import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
@@ -16,7 +16,8 @@ export function pumpHead(instance, pump) {
 // Drawn wire budget from a source or relay, cells
 export function wireBudget(instance) {
   const fx = fxOf(instance);
-  return (fx.baseBudget === null ? WIRE_BUDGET_CELLS : fx.baseBudget) + fx.budget;
+  const tier = sourceLines(instance);
+  return (tier ? tier.wire : fx.baseBudget === null ? WIRE_BUDGET_CELLS : fx.baseBudget) + fx.budget;
 }
 
 // Demand after cuts and additions; a home never needs less than the floor
@@ -55,6 +56,26 @@ export const basicSourceId = (instance) => (instance && SOURCES.find((entry) => 
 export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]));
 // A mid tier basic source (solar array, rain cistern)
 export const isMidSource = (instance) => !!instance && !!(ARCOLOGY_BASIC.find((entry) => entry.id === basicSourceId(instance)) || {}).mid;
+
+// Line limits of an Arcology basic source by its tier, or null
+export const sourceLines = (instance) => (arcOf(instance) ? tierLines(instance) : null);
+
+// Line limits of a basic source's tier, read from the piece alone (Arcology screens only)
+export function tierLines(instance) {
+  if (isScrappy(instance)) return ARCOLOGY_SOURCE_LINES.scrappy;
+  if (isMidSource(instance)) return ARCOLOGY_SOURCE_LINES.mid;
+  return HIGH_IDS.includes(basicSourceId(instance)) ? ARCOLOGY_SOURCE_LINES.high : null;
+}
+
+// Head of a gravity source's water: its tier's in the Arcology, else the world's
+export const gravityHead = (instance) => (sourceLines(instance) || { head: GRAVITY_HEAD }).head;
+
+// Extra bends a source's tier gives lines that end on it
+export function tierBends(instance, type) {
+  const tier = sourceLines(instance);
+  if (!tier) return 0;
+  return type === 'water' ? tier.pipeBends - PIPE_BENDS : type === 'power' ? tier.wireBends - WIRE_BENDS : 0;
+}
 
 // Units a source supplies: the Arcology's fixed number when it sets one, else the world's own
 // rise: the solar height bonus, which a mid tier solar array keeps

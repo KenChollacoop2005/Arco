@@ -2,7 +2,7 @@ import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SOURCE_BRICKS,
-  ARCOLOGY_WATER_SUPPLY,
+  ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SOURCE_LINES,
 } from '../config.js';
 import { rarityTag } from './residentcard.js';
 
@@ -144,7 +144,20 @@ function skinsScene() {
   return scene;
 }
 
-const EXTRAS = { residents: rentTable, bricks: bricksScene, perks: perksScene, skins: skinsScene }; // drawing under each card
+const TIER_PIECES = [['scrapwater', 'scrappy', 'water'], ['cistern', 'mid', 'water'], ['water', 'high', 'water'], ['scrapsolar', 'scrappy', 'power'], ['solararray', 'mid', 'power'], ['power', 'high', 'power']]; // supply card rows: piece, tier, line kind
+
+// Line reach of each supply tier under the supply card
+function tierTable() {
+  const table = node('dl', 'arcology-help-table');
+  for (const [id, tier, kind] of TIER_PIECES) {
+    const lines = ARCOLOGY_SOURCE_LINES[tier];
+    const reach = kind === 'water' ? fill(COPY.outputPipeReach, { head: lines.head, bends: lines.pipeBends }) : fill(COPY.outputWireReach, { cells: lines.wire, bends: lines.wireBends });
+    table.append(node('dt', '', COPY.arcologyBasicNames[id]), node('dd', '', reach));
+  }
+  return table;
+}
+
+const EXTRAS = { residents: rentTable, supply: tierTable, bricks: bricksScene, perks: perksScene, skins: skinsScene }; // drawing under each card
 
 // How the Arcology works: a short card sheet; onClose runs once it shuts
 export function openArcologyHelp({ onClose = null } = {}) {
