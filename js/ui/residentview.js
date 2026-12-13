@@ -222,8 +222,9 @@ function needChips(record, evaluation, placed, supply = null) {
     chip.dataset.need = need;
     const detail = traitDetail('need', { id: need });
     if (judged) {
-      chip.title = reasonText(judged.reason);
-      reasons.push(`${label}: ${reasonText(judged.reason)}`);
+      const why = COPY.reasons[`${need}:${judged.reason}`] || reasonText(judged.reason);
+      chip.title = why;
+      reasons.push(`${label}: ${why}`);
     } else if (detail) reasons.push(`${label}: ${detail}`);
     line.append(chip);
   });
