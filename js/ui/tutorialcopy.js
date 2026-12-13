@@ -51,13 +51,13 @@ export const TUTOR_COPY = {
   chapters: {
     welcome: {
       title: 'Welcome',
-      daily: 'Each day, the Daily gives you a site and a few residents.',
-      goal: 'House everyone happily and beat par. A new puzzle comes tomorrow.',
-      teach: "We'll build one small puzzle together. Watch each idea, then try it.",
+      hello: "Let's build one small puzzle together.",
+      teach: 'Watch each idea, then try it.',
       identifyDo: 'Identify tells you what anything on screen is.',
-      identifyDone: 'Use Identify any time you are not sure what something is.',
-      acts: { identifyDo: 'Press Q, or the Identify button' },
-      nice: { identifyDo: 'Identify: on' },
+      identHover: 'Hover anything to learn what it is.',
+      identifyDone: 'Press Q any time you are not sure what something is.',
+      acts: { identifyDo: 'Press Q, or the Identify button', identHover: "Press Q when you're done" },
+      nice: { identifyDo: 'Identify: on', identHover: 'Got it' },
     },
     camera: {
       title: 'Camera',
@@ -75,6 +75,7 @@ export const TUTOR_COPY = {
       plinth: 'This round plinth is the site.',
       grid: 'Pieces sit on a grid of square cells. They stack up in floors.',
       sitePieces: 'Some pieces are on the site from the start.',
+      chips: { site: "part of today's site; moving it costs points", anchor: 'fixed in place' },
       anchors: 'Pieces on the ground hold the site up. They cannot move.',
       canMove: 'Pieces higher up, like this one, can move.',
       moveCost: 'Moving one costs {siteMove} point. Sending one back to the tray costs {demolition}.',

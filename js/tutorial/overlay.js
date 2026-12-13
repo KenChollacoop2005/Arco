@@ -76,7 +76,8 @@ export function createTutorialOverlay(hooks) {
   const keys = node('div', 'tut-box-keys');
   const hint = node('p', 'tut-box-hint');
   const actions = node('div', 'tut-box-actions');
-  main.append(text, act, hint, actions);
+  const chips = node('div', 'tut-box-chips');
+  main.append(text, chips, act, hint, actions);
   side.append(count, mouse, keys);
   body.append(main, side);
   box.append(head, body);
@@ -132,6 +133,14 @@ export function createTutorialOverlay(hooks) {
       }));
     }
     keys.hidden = !(next.keys && next.keys.length);
+    chips.replaceChildren(...(next.chips || []).map((entry) => {
+      const row = node('p', 'tut-box-chip');
+      const chip = node('span', `anchor-chip${entry.kind === 'site' ? ' site-chip' : ''}`);
+      chip.textContent = entry.label;
+      row.append(chip, document.createTextNode(` ${entry.line}`));
+      return row;
+    }));
+    chips.hidden = !(next.chips && next.chips.length);
     act.textContent = next.act;
     act.hidden = !next.act;
     actions.replaceChildren();
@@ -226,7 +235,8 @@ export function createTutorialOverlay(hooks) {
     })();
     if (still) checkedAt = now;
     if (resized || (still && (drifted || covering))) moveBox(spotFor(found, shape));
-    if (!anchorPlace || !leaderFrom) {
+    const leaderEnd = anchorPlace ? anchorPlace.anchor || { x: (anchorPlace.rect.left + anchorPlace.rect.right) / 2, y: (anchorPlace.rect.top + anchorPlace.rect.bottom) / 2 } : null;
+    if (!anchorPlace || !leaderFrom || held || (hooks.noLeader && hooks.noLeader(leaderEnd))) {
       leader.setAttribute('visibility', 'hidden');
       dot.setAttribute('visibility', 'hidden');
       return;

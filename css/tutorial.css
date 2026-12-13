@@ -125,6 +125,10 @@
   color: var(--tut-accent);
 }
 .tut-box-hint[hidden] { display: none; }
+.tut-box-chips { margin: 8px 0 0; }
+.tut-box-chips[hidden] { display: none; }
+.tut-box-chip { margin: 4px 0 0; font: 400 14px/1.4 var(--font-ui); color: var(--tut-text-soft); }
+.tut-box-chip .anchor-chip { padding: 1px 6px; color: var(--ink); background: var(--paper); border-color: var(--paper); } /* the game's own tag chip, on paper so it reads on the dark box */
 .tut-box.has-actions { pointer-events: auto; }
 .tut-box-actions { display: flex; gap: 8px; margin-top: 12px; }
 /* Show, then do: the ghost cursor, its dashed path, clicks and keys */
@@ -440,6 +444,7 @@
 .tut-identify .tut-title { top: 40px; pointer-events: auto; }
 .tut-identify .stage canvas { filter: brightness(0.82) saturate(0.85); }
 .tut-overlay.is-held { visibility: hidden; }
+.tut-overlay.is-held :is(.tut-overlay-svg, .tut-box) { display: none; } /* svg parts carry their own visibility, so hide them outright */
 .tut-ident-ring { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .tut-ident-ring path { fill: none; stroke: var(--tut-blue); stroke-width: 2.5; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(159, 208, 255, 0.8)); }
 .tut-ident {

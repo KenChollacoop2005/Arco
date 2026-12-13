@@ -88,21 +88,32 @@ export function createTutorialChrome(session, hooks) {
   bar.append(comfyWrap);
   document.body.append(title, bar);
 
-  // Identify pauses the run while it is on
+  // Identify pauses the run and holds the box while it is on, except on the steps about Identify
   let playingBefore = false;
+  let pausedByIdentify = false;
   const identify = createIdentify({
     ...hooks.identify,
     copy,
+    found: (found) => hooks.found && hooks.found(found),
     changed(on) {
       identifyButton.setAttribute('aria-pressed', String(on));
-      if (hooks.onIdentify) hooks.onIdentify(on);
       const run = session.run();
-      if (!run) return;
+      if (!run) {
+        if (hooks.onIdentify) hooks.onIdentify(false);
+        return;
+      }
+      const wasIdentStep = hooks.keepsRun && hooks.keepsRun();
       run.notify({ kind: 'identify', on });
-      if (on) {
+      const keep = on && wasIdentStep;
+      if (hooks.onIdentify) hooks.onIdentify(on && !keep);
+      if (on && !keep) {
         playingBefore = run.state().playing;
+        pausedByIdentify = true;
         run.pause();
-      } else if (playingBefore) run.play();
+      } else if (!on && pausedByIdentify) {
+        pausedByIdentify = false;
+        if (playingBefore) run.play();
+      }
     },
   });
 

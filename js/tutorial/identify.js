@@ -120,6 +120,7 @@ export function createIdentify(hooks) {
     card.hidden = !found;
     outline(found);
     if (!found) return;
+    if (hooks.found) hooks.found(found);
     name.textContent = found.name;
     line.textContent = found.line;
     const width = card.offsetWidth;

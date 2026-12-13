@@ -1,5 +1,6 @@
 import { POINTS, WIRE_BUDGET_CELLS } from '../config.js';
 import { TUTOR_COPY } from '../ui/tutorialcopy.js';
+import { COPY } from '../ui/copy.js';
 import { BASICS_PUZZLE, BASICS_NAMES, BASICS_SPOTS, BASICS_LINES } from './basicspuzzle.js';
 
 export const BASICS_ID = 'basics'; // saved progress key for this tutorial
@@ -44,7 +45,8 @@ function doStep(chapter, key, focus, action, extra = {}) {
   const copy = TUTOR_COPY.chapters[chapter];
   const act = copy.acts && copy.acts[key] ? fill(copy.acts[key]) : '';
   const done = copy.nice && copy.nice[key] ? fill(copy.nice[key]) : TUTOR_COPY.niceDefault;
-  return { mode: 'do', focus, bubble: say(chapter, key), act, done, wait: { action }, ...extra };
+  const { also, ...rest } = extra;
+  return { mode: 'do', focus, bubble: say(chapter, key), act, done, wait: also ? { action, also } : { action }, ...rest };
 }
 
 // Demo scripts: a drag with the piece carried, a line between ports, clicks
@@ -66,10 +68,10 @@ const chapters = [
   {
     id: 'welcome',
     steps: [
-      watch('welcome', 'daily', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }] }),
-      watch('welcome', 'goal', null),
+      watch('welcome', 'hello', null, { scene: [{ op: 'site', add: ['home'] }, { op: 'residents', add: ['r1'] }, { op: 'camera', home: true }, { op: 'drawer', id: 'buildDrawer', open: false }] }),
       watch('welcome', 'teach', null),
       doStep('welcome', 'identifyDo', ui('.tut-identify-btn'), { kind: 'identify', on: true }, { demo: [{ click: ui('.tut-identify-btn') }] }),
+      doStep('welcome', 'identHover', piece('home'), { kind: 'ident-hover', piece: 'home' }, { demo: [{ to: piece('home') }], also: { kind: 'identify', on: false } }),
       watch('welcome', 'identifyDone', null),
     ],
   },
@@ -89,7 +91,7 @@ const chapters = [
     steps: [
       watch('site', 'plinth', { plinth: true }, { scene: [{ op: 'camera', home: true }] }),
       watch('site', 'grid', { plinth: true }),
-      watch('site', 'sitePieces', [piece('podium'), piece('home')], { scene: [{ op: 'site', add: ['podium', 'relay'] }] }),
+      watch('site', 'sitePieces', [piece('podium'), piece('home')], { scene: [{ op: 'site', add: ['podium', 'relay'] }], chips: [{ label: COPY.siteChip, kind: 'site', line: TUTOR_COPY.chapters.site.chips.site }, { label: COPY.anchorChip, kind: 'anchor', line: TUTOR_COPY.chapters.site.chips.anchor }] }),
       watch('site', 'anchors', piece('podium')),
       watch('site', 'canMove', piece('relay')),
       watch('site', 'moveCost', piece('relay')),

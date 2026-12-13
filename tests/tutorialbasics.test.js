@@ -5,7 +5,7 @@ import { installFakeDom } from './fakedom.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { BASICS_PUZZLE, BASICS_ANSWER, BASICS_LINES, BASICS_NAMES, BASICS_SPOTS } from '../js/tutorial/basicspuzzle.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from '../js/tutorial/basics.js';
-import { flattenChapters, chapterStarts, createTutorialRun, stepTime } from '../js/tutorial/engine.js';
+import { flattenChapters, chapterStarts, createTutorialRun, stepTime, stepText } from '../js/tutorial/engine.js';
 import { READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS } from '../js/tutorial/pace.js';
 import { BASICS_PROGRESS_KEY, readProgress, markChapter, markFinished, markOffered, offerDue, resumeStep, markLessonStarted, markLessonDone, lessonState, lessonResume } from '../js/tutorial/progress.js';
 
@@ -257,9 +257,25 @@ test('every read-only lesson step times by its own text, never a fixed length', 
       if (step.final) continue;
       assert.ok(!step.wait || step.wait.ms === undefined, `${chapter.id}: ${step.bubble.text} has a fixed time`);
       const time = stepTime(step, false);
-      assert.equal(time, Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, READ_BASE_MS + step.bubble.text.length * READ_MS_PER_CHAR)));
+      assert.equal(time, Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, READ_BASE_MS + stepText(step).length * READ_MS_PER_CHAR)));
       assert.equal(stepTime(step, true), Math.round(time * COMFY_FACTOR));
     }
   }
   assert.deepEqual([READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS], [1200, 45, 1800, 5000, 1.5, 1200]);
+});
+
+test('Lesson 1: two short welcome boxes, an Identify hover step that waits, and the site tags in the site box', () => {
+  const welcome = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'welcome').steps;
+  const opening = welcome.filter((step) => step.mode === 'watch').slice(0, 2);
+  assert.equal(welcome.indexOf(opening[1]), 1, 'two welcome boxes come first');
+  for (const step of opening) assert.ok(step.bubble.text.length < 70, step.bubble.text);
+  const hover = welcome.find((step) => step.wait && step.wait.action && step.wait.action.kind === 'ident-hover');
+  assert.equal(hover.bubble.text, 'Hover anything to learn what it is.');
+  assert.equal(hover.act, "Press Q when you're done");
+  assert.deepEqual(hover.wait.also, { kind: 'identify', on: false }, 'Q also finishes it');
+  assert.equal(hover.wait.ms, undefined, 'it waits for its trigger');
+  const site = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'site').steps;
+  const tagged = site.filter((step) => step.chips);
+  assert.equal(tagged.length, 1, 'the tags sit in one existing box');
+  assert.deepEqual(tagged[0].chips.map((chip) => chip.kind), ['site', 'anchor']);
 });

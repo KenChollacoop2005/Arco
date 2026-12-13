@@ -28,20 +28,26 @@ export function matchAction(pattern, action) {
   });
 }
 
+// A step's wait matches its action, or its other trigger when it has one
+const waitMatches = (wait, action) => !!wait && ((!!wait.action && matchAction(wait.action, action)) || (!!wait.also && matchAction(wait.also, action)));
+
 // Whether a step lets an action through: always-allowed kinds, its wait, or its allow list
 export function stepAllows(step, action) {
   if (!step || !action) return false;
   if (ALWAYS_ALLOWED.includes(action.kind)) return true;
   if (step.mode !== 'do') return false;
-  if (step.wait && step.wait.action && matchAction(step.wait.action, action)) return true;
+  if (waitMatches(step.wait, action)) return true;
   return (step.allow || []).some((pattern) => matchAction(pattern, action));
 }
+
+// Everything a step's box gives to read: its text and any tag lines under it
+export const stepText = (step) => [step.bubble ? step.bubble.text : '', ...(step.chips || []).map((chip) => `${chip.label} ${chip.line}`)].filter(Boolean).join(' ');
 
 // Time a read-only step stays up: its text's reading time; a held step waits for a button
 export function stepTime(step, comfy) {
   if (step.wait && step.wait.ms === Infinity) return Infinity;
   if (step.wait && Number.isFinite(step.wait.ms)) return step.wait.ms; // fixed time, for engine tests only
-  return readTime(step.bubble ? step.bubble.text : '', comfy);
+  return readTime(stepText(step), comfy);
 }
 
 const realClock = { now: () => Date.now(), setTimeout: (callback, ms) => setTimeout(callback, ms), clearTimeout: (handle) => clearTimeout(handle) };
@@ -218,7 +224,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
     notify(action) {
       const step = current();
       if (!step || ended || step.mode !== 'do' || doneHere || !step.wait || !step.wait.action) return false;
-      if (!matchAction(step.wait.action, action)) return false;
+      if (!waitMatches(step.wait, action)) return false;
       complete(index);
       return true;
     },

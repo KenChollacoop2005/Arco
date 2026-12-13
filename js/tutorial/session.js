@@ -14,6 +14,7 @@ import { confettiPuff } from '../ui/confetti.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
+const IDENTIFY_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']; // stopped first, on the window, while Identify is on
 const SAFE_SIDE_PX = 8; // boxes keep this far from the frame
 const CUT_PAD_PX = 8; // a UI cut-out reaches this far past its target
 const PORT_RING_PX = 14; // ring radius round a port tip
@@ -228,6 +229,10 @@ export function createTutorialSession(app, hooks) {
     const bar = shownRect('.tut-bar');
     return { left: rect.left + SAFE_SIDE_PX, right: rect.right - SAFE_SIDE_PX, top: rect.top + SAFE_SIDE_PX, bottom: (bar ? bar.top : rect.bottom) - SAFE_SIDE_PX };
   }
+  // Leaders never run into the tutorial's own frame: the bar with the timeline, the title, Comfy
+  function noLeader(point) {
+    return ['.tut-bar', '.tut-title', '.tut-comfy'].map(shownRect).some((rect) => rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom);
+  }
   // Screen a box must leave free: the frame and every game panel on screen
   function avoid() {
     const rects = ['.tut-title', '.tut-bar', '.tut-comfy'].map(shownRect);
@@ -294,6 +299,9 @@ export function createTutorialSession(app, hooks) {
     return [...stepFocus(step).targets, ...fromDemo.filter((target) => !stepFocus(step).targets.some((known) => JSON.stringify(known) === JSON.stringify(target)))];
   }
 
+  // A hands-on step about Identify itself: Identify keeps the run going and its box up
+  const identStep = (step) => !!step && step.mode === 'do' && !!step.wait && [step.wait.action, step.wait.also].some((pattern) => pattern && ['identify', 'ident-hover'].includes(pattern.kind));
+
   // Pieces a spot rests on: modules whose top is the spot's floor under its cells
   function underSpot(spot) {
     const instance = scene.spotInstance(spot);
@@ -326,7 +334,7 @@ export function createTutorialSession(app, hooks) {
   function keysOf(step) {
     if (step.mode !== 'do') return [];
     const keys = (step.demo || []).filter((move) => move.key).map((move) => move.key);
-    if (step.wait && step.wait.action && step.wait.action.kind === 'identify') keys.unshift('Q');
+    if (step.wait && step.wait.action && ['identify', 'ident-hover'].includes(step.wait.action.kind)) keys.unshift('Q');
     return [...new Set(keys)];
   }
 
@@ -355,6 +363,7 @@ export function createTutorialSession(app, hooks) {
       targets,
       anchor: shown && shown.at ? shown.at : targets[0] || null,
       keep: keepTargets(step),
+      chips: step.chips || null,
     };
   }
 
@@ -387,6 +396,8 @@ export function createTutorialSession(app, hooks) {
     }
     shownVisit = state.visit;
     const mine = ++token;
+    // Identify left on from its own step closes when the next step is about something else
+    if (chrome && chrome.identify.active() && !identStep(step)) chrome.identify.set(false);
     if (demo) demo.stop();
     tutorGhost(null);
     phase = step.mode === 'do' && step.demo && !state.doneHere && !demoPlayed.has(step.index) ? 'show' : 'turn';
@@ -520,6 +531,8 @@ export function createTutorialSession(app, hooks) {
   // The lock: game actions pass through the step's allow list
   function allow(action) {
     if (!run) return true;
+    // In Identify a click names things and never acts
+    if (chrome && chrome.identify.active() && !(action && ALWAYS_ALLOWED.includes(action.kind))) return false;
     const named = scene.named(action);
     if (run.allow(named)) {
       if (named && !ALWAYS_ALLOWED.includes(named.kind)) takeOver();
@@ -544,7 +557,7 @@ export function createTutorialSession(app, hooks) {
     const found = Object.entries(PANEL_SELECTORS).find(([, selector]) => element.closest(selector));
     return found ? { zone: 'panel', panel: found[0] } : { zone: 'other' };
   }
-  // Clicks outside the focus are held back
+  // Clicks outside the focus are held back; in Identify a click does nothing but on the tutorial's own controls
   function lockListener(event) {
     if (!run || !current || run.state().ended) return;
     const target = event.target;
@@ -554,6 +567,13 @@ export function createTutorialSession(app, hooks) {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (event.type === 'click' || event.type === 'pointerdown') overlay.refuse(hooks.copy.notNow);
+  }
+
+  function identifyListener(event) {
+    if (!run || !chrome || !chrome.identify.active() || !(event.target instanceof Element)) return;
+    if (event.target.closest('.tut-chrome')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   return {
@@ -593,9 +613,10 @@ export function createTutorialSession(app, hooks) {
       hooks.hideTitle();
       hooks.setMode('puzzle');
       if (!scene) scene = createTutorialScene(app, { ...hooks, notify: (action) => did(action) }, tutorial.data);
-      overlay = createTutorialOverlay({ locate, safe, avoid, keepClear, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
+      overlay = createTutorialOverlay({ locate, safe, avoid, keepClear, noLeader, sceneFocus: hooks.sceneFocus, keepBoxes: TUTOR_FOCUS.boxes, action: (id) => this.stop(id) });
       document.body.classList.add('tutorial-on');
       for (const type of LOCKED_EVENTS) document.addEventListener(type, lockListener, true);
+      for (const type of IDENTIFY_EVENTS) window.addEventListener(type, identifyListener, true);
       scene.reset();
       run = createTutorialRun({
         chapters: tutorial.chapters,
@@ -630,6 +651,8 @@ export function createTutorialSession(app, hooks) {
           shapeOf: identShape,
         },
         onIdentify: (on) => overlay && overlay.hold(on),
+        keepsRun: () => !!run && identStep(run.state().step),
+        found: (found) => found && found.outline && found.outline.module !== undefined && did(scene.named({ kind: 'ident-hover', module: found.outline.module })),
       });
       run.start(at);
     },
@@ -657,6 +680,7 @@ export function createTutorialSession(app, hooks) {
       overlay.remove();
       if (chrome) chrome.remove();
       for (const type of LOCKED_EVENTS) document.removeEventListener(type, lockListener, true);
+      for (const type of IDENTIFY_EVENTS) window.removeEventListener(type, identifyListener, true);
       document.body.classList.remove('tutorial-on');
       showPanels(null);
       run = null;
