@@ -40,7 +40,7 @@ const bodyOf = (drawer) => drawer.querySelector(':scope > .drawer-body');
 const shown = (element) => !element.hidden && element.getClientRects().length > 0; // offsetParent is null for the fixed column
 
 // Keeps the named drawers of a column inside it; keepRow drawers always show a full row; returns refit()
-export function setupDrawerFit(column, selectors, { keepRow = selectors } = {}) {
+export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCard = [] } = {}) {
   let queued = false;
   let fitting = false;
 
@@ -79,9 +79,11 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors } = {}) 
       const needs = open.map((drawer) => bodyOf(drawer).scrollHeight);
       const mins = open.map((drawer, index) => {
         const cards = layouts[index];
-        if (!cards || !keepRow.some((selector) => drawer.matches(selector))) return 0;
+        const whole = keepCard.some((selector) => drawer.matches(selector)); // keeps one full card plus header
+        if (!cards || (!whole && !keepRow.some((selector) => drawer.matches(selector)))) return 0;
         const bottom = parseFloat(getComputedStyle(bodyOf(drawer)).paddingBottom) || 0;
-        return cards.top - bodyOf(drawer).offsetTop + cards.height - Math.max(0, cards.width - DRAWER_CARD_MIN_PX) + bottom;
+        const shrink = whole ? 0 : Math.max(0, cards.width - DRAWER_CARD_MIN_PX);
+        return cards.top - bodyOf(drawer).offsetTop + cards.height - shrink + bottom;
       });
       const heights = shareHeights(room, needs, mins);
       open.forEach((drawer, index) => {

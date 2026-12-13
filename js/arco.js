@@ -1473,7 +1473,7 @@ lockCollection();
 api.onChange(lockCollection);
 
 // Residents and Build share the left column's height; Build always shows a full row
-setupDrawerFit(query('#leftColumn'), ['#residentsDrawer', '#buildDrawer'], { keepRow: ['#buildDrawer'] });
+setupDrawerFit(query('#leftColumn'), ['#residentsDrawer', '#buildDrawer'], { keepRow: ['#buildDrawer'], keepCard: ['#residentsDrawer'] });
 
 // Title screen on every fresh load, except profile and boards links
 let afterSignIn = null;

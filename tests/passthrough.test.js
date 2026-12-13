@@ -237,7 +237,7 @@ test('no-need families get no regular power or water ports, only a pass-through 
 });
 
 // Generator into a house's own port, out of its junction box to a lamp post, and the reverse
-test('a module and its own junction box are one unit: power in either port lights a lamp wired to the other', () => {
+test('power into a home and out of its junction box lights both; power into the box alone never feeds the home', () => {
   const off = (port, mm) => port.position.map((value, axis) => value + port.normal[axis] * mm);
   const wire = (from, to) => ({ a: { module: from.module, index: from.index }, b: { module: to.module, index: to.index }, type: 'power', pivots: [off(from, 2), off(to, 2)] });
   const found = { 'house in, box out': null, 'box in, house out': null };
@@ -255,11 +255,15 @@ test('a module and its own junction box are one unit: power in either port light
       }
     }
   }
-  for (const [name, layout] of Object.entries(found)) {
-    assert.ok(layout, `${name}: a layout exists`);
-    const services = planServices(layout.modules, 'own-box', { base: layout.base, wiring: layout.wiring, auto: false });
-    assert.equal(services.power.consumers[3].status, 'full', `${name}: the lamp is lit`);
-    assert.equal(services.power.consumers[2].status, 'full', `${name}: the house is powered`);
+  const plan = (name) => {
+    assert.ok(found[name], `${name}: a layout exists`);
+    const services = planServices(found[name].modules, 'own-box', { base: found[name].base, wiring: found[name].wiring, auto: false });
     assert.equal(services.wires.length, 2, `${name}: only the two drawn wires are strung`);
-  }
+    return services.power.consumers;
+  };
+  const through = plan('house in, box out');
+  assert.equal(through[2].status, 'full', 'into the house, then out of its box: the house is powered');
+  assert.equal(through[3].status, 'full', 'into the house, then out of its box: the lamp is lit');
+  const boxed = plan('box in, house out');
+  assert.notEqual(boxed[2].status, 'full', 'into the box only: the house is not powered');
 });
