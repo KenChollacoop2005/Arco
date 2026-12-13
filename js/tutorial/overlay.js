@@ -258,13 +258,14 @@ export function createTutorialOverlay(hooks) {
   }
 
   // keep: a box on screen stays for up to keepMs until the next one decides to swap or fade
-  function clear({ keep = false, keepMs = 0 } = {}) {
+  // keepFocus: the dim or scene fade stays as it is, so a panel or piece never flashes between steps
+  function clear({ keep = false, keepMs = 0, keepFocus = false } = {}) {
     stopTimers();
     clearTimeout(keepTimer);
     if (keep && view && root.classList.contains('is-box')) {
       kept = true;
       root.classList.add('is-kept');
-      keepTimer = setTimeout(() => kept && clear(), keepMs);
+      keepTimer = setTimeout(() => kept && clear({ keepFocus: true }), keepMs);
       return;
     }
     kept = false;
@@ -274,10 +275,12 @@ export function createTutorialOverlay(hooks) {
     view = null;
     placed = null;
     leaderFrom = 0;
-    root.classList.remove('is-dim', 'is-outline', 'is-box', 'is-shaking');
+    root.classList.remove('is-outline', 'is-box', 'is-shaking');
     hint.hidden = true;
     leader.setAttribute('visibility', 'hidden');
     dot.setAttribute('visibility', 'hidden');
+    if (keepFocus) return;
+    root.classList.remove('is-dim');
     fadeShown = -1;
     fadeBoxes = '';
     if (hooks.sceneFocus) hooks.sceneFocus([], 0);
@@ -316,8 +319,11 @@ export function createTutorialOverlay(hooks) {
         }
       }
       // A box moving somewhere clearly different goes at once, then the new one fades in
+      // The same kind of focus as before stays on, with no fade out and in again
+      const focusHeld = next.kind !== 'none' && root.classList.contains('is-dim') && root.dataset.kind === next.kind;
       root.classList.add('is-swap');
-      clear();
+      if (focusHeld) root.classList.add('is-focus-held');
+      clear({ keepFocus: focusHeld });
       void box.offsetWidth;
       root.classList.remove('is-swap');
       view = next;
@@ -325,7 +331,8 @@ export function createTutorialOverlay(hooks) {
       root.dataset.kind = next.kind;
       root.style.setProperty('--tut-order', String(share));
       fill(next);
-      started = performance.now() - DIM_MS * (1 - share);
+      started = focusHeld ? performance.now() - DIM_MS : performance.now() - DIM_MS * (1 - share);
+      if (focusHeld) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('is-focus-held')));
       if (next.kind === 'none') root.classList.add('is-box');
       else {
         root.classList.add('is-dim');

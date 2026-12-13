@@ -182,6 +182,7 @@
 .tut-btn.is-primary { border-color: var(--tut-green); color: var(--tut-green); }
 .tut-overlay.is-shaking .tut-box { animation: tut-shake 0.42s ease-in-out; }
 .tut-overlay.is-swap .tut-box, .tut-overlay.is-swap .tut-dim, .tut-overlay.is-swap .tut-outlines { transition: none; }
+.tut-overlay.is-focus-held .tut-dim { transition: none; } /* the same focus kind stays on between steps */
 
 @keyframes tut-pulse {
   0%, 100% { stroke-opacity: 0.12; stroke-width: 7; }
