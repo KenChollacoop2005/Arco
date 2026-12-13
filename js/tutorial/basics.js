@@ -23,7 +23,7 @@ const S = BASICS_SPOTS;
 const LINE_NAMES = { 1: 'home', 4: 'catcher', 5: 'pump', 7: 'turbine', 1000: 'topHome' }; // line end modules by name
 const DECK_FIRST = { cell: [2, -2, 0], rot: 0 }; // where the deck goes the first time it is placed
 const DECK_FIX = { cell: S.deck.cell, rot: S.deckHanging.rot }; // the fix keeps the deck's turn, as moving it does
-const BEND_AT = { dx: 110, dy: -80 }; // empty space the bend demo clicks, from the outlet
+const BEND_AT = { ground: ['catcher', 'home'] }; // the bend demo clicks the plinth halfway between catcher and home
 const MARKET_AZIMUTH = 90; // heading that shows the market spot past the homes
 const PORT_STEP_SHARE = 0.52; // a port step's two ends span this share of the scene's shorter side
 const PUMP_TURN_DEG = 15; // the power pump step turns the view this far left
@@ -42,7 +42,6 @@ const spot = (name, place) => ({ spot: { piece: name, cell: place.cell, rot: pla
 const ui = (selector) => ({ ui: selector });
 const card = (id) => ({ resident: id });
 const tray = (name) => ({ tray: name });
-const near = (target, offset) => ({ near: target, ...offset });
 const linePorts = (name) => [BASICS_LINES[name].a, BASICS_LINES[name].b].map((end) => ({ port: { piece: LINE_NAMES[end.module], index: end.index } }));
 
 // Camera op framing pieces, ports and spots
@@ -150,8 +149,8 @@ const chapters = [
     steps: [
       watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher'] }, fit([piece('catcher'), piece('home'), ...linePorts('catcherHome')])] }),
       watch('water', 'ports', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: PORT_ROWS }),
-      doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: near(linePorts('catcherHome')[0], BEND_AT), dashed: true }], scene: [portView('catcherHome')], boxSide: 'right', allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
-      doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, boxSide: 'right', demo: [{ from: near(linePorts('catcherHome')[0], BEND_AT) }, { click: near(linePorts('catcherHome')[0], BEND_AT), button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
+      doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: BEND_AT, dashed: true }], scene: [portView('catcherHome')], boxSide: 'right', allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
+      doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, boxSide: 'right', demo: [{ from: BEND_AT }, { click: BEND_AT, button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
       lineStep('water', 'finishDo', 'lineHint', 'catcherHome', 'water', ['catcher', 'home'], { focus: linePorts('catcherHome')[1], demo: [{ from: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[1], dashed: true }] }),
       watch('water', 'head', [piece('catcher'), piece('topHome')]),
       watch('water', 'pump', piece('pump'), { scene: [{ op: 'site', add: ['pump'] }, fit([piece('catcher'), piece('pump')])] }),

@@ -24,7 +24,7 @@ const PLINTH_DEPTH_MM = 18; // plinth depth under the deck
 const SIDE_PANEL_MIN_PX = 60; // a panel this tall or taller bounds the scene at its side
 const SEEN_MARGIN_PX = 24; // a target counts as on screen this far inside the free screen
 const SETTLE_FRAMES = 2; // world and camera still for this many frames before the focus shows
-const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves
+const SETTLE_MAX_MS = 2500; // the focus shows after this long whatever moves, once a glide or close view is done
 const TURNS_DEG = [0, 45, -45, 90, -90, 135, -135, 180]; // camera turns tried to see a hidden target
 const HIDE_TOLERANCE_MM = 1.5; // hits this close in front of a point still count as reaching it
 const DEMO_LEAD_MS = 190; // the demo starts this long after the box is in
@@ -267,7 +267,7 @@ export function createTutorialSession(app, hooks) {
       const tick = () => {
         if (mine !== token) return resolve(false);
         still = scene.busy() || hooks.rig.gliding() ? 0 : still + 1;
-        if (still >= SETTLE_FRAMES || performance.now() > end) return resolve(true);
+        if (still >= SETTLE_FRAMES || (performance.now() > end && !scene.viewPending() && !hooks.rig.gliding())) return resolve(true);
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -450,6 +450,12 @@ export function createTutorialSession(app, hooks) {
     if (target.screen) {
       const room = safe();
       return { x: room.left + (room.right - room.left) * target.screen[0], y: room.top + (room.bottom - room.top) * target.screen[1] };
+    }
+    if (target.ground) {
+      const middles = target.ground.map((name) => hooks.modules.boxOf(scene.idOf(name))).filter(Boolean).map((box) => box.getCenter(new THREE.Vector3()));
+      if (middles.length !== target.ground.length) return null;
+      const middle = middles.reduce((sum, point) => sum.add(point), new THREE.Vector3()).divideScalar(middles.length);
+      return screenOf(middle.setZ(0));
     }
     if (target.near) {
       const base = pointOf(target.near);

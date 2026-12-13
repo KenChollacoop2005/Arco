@@ -543,6 +543,8 @@ export function createTutorialScene(app, hooks, data) {
     spotBox: spotBoxOf,
     // True while the world on show is still being built or has screen ops waiting
     busy: () => !!work || building || afterReady.length > 0 || !!closeWaiting,
+    // A close view queued behind the build or waiting for its ports; it gives up by itself
+    viewPending: () => !!closeWaiting || !!(pendingCamera && pendingCamera.close),
     // Transient marks of a step go when it ends
     leave() {
       if (ghostOn) hooks.modules.setGhost(null, false);
