@@ -2,6 +2,7 @@ import { ARCOLOGY_BASIC, BRIDGE_FAMILIES, OPEN_TOP_FAMILIES, OPEN_TOP_BASICS } f
 import { ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
 import { SIDES, instanceCells, moduleAt, worldFromModules } from './grid.js';
+import { basicPlotOf, joinsWith } from './plots.js';
 
 const BODY_FIELDS = ['family', 'fp', 'h', 'seed']; // fields that fix a basic piece's body
 
@@ -72,6 +73,24 @@ export function archBridges(modules, world = null) {
     else if (linked(grid, ends[0], ends[1], new Set([arch.id, ...bridges]))) status.reason = 'linked';
     else status.bridge = true;
     out.set(arch.id, status);
+  }
+  return out;
+}
+
+const touchingSide = (first, second) => instanceCells(first).some(([x, y]) => instanceCells(second).some(([otherX, otherY]) => Math.abs(otherX - x) + Math.abs(otherY - y) === 1));
+
+// Basic planters standing alone on a bridge arch's deck: planter id to the arch
+export function bridgePlanters(modules, bridges = archBridges(modules)) {
+  const out = new Map();
+  const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  for (const [archId, status] of bridges) {
+    if (!status.bridge) continue;
+    for (const id of status.tops) {
+      const top = byId.get(id);
+      if ((basicPlotOf(top) || {}).plot !== 'planter') continue;
+      if (modules.some((other) => joinsWith(top, other) && touchingSide(top, other))) continue;
+      out.set(id, byId.get(archId));
+    }
   }
   return out;
 }

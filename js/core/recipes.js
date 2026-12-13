@@ -9,7 +9,7 @@ import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
 import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
 import { basicPlotOf } from './plots.js';
-import { plotBed } from './plotbeds.js';
+import { plotBed, bridgeBed } from './plotbeds.js';
 import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
@@ -1215,6 +1215,11 @@ const RECIPES = {
     // Basic plots draw their own seeded bed; ports sit on its wall
     const plot = basicPlotOf({ ...kit.variant, seed: kit.baseSeed });
     if (plot) {
+      // On a bridge arch: two narrow beds against its railings, a walkway between
+      if (kit.variant.bp && plot.plot === 'planter') {
+        bridgeBed(kit, plot.plot, kit.variant.seed, kit.variant.bp - 1, kit.clear + THIN_MM);
+        return;
+      }
       const { bm, jn, bs, bg, bz } = kit.variant;
       plotBed(kit, plot.plot, kit.variant.seed, { mask: bm ?? (jn || 0) & 15, cell: bs, group: bg, soil: bz });
       return;

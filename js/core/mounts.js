@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM, ARCOLOGY_CORE_PORT_CAPACITY, ARCOLOGY_BASIC, PLOT_FITTING } from '../config.js';
+import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM, ARCOLOGY_CORE_PORT_CAPACITY, ARCOLOGY_BASIC, PLOT_FITTING, PLOT_FITTING_HALF, BRIDGE_WALK_HALF_MM } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
 import { FAMILIES, normalizeVariant, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
@@ -8,6 +8,7 @@ import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
 import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds } from './plots.js';
+import { bridgePlanters } from './archbridge.js';
 import { hiddenSpots } from './plotbeds.js';
 
 export { inShape, groupAt };
@@ -469,9 +470,9 @@ export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : SOURCE_PORTS[
 export function variantMounts(variant, rules = portRulesOf(variant)) {
   // A skinned piece keeps the ports of its plain self
   if (variant.sk !== undefined) return variantMounts(normalizeVariant({ ...variant, sk: undefined, mask: 0 }), rules);
-  // A basic piece's look never moves its ports
-  if (variant.lk !== undefined) {
-    const { lk, ...plain } = variant;
+  // A basic piece's look never moves its ports, nor does a bridge planter's or bridge arch's
+  if (variant.lk !== undefined || variant.bp !== undefined || variant.br !== undefined) {
+    const { lk, bp, br, ...plain } = variant;
     return variantMounts(plain, rules);
   }
   // A reopened platform keeps the ports of the mask it was made with
@@ -656,10 +657,26 @@ function bedPicks(bed, open) {
   return picked;
 }
 
+// A bridge planter's water inlet: on an end of the walkway, beside it in a planter, clear of both railings
+function bridgeEnd(port, instance, arch) {
+  const across = 1 - (arch.rot & 1);
+  const [cell] = instanceCells(instance);
+  const offset = Math.abs(port.position[across] - (cell[across] + 0.5) * CELL_MM);
+  return port.type === 'water-in' && (port.side & 1) === (arch.rot & 1) && offset >= BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6;
+}
+
 // Covered reasons of every plot port, and the open ones each bed shows (the Arcology's rule)
+// A bridge planter shows only an inlet on an end of its walkway, or its usual ports when every such inlet is covered
 function plotCover(modules, boxes, byId) {
   const reasons = new Map();
   const shown = new Set();
+  const bridges = bridgePlanters(modules);
+  const unused = (instance) => {
+    const arch = bridges.get(instance.id);
+    const ports = instanceMounts(instance);
+    if (arch && ports.some((port) => bridgeEnd(port, instance, arch) && !coverOf(port, instance, boxes, byId, true))) return (port) => !bridgeEnd(port, instance, arch);
+    return () => false;
+  };
   const beds = [...plotBeds(modules), ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance)).map((instance) => [instance])];
   // Spots a shaped bed's corners leave without straight frame, as the render draws it
   const shaped = new Map(withBeds(modules).filter((instance) => instance.bs !== undefined).map((instance) => [instance.id, instance]));
@@ -667,9 +684,11 @@ function plotCover(modules, boxes, byId) {
     const open = [];
     for (const instance of bed) {
       const shape = shaped.get(instance.id);
-      const gone = shape ? hiddenSpots(basicPlotOf(instance).plot, { mask: shape.bm, cell: shape.bs, group: shape.bg }) : new Set();
+      // A bridge planter's square end walls hide no spot
+      const gone = shape && !bridges.has(instance.id) ? hiddenSpots(basicPlotOf(instance).plot, { mask: shape.bm, cell: shape.bs, group: shape.bg }) : new Set();
+      const spare = unused(instance);
       for (const port of instanceMounts(instance)) {
-        const reason = coverOf(port, instance, boxes, byId, true) || (gone.has(port.index) ? 'shape' : null);
+        const reason = coverOf(port, instance, boxes, byId, true) || (gone.has(port.index) ? 'shape' : null) || (spare(port) ? 'spare' : null);
         reasons.set(`${instance.id}:${port.index}`, reason);
         if (!reason) open.push({ instance, port });
       }

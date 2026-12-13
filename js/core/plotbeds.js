@@ -1,4 +1,4 @@
-import { CELL_MM, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
+import { CELL_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
 import { box, prismZ } from './kit.js';
 import { plotLook, plotPortSpots } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
@@ -699,6 +699,45 @@ function tankCell(kit, cell, look, top) {
   for (const entry of insideCorners(cell, frame)) insidePart(kit, cell, entry, frame, look.inside, legTop, frame.top, 'steel', null);
   kit.cut(prismZ(inside, floor, frame.top + 1), 'steel');
   kit.add('water', prismZ(inside, floor, top));
+}
+
+const BRIDGE_POST_MM = [0.6, 0.8]; // bridge bed corner post half width and rise over the rim
+const BRIDGE_CAP_MM = [0.45, 0.25]; // bridge bed cap board thickness and overhang
+const BRIDGE_SALT = 0xb41d; // keeps the bridge bed style roll apart
+
+// A planter on a bridge arch: two narrow beds of three plank walls, the railing their fourth side, soil inside
+// axis: 0 the walkway runs along local x, 1 along local y; rail: the railing's inner face from the cell edge
+export function bridgeBed(kit, type, seed, axis, rail) {
+  const own = plotLook(type, seed);
+  const frame = frameOf(type);
+  const rng = makeRng(mixSeed(own.wearSeed >>> 0, BRIDGE_SALT));
+  const style = rng.int(0, BRIDGE_BED_STYLES - 1);
+  const odd = PLOT_TONES[(PLOT_TONES.indexOf(own.tone) + 1 + rng.int(0, PLOT_TONES.length - 2)) % PLOT_TONES.length];
+  const wall = frame.wall;
+  const top = frame.top;
+  const soil = own.soil - PLOT_SOIL_GAP_MM;
+  const [[centerX, centerY]] = kit.cellCenters();
+  const outer = EDGE_MM - rail;
+  // A box by along and across reach from the cell centre
+  const part = (group, alongLow, alongHigh, acrossLow, acrossHigh, low, high) => kit.add(group, axis === 0 ? box(centerX + alongLow, centerY + acrossLow, low, centerX + alongHigh, centerY + acrossHigh, high) : box(centerX + acrossLow, centerY + alongLow, low, centerX + acrossHigh, centerY + alongHigh, high));
+  for (const sign of [-1, 1]) {
+    const [near, far] = sign > 0 ? [BRIDGE_WALK_HALF_MM, outer] : [-outer, -BRIDGE_WALK_HALF_MM];
+    const inner = sign > 0 ? [near, near + wall] : [far - wall, far];
+    // The inner long wall and the two end walls, whose faces carry the ports
+    part(own.tone, -frame.far, frame.far, inner[0], inner[1], -BOARD_SINK_MM, top);
+    for (const end of [-1, 1]) part(own.tone, end > 0 ? frame.far - wall : -frame.far, end > 0 ? frame.far : -frame.far + wall, near, far + SOIL_UNDER_MM, -BOARD_SINK_MM, top);
+    const soilAcross = sign > 0 ? [near + wall, far + SOIL_UNDER_MM] : [near - SOIL_UNDER_MM, far - wall];
+    part('soil', -frame.far + wall, frame.far - wall, soilAcross[0], soilAcross[1], 0, soil);
+    if (style === 1) {
+      const [half, rise] = BRIDGE_POST_MM;
+      const at = sign > 0 ? near + half : far - half;
+      for (const end of [-1, 1]) part('woodDark', end * (frame.far - half) - half, end * (frame.far - half) + half, at - half, at + half, -BOARD_SINK_MM, top + rise);
+    }
+    if (style === 2) {
+      const [thick, over] = BRIDGE_CAP_MM;
+      part(odd, -frame.far - over, frame.far + over, inner[0] - over, inner[1] + over, top, top + thick);
+    }
+  }
 }
 
 // A basic plot body from its look seed; bed (render only): neighbour mask, cell and group seeds, the group's lowest slot height

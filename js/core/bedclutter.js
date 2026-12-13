@@ -1,6 +1,7 @@
 import { CELL_MM, STORY_MM, PLOT_CLUTTER, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_CORNER_SHARE, HUMAN_MM, PLOT_HUMAN_SHARES, PLOT_HUMAN_SPREAD } from '../config.js';
 import { instanceCells, cellInPlinth } from './grid.js';
 import { basicPlotOf, plotJoins, plotPortSpots, withBeds } from './plots.js';
+import { bridgePlanters } from './archbridge.js';
 import { frameOf, paveReach, hiddenSpots } from './plotbeds.js';
 import { instanceMounts } from './mounts.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
@@ -94,12 +95,14 @@ export function clutterSpots(modules) {
   for (const instance of modules) if (instance.z === 0) for (const [cellX, cellY] of instanceCells(instance)) ground.add(`${cellX},${cellY}`);
   const ports = portPoints(modules);
   const shapedIds = new Set(withBeds(modules).filter((instance) => instance.bs !== undefined).map((instance) => instance.id));
+  // A bridge planter's walkway and railings take no props
+  const onBridge = bridgePlanters(modules);
   const spots = [];
   const clear = (x, y, radius) => spots.every((other) => Math.hypot(other.x - x, other.y - y) >= other.radius + radius);
   const offPorts = (x, y, z, radius) => ports.every(([portX, portY, portZ]) => Math.abs(portZ - z) > STORY_MM / 2 || Math.hypot(portX - x, portY - y) >= radius + PLOT_FITTING_HALF[0] + PLOT_CLUTTER.keepMm);
   for (const instance of modules) {
     const basic = basicPlotOf(instance);
-    if (!basic) continue;
+    if (!basic || onBridge.has(instance.id)) continue;
     const type = basic.plot;
     const [[cellX, cellY]] = instanceCells(instance);
     const [centerX, centerY] = [(cellX + 0.5) * CELL_MM, (cellY + 0.5) * CELL_MM];

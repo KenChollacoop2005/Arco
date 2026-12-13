@@ -108,3 +108,37 @@ test('Run T6A: only bridge arches get stair railings, run on over clear support 
   assert.equal(br > 0, true);
   assert.equal(buildRecipe(clean, undefined, { forms: true }).ops.filter((op) => op.group === 'concreteStub').length, 0, 'an arch that is no bridge stays clean');
 });
+
+test('Run T6A: a planter on a bridge arch takes the bridge look and shows only a walkway end inlet', async () => {
+  const { fitModules } = await import('../js/core/amenityfit.js');
+  const { structureMounts } = await import('../js/core/mounts.js');
+  const { slotLayout } = await import('../js/core/plots.js');
+  const { clutterSpots } = await import('../js/core/bedclutter.js');
+  const { BRIDGE_WALK_HALF_MM, PLOT_FITTING_HALF, CELL_MM } = await import('../js/config.js');
+  const core = { id: 99, family: 'core', fp: '1x1', h: 1, seed: 4111, x: 5, y: 5, z: 0, rot: 0, mask: 15, roof: false, hub: true };
+  for (const [archRot, planterRot] of [[0, 0], [0, 1], [1, 0], [1, 3]]) {
+    const arch = { ...ARCH, rot: archRot, x: 1, y: 0 };
+    const towers = archRot === 0 ? TOWERS : [at(1, 'housing', 1, -1), at(2, 'housing', 1, -1, 1), at(3, 'housing', 1, 1), at(4, 'housing', 1, 1, 1)];
+    const planter = { ...basic(6, 'farm', 1, 0, 2), rot: planterRot, lk: 7 };
+    const modules = [core, ...towers, arch, planter];
+    const shown = fitModules(modules).find((instance) => instance.id === 6);
+    assert.equal(shown.bp, 1 + ((archRot - planterRot) & 1), `bridge look, walkway axis (arch ${archRot}, planter ${planterRot})`);
+    const ports = structureMounts(modules).filter((port) => port.module === 6 && port.active);
+    assert.equal(ports.length, 1, 'one inlet shows');
+    const [port] = ports;
+    const across = 1 - (archRot & 1);
+    assert.equal(port.type, 'water-in');
+    assert.equal(port.side & 1, archRot & 1, 'it faces along the walkway, at one end');
+    const offset = Math.abs(port.position[across] - 1.5 * CELL_MM * (across === 0 ? 1 : 0) - 0.5 * CELL_MM * (across === 1 ? 1 : 0));
+    assert.ok(offset >= BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6 && offset <= CELL_MM / 2 - 4.6 - PLOT_FITTING_HALF[0], `clear of walkway and railing (${offset})`);
+    assert.equal(slotLayout(shown).length, 4, 'the slots stay a 2x2 grid');
+    assert.deepEqual(slotLayout(shown), slotLayout(planter), 'slots never move');
+    assert.equal(clutterSpots(modules).filter((spot) => Math.abs(spot.z - 50) < 1).length, 0, 'no props on the bridge');
+  }
+  const walled = fitModules([...TOWERS, ARCH, basic(6, 'farm', 1, 0, 2), at(8, 'housing', 1, 0, 0)]).find((instance) => instance.id === 6);
+  assert.equal(walled.bp, undefined, 'back to the normal look when the arch stops being a bridge');
+  const looks = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((lk) => JSON.stringify(buildRecipe({ ...basic(6, 'farm', 0, 0, 0), lk, bp: 1 }, undefined, { forms: true }).ops.map((op) => op.group))));
+  assert.ok(looks.size >= 3, 'seeded looks from a set');
+  const again = (lk) => JSON.stringify(buildRecipe({ ...basic(6, 'farm', 0, 0, 0), lk, bp: 1 }, undefined, { forms: true }).ops);
+  assert.equal(again(4), again(4), 'the same look every time');
+});
