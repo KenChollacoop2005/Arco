@@ -1040,6 +1040,10 @@ function flagLine(points) {
     lineFlagged = false;
   }
 }
+// A new structure drops the light until the next report names a line again
+app.structureListeners.push((result, phase) => {
+  if (phase === 'start') flagLine(null);
+});
 const puzzle = setupPuzzle(app, {
   flagLine,
   builder,

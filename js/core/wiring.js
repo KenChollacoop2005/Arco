@@ -63,6 +63,16 @@ export function withoutCoveredLines(wiring, modules) {
   return removed > 0 ? { wiring: { ...wiring, connections }, removed } : { wiring, removed: 0 };
 }
 
+// Drawn lines a structure change broke: a covered end (covers), or a route that passed before and now fails
+export function withoutBrokenLines(wiring, modules, before = null, { covers = true } = {}) {
+  const covered = covers ? withoutCoveredLines(wiring, modules) : { wiring, removed: 0 };
+  if (!before || !covered.wiring || !covered.wiring.connections.some(isDrawn)) return covered;
+  const [baseBefore, baseAfter] = [serviceBase(before), serviceBase(modules)];
+  const connections = covered.wiring.connections.filter((connection) => !isDrawn(connection) || drawnRoute(baseAfter, connection, covered.wiring).ok || !drawnRoute(baseBefore, connection, covered.wiring).ok);
+  const removed = covered.wiring.connections.length - connections.length;
+  return removed > 0 ? { wiring: { ...covered.wiring, connections }, removed: covered.removed + removed } : covered;
+}
+
 // Pivots: a list of finite [x, y, z] points in mm
 const pivotsOk = (pivots) => Array.isArray(pivots) && pivots.every((point) => Array.isArray(point) && point.length === 3 && point.every(Number.isFinite));
 export const isDrawn = (connection) => Array.isArray(connection.pivots);

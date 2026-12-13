@@ -99,3 +99,31 @@ test('the sandbox keeps lines on a move', () => {
   assert.equal(build.wiring.connections.length, 1);
   assert.deepEqual(withoutLinesOf(build.wiring, [second.id]).connections, []);
 });
+
+test('a piece placed across drawn lines removes them whole: no route, string or hit target is left, and undo brings them back', async () => {
+  const { planServices } = await import('../js/core/services.js');
+  const { pairKey } = await import('../js/core/wiring.js');
+  const daily = parsePuzzle(readFileSync(new URL('../puzzles/2026-12-12.json', import.meta.url), 'utf8'));
+  const kinds = new Map(daily.tray.map((entry) => [entry.key, entry.variant]));
+  const build = createBuild(puzzleStart(daily).modules, { stream: streamFrom(daily.stream) });
+  build.setRules({ locked: [...anchorIds(daily.site)], keepMasks: true, idBase: PIECE_ID_BASE, cutLines: true });
+  build.setCap(Infinity);
+  for (const piece of daily.par.layout.pieces) build.place({ ...kinds.get(piece.key), x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot });
+  build.setWiring(daily.par.layout.wires);
+  const before = build.wiring;
+  const strings = (modules, wiring) => {
+    const services = planServices(modules, daily.seed, { wiring, auto: false, decor: false });
+    return [...services.pipes, ...services.wires].map((string) => pairKey(string.from, string.to));
+  };
+  assert.equal(strings(build.modules, before).length, before.connections.length, 'every par line is drawn');
+  const placed = build.place({ ...daily.tray[0].variant, x: -4, y: -4, z: 0, rot: 0 });
+  assert.equal(placed.ok, true, placed.reason);
+  const gone = before.connections.filter((connection) => !build.wiring.connections.includes(connection));
+  assert.equal(gone.length, 4, 'the podium breaks four lines');
+  const left = strings(build.modules, build.wiring);
+  const kept = build.wiring.connections.map((connection) => pairKey(connection.a, connection.b));
+  for (const connection of gone) assert.equal(left.filter((key) => key === pairKey(connection.a, connection.b)).length, kept.filter((key) => key === pairKey(connection.a, connection.b)).length, 'no string of a removed line, so nothing to see or click');
+  assert.equal(left.length, build.wiring.connections.length, 'every line still in the wiring is drawn');
+  build.undo();
+  assert.deepEqual(build.wiring, before);
+});
