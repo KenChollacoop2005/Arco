@@ -313,3 +313,26 @@ test('Lesson 3: ports card first, the catcher home pipe before the pump, then tu
     }
   }
 });
+
+test('Lesson 4 ends on the second You are ready box with Play today\'s puzzle as a button; done stays done after leaving and starting again', () => {
+  const run = lessonTutorial(3);
+  const steps = flattenChapters(run.chapters);
+  const ready = run.chapters.at(-1);
+  assert.equal(ready.id, 'ready');
+  assert.equal(ready.steps.length, 2);
+  assert.deepEqual([steps.at(-1).chapterId, steps.at(-1).inChapter], ['ready', 1], 'the timeline ends at that box');
+  assert.equal(ready.steps[1].final, true);
+  assert.equal(steps.filter((step) => step.final).length, 1);
+  const daily = ready.steps[1].actions.find((entry) => entry.id === 'daily');
+  assert.equal(daily.label, "Play today's puzzle");
+  assert.ok(!steps.some((step) => step.wait && step.wait.action && step.wait.action.kind === 'daily'), 'not a step of its own');
+  const store = fakeStore();
+  const lesson = BASICS_LESSONS[3];
+  markLessonStarted(lesson.id, store);
+  markLessonDone(lesson.id, store);
+  markFinished(store);
+  markLessonStarted(lesson.id, store);
+  assert.equal(lessonState(readProgress(store), lesson), 'done');
+  assert.equal(lessonResume(readProgress(store), lesson), 0);
+  assert.equal(readProgress(store).finished, true);
+});

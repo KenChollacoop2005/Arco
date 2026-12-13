@@ -198,7 +198,7 @@ export const TUTOR_COPY = {
       title: "You're ready",
       recap: 'That is the basics: place, house, connect, keep it standing and beat par.',
       end: 'You can replay any lesson from How to play.',
-      daily: "Play today's Daily",
+      daily: "Play today's puzzle",
     },
   },
   // Identify mode: a name and one line for whatever is under the pointer

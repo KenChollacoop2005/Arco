@@ -1578,7 +1578,10 @@ function startLesson(index, origin = 'menu') {
     onFinish: () => {
       markChapter(lesson.chapters[lesson.chapters.length - 1]);
       markLessonDone(lesson.id);
-      if (index === BASICS_LESSONS.length - 1) markFinished();
+      if (index !== BASICS_LESSONS.length - 1) return;
+      markFinished();
+      // The account keeps it too, for every device
+      if (api.user() && !api.user().tutorialSeen) api.markTutorial();
     },
     onExit: (reason) => leaveLesson(reason, origin, index),
   });
@@ -1613,7 +1616,9 @@ function dailyPlayed() {
 const offerTutorial = () => {
   if (app.mode !== 'puzzle' || app.tutorial || titleScreen.isOpen() || phoneCard.isShown() || tutorial.isOpen() || !dailyChosen()) return;
   const played = dailyPlayed();
-  if (played === null || !offerDue({ dailyPlayed: played, progress: readProgress() })) return;
+  const progress = readProgress();
+  if (api.user() && api.user().tutorialSeen) progress.finished = true;
+  if (played === null || !offerDue({ dailyPlayed: played, progress })) return;
   markBasicsOffered();
   showBasicsOffer({ copy: TUTOR_COPY.offer, onStart: () => startLesson(0, 'daily'), onSkip: () => {} });
 };
