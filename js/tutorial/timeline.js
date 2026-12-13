@@ -1,11 +1,13 @@
 // Scrubbable timeline: chapters of equal width, a tick per step, a knob to drag
 const fillCopy = (text, values) => text.replace(/\{(\w+)\}/g, (match, key) => (values[key] !== undefined ? values[key] : match));
 
-// Where each step starts along the track, 0 to 1: chapters equal, steps even within one
+// Where each step starts along the track, 0 to 1: chapters equal, steps even within one; a final last step sits at the very end
 export function stepPositions(chapters) {
   const out = [];
   chapters.forEach((chapter, chapterIndex) => {
-    chapter.steps.forEach((step, inChapter) => out.push((chapterIndex + inChapter / chapter.steps.length) / chapters.length));
+    const closing = chapterIndex === chapters.length - 1 && chapter.steps.length > 0 && !!chapter.steps[chapter.steps.length - 1].final;
+    const spans = closing ? Math.max(1, chapter.steps.length - 1) : chapter.steps.length;
+    chapter.steps.forEach((step, inChapter) => out.push((chapterIndex + (closing && chapter.steps.length === 1 ? 1 : inChapter / spans)) / chapters.length));
   });
   return out;
 }
@@ -74,7 +76,7 @@ export function createTimeline({ copy, run, seek }) {
     names.replaceChildren();
     const starts = new Set(next.chapters.map((chapter, chapterIndex) => (chapterIndex === 0 ? -1 : positions.findIndex((position) => Math.abs(position - chapterIndex / next.chapters.length) < 1e-9))));
     positions.forEach((position, index) => {
-      if (index === 0) return;
+      if (index === 0 || position >= 1) return;
       const mark = node('span', starts.has(index) ? 'tut-divider' : 'tut-step-tick');
       mark.style.left = pct(position);
       marks.append(mark);

@@ -116,6 +116,19 @@ test('Next stays disabled until a Your turn step is done', () => {
   }
 });
 
+// Run T5: the track ended with an empty stretch after the last box
+test('each lesson\'s last box sits at the very end of its track, with nothing after it', () => {
+  for (let index = 0; index < BASICS_LESSONS.length; index++) {
+    const chapters = lessonTutorial(index).chapters;
+    const positions = stepPositions(chapters);
+    const last = positions.length - 1;
+    assert.equal(chapters.at(-1).steps.at(-1).final, true);
+    assert.equal(positions[last], 1, `lesson ${index + 1}`);
+    assert.equal(stepEnd(positions, last), 1);
+    for (let step = 1; step < positions.length; step++) assert.ok(positions[step] > positions[step - 1], `lesson ${index + 1} step ${step}`);
+  }
+});
+
 test('seeking snaps to a reached step and rewinds the scene to exactly that step', () => {
   const positions = stepPositions(BASICS_TUTORIAL.chapters);
   assert.equal(positions.length, STEPS.length);
