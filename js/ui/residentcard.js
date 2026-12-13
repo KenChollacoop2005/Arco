@@ -385,7 +385,14 @@ export function renderResidentCard(body, record, { nameOf, equipped, equip, perk
   const id = residentId(record, origin.rarity);
   const idColumn = node('div', 'resident-id-col');
   // ID, then the works permit when the resident has perks, then Equip
-  idColumn.append(residentIdCard(record, origin, id, notice, perks), ...(hasPerks(perks) ? [permitCard(record, origin, id, perks)] : []), equipRow(record, equipped, equip));
+  const idCard = residentIdCard(record, origin, id, notice, perks);
+  let cards = idCard;
+  if (hasPerks(perks)) {
+    // Permit shares the ID card's row size
+    cards = node('div', 'resident-id-pair');
+    cards.append(idCard, permitCard(record, origin, id, perks));
+  }
+  idColumn.append(cards, equipRow(record, equipped, equip));
   if (perk && !perks) idColumn.append(node('p', 'id-card-perk', fill(COPY.perkLine, { type: COPY.perkNames[perk.type] || perk.type, size: perk.size })));
   const file = node('article', 'id-card resident-file');
   file.dataset.rarity = origin.rarity;
