@@ -37,19 +37,37 @@ const MAIN_BAND_MM = 0.9; // band height
 const MAIN_SIDES = 14; // tank facets
 const MAIN_GROUPS = ['steel', 'paintTeal', 'tinGrey']; // tank paint by look
 const ARRAY_BASE_MM = 2.4; // solar array concrete base height
-const ARRAY_PANELS = 3; // panels side by side in the rack
+const ARRAY_PANEL_COUNTS = [2, 3, 3, 4]; // panels side by side in the rack, by look
 const ARRAY_GAP_MM = 0.6; // gap between rack panels
 const ARRAY_DEPTH_MM = 15; // panel depth, high edge to low edge
 const ARRAY_LOW_MM = 1.6; // low edge over the base
-const ARRAY_RISE_MM = [6.5, 8]; // high edge over the low edge, by look
+const ARRAY_RISE_MM = [5, 9]; // high edge over the low edge, by look
 const ARRAY_LEG_MM = 0.45; // rack leg half width
 const ARRAY_BOX_MM = [2.6, 5, 3.4]; // junction box depth, width, height, on the east edge
+const ARRAY_FRAME_GROUPS = ['steel', 'steel', 'tinGrey', 'soot']; // rack frame finish, by look
+const ARRAY_BARS = [0, 1, 2]; // frame bars across each panel, by look
+const ARRAY_BAR_MM = 0.35; // frame bar width
+const ARRAY_KERB_CHANCE = 0.5; // odds of a raised kerb round the base
+const ARRAY_KERB_MM = [0.7, 0.6]; // kerb width and rise
 const CISTERN_PAD_MM = 1.2; // cistern pad height
-const CISTERN_TANK_MM = [8.2, 11]; // tank radius and wall top
+const CISTERN_TANK_MM = [8.2, [9.5, 12.5]]; // tank radius and wall top range, by look
 const CISTERN_LIP_MM = [10.8, 2.2, 0.8]; // funnel lip outer radius, rise over the wall, rim thickness
 const CISTERN_BOARD_MM = [1.5, 0.14, 0.06]; // board pour height, seam height, seam depth
 const CISTERN_SPOUT_MM = [0.9, 7]; // overflow spout radius and height, on the east side
 const CISTERN_SIDES = 18; // tank facets
+const CISTERN_LIDS = ['funnel', 'funnel', 'flat', 'cone']; // top styles, by look
+const CISTERN_FLAT_MM = [0.4, 0.9]; // flat lid overhang and thickness
+const CISTERN_HATCH_MM = [2.4, 0.5]; // hatch half size and rise on a flat lid
+const CISTERN_CONE_MM = [0.4, 2.6, 0.3]; // cone cap overhang, rise, top radius share
+const CISTERN_VENT_MM = [0.45, 1.6]; // vent pipe radius and height over a lid
+const CISTERN_BANDS = [0, 1, 2]; // raised bands round the tank, by look
+const CISTERN_BAND_MM = [0.35, 0.6]; // band stand-out and height
+const CISTERN_LADDER_CHANCE = 0.5; // odds of a ladder on the west wall
+const CISTERN_LADDER_MM = [1.1, 0.22, 1.6, 0.9]; // rail half spread, rail and rung half width, rung step, stand-off
+const CISTERN_STREAKS = [0, 4]; // rain streaks under the top, by look
+const CISTERN_STREAK_MM = [0.35, 0.05, [2, 4.5]]; // streak half width, stand-out, length range
+const CISTERN_DAMP_CHANCE = 0.5; // odds of a damp line round the tank foot
+const CISTERN_DAMP_MM = 1.4; // damp line height over the pad
 
 // Cinder blocks and a pallet; some boards are scrap sheet, the gaps uneven
 function pallet(kit) {
@@ -215,6 +233,7 @@ function waterworks(kit) {
 }
 
 // Solar array: a tidy rack of matched panels on steel legs over a clean concrete base, a junction box east
+// Look: panel count, tilt, frame finish and bars, and a kerb; the junction box and base never move (the port sits there)
 function solararray(kit) {
   kit.slab('concrete', kit.clear, 0, ARRAY_BASE_MM);
   const [boxDepth, boxWidth, boxHeight] = ARRAY_BOX_MM;
@@ -223,39 +242,106 @@ function solararray(kit) {
   const to = east - boxDepth - 0.8;
   const from = to - ARRAY_DEPTH_MM;
   const rise = kit.rng.range(...ARRAY_RISE_MM);
+  const panels = kit.rng.pick(ARRAY_PANEL_COUNTS);
+  const frame = kit.rng.pick(ARRAY_FRAME_GROUPS);
+  const bars = kit.rng.pick(ARRAY_BARS);
   const low = ARRAY_BASE_MM + ARRAY_LOW_MM;
   const south = kit.clear + 0.6;
   const north = kit.D - kit.clear - 0.6;
-  const width = (north - south - ARRAY_GAP_MM * (ARRAY_PANELS - 1)) / ARRAY_PANELS;
-  const tilt = (z) => [[from, low + rise + z], [to, low + z], [to, low + z + PANEL_SKIN_MM], [from, low + rise + z + PANEL_SKIN_MM]];
-  for (let index = 0; index < ARRAY_PANELS; index++) {
+  const width = (north - south - ARRAY_GAP_MM * (panels - 1)) / panels;
+  const tilt = (z, a = from, b = to) => [[a, low + (rise * (to - a)) / ARRAY_DEPTH_MM + z], [b, low + (rise * (to - b)) / ARRAY_DEPTH_MM + z], [b, low + (rise * (to - b)) / ARRAY_DEPTH_MM + z + PANEL_SKIN_MM], [a, low + (rise * (to - a)) / ARRAY_DEPTH_MM + z + PANEL_SKIN_MM]];
+  for (let index = 0; index < panels; index++) {
     const y = south + index * (width + ARRAY_GAP_MM);
-    kit.add('steel', prismY(tilt(-PANEL_FRAME_MM / 2), y, y + width));
+    kit.add(frame, prismY(tilt(-PANEL_FRAME_MM / 2), y, y + width));
     kit.add('solar', prismY(tilt(PANEL_FRAME_MM / 2), y + PANEL_FRAME_MM, y + width - PANEL_FRAME_MM));
+    // Frame bars across the cells, evenly down the slope
+    for (let bar = 1; bar <= bars; bar++) {
+      const at = from + (ARRAY_DEPTH_MM * bar) / (bars + 1);
+      kit.add(frame, prismY(tilt(PANEL_FRAME_MM / 2 + 0.1, at - ARRAY_BAR_MM / 2, at + ARRAY_BAR_MM / 2), y + PANEL_FRAME_MM - SINK_MM, y + width - PANEL_FRAME_MM + SINK_MM));
+    }
   }
-  // Legs under both edges at each panel joint, and a rail under each edge
+  // Legs under both edges at each panel joint
   const under = (x) => low - PANEL_FRAME_MM / 2 + (rise * (to - x)) / ARRAY_DEPTH_MM + SINK_MM;
-  for (const y of [south + 0.4, ...Array.from({ length: ARRAY_PANELS - 1 }, (unused, index) => south + (index + 1) * (width + ARRAY_GAP_MM) - ARRAY_GAP_MM / 2), north - 0.4]) {
+  for (const y of [south + 0.4, ...Array.from({ length: panels - 1 }, (unused, index) => south + (index + 1) * (width + ARRAY_GAP_MM) - ARRAY_GAP_MM / 2), north - 0.4]) {
     for (const x of [from + 1, to - 1]) kit.add('steel', box(x - ARRAY_LEG_MM, y - ARRAY_LEG_MM, ARRAY_BASE_MM - SINK_MM, x + ARRAY_LEG_MM, y + ARRAY_LEG_MM, under(x + ARRAY_LEG_MM)));
   }
   // Cable from the rack's low edge into the box
   kit.add('soot', box(to - 1.2, kit.D / 2 - 0.3, ARRAY_BASE_MM - SINK_MM, east - boxDepth + SINK_MM, kit.D / 2 + 0.3, ARRAY_BASE_MM + 0.5));
+  // Kerb on the west, north and south edges of the base, clear of the east side
+  if (kit.rng.chance(ARRAY_KERB_CHANCE)) {
+    const [kerb, kerbRise] = ARRAY_KERB_MM;
+    const [west, southEdge, northEdge] = [kit.clear, kit.clear, kit.D - kit.clear];
+    const top = ARRAY_BASE_MM + kerbRise;
+    kit.add('concrete', box(west, southEdge, ARRAY_BASE_MM - SINK_MM, west + kerb, northEdge, top));
+    kit.add('concrete', box(west, southEdge, ARRAY_BASE_MM - SINK_MM, from - 0.4, southEdge + kerb, top));
+    kit.add('concrete', box(west, northEdge - kerb, ARRAY_BASE_MM - SINK_MM, from - 0.4, northEdge, top));
+  }
 }
 
-// Rain cistern: a squat board-formed concrete tank under a wide catch funnel, an overflow spout east
+// Rain cistern: a squat board-formed concrete tank under a catch top, an overflow spout east
+// Look: tank height, top style, bands, a west ladder and weathering; the pad and spout never move (the port sits there)
 function cistern(kit) {
   const [centerX, centerY] = [kit.W / 2, kit.D / 2];
   kit.slab('concrete', kit.clear, 0, CISTERN_PAD_MM);
-  const [radius, wall] = CISTERN_TANK_MM;
+  const [radius, wallRange] = CISTERN_TANK_MM;
+  const wall = kit.rng.range(...wallRange);
   kit.add('concrete', cyl(centerX, centerY, CISTERN_PAD_MM - SINK_MM, wall, radius, radius, CISTERN_SIDES));
   // Board marks: a thin dark seam at every pour
   const [pour, seam, depth] = CISTERN_BOARD_MM;
   for (let z = CISTERN_PAD_MM + pour; z < wall - pour / 2; z += pour) kit.add('dark', cyl(centerX, centerY, z, z + seam, radius + depth, radius + depth, CISTERN_SIDES));
-  // Catch funnel: a wide concrete lip flaring out over the wall, open at the top
+  // Top: an open catch funnel, a flat lid with a hatch, or a low cone, each lid with a vent
+  const lid = kit.rng.pick(CISTERN_LIDS);
   const [lip, lipRise, rim] = CISTERN_LIP_MM;
-  kit.add('concrete', cyl(centerX, centerY, wall - SINK_MM, wall + lipRise, radius, lip, CISTERN_SIDES));
-  kit.cut(cyl(centerX, centerY, wall - 1, wall + lipRise + 0.5, radius - rim - 1.4, lip - rim, CISTERN_SIDES), 'concrete');
-  kit.add('water', cyl(centerX, centerY, wall - 1.2, wall - 0.6, radius - rim - 1.2, radius - rim - 1.2, CISTERN_SIDES));
+  if (lid === 'funnel') {
+    kit.add('concrete', cyl(centerX, centerY, wall - SINK_MM, wall + lipRise, radius, lip, CISTERN_SIDES));
+    kit.cut(cyl(centerX, centerY, wall - 1, wall + lipRise + 0.5, radius - rim - 1.4, lip - rim, CISTERN_SIDES), 'concrete');
+    kit.add('water', cyl(centerX, centerY, wall - 1.2, wall - 0.6, radius - rim - 1.2, radius - rim - 1.2, CISTERN_SIDES));
+  } else {
+    const [vent, ventHeight] = CISTERN_VENT_MM;
+    let top = wall;
+    if (lid === 'flat') {
+      const [over, thick] = CISTERN_FLAT_MM;
+      top = wall + thick;
+      kit.add('concrete', cyl(centerX, centerY, wall - SINK_MM, top, radius + over, radius + over, CISTERN_SIDES));
+      const [hatch, hatchRise] = CISTERN_HATCH_MM;
+      kit.add('steel', box(centerX - hatch - 1.5, centerY - hatch, top - SINK_MM, centerX + hatch - 1.5, centerY + hatch, top + hatchRise));
+    } else {
+      const [over, coneRise, share] = CISTERN_CONE_MM;
+      kit.add('concrete', cyl(centerX, centerY, wall - SINK_MM, wall + coneRise, radius + over, radius * share, CISTERN_SIDES));
+      top = wall + coneRise;
+    }
+    kit.add('steel', cyl(centerX + (lid === 'flat' ? 3 : 0), centerY, top - SINK_MM, top + ventHeight, vent, vent, 8));
+    kit.add('soot', cyl(centerX + (lid === 'flat' ? 3 : 0), centerY, top + ventHeight - 0.1, top + ventHeight + 0.3, vent * 1.5, vent * 1.5, 8));
+  }
+  // Raised bands round the tank, clear of the spout
+  const [standOut, bandHeight] = CISTERN_BAND_MM;
+  const bands = kit.rng.pick(CISTERN_BANDS);
+  for (let band = 1; band <= bands; band++) {
+    const level = wall - ((wall - CISTERN_PAD_MM) * band) / (bands + 1.2);
+    const clear = Math.abs(level - CISTERN_SPOUT_MM[1]) < CISTERN_SPOUT_MM[0] + bandHeight + 0.4;
+    if (!clear) kit.add('concrete', cyl(centerX, centerY, level, level + bandHeight, radius + standOut, radius + standOut, CISTERN_SIDES));
+  }
+  // Ladder up the west wall
+  if (kit.rng.chance(CISTERN_LADDER_CHANCE)) {
+    const [spread, half, step, off] = CISTERN_LADDER_MM;
+    const face = centerX - radius - off;
+    for (const y of [centerY - spread, centerY + spread]) kit.add('steel', box(face - half, y - half, CISTERN_PAD_MM - SINK_MM, face + half, y + half, wall + 1));
+    for (let z = CISTERN_PAD_MM + step; z < wall; z += step) kit.add('steel', box(face - half, centerY - spread, z, centerX - radius + SINK_MM * 2, centerY + spread, z + half * 2));
+  }
+  // Weathering: rain streaks down the north, west and south walls, and a damp line at the foot
+  const [streakHalf, streakOut, streakLength] = CISTERN_STREAK_MM;
+  const streaks = kit.rng.int(...CISTERN_STREAKS);
+  for (let index = 0; index < streaks; index++) {
+    const side = kit.rng.pick(['north', 'south', 'west']);
+    const along = kit.rng.range(-radius * 0.35, radius * 0.35);
+    const length = kit.rng.range(...streakLength);
+    const face = radius + streakOut;
+    const [x0, y0, x1, y1] = side === 'west'
+      ? [centerX - face, centerY + along - streakHalf, centerX - radius + SINK_MM, centerY + along + streakHalf]
+      : side === 'north' ? [centerX + along - streakHalf, centerY + radius - SINK_MM, centerX + along + streakHalf, centerY + face] : [centerX + along - streakHalf, centerY - face, centerX + along + streakHalf, centerY - radius + SINK_MM];
+    kit.add('soot', box(x0, y0, wall - length, x1, y1, wall - 0.3));
+  }
+  if (kit.rng.chance(CISTERN_DAMP_CHANCE)) kit.add('dark', cyl(centerX, centerY, CISTERN_PAD_MM - SINK_MM, CISTERN_PAD_MM + CISTERN_DAMP_MM, radius + depth * 1.5, radius + depth * 1.5, CISTERN_SIDES));
   // Overflow spout through the east wall to the cell edge
   const [spout, spoutZ] = CISTERN_SPOUT_MM;
   kit.add('concrete', prismX(octagon(centerY, spoutZ, spout), centerX + radius - 1, kit.W - kit.clear));

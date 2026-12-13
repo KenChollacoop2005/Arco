@@ -88,3 +88,22 @@ test('the Arcology tray opens on Basic, and the Basic tab follows the set order'
   assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 14), ['home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water']);
   assert.deepEqual([...ARCOLOGY_TRAY_ORDER].sort(), ARCOLOGY_BASIC.map((entry) => entry.id).sort(), 'every basic piece once');
 });
+
+// Ken, Run T4: the Solar array and Rain cistern vary per placed piece, tidy, with the same ports, footprint, supply and price
+test('the Solar array and Rain cistern get seeded looks that change nothing else', async () => {
+  const { isMidSource } = await import('../js/core/fx.js');
+  const { bricksOfKey: price } = await import('../js/core/arcology.js');
+  for (const id of ['solararray', 'cistern']) {
+    const entry = basicPieces().find((item) => item.id === id);
+    const looked = withLooks(placed(entry));
+    const bodies = new Set(looked.map((instance) => JSON.stringify(buildRecipe(instance).ops)));
+    assert.ok(bodies.size >= 6, `${id}: ${bodies.size} looks`);
+    const again = withLooks(placed(entry));
+    assert.deepEqual(again.map((instance) => instance.lk), looked.map((instance) => instance.lk), `${id}: same look on a reload`);
+    for (const instance of looked) {
+      assert.equal(variantKey(instance), entry.key, `${id}: same footprint and key`);
+      assert.equal(price(variantKey(instance), []), entry.bricks, `${id}: same price`);
+      assert.ok(isMidSource(instance), `${id}: still a mid-tier source, same supply`);
+    }
+  }
+});
