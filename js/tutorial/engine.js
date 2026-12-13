@@ -41,7 +41,7 @@ export function stepAllows(step, action) {
 }
 
 // Everything a step's box gives to read: its text and any tag lines under it
-export const stepText = (step) => [step.bubble ? step.bubble.text : '', ...(step.chips || []).map((chip) => `${chip.label} ${chip.line}`)].filter(Boolean).join(' ');
+export const stepText = (step) => [step.bubble ? step.bubble.text : '', ...(step.chips || []).map((chip) => `${chip.label} ${chip.line}`), ...(step.ports || []).map((row) => `${row.name} ${row.line}`)].filter(Boolean).join(' ');
 
 // Time a read-only step stays up: its text's reading time; a held step waits for a button
 export function stepTime(step, comfy) {

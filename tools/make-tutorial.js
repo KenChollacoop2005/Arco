@@ -23,9 +23,9 @@ const SITE = {
   podium: at(piece('podium', '2x2', 1, 21), 1, 0, 0, 0, 2),
   relay: at(piece('powerroom', '1x1', 1, 71), 1, 0, 1, 0, 3),
   catcher: at(piece('raincatcher', '1x1', 1, 33, true), -2, 0, 0, 0, 4),
-  pump: at(piece('smallpump', '1x1', 1, 28, true), -2, 1, 0, 0, 5),
-  tower: at(piece('podium', '1x1', 2, 51), 0, -2, 0, 0, 6),
-  turbine: at(piece('turbine', '1x1', 1, 62, true), 0, -2, 2, 1, 7),
+  pump: at(piece('smallpump', '1x1', 1, 28, true), -1, 1, 0, 0, 5),
+  tower: at(piece('podium', '1x1', 1, 51), -1, -1, 0, 0, 6),
+  turbine: at(piece('turbine', '1x1', 1, 62, true), -1, -1, 1, 1, 7),
 };
 // Tray pieces by name
 const TRAY = {
@@ -88,6 +88,11 @@ for (const line of LINES) {
 // The catcher's line to the ground home works by gravity alone
 const gravity = structureResults(drawn, SEED, {}, { wiring: { connections: [lines.catcherHome], cuts: [] }, auto: false, decor: false });
 if ((gravity.services.water.consumers[SITE.home.id] || {}).status !== 'full') fail('the catcher alone does not fill the ground home');
+
+// Lesson 3: the top home gets no water until the turbine powers the pump
+const waterOf = (names) => structureResults(drawn, SEED, {}, { wiring: { connections: names.map((name) => lines[name]), cuts: [] }, auto: false, decor: false }).services.water.consumers[TOP_HOME_ID] || {};
+if ((waterOf(['catcherHome', 'catcherPump', 'pumpTop']).received || 0) > 0) fail('the top home has water before the pump has power');
+if (waterOf(['catcherHome', 'catcherPump', 'pumpTop', 'turbinePump']).status !== 'full') fail('the powered pump does not fill the top home');
 
 // The top home can be wired whichever way the player turned it
 for (const rot of [1, 2, 3]) {

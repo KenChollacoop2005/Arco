@@ -1,5 +1,6 @@
 import { placeBox, leaderStart, coversKept } from './focus.js';
 import { mouseIcon } from './demo.js';
+import { skinIconPaths } from '../render/portmarks.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const DIM_MS = 60; // focus order 1: the scene fades or the screen dims
@@ -14,6 +15,8 @@ export const STILL_MS = 150; // the box is placed again only once the view has b
 const HINT_MS = 2600; // a refusal hint stays this long
 export const SWAP_PX = 160; // a next box this near the current one swaps in place with no fade
 const SHAKE_MS = 420; // box shake on a refusal
+export const PORT_ROW_MS = 400; // port type rows fade in this far apart
+const PORT_ICON_BOX = '-2.2 -2.2 4.4 4.4'; // port icon view box, the skin's own mm
 export const ACCENTS = { info: 'var(--tut-white)', show: 'var(--tut-white)', turn: 'var(--tut-yellow)', nice: 'var(--tut-green)', warn: 'var(--tut-red)', ident: 'var(--tut-blue)' }; // box, line and outline colour by variant
 
 const svgNode = (name, attributes = {}) => {
@@ -21,6 +24,12 @@ const svgNode = (name, attributes = {}) => {
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
   return element;
 };
+// A port skin as a small SVG icon, from the shapes the 3D glyphs use
+function portIcon(skin) {
+  const svg = svgNode('svg', { class: 'tut-port-icon', viewBox: PORT_ICON_BOX, 'aria-hidden': 'true' });
+  for (const part of skinIconPaths(skin)) svg.append(svgNode('path', { d: part.d, fill: part.color, 'fill-rule': 'evenodd' }));
+  return svg;
+}
 const node = (tag, className) => {
   const element = document.createElement(tag);
   element.className = className;
@@ -77,7 +86,8 @@ export function createTutorialOverlay(hooks) {
   const hint = node('p', 'tut-box-hint');
   const actions = node('div', 'tut-box-actions');
   const chips = node('div', 'tut-box-chips');
-  main.append(text, chips, act, hint, actions);
+  const ports = node('div', 'tut-box-ports');
+  main.append(text, chips, ports, act, hint, actions);
   side.append(count, mouse, keys);
   body.append(main, side);
   box.append(head, body);
@@ -141,6 +151,23 @@ export function createTutorialOverlay(hooks) {
       return row;
     }));
     chips.hidden = !(next.chips && next.chips.length);
+    const portKey = JSON.stringify(next.ports || null);
+    if (ports.dataset.key !== portKey) {
+      ports.dataset.key = portKey;
+      ports.replaceChildren(...(next.ports || []).map((entry, index) => {
+        const row = node('div', 'tut-port-row');
+        row.style.animationDelay = `${index * PORT_ROW_MS}ms`;
+        const icons = node('span', 'tut-port-icons');
+        for (const skin of entry.skins) icons.append(portIcon(skin));
+        const words = node('span', 'tut-port-words');
+        const name = node('strong', 'tut-port-name');
+        name.textContent = entry.name;
+        words.append(name, document.createTextNode(` ${entry.line}`));
+        row.append(icons, words);
+        return row;
+      }));
+    }
+    ports.hidden = !(next.ports && next.ports.length);
     act.textContent = next.act;
     act.hidden = !next.act;
     actions.replaceChildren();

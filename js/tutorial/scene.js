@@ -1,3 +1,4 @@
+import * as THREE from '../../vendor/three/three.module.min.js';
 import { PIECE_ID_BASE, CELL_MM, STORY_MM } from '../config.js';
 import { variantKey, instanceCells } from '../core/grid.js';
 import { anchorIds } from '../core/puzzle.js';
@@ -5,12 +6,15 @@ import { trayLeft } from '../core/puzzleplay.js';
 import { residentRecord } from '../core/roster.js';
 import { serviceBase, drawnRoute, emptyWiring, endKey, pairKey } from '../core/wiring.js';
 import { routeLine } from './route.js';
-import { cameraEaseMs, viewDirection, clampDirection, clampPose } from './pace.js';
+import { cameraEaseMs, viewDirection, clampDirection, clampPose, CAMERA_TOP_DEG } from './pace.js';
 
 export const TUTORIAL_WORLD = 'tutorial'; // the puzzle world a tutorial plays in
 const GESTURE_PX = 6; // pointer travel that makes a camera gesture count
 const CONTROL_STATES = { 0: 'rotate', 1: 'zoom', 2: 'pan' }; // orbit control states by gesture
 const DRAWERS = ['buildDrawer', 'residentsDrawer']; // drawers a step opens, kept in snapshots
+const FIT_PORT_MM = 6; // a framed port reaches this far round its tip
+const FIT_HEADINGS = 24; // headings tried so every framed port faces the camera
+const FIT_KEEP = 0.05; // pull toward the current heading between near ties
 
 const copyOf = (value) => JSON.parse(JSON.stringify(value));
 
@@ -130,6 +134,60 @@ export function createTutorialScene(app, hooks, data) {
     return routeLine(base, wiring, { module: connection.a.module, type: typeOf(stored.a) || (stored.type === 'water' ? 'water-out' : 'power') }, { module: connection.b.module, type: typeOf(stored.b) || (stored.type === 'water' ? 'water-in' : 'power') }, stored.type);
   }
 
+  // World box in mm a piece would fill at a spot
+  function spotBoxOf(spot) {
+    const instance = instanceOf(spot.piece, spot.cell, spot.rot || 0, -1);
+    const cells = instanceCells(instance);
+    const xs = cells.map(([x]) => x);
+    const ys = cells.map(([, y]) => y);
+    return { min: [Math.min(...xs) * CELL_MM, Math.min(...ys) * CELL_MM, instance.z * STORY_MM], max: [(Math.max(...xs) + 1) * CELL_MM, (Math.max(...ys) + 1) * CELL_MM, (instance.z + instance.h) * STORY_MM] };
+  }
+
+  // Box and heading that frame a step's pieces, ports and spots
+  function fitView(op) {
+    const box = new THREE.Box3();
+    const outs = [];
+    const modules = (work || live()).modules;
+    for (const target of op.fit) {
+      if (target.piece) {
+        const found = hooks.modules.boxOf(idOf(target.piece, modules));
+        if (found) box.union(found);
+      } else if (target.port) {
+        const id = idOf(target.port.piece, modules);
+        const port = id === null ? null : hooks.lines.portsOf(id).find((entry) => entry.index === target.port.index);
+        if (!port) continue;
+        const tip = new THREE.Vector3(...port.tip);
+        box.union(new THREE.Box3(tip.clone().subScalar(op.pad ?? FIT_PORT_MM), tip.clone().addScalar(op.pad ?? FIT_PORT_MM)));
+        const body = hooks.modules.boxOf(id);
+        if (body) {
+          const out = tip.clone().sub(body.getCenter(new THREE.Vector3()));
+          if (Math.hypot(out.x, out.y) > 1e-6) outs.push(new THREE.Vector2(out.x, out.y).normalize());
+        }
+      } else if (target.spot) {
+        const spot = spotBoxOf(target.spot);
+        box.union(new THREE.Box3(new THREE.Vector3(...spot.min), new THREE.Vector3(...spot.max)));
+      }
+    }
+    if (box.isEmpty()) return null;
+    const now = clampDirection(hooks.rig.pose().direction);
+    let direction = now;
+    if (op.azimuth !== undefined) direction = viewDirection(op.azimuth, Math.min(op.elevation ?? CAMERA_TOP_DEG, CAMERA_TOP_DEG));
+    else if (outs.length > 0) {
+      const flat = new THREE.Vector2(now[0], now[1]).normalize();
+      let best = -Infinity;
+      for (let turn = 0; turn < FIT_HEADINGS; turn++) {
+        const angle = (turn / FIT_HEADINGS) * Math.PI * 2;
+        const heading = new THREE.Vector2(Math.cos(angle), Math.sin(angle));
+        const score = Math.min(...outs.map((out) => out.dot(heading))) + FIT_KEEP * heading.dot(flat);
+        if (score > best) {
+          best = score;
+          direction = clampDirection([heading.x, heading.y, Math.tan((CAMERA_TOP_DEG * Math.PI) / 180)]);
+        }
+      }
+    }
+    return { box, direction };
+  }
+
   // A piece by name, site or tray, standing at a cell
   const instanceOf = (name, cell, rot, id) => {
     const variant = names.site[name] !== undefined ? puzzle.site.find((entry) => entry.id === names.site[name]) : variantOfKey.get(names.tray[name]);
@@ -219,6 +277,9 @@ export function createTutorialScene(app, hooks, data) {
             const box = hooks.modules.boxOf(idOf(op.frame, (work || live()).modules));
             const to = clampDirection(from);
             if (box) hooks.rig.frame(box, cameraEaseMs(from, to) / 1000, to);
+          } else if (op.fit) {
+            const fit = fitView(op);
+            if (fit) hooks.rig.frame(fit.box, instant ? 0.001 : cameraEaseMs(from, fit.direction) / 1000, fit.direction);
           } else {
             const pose = clampPose(op.pose);
             hooks.rig.glideTo(pose, instant, cameraEaseMs(from, pose.direction || viewDirection(pose.azimuth, pose.elevation)) / 1000);
@@ -389,13 +450,7 @@ export function createTutorialScene(app, hooks, data) {
     // A tray piece standing at a spot, for ghosts and framing
     spotInstance: (spot) => instanceOf(spot.piece, spot.cell, spot.rot || 0, -1),
     // World box in mm a piece would fill at a spot
-    spotBox(spot) {
-      const instance = instanceOf(spot.piece, spot.cell, spot.rot || 0, -1);
-      const cells = instanceCells(instance);
-      const xs = cells.map(([x]) => x);
-      const ys = cells.map(([, y]) => y);
-      return { min: [Math.min(...xs) * CELL_MM, Math.min(...ys) * CELL_MM, instance.z * STORY_MM], max: [(Math.max(...xs) + 1) * CELL_MM, (Math.max(...ys) + 1) * CELL_MM, (instance.z + instance.h) * STORY_MM] };
-    },
+    spotBox: spotBoxOf,
     // True while the world on show is still being built or has screen ops waiting
     busy: () => !!work || building || afterReady.length > 0,
     // Transient marks of a step go when it ends

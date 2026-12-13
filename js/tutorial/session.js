@@ -364,6 +364,7 @@ export function createTutorialSession(app, hooks) {
       anchor: shown && shown.at ? shown.at : targets[0] || null,
       keep: keepTargets(step),
       chips: step.chips || null,
+      ports: step.ports || null,
     };
   }
 

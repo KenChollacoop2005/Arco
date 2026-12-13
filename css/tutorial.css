@@ -126,6 +126,15 @@
 }
 .tut-box-hint[hidden] { display: none; }
 .tut-box-chips { margin: 8px 0 0; }
+.tut-box-ports { display: grid; gap: 6px; margin: 10px 0 0; padding: 10px 12px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--tut-edge-dim); border-radius: 5px; }
+.tut-box-ports[hidden] { display: none; }
+.tut-port-row { display: grid; grid-template-columns: 24px auto; align-items: center; gap: 10px; opacity: 0; animation: tut-port-in 220ms ease forwards; } /* rows come in PORT_ROW_MS apart */
+.tut-port-icons { display: flex; gap: 4px; }
+.tut-port-icon { width: 24px; height: 24px; padding: 1px; background: #e9e6df; border-radius: 50%; }
+.tut-port-words { font: 400 14px/1.35 var(--font-ui); color: var(--tut-text-soft); }
+.tut-port-name { color: var(--tut-text); font-weight: 600; }
+@keyframes tut-port-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tut-port-row { animation: none; opacity: 1; } }
 .tut-box-chips[hidden] { display: none; }
 .tut-box-chip { margin: 4px 0 0; font: 400 14px/1.4 var(--font-ui); color: var(--tut-text-soft); }
 .tut-box-chip .anchor-chip { padding: 1px 6px; color: var(--ink); background: var(--paper); border-color: var(--paper); } /* the game's own tag chip, on paper so it reads on the dark box */

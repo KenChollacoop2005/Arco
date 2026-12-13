@@ -24,6 +24,10 @@ const LINE_NAMES = { 1: 'home', 4: 'catcher', 5: 'pump', 7: 'turbine', 1000: 'to
 const DECK_FIRST = { cell: [2, -2, 0], rot: 0 }; // where the deck goes the first time it is placed
 const DECK_FIX = { cell: S.deck.cell, rot: S.deckHanging.rot }; // the fix keeps the deck's turn, as moving it does
 const BEND_AT = { dx: 110, dy: -80 }; // empty space the bend demo clicks, from the outlet
+const MARKET_AZIMUTH = 90; // heading that shows the market spot past the homes
+const PORT_CLOSE_MM = 14; // the port close-up reaches this far round the tip
+const PORT_SKIN_ORDER = ['water-source', 'power-source', 'water-in', 'power', 'water-out', 'power-relay']; // port card rows, sources first
+const PORT_ROWS = PORT_SKIN_ORDER.map((skin) => ({ skins: [skin], ...COPY.tutorialPorts[skin] })); // the port types card
 
 // Text box from a chapter's copy key; at points the leader somewhere other than the focus
 function say(chapter, key, at = null) {
@@ -39,6 +43,8 @@ const tray = (name) => ({ tray: name });
 const near = (target, offset) => ({ near: target, ...offset });
 const linePorts = (name) => [BASICS_LINES[name].a, BASICS_LINES[name].b].map((end) => ({ port: { piece: LINE_NAMES[end.module], index: end.index } }));
 
+// Camera op framing pieces, ports and spots
+const fit = (targets, extra = {}) => ({ op: 'camera', fit: targets, ...extra });
 const watch = (chapter, key, focus, extra = {}) => ({ mode: 'watch', focus, bubble: say(chapter, key), ...extra });
 // Exact action line and its short confirmation from the chapter's copy
 function doStep(chapter, key, focus, action, extra = {}) {
@@ -61,6 +67,7 @@ function lineStep(chapter, key, hintKey, name, type, ends, extra = {}) {
     allow: [{ kind: 'line-start', piece: ends[0] }, { kind: 'line-start', piece: ends[1] }, { kind: 'line', type, ends }, { kind: 'bend' }, { kind: 'unbend' }],
     hint: hint(chapter, hintKey),
     result: [{ op: 'line', name }],
+    scene: [fit([piece(ends[0]), piece(ends[1]), ...linePorts(name)])],
     ...extra,
   });
 }
@@ -136,38 +143,38 @@ const chapters = [
   {
     id: 'water',
     steps: [
-      watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher', 'pump'] }, { op: 'camera', pose: { azimuth: 240, zoom: 1.25 } }] }),
-      watch('water', 'ports', linePorts('catcherHome')),
-      doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: near(linePorts('catcherHome')[0], BEND_AT), dashed: true }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
+      watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher'] }, fit([piece('catcher'), piece('home'), ...linePorts('catcherHome')])] }),
+      watch('water', 'ports', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: PORT_ROWS }),
+      doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: near(linePorts('catcherHome')[0], BEND_AT), dashed: true }], scene: [fit([piece('catcher'), piece('home'), ...linePorts('catcherHome')])], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
       doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, demo: [{ from: near(linePorts('catcherHome')[0], BEND_AT) }, { click: near(linePorts('catcherHome')[0], BEND_AT), button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
       lineStep('water', 'finishDo', 'lineHint', 'catcherHome', 'water', ['catcher', 'home'], { focus: linePorts('catcherHome')[1], demo: [{ from: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[1], dashed: true }] }),
-      watch('water', 'head', piece('catcher')),
-      watch('water', 'tooHigh', [piece('topHome'), piece('catcher')], { accent: 'warn' }),
-      watch('water', 'pump', piece('pump')),
+      watch('water', 'head', [piece('catcher'), piece('topHome')]),
+      watch('water', 'pump', piece('pump'), { scene: [{ op: 'site', add: ['pump'] }, fit([piece('catcher'), piece('pump')])] }),
       lineStep('water', 'pumpDo', 'pumpHint', 'catcherPump', 'water', ['catcher', 'pump']),
+      lineStep('water', 'liftDo', 'liftHint', 'pumpTop', 'water', ['pump', 'topHome']),
+      watch('water', 'noPower', [piece('pump'), piece('topHome')], { accent: 'warn' }),
     ],
   },
   {
     id: 'power',
     steps: [
-      watch('power', 'source', piece('turbine'), { scene: [{ op: 'site', add: ['tower', 'turbine'] }, { op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }] }),
+      watch('power', 'source', piece('turbine'), { scene: [{ op: 'site', add: ['tower', 'turbine'] }, fit([piece('turbine'), piece('pump'), piece('topHome')])] }),
+      lineStep('power', 'pumpDo', 'pumpHint', 'turbinePump', 'power', ['turbine', 'pump']),
+      lineStep('power', 'topDo', 'topHint', 'turbineTop', 'power', ['turbine', 'topHome']),
       lineStep('power', 'homeDo', 'homeHint', 'turbineHome', 'power', ['turbine', 'home']),
       watch('power', 'reach', piece('turbine')),
-      watch('power', 'relay', piece('relay')),
-      lineStep('power', 'pumpDo', 'pumpHint', 'turbinePump', 'power', ['turbine', 'pump']),
-      lineStep('power', 'liftDo', 'liftHint', 'pumpTop', 'water', ['pump', 'topHome']),
-      lineStep('power', 'topDo', 'topHint', 'turbineTop', 'power', ['turbine', 'topHome']),
+      watch('power', 'relay', [piece('relay'), piece('podium')]),
     ],
   },
   {
     id: 'wants',
     steps: [
       watch('wants', 'arrive', card('r2'), { scene: [{ op: 'residents', add: ['r2'] }, { op: 'camera', home: true }] }),
-      doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { demo: clickTo(card('r2'), piece('topHome')), allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
+      doStep('wants', 'houseDo', piece('topHome'), { kind: 'house', resident: 'r2', home: 'topHome' }, { demo: clickTo(card('r2'), piece('topHome')), scene: [fit([piece('home'), piece('topHome')])], allow: [{ kind: 'pick-resident', resident: 'r2' }], hint: hint('wants', 'houseHint'), result: [{ op: 'house', resident: 'r2', home: 'topHome' }] }),
       watch('wants', 'neighbour', piece('home')),
       watch('wants', 'noise', piece('relay'), { accent: 'warn' }),
-      doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, { op: 'camera', pose: { azimuth: 90, zoom: 1.25 } }], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
-      doStep('wants', 'moveDo', spot('relay', S.relayMove), { kind: 'move', piece: 'relay', cell: S.relayMove.cell }, { demo: rightMove('relay', spot('relay', S.relayMove)), ghost: spot('relay', S.relayMove), allow: [{ kind: 'lift', piece: 'relay' }, { kind: 'turn' }], hint: hint('wants', 'moveHint'), result: [{ op: 'move', piece: 'relay', cell: S.relayMove.cell }] }),
+      doStep('wants', 'marketDo', spot('market', S.market), { kind: 'place', piece: 'market', cell: S.market.cell }, { demo: carryTo(tray('market'), spot('market', S.market)), ghost: spot('market', S.market), scene: [{ op: 'tray', set: { market: 1 } }, fit([spot('market', S.market), piece('topHome')], { azimuth: MARKET_AZIMUTH })], allow: [{ kind: 'pick', piece: 'market' }, { kind: 'turn', piece: 'market' }], hint: hint('wants', 'marketHint'), result: [{ op: 'place', piece: 'market', cell: S.market.cell }] }),
+      doStep('wants', 'moveDo', spot('relay', S.relayMove), { kind: 'move', piece: 'relay', cell: S.relayMove.cell }, { demo: rightMove('relay', spot('relay', S.relayMove)), ghost: spot('relay', S.relayMove), scene: [fit([piece('relay'), spot('relay', S.relayMove)])], allow: [{ kind: 'lift', piece: 'relay' }, { kind: 'turn' }], hint: hint('wants', 'moveHint'), result: [{ op: 'move', piece: 'relay', cell: S.relayMove.cell }] }),
       watch('wants', 'worth', piece('relay')),
     ],
   },

@@ -290,3 +290,26 @@ test('Lesson 2: building upward in general, and residents move in the main way t
     assert.deepEqual(house.demo.map((move) => Object.keys(move).filter((key) => key !== 'dashed')), [['click'], ['click']], 'the demo shows the same clicks');
   }
 });
+
+test('Lesson 3: ports card first, the catcher home pipe before the pump, then turbine to pump and top home, each hands-on step framed', () => {
+  const water = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'water').steps;
+  const power = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'power').steps;
+  const opsOf = (step) => step.scene || [];
+  assert.deepEqual(opsOf(water[0]).find((op) => op.op === 'site').add, ['catcher'], 'no pump on show yet');
+  assert.deepEqual(water[1].ports.map((row) => row.skins[0]), ['water-source', 'power-source', 'water-in', 'power', 'water-out', 'power-relay']);
+  assert.ok(water[1].ports.every((row) => row.name && row.line));
+  assert.ok(opsOf(water[1]).some((op) => op.op === 'camera' && op.fit && op.fit.length === 1 && op.fit[0].port), 'the ports card frames one port close');
+  const lineOrder = [...water, ...power].filter((step) => step.wait && step.wait.action && step.wait.action.kind === 'line').map((step) => step.wait.action.ends.join('>'));
+  assert.deepEqual(lineOrder, ['catcher>home', 'catcher>pump', 'pump>topHome', 'turbine>pump', 'turbine>topHome', 'turbine>home']);
+  const pumpShown = water.findIndex((step) => opsOf(step).some((op) => op.op === 'site' && op.add.includes('pump')));
+  const higher = water.findIndex((step) => /can't reach it/.test(step.bubble.text));
+  assert.ok(higher > 0 && higher < pumpShown, 'the top home out of reach comes before the pump');
+  assert.match(water.find((step) => step.accent === 'warn').bubble.text, /no power/);
+  assert.match(water.find((step) => /more than one line/.test(step.bubble.text)).act, /catcher's source/);
+  for (const chapter of ['water', 'power', 'wants']) {
+    for (const step of BASICS_TUTORIAL.chapters.find((entry) => entry.id === chapter).steps) {
+      if (step.mode !== 'do' || step.joined) continue; // a joined step carries on the line, camera held
+      assert.ok(opsOf(step).some((op) => op.op === 'camera'), `${chapter}: ${step.bubble.text} sets its own framing`);
+    }
+  }
+});

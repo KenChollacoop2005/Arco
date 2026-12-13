@@ -124,28 +124,42 @@ const flat = (shapes, z = 0) => new THREE.ShapeGeometry(shapes, SHAPE_SEGMENTS).
 const plusShapes = (long, thin) => [barShape(long, thin), barShape(thin, long)];
 
 // Full skins, shown on hover, with Show lines and while drawing
-function glyphParts() {
+// Shapes of each full skin: flat shapes, colour and lift, shared by the 3D glyphs and the 2D icons
+function skinShapes() {
   return {
-    'power-source': [{ geometry: flat([discShape(SUN_MM[0]), ...raysAround(SUN_RAYS, SUN_MM[1], SUN_MM[2], SUN_RAY_WIDE)]), color: POWER_COLOR }],
+    'power-source': [{ shapes: [discShape(SUN_MM[0]), ...raysAround(SUN_RAYS, SUN_MM[1], SUN_MM[2], SUN_RAY_WIDE)], color: POWER_COLOR }],
     'power-relay': [
-      { geometry: flat(diamondShape(RELAY_MM)), color: POWER_COLOR },
-      { geometry: flat(boltShape(), 0.05), color: BOLT_COLOR },
+      { shapes: diamondShape(RELAY_MM), color: POWER_COLOR },
+      { shapes: boltShape(), color: BOLT_COLOR, z: 0.05 },
     ],
     power: [
-      { geometry: flat(discShape(PLATE_MM)), color: POWER_COLOR },
-      { geometry: flat(boltShape(), 0.05), color: BOLT_COLOR },
+      { shapes: discShape(PLATE_MM), color: POWER_COLOR },
+      { shapes: boltShape(), color: BOLT_COLOR, z: 0.05 },
     ],
-    'water-source': [{ geometry: flat(dropShape(DROP_MM)), color: WATER_COLOR }],
+    'water-source': [{ shapes: dropShape(DROP_MM), color: WATER_COLOR }],
     'water-out': [
-      { geometry: flat(discShape(OUTLET_MM)), color: WATER_COLOR },
-      { geometry: flat(plusShapes(SIGN_MM[0], SIGN_MM[1]), 0.05), color: SIGN_COLOR },
+      { shapes: discShape(OUTLET_MM), color: WATER_COLOR },
+      { shapes: plusShapes(SIGN_MM[0], SIGN_MM[1]), color: SIGN_COLOR, z: 0.05 },
     ],
     'water-in': [
-      { geometry: flat(outlineShape(discShape, INLET_MM[1], INLET_MM[0])), color: WATER_COLOR },
-      { geometry: flat(barShape(SIGN_MM[0], SIGN_MM[1]), 0.03), color: WATER_COLOR },
+      { shapes: outlineShape(discShape, INLET_MM[1], INLET_MM[0]), color: WATER_COLOR },
+      { shapes: barShape(SIGN_MM[0], SIGN_MM[1]), color: WATER_COLOR, z: 0.03 },
     ],
-    line: [{ geometry: flat(discShape(HOOK_MM)), color: LINE_COLOR }],
+    line: [{ shapes: discShape(HOOK_MM), color: LINE_COLOR }],
   };
+}
+const glyphParts = () => Object.fromEntries(Object.entries(skinShapes()).map(([skin, parts]) => [skin, parts.map((part) => ({ geometry: flat(part.shapes, part.z || 0), color: part.color }))]));
+
+// A skin as 2D paths for an SVG icon: y flipped for the screen, holes by even-odd fill
+export function skinIconPaths(skin) {
+  const toPath = (points) => `M${points.map((point) => `${point.x.toFixed(2)},${(-point.y).toFixed(2)}`).join(' L')} Z`;
+  return (skinShapes()[skin] || []).map((part) => ({
+    color: `#${part.color.toString(16).padStart(6, '0')}`,
+    d: [part.shapes].flat().map((shape) => {
+      const { shape: outer, holes } = shape.extractPoints(SHAPE_SEGMENTS);
+      return [outer, ...holes].map(toPath).join(' ');
+    }).join(' '),
+  }));
 }
 
 // Idle hints on the stem end: the skin's outline, small and muted
