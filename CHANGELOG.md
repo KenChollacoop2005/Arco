@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.21 (Dec 13, 2026)
+
+- Better supply pieces reach further in the Arcology: water sources push 3, 4 or 5 head with 6, 7 or 8 bends, and power sources reach 5, 7 or 9 cells with 4, 6 or 8 bends, from scrappy to best. The inspector and the supply help card list them.
+- An arch counts as a bridge when it is the only link between two buildings and only open pieces, like planters or a market, stand on it. Bridge dreams and building counts treat it like a walkway.
+- Arches that count as bridges get stair railings along both sides, drawn only, never printed.
+- A planter on a bridge arch becomes two narrow beds along the railings with a walkway down the middle.
+- The inspector says whether an arch counts as a bridge and why not, and in the Arcology shows only the sections a piece uses.
+- The trowel stays solid with no plots and says to place a planter or farm plot first. The Bricks counter waits for the new total and counts to it. The Skin drawer starts closed. Supply rows with nothing needed or supplied are hidden. The Arcology view starts with the pond on the left.
+
 ## 0.4.20 (Dec 13, 2026)
 
 - The resident ID card and the works permit are always the same height.
