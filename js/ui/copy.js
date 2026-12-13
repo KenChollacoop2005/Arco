@@ -190,6 +190,9 @@ export const COPY = {
   outputRelay: 'Relay: reach {reach}, carries {carries}',
   outputPipeReach: 'Pipes: head {head}, {bends} bends', // draft
   outputWireReach: 'Wires: {cells} cells, {bends} bends', // draft
+  bridgeRow: 'Counts as a bridge', // draft
+  bridgeAbout: "An arch counts as a bridge when it's the only link between two buildings and nothing with walls is built on top. Open pieces like planters or a market are fine.", // draft
+  bridgeReasons: { 'built-on': '{piece} is built on top.', linked: 'The buildings also connect elsewhere.', same: 'Both ends rest on the same building.', 'one-side': 'One end has no building to rest on.' }, // draft: why an arch is not a bridge
   passPower: 'Pass-through (power)',
   passWater: 'Pass-through (water)',
   portCardKinds: { 'power-source': 'Power source', 'power-relay': 'Power relay', power: 'Power', 'water-source': 'Water source', 'water-out': 'Water out', 'water-in': 'Water in', line: 'Line hook' },

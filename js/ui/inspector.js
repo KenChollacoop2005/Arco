@@ -1,7 +1,7 @@
-import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, LIGHT_RADIUS_CELLS, WALKING_ENABLED } from '../config.js';
+import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, LIGHT_RADIUS_CELLS, WALKING_ENABLED, BRIDGE_FAMILIES } from '../config.js';
 import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
-import { FAMILIES, defaultPlacement, residentCapacity, canSupport, PT_POWER, PT_WATER } from '../core/catalog.js';
+import { FAMILIES, defaultPlacement, residentCapacity, canSupport, PT_POWER, PT_WATER, ARCH_FAMILY } from '../core/catalog.js';
 import { placementOf } from '../core/placement.js';
 import { portUse, supplyTotals } from '../core/services.js';
 import { variantMounts } from '../core/mounts.js';
@@ -14,6 +14,9 @@ import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
 import { tierLines } from '../core/fx.js';
+import { archBridges } from '../core/archbridge.js';
+import { rolesOf } from '../core/water.js';
+import { powerRole } from '../core/power.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
@@ -292,6 +295,39 @@ function needRow(flows, id) {
   return withReason(line, reasons.join(' '));
 }
 
+// A piece name with its article, as in "A home"
+const withArticle = (name) => `${/^[aeiou]/i.test(name) ? 'An' : 'A'} ${name.toLowerCase()}`;
+
+// Why an arch is not a bridge, in one sentence
+function bridgeReason(structure, status) {
+  if (status.reason === 'built-on') {
+    const blocker = structure.modules.find((instance) => instance.id === status.blocker);
+    return blocker ? fillIn(COPY.bridgeReasons['built-on'], { piece: withArticle(pieceName(blocker)) }) : '';
+  }
+  const same = status.reason === 'linked' && status.ends[0] !== null && status.ends[0] === status.ends[1];
+  return COPY.bridgeReasons[same ? 'same' : status.reason] || '';
+}
+
+// Bridge row for an arch or bridge piece; what it means opens on hover or tap
+function bridgeLine(structure, variant) {
+  const arch = variant.family === ARCH_FAMILY;
+  if (!structure || variant.id === undefined || (!arch && !BRIDGE_FAMILIES.includes(variant.family))) return null;
+  const status = arch ? archBridges(structure.modules).get(variant.id) : { bridge: true };
+  if (!status) return null;
+  const list = rows([[COPY.bridgeRow, yesNo(status.bridge)]]);
+  const line = node('div', 'bridge-line');
+  line.append(list);
+  withReason(line, [COPY.bridgeAbout, status.bridge ? '' : bridgeReason(structure, status)].filter(Boolean).join(' '));
+  line.removeAttribute('title');
+  return line;
+}
+
+// True when a module asks for water or power
+function asksForSupply(variant) {
+  const power = powerRole(variant);
+  return (!!power && power.kind === 'consumer') || rolesOf(variant, null).some((role) => role.kind === 'consumer');
+}
+
 function checkLine(label, status, value, detail) {
   const line = node('li', status || '');
   line.append(node('span', '', label), node('em', '', value));
@@ -514,6 +550,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
     header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks);
+    const bridge = bridgeLine(state.structure, variant);
+    if (bridge) body.querySelector('.inspector-head').append(bridge);
     const plot = placed && state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
     needsDrawer(state, variant, placed);
@@ -595,31 +633,41 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     if (state.anchored) chip(COPY.anchorChip, COPY.tagTips.anchor, true);
     const bricks = Number.isInteger(state.bricks) ? state.bricks : null;
     top.append(name, node('p', 'inspector-sub', [floorText(variant), ...(bricks !== null ? [bricksLine(bricks)] : [])].join(' · ')));
+    // The Arcology shows only what applies; puzzles keep every section
+    const tidy = !!state.arcology;
+    const bridge = tidy ? bridgeLine(state.structure, variant) : null;
+    if (bridge) top.append(bridge);
     body.append(top);
     const plot = state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
     const { flows } = state;
-    // Needs: what the module asks for
-    const needs = section(COPY.needs);
-    const asks = node('div', 'need-chips');
-    for (const [label, need] of [[COPY.water, 'water'], [COPY.power, 'power']]) {
-      const report = flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id];
-      if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${amount(report.demand || 0)}`));
-    }
-    if (asks.children.length === 0) asks.append(node('span', 'chip', flows ? COPY.noNeed : COPY.checking));
-    needs.append(asks);
     const capacity = residentCapacity(variant);
     const own = state.lights && state.lights.modules[variant.id];
     const radius = own ? own.radius : LIGHT_RADIUS_CELLS[variant.family] || 0;
-    needs.append(rows([[COPY.residents, capacity > 0 ? String(capacity) : COPY.none], ...(radius > 0 ? [[COPY.providesLight, `${radius} ${COPY.cellsUnit}`]] : [])]));
-    // Receiving: what reaches it now, or what a source sends out
-    const receiving = section(COPY.receiving);
-    const gets = needRow(flows, variant.id);
-    receiving.append(gets);
+    const asking = !tidy || !!variant.hub || asksForSupply(variant);
+    const ported = (flows && flows.ports ? flows.ports.filter((port) => port.module === variant.id) : variantMounts(variant)).some((port) => playablePort(port) && !HIDDEN_PORT_TYPES.includes(port.type));
     const output = outputBlock(variant, flows, !!state.arcology || !!variant.hub, false);
-    if (output) receiving.append(output);
+    const extra = [...(!tidy || capacity > 0 ? [[COPY.residents, capacity > 0 ? String(capacity) : COPY.none]] : []), ...(radius > 0 ? [[COPY.providesLight, `${radius} ${COPY.cellsUnit}`]] : [])];
+    // Needs: what the module asks for
+    if (asking) {
+      const needs = section(COPY.needs);
+      const asks = node('div', 'need-chips');
+      for (const [label, need] of [[COPY.water, 'water'], [COPY.power, 'power']]) {
+        const report = flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id];
+        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${amount(report.demand || 0)}`));
+      }
+      if (asks.children.length === 0) asks.append(node('span', 'chip', flows ? COPY.noNeed : COPY.checking));
+      needs.append(asks);
+      if (extra.length > 0) needs.append(rows(extra));
+    } else if (extra.length > 0) top.append(rows(extra));
+    // Receiving: what reaches it now, or what a source sends out
+    if (asking || ported || output) {
+      const receiving = section(COPY.receiving);
+      if (asking || !output) receiving.append(needRow(flows, variant.id));
+      if (output) receiving.append(output);
+    }
     // Residents living here
-    const occupants = state.occupantsOf ? state.occupantsOf(variant.id) : [];
+    const occupants = state.occupantsOf && (!tidy || capacity > 0) ? state.occupantsOf(variant.id) : [];
     if (occupants.length > 0) {
       const living = section(COPY.residents);
       const list = node('ul', 'inspector-occupants');
