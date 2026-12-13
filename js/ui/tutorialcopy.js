@@ -1,3 +1,5 @@
+import { COPY } from './copy.js';
+
 // Tutorial copy, draft until Ken approves it; {name} marks are filled in
 export const TUTOR_COPY = {
   labels: { show: 'Watch', turn: 'Your turn', nice: 'Nice', warn: 'Watch out', ident: 'Identify' },
@@ -26,6 +28,7 @@ export const TUTOR_COPY = {
   howTo: {
     title: 'Learn the basics',
     line: 'Four short lessons, about a minute or two each',
+    head: COPY.headExplain,
     lesson: 'Lesson {number}',
     start: 'Start',
     continue: 'Continue',
@@ -132,6 +135,7 @@ export const TUTOR_COPY = {
       lineHint: 'Draw the pipe from the catcher to the home.',
       head: 'Rain water only runs down or level. The top home is higher, so the catcher can\'t reach it.',
       pump: 'A pump pushes water higher. It needs power to run.',
+      pumpNote: COPY.headExplain,
       pumpDo: 'One port can hold more than one line. Feed the pump from the catcher too.',
       pumpHint: 'Draw the pipe from the catcher to the pump.',
       liftDo: 'Then pipe the pump to the top home.',
@@ -210,6 +214,7 @@ export const TUTOR_COPY = {
     pump: 'Pushes water higher than it flows alone, and it needs power.',
     well: 'Draws water from the ground and, as a pump, needs power.',
     rain: 'Catches rain, which flows down or level but never up.',
+    head: COPY.headExplain,
     amenity: 'Residents who want one close by count it.',
     garden: 'A resident who dreams of one wants it on their own building.',
     podium: 'Goes on the ground only, and other pieces can stand on it.',

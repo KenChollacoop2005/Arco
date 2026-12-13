@@ -301,8 +301,10 @@ export function setupLines(app, hooks) {
     card.style.transform = `translate(${x + CARD_OFFSET_PX[0]}px, ${y + CARD_OFFSET_PX[1]}px)`;
   }
 
-  function showPeek(event, message) {
+  // note: a smaller second line, such as what head means
+  function showPeek(event, message, note = '') {
     peek.textContent = message;
+    if (note) peek.append(Object.assign(document.createElement('span'), { className: 'wire-peek-note', textContent: note }));
     peek.hidden = false;
     peek.style.transform = `translate(${event.clientX + PEEK_OFFSET_PX[0]}px, ${event.clientY + PEEK_OFFSET_PX[1]}px)`;
   }
@@ -340,7 +342,7 @@ export function setupLines(app, hooks) {
     const last = drawing.points[drawing.points.length - 1];
     hooks.marks.setPreview({ from: drawing.points.length === 1 ? tipOf(drawing.start) : last, to: ghost.port ? tipOf(ghost.port) : ghost.point, ok: verdict.ok, type: drawing.type, tilt: drawing.budget.reversed ? segmentTilt(ghost.point, last) : segmentTilt(last, ghost.point), showGhost: !ghost.port, wrap: ghost.wrap || null });
     const refusal = performance.now() < refusedUntil ? refusedText : verdict.ok ? '' : reasonText(verdict.result);
-    showPeek(event, refusal ? `${readoutText(verdict.numbers)} · ${refusal}` : readoutText(verdict.numbers));
+    showPeek(event, refusal ? `${readoutText(verdict.numbers)} · ${refusal}` : readoutText(verdict.numbers), verdict.numbers.kind === 'head' ? COPY.headExplain : '');
   }
 
   function refuse(result) {

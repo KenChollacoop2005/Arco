@@ -71,7 +71,7 @@ export function setupTutorial({ hooks }) {
       card.setAttribute('role', 'listitem');
       list.append(card);
     });
-    pop.body.append(node('h2', 'paper-pop-title lesson-title', copy.title), node('p', 'paper-pop-text lesson-line', copy.line), list);
+    pop.body.append(node('h2', 'paper-pop-title lesson-title', copy.title), node('p', 'paper-pop-text lesson-line', copy.line), list, node('p', 'lesson-note', copy.head));
     const first = list.querySelector('.lesson-card:not(.is-done)') || list.querySelector('.lesson-card');
     if (first) first.focus();
     open = { close: pop.close };

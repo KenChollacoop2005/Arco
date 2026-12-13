@@ -37,7 +37,8 @@ export function pieceLine(instance, ident, { site = false, anchor = false } = {}
   else if (id === 'garden') line = ident.garden;
   else if (id === 'podium') line = ident.podium;
   else line = fill(ident.plain, { group: family.group.toLowerCase() });
-  const extra = [NOISY_FAMILIES.includes(id) ? ident.noisy : '', anchor ? ident.anchor : site ? fill(ident.site, NUMBERS) : ''].filter(Boolean);
+  const water = id === 'well' || id === 'raincatcher' || PUMP_FAMILIES.includes(id); // pieces whose line is about head
+  const extra = [water ? ident.head : '', NOISY_FAMILIES.includes(id) ? ident.noisy : '', anchor ? ident.anchor : site ? fill(ident.site, NUMBERS) : ''].filter(Boolean);
   return [line, ...extra.slice(0, MAX_EXTRAS)].join(' ');
 }
 

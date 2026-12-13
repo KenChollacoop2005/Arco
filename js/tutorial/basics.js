@@ -154,7 +154,7 @@ const chapters = [
       doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, boxSide: 'right', demo: [{ from: BEND_AT }, { click: BEND_AT, button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
       lineStep('water', 'finishDo', 'lineHint', 'catcherHome', 'water', ['catcher', 'home'], { focus: linePorts('catcherHome')[1], demo: [{ from: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[1], dashed: true }] }),
       watch('water', 'head', [piece('catcher'), piece('topHome')]),
-      watch('water', 'pump', piece('pump'), { scene: [{ op: 'site', add: ['pump'] }, fit([piece('catcher'), piece('pump')])] }),
+      watch('water', 'pump', piece('pump'), { note: { text: TUTOR_COPY.chapters.water.pumpNote }, scene: [{ op: 'site', add: ['pump'] }, fit([piece('catcher'), piece('pump')])] }),
       lineStep('water', 'pumpDo', 'pumpHint', 'catcherPump', 'water', ['catcher', 'pump']),
       lineStep('water', 'liftDo', 'liftHint', 'pumpTop', 'water', ['pump', 'topHome']),
       watch('water', 'noPower', [piece('pump'), piece('topHome')], { accent: 'warn' }),

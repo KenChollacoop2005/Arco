@@ -24,6 +24,13 @@ const svgNode = (name, attributes = {}) => {
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
   return element;
 };
+const NOTE_ICONS = { settings: ['M8 5.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6z', 'M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3'] }; // small line icons a box note may lead with
+// A note's icon, drawn in the note's colour
+function noteIcon(name) {
+  const svg = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+  for (const d of NOTE_ICONS[name] || []) svg.append(svgNode('path', { d }));
+  return svg;
+}
 // A port skin as a small SVG icon, from the shapes the 3D glyphs use
 function portIcon(skin) {
   const svg = svgNode('svg', { class: 'tut-port-icon', viewBox: PORT_ICON_BOX, 'aria-hidden': 'true' });
@@ -84,10 +91,11 @@ export function createTutorialOverlay(hooks) {
   const mouse = node('div', 'tut-box-mouse');
   const keys = node('div', 'tut-box-keys');
   const hint = node('p', 'tut-box-hint');
+  const note = node('p', 'tut-box-note');
   const actions = node('div', 'tut-box-actions');
   const chips = node('div', 'tut-box-chips');
   const ports = node('div', 'tut-box-ports');
-  main.append(text, chips, ports, act, hint, actions);
+  main.append(text, note, chips, ports, act, hint, actions);
   side.append(count, mouse, keys);
   body.append(main, side);
   box.append(head, body);
@@ -127,6 +135,8 @@ export function createTutorialOverlay(hooks) {
     head.hidden = !next.label;
     count.textContent = next.counter || '';
     text.textContent = next.text;
+    note.replaceChildren(...(next.note && next.note.icon ? [noteIcon(next.note.icon)] : []), document.createTextNode(next.note ? next.note.text : ''));
+    note.hidden = !next.note;
     if (mouse.dataset.gesture !== (next.mouse || '')) {
       mouse.dataset.gesture = next.mouse || '';
       mouse.replaceChildren(...(next.mouse ? [mouseIcon(next.mouse)] : []));

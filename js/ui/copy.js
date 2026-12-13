@@ -230,6 +230,7 @@ export const COPY = {
   lineHintAuto: 'Cut removes this line, and it stays cut. Delete works too.',
   lineReadoutLength: 'Length {used} / {limit} · Bends {bends} / {bendLimit}',
   lineReadoutHead: 'Head {used} / {limit} · Bends {bends} / {bendLimit}',
+  headExplain: 'Head is how far water can be pushed: each cell of pipe across uses 1 head, each floor up uses 2, and going down is free.', // draft: the game's rule (HEAD_PER_CELL, HEAD_PER_STORY_UP)
   lineNoLimit: '?',
   lineRefused: 'Not placed:',
   lineDone: 'Line drawn.',

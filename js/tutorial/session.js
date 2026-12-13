@@ -399,6 +399,7 @@ export function createTutorialSession(app, hooks) {
       keep: keepTargets(step),
       chips: step.chips || null,
       ports: step.ports || null,
+      note: step.note || null,
       side: step.boxSide || null,
     };
   }
