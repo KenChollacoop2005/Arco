@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ARCOLOGY_BASIC, BRIDGE_FAMILIES, OPEN_TOP_FAMILIES, OPEN_TOP_BASICS } from '../js/config.js';
+import { FAMILIES } from '../js/core/catalog.js';
+import { buildRecipe } from '../js/core/recipes.js';
+import { analyze } from '../js/core/analysis.js';
+import { archBridges, isOpenTop } from '../js/core/archbridge.js';
+import { evaluateResidents, structureResults } from '../js/core/residents.js';
+import { traitFocus } from '../js/core/focus.js';
+import { walledShare } from './wallshare.js';
+
+const at = (id, family, x, y, z = 0, extra = {}) => ({ id, family, fp: '1x1', h: 1, x, y, z, rot: 0, seed: id, mask: 15, roof: false, ...extra });
+const basic = (id, pieceId, x, y, z) => {
+  const entry = ARCOLOGY_BASIC.find((row) => row.id === pieceId);
+  return { id, family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed, x, y, z, rot: 0, mask: 15, roof: false };
+};
+// Two towers two floors tall, one cell apart, an arch between them on floor 2
+const TOWERS = [at(1, 'housing', 0, 0), at(2, 'housing', 0, 0, 1), at(3, 'housing', 2, 0), at(4, 'housing', 2, 0, 1)];
+const ARCH = at(5, 'archway', 1, 0, 1, { seed: 4136 });
+const statusOf = (modules) => archBridges(modules).get(ARCH.id);
+const dream = (modules, id, extra = {}) => {
+  const results = structureResults(modules, 'arch', {}, { decor: false });
+  return evaluateResidents(modules, results, [{ id: 'x', needs: [], wants: [], hates: [], dream: { id, ...extra } }], { x: 2 })[0].dream;
+};
+
+test('Run T6A: an arch alone between two towers is a bridge, and the towers are two buildings', () => {
+  const modules = [...TOWERS, ARCH];
+  assert.deepEqual(statusOf(modules), { bridge: true, reason: null, ends: [2, 4], tops: [], blocker: null });
+  assert.equal(dream(modules, 'bridge').met, true, 'a bridge to another building');
+  assert.equal(dream(modules, 'tall', { floors: 3 }).met, false, 'the tower alone is 2 floors');
+  assert.equal(dream(TOWERS, 'bridge').met, false, 'no arch, no bridge');
+});
+
+test('Run T6A: a home on top makes the arch part of one building, not a bridge', () => {
+  const modules = [...TOWERS, ARCH, at(6, 'housing', 1, 0, 2)];
+  const status = statusOf(modules);
+  assert.equal(status.bridge, false);
+  assert.equal(status.reason, 'built-on');
+  assert.equal(status.blocker, 6);
+  assert.equal(dream(modules, 'bridge').met, false);
+  assert.equal(dream(modules, 'tall', { floors: 3 }).met, true, 'one building of 3 floors through the arch');
+});
+
+test('Run T6A: a planter or a market on top keeps it a bridge', () => {
+  for (const top of [basic(6, 'farm', 1, 0, 2), at(6, 'market', 1, 0, 2), at(6, 'shrine', 1, 0, 2), basic(6, 'scrapsolar', 1, 0, 2)]) {
+    const modules = [...TOWERS, ARCH, top];
+    const status = statusOf(modules);
+    assert.equal(status.bridge, true, `${top.family} on top`);
+    assert.deepEqual(status.tops, [6]);
+    assert.equal(dream(modules, 'bridge').met, true, `${top.family} on top still bridges`);
+  }
+  assert.equal(statusOf([...TOWERS, ARCH, basic(6, 'solararray', 1, 0, 2)]).reason, 'built-on', 'a solar array has a full wall');
+});
+
+test('Run T6A: a second link elsewhere means it is not a bridge', () => {
+  const modules = [...TOWERS, ARCH, at(6, 'housing', 1, 0, 0)];
+  const status = statusOf(modules);
+  assert.equal(status.bridge, false);
+  assert.equal(status.reason, 'linked');
+  assert.equal(dream(modules, 'bridge').met, false);
+  const ring = [...TOWERS, ARCH, at(6, 'housing', 0, 1), at(7, 'housing', 1, 1), at(8, 'housing', 2, 1)];
+  assert.equal(statusOf(ring).reason, 'linked', 'joined round the back');
+  const walked = [...TOWERS, ARCH, at(6, 'walkway', 0, -1, 1, { fp: '1x3', seed: 4120 })];
+  assert.equal(statusOf(walked).bridge, true, 'a walkway is a bridge itself, not a second link');
+});
+
+test('Run T6A: the bridge dream lights bridge arches; other arches stay out', () => {
+  const show = (modules) => traitFocus('dream', { id: 'bridge' }, { modules, home: modules[1], analysis: analyze(modules), homeOf: () => null }).modules;
+  assert.ok(show([...TOWERS, ARCH]).includes(ARCH.id));
+  assert.ok(!show([...TOWERS, ARCH, at(6, 'housing', 1, 0, 2)]).includes(ARCH.id));
+});
+
+test('Run T6A: open pieces are exactly the ones measured with no full wall that nothing stacks on', () => {
+  const open = (ops, fp) => walledShare(ops, fp) < 0.85;
+  const families = Object.values(FAMILIES).filter((family) => !family.stack && !family.disabled && !BRIDGE_FAMILIES.includes(family.id));
+  const measured = families.filter((family) => [1, 2, 3, 4, 5, 6, 7, 8].every((seed) => open(buildRecipe({ family: family.id, fp: family.footprints[0], h: family.minStories, seed, rot: 0, mask: 15 }).ops, family.footprints[0]))).map((family) => family.id);
+  assert.deepEqual(measured, OPEN_TOP_FAMILIES);
+  const basics = ARCOLOGY_BASIC.filter((entry) => !FAMILIES[entry.family].stack && !BRIDGE_FAMILIES.includes(entry.family));
+  assert.deepEqual(basics.filter((entry) => open(buildRecipe({ ...entry, rot: 0, mask: 15 }).ops, entry.fp)).map((entry) => entry.id), OPEN_TOP_BASICS);
+  assert.equal(isOpenTop(at(9, 'housing', 0, 0)), false, 'stackable pieces never count');
+  assert.equal(isOpenTop(basic(9, 'cistern', 0, 0, 0)), false, 'a cistern has full walls');
+  assert.equal(isOpenTop(basic(9, 'scrapwater', 0, 0, 0)), true);
+});

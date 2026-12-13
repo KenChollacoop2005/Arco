@@ -3,6 +3,7 @@ import { FAMILIES, residentCapacity } from './catalog.js';
 import { EMITTER_FAMILIES } from './emitters.js';
 import { INDUSTRY_FAMILIES, cellGap, FIRST_FLOOR, EXOTIC_DREAM_FAMILIES } from './residents.js';
 import { instanceCells } from './grid.js';
+import { bridgeArchIds } from './archbridge.js';
 
 const NEAREST_SHOWN = 3; // most modules shown when none is in range
 
@@ -150,7 +151,7 @@ export function traitFocus(kind, trait, ctx) {
   else if (tagText === 'hate:ground') focus.level = STORY_MM;
   else if (tagText === 'dream:tall') focus.level = trait.floors * STORY_MM;
   else if (tagText === 'want:neighbour' || tagText === 'want:community' || tagText === 'hate:crowding') focus.modules = homesNext();
-  else if (tagText === 'dream:bridge') focus.modules = byFamily(BRIDGE_FAMILIES);
+  else if (tagText === 'dream:bridge') focus.modules = [...byFamily(BRIDGE_FAMILIES), ...bridgeArchIds(modules)];
   else if (tagText === 'dream:garden' || tagText === 'dream:market') focus.modules = byFamily([trait.id]);
   else if (kind === 'dream' && EXOTIC_DREAM_FAMILIES[trait.id]) focus.modules = byFamily(EXOTIC_DREAM_FAMILIES[trait.id].flat());
   else if (tagText === 'want:power' || tagText === 'need:power') Object.assign(focus, powerFocus(analysis.flows, home));

@@ -17,6 +17,7 @@ import { planServices } from './services.js';
 import { analyze } from './analysis.js';
 import { walkingNetwork } from './walking.js';
 import { lightPlan } from './lights.js';
+import { bridgeArchIds } from './archbridge.js';
 
 const LOOKS_SALT = 0x10c5; // keeps the looks seed apart from the trait rolls
 const RARITY_TRAIT_SALT = 0x7a3f; // keeps rarity trait rolls apart from the base roll
@@ -337,16 +338,18 @@ export function residentExtras(residents, assignments) {
   return extra;
 }
 
-// Masses: modules joined by contact, bridges left out and noted
+// Masses: modules joined by contact, bridges (and arches that count as bridges) left out and noted
 function massesOf(modules, analysis, byId) {
   const massOf = new Map();
   const masses = [];
+  const arches = bridgeArchIds(modules);
+  const isBridge = (instance) => BRIDGE_FAMILIES.includes(instance.family) || arches.has(instance.id);
   const near = (id) => {
     const entry = analysis.modules[id];
     return entry ? [...entry.side, ...entry.above, ...entry.below] : [];
   };
   for (const start of modules) {
-    if (massOf.has(start.id) || BRIDGE_FAMILIES.includes(start.family)) continue;
+    if (massOf.has(start.id) || isBridge(start)) continue;
     const members = [];
     const queue = [start.id];
     massOf.set(start.id, masses.length);
@@ -354,14 +357,14 @@ function massesOf(modules, analysis, byId) {
       const id = queue.pop();
       members.push(byId.get(id));
       for (const other of near(id)) {
-        if (massOf.has(other) || BRIDGE_FAMILIES.includes(byId.get(other).family)) continue;
+        if (massOf.has(other) || isBridge(byId.get(other))) continue;
         massOf.set(other, masses.length);
         queue.push(other);
       }
     }
     masses.push({ members, floors: floorsOf(members), bridged: false });
   }
-  for (const bridge of modules.filter((instance) => BRIDGE_FAMILIES.includes(instance.family))) {
+  for (const bridge of modules.filter(isBridge)) {
     const joined = [...new Set(near(bridge.id).filter((id) => massOf.has(id)).map((id) => massOf.get(id)))];
     if (joined.length >= 2) for (const index of joined) masses[index].bridged = true;
   }
