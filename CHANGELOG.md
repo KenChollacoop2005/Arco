@@ -2,6 +2,20 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.19 (Dec 13, 2026)
+
+- A finished Your turn box turns green where it is, with a small green puff at the target. Every box stays up for a time set by how much it says, and demos start at the middle of the screen and move at a steady pace.
+- A piece you are carrying in the tutorial is easier to see, and a Your turn box never covers what it asks you to use.
+- Lesson 1 adds Identify: hover anything to learn what it is. Lesson 2 moves residents in by clicking them, then a home.
+- Lesson 3 is reordered around the ports: a card shows each port type, then pipes, the pump and wires, with the camera turned so every port you need faces you.
+- Finishing Lesson 4 marks the lessons done on your account, and its last box offers today's puzzle.
+- A relay passes power on along wires, but never into the piece it is mounted on. Future Daily puzzles were remade for this rule.
+- Placing or moving a piece across a drawn line removes the line completely, and undo brings it back.
+- The works permit has a fixed size and shows each perk's roll on a small range meter.
+- The notebook and trowel sit smaller at the top right, beside the right panel. The right panel fits the window and scrolls, so a resident card is never cut off.
+- Solar arrays and rain cisterns each look a little different where you place them.
+- A solar array standing on another module keeps its port.
+
 ## 0.4.18 (Dec 12, 2026)
 
 - How to play opens a list of four short lessons. Each one shows whether you have started it, finished it or not tried it yet. The old card-by-card quick reference is gone.
