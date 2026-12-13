@@ -105,3 +105,17 @@ test('a scrappy solar keeps its port when it stands on a home, a studio or the p
     }
   }
 });
+
+// Ken: a Solar array on another module lost its port, as the scrappy solar did
+test('every supply piece keeps its ports on the plinth and stacked on a module', () => {
+  for (const id of ['scrapsolar', 'scrapwater', 'solararray', 'cistern', 'power', 'water']) {
+    for (const under of ['home', 'studio', 'block', 'slab', null]) {
+      for (const rot of [0, 1, 2, 3]) {
+        const below = under ? [{ ...basicById(under).variant, id: PIECE_ID_BASE, x: 3, y: 2, z: 0, rot: 0 }] : [];
+        const piece = { ...basicById(id).variant, id: PIECE_ID_BASE + 1, x: 3, y: 2, z: under ? 1 : 0, rot };
+        const ports = structureMounts([coreInstance([0, 0]), ...below, piece]).filter((port) => port.module === piece.id);
+        assert.ok(ports.length > 0 && ports.every((port) => port.active), `${id} on ${under || 'plinth'} turn ${rot}`);
+      }
+    }
+  }
+});
