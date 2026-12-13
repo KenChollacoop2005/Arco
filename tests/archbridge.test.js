@@ -81,3 +81,30 @@ test('Run T6A: open pieces are exactly the ones measured with no full wall that 
   assert.equal(isOpenTop(basic(9, 'cistern', 0, 0, 0)), false, 'a cistern has full walls');
   assert.equal(isOpenTop(basic(9, 'scrapwater', 0, 0, 0)), true);
 });
+
+test('Run T6A: only bridge arches get stair railings, run on over clear support roofs, drawn only', async () => {
+  const { fitModules, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW } = await import('../js/core/amenityfit.js');
+  const { SIDE_CLEAR_MM } = await import('../js/config.js');
+  const fitted = (modules) => fitModules(modules).find((instance) => instance.id === ARCH.id);
+  assert.equal(fitted([...TOWERS, ARCH]).br, BRIDGE_RAIL | RAIL_ON_HIGH | RAIL_ON_LOW, 'both tower roofs are clear at deck level');
+  assert.equal(fitted([...TOWERS, ARCH, at(7, 'housing', 0, 0, 2)]).br, BRIDGE_RAIL | RAIL_ON_HIGH, 'a taller tower stops the low end');
+  assert.equal(fitted([...TOWERS, ARCH, basic(6, 'farm', 1, 0, 2)]).br, BRIDGE_RAIL | RAIL_ON_HIGH | RAIL_ON_LOW, 'a planter on top keeps them');
+  assert.equal(fitted([...TOWERS, ARCH, at(6, 'housing', 1, 0, 2)]).br, undefined, 'a home on top removes them');
+  assert.equal(fitted([...TOWERS, ARCH, at(6, 'housing', 1, 0, 0)]).br, undefined, 'a second link removes them');
+  const shown = fitted([...TOWERS, ARCH]);
+  const rails = buildRecipe(shown, undefined, { forms: true }).ops.filter((op) => op.group === 'concreteStub');
+  assert.equal(rails.length, 2, 'one railing on each open edge');
+  const thin = 1.6;
+  const reach = SIDE_CLEAR_MM + thin;
+  for (const [index, rail] of rails.entries()) {
+    const xs = rail.shape.poly.map(([x]) => x);
+    const zs = rail.shape.poly.map(([, z]) => z);
+    assert.deepEqual([Math.min(...xs), Math.max(...xs)], [-reach, 25 + reach], 'runs on by the inset plus the thickness');
+    assert.equal(Math.max(...zs), 25 + 6, 'stair railing height over the deck');
+    assert.deepEqual([rail.shape.from, rail.shape.to].map((value) => +value.toFixed(2)), index === 0 ? [SIDE_CLEAR_MM, SIDE_CLEAR_MM + thin] : [25 - SIDE_CLEAR_MM - thin, 25 - SIDE_CLEAR_MM], 'set in by the stair inset');
+  }
+  assert.equal(buildRecipe(shown).ops.filter((op) => op.group === 'concreteStub').length, 0, 'the plain body has none');
+  const { br, ...clean } = shown;
+  assert.equal(br > 0, true);
+  assert.equal(buildRecipe(clean, undefined, { forms: true }).ops.filter((op) => op.group === 'concreteStub').length, 0, 'an arch that is no bridge stays clean');
+});

@@ -1,5 +1,5 @@
 import { CELL_MM, STORY_MM, DOCK_LIP_MM, DOCK_HEAD_MM } from '../config.js';
-import { AMENITY_IDS, isDocked, hasPump, endCode, END_CAP, END_STEP, openSides } from './catalog.js';
+import { AMENITY_IDS, ARCH_FAMILY, isDocked, hasPump, endCode, END_CAP, END_STEP, openSides } from './catalog.js';
 import { box, prismX, prismY, prismZ, cyl, pyramid, octagon, createKit } from './kit.js';
 import { makeStyle, applyFacade, applyFacades, recess, railRecess, glassPane, groove, roofTray } from './facade.js';
 import { addBalconies } from './balcony.js';
@@ -14,7 +14,7 @@ import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
-import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN } from './amenityfit.js';
+import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW } from './amenityfit.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cut overshoot past a face
@@ -228,11 +228,27 @@ function clipAt(profile, level, upper) {
   return out;
 }
 
+// A drawn-only railing over an outline, across a band
+function railDrawn(kit, alongX, across, profile) {
+  kit.add('concreteStub', cross(alongX, profile, ...across));
+}
+
 // A railing over an outline, across a band; prints up to the top, drawn past it
 function railAt(kit, alongX, across, profile) {
   kit.add('concrete', cross(alongX, clipAt(profile, kit.H, false), ...across));
   const above = clipAt(profile, kit.H, true);
-  if (above.length >= 3) kit.add('concreteStub', cross(alongX, above, ...across));
+  if (above.length >= 3) railDrawn(kit, alongX, across, above);
+}
+
+// Bridge arch: stair railings along both open edges of the deck, run on over a clear support roof
+export function bridgeRails(kit) {
+  const bits = kit.variant.br || 0;
+  if (!(bits & BRIDGE_RAIL)) return;
+  const reach = kit.clear + THIN_MM;
+  const from = bits & RAIL_ON_LOW ? -reach : 0;
+  const to = bits & RAIL_ON_HIGH ? kit.W + reach : kit.W;
+  const profile = [[from, kit.H - SINK_MM], [to, kit.H - SINK_MM], [to, kit.H + CLIMB_RAIL_MM], [from, kit.H + CLIMB_RAIL_MM]];
+  for (const across of [[kit.clear, kit.clear + THIN_MM], [kit.D - kit.clear - THIN_MM, kit.D - kit.clear]]) railDrawn(kit, true, across, profile);
 }
 
 // Railing on the flight's open side, never against a wall
@@ -1420,6 +1436,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   if (!gardenDecor(kit)) (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body
   if (options.forms && AMENITY_IDS.includes(variant.family)) formAmenity(kit, options.ports);
+  // Railings on an arch that counts as a bridge, drawn only
+  if (options.forms && variant.family === ARCH_FAMILY) bridgeRails(kit);
   addBalconies(kit);
   addJetties(kit);
   if (options.dress) dressAmenity(kit);
