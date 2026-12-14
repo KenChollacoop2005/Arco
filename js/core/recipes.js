@@ -14,7 +14,7 @@ import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
-import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW } from './amenityfit.js';
+import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW, railJoinBit } from './amenityfit.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cut overshoot past a face
@@ -240,15 +240,36 @@ function railAt(kit, alongX, across, profile) {
   if (above.length >= 3) railDrawn(kit, alongX, across, above);
 }
 
-// Bridge arch: stair railings along both open edges of the deck, run on over a clear support roof
+// Bridge arch: stair railings flush with both open edges of the deck, run on over a clear support roof
+// Where a flight's inset railing ends past an end, the bridge railing turns in to meet its end face
 export function bridgeRails(kit) {
   const bits = kit.variant.br || 0;
   if (!(bits & BRIDGE_RAIL)) return;
   const reach = kit.clear + THIN_MM;
-  const from = bits & RAIL_ON_LOW ? -reach : 0;
-  const to = bits & RAIL_ON_HIGH ? kit.W + reach : kit.W;
-  const profile = [[from, kit.H - SINK_MM], [to, kit.H - SINK_MM], [to, kit.H + CLIMB_RAIL_MM], [from, kit.H + CLIMB_RAIL_MM]];
-  for (const across of [[kit.clear, kit.clear + THIN_MM], [kit.D - kit.clear - THIN_MM, kit.D - kit.clear]]) railDrawn(kit, true, across, profile);
+  const bands = [[kit.inset, 1, 0], [kit.D - kit.inset, -1, kit.D]]; // outer face, inward sign, cell edge
+  bands.forEach(([outer, inward, edge], bandIndex) => {
+    const inner = outer + inward * THIN_MM;
+    const meet = edge + inward * reach; // a flight railing's inner face
+    // Plan points at one end, outer face first; sign is +1 at high x
+    const endPoints = (endIndex, sign, base, runOn) => {
+      const top = bits & railJoinBit(endIndex, bandIndex, false);
+      const foot = bits & railJoinBit(endIndex, bandIndex, true);
+      if (!top && !foot) {
+        const tip = base + sign * (bits & runOn ? reach : 0);
+        return [[tip, outer], [tip, inner]];
+      }
+      const tip = base + sign * (top ? kit.inset : kit.clear);
+      return [[tip, outer], [tip, meet], [tip - sign * THIN_MM, meet], [tip - sign * THIN_MM, inner]];
+    };
+    const high = endPoints(0, 1, kit.W, RAIL_ON_HIGH);
+    const low = endPoints(1, -1, 0, RAIL_ON_LOW);
+    const outline = [low[0], ...high, ...low.slice(1).reverse()];
+    const area = outline.reduce((sum, [x, y], index) => {
+      const [nextX, nextY] = outline[(index + 1) % outline.length];
+      return sum + x * nextY - nextX * y;
+    }, 0);
+    kit.add('concreteStub', prismZ(area < 0 ? outline.reverse() : outline, kit.H - SINK_MM, kit.H + CLIMB_RAIL_MM));
+  });
 }
 
 // Railing on the flight's open side, never against a wall
@@ -1217,7 +1238,7 @@ const RECIPES = {
     if (plot) {
       // On a bridge arch: two narrow beds against its railings, a walkway between
       if (kit.variant.bp && plot.plot === 'planter') {
-        bridgeBed(kit, plot.plot, kit.variant.seed, kit.variant.bp - 1, kit.clear + THIN_MM);
+        bridgeBed(kit, plot.plot, kit.variant.seed, kit.variant.bp - 1, kit.inset + THIN_MM);
         return;
       }
       const { bm, jn, bs, bg, bz } = kit.variant;

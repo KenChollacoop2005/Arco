@@ -84,7 +84,7 @@ test('Run T6A: open pieces are exactly the ones measured with no full wall that 
 
 test('Run T6A: only bridge arches get stair railings, run on over clear support roofs, drawn only', async () => {
   const { fitModules, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW } = await import('../js/core/amenityfit.js');
-  const { SIDE_CLEAR_MM } = await import('../js/config.js');
+  const { SIDE_CLEAR_MM, CONNECTOR_CLEARANCE_MM } = await import('../js/config.js');
   const fitted = (modules) => fitModules(modules).find((instance) => instance.id === ARCH.id);
   assert.equal(fitted([...TOWERS, ARCH]).br, BRIDGE_RAIL | RAIL_ON_HIGH | RAIL_ON_LOW, 'both tower roofs are clear at deck level');
   assert.equal(fitted([...TOWERS, ARCH, at(7, 'housing', 0, 0, 2)]).br, BRIDGE_RAIL | RAIL_ON_HIGH, 'a taller tower stops the low end');
@@ -96,12 +96,14 @@ test('Run T6A: only bridge arches get stair railings, run on over clear support 
   assert.equal(rails.length, 2, 'one railing on each open edge');
   const thin = 1.6;
   const reach = SIDE_CLEAR_MM + thin;
+  // Ken, after Run T6A: flush with the arch's outer edges (was: set in by the stair inset)
+  const edge = CONNECTOR_CLEARANCE_MM / 2;
   for (const [index, rail] of rails.entries()) {
     const xs = rail.shape.poly.map(([x]) => x);
-    const zs = rail.shape.poly.map(([, z]) => z);
+    const ys = rail.shape.poly.map(([, y]) => y);
     assert.deepEqual([Math.min(...xs), Math.max(...xs)], [-reach, 25 + reach], 'runs on by the inset plus the thickness');
-    assert.equal(Math.max(...zs), 25 + 6, 'stair railing height over the deck');
-    assert.deepEqual([rail.shape.from, rail.shape.to].map((value) => +value.toFixed(2)), index === 0 ? [SIDE_CLEAR_MM, SIDE_CLEAR_MM + thin] : [25 - SIDE_CLEAR_MM - thin, 25 - SIDE_CLEAR_MM], 'set in by the stair inset');
+    assert.equal(rail.shape.to, 25 + 6, 'stair railing height over the deck');
+    assert.deepEqual([Math.min(...ys), Math.max(...ys)].map((value) => +value.toFixed(2)), (index === 0 ? [edge, edge + thin] : [25 - edge - thin, 25 - edge]).map((value) => +value.toFixed(2)), 'flush with the outer edge');
   }
   assert.equal(buildRecipe(shown).ops.filter((op) => op.group === 'concreteStub').length, 0, 'the plain body has none');
   const { br, ...clean } = shown;
@@ -141,4 +143,66 @@ test('Run T6A: a planter on a bridge arch takes the bridge look and shows only a
   assert.ok(looks.size >= 3, 'seeded looks from a set');
   const again = (lk) => JSON.stringify(buildRecipe({ ...basic(6, 'farm', 0, 0, 0), lk, bp: 1 }, undefined, { forms: true }).ops);
   assert.equal(again(4), again(4), 'the same look every time');
+});
+
+// Plan box of a prism op in world mm, for a module at a cell with rot 0
+const worldBox = (op, cellX, cellY, z) => {
+  const axes = op.shape.axes;
+  const points = op.shape.poly.flatMap(([a, b]) => [op.shape.from, op.shape.to].map((c) => [0, 1, 2].map((k) => a * axes[0][k] + b * axes[1][k] + c * axes[2][k])));
+  const span = (k, base) => [Math.min(...points.map((point) => point[k])) + base, Math.max(...points.map((point) => point[k])) + base].map((value) => +value.toFixed(3));
+  return { x: span(0, cellX * 25), y: span(1, cellY * 25), z: span(2, z * 25) };
+};
+
+test('Ken, after Run T6A: a bridge railing turns in to meet a flight\'s inset railing end to end, at its top or its foot', async () => {
+  const { fitModules, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW, railJoinBit } = await import('../js/core/amenityfit.js');
+  const { SIDE_CLEAR_MM, CONNECTOR_CLEARANCE_MM } = await import('../js/config.js');
+  const edge = CONNECTOR_CLEARANCE_MM / 2;
+  // Arch railings are swept up from the deck; flight railings are thin prisms across the flight
+  const railsOf = (instance) => buildRecipe(instance, undefined, { forms: true }).ops.filter((op) => op.shape.kind === 'prism' && (instance.family === 'steps' ? /^concrete/.test(op.group) && op.shape.to - op.shape.from < 2 : op.group === 'concreteStub' && op.shape.axes[2][2] === 1));
+  // Foot: steps on the high tower's roof, climbing away from the arch
+  const steps = at(8, 'steps', 2, 0, 2);
+  const foot = fitModules([...TOWERS, ARCH, steps]);
+  const arch = foot.find((instance) => instance.id === ARCH.id);
+  assert.equal(arch.br, BRIDGE_RAIL | RAIL_ON_LOW | railJoinBit(0, 0, true) | railJoinBit(0, 1, true), 'both bands meet the flight foot; the high end has no plain run on');
+  const flight = foot.find((instance) => instance.id === 8);
+  const stairRails = railsOf(flight).map((op) => worldBox(op, 2, 0, 2));
+  const bridge = railsOf(arch).map((op) => worldBox(op, 1, 0, 1));
+  assert.equal(stairRails.length >= 2, true);
+  for (const [index, band] of bridge.entries()) {
+    const stair = stairRails.find((box) => (index === 0 ? box.y[0] < 12.5 : box.y[0] > 12.5));
+    assert.equal(band.x[1], stair.x[0], 'the turn-in ends exactly where the flight railing starts');
+    assert.deepEqual(index === 0 ? [band.y[0], band.y[1]] : [band.y[0], band.y[1]], index === 0 ? [edge, stair.y[1]] : [stair.y[0], 25 - edge], 'from the flush edge to the flight railing inner face');
+    assert.equal(band.z[1], 50 + 6);
+  }
+  // Top: steps beside a ground arch, climbing up to it
+  const ground = [at(1, 'steps', 0, 0), at(5, 'archway', 1, 0, 0, { seed: 4136 }), at(3, 'housing', 2, 0)];
+  const top = fitModules(ground);
+  const low = top.find((instance) => instance.id === 5);
+  assert.equal(low.br & (railJoinBit(1, 0, false) | railJoinBit(1, 1, false)), railJoinBit(1, 0, false) | railJoinBit(1, 1, false));
+  assert.equal(low.br & RAIL_ON_HIGH, RAIL_ON_HIGH);
+  const topRails = railsOf(top.find((instance) => instance.id === 1)).map((op) => worldBox(op, 0, 0, 0));
+  for (const [index, band] of railsOf(low).map((op) => worldBox(op, 1, 0, 0)).entries()) {
+    const stair = topRails.filter((box) => (index === 0 ? box.y[0] < 12.5 : box.y[0] > 12.5));
+    const end = Math.max(...stair.map((box) => box.x[1]));
+    assert.equal(band.x[0], end, 'the turn-in starts exactly where the flight railing ends');
+    assert.equal(index === 0 ? band.y[1] : band.y[0], index === 0 ? SIDE_CLEAR_MM + 1.6 : 25 - SIDE_CLEAR_MM - 1.6);
+  }
+});
+
+test('Ken, after Run T6A: 1x2 and 1x3 bridge arches get flush railings on both open edges', async () => {
+  const { fitModules } = await import('../js/core/amenityfit.js');
+  const { CONNECTOR_CLEARANCE_MM, SIDE_CLEAR_MM } = await import('../js/config.js');
+  const edge = CONNECTOR_CLEARANCE_MM / 2;
+  const reach = SIDE_CLEAR_MM + 1.6;
+  for (const pieceId of ['arch2', 'arch3']) {
+    const piece = basic(5, pieceId, 1, 0, 1);
+    const length = Number(piece.fp.split('x')[1]);
+    const towers = [at(10, 'housing', 0, 0), at(11, 'housing', 0, 0, 1), at(12, 'housing', 1 + length, 0), at(13, 'housing', 1 + length, 0, 1)];
+    const fitted = fitModules([...towers, piece]).find((instance) => instance.id === 5);
+    assert.ok(fitted.br, pieceId);
+    const rails = buildRecipe(fitted, undefined, { forms: true }).ops.filter((op) => op.group === 'concreteStub');
+    const range = (list) => [Math.min(...list), Math.max(...list)].map((value) => +value.toFixed(2));
+    assert.deepEqual(rails.map((op) => range(op.shape.poly.map(([, y]) => y))), [[edge, edge + 1.6], [25 - edge - 1.6, 25 - edge]].map((pair) => pair.map((value) => +value.toFixed(2))), pieceId);
+    for (const op of rails) assert.deepEqual(range(op.shape.poly.map(([x]) => x)), [-reach, length * 25 + reach], `${pieceId} runs the whole span and on past each end`);
+  }
 });

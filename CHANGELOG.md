@@ -2,6 +2,10 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.22 (Dec 13, 2026)
+
+- Railings on bridge arches now sit flush with the arch's outer edges. Where one meets a stair or ramp railing, it turns in to join it cleanly. Bridge planter beds reach out to the moved railings.
+
 ## 0.4.21 (Dec 13, 2026)
 
 - Better supply pieces reach further in the Arcology: water sources push 3, 4 or 5 head with 6, 7 or 8 bends, and power sources reach 5, 7 or 9 cells with 4, 6 or 8 bends, from scrappy to best. The inspector and the supply help card list them.

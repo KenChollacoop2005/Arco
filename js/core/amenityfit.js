@@ -72,6 +72,54 @@ export const BRIDGE_RAIL = 1;
 export const RAIL_ON_HIGH = 2;
 export const RAIL_ON_LOW = 4;
 const RAIL_ENDS = [[0, RAIL_ON_HIGH], [2, RAIL_ON_LOW]]; // local end side, bit: high x, low x
+export const RAIL_JOIN = 8; // first of four bits: a flight's top railing meets this end and band
+export const RAIL_JOIN_FOOT = 128; // first of four bits: a flight's foot railing meets this end and band
+export const RAIL_BANDS = [3, 1]; // arch local side of each railing band: low y, high y
+// Join bit for an end (0 high x, 1 low x) and a band (0 low y, 1 high y)
+export const railJoinBit = (endIndex, bandIndex, foot) => (foot ? RAIL_JOIN_FOOT : RAIL_JOIN) << (endIndex * 2 + bandIndex);
+
+const sameStep = (first, second) => first[0] === second[0] && first[1] === second[1];
+
+// Railed local sides of a fitted steps or ramp flight, and the local side it climbs toward
+function climbRails(flight) {
+  const open = (side) => (((flight.trim || 0) >> side) & 1) === 0;
+  if (flight.family === 'steps') {
+    const seams = flight.sj || 0;
+    return { up: 0, sides: [[3, STAIR_SEAM_RIGHT], [1, STAIR_SEAM_LEFT]].filter(([side, seam]) => !(seams & seam) && open(side)).map(([side]) => side) };
+  }
+  const [width, depth] = flight.fp.split('x').map(Number);
+  const [low, high] = width >= depth ? [3, 1] : [2, 0];
+  return { up: width >= depth ? 0 : 1, sides: open(low) ? [low] : open(high) ? [high] : [] };
+}
+
+// Join bits where a flight's railing ends against a bridge arch's band: its top beside the deck, or its foot on the roof past it
+function railJoins(world, instance) {
+  let bits = 0;
+  const cells = instanceCells(instance);
+  const own = new Set(cells.map(([x, y]) => x + ',' + y));
+  const level = instance.z + instance.h;
+  RAIL_ENDS.forEach(([local], endIndex) => {
+    const out = SIDES[(local + instance.rot) & 3];
+    RAIL_BANDS.forEach((band, bandIndex) => {
+      const across = SIDES[(band + instance.rot) & 3];
+      const corner = cells.find(([x, y]) => !own.has(x + out[0] + ',' + (y + out[1])) && !own.has(x + across[0] + ',' + (y + across[1])));
+      if (!corner) return;
+      const [x, y] = [corner[0] + out[0], corner[1] + out[1]];
+      for (const foot of [false, true]) {
+        const found = moduleAt(world, x, y, foot ? level : level - 1);
+        if (!found || !RAIL_FAMILIES.includes(found.family)) continue;
+        if (foot ? found.z !== level : found.z + found.h !== level) continue;
+        // The cell must sit on the flight's edge on the band's side
+        if (instanceCells(found).some(([cellX, cellY]) => cellX === x + across[0] && cellY === y + across[1])) continue;
+        const rails = climbRails(fitAmenity(world, found));
+        const up = SIDES[(rails.up + found.rot) & 3];
+        if (!sameStep(up, foot ? out : [-out[0], -out[1]])) continue;
+        if (rails.sides.some((side) => sameStep(SIDES[(side + found.rot) & 3], across))) bits |= railJoinBit(endIndex, bandIndex, foot);
+      }
+    });
+  });
+  return bits;
+}
 
 // Railing bits of a bridge arch: an end runs on where its support's roof is clear at deck level
 function bridgeRail(world, instance) {
@@ -84,7 +132,7 @@ function bridgeRail(world, instance) {
     const level = instance.z + instance.h;
     if (beyond.every(([x, y]) => moduleAt(world, x, y, level - 1) && !moduleAt(world, x, y, level))) bits |= bit;
   }
-  return bits;
+  return bits | railJoins(world, instance);
 }
 
 // Instance with trim sides and crown flag set
