@@ -2,6 +2,10 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.23 (Dec 13, 2026)
+
+- The Arcology's home view now shows the pond at the front left corner of the plinth, the usual isometric angle, on first load and after a double click on empty space.
+
 ## 0.4.22 (Dec 13, 2026)
 
 - Railings on bridge arches now sit flush with the arch's outer edges. Where one meets a stair or ramp railing, it turns in to join it cleanly. Bridge planter beds reach out to the moved railings.

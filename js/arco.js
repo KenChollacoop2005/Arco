@@ -377,7 +377,7 @@ app.modeListeners.push((mode) => {
   }
 });
 
-// The Arcology's home view puts the pond on the left; its first visit starts there
+// The Arcology's home view puts the pond at the front left; its first visit starts there
 let arcologyHomed = false;
 app.modeListeners.push((mode) => {
   rig.setHomeAzimuth(mode === 'arcology' ? POND_VIEW_AZIMUTH_DEG : null);

@@ -58,9 +58,13 @@ test('Run T6A: the Arcology supply table leaves out rows with nothing needed and
   assert.equal(puzzle.querySelectorAll('.supply-need').length, 2, 'puzzles keep both rows');
 });
 
-test('Run T6A: the Arcology home view is turned from the pond position so the pond sits on the left', () => {
+test('Run T6A: the Arcology home view is turned from the pond position so the pond sits at the front left', () => {
   const yaw = (POND_VIEW_AZIMUTH_DEG * Math.PI) / 180;
   const right = [Math.cos(yaw), Math.sin(yaw)];
+  const toViewer = [Math.sin(yaw), -Math.cos(yaw)];
   const across = POND_AT_MM[0] * right[0] + POND_AT_MM[1] * right[1];
-  assert.ok(Math.abs(across + Math.hypot(...POND_AT_MM)) < 1e-9, 'straight to the left of the plinth centre');
+  const near = POND_AT_MM[0] * toViewer[0] + POND_AT_MM[1] * toViewer[1];
+  const corner = Math.hypot(...POND_AT_MM) * Math.SQRT1_2;
+  assert.ok(Math.abs(across + corner) < 1e-9, 'left of the plinth centre');
+  assert.ok(Math.abs(near - corner) < 1e-9, 'as far toward the viewer, so 45 degrees round from straight left');
 });
