@@ -61,6 +61,7 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   }
 
   // Scores every resident on the current structure in the worker
+  let failure = null; // last scorer error, kept for the filing message
   async function evaluate() {
     const current = ++token;
     const structure = app.structure;
@@ -80,11 +81,14 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       evaluations = new Map(next.evaluations.map((entry) => [entry.id, entry]));
       points = next.points;
       report = next;
-    } catch {
+      failure = null;
+    } catch (error) {
       if (current !== token) return;
       stale = false;
       evaluations = new Map();
       report = null;
+      failure = error;
+      console.error('Resident check failed', error);
     }
     notify();
   }
@@ -154,6 +158,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       refreshMarks();
     },
     setRecords,
+    // The scorer's last error, null after a good score
+    lastError: () => failure,
     // Scores the current state now and gives the report
     async scoreNow() {
       await evaluate();

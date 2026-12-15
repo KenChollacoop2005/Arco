@@ -14,7 +14,7 @@ import {
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
 import { renderActivePerks } from './perkpanel.js';
-import { trayLeft, layoutOf, submitStatus } from '../core/puzzleplay.js';
+import { trayLeft, layoutOf, submitStatus, layoutDiff } from '../core/puzzleplay.js';
 import { countText } from './cards.js';
 import { problemText } from './puzzle.js';
 import { layoutModules } from '../core/puzzle.js';
@@ -495,18 +495,22 @@ export function setupArcology(app, hooks) {
   async function file() {
     if (filing) return;
     const plan = currentPlan();
-    const housedText = (map) => JSON.stringify(Object.fromEntries(Object.entries(map).filter(([, home]) => home !== null)));
-    const same = (first, second) => JSON.stringify(first) === JSON.stringify(second);
-    const isFresh = (given) => !!given && given.puzzle === app.puzzle && same(given.layout.pieces, plan.pieces) && housedText(given.layout.residents) === housedText(plan.residents) && same(given.layout.wires || emptyWiring(), plan.wires);
+    const isFresh = (given) => !!given && given.puzzle === app.puzzle && layoutDiff(given.layout, plan) === null;
     let report = hooks.residents.report();
-    // No current score: score now, within a time limit
+    // No current score: score now, within a time limit; a failure names its step and keeps the plan unfiled
     if (!isFresh(report)) {
       filing = true;
       say(COPY.arcologyScoring);
-      report = await withinTime(hooks.residents.scoreNow(), FILE_SCORE_MS);
+      const late = Symbol('late');
+      const scored = await Promise.race([hooks.residents.scoreNow().catch((error) => ({ error })), new Promise((resolve) => { setTimeout(() => resolve(late), FILE_SCORE_MS); })]);
       filing = false;
+      report = scored === late || (scored && scored.error) ? null : scored;
       if (!isFresh(report)) {
-        say(COPY.arcologyScoreFailed);
+        const error = scored === late ? null : (scored && scored.error) || hooks.residents.lastError();
+        if (scored === late) console.error(`Filing stopped: the resident check took over ${FILE_SCORE_MS} ms`);
+        else if (error) console.error('Filing stopped: the resident check failed', error);
+        else console.error('Filing stopped: the resident check does not match the plan', report ? layoutDiff(report.layout, plan) : 'no report', report && report.puzzle !== app.puzzle ? '(other puzzle)' : '');
+        say(scored === late ? fill(COPY.arcologyScoreSlow, { seconds: FILE_SCORE_MS / 1000 }) : error ? COPY.arcologyScoreError : COPY.arcologyScoreChanged);
         return;
       }
     }
@@ -529,9 +533,10 @@ export function setupArcology(app, hooks) {
     const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) }]));
     filing = true;
     render();
-    const result = (await withinTime(hooks.api.fileArcology(plan, facts).catch(() => null), FILE_SEND_MS)) || { ok: false, error: 'server' };
+    const result = (await withinTime(hooks.api.fileArcology(plan, facts).catch((error) => { console.error('Filing failed to reach the server', error); return null; }), FILE_SEND_MS)) || { ok: false, error: 'server' };
     filing = false;
     if (!result.ok) {
+      console.error('Filing refused', result.error);
       say(COPY.arcologyErrors[result.error] || COPY.arcologyErrors.server);
       return;
     }

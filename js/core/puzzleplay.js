@@ -2,7 +2,7 @@ import { PIECE_ID_BASE } from '../config.js';
 import { variantKey } from './grid.js';
 import { residentRecord } from './roster.js';
 import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor, scoringResidents } from './puzzle.js';
-import { mapWiring, wiringEmpty, baseFrom } from './wiring.js';
+import { mapWiring, wiringEmpty, baseFrom, emptyWiring } from './wiring.js';
 import { residentExtras, structureResults, evaluateResidents } from './residents.js';
 import { scoreLayout } from './scoring.js';
 
@@ -78,6 +78,20 @@ export function layoutOf(modules, assignments, site = [], wiring = null) {
     if (!wiringEmpty(wires)) layout.wires = wires;
   }
   return { layout, toLayout, fromLayout };
+}
+
+// What the scorer saw of a piece: looks, skins and plot slots never change a score
+const scoredPiece = (piece) => ({ key: piece.key, cell: piece.cell, rot: piece.rot });
+const housedOf = (map) => Object.fromEntries(Object.entries(map || {}).filter(([, home]) => home !== null && home !== undefined));
+const sameJson = (first, second) => JSON.stringify(first) === JSON.stringify(second);
+
+// The first part of a plan a scored layout does not match: pieces, residents or wires; null when it matches
+export function layoutDiff(layout, plan) {
+  if (!layout) return 'missing';
+  if (!sameJson(layout.pieces.map(scoredPiece), plan.pieces.map(scoredPiece))) return 'pieces';
+  if (!sameJson(housedOf(layout.residents), housedOf(plan.residents))) return 'residents';
+  if (!sameJson(layout.wires || emptyWiring(), plan.wires || emptyWiring())) return 'wires';
+  return null;
 }
 
 // Contribution key, so the same item before and after lines up

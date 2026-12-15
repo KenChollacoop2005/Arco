@@ -751,7 +751,9 @@ export const COPY = {
   arcologyCoreRefused: 'The Core is fixed to the plinth.',
   arcologyLoadFailed: "Couldn't load your Arcology. Try again in a moment.",
   arcologyScoring: 'Checking residents',
-  arcologyScoreFailed: 'Could not check residents. Move any piece and file again.',
+  arcologyScoreSlow: 'Not filed: checking residents took longer than {seconds} seconds. Your plan is unchanged; try Filing again.', // draft: the resident check timed out
+  arcologyScoreError: 'Not filed: the resident check stopped with an error. Your plan is unchanged; try Filing again.', // draft: the resident scorer threw
+  arcologyScoreChanged: 'Not filed: the plan changed while residents were being checked. File again when it settles.', // draft: the score is for another plan
   arcologyDraft: 'Draft, not filed yet',
   arcologyFiledAt: 'Filed {date}',
   arcologyFiled: 'Plans filed.',
