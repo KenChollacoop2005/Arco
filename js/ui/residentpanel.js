@@ -7,6 +7,7 @@ import { traitFocus } from '../core/focus.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_ROOM, STATE_FULL } from '../render/materials.js';
 import { COPY } from './copy.js';
 import { setupResidentFilters } from './residentfilters.js';
+import { keepScroll } from './drawerfit.js';
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const TRAY_CARDS_SHOWN = 6; // Arcology Residents tray scrolls past this many
@@ -19,7 +20,7 @@ export function setupResidentPanel(app, residents, hooks) {
   const query = (selector) => document.querySelector(selector);
   const box = query('#residentsDrawer');
   const list = query('#residentCards');
-  box.addEventListener('toggle', () => capList());
+  box.addEventListener('toggle', () => keepScroll([list], capList));
   const count = query('#residentsCount');
   const drawer = query('#residentPanel');
   const detail = query('#residentDetail');
@@ -58,7 +59,12 @@ export function setupResidentPanel(app, residents, hooks) {
     return kept.map((record) => (record.home !== null ? { ...record, deployed: true } : record));
   }
 
+  // The card list, the drawer body and the left column all keep their scroll through a re-render
+  const scrollers = () => [list, box.querySelector('.drawer-body'), box.closest('.column')];
   function renderBox() {
+    keepScroll(scrollers(), drawBox);
+  }
+  function drawBox() {
     // In the sandbox the box shows once someone exists
     box.hidden = records().length === 0;
     const shown = shownRecords();

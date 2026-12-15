@@ -24,3 +24,25 @@ test('cards shrink to fit before a drawer scrolls, never under the minimum', () 
   assert.equal(cardWidth({ natural: 130, need: 600, share: 300, rows: 2 }), DRAWER_CARD_MIN_PX);
   assert.equal(cardWidth({ natural: 100, need: 600, share: 300, rows: 2 }), 100);
 });
+
+test('keepScroll: a re-render that empties and refills a list keeps its scroll (Ken, Run T7)', async () => {
+  const { keepScroll } = await import('../js/ui/drawerfit.js');
+  // A scroller that clamps like the browser: no taller content, no scroll
+  const scroller = (content, view) => {
+    let top = 0;
+    return { content, view, get scrollTop() { return top; }, set scrollTop(value) { top = Math.max(0, Math.min(value, this.content - this.view)); } };
+  };
+  const [list, body] = [scroller(900, 300), scroller(1200, 500)];
+  list.scrollTop = 420;
+  body.scrollTop = 260;
+  keepScroll([list, null, body], () => {
+    for (const element of [list, body]) {
+      element.content = 0;
+      element.scrollTop = element.scrollTop;
+    }
+    list.content = 900;
+    body.content = 1200;
+  });
+  assert.deepEqual([list.scrollTop, body.scrollTop], [420, 260]);
+  assert.equal(keepScroll([], () => 'drawn'), 'drawn');
+});

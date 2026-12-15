@@ -3,6 +3,14 @@ import { DRAWER_CARD_MIN_PX } from '../config.js';
 
 const ROUND_SLACK_PX = 1; // room held back for sub-pixel rounding
 
+// Runs a re-render and puts each scroller back where it was, so a list never jumps to the top
+export function keepScroll(scrollers, work) {
+  const kept = scrollers.filter(Boolean).map((element) => [element, element.scrollTop]);
+  const result = work();
+  for (const [element, top] of kept) if (element.scrollTop !== top) element.scrollTop = top;
+  return result;
+}
+
 // Heights for drawers sharing room: mins first, then a fair share each, unused share goes to the rest
 export function shareHeights(room, needs, mins = needs.map(() => 0)) {
   const floors = needs.map((need, index) => Math.min(need, mins[index]));
