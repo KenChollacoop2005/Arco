@@ -716,7 +716,12 @@ export const PLOT_PORT_SPOTS = {
   planter: [['water-in', 2, 0.332], ['water-out', 3, 0.444], ['water-in', 0, 0.3], ['water-in', 1, 0.36], ['water-in', 3, 0.66], ['water-out', 0, 0.52], ['water-out', 1, 0.58], ['water-out', 2, 0.56]],
 }; // ports placed by hand: type, side, share along; the planter's first two stay where its lines were drawn before Run G1G
 export const BRIDGE_BED_STYLES = 3; // bridge planter looks: plain planks, corner posts, a capped inner wall
-export const BRIDGE_WALK_HALF_MM = 2.3; // half the walkway a bridge planter keeps clear down the middle; its inlet spot 4 sits 4 mm off it
+export const BRIDGE_WALK_HALF_MM = 2.3; // inlet rule only: a bridge planter's inlet sits at least this plus a fitting half off the middle
+export const BRIDGE_BED_SHARE = [0.25, 0.33]; // draft: each bridge bed's width, share of the arch, seeded per run
+export const BRIDGE_BED_RAIL_MM = 1.7; // bridge railing inner face from the cell edge (arch inset 0.1 plus rail 1.6)
+export const BRIDGE_BED_TOP_MM = 5.4; // bridge bed rim top over the deck, under the 6 mm railing top
+export const BRIDGE_INLET_TOP_MM = 5.7; // bridge inlet box top over the deck, under the railing top
+export const BRIDGE_RUN_MAX = 3; // most planters in a row that keep the bridge beds
 export const PLOT_OWNED_SLOTS = { ground: 3, raised: 2 }; // owned farm slots per cell, across, on the plinth or raised
 export const PLOT_MAX_SLOTS = 54; // most slots one plot stores: a 2x3 owned farm at 3x3 a cell
 export const PLOT_LOOK = {

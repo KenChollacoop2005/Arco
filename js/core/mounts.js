@@ -8,7 +8,7 @@ import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
 import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds } from './plots.js';
-import { bridgePlanters } from './archbridge.js';
+import { bridgeBeds } from './archbridge.js';
 import { hiddenSpots } from './plotbeds.js';
 
 export { inShape, groupAt };
@@ -472,7 +472,7 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
   if (variant.sk !== undefined) return variantMounts(normalizeVariant({ ...variant, sk: undefined, mask: 0 }), rules);
   // A basic piece's look never moves its ports, nor does a bridge planter's or bridge arch's
   if (variant.lk !== undefined || variant.bp !== undefined || variant.br !== undefined) {
-    const { lk, bp, br, ...plain } = variant;
+    const { lk, bp, bj, bw, br, ...plain } = variant;
     return variantMounts(plain, rules);
   }
   // A reopened platform keeps the ports of the mask it was made with
@@ -667,14 +667,38 @@ function bridgeEnd(port, instance, arch) {
 
 // Covered reasons of every plot port, and the open ones each bed shows (the Arcology's rule)
 // A bridge planter shows only an inlet on an end of its walkway, or its usual ports when every such inlet is covered
+// A row of bridge planters shares one inlet: the first open one on the row's outer ends
 function plotCover(modules, boxes, byId) {
   const reasons = new Map();
   const shown = new Set();
-  const bridges = bridgePlanters(modules);
+  const rows = bridgeBeds(modules);
+  const bridges = new Map([...rows].map(([id, entry]) => [id, entry.arch]));
+  const shared = new Map();
+  const rowInlet = (entry) => {
+    const key = entry.run.join(',');
+    if (shared.has(key)) return shared.get(key);
+    let found = null;
+    entry.run.forEach((id, index) => {
+      const member = byId.get(id);
+      const axis = entry.arch.rot & 1;
+      const middle = (instanceCells(member)[0][axis] + 0.5) * CELL_MM;
+      for (const port of instanceMounts(member)) {
+        const outer = port.position[axis] < middle ? index === 0 : index === entry.run.length - 1;
+        if (!found && outer && bridgeEnd(port, member, rows.get(id).arch) && !coverOf(port, member, boxes, byId, true)) found = `${id}:${port.index}`;
+      }
+    });
+    shared.set(key, found);
+    return found;
+  };
   const unused = (instance) => {
-    const arch = bridges.get(instance.id);
+    const entry = rows.get(instance.id);
+    if (!entry) return () => false;
+    if (entry.run.length > 1) {
+      const inlet = rowInlet(entry);
+      return inlet ? (port) => `${instance.id}:${port.index}` !== inlet : () => false;
+    }
     const ports = instanceMounts(instance);
-    if (arch && ports.some((port) => bridgeEnd(port, instance, arch) && !coverOf(port, instance, boxes, byId, true))) return (port) => !bridgeEnd(port, instance, arch);
+    if (ports.some((port) => bridgeEnd(port, instance, entry.arch) && !coverOf(port, instance, boxes, byId, true))) return (port) => !bridgeEnd(port, instance, entry.arch);
     return () => false;
   };
   const beds = [...plotBeds(modules), ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance)).map((instance) => [instance])];

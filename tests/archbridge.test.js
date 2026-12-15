@@ -134,7 +134,15 @@ test('Run T6A: a planter on a bridge arch takes the bridge look and shows only a
     const offset = Math.abs(port.position[across] - 1.5 * CELL_MM * (across === 0 ? 1 : 0) - 0.5 * CELL_MM * (across === 1 ? 1 : 0));
     assert.ok(offset >= BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6 && offset <= CELL_MM / 2 - 4.6 - PLOT_FITTING_HALF[0], `clear of walkway and railing (${offset})`);
     assert.equal(slotLayout(shown).length, 4, 'the slots stay a 2x2 grid');
-    assert.deepEqual(slotLayout(shown), slotLayout(planter), 'slots never move');
+    // Run T7 (Ken): beds take at most a third of the arch each, so the drawn crop rows move across into them; slots keep count, order, cell, height and their place along the walkway
+    const [moved, plain] = [slotLayout(shown), slotLayout(planter)];
+    const walk = archRot & 1;
+    const middle = (walk === 0 ? 0.5 : 1.5) * CELL_MM;
+    moved.forEach((slot, index) => {
+      assert.deepEqual([slot.index, slot.cell, slot.z, slot.pitch, slot[walk === 0 ? 'x' : 'y']], [plain[index].index, plain[index].cell, plain[index].z, plain[index].pitch, plain[index][walk === 0 ? 'x' : 'y']], 'slots keep their order, cell, height and place along');
+      const across = Math.abs(slot[walk === 0 ? 'y' : 'x'] - middle);
+      assert.ok(across >= CELL_MM / 6 && across <= CELL_MM / 2 - 1.7, `a crop row sits in its bed (${across})`);
+    });
     assert.equal(clutterSpots(modules).filter((spot) => Math.abs(spot.z - 50) < 1).length, 0, 'no props on the bridge');
   }
   const walled = fitModules([...TOWERS, ARCH, basic(6, 'farm', 1, 0, 2), at(8, 'housing', 1, 0, 0)]).find((instance) => instance.id === 6);

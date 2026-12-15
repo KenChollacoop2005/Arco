@@ -1,6 +1,6 @@
-import { CELL_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
+import { CELL_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE_BED_TOP_MM, BRIDGE_INLET_TOP_MM, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
 import { box, prismZ } from './kit.js';
-import { plotLook, plotPortSpots } from './plots.js';
+import { plotLook, plotPortSpots, bridgeBedSpan } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
 
 // Basic plot bodies: one bed shape across a joined group, drawn cell by cell; the Scrappy hydroponic is a seeded vessel
@@ -701,43 +701,131 @@ function tankCell(kit, cell, look, top) {
   kit.add('water', prismZ(inside, floor, top));
 }
 
-const BRIDGE_POST_MM = [0.6, 0.8]; // bridge bed corner post half width and rise over the rim
-const BRIDGE_CAP_MM = [0.45, 0.25]; // bridge bed cap board thickness and overhang
+const BRIDGE_POST_MM = [0.5, 0.35]; // bridge bed post half width and rise over the rim, kept under the railing top
+const BRIDGE_CAP_MM = [0.4, 0.2]; // bridge bed cap board thickness and overhang
 const BRIDGE_SALT = 0xb41d; // keeps the bridge bed style roll apart
+const BRIDGE_BOARD_MM = [2.6, 5.2]; // bridge bed wall board length range
+const BRIDGE_TOP_DROP_MM = [-0.35, 0.05]; // a board's top against the rim
+const BRIDGE_BOW_MM = 0.12; // most a board sits off its line
+const BRIDGE_PATCH = [0.3, 0.3, 1.0, 3.6]; // patch chance, thickness, low and high
+const BRIDGE_SPLIT = 0.35; // chance an end wall is two boards of two tones
+const BRIDGE_INLET_MM = [1.6, 0.2]; // inlet box depth and room past its fitting
+const BRIDGE_PIPE_MM = [0.35, 0.3]; // walkway pipe half thickness and rise off the deck
+const BRIDGE_JOINT_MM = [2.4, 0.35]; // joint pipe length from the cell edge and half thickness; it lies on the soil
+const BRIDGE_CLUTTER = { tuft: 0.45, brick: 0.3, can: 0.35, lump: 2 }; // chances per bed of a tuft, a brick, a tin can; soil lumps per bed
+const CAN_MM = [0.6, 1.3]; // tin can radius and height
+const BRIDGE_TUFT_OVER_MM = 0.4; // weed tufts stop this far over the rim, under the railing top
+const CAN_TONES = ['rust', 'tinGrey', 'tinBlue']; // tin can paints
 
-// A planter on a bridge arch: two narrow beds of three plank walls, the railing their fourth side, soil inside
-// axis: 0 the walkway runs along local x, 1 along local y; rail: the railing's inner face from the cell edge
-export function bridgeBed(kit, type, seed, axis, rail) {
+// A planter on a bridge arch: two narrow beds of scrappy boards along the railings, the railing their fourth side
+// axis: 0 the walkway runs along local x, 1 along local y; joined: end bits joined to the next planter; share: width in hundredths
+export function bridgeBed(kit, type, seed, axis, joined = 0, share = 30) {
   const own = plotLook(type, seed);
   const frame = frameOf(type);
   const rng = makeRng(mixSeed(own.wearSeed >>> 0, BRIDGE_SALT));
   const style = rng.int(0, BRIDGE_BED_STYLES - 1);
-  const odd = PLOT_TONES[(PLOT_TONES.indexOf(own.tone) + 1 + rng.int(0, PLOT_TONES.length - 2)) % PLOT_TONES.length];
+  const other = () => PLOT_TONES[(PLOT_TONES.indexOf(own.tone) + 1 + rng.int(0, PLOT_TONES.length - 2)) % PLOT_TONES.length];
   const wall = frame.wall;
-  const top = frame.top;
-  const soil = own.soil - PLOT_SOIL_GAP_MM;
+  const rim = BRIDGE_BED_TOP_MM;
+  const soil = Math.min(own.soil - PLOT_SOIL_GAP_MM, rim - 0.5);
+  const [inEdge, railFace] = bridgeBedSpan(share);
   const [[centerX, centerY]] = kit.cellCenters();
-  const outer = EDGE_MM - rail;
-  // A box by along and across reach from the cell centre
-  const part = (group, alongLow, alongHigh, acrossLow, acrossHigh, low, high) => kit.add(group, axis === 0 ? box(centerX + alongLow, centerY + acrossLow, low, centerX + alongHigh, centerY + acrossHigh, high) : box(centerX + acrossLow, centerY + alongLow, low, centerX + acrossHigh, centerY + alongHigh, high));
+  const at = (along, across) => (axis === 0 ? [centerX + along, centerY + across] : [centerX + across, centerY + along]);
+  const part = (group, alongLow, alongHigh, acrossLow, acrossHigh, low, high) => {
+    const [first, second] = [at(alongLow, acrossLow), at(alongHigh, acrossHigh)];
+    kit.add(group, box(Math.min(first[0], second[0]), Math.min(first[1], second[1]), low, Math.max(first[0], second[0]), Math.max(first[1], second[1]), high));
+  };
+  const seg = (group, alongA, acrossA, alongB, acrossB, thick, low, high) => kit.add(group, strip(...at(alongA, acrossA), ...at(alongB, acrossB), thick, low, high));
+  // Joined ends run on to the cell edge; open ends stop at the frame
+  const ends = [joined & 1 ? -EDGE_MM : -frame.far, joined & 2 ? EDGE_MM : frame.far];
+  // The wall's walkway face sits in from the bed's edge by a patch and a bow, so nothing reaches the walkway
+  const face0 = inEdge + BRIDGE_PATCH[1] + BRIDGE_BOW_MM;
   for (const sign of [-1, 1]) {
-    const [near, far] = sign > 0 ? [BRIDGE_WALK_HALF_MM, outer] : [-outer, -BRIDGE_WALK_HALF_MM];
-    const inner = sign > 0 ? [near, near + wall] : [far - wall, far];
-    // The inner long wall and the two end walls, whose faces carry the ports
-    part(own.tone, -frame.far, frame.far, inner[0], inner[1], -BOARD_SINK_MM, top);
-    for (const end of [-1, 1]) part(own.tone, end > 0 ? frame.far - wall : -frame.far, end > 0 ? frame.far : -frame.far + wall, near, far + SOIL_UNDER_MM, -BOARD_SINK_MM, top);
-    const soilAcross = sign > 0 ? [near + wall, far + SOIL_UNDER_MM] : [near - SOIL_UNDER_MM, far - wall];
-    part('soil', -frame.far + wall, frame.far - wall, soilAcross[0], soilAcross[1], 0, soil);
-    if (style === 1) {
-      const [half, rise] = BRIDGE_POST_MM;
-      const at = sign > 0 ? near + half : far - half;
-      for (const end of [-1, 1]) part('woodDark', end * (frame.far - half) - half, end * (frame.far - half) + half, at - half, at + half, -BOARD_SINK_MM, top + rise);
+    const line = sign * (face0 + wall / 2);
+    // Inner wall: boards of mixed length and tone, a little off true, some patched
+    for (const [start, end] of pieces(ends[0], ends[1], [], rng, BRIDGE_BOARD_MM)) {
+      const tone = rng.chance(ODD_TONE * 2) ? other() : own.tone;
+      const [from, to] = [start - (start > ends[0] ? BOARD_OVERLAP_MM : 0), end + (end < ends[1] ? BOARD_OVERLAP_MM : 0)];
+      seg(tone, from, line + rng.range(-BRIDGE_BOW_MM, BRIDGE_BOW_MM), to, line + rng.range(-BRIDGE_BOW_MM, BRIDGE_BOW_MM), wall, -BOARD_SINK_MM, rim + rng.range(...BRIDGE_TOP_DROP_MM));
+      if (rng.chance(BRIDGE_PATCH[0])) {
+        const [length, middle] = [(end - start) * rng.range(0.4, 0.7), (start + end) / 2 + rng.range(-0.4, 0.4)];
+        const face = sign * (face0 - BRIDGE_PATCH[1] / 2 - 0.02);
+        seg(other(), middle - length / 2, face, middle + length / 2, face, BRIDGE_PATCH[1], BRIDGE_PATCH[2] + rng.range(0, 0.5), BRIDGE_PATCH[3] - rng.range(0, 0.6));
+      }
+    }
+    // End walls on open ends, sometimes two boards of two tones
+    for (const [index, end] of ends.entries()) {
+      if (joined & (1 << index)) continue;
+      const along = end - Math.sign(end) * wall / 2;
+      const [near, far] = sign > 0 ? [face0, railFace + SOIL_UNDER_MM] : [-railFace - SOIL_UNDER_MM, -face0];
+      if (rng.chance(BRIDGE_SPLIT)) {
+        const split = rim * rng.range(0.45, 0.6);
+        part(own.tone, along - wall / 2, along + wall / 2, near, far, -BOARD_SINK_MM, split);
+        part(other(), along - wall / 2, along + wall / 2, near, far, split - 0.05, rim + rng.range(...BRIDGE_TOP_DROP_MM));
+      } else part(own.tone, along - wall / 2, along + wall / 2, near, far, -BOARD_SINK_MM, rim + rng.range(...BRIDGE_TOP_DROP_MM));
+      if (style === 1) {
+        const [half, rise] = BRIDGE_POST_MM;
+        const post = sign * (face0 + half);
+        part('woodDark', along - half, along + half, post - half, post + half, -BOARD_SINK_MM, rim + rise);
+      }
     }
     if (style === 2) {
       const [thick, over] = BRIDGE_CAP_MM;
-      part(odd, -frame.far - over, frame.far + over, inner[0] - over, inner[1] + over, top, top + thick);
+      part(other(), ends[0], ends[1], sign * (face0 + wall / 2) - wall / 2 - over, sign * (face0 + wall / 2) + wall / 2 + over, rim, rim + thick);
+    }
+    // Soil inside, under the rim, a few lumps on it
+    const soilEnds = [ends[0] + (joined & 1 ? 0 : wall), ends[1] - (joined & 2 ? 0 : wall)];
+    const [soilNear, soilFar] = sign > 0 ? [face0 + wall, railFace + SOIL_UNDER_MM] : [-railFace - SOIL_UNDER_MM, -face0 - wall];
+    part('soil', soilEnds[0], soilEnds[1], soilNear, soilFar, 0, soil);
+    const middle = sign * (face0 + wall + railFace) / 2;
+    const room = (railFace - face0 - wall) / 2;
+    for (let lump = 0; lump < BRIDGE_CLUTTER.lump; lump++) {
+      const radius = Math.min(room * 0.6, rng.range(LUMP_MM[0], LUMP_MM[1]));
+      dome(kit, ...at(rng.range(soilEnds[0] + radius, soilEnds[1] - radius), middle + rng.range(-0.3, 0.3)), radius, soil - 0.1, soil + LUMP_MM[2], rng);
+    }
+    // Small clutter near the ends, clear of the crop rows: a weed tuft, a brick, a tin can
+    const nearEnd = () => (rng.chance(0.5) ? soilEnds[0] + rng.range(0.8, 1.6) : soilEnds[1] - rng.range(0.8, 1.6));
+    if (rng.chance(BRIDGE_CLUTTER.tuft)) {
+      const [x, y] = at(nearEnd(), sign * (railFace - 0.4));
+      for (let blade = rng.int(...TUFT_BLADES); blade > 0; blade--) kit.add(rng.chance(0.5) ? 'plant' : 'plantLight', box(x + rng.range(-0.4, 0.4) - TUFT_MM[2], y + rng.range(-0.3, 0.3) - TUFT_MM[2], soil - 0.1, x + TUFT_MM[2], y + TUFT_MM[2], Math.min(soil + rng.range(TUFT_MM[0], TUFT_MM[1]), rim + BRIDGE_TUFT_OVER_MM)));
+    }
+    if (rng.chance(BRIDGE_CLUTTER.brick)) {
+      const [x, y] = at(nearEnd(), middle);
+      kit.add('rust', board(x, y, Math.min(BRICK_MM[0], room * 2), BRICK_MM[1], rng.range(-25, 25) + (axis === 0 ? 0 : 90), true, soil - 0.1, soil - 0.1 + BRICK_MM[2]));
+    }
+    if (rng.chance(BRIDGE_CLUTTER.can)) {
+      const [x, y] = at(nearEnd(), middle + rng.range(-0.3, 0.3));
+      const radius = Math.min(CAN_MM[0], room * 0.8);
+      kit.add(CAN_TONES[rng.int(0, CAN_TONES.length - 1)], prismZ(round(x, y, radius, radius, 10), soil - 0.1, soil + CAN_MM[1]));
+    }
+    // Joined ends: a short pipe along the wall's soil side, met by the next planter's half
+    for (const [index, end] of ends.entries()) {
+      if (!(joined & (1 << index))) continue;
+      const [length, half] = BRIDGE_JOINT_MM;
+      const height = soil + half - 0.1;
+      const face = sign * (face0 + wall + half);
+      part('steel', end - Math.sign(end) * length, end, face - half, face + half, height - half, height + half);
+      part('steel', end - Math.sign(end) * (length * 0.6) - 0.2, end - Math.sign(end) * (length * 0.6) + 0.2, face - half - 0.12, face + half + 0.12, height - half - 0.12, height + half + 0.12);
     }
   }
+  // Inlets on open ends: a tin box under each end inlet spot, and a low pipe across to the far bed
+  plotPortSpots(type).forEach(([kind, side, spotShare]) => {
+    if (kind !== 'water-in' || (side & 1) !== axis) return;
+    const [normalX, normalY] = SIDES[side];
+    const along = (spotShare - 0.5) * CELL_MM;
+    const point = [normalX * frame.far - normalY * along, normalY * frame.far + normalX * along];
+    const [end, across] = axis === 0 ? point : [point[1], point[0]];
+    if (Math.abs(across) < BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6) return;
+    if (joined & (end < 0 ? 1 : 2)) return;
+    const [depth, room] = BRIDGE_INLET_MM;
+    const sign = Math.sign(across);
+    const reach = Math.abs(across) - PLOT_FITTING_HALF[0] - room;
+    const inner = Math.min(reach, inEdge);
+    part('tinGrey', end - Math.sign(end) * depth, end, sign * inner, sign * (face0 + wall), -BOARD_SINK_MM, BRIDGE_INLET_TOP_MM);
+    const [half, rise] = BRIDGE_PIPE_MM;
+    const pipe = end - Math.sign(end) * depth / 2;
+    part('steel', pipe - half, pipe + half, -face0 - wall / 2, face0 + wall / 2, rise - half, rise + half);
+  });
 }
 
 // A basic plot body from its look seed; bed (render only): neighbour mask, cell and group seeds, the group's lowest slot height

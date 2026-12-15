@@ -1,8 +1,9 @@
-import { ARCOLOGY_BASIC, BRIDGE_FAMILIES, OPEN_TOP_FAMILIES, OPEN_TOP_BASICS } from '../config.js';
+import { ARCOLOGY_BASIC, BRIDGE_FAMILIES, OPEN_TOP_FAMILIES, OPEN_TOP_BASICS, BRIDGE_BED_SHARE, BRIDGE_RUN_MAX } from '../config.js';
 import { ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
 import { SIDES, instanceCells, moduleAt, worldFromModules } from './grid.js';
-import { basicPlotOf, joinsWith } from './plots.js';
+import { basicPlotOf, joinsWith, lookOf } from './plots.js';
+import { makeRng, mixSeed } from './rng.js';
 
 const BODY_FIELDS = ['family', 'fp', 'h', 'seed']; // fields that fix a basic piece's body
 
@@ -79,20 +80,80 @@ export function archBridges(modules, world = null) {
 
 const touchingSide = (first, second) => instanceCells(first).some(([x, y]) => instanceCells(second).some(([otherX, otherY]) => Math.abs(otherX - x) + Math.abs(otherY - y) === 1));
 
-// Basic planters standing alone on a bridge arch's deck: planter id to the arch
-export function bridgePlanters(modules, bridges = archBridges(modules)) {
+const SHARE_SALT = 0xb5a7; // keeps the bridge bed width roll apart
+const TURNS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // cos and sin of each quarter turn
+
+// Walkway axis of a bridge planter in its own frame: 1 along local x, 2 along local y
+export const bridgeAxis = (instance, arch) => 1 + ((arch.rot - instance.rot) & 1);
+
+// A world step along the walkway as a local end bit: 1 the low end, 2 the high end
+function endBit(instance, bp, step) {
+  const [cos, sin] = TURNS[instance.rot & 3];
+  const local = [step[0] * cos + step[1] * sin, -step[0] * sin + step[1] * cos];
+  return local[bp - 1] < 0 ? 1 : 2;
+}
+
+// Basic planters on bridge arch decks, alone or in a straight row of up to BRIDGE_RUN_MAX along the walkway
+// id to {arch, bp (walkway axis), bj (joined end bits), bw (bed width, hundredths of the arch), run (ids in row order)}
+export function bridgeBeds(modules, bridges = archBridges(modules)) {
   const out = new Map();
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  const onArch = new Map();
   for (const [archId, status] of bridges) {
     if (!status.bridge) continue;
-    for (const id of status.tops) {
-      const top = byId.get(id);
-      if ((basicPlotOf(top) || {}).plot !== 'planter') continue;
-      if (modules.some((other) => joinsWith(top, other) && touchingSide(top, other))) continue;
-      out.set(id, byId.get(archId));
+    for (const id of status.tops) if ((basicPlotOf(byId.get(id)) || {}).plot === 'planter') onArch.set(id, byId.get(archId));
+  }
+  const seen = new Set();
+  for (const [id, arch] of onArch) {
+    if (seen.has(id)) continue;
+    const run = [byId.get(id)];
+    seen.add(id);
+    let straight = true;
+    for (let index = 0; index < run.length; index++) {
+      for (const other of modules) {
+        if (!joinsWith(run[index], other) || !touchingSide(run[index], other)) continue;
+        if (!onArch.has(other.id)) straight = false;
+        else if (!seen.has(other.id)) {
+          seen.add(other.id);
+          run.push(other);
+        }
+      }
     }
+    // One row along the walkway: every arch the same way, one line of cells
+    const axis = arch.rot & 1;
+    const cellOf = (instance) => instanceCells(instance)[0];
+    straight = straight && run.length <= BRIDGE_RUN_MAX && run.every((instance) => (onArch.get(instance.id).rot & 1) === axis && cellOf(instance)[1 - axis] === cellOf(run[0])[1 - axis]);
+    if (!straight) continue;
+    run.sort((first, second) => cellOf(first)[axis] - cellOf(second)[axis]);
+    const seed = lookOf(run[0]) ?? run[0].seed;
+    const bw = Math.round(makeRng(mixSeed(seed >>> 0, SHARE_SALT)).range(...BRIDGE_BED_SHARE) * 100);
+    const step = axis === 0 ? [1, 0] : [0, 1];
+    run.forEach((instance, index) => {
+      const bp = bridgeAxis(instance, onArch.get(instance.id));
+      let bj = 0;
+      if (index > 0) bj |= endBit(instance, bp, step.map((value) => -value));
+      if (index < run.length - 1) bj |= endBit(instance, bp, step);
+      out.set(instance.id, { arch: onArch.get(instance.id), bp, bj, bw, run: run.map((member) => member.id) });
+    });
   }
   return out;
+}
+
+// Planters with the bridge look: planter id to its arch
+export const bridgePlanters = (modules, bridges = archBridges(modules)) => new Map([...bridgeBeds(modules, bridges)].map(([id, entry]) => [id, entry.arch]));
+
+// A planter with its bridge bed fields set, or cleared when it has none
+export function withBridgeFields(instance, entry) {
+  const fields = entry ? { bp: entry.bp, bj: entry.bj, bw: entry.bw } : {};
+  if ((instance.bp || 0) === (fields.bp || 0) && (instance.bj || 0) === (fields.bj || 0) && (instance.bw || 0) === (fields.bw || 0)) return instance;
+  const fitted = { ...instance, ...fields };
+  for (const key of ['bp', 'bj', 'bw']) if (!fields[key]) delete fitted[key];
+  return fitted;
+}
+
+// One plot as it is drawn among these modules, bridge bed fields included
+export function bridgeFitted(modules, instance) {
+  return withBridgeFields(instance, bridgeBeds(modules).get(instance.id));
 }
 
 // Ids of arches that count as bridges

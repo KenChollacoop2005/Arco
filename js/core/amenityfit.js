@@ -1,7 +1,7 @@
 import { SIDES, instanceCells, moduleAt, variantKey, worldFromModules } from './grid.js';
 import { AMENITY_IDS, CROWN_FAMILIES, ARCH_FAMILY, ARCH_OVER_WATER, ARCH_ON_PLINTH, archForm, canSupport } from './catalog.js';
 import { runMeets } from './climbs.js';
-import { archBridges, bridgePlanters } from './archbridge.js';
+import { archBridges, bridgeBeds, withBridgeFields } from './archbridge.js';
 
 // Amenities fitted to where they stand: trimmed sides and roof feature
 const FIT_FAMILIES = AMENITY_IDS;
@@ -170,22 +170,13 @@ export function fitAmenity(world, instance, bridges = null) {
   return fitted;
 }
 
-// A planter on a bridge arch: bp is 1 with the walkway along its local x, 2 along its local y
-function withBridgeBed(instance, arch) {
-  const bp = arch ? 1 + ((arch.rot - instance.rot) & 1) : 0;
-  if (bp === (instance.bp || 0)) return instance;
-  const fitted = { ...instance, bp };
-  if (!bp) delete fitted.bp;
-  return fitted;
-}
-
 // Every module of a structure, amenities fitted
 export function fitModules(modules) {
   const world = worldFromModules(modules);
   const bridges = archBridges(modules, world);
-  const planters = bridgePlanters(modules, bridges);
-  return modules.map((instance) => withBridgeBed(fitAmenity(world, instance, bridges), planters.get(instance.id)));
+  const planters = bridgeBeds(modules, bridges);
+  return modules.map((instance) => withBridgeFields(fitAmenity(world, instance, bridges), planters.get(instance.id)));
 }
 
 // Mesh cache key: the variant key plus how an amenity is fitted
-export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.av ? `|a${variant.av}${variant.av === 1 && variant.wx ? '.' + variant.wx : ''}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.br ? `|r${variant.br}` : '') + (variant.bp ? `|p${variant.bp}` : '') + (variant.wf === -1 ? '|wb' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');
+export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.av ? `|a${variant.av}${variant.av === 1 && variant.wx ? '.' + variant.wx : ''}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.br ? `|r${variant.br}` : '') + (variant.bp ? `|p${variant.bp}.${variant.bj || 0}.${variant.bw}` : '') + (variant.wf === -1 ? '|wb' : '') + (variant.lk !== undefined ? `|l${variant.lk}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '');

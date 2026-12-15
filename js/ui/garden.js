@@ -1,7 +1,8 @@
 import { CROP_STAGES, RESIDENT_LIKE_CELLS } from '../config.js';
 import { COPY } from './copy.js';
 import { letterOf } from './keys.js';
-import { isPlot, slotLayout, plotTypeOf, isWetType } from '../core/plots.js';
+import { isPlot, slotLayout as plainSlots, plotTypeOf, isWetType } from '../core/plots.js';
+import { bridgeFitted } from '../core/archbridge.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
 import { confettiPuff, cssColor } from './confetti.js';
 
@@ -102,6 +103,8 @@ export function setupGarden(app, hooks) {
   const plots = () => modules().filter((instance) => isPlot(instance) && instance.pid !== undefined).sort((first, second) => first.z - second.z || first.y - second.y || first.x - second.x);
   const focused = () => modules().find((instance) => instance.id === focus) || null;
   const farm = () => hooks.farm();
+  // Slots where they are drawn: a bridge planter's sit in its two beds
+  const slotLayout = (plot) => plainSlots(bridgeFitted(modules(), plot));
 
   // Slot under the pointer on the focused plot, or -1
   function slotAt(event) {

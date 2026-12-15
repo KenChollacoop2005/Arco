@@ -1238,7 +1238,7 @@ const RECIPES = {
     if (plot) {
       // On a bridge arch: two narrow beds against its railings, a walkway between
       if (kit.variant.bp && plot.plot === 'planter') {
-        bridgeBed(kit, plot.plot, kit.variant.seed, kit.variant.bp - 1, kit.inset + THIN_MM);
+        bridgeBed(kit, plot.plot, kit.variant.seed, kit.variant.bp - 1, kit.variant.bj || 0, kit.variant.bw);
         return;
       }
       const { bm, jn, bs, bg, bz } = kit.variant;

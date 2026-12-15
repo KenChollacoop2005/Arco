@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -61,7 +61,7 @@ export function plotLook(type, seed) {
 }
 
 // Look seed a placed basic piece shows: its render seed, a worn design's, its locked look, or none
-const lookOf = (instance) => (instance.lk !== undefined ? instance.lk : Number.isInteger(instance.ws) ? instance.ws : Number.isInteger(instance.look) ? instance.look : null);
+export const lookOf = (instance) => (instance.lk !== undefined ? instance.lk : Number.isInteger(instance.ws) ? instance.ws : Number.isInteger(instance.look) ? instance.look : null);
 
 
 // Bed of a placed plot: inner half width and soil top, matching the body the recipe draws
@@ -72,6 +72,12 @@ export function bedOf(instance) {
   const shown = plotLook(basic.plot, look !== null ? look : instance.seed);
   return { inner: shown.half - shown.wall, soil: shown.soil };
 }
+
+// A bridge bed's inner edge and railing face, mm off the walkway's middle; width share in hundredths
+export function bridgeBedSpan(share) {
+  return [CELL_MM / 2 - (share / 100) * CELL_MM, CELL_MM / 2 - BRIDGE_BED_RAIL_MM];
+}
+const bridgeBedMiddle = (share) => (bridgeBedSpan(share)[0] + bridgeBedSpan(share)[1]) / 2;
 
 // Slots of a placed plot in world mm, index order fixed in the piece's own frame so a turned plot keeps its plants
 // Each: index, x, y, z (soil top), cell [x, y], pitch (mm between slot centres)
@@ -87,6 +93,11 @@ export function slotLayout(instance) {
     for (let row = 0; row < across; row++) {
       for (let column = 0; column < across; column++) {
         const local = [middle[0] - inner + (column + 0.5) * pitch, middle[1] - inner + (row + 0.5) * pitch];
+        // On a bridge arch each row of slots sits in the bed on its side of the walkway
+        if (instance.bp) {
+          const across = 2 - instance.bp;
+          local[across] = middle[across] + Math.sign(local[across] - middle[across]) * bridgeBedMiddle(instance.bw);
+        }
         const [x, y, z] = poseApply(pose, local[0], local[1], soil);
         slots.push({ index: slots.length, x, y, z, cell: [Math.floor(x / CELL_MM), Math.floor(y / CELL_MM)], pitch });
       }
