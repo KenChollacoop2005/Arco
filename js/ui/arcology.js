@@ -1,5 +1,6 @@
 import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES } from '../config.js';
 import { residentCapacity } from '../core/catalog.js';
+import { unitsText } from '../core/residents.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
@@ -30,8 +31,6 @@ import { likeOf, withLikeBoosts } from '../core/likes.js';
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
 const DATE_STYLE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; // filed time
-const UNIT_ROUND = 100; // supply units shown to two places
-const roundUnits = (value) => String(Math.round(value * UNIT_ROUND) / UNIT_ROUND);
 const FILE_SCORE_MS = 8000; // longest wait for a fresh score when filing
 const FILE_SEND_MS = 15000; // longest wait for the server to file
 const BRICKS_COUNT_MS = 300; // the Bricks counter counts to a new value
@@ -148,7 +147,8 @@ export function setupArcology(app, hooks) {
     const amounts = (need) => {
       const report = home && flows && flows.services && flows.services[need] && flows.services[need].consumers ? flows.services[need].consumers[home.id] : null;
       const demand = report ? report.demand / slots : ARCOLOGY_SLOT_DEMAND[need];
-      return { got: roundUnits(report ? Math.min(report.received, report.demand) / slots : 0), need: roundUnits(demand) };
+      const got = report ? Math.min(report.received, report.demand) / slots : 0;
+      return { got: unitsText(got, got < demand), need: unitsText(demand) };
     };
     return { water: amounts('water'), power: amounts('power') };
   }

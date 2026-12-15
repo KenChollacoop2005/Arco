@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS } from '../config.js';
-import { COMMUNITY_NEIGHBOURS } from '../core/residents.js';
+import { COMMUNITY_NEIGHBOURS, unitsText } from '../core/residents.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
@@ -216,7 +216,9 @@ function needChips(record, evaluation, placed, supply = null) {
   record.needs.forEach((need, index) => {
     const judged = placed ? evaluation.needs[index] : null;
     const label = need === 'water' ? COPY.needWater : COPY.needPower;
-    const amounts = supply && supply[need];
+    // A placed resident's figures come from the same calculation as its met or short
+    const own = judged && judged.got !== undefined ? { got: unitsText(judged.got, !judged.met), need: unitsText(judged.need) } : null;
+    const amounts = own || (supply && supply[need]);
     const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet;
     const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${status}`);
     chip.dataset.need = need;

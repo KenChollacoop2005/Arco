@@ -23,6 +23,25 @@ const LOOKS_SALT = 0x10c5; // keeps the looks seed apart from the trait rolls
 const RARITY_TRAIT_SALT = 0x7a3f; // keeps rarity trait rolls apart from the base roll
 const SIDE_DIRS = 4; // analysis face dirs below this are walls
 export const COMMUNITY_NEIGHBOURS = 2; // people next door the community want needs
+const SUPPLY_SLACK = 1e-6; // float slack when comparing supply units
+const SUPPLY_PLACES = 100; // supply figures shown to two decimals
+
+// A home's basic need from its report, a want's extra left out, shared over its slots
+export function needSupply(report, wantExtra = 0, slots = 1) {
+  const share = Math.max(1, slots);
+  if (!report) return { got: 0, need: 0, met: false, status: 'none' };
+  const need = Math.max(0, report.demand - wantExtra);
+  const got = Math.min(report.received, need);
+  const met = got >= need - SUPPLY_SLACK;
+  return { got: (met ? need : got) / share, need: need / share, met, status: met ? 'full' : got > 0 ? 'partial' : 'none' };
+}
+
+// A supply figure as text; a short amount rounds down so it never reads as full
+export function unitsText(value, short = false) {
+  const scaled = value * SUPPLY_PLACES;
+  const kept = short ? Math.floor(scaled + SUPPLY_SLACK) : Math.round(scaled);
+  return String(kept / SUPPLY_PLACES);
+}
 
 // Families counted as industry
 export const INDUSTRY_FAMILIES = Object.keys(FAMILIES).filter((id) => FAMILIES[id].categories.includes('industrial'));
@@ -114,8 +133,8 @@ export const WANTS = {
   neighbour: { test: (ctx, home) => verdict(adjacentHomes(ctx, home).some((other) => ctx.occupants(other.id).length > 0), 'has-neighbour', 'no-neighbour') },
   community: { test: (ctx, home, resident, trait) => verdict((trait.homes ? adjacentHomes(ctx, home).filter((other) => ctx.occupants(other.id).length > 0).length : neighboursOf(ctx, home)) >= COMMUNITY_NEIGHBOURS, 'in-community', trait.homes ? 'too-few-homes' : 'too-few-neighbours') },
   nextto: { needs: 'others', roll: (rng, setup) => ({ resident: rng.pick(setup.others) }), test: (ctx, home, resident, trait) => ({ met: nextHome(ctx, home, ctx.homeOf(trait.resident)), reason: friendReason(ctx, home, ctx.homeOf(trait.resident)) }) },
-  water: { test: (ctx, home) => verdict(ctx.waterIn(home) >= waterBase(home) + EXTRA_SUPPLY, 'extra-water', 'no-extra-water') },
-  power: { test: (ctx, home) => verdict(ctx.powerIn(home) >= ctx.powerBase(home) + EXTRA_SUPPLY, 'extra-power', 'no-extra-power') },
+  water: { test: (ctx, home) => verdict(ctx.waterIn(home) >= (needDemand(ctx, home, 'water') ?? waterBase(home)) + EXTRA_SUPPLY, 'extra-water', 'no-extra-water') },
+  power: { test: (ctx, home) => verdict(ctx.powerIn(home) >= (needDemand(ctx, home, 'power') ?? ctx.powerBase(home)) + EXTRA_SUPPLY, 'extra-power', 'no-extra-power') },
   lit: { test: (ctx, home) => verdict(litHome(ctx, home), 'lit-outside', 'dark-outside') },
   stay: { needs: 'start', test: (ctx, home, resident) => verdict(home.id === resident.start, 'stayed', 'moved') },
   move: { needs: 'start', test: (ctx, home, resident) => verdict(home.id !== resident.start, 'moved', 'stayed') },
@@ -413,7 +432,19 @@ function needOf(ctx, home, need) {
   if (!home) return { id: need, met: false, reason: 'no-home' };
   const report = need === 'water' ? ctx.waterReport(home) : ctx.powerReport(home);
   if (!report) return { id: need, met: false, reason: need === 'water' ? 'no-water' : 'no-power' };
+  // Arcology and Infinite: a want's extra never counts against the basic need
+  if (ctx.wantExtra) {
+    const supply = needSupply(report, ctx.wantExtra[need][home.id] || 0, residentCapacity(home));
+    return { id: need, met: supply.met, reason: supply.status, got: supply.got, need: supply.need };
+  }
   return { id: need, met: report.status === 'full', reason: report.status === 'full' ? 'full' : report.status === 'partial' ? 'partial' : 'none' };
+}
+
+// Basic demand of a home without its residents' wants, or null outside the Arcology and Infinite
+function needDemand(ctx, home, need) {
+  if (!ctx.wantExtra) return null;
+  const report = need === 'water' ? ctx.waterReport(home) : ctx.powerReport(home);
+  return report ? Math.max(0, report.demand - (ctx.wantExtra[need][home.id] || 0)) : null;
 }
 
 // A want a perk or amenity stands in for: amenity types they serve, a sun terrace for an outward wall
@@ -440,6 +471,7 @@ function ignoreHates(hates, count) {
 export function evaluateResidents(modules, results, residents, assignments, effects = null) {
   const ctx = evaluationContext(modules, results, assignments);
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
+  ctx.wantExtra = effects ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);
   ctx.specialRarity = new Map(Object.entries((effects && effects.rarities) || {}).map(([id, rarity]) => [Number(id), rarity]));
   ctx.food = effects && effects.farms ? new Map(Object.entries(effects.farms).map(([id, weight]) => [Number(id), weight])) : null;
