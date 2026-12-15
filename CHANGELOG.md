@@ -2,6 +2,13 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.24 (Dec 14, 2026)
+
+- A resident's water and power now come from the same figures as their home's. An "Extra water" or "Extra power" want no longer counts against the basic need, so a fully supplied home supplies everyone in it. A real shortfall shows its own figure, such as 0.75 of 1.
+- Filing an Arcology plan works again with placed basic pieces. If the resident check fails, the message says which step failed, and the plan stays unfiled.
+- Bridge planters sit lower than the railings and leave at least the middle third of the arch as walkway. They are built from mixed boards with patches and a little clutter. Two or three planters in a row on a bridge keep these beds, joined along each side, with one shared water inlet.
+- The Residents drawer keeps its scroll position when you select, move or house a resident.
+
 ## 0.4.23 (Dec 13, 2026)
 
 - The Arcology's home view now shows the pond at the front left corner of the plinth, the usual isometric angle, on first load and after a double click on empty space.
