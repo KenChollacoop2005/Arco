@@ -716,7 +716,11 @@ export function createTutorialSession(app, hooks) {
       if (!took && step && step.mode === 'do') overlay.refuse(step.hint || hooks.copy.notNow);
     },
     stop(reason = 'exit') {
-      if (!run) return;
+      // A lesson that never got going still lets the game go
+      if (!run) {
+        app.tutorial = null;
+        return;
+      }
       token++;
       if (demo) demo.remove();
       demo = null;

@@ -150,11 +150,11 @@ export function setupScoreTab(app, residents, hooks) {
   function render() {
     const report = residents.report();
     const puzzle = app.puzzle;
-    // Only on the Puzzle tab; the par layout on show never moves the player's counter
-    tab.hidden = !puzzle || app.mode !== 'puzzle';
+    // Only on the Puzzle tab, for a puzzle with a par; the par layout on show never moves the player's counter
+    tab.hidden = !puzzle || !puzzle.par || app.mode !== 'puzzle';
     if (tab.hidden) setHelp(false);
     if (app.showingPar || (puzzle && app.mode !== 'puzzle')) return;
-    if (!puzzle) {
+    if (!puzzle || !puzzle.par) {
       shownPuzzle = null;
       last = null;
       return;

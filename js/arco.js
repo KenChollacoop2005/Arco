@@ -107,6 +107,7 @@ import { setupArcology } from './ui/arcology.js';
 import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
+import { screenSteps, runListeners } from './core/screens.js';
 import { TUTOR_COPY } from './ui/tutorialcopy.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from './tutorial/basics.js';
 import { flattenChapters, chapterStarts } from './tutorial/engine.js';
@@ -504,18 +505,18 @@ export function setMode(next) {
   for (const tab of document.querySelectorAll('.tabs button')) {
     tab.setAttribute('aria-selected', String(tab.dataset.mode === mode));
   }
-  for (const listener of app.modeListeners) listener(mode);
+  // Every listener runs, so a switch never stops half way; a fault is still reported
+  for (const error of runListeners(app.modeListeners, mode)) setTimeout(() => { throw error; });
   view.requestRender();
 }
 
+// Tabs go through the one screen switch; Drawing is a view of the Sandbox
+const TAB_SCREENS = { generate: 'sandbox', collection: 'collection', arcology: 'arcology' }; // tab mode to its screen
 for (const tab of document.querySelectorAll('.tabs button')) {
   tab.addEventListener('click', () => {
-    // Signed out, the Collection and Arcology tabs open sign in instead
-    if (ACCOUNT_MODES.includes(tab.dataset.mode) && !api.user()) {
-      account.open('signin');
-      return;
-    }
-    setMode(tab.dataset.mode);
+    const mode = tab.dataset.mode;
+    if (mode === 'drawing') setMode(mode);
+    else goTo(mode === 'puzzle' ? query('input[name="puzzleKind"]:checked').value : TAB_SCREENS[mode]);
   });
 }
 
@@ -1508,24 +1509,10 @@ const titleScreen = setupTitleScreen(api, {
     today: () => easternDate(),
     accountDailies: () => accountDailies,
     dailyDone: () => dailyDone(),
-    daily() {
-      titleScreen.hide();
-      const daily = query('input[name="puzzleKind"][value="daily"]');
-      if (!daily.checked) {
-        daily.checked = true;
-        daily.dispatchEvent(new Event('change'));
-      }
-      setMode('puzzle');
-    },
-    arcology() {
-      titleScreen.hide();
-      setMode('arcology');
-    },
-    howToPlay: () => tutorial.show({ origin: 'menu' }),
-    collection() {
-      titleScreen.hide();
-      setMode('collection');
-    },
+    daily: () => goTo('daily'),
+    arcology: () => goTo('arcology'),
+    howToPlay: () => goTo('howto'),
+    collection: () => goTo('collection'),
     // Signed in, the player button opens the profile sheet over the title
     profile() {
       const user = api.user();
@@ -1616,18 +1603,14 @@ function startLesson(index, origin = 'menu') {
 }
 // After a lesson: the next one, the lesson menu, today's Daily, or back where it started
 function leaveLesson(reason, origin, index) {
-  if (reason === 'restart') return;
+  // Restarted, or left for another screen that loads itself
+  if (reason === 'restart' || reason === 'leave') return;
   if (reason === 'next' && index + 1 < BASICS_LESSONS.length) {
     startLesson(index + 1, origin);
     return;
   }
   if (reason === 'daily') {
-    const daily = query('input[name="puzzleKind"][value="daily"]');
-    if (!daily.checked) {
-      daily.checked = true;
-      daily.dispatchEvent(new Event('change'));
-    }
-    setMode('puzzle');
+    goTo('daily');
     return;
   }
   if (origin === 'menu') titleScreen.show();
@@ -1652,7 +1635,7 @@ const offerTutorial = () => {
 };
 app.modeListeners.push(offerTutorial);
 for (const input of document.querySelectorAll('input[name="puzzleKind"]')) input.addEventListener('change', offerTutorial);
-query('#puzzleHowTo').addEventListener('click', () => tutorial.show({ origin: 'puzzle' }));
+query('#puzzleHowTo').addEventListener('click', () => goTo('howto'));
 api.onChange(() => phoneCard.update());
 window.addEventListener('resize', () => phoneCard.update());
 api.onChange((user) => {
@@ -1661,15 +1644,37 @@ api.onChange((user) => {
     const next = afterSignIn;
     afterSignIn = null;
     account.close();
-    titleScreen.hide();
-    setMode(next);
+    goTo(next);
   }
 });
-query('#wordmarkButton').addEventListener('click', () => {
-  account.close();
-  titleScreen.show();
-  phoneCard.update();
-});
+query('#wordmarkButton').addEventListener('click', () => goTo('title'));
+
+// One switch for every screen: the old one is unloaded first, then the target loads its own state
+function goTo(screen) {
+  const now = { lesson: !!app.tutorial, lessons: tutorial.isOpen(), signIn: !query('#accountPanel').hidden, title: titleScreen.isOpen() };
+  for (const [step, value] of screenSteps(now, screen, { signedIn: !!api.user() })) {
+    if (step === 'stopLesson') {
+      tutorialSession.stop('leave');
+      app.tutorial = null;
+    } else if (step === 'closeLessons') tutorial.close();
+    else if (step === 'closeSignIn') account.close();
+    else if (step === 'showTitle') {
+      titleScreen.show();
+      phoneCard.update();
+    } else if (step === 'hideTitle') {
+      if (titleScreen.isOpen()) titleScreen.hide();
+    } else if (step === 'openLessons') tutorial.show({ origin: value });
+    else if (step === 'startLesson') startLesson(0, value);
+    else if (step === 'openSignIn') account.open('signin');
+    else if (step === 'kind') {
+      const input = query(`input[name="puzzleKind"][value="${value}"]`);
+      if (!input.checked) {
+        input.checked = true;
+        input.dispatchEvent(new Event('change'));
+      }
+    } else if (step === 'mode') setMode(value);
+  }
+}
 if (debugRoute) import('./ui/debugpage.js').then(({ openDebugPage }) => openDebugPage({
   cardPortrait: (record) => cardPortraitOf(figureKey(record), residents.figureOf(record)),
   playMoveIn: (row) => playMoveIn(row, null),

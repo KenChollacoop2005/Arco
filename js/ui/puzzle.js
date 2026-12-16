@@ -7,6 +7,7 @@ import { puzzleStart, trayLeft, submitStatus, layoutOf } from '../core/puzzlepla
 import { PROGRESS_KEY, progressRecord, parseProgress, progressFor, restoreProgress } from '../core/puzzlestore.js';
 import { assignmentsOf } from '../core/roster.js';
 import { easternDate } from '../core/daily.js';
+import { staleDaily } from '../core/screens.js';
 import { layoutModules, anchorIds } from '../core/puzzle.js';
 import { setPlinth } from '../core/grid.js';
 import { FAMILIES } from '../core/catalog.js';
@@ -352,6 +353,12 @@ export function setupPuzzle(app, hooks) {
     if (!entered) query('#buildDrawer').open = true;
     entered = true;
     const kind = kindNow();
+    // A Daily loaded before midnight gives way to today's
+    if (kind === 'daily' && staleDaily(games.get(kind), easternDate())) {
+      games.delete(kind);
+      parked.delete(kind);
+      if (app.world === kind) apply(kind);
+    }
     show(kind);
     const stored = !games.has(kind) && !loading.has(kind) ? progressFor(progress, kind, easternDate()) : null;
     if (stored) {
