@@ -13,11 +13,23 @@ function node(tag, className, text) {
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
 const COLLAPSED_KEY = 'arco.perks.collapsed'; // remembers the Active perks panel closed
+const PERK_LINES_SHOWN = 4; // the list scrolls inside itself past this many
 
 // One tidy line: the perk name in bold, from whom, and its value; a muted note after; tier: its rule colour
-function perkLine({ name, source, value = '', note = '', tier = 'piece' }) {
-  const item = node('li', `perk-line${note ? ' is-draft' : ''}`);
+function perkLine({ name, source, value = '', note = '', tier = 'piece', onPick = null }) {
+  const item = node('li', `perk-line${note ? ' is-draft' : ''}${onPick ? ' is-pickable' : ''}`);
   item.dataset.tier = tier;
+  // A resident's line acts as a press on their drawer card
+  if (onPick) {
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.addEventListener('click', onPick);
+    item.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      onPick();
+    });
+  }
   const text = node('span', 'perk-line-text');
   const rest = fill(COPY.perkFromLine, { perk: '', name: source }) + (value ? `, ${value}` : '');
   text.append(node('strong', 'perk-line-name', name), node('span', 'perk-line-from', rest));
@@ -54,14 +66,25 @@ function pieceLines(effects, moduleOf) {
   return lines;
 }
 
+// At most PERK_LINES_SHOWN lines show, then the list scrolls inside itself
+function capLines(list) {
+  const lines = list.children;
+  list.style.maxHeight = '';
+  const height = lines.length > PERK_LINES_SHOWN ? lines[PERK_LINES_SHOWN].offsetTop - lines[0].offsetTop : 0;
+  list.classList.toggle('is-capped', height > 0);
+  if (height > 0) list.style.maxHeight = `${height}px`;
+}
+
 // Every perk at work in the Arcology, one line each; details live in the resident inspector. filed: plan keys under the filed plans
-export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed }) {
+// pickResident(key): a click on a resident's line, as on their drawer card
+export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident = null }) {
   const lines = effects.perks.filter((perk) => perk.active).map((perk) => perkLine({
     name: perkName(perk.id),
     source: nameOfKey(perk.key),
     tier: (PERKS[perk.id] && PERKS[perk.id].tier) || 'general',
     value: perkValue(perk.id, perk.values),
     note: !filed.has(perk.key) ? COPY.perkNextFilingShort : perk.notice ? COPY.perkUntilMidnightShort : '',
+    onPick: pickResident ? () => pickResident(perk.key) : null,
   }));
   lines.push(...pieceLines(effects, moduleOf));
   // Open by default; the minus button closes it and the choice is kept
@@ -74,7 +97,7 @@ export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed }
   toggle.title = collapsed ? COPY.perksShow : COPY.perksHide;
   toggle.addEventListener('click', () => {
     storeCollapsed(!collapsed);
-    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed });
+    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident });
   });
   head.append(node('h3', 'perk-panel-title', COPY.activePerksTitle), toggle);
   const parts = [head];
@@ -87,6 +110,10 @@ export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed }
     const list = node('ul', 'perk-lines');
     list.append(...lines);
     parts.push(list);
-  } else parts.push(node('p', 'hint', COPY.perksNone));
+    panel.replaceChildren(...parts);
+    capLines(list);
+    return;
+  }
+  parts.push(node('p', 'hint', COPY.perksNone));
   panel.replaceChildren(...parts);
 }

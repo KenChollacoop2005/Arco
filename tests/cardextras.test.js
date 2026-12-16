@@ -161,6 +161,26 @@ test('Active perks: open by default with a toggle; each line has its perk name i
   globalThis.localStorage = saved;
 });
 
+// Ken, Run T6C: a resident's perk line selects them as their drawer card does; at most 4 lines, then the list scrolls
+test('Active perks: a resident line picks that resident by click or Enter; the list caps at four lines', async () => {
+  const { renderActivePerks } = await import('../js/ui/perkpanel.js');
+  const panel = document.createElement('div');
+  const ids = ['siphon', 'hermit', 'pipefitter', 'host', 'lucky'];
+  const effects = { perks: ids.map((id, index) => ({ key: `o${index + 1}`, id, values: {}, active: true, notice: false })), amenities: { 77: { kind: 'clinic', rarity: 'strong' } }, specials: {} };
+  const picked = [];
+  renderActivePerks(panel, effects, { nameOfKey: (key) => key, moduleOf: () => null, filed: new Set(), pickResident: (key) => picked.push(key) });
+  const lines = panel.querySelectorAll('.perk-line');
+  assert.equal(lines.length, 6);
+  assert.deepEqual(lines.map((line) => line.classList.contains('is-pickable')), [true, true, true, true, true, false], 'piece lines pick no one');
+  lines[1].click();
+  lines[3].dispatch('keydown', { key: 'Enter', preventDefault() {} });
+  lines[5].click();
+  assert.deepEqual(picked, ['o2', 'o4']);
+  assert.equal(lines[0].getAttribute('role'), 'button');
+  assert.ok(css.includes('.perk-lines.is-capped { overflow-y: auto;'), 'the capped list scrolls inside itself');
+  assert.ok(!/\.arcology-perks \{[^}]*overflow-y/.test(css), 'the panel itself does not scroll');
+});
+
 // Ken, Run F4F: the perk symbol takes the colour of its perk's tier
 test('each perk symbol carries its perk tier, and every tier has its rarity colour in the styles', async () => {
   const { PERKS, PERK_TIERS } = await import('../js/config.js');

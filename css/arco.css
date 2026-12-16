@@ -1440,7 +1440,7 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-notice-list .is-none { color: var(--ink-soft); }
 .arcology-notice-when { font: 10px var(--font-mono); color: var(--fail); text-transform: uppercase; letter-spacing: 0.08em; }
 /* Active perks: one tidy line each */
-.arcology-perks { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); max-height: 40vh; overflow-y: auto; }
+.arcology-perks { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); }
 .perk-panel-title { margin: 0; font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
 .perk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .perk-panel-toggle { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; }
@@ -1448,6 +1448,9 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .perk-panel-toggle::after { display: none; transform: rotate(90deg); }
 .arcology-perks.is-collapsed .perk-panel-toggle::after { display: block; }
 .perk-lines { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.35; }
+.perk-lines.is-capped { overflow-y: auto; overscroll-behavior: contain; }
+.perk-line.is-pickable { cursor: pointer; }
+.perk-line.is-pickable:hover .perk-line-name, .perk-line.is-pickable:focus-visible .perk-line-name { text-decoration: underline; }
 .perk-line { --perk-rule: var(--resident-common); display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; padding: 5px 0 5px 8px; border-left: 3px solid var(--perk-rule); }
 .perk-line + .perk-line { border-top: 1px solid var(--hairline); }
 .perk-line[data-tier='rare'] { --perk-rule: var(--resident-rare); }
