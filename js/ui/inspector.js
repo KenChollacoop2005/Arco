@@ -24,12 +24,14 @@ const RULE_ORDER = ['size', 'base', 'overhang', 'bridge', 'wall', 'solid'];
 const WATER_STATUS = { full: 'waterFull', partial: 'waterPartial', dry: 'waterDry' }; // consumer status to copy key
 const WATER_REASON = { 'no route': 'waterNoRoute', 'no wall route': 'waterNoWall', 'source empty': 'waterEmpty', 'no free port': 'waterNoPort' }; // solver reason to copy key
 const amount = (value) => String(Number(value.toFixed(2)));
+// A joined plot shows its whole bed's figures
+const shownOf = (report) => report.bed || report;
 
 // One plain water line for a consumer, null for other modules
 export function waterText(flows, id) {
   const report = flows && flows.services && flows.services.water.consumers[id];
   if (!report) return null;
-  const parts = [`${COPY.water}: ${amount(report.received)} ${COPY.waterOf} ${amount(report.demand)}`, COPY[WATER_STATUS[report.status]]];
+  const parts = [`${COPY.water}: ${amount(shownOf(report).received)} ${COPY.waterOf} ${amount(shownOf(report).demand)}`, COPY[WATER_STATUS[report.status]]];
   if (report.reason === 'out of head') parts.push(report.short === null ? COPY.waterNoHead : `${COPY.waterShortBy} ${amount(report.short)}`);
   else if (report.reason) parts.push(COPY[WATER_REASON[report.reason]]);
   return parts.join(', ');
@@ -54,7 +56,7 @@ export function powerText(flows, id) {
   if (report && !report.relay) {
     if (report.status === 'dry') lines.push(`${COPY.notPowered}: ${powerReason(report)}`);
     else {
-      const parts = [`${COPY.power}: ${amount(report.received)} ${COPY.powerOf} ${amount(report.demand)}`];
+      const parts = [`${COPY.power}: ${amount(shownOf(report).received)} ${COPY.powerOf} ${amount(shownOf(report).demand)}`];
       if (report.status === 'partial') parts.push(COPY.powerPartial, powerReason(report));
       lines.push(parts.filter(Boolean).join(', '));
     }
@@ -74,7 +76,7 @@ const WATER_CHIP = { full: 'chipFull', partial: 'chipPartial', dry: 'chipDry' };
 const POWER_CHIP = { full: 'chipPowered', partial: 'chipPartlyPowered', dry: 'chipNotPowered' }; // power status to chip copy
 const WATER_WHY = { 'no route': 'whyWaterNoRoute', 'no wall route': 'whyWaterNoWall', 'source empty': 'whyWaterEmpty', 'no free port': 'whyWaterNoPort' }; // water reason to sentence
 const POWER_WHY = { 'no route': 'whyPowerNoRoute', 'source empty': 'whyPowerEmpty', 'relay at throughput': 'whyPowerRelayFull', 'no free port': 'whyPowerNoPort', 'blocked by module': 'whyPowerBlocked' }; // power reason to sentence
-const fraction = (report) => `${amount(report.received)} / ${amount(report.demand)}`;
+const fraction = (report) => `${amount(shownOf(report).received)} / ${amount(shownOf(report).demand)}`;
 
 // Water need as status, amount and a plain reason
 export function waterNeed(flows, id) {
@@ -657,7 +659,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       const asks = node('div', 'need-chips');
       for (const [label, need] of [[COPY.water, 'water'], [COPY.power, 'power']]) {
         const report = flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id];
-        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${amount(report.demand || 0)}`));
+        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${amount(shownOf(report).demand || 0)}`));
       }
       if (asks.children.length === 0) asks.append(node('span', 'chip', flows ? COPY.noNeed : COPY.checking));
       needs.append(asks);

@@ -7,6 +7,7 @@ import { lightDemand } from './lights.js';
 import { hasPump, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { splitWater, topoOrder } from './water.js';
+import { plotBeds } from './plots.js';
 import { makeString } from './strings.js';
 import { createHeap } from './pipes.js';
 import { wireGraph, wireSearch, wirePath, drapeRoute, layCable, cablePoints, bundleCables, cableBlocked, conduitClear, rehang } from './wires.js';
@@ -233,12 +234,21 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
   const kept = shared.searches;
   // One node per module with a role; junction boxes are relays of their own
   const nodes = [];
+  // Joined plots take power as one bed: one consumer with every plot's ports and their summed demand
+  const bedOf = new Map();
+  for (const bed of plotBeds(modules)) if (bed.length > 1) for (const instance of bed) bedOf.set(instance.id, bed);
+  const ownDemand = (instance) => ((powerRole(instance, wheels, extra) || {}).kind === 'consumer' ? powerRole(instance, wheels, extra).demand : 0);
   for (const instance of modules) {
     const own = live.filter((port) => port.module === instance.id);
     const role = powerRole(instance, wheels, extra);
     const box = own.filter((port) => port.relay);
     if (box.length > 0) nodes.push({ id: `${instance.id}:box`, module: instance.id, kind: 'relay', reach: POWER_RELAYS.junction[0], throughput: POWER_RELAYS.junction[1], ports: box, key: placeKey(instance) + ':box' });
-    if (role) nodes.push({ id: String(instance.id), module: instance.id, ...role, ports: own.filter((port) => !port.relay), key: placeKey(instance) });
+    const bed = role && role.kind === 'consumer' ? bedOf.get(instance.id) || null : null;
+    if (bed && bed[0].id !== instance.id) continue;
+    if (bed) {
+      const members = new Set(bed.map((member) => member.id));
+      nodes.push({ id: String(instance.id), module: instance.id, ...role, demand: bed.reduce((sum, member) => sum + ownDemand(member), 0), bed, ports: live.filter((port) => members.has(port.module) && !port.relay), key: placeKey(instance) });
+    } else if (role) nodes.push({ id: String(instance.id), module: instance.id, ...role, ports: own.filter((port) => !port.relay), key: placeKey(instance) });
   }
   nodes.sort((first, second) => (first.key < second.key ? -1 : first.key > second.key ? 1 : 0));
   for (const node of nodes) {
@@ -509,8 +519,12 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
       else if (node.fails.has('source empty') || !node.fails.has('no free port')) fail = { reason: 'source empty' };
       else fail = { reason: 'no free port' };
     }
-    if (node.kind === 'consumer') report[node.module] = powerStatus(node, solved, links, fail);
-    else report[node.id] = { relay: true, fed: solved.nodes[node.id].received > 0, received: solved.nodes[node.id].received, capped: solved.nodes[node.id].capped, reason: node.in.length === 0 ? fail && fail.reason : null };
+    if (node.kind === 'consumer') {
+      report[node.module] = powerStatus(node, solved, links, fail);
+      // A bed's power split by each plot's own use; the whole bed's figure rides along for display
+      const whole = report[node.module];
+      if (node.bed) for (const member of node.bed) report[member.id] = { ...whole, demand: ownDemand(member), received: whole.demand > 0 ? (whole.received * ownDemand(member)) / whole.demand : 0, bed: { demand: whole.demand, received: whole.received, plots: node.bed.length } };
+    } else report[node.id] = { relay: true, fed: solved.nodes[node.id].received > 0, received: solved.nodes[node.id].received, capped: solved.nodes[node.id].capped, reason: node.in.length === 0 ? fail && fail.reason : null };
   }
   // Short consumers: the nearest other relay whose reach covers them, and its state
   for (const node of nodes) {
@@ -588,7 +602,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     return makeString('wire', link.fromPort, link.toPort, points, { spans, link: link.id, slack: laid.slack, total: laid.total, pieces, conduit: pieces.some((piece) => piece.kind === 'run'), ...(link.manual ? { manual: true, idle: !!link.idle } : {}) });
   });
   const blocked = nodes.filter((node) => node.in.length === 0 && node.blocked).map((node) => ({ ...makeString('wire', node.blocked.fromPort, node.blocked.toPort, cablePoints(layCable(node.blocked.route, MID_SLACK)).points), blocked: node.blocked.hit }));
-  const powered = [...new Set(nodes.filter((node) => (node.kind === 'source' && node.supply > 0) || (node.kind === 'relay' && solved.nodes[node.id].received > 0) || (node.kind === 'consumer' && report[node.module].status === 'full')).map((node) => node.module))].sort((first, second) => first - second);
+  const powered = [...new Set(nodes.filter((node) => (node.kind === 'source' && node.supply > 0) || (node.kind === 'relay' && solved.nodes[node.id].received > 0) || (node.kind === 'consumer' && report[node.module].status === 'full')).flatMap((node) => (node.bed && node.kind === 'consumer' ? node.bed.map((member) => member.id) : [node.module])))].sort((first, second) => first - second);
   return {
     nodes: nodes.map(({ id, module, kind, supply, demand, reach, throughput, level }) => ({ id, module, kind, supply: supply || 0, demand: demand || 0, reach: reach || 0, throughput: throughput || 0, level })),
     links: links.map(({ id, from, to, length, port, fromPort, toPort }) => ({ id, from, to, length, port, fromPort: { module: fromPort.module, index: fromPort.index }, toPort: { module: toPort.module, index: toPort.index } })),

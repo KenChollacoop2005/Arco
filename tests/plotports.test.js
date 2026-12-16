@@ -9,6 +9,8 @@ import { serviceBase } from '../js/core/wiring.js';
 import { structureResults } from '../js/core/residents.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { generate, openingOptions } from '../js/core/generator.js';
+import { waterText, waterNeed, powerText } from '../js/ui/inspector.js';
+import { supplyTotals } from '../js/core/services.js';
 
 const piece = (id, at, cell, rot = 0) => ({ ...basicById(id).variant, id: at, x: cell[0], y: cell[1], z: cell[2] || 0, rot });
 const portsOf = (modules, id) => structureMounts(modules).filter((port) => port.module === id);
@@ -103,4 +105,60 @@ test('a joined bed is watered through one port, and each plot counts its own use
   const split = structureResults(alone, arcologySeedText(1), {}, { wiring, base: serviceBase(alone), auto: false, decor: false }).services.water.consumers;
   assert.equal(split[first.id].status, 'full');
   assert.equal(split[third.id].status, 'dry', 'a plot apart from the bed gets none');
+});
+
+// Ken, Run T6B: a joined bed's need is the sum of its cells', shown whole, and met only as a whole
+const bedRow = (id, count, at) => Array.from({ length: count }, (unused, index) => piece(id, PIECE_ID_BASE + index, [at[0] + index, at[1]]));
+const servicesOf = (plots, wiring) => {
+  const modules = withArcologyRules([coreInstance([0, 0]), ...plots].map((instance) => ({ ...instance })));
+  return structureResults(modules, arcologySeedText(1), {}, { wiring, base: serviceBase(modules), auto: false, decor: false }).services;
+};
+const NO_LINES = { connections: [], cuts: [] };
+
+test('joined planters: each plot reads the whole bed, 3 planters dry read 0 of 1.5', () => {
+  const services = servicesOf(bedRow('farm', 3, [2, 0]), NO_LINES);
+  for (const index of [0, 1, 2]) {
+    const report = services.water.consumers[PIECE_ID_BASE + index];
+    assert.equal(report.status, 'dry');
+    assert.deepEqual(report.bed, { demand: 1.5, received: 0, plots: 3 });
+    assert.equal(report.demand, 0.5, 'its own share still adds up in the totals');
+    assert.match(waterText({ services }, PIECE_ID_BASE + index), /^Water: 0 of 1\.5/);
+    assert.equal(waterNeed({ services }, PIECE_ID_BASE + index).amount, '0 / 1.5');
+  }
+  const totals = supplyTotals(services, () => true);
+  assert.equal(totals.water.needed, 1.5, 'the bed counts once in the totals');
+});
+
+test('a short bed is short in every cell: no cell is watered on its own', () => {
+  for (const id of ['farm', 'plot', 'hydrofull']) {
+    const plots = bedRow(id, 5, [2, 0]);
+    const inlet = variantMounts(plots[0]).find((port) => port.side === 2 && port.type === 'water-in');
+    const services = servicesOf(plots, { connections: [{ a: { module: 1, index: 0 }, b: { module: plots[0].id, index: inlet.index }, type: 'water' }], cuts: [] });
+    const statuses = plots.map((plot) => services.water.consumers[plot.id].status);
+    const bed = services.water.consumers[plots[0].id].bed;
+    if (bed.received >= bed.demand) assert.deepEqual([...new Set(statuses)], ['full'], id);
+    else assert.ok(!statuses.includes('full'), `${id}: ${statuses.join(', ')} with ${bed.received} of ${bed.demand}`);
+  }
+  const hydro = bedRow('hydrofull', 5, [2, 0]);
+  const inlet = variantMounts(hydro[0]).find((port) => port.side === 2 && port.type === 'water-in');
+  const short = servicesOf(hydro, { connections: [{ a: { module: 1, index: 0 }, b: { module: hydro[0].id, index: inlet.index }, type: 'water' }], cuts: [] });
+  assert.ok(short.water.consumers[hydro[0].id].bed.received < 5, 'five full trays need more than the Core gives');
+});
+
+test('joined hydroponics take power as one bed: one wire powers every tray, a short bed is short in every tray', () => {
+  const powerTo = (plots) => {
+    const modules = withArcologyRules([coreInstance([0, 0]), ...plots].map((instance) => ({ ...instance })));
+    const target = structureMounts(modules).find((port) => port.type === 'power' && port.active && port.module >= PIECE_ID_BASE);
+    return servicesOf(plots, { connections: [{ a: { module: 1, index: 1 }, b: { module: target.module, index: target.index }, type: 'power' }], cuts: [] }).power.consumers;
+  };
+  const three = bedRow('hydrofull', 3, [0, -3]);
+  const full = powerTo(three);
+  for (const plot of three) {
+    assert.equal(full[plot.id].status, 'full', `tray ${plot.id}`);
+    assert.deepEqual(full[plot.id].bed, { demand: 3, received: 3, plots: 3 });
+  }
+  const five = bedRow('hydrofull', 5, [0, -3]);
+  const short = powerTo(five);
+  assert.ok(five.every((plot) => short[plot.id].status === 'partial'), five.map((plot) => short[plot.id].status).join(', '));
+  assert.equal(powerText({ services: { power: { consumers: short, nodes: [] }, water: { pumps: {} } } }, five[0].id).split(',')[0], `Power: ${short[five[0].id].bed.received} of 5`);
 });

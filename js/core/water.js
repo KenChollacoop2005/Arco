@@ -568,7 +568,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     const whole = report[node.module];
     for (const member of bed) {
       const demand = ownDemand(member);
-      report[member.id] = { ...whole, demand, received: whole.demand > 0 ? (whole.received * demand) / whole.demand : 0 };
+      report[member.id] = { ...whole, demand, received: whole.demand > 0 ? (whole.received * demand) / whole.demand : 0, bed: { demand: whole.demand, received: whole.received, plots: bed.length } };
     }
   }
   // Pumps say whether they run
