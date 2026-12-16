@@ -151,10 +151,11 @@ body.has-sheet > :not(.sheet-page):not(.toast):not(.badge-viewer):not(.movein-pa
 .sheet-settings-link, .sheet-friends-link { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 .sheet-own-row .is-on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .sheet-tool { display: grid; gap: 10px; }
-.avatar-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; }
-.avatar-option { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border: 1px solid transparent; background: none; cursor: pointer; }
+.avatar-search { width: min(260px, 100%); padding: 4px 8px; border: 1px solid var(--hairline); background: transparent; font: inherit; font-size: 13px; }
+.avatar-picker { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; scrollbar-width: thin; }
+.avatar-option { flex: 0 0 auto; display: grid; justify-items: center; padding: 3px; border: 1px solid transparent; background: none; cursor: pointer; }
+.avatar-option[hidden] { display: none; }
 .avatar-option:hover, .avatar-option:focus-visible { border-color: var(--hairline); }
-.avatar-option-name { max-width: 100%; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .showcase-tool { justify-items: start; }
 .showcase-choice { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .showcase-choice input:disabled + .badge-art { opacity: 0.4; }

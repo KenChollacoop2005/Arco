@@ -72,7 +72,7 @@ test('pop-ups: #player and #boards links open them, a click on the dimmed app or
   let pages = null;
   const close = () => pages.close();
   pages = setupPages({
-    profile: setupProfilePage(profileApi(), { page: profilePage, residentStore: { list: () => [] }, openAccount: () => {}, close }),
+    profile: setupProfilePage(profileApi(), { page: profilePage, openAccount: () => {}, close }),
     boards: setupBoardsPage(fakeApi(), { page: boardsPage, close }),
     onOpen: () => {},
   });
@@ -99,7 +99,8 @@ test('pop-ups: #player and #boards links open them, a click on the dimmed app or
 
 test('own profile: Change avatar and Choose showcase open their tools in view, focused', async () => {
   const page = document.createElement('section');
-  const sheet = setupProfilePage(profileApi(), { page, residentStore: { list: () => [{ looks: 5, name: 'Ana' }] }, openAccount: () => {}, close: () => {} });
+  // Run T6C: the picker lists owned residents from the server, not the local roster
+  const sheet = setupProfilePage({ ...profileApi(), owned: () => okReply({ residents: [{ id: 7, record: { looks: 5, name: 'Ana' } }] }) }, { page, openAccount: () => {}, close: () => {} });
   sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
   await settle();
   const button = (index) => page.querySelectorAll('.sheet-own-row button')[index];
@@ -109,7 +110,8 @@ test('own profile: Change avatar and Choose showcase open their tools in view, f
   assert.ok(page.querySelector('.avatar-picker'));
   assert.ok(picker.scrolledInto, 'scrolled into view');
   assert.ok(document.activeElement.classList.contains('avatar-option'), 'first choice focused');
-  assert.equal(page.querySelectorAll('.avatar-option').length, 2, 'grey peg and one saved resident');
+  await settle();
+  assert.equal(page.querySelectorAll('.avatar-option').length, 2, 'grey peg and one owned resident');
   button(1).click();
   assert.ok(page.querySelector('.showcase-tool').scrolledInto);
   assert.equal(page.querySelectorAll('.showcase-tool input').length, 1);
@@ -117,7 +119,7 @@ test('own profile: Change avatar and Choose showcase open their tools in view, f
 
 test('own profile: a Friends link sits in the bottom left group, before Account settings', async () => {
   const page = document.createElement('section');
-  const sheet = setupProfilePage(profileApi(), { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });
+  const sheet = setupProfilePage(profileApi(), { page, openAccount: () => {}, close: () => {} });
   sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
   await settle();
   const links = page.querySelectorAll('.sheet-own-left a');
@@ -127,7 +129,7 @@ test('own profile: a Friends link sits in the bottom left group, before Account 
 
 test('a badge viewer left open closes when the sheet moves to another player', async () => {
   const page = document.createElement('section');
-  const sheet = setupProfilePage(profileApi(), { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });
+  const sheet = setupProfilePage(profileApi(), { page, openAccount: () => {}, close: () => {} });
   sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
   await settle();
   page.querySelector('.showcase-slots button').click();
@@ -178,7 +180,7 @@ test('Last 7 dailies: newest on the far left, filled from the left', async () =>
   const page = document.createElement('section');
   const recent = [{ date: '2026-12-03', percent: 90 }, { date: '2026-12-01', percent: 70 }, { date: '2026-12-02', percent: 80 }];
   const api = fakeApi({ user: () => ({ playerId: '#000-002' }), profile: () => okReply({ ...ownProfile, recent }), setAvatar: () => okReply({ avatar: null }), setShowcase: () => okReply({ ok: true }) });
-  const sheet = setupProfilePage(api, { page, residentStore: { list: () => [] }, openAccount: () => {}, close: () => {} });
+  const sheet = setupProfilePage(api, { page, openAccount: () => {}, close: () => {} });
   sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
   await settle();
   const cells = page.querySelectorAll('.recent-strip li');
@@ -186,3 +188,27 @@ test('Last 7 dailies: newest on the far left, filled from the left', async () =>
   assert.deepEqual(cells.slice(0, 3).map((cell) => cell.querySelector('.recent-percent').textContent), ['90%', '80%', '70%']);
   assert.ok(cells.slice(3).every((cell) => cell.classList.contains('is-empty')), 'empty cells on the right');
 });
+
+test('avatar picker: every owned resident as a small portrait in one scrolling row, with a name search', async () => {
+  const page = document.createElement('section');
+  const residents = Array.from({ length: 40 }, (unused, index) => ({ id: index + 1, record: { looks: 100 + index, name: index === 7 ? 'Jonas Hall' : `Resident ${index}` } }));
+  const chosen = [];
+  const api = { ...profileApi(), owned: () => okReply({ residents }), setAvatar: (avatar) => { chosen.push(avatar); return okReply({ avatar }); } };
+  const sheet = setupProfilePage(api, { page, openAccount: () => {}, close: () => {} });
+  sheet.show({ view: 'player', id: 2, playerId: '#000-002' });
+  await settle();
+  page.querySelectorAll('.sheet-own-row button')[0].click();
+  await settle();
+  const options = [...page.querySelectorAll('.avatar-option')];
+  assert.equal(options.length, 41, 'the grey peg and all 40 owned residents');
+  assert.ok(options.every((option) => !option.querySelector('.resident-pair, .avatar-option-name')), 'portraits only, no cards or names');
+  const search = page.querySelector('.avatar-search');
+  assert.ok(search, 'a name search above the row');
+  search.value = 'jonas';
+  search.dispatch('input');
+  assert.deepEqual(options.filter((option) => !option.hidden).map((option) => option.title), [COPY.profilePeg, 'Jonas Hall']);
+  options.find((option) => option.title === 'Jonas Hall').click();
+  await settle();
+  assert.deepEqual(chosen[0], { looks: 107, name: 'Jonas Hall', owned: 8 }, 'equipped as from the resident card');
+});
+

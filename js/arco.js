@@ -1338,7 +1338,7 @@ api.onChange(() => loadAccountDailies());
 api.onChange(() => residentArchive.render());
 // Profile and boards pop-ups from the hash, over the app
 const pages = setupPages({
-  profile: setupProfilePage(api, { page: query('#profilePage'), residentStore, close: () => pages.close() }),
+  profile: setupProfilePage(api, { page: query('#profilePage'), close: () => pages.close() }),
   boards: setupBoardsPage(api, { page: query('#boardsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),
   settings: setupSettingsPage(api, { page: query('#settingsPage'), close: () => pages.close(), openSignIn: () => account.open('signin'), controls: controlsSetting }),
   friends: setupFriendsPage(api, { page: query('#friendsPage'), close: () => pages.close(), openSignIn: () => account.open('signin') }),

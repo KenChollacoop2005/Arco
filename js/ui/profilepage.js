@@ -13,7 +13,7 @@ const SHOWCASE_SLOTS = 3; // stamps in the sheet header
 const SHOWCASE_SIZE = 124; // header stamp size, px
 const CASE_SIZE = 60; // badge case stamp size, px
 const PORTRAIT_SIZE = 176; // avatar frame size, px
-const PICKER_SIZE = 64; // avatar picker portrait size, px
+const PICKER_SIZE = 56; // avatar picker portrait size, px
 const RECENT_SLOTS = 7; // cells in the recent dailies strip
 const WIN_PERCENT = 100; // a daily at par or better gets a tick
 const SHEET_DATE = { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }; // joined and granted dates
@@ -153,7 +153,7 @@ function badgeCase(profile, onOpen) {
 }
 
 // Profile page: one drawing sheet per player, opened from #player=000-002
-export function setupProfilePage(api, { page, residentStore, close }) {
+export function setupProfilePage(api, { page, close }) {
   let shown = null;
   let tool = null;
   let loadCount = 0;
@@ -188,10 +188,14 @@ export function setupProfilePage(api, { page, residentStore, close }) {
     return row;
   }
 
-  // Avatar picker: saved residents and the grey peg
+  // Avatar picker: every owned resident from the server and the grey peg, searched by name
   function avatarTool(status) {
     const wrap = node('div', 'sheet-tool');
     wrap.append(node('p', 'sheet-pencil', COPY.profileAvatarHint));
+    const search = node('input', 'avatar-search');
+    search.type = 'search';
+    search.placeholder = COPY.profileAvatarSearch;
+    search.setAttribute('aria-label', COPY.profileAvatarSearch);
     const grid = node('div', 'avatar-picker');
     const choose = async (avatar) => {
       status.textContent = COPY.accountWorking;
@@ -202,18 +206,33 @@ export function setupProfilePage(api, { page, residentStore, close }) {
         load(shown, COPY.profileSaved);
       }
     };
-    const option = (avatar, label) => {
+    const option = (avatar, label, key) => {
       const pick = makeButton('avatar-option', '');
       pick.setAttribute('aria-label', label);
-      pick.append(avatarFigureEl(avatar, `pick:${label}`, PICKER_SIZE), node('span', 'avatar-option-name', label));
+      pick.title = label;
+      pick.dataset.name = label.toLowerCase();
+      pick.append(avatarFigureEl(avatar, `pick:${key}`, PICKER_SIZE));
       pick.addEventListener('click', () => choose(avatar));
       return pick;
     };
-    grid.append(option(null, COPY.profilePeg));
-    const records = residentStore.list();
-    for (const record of records) grid.append(option({ looks: record.looks, name: record.name }, record.name));
-    wrap.append(grid);
-    if (records.length === 0) wrap.append(node('p', 'sheet-pencil', COPY.profileAvatarNone));
+    const none = node('p', 'sheet-pencil', COPY.profileAvatarNone);
+    none.hidden = true;
+    const filter = () => {
+      const text = search.value.trim().toLowerCase();
+      for (const pick of grid.children) pick.hidden = text !== '' && pick.dataset.name !== COPY.profilePeg.toLowerCase() && !pick.dataset.name.includes(text);
+    };
+    search.addEventListener('input', filter);
+    grid.append(option(null, COPY.profilePeg, 'peg'));
+    wrap.append(search, grid, none);
+    // Owned residents, the same list the Collection shows; equipped as from their card
+    api.owned().then((result) => {
+      const entries = result.ok ? result.data.residents || [] : [];
+      for (const entry of entries) grid.append(option({ looks: entry.record.looks, name: entry.record.name, owned: entry.id }, entry.record.name, `owned-${entry.id}`));
+      none.hidden = entries.length > 0;
+      filter();
+      // The full row can reach past the fold once the list arrives
+      if (wrap.isConnected && wrap.scrollIntoView) wrap.scrollIntoView({ block: 'nearest' });
+    });
     return wrap;
   }
 
@@ -274,7 +293,7 @@ export function setupProfilePage(api, { page, residentStore, close }) {
           const opened = page.querySelector('.sheet-tool');
           if (!opened) return;
           opened.scrollIntoView({ block: 'nearest' });
-          const first = opened.querySelector('button, input');
+          const first = opened.querySelector('.avatar-option') || opened.querySelector('button, input');
           if (first) first.focus({ preventScroll: true });
         });
         left.append(open);

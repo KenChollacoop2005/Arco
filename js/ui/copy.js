@@ -996,8 +996,9 @@ export const COPY = {
   profileFriends: 'Friends',
   profileShare: 'Copy link',
   profileShared: 'Link copied.',
-  profileAvatarHint: 'Pick a saved resident. Save residents from a puzzle or the sandbox first.',
-  profileAvatarNone: 'No saved residents yet.',
+  profileAvatarHint: 'Pick one of your residents.', // draft
+  profileAvatarNone: 'No residents yet. Sign one from a puzzle first.', // draft
+  profileAvatarSearch: 'Search by name', // draft
   profilePeg: 'Grey peg',
   profileShowcaseHint: 'Pick up to 3. None picked shows your newest 3.',
   profileSave: 'Save',
