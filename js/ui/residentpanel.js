@@ -386,6 +386,7 @@ export function setupResidentPanel(app, residents, hooks) {
     open,
     click,
     cancel,
+    press,
     placing: () => (placing ? placing.id : null),
     // Picks up a housed resident, as Move does
     move(id) {

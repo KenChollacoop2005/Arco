@@ -27,6 +27,7 @@ import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
+import { unfiledKeys } from '../core/unfiled.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -60,6 +61,7 @@ const buildState = (modules, wiring, stamp, covered, stream = null) => ({
 
 // The Arcology tab: its own world, Bricks, filing, notices and skins
 // hooks: api, puzzleUi, builder, residents, collection (saved designs), moduleView, starter(seed), select(id), selected(), countsChanged(counts)
+// hooks.scoreLayout(puzzle, layout): a score report; hooks.pressResident(id): as a press on the drawer card
 // hooks.test: module test page options {unlimited, instant}: no locks, Bricks or copy limits
 export function setupArcology(app, hooks) {
   const test = hooks.test || null;
@@ -453,6 +455,57 @@ export function setupArcology(app, hooks) {
     if (ready && !loading) stateLine.textContent = message || (data.arcology.filedAt ? fill(COPY.arcologyFiledAt, { date: new Date(data.arcology.filedAt).toLocaleString('en-US', DATE_STYLE) }) : COPY.arcologyDraft);
     renderNotices();
     renderStatus();
+    renderUnfiled();
+  }
+
+  // The last filed plan scored by today's rules, so a rule change never leaves an old result
+  let filedScore = { text: null, puzzle: null, plan: null, evaluations: null };
+  function filedBaseline() {
+    const filed = data && data.arcology.filed ? cleanPlan(data.arcology.filed) : null;
+    if (!filed) return { plan: null, evaluations: [] };
+    const kept = knownPart(filed, new Set(puzzle.tray.map((entry) => entry.key)));
+    const text = JSON.stringify(kept);
+    if (filedScore.text === text && filedScore.puzzle === puzzle) return filedScore.evaluations ? filedScore : null;
+    const asked = { text, puzzle, plan: kept, evaluations: null };
+    filedScore = asked;
+    const done = (evaluations) => {
+      if (filedScore !== asked) return;
+      asked.evaluations = evaluations;
+      renderUnfiled();
+    };
+    hooks.scoreLayout(puzzle, planLayout(kept)).then((report) => done((report && report.evaluations) || []), (error) => {
+      console.error('Scoring the filed plans failed', error);
+      done([]);
+    });
+    return null;
+  }
+
+  // Unfiled residents beside File plans: new, moved or any result changed since the last filing
+  let unfiled = [];
+  function renderUnfiled() {
+    const box = query('#arcologyUnfiled');
+    if (!box) return;
+    if (!here() || !data || test || !hooks.scoreLayout) {
+      box.hidden = true;
+      return;
+    }
+    const plan = currentPlan();
+    const report = hooks.residents.report();
+    const fresh = !!report && report.puzzle === app.puzzle && layoutDiff(report.layout, plan) === null;
+    const baseline = filedBaseline();
+    // Kept as it was until both scores belong to the plans on show
+    if (fresh && baseline) unfiled = unfiledKeys(liveResidents().map((entry) => residentKey(entry.id)), { plan, evaluations: report.evaluations }, baseline.plan ? baseline : null);
+    box.hidden = unfiled.length === 0;
+    query('#arcologyUnfiledCount').textContent = fill(unfiled.length === 1 ? COPY.arcologyUnfiledOne : COPY.arcologyUnfiled, { count: unfiled.length });
+    const items = unfiled.map((key) => {
+      const item = node('li');
+      const button = node('button', 'plain arcology-unfiled-name', (residentByKey(key) || { record: { name: key } }).record.name);
+      button.type = 'button';
+      button.addEventListener('click', () => hooks.pressResident && hooks.pressResident(key));
+      item.append(button);
+      return item;
+    });
+    query('#arcologyUnfiledList').replaceChildren(...items);
   }
 
   // Taking out a resident whose rent the build needs is refused, with the sums
@@ -542,6 +595,8 @@ export function setupArcology(app, hooks) {
     }
     lastSaved = JSON.stringify(plan);
     await load({ show: false });
+    // New notices and last-filing facts feed the effects, so every resident is scored again
+    if (here()) takeOwned();
     const nameOf = (key) => (residentByKey(key) || { record: { name: key } }).record.name;
     const names = result.data.notices.map((notice) => nameOf(notice.key));
     // A clinic's grace or a warning reads after the filing line
@@ -804,7 +859,8 @@ export function setupArcology(app, hooks) {
     const merged = [...records, ...fresh];
     hooks.puzzleUi.setWorldPuzzle(WORLD, makePuzzle(merged));
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
-    if (fresh.length > 0) hooks.residents.setRecords(merged, modulesNow());
+    // Scored again under the new puzzle's effects, never left on the old ones
+    hooks.residents.setRecords(merged, modulesNow());
     hooks.puzzleUi.refreshTray();
     render();
   }

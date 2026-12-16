@@ -4,6 +4,7 @@ import { randomSeedText } from '../core/rng.js';
 import { makeResidentFigure, figureKey } from '../core/figure.js';
 import { rarityOf } from '../core/rarity.js';
 import { RARITY_COLOURS, PIN_RISE_MM } from '../config.js';
+import { currentEvaluation } from '../core/unfiled.js';
 
 // Resident state for the main view: records, homes, evaluations and scene marks
 // wiring: the build's manual connections and cuts now
@@ -126,7 +127,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
 
   return {
     list: () => records,
-    evaluation: (id) => evaluations.get(id) || null,
+    // Only a result for the home they live in now, never one from before a move
+    evaluation: (id) => currentEvaluation(evaluations.get(id) || null, records.find((record) => record.id === id) || null),
     // False while scores are being worked out again
     settled: () => !stale,
     points: () => points,

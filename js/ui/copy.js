@@ -733,6 +733,8 @@ export const COPY = {
     bridge1: 'Bridge, 1 cell', bridge2: 'Bridge, 2 cells', bridge3: 'Bridge, 3 cells', arch1: 'Arch, 1 cell', arch2: 'Arch, 2 cells', arch3: 'Arch, 3 cells', steps: 'Stairs', fins: 'Concrete fins', curve: 'Curved support', brise: 'Brise-soleil', panel: 'Textured panel', pilotis: 'Pilotis',
     pergola: 'Pergola', trellis: 'Trellis fin', gardenstairs: 'Garden stairs' },
   arcologyFile: 'File plans',
+  arcologyUnfiledOne: '1 unfiled resident', // draft
+  arcologyUnfiled: '{count} unfiled residents', // draft
   arcologyRevert: 'Revert to last filed',
   arcologyHow: 'How the Arcology works',
   arcologyNoticesTitle: 'Notices',

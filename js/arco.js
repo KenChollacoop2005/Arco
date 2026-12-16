@@ -1199,6 +1199,13 @@ arcology = setupArcology(app, {
   starter: (seed) => puzzleWorker.call({ kind: 'starter', seed }).catch(() => null),
   migrate: (plan, seed) => puzzleWorker.call({ kind: 'core', plan, seed }).catch(() => null),
   flows: () => (app.analysis ? app.analysis.flows : null),
+  // The filed plans scored apart from the plan on show
+  scoreLayout: (puzzle, layout) => scorer.call({ kind: 'puzzle', puzzle, layout }),
+  // A name in the unfiled list acts as a press on that resident's card
+  pressResident: (id) => {
+    const record = residents.list().find((entry) => entry.id === id);
+    if (record) residentPanel.press(record);
+  },
   select: (id) => select(id, false),
   selected: selectedModule,
   goArcology: () => setMode('arcology'),

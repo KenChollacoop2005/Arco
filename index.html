@@ -105,6 +105,10 @@
       <section class="panel arcology-panel arcology-only" id="arcologyPanel" aria-label="Arcology">
         <div class="drawer-body">
           <button type="button" class="primary" id="arcologyFile" data-copy="arcologyFile" disabled></button>
+          <div class="arcology-unfiled" id="arcologyUnfiled" hidden>
+            <button type="button" class="plain arcology-unfiled-count" id="arcologyUnfiledCount" aria-haspopup="true"></button>
+            <ul class="arcology-unfiled-list" id="arcologyUnfiledList"></ul>
+          </div>
           <button type="button" class="plain" id="arcologyRevert" data-copy="arcologyRevert" disabled></button>
           <p class="status arcology-state" id="arcologyState" role="status"></p>
           <div class="arcology-notices" id="arcologyNoticeBox" hidden>
