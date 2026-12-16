@@ -122,7 +122,6 @@ export function setupOwnedArchive(app, { api, archive, showroom, moduleView = nu
       props: createRevealProps(showroom, { rate: () => motion.rate }),
       onCollection() {
         revealing = null;
-        query('#archiveStatus').textContent = fill(COPY.revealKept, { name });
       },
       onClose: back,
       onArcology() {

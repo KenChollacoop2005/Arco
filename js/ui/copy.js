@@ -1346,7 +1346,6 @@ export const COPY = {
   revealAmenity: '{name} function', // draft
   revealNothing: 'Nothing', // draft
   revealPortCount: '{count} {port}', // draft
-  revealKept: '{name} is in Owned pieces.', // draft
   pieceFootprint: 'Footprint {fp}',
   perkLine: '{type} +{size}',
   perkNames: { rent: 'Rent', upkeep: 'Upkeep', morale: 'Morale' },
@@ -1497,6 +1496,9 @@ export const COPY = {
   filterPlace: 'Where', // draft
   filterSort: 'Sort', // draft
   filterAny: 'Any', // draft
+  filterAll: 'All', // draft
+  filterHasPerk: 'Has a perk', // draft
+  filterNoPerk: 'No perk', // draft
   filterSearch: 'Search perks', // draft
   filterPlaces: { arcology: 'In the Arcology', collection: 'In the Collection' }, // draft
   filterSorts: { newest: 'Newest', oldest: 'Oldest', rarity: 'Rarity', perk: 'Perk', place: 'Where' }, // draft

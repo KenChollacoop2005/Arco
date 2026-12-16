@@ -3,6 +3,8 @@ import { RESIDENT_RARITIES } from '../config.js';
 import { perkName } from './perktext.js';
 
 const ANY = ''; // a filter left open
+const HAS_PERK = ':has'; // perk filter: any perk at all
+const NO_PERK = ':none'; // perk filter: no perk
 const PLACES = ['arcology', 'collection']; // deployed in the Arcology, or waiting in the Collection
 const SORTS = ['newest', 'oldest', 'rarity', 'perk', 'place']; // sort choices, first is the default
 
@@ -18,7 +20,7 @@ export const withPlaces = (entries, housed) => entries.map((entry) => (entry.sta
 export function filterOwned(entries, choice) {
   const search = (choice.search || '').trim().toLowerCase();
   const kept = entries.filter((entry) => (!choice.rarity || entry.rarity === choice.rarity)
-    && (!choice.perk || perkIdsOf(entry).includes(choice.perk))
+    && (!choice.perk || (choice.perk === HAS_PERK ? perkIdsOf(entry).length > 0 : choice.perk === NO_PERK ? perkIdsOf(entry).length === 0 : perkIdsOf(entry).includes(choice.perk)))
     && (!choice.place || entry.status === choice.place)
     && (!search || perkIdsOf(entry).some((id) => perkName(id).toLowerCase().includes(search))));
   const firstPerk = (entry) => perkIdsOf(entry).map(perkName).sort()[0] || '￿';
@@ -59,7 +61,9 @@ export function collectionFilterBar(onChange) {
     onChange({ ...choice });
   };
   const rarity = select(COPY.filterRarity, [[ANY, COPY.filterAny], ...RESIDENT_RARITIES.map((id) => [id, COPY.rarityNames[id] || id])], changed('rarity'));
-  const perk = select(COPY.filterPerk, [[ANY, COPY.filterAny]], changed('perk'));
+  // The perk list always opens with All, Has a perk and No perk
+  const perkFixed = () => [[ANY, COPY.filterAll], [HAS_PERK, COPY.filterHasPerk], [NO_PERK, COPY.filterNoPerk]];
+  const perk = select(COPY.filterPerk, perkFixed(), changed('perk'));
   const place = select(COPY.filterPlace, [[ANY, COPY.filterAny], ...PLACES.map((id) => [id, COPY.filterPlaces[id]])], changed('place'));
   const sort = select(COPY.filterSort, SORTS.map((id) => [id, COPY.filterSorts[id]]), changed('sort'));
   const search = document.createElement('input');
@@ -75,9 +79,9 @@ export function collectionFilterBar(onChange) {
     // Perk choices follow the perks the owned residents have
     setPerks(entries) {
       const ids = [...new Set(entries.flatMap(perkIdsOf))].sort((first, second) => perkName(first).localeCompare(perkName(second)));
-      const keep = ids.includes(choice.perk) ? choice.perk : ANY;
+      const keep = ids.includes(choice.perk) || choice.perk === HAS_PERK || choice.perk === NO_PERK ? choice.perk : ANY;
       perk.field.replaceChildren();
-      for (const [value, text] of [[ANY, COPY.filterAny], ...ids.map((id) => [id, perkName(id)])]) {
+      for (const [value, text] of [...perkFixed(), ...ids.map((id) => [id, perkName(id)])]) {
         const option = document.createElement('option');
         option.value = value;
         option.textContent = text;

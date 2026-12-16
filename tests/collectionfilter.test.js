@@ -5,6 +5,7 @@ import { installFakeDom } from './fakedom.js';
 installFakeDom();
 const { filterOwned, collectionFilterBar } = await import('../js/ui/collectionfilter.js');
 const { perkName } = await import('../js/ui/perktext.js');
+const { COPY } = await import('../js/ui/copy.js');
 
 const entry = (id, rarity, status, perks, acquired) => ({ id, rarity, status, acquired, perks: { perks: perks.map((perk) => ({ id: perk })) }, record: { looks: id, name: `R${id}` } });
 const owned = [
@@ -38,5 +39,12 @@ test('the bar offers only perks the residents have, and reports each change', ()
   const bar = collectionFilterBar((choice) => seen.push(choice));
   bar.setPerks(owned);
   const perkField = bar.bar.querySelectorAll('select')[1];
-  assert.deepEqual(perkField.children.map((option) => option.value).slice(1).sort(), ['lucky', 'plumber', 'steady']);
+  // Run T6C: All, Has a perk and No perk always come first, then the owned perks
+  assert.deepEqual(perkField.children.slice(0, 3).map((option) => option.textContent), [COPY.filterAll, COPY.filterHasPerk, COPY.filterNoPerk]);
+  assert.equal(perkField.value, '', 'All is the default');
+  assert.deepEqual(perkField.children.map((option) => option.value).slice(3).sort(), ['lucky', 'plumber', 'steady']);
+  const has = perkField.children[1].value;
+  const none = perkField.children[2].value;
+  assert.deepEqual(ids(filterOwned(owned, { perk: has })), [4, 3, 2]);
+  assert.deepEqual(ids(filterOwned(owned, { perk: none })), [1]);
 });
