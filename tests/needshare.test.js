@@ -65,3 +65,17 @@ test('need share: the Daily (no effects) keeps its old rule', () => {
   const [ana] = evaluateResidents([home], results, residents, assignments, null);
   assert.equal(ana.needs.find((need) => need.id === 'water').met, false);
 });
+
+test('need share: Dailies dated after the cutoff use the T7 rule (Run T6B)', async () => {
+  const { sharesNeeds } = await import('../js/core/puzzle.js');
+  const { DAILY_NEED_SHARE_AFTER } = await import('../js/config.js');
+  assert.equal(DAILY_NEED_SHARE_AFTER, '2026-12-15');
+  assert.equal(sharesNeeds({ date: '2026-12-16' }), true, 'tomorrow shares needs');
+  assert.equal(sharesNeeds({ date: '2026-12-15' }), false, 'today keeps the old rule');
+  assert.equal(sharesNeeds({ date: '2026-11-30' }), false, 'past days keep the old rule');
+  assert.equal(sharesNeeds({}), false, 'a puzzle with no date keeps the old rule');
+  assert.equal(sharesNeeds({ effects: {} }), true, 'the Arcology always shares needs');
+  const results = resultsWith(report(2, 2 + EXTRA_SUPPLY), report(2, 2));
+  const [ana] = evaluateResidents([home], results, residents, assignments, null, { needShare: true });
+  assert.equal(ana.needs.find((need) => need.id === 'water').met, true, 'a later Daily meets basic water');
+});

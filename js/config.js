@@ -497,6 +497,7 @@ export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
 export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };
 
 export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
+export const DAILY_NEED_SHARE_AFTER = '2026-12-15'; // Dailies dated after this judge basic needs without extra wants
 export const PUZZLE_GENERATOR_VERSION = 10; // puzzle generator rules; 6 adds Daily rarity, 7 the farm want and named Exotics, 8 the water source rule, 9 par as a weekday share of the best, 10 relays never feed their host
 export const DAILY_GRACE_MS = 3600000; // yesterday's Daily is still ranked this long after midnight
 

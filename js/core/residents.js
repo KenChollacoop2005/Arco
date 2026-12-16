@@ -468,10 +468,11 @@ function ignoreHates(hates, count) {
 
 // results: {services, analysis, walking, lights} for the structure; assignments: {residentId: homeId or null}
 // effects: perks and amenity functions (Arcology and Infinite), or null for the Daily
-export function evaluateResidents(modules, results, residents, assignments, effects = null) {
+// needShare: basic needs leave extra wants out (the Arcology, Infinite and newer Dailies)
+export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects } = {}) {
   const ctx = evaluationContext(modules, results, assignments);
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
-  ctx.wantExtra = effects ? residentExtras(residents, assignments) : null;
+  ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);
   ctx.specialRarity = new Map(Object.entries((effects && effects.rarities) || {}).map(([id, rarity]) => [Number(id), rarity]));
   ctx.food = effects && effects.farms ? new Map(Object.entries(effects.farms).map(([id, weight]) => [Number(id), weight])) : null;

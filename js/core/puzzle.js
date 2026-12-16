@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
-  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES, ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
@@ -252,6 +252,9 @@ export function scoringResidents(puzzle) {
   return legacyCache.get(puzzle);
 }
 
+// True when a puzzle judges basic needs without extra wants: effects on, or a Daily after the cutoff
+export const sharesNeeds = (puzzle) => !!puzzle.effects || (typeof puzzle.date === 'string' && puzzle.date > DAILY_NEED_SHARE_AFTER);
+
 // Scores a layout; cache maps a structure and extras key to its results
 export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.par ? puzzle.par.points : 0 } = {}) {
   const baseOf = (modules) => baseFrom(cache, structureKey(layout), modules);
@@ -271,7 +274,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
     results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false });
     if (cache) cache.set(key, results);
   }
-  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects);
+  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle) });
   const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
   return { valid: true, problems: [], score, evaluations, ...(effects ? { effects } : {}) };
 }
@@ -763,7 +766,7 @@ export const namedExotic = (resident, choice) => ({ ...resident, name: EXOTICS[c
 
 // One try at a puzzle from a seed: {puzzle} or {problems}
 // week: row of the weekly ramp (residents, hates, dream chance); rarityWeek: weekday for Daily rarity, or null
-function tryPuzzle(seed, week, rarityWeek = null) {
+function tryPuzzle(seed, week, rarityWeek = null, date = null) {
   const rng = makeRng(mixSeed(hashString(seed), PUZZLE_SALT));
   const count = week.residents;
   const generated = generate({ seed, scale: 'block', ...PUZZLE_ANSWER, cap: PUZZLE_MAX_PIECES, noArches: true });
@@ -812,7 +815,7 @@ function tryPuzzle(seed, week, rarityWeek = null) {
   const answerLayout = { pieces, residents: Object.fromEntries(ids.map((id) => [id, layoutId(assignments[id])])), ...(wired.wires ? { wires: wired.wires } : {}) };
   // The site arrives with the lines between its own pieces
   const siteWires = keepPassing(serviceBase(split.site), { connections: wiringEmpty(wires) ? [] : wires.connections.filter((connection) => siteIds.has(connection.a.module) && siteIds.has(connection.b.module)), cuts: [] });
-  const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream, wires: siteWires };
+  const base = { format: PUZZLE_FORMAT_VERSION, generator: PUZZLE_GENERATOR_VERSION, seed, site: split.site, stream: answer.stream, wires: siteWires, ...(date ? { date } : {}) };
   const exoticIds = ids.filter((id) => rarities[id] === 'exotic');
   const tail = (choices, decoyRng) => puzzleTail({ seed, week, ids, rarities, presets, answer, answerLayout, split, removed, base, cache, siteWires, count, choices, rng: decoyRng });
   if (exoticIds.length === 0) return tail(null, rng);
@@ -895,7 +898,7 @@ export function generatePuzzle(seedText, { id = null, onTry = null, date = null,
   for (let reroll = 0; reroll < PUZZLE_REROLLS; reroll++) {
     if (onTry && reroll > 0) onTry(reroll);
     const seed = reroll === 0 ? String(seedText) : `${seedText}#${reroll}`;
-    const result = tryPuzzle(seed, weekRow(week), date ? week : null);
+    const result = tryPuzzle(seed, weekRow(week), date ? week : null, date);
     if (result.puzzle) return { ...result.puzzle, id: id || seed, rerolls: reroll, week, ...(date ? { date } : {}) };
     tried.push({ seed, problems: result.problems });
   }

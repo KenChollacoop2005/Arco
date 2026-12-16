@@ -1,7 +1,7 @@
 import { PIECE_ID_BASE } from '../config.js';
 import { variantKey } from './grid.js';
 import { residentRecord } from './roster.js';
-import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor, scoringResidents } from './puzzle.js';
+import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor, scoringResidents, sharesNeeds } from './puzzle.js';
 import { mapWiring, wiringEmpty, baseFrom, emptyWiring } from './wiring.js';
 import { residentExtras, structureResults, evaluateResidents } from './residents.js';
 import { scoreLayout } from './scoring.js';
@@ -152,7 +152,7 @@ function looseScore(puzzle, layout, cache) {
     results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base: layout.wires ? baseFrom(cache, structureKey(layout), modules) : null, auto: autoFor(puzzle), decor: false });
     cache.set(key, results);
   }
-  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments);
+  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, null, { needShare: sharesNeeds(puzzle) });
   return { score: scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par: puzzle.par ? puzzle.par.points : 0, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) }), evaluations };
 }
 
