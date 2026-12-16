@@ -1,7 +1,7 @@
 import { SIDES, instanceCells, moduleAt, variantKey, worldFromModules } from './grid.js';
 import { AMENITY_IDS, CROWN_FAMILIES, ARCH_FAMILY, ARCH_OVER_WATER, ARCH_ON_PLINTH, archForm, canSupport } from './catalog.js';
 import { runMeets } from './climbs.js';
-import { archBridges, bridgeBeds, withBridgeFields } from './archbridge.js';
+import { archBridges, bridgeBeds, withBridgeFields, isOpenTop } from './archbridge.js';
 
 // Amenities fitted to where they stand: trimmed sides and roof feature
 const FIT_FAMILIES = AMENITY_IDS;
@@ -13,9 +13,14 @@ const otherAt = (world, x, y, level, id) => {
   const found = moduleAt(world, x, y, level);
   return !!found && found.id !== id;
 };
+// A walled module at a cell and level; open pieces (the arch bridge list) leave a railing in place
+const wallAt = (world, x, y, level, id) => {
+  const found = moduleAt(world, x, y, level);
+  return !!found && found.id !== id && !isOpenTop(found);
+};
 
-// Local sides with a neighbour at any level from the base to the top level
-function trimOf(world, instance, top) {
+// Local sides with a neighbour at any level from the base to the top level; near: what counts
+function trimOf(world, instance, top, near = otherAt) {
   const cells = instanceCells(instance);
   const own = new Set(cells.map(([x, y]) => x + ',' + y));
   let trim = 0;
@@ -23,7 +28,7 @@ function trimOf(world, instance, top) {
     const [stepX, stepY] = SIDES[side];
     const edge = cells.filter(([x, y]) => !own.has(x + stepX + ',' + (y + stepY)));
     for (let level = instance.z; level <= top; level++) {
-      if (!edge.some(([x, y]) => otherAt(world, x + stepX, y + stepY, level, instance.id))) continue;
+      if (!edge.some(([x, y]) => near(world, x + stepX, y + stepY, level, instance.id))) continue;
       trim |= 1 << ((side - instance.rot + 4) & 3);
       break;
     }
@@ -153,7 +158,7 @@ export function fitAmenity(world, instance, bridges = null) {
     return fitted;
   }
   if (RAIL_FAMILIES.includes(instance.family)) {
-    const trim = trimOf(world, instance, instance.z + instance.h - 1);
+    const trim = trimOf(world, instance, instance.z + instance.h - 1, wallAt);
     const sj = instance.family === 'steps' ? stairJoins(world, instance) : 0;
     if (trim === (instance.trim || 0) && sj === (instance.sj || 0)) return instance;
     const fitted = { ...instance, trim };

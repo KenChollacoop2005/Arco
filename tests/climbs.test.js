@@ -263,3 +263,23 @@ test('a run of flights keeps its railing level across each floor seam and meets 
   assert.deepEqual(topAt(run, W + join - 0.02, H + meet + RAIL_MM), ['concreteStub', null], 'lower rail end');
   assert.deepEqual(topAt(next, join + 0.02, meet + RAIL_MM), ['concrete', null], 'upper rail start');
 });
+
+// Ken, Run T6B2: only a walled module beside a flight counts as a wall; open pieces leave the railing
+test('steps keep their railing beside open pieces and widen only to a walled module', () => {
+  const steps = piece('steps', '1x1', 1, 0, 1, 0, 0, 1);
+  const at = (variant, id) => ({ ...normalizeVariant({ mask: 15, roof: false, ...variant }), x: 0, y: 0, z: 0, rot: 0, id });
+  const open = {
+    planter: at({ family: 'farm', fp: '1x1', h: 1, seed: 4103 }, 2),
+    market: at({ family: 'market', fp: '1x1', h: 1, seed: 1 }, 3),
+    lamppost: at({ family: 'lamppost', fp: '1x1', h: 1, seed: 1 }, 4),
+    'scrappy solar panel': at({ family: 'solar', fp: '1x1', h: 1, seed: 4112 }, 5),
+    'scrappy water catcher': at({ family: 'raincatcher', fp: '1x1', h: 1, seed: 4113 }, 6),
+  };
+  for (const [name, beside] of Object.entries(open)) {
+    const kit = fitted([steps, beside], steps);
+    assert.equal(kit.kit.trim || 0, 0, `${name}: no wall`);
+    assert.deepEqual(railSides(kit), [3, 1], `${name}: a railing each side`);
+  }
+  const walled = { housing: at({ family: 'housing', fp: '1x1', h: 1, seed: 1 }, 7), 'solar array': at({ family: 'solar', fp: '1x1', h: 1, seed: 4133 }, 8) };
+  for (const [name, beside] of Object.entries(walled)) assert.deepEqual(railSides(fitted([steps, beside], steps)), [1], `${name}: widens to the wall`);
+});
