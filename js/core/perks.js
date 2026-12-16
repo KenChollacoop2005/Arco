@@ -46,28 +46,33 @@ export const rollValue = (rng, id, stat, rarity) => {
   return values[Math.min(values.length - 1, Math.floor(rng.next() * values.length))];
 };
 
-function rollOne(rng, id, rarity) {
+// fresh: a value source of its own; the seeded draw still happens so later picks stay put
+function rollOne(rng, id, rarity, fresh = null) {
   const values = {};
-  for (const stat of Object.keys(PERKS[id].up)) values[stat] = rollValue(rng, id, stat, rarity);
+  for (const stat of Object.keys(PERKS[id].up)) {
+    values[stat] = rollValue(rng, id, stat, rarity);
+    if (fresh) values[stat] = rollValue(fresh, id, stat, rarity);
+  }
   return { id, values };
 }
 
 // Perks for a newly acquired resident, from their seed and rarity; replays the same every time
 // exotic: a named Exotic carries its own unique perk; the draw still happens so other rolls stay put
 // chance: false for residents acquired before the perk chance, who always draw one
-export function rollPerks(seed, rarity, exotic = null, { chance = true } = {}) {
+// values: a fresh source for the values (the server's), so they never replay from the seed
+export function rollPerks(seed, rarity, exotic = null, { chance = true, values = null } = {}) {
   const tier = rarityIn(rarity);
   const rng = makeRng(mixSeed(seed >>> 0, PERK_SALT));
   const perks = [];
   if (tier === 'exotic') {
     const drawn = rng.pick(UNIQUE_PERKS);
-    perks.push(rollOne(rng, EXOTICS[exotic] ? EXOTICS[exotic].perk : drawn, tier));
+    perks.push(rollOne(rng, EXOTICS[exotic] ? EXOTICS[exotic].perk : drawn, tier, values));
   }
   const gets = !chance || makeRng(mixSeed(seed >>> 0, CHANCE_SALT)).next() < (PERK_CHANCE[tier] ?? 1);
   for (let count = 0; count < PERKS_PER_RESIDENT; count++) {
     const drawn = rng.weighted(PERK_DRAW[tier] || PERK_DRAW[DEFAULT_RESIDENT_RARITY]);
     const open = tierIds(drawn).filter((id) => !perks.some((perk) => perk.id === id));
-    if (open.length > 0 && gets) perks.push(rollOne(rng, rng.pick(open), tier));
+    if (open.length > 0 && gets) perks.push(rollOne(rng, rng.pick(open), tier, values));
   }
   const prefer = makeRng(mixSeed(seed >>> 0, PREFERENCE_SALT));
   // A housing preference only comes with a perk (Ken)

@@ -1,5 +1,6 @@
 import { OWNED_SOURCE_DAILY, TEMPERAMENTS, DEFAULT_RESIDENT_RARITY } from './config.js';
 import { rollPerks, perksOfRow } from '../../js/core/perks.js';
+import { freshRng } from '../../js/core/rng.js';
 import { residentRecord } from '../../js/core/roster.js';
 import { rollLike, likeOf } from '../../js/core/likes.js';
 
@@ -49,5 +50,5 @@ export function offerRecords(puzzle, rolls) {
 export function offerRow(userId, rolls, offers, choice, now, origin) {
   const row = rolls.residents.find((entry) => entry.id === choice);
   const record = { ...offers[choice], start: null, home: null, rarity: row.rarity, source: OWNED_SOURCE_DAILY, collected: now };
-  return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin, JSON.stringify(rollPerks(record.looks, row.rarity, record.exotic || null)), rollLike(record.looks)];
+  return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin, JSON.stringify(rollPerks(record.looks, row.rarity, record.exotic || null, { values: freshRng() })), rollLike(record.looks)];
 }

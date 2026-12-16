@@ -7,13 +7,13 @@ import { ARCOLOGY_SOURCE_LINES,
   PREFERENCE_BOOST, HOME_DEMAND_FLOOR, WATER_SOURCES, GRAVITY_HEAD, PIECE_ID_BASE, OFFER_BASE, DELIVERY_CHANCE, DELIVERY_RARITY_ODDS,
 } from '../js/config.js';
 import { rollPerks, cleanPerks, perkRange, perkPosition, boostedValues, luckTotal, UNIQUE_PERKS, PERK_IDS, perksOfRow, stepValues, rollValue } from '../js/core/perks.js';
-import { makeRng, mixSeed } from '../js/core/rng.js';
+import { makeRng, mixSeed, freshRng } from '../js/core/rng.js';
 import { rerollRows, rerollSql } from '../tools/reroll-perks.js';
 import { computeEffects, homeFits, mergeExtra } from '../js/core/perkeffects.js';
 import { specialOf, specialValue, amenityFunction } from '../js/core/specials.js';
 import { pumpHead, wireBudget, demandWith, attachFx } from '../js/core/fx.js';
 import { lineTotals, headAt } from '../js/core/drawn.js';
-import { rentOf, bricksBreakdown, filingOutcome, staysOn, cleanFacts, basicById, planProblems, ownedGroups, residentKey } from '../js/core/arcology.js';
+import { rentOf, bricksBreakdown, filingOutcome, staysOn, cleanFacts, basicById, planProblems, ownedGroups, residentKey, planEffects, planModules } from '../js/core/arcology.js';
 import { offerChance, rollRewards, luckShares, betterOdds, deliveryChance } from '../js/core/rewards.js';
 import { happiness } from '../js/core/roster.js';
 import { evaluateResidents, structureResults } from '../js/core/residents.js';
@@ -512,6 +512,57 @@ test('re-roll: only stats with more than one value change, the perk stays, the u
   assert.equal(out.length, 1, 'a fixed range is not re-rolled');
   assert.equal(out[0].perks.perks[0].id, 'recluse');
   assert.ok([10, 11, 12].includes(out[0].perks.perks[0].values.rent));
-  assert.deepEqual(rerollRows(rows), out, 'the same fresh roll every run');
+  assert.deepEqual(rerollRows(rows, { rng: makeRng(9) }), rerollRows(rows, { rng: makeRng(9) }), 'a given source rolls the same');
+  assert.equal(rerollRows(rows, { ids: new Set([3]) }).length, 0, '--ids limits the residents');
   assert.match(rerollSql(out), /^UPDATE owned_residents SET perks = '.*' WHERE id = 4 AND perks = '.*recluse.*';$/);
+});
+
+// Ken, Run T6B2: the seeded re-roll gave all four residents their minimum again, every run
+const FRESH_DRAWS = 1000; // fresh rolls per range
+const FRESH_SLACK = 0.25; // share of an even count a value may miss by
+test('fresh rolls: 1,000 draws cover every value of a range about equally', () => {
+  for (const [id, stat, rarity] of [['recluse', 'rent', 'common'], ['engineer', 'head', 'rare']]) {
+    const choices = stepValues(id, stat, rarity);
+    const counts = new Map(choices.map((value) => [value, 0]));
+    const rng = freshRng();
+    for (let draw = 0; draw < FRESH_DRAWS; draw++) {
+      const value = rollValue(rng, id, stat, rarity);
+      counts.set(value, counts.get(value) + 1);
+    }
+    assert.equal(counts.size, choices.length, `${id} ${stat}: only step values`);
+    const even = FRESH_DRAWS / choices.length;
+    for (const [value, count] of counts) assert.ok(Math.abs(count - even) <= even * FRESH_SLACK, `${id} ${stat} ${value}: ${count} of ${FRESH_DRAWS}, even ${even}`);
+  }
+});
+
+test('fresh rolls: a re-roll can change the value, and new residents roll values fresh', () => {
+  const petra = { id: 4, seed: 777, rarity: 'common', username: 'Ken', name: 'Petra Berg', perks: JSON.stringify({ v: 1, perks: [{ id: 'recluse', values: { rent: 10 } }], prefers: null }) };
+  const seen = new Set();
+  for (let run = 0; run < 60; run++) seen.add(rerollRows([petra])[0].perks.perks[0].values.rent);
+  assert.deepEqual([...seen].sort((a, b) => a - b), [10, 11, 12], 'each run is a fresh draw over every value');
+  // Acquisition: the perk drawn still follows the seed; its value comes from the fresh source
+  let seed = 1;
+  while (!rollPerks(seed, 'rare', null, { chance: false }).perks.some((perk) => perk.id === 'engineer')) seed += 1;
+  const seeded = rollPerks(seed, 'rare', null, { chance: false });
+  const heads = new Set();
+  for (let run = 0; run < 60; run++) {
+    const fresh = rollPerks(seed, 'rare', null, { chance: false, values: freshRng() });
+    assert.deepEqual(fresh.perks.map((perk) => perk.id), seeded.perks.map((perk) => perk.id), 'same perks as the seed gives');
+    heads.add(fresh.perks.find((perk) => perk.id === 'engineer').values.head);
+  }
+  assert.deepEqual([...heads].sort(), [0.5, 1]);
+});
+
+// Ken, Run T6B2: Emily Harrison's card said "Engineer: not active" while she was housed
+test('engineer: housed in the Arcology, active, and every pump gets the head', () => {
+  const plan = { pieces: [{ key: basicById('studio').key, cell: [3, 3, 0], rot: 0 }, { key: basicById('pump').key, cell: [-3, -3, 0], rot: 0 }], residents: { o11: 1000 }, wires: { connections: [], cuts: [] }, skins: {}, core: [0, 0] };
+  const residents = { o11: { rarity: 'rare', perks: { v: 1, perks: [{ id: 'engineer', values: { head: 0.5 } }], prefers: null }, notice: false, status: 'arcology', wants: [] } };
+  const effects = planEffects(plan, [], residents, {});
+  const engineer = effects.perks.find((perk) => perk.key === 'o11' && perk.id === 'engineer');
+  assert.deepEqual([engineer.active, engineer.reason], [true, null]);
+  const pump = planModules(plan, []).find((instance) => instance.id === 1001);
+  const plain = { ...pump };
+  attachFx([pump], effects);
+  attachFx([plain], { ...effects, fx: {} });
+  assert.equal(pumpHead(pump, 'smallpump') - pumpHead(plain, 'smallpump'), 0.5, 'the pump lifts half a floor more');
 });

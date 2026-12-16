@@ -25,6 +25,17 @@ export function makeRng(seed) {
     value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
+  return rngFrom(next);
+}
+
+// Fresh randomness from the platform, never replayed; for server rolls
+export function freshRng() {
+  const word = new Uint32Array(1);
+  return rngFrom(() => crypto.getRandomValues(word)[0] / 4294967296);
+}
+
+// Draw helpers over any source of numbers in [0, 1)
+function rngFrom(next) {
   const int = (low, high) => low + Math.floor(next() * (high - low + 1));
   const range = (low, high) => low + next() * (high - low);
   const chance = (probability) => next() < probability;
