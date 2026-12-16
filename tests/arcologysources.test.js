@@ -40,8 +40,9 @@ test('Run H1 (Ken): each tier up gives more per Brick and more per cell; the sol
     }
   }
   assert.ok(isMidSource(basicById('solararray').variant) && isMidSource(basicById('cistern').variant) && !isMidSource(basicById('scrapsolar').variant));
+  // Ken, Run T6B: the Arcology's height bonus is +10% of the piece's own output per floor above the plinth, at most +50%
   const raised = ruled('solararray', 5);
-  assert.equal(powerRole(raised).supply, ARCOLOGY_MID_SUPPLY + heightBonus(raised).bonus);
+  assert.equal(powerRole(raised).supply, ARCOLOGY_MID_SUPPLY * 1.5);
   assert.ok(heightBonus(raised).bonus > 0, 'higher is better');
 });
 

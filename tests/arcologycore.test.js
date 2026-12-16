@@ -102,7 +102,8 @@ test('arcology rules: fixed units per source and per resident slot; the Daily, I
   assert.equal(powerRole(arcology[0]).demand, residentCapacity(arcology[0]) * ARCOLOGY_SLOT_DEMAND.power);
   assert.equal(powerRole(arcology[1]).supply, ARCOLOGY_HIGH_SUPPLY, 'Run H1 (Ken): the generator room is the high tier');
   assert.equal(powerRole(arcology[2]).supply, ARCOLOGY_POWER_SUPPLY.turbine);
-  assert.equal(powerRole({ ...arcology[2], z: 3 }).supply, ARCOLOGY_POWER_SUPPLY.turbine, 'height adds nothing in the Arcology');
+  // Ken, Run T6B: height adds 10% of the piece's own output per floor above the plinth (floor 4: +30%, 3.9 rounded down to a quarter)
+  assert.equal(powerRole({ ...arcology[2], z: 3 }).supply, 3.75, 'height adds a share of its own output in the Arcology');
   // Water: a tank gives 2, a Home asks 1 per slot, an open roof sheds nothing
   const water = [place('water', 1000, 0, 0), place('home', 1001, 1, 0)];
   const daily = structureResults(water.map((instance) => ({ ...instance })), SEED, {}, { decor: false }).services.water;

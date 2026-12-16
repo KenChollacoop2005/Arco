@@ -1,4 +1,5 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, GRAVITY_HEAD, ARCOLOGY_SOURCE_LINES, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY } from '../config.js';
+import { WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, GRAVITY_HEAD, ARCOLOGY_SOURCE_LINES, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY,
+  ARCOLOGY_HEIGHT_PER_FLOOR, ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_ROUND } from '../config.js';
 import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
@@ -79,14 +80,21 @@ export function tierBends(instance, type) {
 
 // Units a source supplies: the Arcology's fixed number when it sets one, else the world's own
 // rise: the solar height bonus, which a mid tier solar array keeps
-export function sourceUnits(instance, table, row, fallback, rise = 0) {
+// height: a solar or wind source, which gains a share of its own output per floor above the plinth in the Arcology
+export function sourceUnits(instance, table, row, fallback, height = false) {
   const arc = arcOf(instance);
   if (arc && arc.unlimited) return MODULE_TEST_SUPPLY;
-  if (arc && isScrappy(instance)) return ARCOLOGY_SCRAPPY_SUPPLY;
-  if (arc && isMidSource(instance)) return ARCOLOGY_MID_SUPPLY + rise;
+  const raised = (units) => (height ? raisedUnits(units, instance) : units);
+  if (arc && isScrappy(instance)) return raised(ARCOLOGY_SCRAPPY_SUPPLY);
+  if (arc && isMidSource(instance)) return raised(ARCOLOGY_MID_SUPPLY);
   if (arc && HIGH_IDS.includes(basicSourceId(instance))) return ARCOLOGY_HIGH_SUPPLY;
-  return arc && arc.supply[table][row] !== undefined ? arc.supply[table][row] : fallback;
+  return arc && arc.supply[table][row] !== undefined ? raised(arc.supply[table][row]) : fallback;
 }
+
+// Arcology height share: per floor above the plinth, capped
+export const arcologyHeightShare = (instance) => Math.min(ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_PER_FLOOR * Math.max(0, instance.z || 0));
+// Own output raised by height, rounded down to the step
+const raisedUnits = (units, instance) => Math.floor((units * (1 + arcologyHeightShare(instance))) / ARCOLOGY_HEIGHT_ROUND + 1e-9) * ARCOLOGY_HEIGHT_ROUND;
 
 // Units the Arcology Core gives of a need; the module test page may lift the limit
 export const coreUnits = (instance, need) => ((arcOf(instance) || {}).unlimited ? MODULE_TEST_SUPPLY : ARCOLOGY_CORE_SUPPLY[need]);

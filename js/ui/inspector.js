@@ -13,7 +13,7 @@ import { pairKey } from '../core/wiring.js';
 import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
-import { tierLines } from '../core/fx.js';
+import { tierLines, arcologyHeightShare } from '../core/fx.js';
 import { archBridges } from '../core/archbridge.js';
 import { rolesOf } from '../core/water.js';
 import { powerRole } from '../core/power.js';
@@ -263,8 +263,9 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
   };
   if (power) {
     main('bolt', `${COPY.outputLabel} ${amount(power.supply)}`);
-    // The Arcology fixes each source's supply, so height adds nothing there
-    if (power.height && !arcology) block.append(node('p', 'output-note', heightText(power.height)));
+    // The Arcology's height bonus is a share of the piece's own output
+    if (power.height && arcology) block.append(node('p', 'output-note', fillIn(COPY.outputHeightShare, { floor: power.height.floor, percent: Math.round(arcologyHeightShare(variant) * 100) })));
+    else if (power.height) block.append(node('p', 'output-note', heightText(power.height)));
     if (tier) block.append(node('p', 'output-note', fillIn(COPY.outputWireReach, { cells: tier.wire, bends: tier.wireBends })));
   }
   if (water) {

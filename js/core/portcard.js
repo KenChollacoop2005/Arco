@@ -2,6 +2,7 @@ import { stillHead } from './water.js';
 import { FAMILIES } from './catalog.js';
 import { portSkin } from './portview.js';
 import { heightBonus } from './power.js';
+import { arcologyHeightShare } from './fx.js';
 
 const STRING_LISTS = ['pipes', 'wires', 'lines', 'lights']; // service lists that end on ports
 const ROUND = 100; // card numbers to a hundredth
@@ -14,7 +15,7 @@ const labelOf = (modules, id) => {
 };
 
 // Facts per skin: key, value and unit, read from the services plan
-function facts(skin, port, services, instance) {
+function facts(skin, port, services, instance, arcology = false) {
   const power = services.power || {};
   const water = services.water || {};
   const nodeOf = (list, test) => (list || []).find((node) => node.module === port.module && test(node));
@@ -22,7 +23,9 @@ function facts(skin, port, services, instance) {
     const node = nodeOf(power.nodes, (entry) => entry.kind === 'source');
     if (!node) return [];
     const height = instance ? heightBonus(instance) : null;
-    const bonus = height ? [{ key: 'heightBonus', value: `+${round(height.bonus)}`, unit: 'units' }, { key: 'floor', value: height.floor }] : [];
+    // The Arcology's bonus is a share of the piece's own output
+    const arcShare = height && arcology ? arcologyHeightShare(instance) : null;
+    const bonus = !height ? [] : [arcShare !== null ? { key: 'heightBonus', value: `+${Math.round(arcShare * 100)}%`, unit: '' } : { key: 'heightBonus', value: `+${round(height.bonus)}`, unit: 'units' }, { key: 'floor', value: height.floor }];
     return [{ key: 'supply', value: round(node.supply), unit: 'units' }, ...bonus, { key: 'reach', value: node.reach, unit: 'cells' }];
   }
   if (skin === 'power-relay') {
@@ -55,7 +58,8 @@ function facts(skin, port, services, instance) {
 }
 
 // What a port's hover card says: kind, module, lines on it and its numbers
-export function portCard(port, { modules, services }) {
+// arcology: the Arcology's height rule, a share of the piece's own output
+export function portCard(port, { modules, services, arcology = false }) {
   const instance = modules.find((entry) => entry.id === port.module) || null;
   const skin = portSkin(port, instance);
   const ends = [];
@@ -71,6 +75,6 @@ export function portCard(port, { modules, services }) {
     used: Math.min(ends.length, port.capacity),
     capacity: port.capacity,
     to: ends.map((id) => labelOf(modules, id)),
-    facts: services ? facts(skin, port, services, instance) : [],
+    facts: services ? facts(skin, port, services, instance, arcology) : [],
   };
 }

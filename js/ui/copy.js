@@ -187,6 +187,7 @@ export const COPY = {
   outputHeightUp: 'Height bonus: floor {floor}, +{delta}',
   outputHeightDown: 'Height: floor {floor}, {delta}',
   outputHeightLevel: 'Height: floor {floor}, standard',
+  outputHeightShare: 'Height bonus: floor {floor}, +{percent}%', // draft
   outputRelay: 'Relay: reach {reach}, carries {carries}',
   outputPipeReach: 'Pipes: head {head}, {bends} bends', // draft
   outputWireReach: 'Wires: {cells} cells, {bends} bends', // draft
