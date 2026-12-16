@@ -10,6 +10,18 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - Bridge planter beds are built from stacked planks with corner posts, the odd crate side, battens, straps and nail heads, and each bed slants a little. Each side of a row has its own soil level. Bigger clutter turns up on the walkway now and then (a fertiliser sack, a seed box, a dirt pile, a plank stack, a watering can), always leaving half the walkway clear. The water inlet sits in the middle of its bed's end wall, half way up.
 - Where two, three or four bridge arches meet on one block, their railings join in one ring round its top with an opening for each arch, instead of overlapping.
 - Harmless browser warnings, such as the ResizeObserver one when the Arcology opens, are no longer sent as error reports.
+- Power ports only take power in, and relays only send it out to other pieces, so power no longer passes from home to home along a chain. Today's and past Dailies keep the old rule; future Dailies were made again under the new one.
+- The avatar picker lists every resident you own, with a search box, in one scrolling row.
+- The Collection's perk filter opens on All, with Has a perk and No perk next. The "is in Owned pieces" line no longer sticks under every item.
+- New basic piece: the Scrappy lamp, a bulb on a spliced pole powered by a small generator. It lights the modules beside it and counts as noisy.
+- Need, want, hate and dream lines show only their description, plus a line when the highlighted piece counts.
+- An arch's bridge note always shows, with the reason in red when it does not count and in green when it does.
+- The resident panel shows the resident's rarity under their name, and half rent in orange with the reason. Residents drawer cards no longer say "half".
+- Clicking a resident in Active perks selects them, as their drawer card does. The list shows four lines and scrolls for the rest.
+- With the on-screen controls on, the bar for cutting a pipe sits just above them.
+- Rain cisterns placed before the three new tops look as they did before again. New looks no longer change pieces already placed.
+- An equipped avatar shows the resident's full look, including the Rare and Landmark finish.
+- A new badge, a clear bag of three leaf stickers, for the accounts there in the beta. In the badge viewer, dragging the bag shakes the stickers about.
 
 ## 0.4.26 (Dec 16, 2026)
 
