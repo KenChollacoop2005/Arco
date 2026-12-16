@@ -116,7 +116,7 @@ test('Run T6A: a planter on a bridge arch takes the bridge look and shows only a
   const { structureMounts } = await import('../js/core/mounts.js');
   const { slotLayout } = await import('../js/core/plots.js');
   const { clutterSpots } = await import('../js/core/bedclutter.js');
-  const { BRIDGE_WALK_HALF_MM, PLOT_FITTING_HALF, CELL_MM } = await import('../js/config.js');
+  const { BRIDGE_WALK_HALF_MM, PLOT_FITTING_HALF, CELL_MM, BRIDGE_BED_RAIL_MM } = await import('../js/config.js');
   const core = { id: 99, family: 'core', fp: '1x1', h: 1, seed: 4111, x: 5, y: 5, z: 0, rot: 0, mask: 15, roof: false, hub: true };
   for (const [archRot, planterRot] of [[0, 0], [0, 1], [1, 0], [1, 3]]) {
     const arch = { ...ARCH, rot: archRot, x: 1, y: 0 };
@@ -132,7 +132,8 @@ test('Run T6A: a planter on a bridge arch takes the bridge look and shows only a
     assert.equal(port.type, 'water-in');
     assert.equal(port.side & 1, archRot & 1, 'it faces along the walkway, at one end');
     const offset = Math.abs(port.position[across] - 1.5 * CELL_MM * (across === 0 ? 1 : 0) - 0.5 * CELL_MM * (across === 1 ? 1 : 0));
-    assert.ok(offset >= BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6 && offset <= CELL_MM / 2 - 4.6 - PLOT_FITTING_HALF[0], `clear of walkway and railing (${offset})`);
+    // Run T6C (Ken): centred on its bed's end wall, its fitting short of the railing face
+    assert.ok(offset >= BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6 && offset <= CELL_MM / 2 - BRIDGE_BED_RAIL_MM - PLOT_FITTING_HALF[0], `clear of walkway and railing (${offset})`);
     assert.equal(slotLayout(shown).length, 4, 'the slots stay a 2x2 grid');
     // Run T7 (Ken): beds take at most a third of the arch each, so the drawn crop rows move across into them; slots keep count, order, cell, height and their place along the walkway
     const [moved, plain] = [slotLayout(shown), slotLayout(planter)];

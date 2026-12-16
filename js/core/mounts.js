@@ -1,15 +1,15 @@
 import { CELL_MM, STORY_MM, PORT_RAY_OUT_MM, PORT_RAY_IN_MM, PORT_RAY_STEP_MM, PORT_TRIES, PORT_FRONT_MM, PORT_FALLBACK_TRIES, PORT_FALLBACK_ALONG, PORT_STEM_MM, PORT_SKIN_MM, PORT_SKIN_DEPTH_MM, PORT_SEAT_MM, PORT_SEAT_RIM_MM, PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_STEM_SLACK_MM, PORT_SIDE_SLACK_MM, ARCOLOGY_CORE_PORT_CAPACITY, ARCOLOGY_BASIC, PLOT_FITTING, PLOT_FITTING_HALF, BRIDGE_WALK_HALF_MM } from '../config.js';
 import { FOOTPRINTS, SIDES, instancePose, poseApply, variantKey, worldFromModules, moduleAt, instanceCells } from './grid.js';
-import { FAMILIES, normalizeVariant, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER } from './catalog.js';
+import { FAMILIES, normalizeVariant, hasPump, JUNCTION_FAMILIES, XP_POWER, XP_WATER, PASS_FAMILIES, PT_POWER, PT_WATER, ARCH_FAMILY } from './catalog.js';
 import { PORT_TYPES } from './ports.js';
 import { buildRecipe } from './recipes.js';
 import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf } from './plots.js';
 import { bridgeBeds } from './archbridge.js';
-import { hiddenSpots } from './plotbeds.js';
+import { hiddenSpots, bridgeInletSpot } from './plotbeds.js';
 
 export { inShape, groupAt };
 
@@ -729,16 +729,42 @@ function strictReason(port, instance, boxes, byId, plots) {
   return plots.reasons.get(key) || (plots.shown.has(key) ? null : 'spare');
 }
 
+// A bridge planter's walkway-end inlets moved onto their bed's end wall: port index to its local spot
+function bridgeInlets(instance, entry) {
+  const moved = new Map();
+  const walk = entry.bp - 1;
+  const across = 1 - walk;
+  const type = basicPlotOf(instance).plot;
+  const seed = lookOf(instance) ?? instance.seed;
+  for (const port of variantMounts(instance)) {
+    if (port.type !== 'water-in' || (port.side & 1) !== walk) continue;
+    const offset = port.position[across] - CELL_MM / 2;
+    if (Math.abs(offset) < BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6) continue;
+    const spot = bridgeInletSpot(type, seed, entry.bj || 0, entry.bw, entry.bq, port.position[walk] < CELL_MM / 2 ? 0 : 1, Math.sign(offset));
+    if (!spot) continue;
+    const local = [...port.position];
+    local[across] = CELL_MM / 2 + spot.across;
+    local[2] = spot.z;
+    moved.set(port.index, local);
+  }
+  return moved;
+}
+
 // Every string port of a structure, with active false when a neighbour covers it; spots never move
+// except a bridge planter's inlets, which sit on their bed's end wall
 // strict: the Arcology's rule, on wherever its Core stands, so the Daily and the Sandbox keep theirs
 export function structureMounts(modules, boxes = worldColliders(modules), { strict = modules.some((instance) => instance.hub) } = {}) {
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const plots = strict ? plotCover(modules, boxes, byId) : null;
+  const rows = modules.some((instance) => instance.family === ARCH_FAMILY) ? bridgeBeds(modules) : new Map();
   const ports = [];
   for (const instance of modules) {
+    const moved = rows.has(instance.id) ? bridgeInlets(instance, rows.get(instance.id)) : null;
+    const pose = moved && moved.size > 0 ? instancePose(instance) : null;
     for (const port of instanceMounts(instance)) {
       const reason = strict ? strictReason(port, instance, boxes, byId, plots) : coverOf(port, instance, boxes, byId, false);
-      ports.push({ ...port, active: !reason, reason });
+      const local = pose && moved.get(port.index);
+      ports.push({ ...port, ...(local ? { position: poseApply(pose, ...local) } : {}), active: !reason, reason });
     }
   }
   return ports;

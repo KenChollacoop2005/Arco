@@ -43,21 +43,25 @@ const PLANK_TOP_MM = 0.35; // a loose plank prop's thickness
 const isProp = (part) => ['rust', 'tinGrey', 'tinBlue', 'plant', 'plantLight'].includes(part.group) || (part.group === 'woodGrey' && part.z[0] <= 0 && part.z[1] <= PLANK_TOP_MM + 1e-6);
 const WOOD = ['wood', 'woodPale', 'woodDark', 'woodGrey']; // board tones
 
-test('bridge beds (Ken, Run T6B): each bed takes 35 to 40% of the arch, the walkway between keeps 60% of its width clear', () => {
-  const frame = frameOf('planter');
-  for (const lk of [1, 2, 3, 4, 5, 6, 7, 8]) {
+test('bridge beds (Ken, Run T6C): each bed takes 35 to 40% of the arch, and clutter always leaves half the walkway clear', () => {
+  for (const lk of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
     for (const bw of [35, 37, 40]) {
       const [inEdge] = bridgeBedSpan(bw);
       for (const [bp, bj] of [[1, 0], [2, 0], [1, 3], [2, 1]]) {
-        for (const part of boxes({ ...planter(6, 0, 0, 0), lk, bp, bj, bw })) {
-          if (part.cut) continue;
-          const span = (bp === 1 ? part.y : part.x).map((value) => value - CELL_MM / 2);
-          const along = Math.min(...(bp === 1 ? part.x : part.y).map((value) => Math.abs(value - CELL_MM / 2)));
-          const into = (reach) => span[0] < reach - 1e-6 && span[1] > -reach + 1e-6;
-          if (!into(inEdge)) continue;
-          // The middle 60% holds only the low pipe across the walkway; the rest holds props, or an open end board under a port
-          if (into(inEdge * 0.6)) assert.ok(part.group === 'linePipe' && part.z[1] <= 2 * PIPE_RADIUS_MM + 0.1, `look ${lk}, ${bw}%: ${part.group} at ${span}`);
-          else assert.ok(part.group === 'linePipe' || isProp(part) || (WOOD.includes(part.group) && along >= frame.far - 1), `look ${lk}, ${bw}%: ${part.group} at ${span}`);
+        const parts = boxes({ ...planter(6, 0, 0, 0), lk, bp, bj, bw }).filter((part) => !part.cut && part.group !== 'linePipe');
+        // Every slice along the walkway: what reaches in from each side together takes at most half its width
+        for (let along = -CELL_MM / 2; along <= CELL_MM / 2; along += 0.1) {
+          const reach = [0, 0];
+          for (const part of parts) {
+            const [alongLow, alongHigh] = (bp === 1 ? part.x : part.y).map((value) => value - CELL_MM / 2);
+            if (along < alongLow || along > alongHigh) continue;
+            const [low, high] = (bp === 1 ? part.y : part.x).map((value) => value - CELL_MM / 2);
+            if (high <= -inEdge + 1e-6 || low >= inEdge - 1e-6) continue;
+            // A part counts from the side its middle stands on
+            if (low + high < 0) reach[0] = Math.max(reach[0], high + inEdge);
+            else reach[1] = Math.max(reach[1], inEdge - low);
+          }
+          assert.ok(reach[0] + reach[1] <= inEdge + 0.05, `look ${lk}, ${bw}%, bp ${bp}: ${reach.map((value) => value.toFixed(2))} of ${(2 * inEdge).toFixed(2)} at ${along.toFixed(1)}`);
         }
       }
     }
@@ -83,28 +87,35 @@ test('bridge beds (Ken, Run T6B): a bed inside is wider than a slot ring, and th
   }
 });
 
-test('bridge beds (Ken, Run T6B): ports sit on a wooden end wall; pipes are round water line pipes; no tin box or steel', () => {
-  for (const lk of [1, 2, 3, 4, 5, 6, 7, 8]) {
-    for (const bp of [1, 2]) {
-      const variant = { ...planter(6, 0, 0, 0), lk, bp, bj: 0, bw: 37 };
-      const parts = boxes(variant);
-      assert.ok(!parts.some((part) => ['tinGrey', 'steel', 'concrete'].includes(part.group) && part.z[1] > CAN_TOP_MM + 0.01), `look ${lk}: no inlet box or slab`);
-      const ops = buildRecipe(variant, undefined, { forms: true }).ops.filter((op) => op.group === 'linePipe');
-      assert.ok(ops.length >= 1 && ops.every((op) => op.shape.kind !== 'box' && op.shape.poly.length >= 12), 'round pipes');
-      for (const part of parts.filter((each) => each.group === 'linePipe')) assert.ok(Math.min(part.x[1] - part.x[0], part.y[1] - part.y[0]) <= 2 * PIPE_RADIUS_MM + 1e-6 && part.z[1] - part.z[0] <= 2 * PIPE_RADIUS_MM + 1e-6, 'line pipe size');
-      const across = bp === 1 ? 1 : 0;
-      const ports = variantMounts(variant).filter((port) => port.type === 'water-in' && (port.side & 1) === bp - 1 && Math.abs(port.position[across] - CELL_MM / 2) >= 4 - 1e-6);
-      assert.ok(ports.length >= 1, 'an end inlet');
-      for (const port of ports) {
-        // Wood all round the port's middle, below and above it, possibly across two stacked boards
-        for (const rise of [-1, 0, 0.9]) {
-          const inside = port.position.map((value, axis) => value - port.normal[axis] * 0.05 + (axis === 2 ? rise : 0));
-          const board = parts.find((part) => WOOD.includes(part.group) && !part.cut && ['x', 'y', 'z'].every((key, axis) => inside[axis] >= part[key][0] && inside[axis] <= part[key][1]));
-          assert.ok(board, `look ${lk}, ${bp}: port ${port.index} on wood at ${rise}`);
-        }
+test('bridge beds (Ken, Run T6C): each inlet sits centred on the end wall of its own bed, at mid-height, on wood; pipes are round water line pipes', () => {
+  let checked = 0;
+  for (let lk = 1; lk <= 24; lk++) {
+    const scene = [...TOWERS, ARCH, planter(6, 2, 0, 2, { lk }), CORE];
+    const entry = bridgeBeds(scene).get(6);
+    const fitted = { ...scene[5], bp: entry.bp, bj: entry.bj, bw: entry.bw, bq: entry.bq };
+    const ops = buildRecipe(fitted, undefined, { forms: true }).ops.filter((op) => op.group === 'linePipe');
+    assert.ok(ops.length >= 1 && ops.every((op) => op.shape.kind !== 'box' && op.shape.poly.length >= 12), 'round pipes');
+    const parts = boxes(fitted).map((part) => ({ ...part, x: part.x.map((value) => value + 2 * CELL_MM), z: part.z.map((value) => value + 2 * CELL_MM) }));
+    const [inEdge, railFace] = bridgeBedSpan(entry.bw);
+    const plain = new Map(variantMounts(fitted).map((port) => [port.index, port]));
+    for (const port of structureMounts(scene).filter((each) => each.module === 6 && each.type === 'water-in' && (each.side & 1) === 0)) {
+      if (Math.abs(plain.get(port.index).position[1] - CELL_MM / 2) < 4 - 1e-6) continue;
+      checked += 1;
+      const across = Math.abs(port.position[1] - CELL_MM / 2);
+      // Centred across its bed, well off the walkway edge
+      assert.ok(Math.abs(across - (inEdge + 0.3 + railFace) / 2) < 1e-6, `look ${lk}: across ${across}`);
+      // At mid-height of its bed's wall, never up near the rim
+      const height = port.position[2] - 2 * CELL_MM;
+      assert.ok(height >= 2.2 && height <= 2.85, `look ${lk}: port height ${height}`);
+      // Wood all round the port's middle: below, above and to both sides, on the end face
+      for (const [rise, side] of [[-1, 0], [0, 0], [1, 0], [0, -1.2], [0, 1.2]]) {
+        const inside = port.position.map((value, axis) => value - port.normal[axis] * 0.05 + (axis === 2 ? rise : axis === 1 ? side : 0));
+        const board = parts.find((part) => WOOD.includes(part.group) && !part.cut && ['x', 'y', 'z'].every((key, axis) => inside[axis] >= part[key][0] && inside[axis] <= part[key][1]));
+        assert.ok(board, `look ${lk}: port ${port.index} on wood at ${rise}, ${side}`);
       }
     }
   }
+  assert.ok(checked >= 24, `${checked} inlets checked`);
 });
 
 test('bridge beds (Ken, Run T6B): props stand on the deck or the soil, never on a slot ring', () => {
@@ -112,9 +123,12 @@ test('bridge beds (Ken, Run T6B): props stand on the deck or the soil, never on 
     for (const bj of [0, 1, 3]) {
       const variant = { ...planter(6, 0, 0, 0), lk, bp: 1, bj, bw: 37 };
       const slots = slotLayout(variant);
-      const parts = boxes(variant).filter((part) => isProp(part) && !part.cut);
+      const all = boxes(variant).filter((part) => !part.cut);
+      const parts = all.filter(isProp);
+      // Touching: boxes meet or overlap, so a spout or handle on its can is held up
+      const touching = (one, two) => one !== two && ['x', 'y', 'z'].every((key) => one[key][0] <= two[key][1] + 0.02 && two[key][0] <= one[key][1] + 0.02);
       for (const part of parts) {
-        assert.ok(part.z[0] <= 0.01 || part.z[0] >= 3, `look ${lk}: ${part.group} from ${part.z[0]}`);
+        assert.ok(part.z[0] <= 0.01 || part.z[0] >= 3 || all.some((other) => other.z[0] < part.z[0] && touching(part, other)), `look ${lk}: ${part.group} from ${part.z[0]}`);
         for (const slot of slots) {
           const gapX = Math.max(part.x[0] - slot.x, 0, slot.x - part.x[1]);
           const gapY = Math.max(part.y[0] - slot.y, 0, slot.y - part.y[1]);
@@ -179,4 +193,51 @@ test('bridge beds: 2 or 3 planters in a row keep the bridge beds and share one i
   // A row that turns off the walkway is a normal bed again
   const turned = fitModules([...TOWERS, ARCH, planter(6, 1, 0, 2), planter(7, 2, 0, 2), planter(8, 2, 1, 2)]).filter((instance) => instance.id >= 6);
   assert.deepEqual(turned.map((instance) => instance.bp), [undefined, undefined, undefined], 'a row turning off the walkway keeps the normal bed');
+});
+
+test('bridge beds (Ken, Run T6C): the two sides roll their own soil, so a row never rises and falls the same on both', async () => {
+  const { bridgeSoilTop } = await import('../js/core/plots.js');
+  const pairs = Array.from({ length: 400 }, (unused, seed) => [bridgeSoilTop(seed + 1, 0), bridgeSoilTop(seed + 1, 1)]);
+  const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  const [left, right] = [pairs.map(([one]) => one), pairs.map(([, two]) => two)];
+  const [meanLeft, meanRight] = [mean(left), mean(right)];
+  const covariance = mean(pairs.map(([one, two]) => (one - meanLeft) * (two - meanRight)));
+  const spread = (list, middle) => Math.sqrt(mean(list.map((value) => (value - middle) ** 2)));
+  assert.ok(Math.abs(covariance / (spread(left, meanLeft) * spread(right, meanRight))) < 0.15, 'the sides are not correlated');
+  // Along a row of 3, the steps between cells differ in direction on the two sides somewhere
+  let differs = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    const steps = [0, 1].map((side) => [0, 1].map((cell) => Math.sign(bridgeSoilTop(seed * 7 + cell + 1, side) - bridgeSoilTop(seed * 7 + cell, side))));
+    if (steps[0].join() !== steps[1].join()) differs += 1;
+  }
+  assert.ok(differs >= 15, `${differs} rows differ`);
+});
+
+test('bridge beds (Ken, Run T6C): bed sides are planks stacked two or three high, with corner posts', () => {
+  for (let lk = 1; lk <= 16; lk++) {
+    const parts = boxes({ ...planter(6, 0, 0, 0), lk, bp: 1, bj: 0, bw: 37 }).filter((part) => WOOD.includes(part.group) || ['paintTeal', 'paintRose', 'paintOchre'].includes(part.group));
+    const [inEdge] = bridgeBedSpan(37);
+    for (const sign of [-1, 1]) {
+      // Inner wall planks: long along the walkway, thin across, stacked in height
+      const wall = parts.filter((part) => {
+        const [low, high] = part.y.map((value) => sign * (value - CELL_MM / 2)).sort((one, two) => one - two);
+        return low >= inEdge - 0.01 && high <= inEdge + 1.4 && part.x[1] - part.x[0] > 1.5;
+      });
+      const bottoms = new Set(wall.map((part) => Math.round(part.z[0] * 4) / 4).filter((value) => value > 0.3));
+      assert.ok(bottoms.size >= 1, `look ${lk}: planks stacked on the ${sign > 0 ? 'high' : 'low'} side`);
+      assert.ok(wall.every((part) => part.z[1] - part.z[0] < 4.5), `look ${lk}: no full-height boards`);
+    }
+  }
+});
+
+test('bridge beds (Ken, Run T6C): bigger clutter shows up on some beds and stands on the deck', () => {
+  let found = 0;
+  for (let lk = 1; lk <= 40; lk++) {
+    const parts = boxes({ ...planter(6, 0, 0, 0), lk, bp: 1, bj: 0, bw: 37 }).filter((part) => !part.cut);
+    const [inEdge] = bridgeBedSpan(37);
+    // Small clutter keeps to the outer 30% of each half of the walkway; a big piece reaches further in
+    const onWalk = parts.filter((part) => part.group !== 'linePipe' && part.z[0] <= 0.01 && part.y.every((value) => Math.abs(value - CELL_MM / 2) <= inEdge + 0.31) && Math.min(...part.y.map((value) => Math.abs(value - CELL_MM / 2))) < inEdge * 0.7 - 0.05 && Math.abs((part.y[0] + part.y[1]) / 2 - CELL_MM / 2) > 0.2);
+    if (onWalk.length > 0) found += 1;
+  }
+  assert.ok(found >= 8 && found <= 32, `${found} of 40 beds have a big piece`);
 });

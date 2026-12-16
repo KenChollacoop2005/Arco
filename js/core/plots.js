@@ -100,6 +100,13 @@ export function bridgeSoilSpan(share) {
   const [inEdge, railFace] = bridgeBedSpan(share);
   return [inEdge + BRIDGE_BED_WALL_MM.reduce((sum, value) => sum + value, 0), railFace];
 }
+const BRIDGE_SOIL_SALT = 0x5011; // keeps each side's soil roll apart
+const BRIDGE_SOIL_MM = [3.3, 4.6]; // a bridge bed side's soil top range, held under its lowest slanted rim and its crops
+
+// Soil top of one side's bridge bed: its own seed, so the two sides never rise and fall together along a row
+export function bridgeSoilTop(seed, sideIndex) {
+  return makeRng(mixSeed(seed >>> 0, BRIDGE_SOIL_SALT + sideIndex)).range(...BRIDGE_SOIL_MM);
+}
 const bridgeBedMiddle = (share) => (bridgeSoilSpan(share)[0] + bridgeSoilSpan(share)[1]) / 2;
 
 // Slots of a placed plot in world mm, index order fixed in the piece's own frame so a turned plot keeps its plants
