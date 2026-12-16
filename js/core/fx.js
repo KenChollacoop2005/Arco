@@ -1,4 +1,4 @@
-import { WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, GRAVITY_HEAD, ARCOLOGY_SOURCE_LINES, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY,
+import { NOISY_FAMILIES, WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, GRAVITY_HEAD, ARCOLOGY_SOURCE_LINES, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY,
   ARCOLOGY_HEIGHT_PER_FLOOR, ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_ROUND } from '../config.js';
 import { basicPlotOf } from './plots.js';
 
@@ -48,11 +48,15 @@ const BASIC_TANK = ARCOLOGY_BASIC.find((entry) => entry.id === 'water'); // the 
 export const isBasicTank = (instance) => !!instance && ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === BASIC_TANK[field]);
 
 const SCRAPPY = ARCOLOGY_BASIC.filter((entry) => entry.scrappy); // makeshift tier 1 sources
-const SOURCE_IDS = ['power', 'water', 'scrapsolar', 'scrapwater', 'solararray', 'cistern']; // basic pieces with their own body and fixed ports
+const SOURCE_IDS = ['power', 'water', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'scraplamp']; // basic pieces with their own body and fixed ports
 const HIGH_IDS = ['power', 'water']; // late basic sources: generator room and water main
 const SOURCES = ARCOLOGY_BASIC.filter((entry) => SOURCE_IDS.includes(entry.id));
 // Basic source id of a piece by its fixed family, size and seed, or null
 export const basicSourceId = (instance) => (instance && SOURCES.find((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]))?.id) || null;
+// The Scrappy lamp, a basic light with its own body
+export const isScrapLamp = (instance) => basicSourceId(instance) === 'scraplamp';
+// Noisy for hates about noise: the noisy rooms and the Scrappy lamp's generator
+export const isNoisy = (instance) => !!instance && (NOISY_FAMILIES.includes(instance.family) || isScrapLamp(instance));
 // A scrappy basic source, by its fixed family, size and seed
 export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]));
 // A mid tier basic source (solar array, rain cistern)

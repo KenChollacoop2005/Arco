@@ -1,4 +1,5 @@
-import { CELL_MM, STORY_MM, LIGHT_DEMAND, LIGHT_RADIUS_CELLS, WINDOW_LIT_SHARE, FLICKER_SHARE } from '../config.js';
+import { CELL_MM, STORY_MM, LIGHT_DEMAND, LIGHT_RADIUS_CELLS, WINDOW_LIT_SHARE, FLICKER_SHARE, SCRAP_LAMP } from '../config.js';
+import { isScrapLamp } from './fx.js';
 import { instancePose, poseApply, cellInPlinth } from './grid.js';
 import { buildRecipe } from './recipes.js';
 
@@ -6,7 +7,10 @@ import { buildRecipe } from './recipes.js';
 export const LIGHT_FAMILIES = ['lamppost', 'floodlight'];
 
 // Power a module's own lights draw, always on
-export const lightDemand = (instance) => (LIGHT_DEMAND[instance.family] || 0) + (instance.bc ? LIGHT_DEMAND.beacon : 0);
+export const lightDemand = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.power : LIGHT_DEMAND[instance.family] || 0) + (instance.bc ? LIGHT_DEMAND.beacon : 0);
+
+// Outdoor light reach in cells; the Scrappy lamp reaches 1 module round it
+export const lightRadius = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.radius : LIGHT_RADIUS_CELLS[instance.family] || 0);
 
 // Share of demand met, 0 when not a consumer
 export function powerShare(report) {
@@ -66,7 +70,7 @@ export function lightPlan(modules, services) {
   const beacons = [];
   for (const instance of modules) {
     const share = shares.get(instance.id);
-    const radius = LIGHT_RADIUS_CELLS[instance.family] || 0;
+    const radius = lightRadius(instance);
     perModule[instance.id] = { share, window: windowLight(share), radius: LIGHT_FAMILIES.includes(instance.family) ? radius : 0 };
     if (!LIGHT_FAMILIES.includes(instance.family) && !instance.bc) continue;
     const points = lampPoints(instance);

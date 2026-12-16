@@ -1,9 +1,10 @@
-import { CELL_MM, STORY_MM, NOISY_FAMILIES, BRIDGE_FAMILIES, FARM_FAMILIES, AMENITY_NEAR_CELLS, OUTWARD_REACH_CELLS, EXOTIC_DREAM_RULES } from '../config.js';
+import { CELL_MM, STORY_MM, BRIDGE_FAMILIES, FARM_FAMILIES, AMENITY_NEAR_CELLS, OUTWARD_REACH_CELLS, EXOTIC_DREAM_RULES } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { EMITTER_FAMILIES } from './emitters.js';
 import { INDUSTRY_FAMILIES, cellGap, FIRST_FLOOR, EXOTIC_DREAM_FAMILIES } from './residents.js';
 import { instanceCells } from './grid.js';
 import { bridgeArchIds } from './archbridge.js';
+import { isNoisy } from './fx.js';
 
 const NEAREST_SHOWN = 3; // most modules shown when none is in range
 
@@ -134,7 +135,7 @@ export function traitFocus(kind, trait, ctx) {
   });
   if (tagText === 'want:calm' || tagText === 'hate:industry') focus.modules = near(modules, home, kind === 'hate' ? [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])] : INDUSTRY_FAMILIES, trait.cells);
   else if (tagText === 'hate:disposal') focus.modules = near(modules, home, ['disposal'], trait.cells);
-  else if (tagText === 'hate:noise') focus.modules = neighbours(analysis, home.id).filter((id) => NOISY_FAMILIES.includes((modules.find((instance) => instance.id === id) || {}).family));
+  else if (tagText === 'hate:noise') focus.modules = neighbours(analysis, home.id).filter((id) => isNoisy(modules.find((instance) => instance.id === id)));
   else if (tagText === 'want:farm') focus.modules = byFamily(FARM_FAMILIES);
   else if (trait.id === 'amenity') focus.modules = modules.filter((other) => FAMILIES[other.family].amenity === trait.type).map((other) => other.id);
   else if (trait.id === 'nextto' || trait.id === 'feud') {

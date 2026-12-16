@@ -423,7 +423,7 @@ export const OUTWARD_REACH_CELLS = 4; // a side face looks out when this many ce
 export const NOISY_FAMILIES = ["generator", "powerroom", "pumproom"]; // noise when adjacent
 export const BRIDGE_FAMILIES = ["walkway", "bridge", "gantry"]; // join masses, never part of one
 export const OPEN_TOP_FAMILIES = ['balcony', 'terrace', 'patio', 'garden', 'vent', 'skylight', 'antenna', 'planter', 'smokestack', 'pipes', 'cooling', 'farm', 'market', 'planted', 'smallpump', 'powerroom', 'spring', 'raincatcher', 'well', 'shrine', 'playground', 'teahouse', 'lookout', 'lamppost', 'floodlight']; // measured: no full wall and nothing stacks, so a bridge arch may carry them
-export const OPEN_TOP_BASICS = ['farm', 'plot', 'hydro', 'hydrofull', 'pump', 'relay', 'scrapsolar', 'scrapwater']; // Arcology basic bodies measured open the same way
+export const OPEN_TOP_BASICS = ['farm', 'plot', 'hydro', 'hydrofull', 'pump', 'relay', 'scrapsolar', 'scrapwater', 'scraplamp']; // Arcology basic bodies measured open the same way
 export const RESIDENT_RECORD_VERSION = 1; // resident record format
 export const RESIDENT_RARITIES = ["common", "rare", "landmark", "exotic"]; // resident rarity tiers; only the server grants above common
 export const RARITY_COLOURS = { common: "#7f7d78", rare: "#3d6fd1", landmark: "#b97a0c", exotic: "#c4513a" }; // concrete grey, blueprint blue, deep marigold, brick red; 3:1 on paper and dark
@@ -674,6 +674,7 @@ export const ARCOLOGY_BASIC = [
   { id: 'scrapwater', family: 'raincatcher', fp: '1x1', h: 1, seed: 4113, scrappy: true },
   { id: 'solararray', family: 'solar', fp: '1x1', h: 1, seed: 4133, mid: true },
   { id: 'cistern', family: 'raincatcher', fp: '1x1', h: 1, seed: 4134, mid: true },
+  { id: 'scraplamp', family: 'lamppost', fp: '1x1', h: 1, seed: 4139 },
   { id: 'bridge1', family: 'walkway', fp: '1x3', h: 1, seed: 4120, tab: 'decor' },
   { id: 'bridge2', family: 'walkway', fp: '1x4', h: 1, seed: 4121, tab: 'decor' },
   { id: 'bridge3', family: 'walkway', fp: '1x5', h: 1, seed: 4122, tab: 'decor', later: true },
@@ -691,7 +692,7 @@ export const ARCOLOGY_BASIC = [
   { id: 'gardenstairs', family: 'steps', fp: '1x1', h: 1, seed: 4132, tab: 'decor', garden: 'stairs', unlock: 30 },
 ]; // draft: always available pieces, no extra ports; ports: sides that take facade ports, as a mask; scrappy: makeshift tier 1 source; mid: tier 2 source; tab: Decor tab pieces; garden and unlock: Field Journal pieces and the discoveries they wait for; later: locked until a later update
 export const ARCOLOGY_TRAY_ORDER = [
-  'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water',
+  'home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water', 'scraplamp',
   'block', 'stair', 'slab', 'bridge1', 'bridge2', 'bridge3', 'arch1', 'arch2', 'arch3', 'steps', 'fins', 'curve', 'brise', 'panel', 'pilotis',
   'pergola', 'trellis', 'gardenstairs',
 ]; // Basic then Decor tab order by piece id (Ken): plots small to large, then supply small to large; Field Journal pieces last (Run G1)
@@ -863,6 +864,7 @@ export const ARCOLOGY_CORE_SUPPLY = { water: 4, power: 4, head: 6 }; // draft: C
 export const ARCOLOGY_SOURCE_BRICKS = { water: 14, power: 14 }; // draft: Bricks of the water main and generator, late pieces
 export const ARCOLOGY_SCRAPPY_SUPPLY = 1; // draft: units a scrappy solar panel or water catcher supplies
 export const ARCOLOGY_SCRAPPY_BRICKS = 3; // draft: Bricks of a scrappy source
+export const SCRAP_LAMP = { bricks: 2, power: 0.5, radius: 1.25 }; // draft: Scrappy lamp Bricks, power it draws, light reach in cells from the bulb (the 4 modules beside it, no diagonals)
 export const ARCOLOGY_MID_SUPPLY = 3; // draft: units a solar array or rain cistern supplies
 export const ARCOLOGY_HEIGHT_PER_FLOOR = 0.1; // draft: Arcology solar and wind output gained per floor above the plinth, share of its own
 export const ARCOLOGY_HEIGHT_MAX = 0.5; // draft: most an Arcology solar or wind source gains from height, share of its own

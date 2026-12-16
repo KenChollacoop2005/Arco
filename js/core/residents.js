@@ -1,7 +1,7 @@
 import {
   FIRST_FLOOR,
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
-  AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, NOISY_FAMILIES, BRIDGE_FAMILIES,
+  AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
   EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS,
@@ -10,6 +10,7 @@ import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
 import { EMITTER_FAMILIES } from './emitters.js';
 import { powerRole } from './power.js';
+import { isNoisy } from './fx.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { residentName } from './names.js';
 import { residentPoints } from './scoring.js';
@@ -143,7 +144,7 @@ export const WANTS = {
 // Hates: met means triggered
 export const HATES = {
   industry: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])], trait.cells), 'industry-or-smoke-near', 'clear-air') },
-  noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => NOISY_FAMILIES.includes(ctx.byId.get(id).family)), 'noisy-room-adjacent', 'quiet') },
+  noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => isNoisy(ctx.byId.get(id))), 'noisy-room-adjacent', 'quiet') },
   disposal: { roll: (rng) => ({ cells: rng.int(...DISPOSAL_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, ['disposal'], trait.cells), 'disposal-near', 'no-disposal-near') },
   heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) > trait.floor, 'too-high', 'low-enough') },
   ground: { test: (ctx, home) => verdict(floorOf(home) === FIRST_FLOOR, 'ground-floor', 'off-the-ground') },

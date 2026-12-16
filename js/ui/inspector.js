@@ -1,4 +1,5 @@
-import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, LIGHT_RADIUS_CELLS, WALKING_ENABLED, BRIDGE_FAMILIES } from '../config.js';
+import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, WALKING_ENABLED, BRIDGE_FAMILIES } from '../config.js';
+import { lightRadius } from '../core/lights.js';
 import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
 import { FAMILIES, defaultPlacement, residentCapacity, canSupport, PT_POWER, PT_WATER, ARCH_FAMILY } from '../core/catalog.js';
@@ -450,7 +451,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     }
     needs.append(rows([[COPY.residents, capacity > 0 ? String(capacity) : COPY.none]]));
     const own = placed && lights && lights.modules[variant.id];
-    const radius = own ? own.radius : LIGHT_RADIUS_CELLS[variant.family] || 0;
+    const radius = own ? own.radius : lightRadius(variant);
     if (radius > 0) needs.append(rows([[COPY.providesLight, `${radius} ${COPY.cellsUnit}`]]));
     if (!placed) needs.append(node('p', 'hint', COPY.needsPlaced));
   }
@@ -651,7 +652,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const { flows } = state;
     const capacity = residentCapacity(variant);
     const own = state.lights && state.lights.modules[variant.id];
-    const radius = own ? own.radius : LIGHT_RADIUS_CELLS[variant.family] || 0;
+    const radius = own ? own.radius : lightRadius(variant);
     const asking = !tidy || !!variant.hub || asksForSupply(variant);
     const ported = (flows && flows.ports ? flows.ports.filter((port) => port.module === variant.id) : variantMounts(variant)).some((port) => playablePort(port) && !HIDDEN_PORT_TYPES.includes(port.type));
     const output = outputBlock(variant, flows, !!state.arcology || !!variant.hub, false);

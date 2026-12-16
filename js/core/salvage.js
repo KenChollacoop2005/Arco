@@ -89,6 +89,27 @@ const SQUARE_HALF_MM = 7.4; // square tank half size
 const SQUARE_RIM_MM = [1.1, 1.8]; // square wall thickness, open drop to the water
 const PLANK_MM = [1.1, 0.25, 0.5, 3]; // walkway plank width, gap, thickness, plank count
 const PLANK_SHIFT_MM = 1.6; // walkway west of the middle, so water shows east of it
+const LAMP_BOX_MM = [4, 6.6, 5.8]; // generator box depth, width, height, on the east edge
+const LAMP_EXHAUST_MM = [0.55, 2.2]; // exhaust stub radius and height over the box
+const LAMP_HANDLE_MM = [1.6, 0.5, 0.9]; // pull handle length, half width, height over the box
+const LAMP_VENTS = [2, 4]; // vent slots on the box's west face, by look
+const LAMP_VENT_MM = [0.35, 0.12]; // vent slot half height and stand-out
+const LAMP_FOOT_MM = [3.4, 3.4, 2.2]; // cinder block the pole stands in: length, width, height
+const LAMP_POLE_MM = [0.95, 20.5]; // pole half width and top
+const LAMP_SPLICE_MM = [9, 13]; // height range where an upper length is spliced on
+const LAMP_SPLICE_SHIFT_MM = 0.3; // most the upper length sits off the lower
+const LAMP_STRAP_MM = [0.18, 0.7]; // strap stand-out and height
+const LAMP_ARM_MM = [3.6, 0.5]; // bracket arm reach and half thickness
+const LAMP_BULB_MM = [1.05, 2]; // bulb radius and height on the arm end
+const LAMP_HOOD_MM = [1.45, 0.6, 1.3]; // tin hood radius low, high, height over the bulb
+const LAMP_CABLE_MM = 0.32; // cable half width
+const LAMP_TIES = [1, 3]; // ties holding the cable to the pole, by look
+const LAMP_CAN_CHANCE = 0.5; // odds of a fuel can beside the box
+const LAMP_CAN_MM = [1.3, 1, 2.6]; // fuel can half length, half width, height
+const LAMP_ARM_SIDES = [[-1, 0], [0, 1], [0, -1]]; // arm directions: west, north, south, never over the box
+const LAMP_BOX_GROUPS = ['rust', 'paintOchre', 'paintTeal', 'tinGrey']; // generator box paint, by look
+const LAMP_POLE_GROUPS = ['wood', 'wood', 'steel', 'rust']; // pole stock, by look
+const LAMP_HOOD_GROUPS = ['tinGrey', 'rust', 'paintTeal']; // lamp hood tin, by look
 
 // Cinder blocks and a pallet; some boards are scrap sheet, the gaps uneven
 function pallet(kit) {
@@ -465,4 +486,68 @@ function squareTank(kit, wall) {
   }
 }
 
-export const SALVAGE_RECIPES = { scrapsolar, scrapwater, waterworks, solararray, cistern };
+// Scrappy lamp: a small generator box carries the power in; a cable runs up a spliced pole to a hooded bulb
+function scraplamp(kit) {
+  const [depth, width, height] = LAMP_BOX_MM;
+  const east = kit.W - kit.clear;
+  const middle = kit.D / 2;
+  const west = east - depth;
+  kit.add(kit.rng.pick(LAMP_BOX_GROUPS), box(west, middle - width / 2, 0, east, middle + width / 2, height));
+  // Exhaust stub and pull handle on the lid, vents on the west face
+  const exhaustY = middle + width / 2 - 1.3;
+  kit.add('soot', cyl(west + depth / 2, exhaustY, height - SINK_MM, height + LAMP_EXHAUST_MM[1], LAMP_EXHAUST_MM[0], LAMP_EXHAUST_MM[0], 8));
+  const [handle, handleHalf, handleRise] = LAMP_HANDLE_MM;
+  kit.add('dark', box(west + depth / 2 - handleHalf, middle - width / 2 + 0.8, height - SINK_MM, west + depth / 2 + handleHalf, middle - width / 2 + 0.8 + handle, height + handleRise));
+  const vents = kit.rng.int(...LAMP_VENTS);
+  for (let index = 0; index < vents; index++) {
+    const z = 1.2 + index * ((height - 2.4) / Math.max(1, vents - 1));
+    kit.add('soot', box(west - LAMP_VENT_MM[1], middle - width / 2 + 1, z - LAMP_VENT_MM[0], west + SINK_MM, middle + width / 2 - 1, z + LAMP_VENT_MM[0]));
+  }
+  // The pole stands in a cinder block in the middle of the cell
+  const [footLength, footWidth, footHeight] = LAMP_FOOT_MM;
+  const poleX = kit.W / 2 - 1;
+  kit.add(kit.rng.pick(['concrete', 'dark']), box(poleX - footLength / 2, middle - footWidth / 2, 0, poleX + footLength / 2, middle + footWidth / 2, footHeight));
+  const [half, top] = LAMP_POLE_MM;
+  const poleGroup = kit.rng.pick(LAMP_POLE_GROUPS);
+  const splice = kit.rng.range(...LAMP_SPLICE_MM);
+  const [shiftX, shiftY] = [kit.rng.range(-1, 1) * LAMP_SPLICE_SHIFT_MM, kit.rng.range(-1, 1) * LAMP_SPLICE_SHIFT_MM];
+  kit.add(poleGroup, box(poleX - half, middle - half, footHeight - SINK_MM - 1, poleX + half, middle + half, splice + 1));
+  kit.add(poleGroup, box(poleX - half + shiftX, middle - half + shiftY, splice - 1, poleX + half + shiftX, middle + half + shiftY, top));
+  // A steel strap over the splice keeps the two lengths together
+  const reach = half + Math.max(Math.abs(shiftX), Math.abs(shiftY)) + LAMP_STRAP_MM[0];
+  kit.add('steel', box(poleX - reach, middle - reach, splice - LAMP_STRAP_MM[1], poleX + reach, middle + reach, splice + LAMP_STRAP_MM[1]));
+  // Bracket arm off the top, away from the box, with the hooded bulb on its end
+  const [armX, armY] = kit.rng.pick(LAMP_ARM_SIDES);
+  const [armReach, armHalf] = LAMP_ARM_MM;
+  const topX = poleX + shiftX;
+  const topY = middle + shiftY;
+  const endX = topX + armX * armReach;
+  const endY = topY + armY * armReach;
+  const armLow = top - 2 * armHalf;
+  kit.add('steel', box(Math.min(topX, endX) - armHalf, Math.min(topY, endY) - armHalf, armLow, Math.max(topX, endX) + armHalf, Math.max(topY, endY) + armHalf, top));
+  const [bulb, bulbHeight] = LAMP_BULB_MM;
+  kit.add('lamp', cyl(endX, endY, top - SINK_MM, top + bulbHeight, bulb, bulb, 8));
+  const [hoodLow, hoodHigh, hoodHeight] = LAMP_HOOD_MM;
+  kit.add(kit.rng.pick(LAMP_HOOD_GROUPS), cyl(endX, endY, top + bulbHeight - SINK_MM, top + bulbHeight + hoodHeight, hoodLow, hoodHigh, 8));
+  kit.anchors.lamps.push([endX, endY, top + bulbHeight / 2]);
+  // Cable: out of the box low on its west face, over the ground, up the pole's east side, along the arm
+  const cable = LAMP_CABLE_MM;
+  const cableY = middle - half + cable + 0.1;
+  kit.add('soot', box(poleX + half - SINK_MM, cableY - cable, 0, west + SINK_MM, cableY + cable, cable * 2));
+  kit.add('soot', box(poleX + half - SINK_MM, cableY - cable, 0, poleX + half + cable * 2, cableY + cable, splice - LAMP_STRAP_MM[1]));
+  kit.add('soot', box(topX + half - SINK_MM, cableY + shiftY - cable, splice + LAMP_STRAP_MM[1], topX + half + cable * 2, cableY + shiftY + cable, armLow + SINK_MM));
+  const ties = kit.rng.int(...LAMP_TIES);
+  for (let index = 0; index < ties; index++) {
+    const z = footHeight + 1.5 + index * ((splice - footHeight - 3) / Math.max(1, ties));
+    kit.add('dark', box(poleX - half - 0.12, middle - half - 0.12, z, poleX + half + cable * 2 + 0.12, middle + half + 0.12, z + 0.45));
+  }
+  // A fuel can beside the box, now and then
+  if (kit.rng.chance(LAMP_CAN_CHANCE)) {
+    const [canLength, canWidth, canHeight] = LAMP_CAN_MM;
+    const canX = west - canLength - 0.6;
+    const canY = middle + width / 2 - canWidth;
+    kit.add('paintRose', box(canX - canLength, canY - canWidth, 0, canX + canLength, canY + canWidth, canHeight));
+  }
+}
+
+export const SALVAGE_RECIPES = { scrapsolar, scrapwater, waterworks, solararray, cistern, scraplamp };
