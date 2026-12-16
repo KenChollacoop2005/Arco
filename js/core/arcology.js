@@ -114,9 +114,11 @@ export const unhappyKeys = (facts) => new Set(Object.entries(facts && typeof fac
 // Extra rent while a resident's dream is met, by rarity
 export const dreamRentOf = (rarity) => ARCOLOGY_DREAM_RENT[rarity] ?? ARCOLOGY_DREAM_RENT[DEFAULT_RESIDENT_RARITY];
 
+// One payer's whole rent: rarity rent with its terms, plus the dream bonus while the dream is met
+export const payerRent = (payer) => (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer) + (payer.dream ? dreamRentOf(payer.rarity) : 0));
 // Capacity: base allowance plus rent from each deployed resident (a rarity, or {rarity, half, perk, dream})
 export function capacityOf(payers) {
-  const rent = payers.reduce((sum, payer) => sum + (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer) + (payer.dream ? dreamRentOf(payer.rarity) : 0)), 0);
+  const rent = payers.reduce((sum, payer) => sum + payerRent(payer), 0);
   return { base: ARCOLOGY_BASE_BRICKS, rent, total: ARCOLOGY_BASE_BRICKS + rent };
 }
 

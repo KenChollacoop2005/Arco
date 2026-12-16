@@ -9,7 +9,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, clearAllCheck, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
-  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem,
+  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
@@ -134,10 +134,11 @@ export function setupArcology(app, hooks) {
     const { effects } = effectsFor(records);
     return capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
   };
-  const rentText = (record, effects) => {
+  // The card shows the whole rent, dream bonus in; the breakdown lists the bonus on its own line
+  const rentText = (record, effects, { withDream = false } = {}) => {
     if (!served(record)) return COPY.arcologyNoRentYet;
     const payer = payerOf(record, effects);
-    const text = `+${bricksText(rentOf(payer.rarity, payer))}`;
+    const text = `+${bricksText(withDream ? payerRent(payer) : rentOf(payer.rarity, payer))}`;
     return payer.half ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
   };
   // Tray card and drawer extras: rent while housed here, perk ids; effects once per resident list
@@ -156,7 +157,7 @@ export function setupArcology(app, hooks) {
       return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
     });
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
-    return { rent: record.home !== null ? rentText(record, cardEffects.effects) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
+    return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true }) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
   }
   // A resident's own water and power: the home's supply shared over its slots, live from the flows
   function supplyOf(record) {
@@ -550,7 +551,7 @@ export function setupArcology(app, hooks) {
     const used = bricksNow(moved).used;
     if (used <= after.total) return false;
     const payer = payerOf(record, effectsFor().effects);
-    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(payer.rarity, payer) + (payer.dream ? dreamRentOf(payer.rarity) : 0)), used: bricksText(used), total: bricksText(after.total) }));
+    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(payerRent(payer)), used: bricksText(used), total: bricksText(after.total) }));
     return true;
   }
 
