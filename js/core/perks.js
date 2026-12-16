@@ -32,13 +32,23 @@ export function perkPosition(id, stat, rarity, value) {
   return Math.max(0, Math.min(1, (value - low) / (high - low)));
 }
 
+// Every value a stat can roll: its range's ends on the step grid and each step between
+export function stepValues(id, stat, rarity) {
+  const [low, high, step] = perkRange(id, stat, rarity);
+  const first = toStep(low, step);
+  const count = Math.max(1, Math.round((toStep(high, step) - first) / step) + 1);
+  return Array.from({ length: count }, (unused, index) => tidy(first + index * step));
+}
+
+// One value, each step value equally likely; one draw, so later rolls stay put
+export const rollValue = (rng, id, stat, rarity) => {
+  const values = stepValues(id, stat, rarity);
+  return values[Math.min(values.length - 1, Math.floor(rng.next() * values.length))];
+};
+
 function rollOne(rng, id, rarity) {
   const values = {};
-  for (const stat of Object.keys(PERKS[id].up)) {
-    const [low, high, step] = perkRange(id, stat, rarity);
-    const raw = low + rng.next() * (high - low);
-    values[stat] = Math.max(toStep(low, step), Math.min(toStep(high, step), toStep(raw, step)));
-  }
+  for (const stat of Object.keys(PERKS[id].up)) values[stat] = rollValue(rng, id, stat, rarity);
   return { id, values };
 }
 

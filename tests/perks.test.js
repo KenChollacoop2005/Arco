@@ -6,7 +6,9 @@ import { ARCOLOGY_SOURCE_LINES,
   ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, AMENITY_FUNCTIONS, AMENITY_STRENGTH, AMENITY_FUNCTION_CHANCE, SPECIAL_MODULES, SPECIAL_CHANCE, PREFERENCE_HAPPY,
   PREFERENCE_BOOST, HOME_DEMAND_FLOOR, WATER_SOURCES, GRAVITY_HEAD, PIECE_ID_BASE, OFFER_BASE, DELIVERY_CHANCE, DELIVERY_RARITY_ODDS,
 } from '../js/config.js';
-import { rollPerks, cleanPerks, perkRange, perkPosition, boostedValues, luckTotal, UNIQUE_PERKS, PERK_IDS, perksOfRow } from '../js/core/perks.js';
+import { rollPerks, cleanPerks, perkRange, perkPosition, boostedValues, luckTotal, UNIQUE_PERKS, PERK_IDS, perksOfRow, stepValues, rollValue } from '../js/core/perks.js';
+import { makeRng, mixSeed } from '../js/core/rng.js';
+import { rerollRows, rerollSql } from '../tools/reroll-perks.js';
 import { computeEffects, homeFits, mergeExtra } from '../js/core/perkeffects.js';
 import { specialOf, specialValue, amenityFunction } from '../js/core/specials.js';
 import { pumpHead, wireBudget, demandWith, attachFx } from '../js/core/fx.js';
@@ -467,4 +469,49 @@ test('clear-legacy-perks tool: legacy residents lose their perks and their prefe
   assert.equal(sql.length, 2);
   assert.ok(sql.every((line) => line.includes('legacy = 1') && !line.includes('NULL')));
   assert.ok(SELECT_SQL.includes('legacy = 1'), 'only legacy rows');
+});
+
+const SPREAD_DRAWS = 3000; // value draws per perk stat and rarity
+const SPREAD_SLACK = 0.25; // each step value's share may be this far off an even share, as a fraction of it
+
+test('rolling: many rolls spread over every step value of the range, ends included (Run T6B)', () => {
+  for (const rarity of ['common', 'rare', 'landmark', 'exotic']) {
+    for (const id of PERK_IDS) {
+      for (const stat of Object.keys(PERKS[id].up)) {
+        const choices = stepValues(id, stat, rarity);
+        const [low, high, step] = perkRange(id, stat, rarity);
+        assert.equal(choices[0], Math.round(low / step) * step, `${id} ${stat} starts at the range bottom`);
+        assert.ok(Math.abs(choices[choices.length - 1] - Math.round(high / step) * step) < 1e-9, `${id} ${stat} reaches the range top`);
+        const counts = new Map(choices.map((value) => [value, 0]));
+        for (let draw = 0; draw < SPREAD_DRAWS; draw++) {
+          const value = rollValue(makeRng(mixSeed(draw, 0x51)), id, stat, rarity);
+          assert.ok(counts.has(value), `${id} ${stat} ${value} is a step value`);
+          counts.set(value, counts.get(value) + 1);
+        }
+        const even = SPREAD_DRAWS / choices.length;
+        for (const [value, count] of counts) assert.ok(Math.abs(count - even) <= even * SPREAD_SLACK, `${rarity} ${id} ${stat} ${value}: ${count} of ${SPREAD_DRAWS}, even ${even}`);
+      }
+    }
+  }
+  // Through the whole roll too: a two-value range lands on both ends about as often
+  const heads = { 0.5: 0, 1: 0 };
+  for (let seed = 1; heads[0.5] + heads[1] < 2000; seed++) {
+    const engineer = rollPerks(seed * 2654435761 >>> 0, 'rare', null, { chance: false }).perks.find((perk) => perk.id === 'engineer');
+    if (engineer) heads[engineer.values.head] += 1;
+  }
+  assert.ok(Math.abs(heads[0.5] - heads[1]) < 200, `engineer head 0.5 and 1: ${heads[0.5]} and ${heads[1]}`);
+  assert.deepEqual(stepValues('electrician', 'reach', 'common'), [1, 2], 'a range under one step still has its top');
+});
+
+test('re-roll: only stats with more than one value change, the perk stays, the update waits for the stored text', () => {
+  const rows = [
+    { id: 4, seed: 777, rarity: 'common', username: 'Ken', name: 'Petra Berg', perks: JSON.stringify({ v: 1, perks: [{ id: 'recluse', values: { rent: 10 } }], prefers: null }) },
+    { id: 3, seed: 778, rarity: 'common', username: 'Ken', name: 'Finn Brown', perks: JSON.stringify({ v: 1, perks: [{ id: 'siphon', values: { farms: 2 } }], prefers: null }) },
+  ];
+  const out = rerollRows(rows);
+  assert.equal(out.length, 1, 'a fixed range is not re-rolled');
+  assert.equal(out[0].perks.perks[0].id, 'recluse');
+  assert.ok([10, 11, 12].includes(out[0].perks.perks[0].values.rent));
+  assert.deepEqual(rerollRows(rows), out, 'the same fresh roll every run');
+  assert.match(rerollSql(out), /^UPDATE owned_residents SET perks = '.*' WHERE id = 4 AND perks = '.*recluse.*';$/);
 });
