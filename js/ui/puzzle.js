@@ -291,7 +291,7 @@ export function setupPuzzle(app, hooks) {
   function makeSpare(kind) {
     if (!randomKind(kind) || spares.has(kind)) return;
     const week = weekNow();
-    spares.set(kind, { week, made: hooks.loader({ kind, seed: randomSeedText(), week }).catch(() => null) });
+    spares.set(kind, { week, made: (hooks.spareLoader || hooks.loader)({ kind, seed: randomSeedText(), week }).catch(() => null) });
   }
   // A spare made for another weekday choice is dropped
   async function takeSpare(kind, seed) {

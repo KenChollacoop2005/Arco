@@ -1034,6 +1034,8 @@ archive.render();
 
 // Puzzle tab: daily files and live puzzles come from their own worker
 const puzzleWorker = createWorkerClient(new URL('./workers/puzzle.worker.js', import.meta.url));
+// Spare puzzles build on their own worker, so a Daily or Arcology load never waits behind one
+const spareWorker = createWorkerClient(new URL('./workers/puzzle.worker.js', import.meta.url));
 // Loading card: generation, the site's build and shader warm-up fill its bar
 const loadingCard = setupLoadingCard({ warm: () => warmLayers() });
 loadingCard.setTab(app.mode === 'puzzle');
@@ -1063,6 +1065,7 @@ const puzzle = setupPuzzle(app, {
   moduleView: modules,
   showBuild,
   loader: (payload, onPart) => puzzleWorker.call(payload, onPart),
+  spareLoader: (payload) => spareWorker.call(payload),
   onLoad: (phase, value) => {
     if (phase === 'open') {
       if (app.mode === 'puzzle') loadingCard.open(value);
