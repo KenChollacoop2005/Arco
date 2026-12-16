@@ -425,6 +425,13 @@ export function setupPuzzle(app, hooks) {
       if (app.world === world) app.world = null;
       show(world, only);
     },
+    // A world still loading: its own empty plinth, no puzzle and no tray
+    holdWorld(world, plinth = null) {
+      externals.set(world, { puzzle: null, tray: () => [], plinth, check: null });
+      parked.set(world, { build: EMPTY_BUILD, records: [], stream: null });
+      if (app.world === world) app.world = null;
+      show(world);
+    },
     // Shows a world opened before, as it was parked; false when there is none
     showWorld(world) {
       if (!externals.has(world)) return false;

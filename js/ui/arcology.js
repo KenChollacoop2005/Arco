@@ -9,7 +9,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, clearAllCheck, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
-  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth,
+  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
@@ -28,6 +28,7 @@ import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys } from '../core/unfiled.js';
+import { sharedLoad } from '../core/screens.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -74,7 +75,9 @@ export function setupArcology(app, hooks) {
   const breakdown = query('#arcologyBreakdown');
   const skinPanel = query('#skinPanel');
   let data = null;
-  let loading = null;
+  let dataOwner = null;
+  let loading = false;
+  let installing = false;
   let skins = {};
   let groups = [];
   let puzzle = null;
@@ -95,6 +98,15 @@ export function setupArcology(app, hooks) {
   const coveredNote = (count) => showNote(fill(count === 1 ? COPY.linesCoveredOne : COPY.linesCovered, { count }));
 
   const here = () => app.mode === WORLD && app.world === WORLD && !!puzzle;
+  // The loaded data belongs to the account signed in now
+  const ownerNow = () => !!data && !!hooks.api.user() && hooks.api.user().id === dataOwner;
+  // Writes go out only while the scene is this player's loaded plan; otherwise nothing is sent
+  function ownScene(action, { quiet = false } = {}) {
+    const user = hooks.api.user();
+    const problem = !data ? 'no plan loaded' : sceneProblem({ mode: app.mode, world: app.world, shown: app.puzzle, own: puzzle, modules: app.structure ? app.structure.modules : null, user: user ? user.id : null, owner: dataOwner, seed: data.arcology.seed });
+    if (problem && !quiet) console.warn(`Arcology ${action} not sent: ${problem}`);
+    return !problem;
+  }
   const liveResidents = () => (data ? data.residents : []);
   const residentByKey = (key) => liveResidents().find((entry) => residentKey(entry.id) === key) || null;
   const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, designOf(entry.variant)]));
@@ -258,7 +270,12 @@ export function setupArcology(app, hooks) {
     const homes = recordsFor(kept);
     // A line on a port a neighbour covers comes out as the plan opens
     const checked = withoutCoveredLines(parseWiring(kept.wires) || emptyWiring(), modules);
-    hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote, test && test.stream), records: homes, plinth: arcologyPlinth(), stream: (test && test.stream) || null });
+    installing = true;
+    try {
+      hooks.puzzleUi.openWorld(WORLD, { puzzle, tray: trayEntries, build: buildState(modules, checked.wiring, stampPiece, coveredNote, test && test.stream), records: homes, plinth: arcologyPlinth(), stream: (test && test.stream) || null });
+    } finally {
+      installing = false;
+    }
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
     lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 ? '' : JSON.stringify(kept);
     if ((newPlots || checked.removed > 0) && pickedAt < 0) queueSave();
@@ -289,12 +306,13 @@ export function setupArcology(app, hooks) {
 
   // The draft follows every change, a moment after the last one; taken now, so leaving the tab still saves it
   function queueSave() {
-    if (!here() || !data) return;
+    // A scene mid-install queues nothing quietly; install queues the plan itself
+    if (!here() || !data || !ownScene('draft save', { quiet: installing })) return;
     const plan = currentPlan();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       const text = JSON.stringify(plan);
-      if (text === lastSaved) return;
+      if (text === lastSaved || !ownScene('draft save')) return;
       const result = await hooks.api.saveArcologyDraft(plan);
       if (result.ok) {
         lastSaved = text;
@@ -304,44 +322,51 @@ export function setupArcology(app, hooks) {
   }
 
   // Server copy; the first visit lays out the starter and shows how it works
+  // The server copy, kept only while the same account is signed in
+  async function readData() {
+    const asked = hooks.api.user() ? hooks.api.user().id : null;
+    const result = await hooks.api.arcology();
+    const user = hooks.api.user();
+    if (!result.ok || !user || user.id !== asked) return false;
+    data = result.data;
+    dataOwner = asked;
+    farm.setCrops(data.crops, data.now);
+    return true;
+  }
+  // The first visit lays out the starter and shows how it works
+  async function showData() {
+    let plan = data.arcology.draft || data.arcology.filed;
+    if (!plan) {
+      stateLine.textContent = COPY.arcologyStarting;
+      plan = await hooks.starter(data.arcology.seed);
+      if (plan && ownerNow()) hooks.api.saveArcologyDraft(plan);
+    } else if (!coreCellOf(plan) || needsPorts(plan)) {
+      // An older Arcology gets the Core and the new ports now, kept as the draft
+      stateLine.textContent = coreCellOf(plan) ? COPY.arcologyUpdatingPorts : COPY.arcologyAddingCore;
+      plan = await withCore(plan);
+      if (coreCellOf(plan) && !needsPorts(plan) && ownerNow()) {
+        hooks.api.saveArcologyDraft(plan);
+        data.arcology.draft = plan;
+      }
+    }
+    if (app.mode !== WORLD || !ownerNow()) return true;
+    if (!here()) install(plan);
+    if (!data.arcology.helpSeen) {
+      data.arcology.helpSeen = true;
+      openArcologyHelp({ onClose: () => hooks.api.arcologySeen() });
+    }
+    return true;
+  }
+  const loads = sharedLoad(readData, showData);
+  // A shown load always ends with the plan on the plinth, even behind a quiet one
   async function load({ show = true } = {}) {
-    if (loading) return loading;
-    loading = (async () => {
-      if (show) stateLine.textContent = COPY.arcologyLoading;
-      const result = await hooks.api.arcology();
-      if (!result.ok) {
-        stateLine.textContent = COPY.arcologyLoadFailed;
-        return;
-      }
-      const first = !data;
-      data = result.data;
-      farm.setCrops(data.crops, data.now);
-      if (!show) return;
-      let plan = data.arcology.draft || data.arcology.filed;
-      if (!plan) {
-        stateLine.textContent = COPY.arcologyStarting;
-        plan = await hooks.starter(data.arcology.seed);
-        if (plan) hooks.api.saveArcologyDraft(plan);
-      } else if (!coreCellOf(plan) || needsPorts(plan)) {
-        // An older Arcology gets the Core and the new ports now, kept as the draft
-        stateLine.textContent = coreCellOf(plan) ? COPY.arcologyUpdatingPorts : COPY.arcologyAddingCore;
-        plan = await withCore(plan);
-        if (coreCellOf(plan) && !needsPorts(plan)) {
-          hooks.api.saveArcologyDraft(plan);
-          data.arcology.draft = plan;
-        }
-      }
-      if (app.mode !== WORLD) return;
-      if (first || app.world !== WORLD) install(plan);
-      if (!data.arcology.helpSeen) {
-        data.arcology.helpSeen = true;
-        openArcologyHelp({ onClose: () => hooks.api.arcologySeen() });
-      }
-    })();
+    if (!show) return loads.quiet();
+    loading = true;
+    stateLine.textContent = COPY.arcologyLoading;
     try {
-      await loading;
+      if (!(await loads.shown())) stateLine.textContent = COPY.arcologyLoadFailed;
     } finally {
-      loading = null;
+      loading = false;
       render();
     }
   }
@@ -552,7 +577,7 @@ export function setupArcology(app, hooks) {
 
   // File plans: the browser's happiness goes with them; the server checks the rest and gives notices
   async function file() {
-    if (filing) return;
+    if (filing || !ownScene('filing')) return;
     const plan = currentPlan();
     const isFresh = (given) => !!given && given.puzzle === app.puzzle && layoutDiff(given.layout, plan) === null;
     let report = hooks.residents.report();
@@ -628,7 +653,7 @@ export function setupArcology(app, hooks) {
     if (!data || !data.arcology.filed || !(await confirmAt(revertButton, COPY.arcologyConfirmRevert, COPY.arcologyRevert))) return;
     message = '';
     install(await withCore(data.arcology.filed));
-    hooks.api.saveArcologyDraft(currentPlan());
+    if (ownScene('revert')) hooks.api.saveArcologyDraft(currentPlan());
   }
 
   // Skin drawer: saved designs of the same family and footprint, plus Default
@@ -728,8 +753,11 @@ export function setupArcology(app, hooks) {
     if (!entered) query('#buildDrawer').open = true;
     entered = true;
     // A parked Arcology comes back as it was, undo included
-    if (!data) load();
-    else if (!hooks.puzzleUi.showWorld(WORLD)) install(data.arcology.draft || data.arcology.filed);
+    // Until the plan is on the plinth the Arcology shows its own empty plinth, never the last screen's build
+    if (!data || !puzzle || !ownerNow()) {
+      hooks.puzzleUi.holdWorld(WORLD, arcologyPlinth());
+      load();
+    } else if (!hooks.puzzleUi.showWorld(WORLD)) install(data.arcology.draft || data.arcology.filed);
     else if (ownedStale && here()) takeOwned();
     // A parked world takes a design picked in the Collection now
     if (pendingSkin && here()) {
@@ -759,6 +787,7 @@ export function setupArcology(app, hooks) {
     if (id === owner) return;
     owner = id;
     data = null;
+    dataOwner = null;
     puzzle = null;
     entered = false;
   });
@@ -799,7 +828,7 @@ export function setupArcology(app, hooks) {
   // A grown "?" seedling: the server checks the recipe and rolls the chance; found crops go in the Field Journal
   let claiming = false;
   async function claim(instance, index) {
-    if (!here() || !data || claiming || instance.pid === undefined) return null;
+    if (!here() || !data || claiming || instance.pid === undefined || !ownScene('crop claim')) return null;
     claiming = true;
     clearTimeout(saveTimer);
     const plan = currentPlan();

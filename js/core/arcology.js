@@ -48,6 +48,16 @@ export function coreInstance(cell = ARCOLOGY_CORE.cell) {
   return { ...variant, id: ARCOLOGY_CORE.id, x: cell[0], y: cell[1], z: 0, rot: ARCOLOGY_CORE.rot };
 }
 export const isCore = (instance) => !!instance && !!instance.hub;
+// Why the scene on show is not this player's loaded Arcology plan, or null
+export function sceneProblem({ mode, world, shown, own, modules, user, owner, seed }) {
+  if (!user) return 'signed out';
+  if (owner !== user) return `plan loaded for account ${owner}, signed in as ${user}`;
+  if (mode !== 'arcology' || world !== 'arcology') return `screen is ${mode} with world ${world}`;
+  if (!own || shown !== own) return 'the puzzle on show is not the loaded Arcology plan';
+  if (own.id !== 'arcology' || own.seed !== arcologySeedText(seed)) return 'the plan on show has another seed';
+  if (!Array.isArray(modules) || modules.filter(isCore).length !== 1) return 'the scene has no Arcology Core';
+  return null;
+}
 // Cell of a plan's Core; plans from before the Core have none
 export const coreCellOf = (plan) => (plan && Array.isArray(plan.core) ? plan.core : null);
 

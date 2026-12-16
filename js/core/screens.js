@@ -47,3 +47,18 @@ export function runListeners(listeners, value) {
 
 // True when a held Daily is not today's
 export const staleDaily = (game, today) => !!game && !!game.date && game.date !== today;
+
+// Quiet and shown loads share one read; a shown load always runs its show step
+export function sharedLoad(read, showStep) {
+  let reading = null;
+  let showing = null;
+  const quiet = () => {
+    if (!reading) reading = Promise.resolve().then(read).finally(() => { reading = null; });
+    return reading;
+  };
+  const shown = () => {
+    if (!showing) showing = quiet().then((ok) => (ok ? showStep() : ok)).finally(() => { showing = null; });
+    return showing;
+  };
+  return { quiet, shown };
+}
