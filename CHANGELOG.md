@@ -2,6 +2,18 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.25 (Dec 15, 2026)
+
+- The Arcology shows how many residents have changed since your last filing, beside File plans. A resident card no longer keeps an old result after a move.
+- Perk values now roll evenly across their whole range, ends included.
+- Joined planters, farm plots and hydroponic beds report water and power for the whole bed.
+- In the Arcology, a served resident whose dream is met pays extra rent: Common 2, Rare 3, Landmark 5, Exotic 7.
+- Arcology solar and wind gain 10% of their own output for each floor above the plinth, up to 50%.
+- Bridge planters are wider, with wooden end walls that carry the water inlet, round line pipes, and rims and splits that vary from row to row.
+- Moving between the title, the tabs, lessons and sign in always lands on the right screen. Starting a lesson over the Arcology no longer leaves the Puzzle tab stuck.
+- The Daily loads quickly just after midnight, because spare puzzles are now built separately.
+- From tomorrow's Daily on, an Extra water or Extra power want no longer counts against the basic need. Six future Dailies were rebuilt for this.
+
 ## 0.4.24 (Dec 14, 2026)
 
 - A resident's water and power now come from the same figures as their home's. An "Extra water" or "Extra power" want no longer counts against the basic need, so a fully supplied home supplies everyone in it. A real shortfall shows its own figure, such as 0.75 of 1.
