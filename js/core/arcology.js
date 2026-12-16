@@ -1,5 +1,5 @@
 import {
-  ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
+  ARCOLOGY_RENT, ARCOLOGY_DREAM_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
@@ -101,9 +101,12 @@ export function rentOf(rarity, { half = false, perk = null, mods = null } = {}) 
 // Residents a filing found unhappy, by plan key; they pay half rent until a later filing finds them happy
 export const unhappyKeys = (facts) => new Set(Object.entries(facts && typeof facts === 'object' ? facts : {}).filter(([, entry]) => entry && entry.happy === false).map(([key]) => key));
 
-// Capacity: base allowance plus rent from each deployed resident (a rarity, or {rarity, half, perk})
+// Extra rent while a resident's dream is met, by rarity
+export const dreamRentOf = (rarity) => ARCOLOGY_DREAM_RENT[rarity] ?? ARCOLOGY_DREAM_RENT[DEFAULT_RESIDENT_RARITY];
+
+// Capacity: base allowance plus rent from each deployed resident (a rarity, or {rarity, half, perk, dream})
 export function capacityOf(payers) {
-  const rent = payers.reduce((sum, payer) => sum + (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer)), 0);
+  const rent = payers.reduce((sum, payer) => sum + (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer) + (payer.dream ? dreamRentOf(payer.rarity) : 0)), 0);
   return { base: ARCOLOGY_BASE_BRICKS, rent, total: ARCOLOGY_BASE_BRICKS + rent };
 }
 
@@ -332,7 +335,8 @@ export function cleanPlan(raw) {
 // Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, half, perk, perks}, previous facts
 // Returns the problems, Bricks used and capacity, with the perk effects and the Bricks breakdown
 // served: keys whose water and power are met, the only ones paying rent; none given counts every resident
-export function planProblems(plan, { groups, residents, previous = {}, served = null }) {
+// dreamed: keys whose dream is met, who pay the dream bonus too
+export function planProblems(plan, { groups, residents, previous = {}, served = null, dreamed = null }) {
   const problems = [];
   const left = new Map(groups.map((group) => [group.key, group.copies]));
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
@@ -368,7 +372,7 @@ export function planProblems(plan, { groups, residents, previous = {}, served = 
   // Wards and packed rooms add room; wards take Commons only
   for (const [home, { variant, rarities }] of room) if (!homeFits({ ...variant, id: home }, rarities, effects.homes)) problems.push('home-full');
   const bricks = bricksBreakdown(plan.pieces, groups, effects);
-  const capacity = capacityOf(deployed.filter((key) => !served || served.has(key)).map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null })));
+  const capacity = capacityOf(deployed.filter((key) => !served || served.has(key)).map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null, dream: !!dreamed && dreamed.has(key) })));
   if (bricks.used > capacity.total) problems.push('over-bricks');
   return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks };
 }
@@ -383,7 +387,7 @@ export const servedBy = (evaluation) => !!evaluation && evaluation.needs.every((
 export function residentFacts(evaluation, segments) {
   const asked = evaluation.needs.length + evaluation.wants.length;
   const met = evaluation.needs.filter((need) => need.met).length + evaluation.wants.filter((want) => want.met).length;
-  const facts = { asked, met, hates: evaluation.hates.filter((hate) => hate.triggered).length, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)) };
+  const facts = { asked, met, hates: evaluation.hates.filter((hate) => hate.triggered).length, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)), ...(evaluation.dream ? { dream: !!evaluation.dream.met } : {}) };
   // With effects: the boost and whether every want was met (Landlord)
   if (evaluation.boost === undefined) return facts;
   return { ...facts, boost: Math.max(-HAPPY_BOOST_MAX, Math.min(HAPPY_BOOST_MAX, evaluation.boost)), wants: evaluation.wants.every((want) => want.met) };
@@ -397,6 +401,9 @@ export function cleanFacts(raw) {
   // needs: water and power met; filings from before it leave it out
   if (raw.needs !== undefined && typeof raw.needs !== 'boolean') return null;
   const needs = raw.needs === undefined ? {} : { needs: raw.needs };
+  // dream: whether a resident's dream was met, for the dream rent; residents without one leave it out
+  if (raw.dream !== undefined && typeof raw.dream !== 'boolean') return null;
+  if (raw.dream !== undefined) needs.dream = raw.dream;
   if (raw.boost === undefined && raw.wants === undefined) return { asked, met, hates, happy, segments, ...needs };
   const boost = raw.boost === undefined ? 0 : raw.boost;
   if (!Number.isFinite(boost) || Math.abs(boost) > HAPPY_BOOST_MAX) return null;

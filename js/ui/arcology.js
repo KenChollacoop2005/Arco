@@ -9,7 +9,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, clearAllCheck, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
-  planEffects, bricksBreakdown, effectsSpec, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth,
+  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
@@ -109,10 +109,15 @@ export function setupArcology(app, hooks) {
     const plan = { pieces: layout.pieces, residents: Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null)), core: coreCell };
     return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts(), { unlimited: !!test && test.unlimited }) };
   }
-  // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects
-  const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null });
   // Only residents with water and power met at home pay rent, filed or not
   const served = (record) => servedBy(hooks.residents.evaluation(record.id));
+  // A housed resident's dream met now, for the dream rent
+  const dreamMet = (record) => {
+    const evaluation = record.home === null ? null : hooks.residents.evaluation(record.id);
+    return !!evaluation && !!evaluation.dream && !!evaluation.dream.met;
+  };
+  // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects, the dream bonus
+  const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null, dream: dreamMet(record) });
   const capacity = (records = hooks.residents.list()) => {
     const { effects } = effectsFor(records);
     return capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
@@ -416,6 +421,7 @@ export function setupArcology(app, hooks) {
     for (const record of records) {
       row(fill(COPY.arcologyRentLine, { name: record.name }), rentText(record, effects));
       if (payerOf(record).half) rows.lastChild.title = COPY.arcologyHalfRentNote;
+      if (served(record) && dreamMet(record)) row(fill(COPY.arcologyDreamRentLine, { name: record.name }), `+${bricksText(dreamRentOf(rarityOf(record)))}`);
     }
     row(COPY.arcologyCapacity, bricksText(cap.total), true);
     // Perk discounts per piece, extra Bricks, then the Foreman's share off the basic total
@@ -519,7 +525,7 @@ export function setupArcology(app, hooks) {
     const used = bricksNow(moved).used;
     if (used <= after.total) return false;
     const payer = payerOf(record, effectsFor().effects);
-    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(payer.rarity, payer)), used: bricksText(used), total: bricksText(after.total) }));
+    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(rentOf(payer.rarity, payer) + (payer.dream ? dreamRentOf(payer.rarity) : 0)), used: bricksText(used), total: bricksText(after.total) }));
     return true;
   }
 
@@ -578,7 +584,8 @@ export function setupArcology(app, hooks) {
       const key = residentKey(entry.id);
       return [key, { ...payerOf({ ...entry.record, rarity: entry.rarity, id: key }), ...spec[key] }];
     }));
-    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)) });
+    const dreamed = new Set(report.evaluations.filter((evaluation) => evaluation.dream && evaluation.dream.met).map((evaluation) => evaluation.id));
+    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)), dreamed });
     if (local.problems.length > 0) {
       say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
       return;

@@ -52,7 +52,7 @@ export function verifyFiling(row, residentRows, pieceRows, designs = {}) {
   const report = scored.evaluations.map((evaluation) => {
     const scoredFacts = { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) };
     const claimed = claims[evaluation.id] || null;
-    const fields = [...FACT_FIELDS, ...(claimed && claimed.boost !== undefined ? ['boost'] : []), ...(claimed && claimed.needs !== undefined ? ['needs'] : [])];
+    const fields = [...FACT_FIELDS, ...(claimed && claimed.boost !== undefined ? ['boost'] : []), ...(claimed && claimed.needs !== undefined ? ['needs'] : []), ...(claimed && claimed.dream !== undefined ? ['dream'] : [])];
     const same = !!claimed && fields.every((field) => claimed[field] === scoredFacts[field]);
     // Would the true facts have given a notice the claim avoided
     const owed = !staysOn(byKey.get(evaluation.id).temperament, scoredFacts) && !!claimed && staysOn(byKey.get(evaluation.id).temperament, claimed);

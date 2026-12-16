@@ -910,6 +910,7 @@ export const COPY = {
   arcologyBreakdownTitle: 'Where the Bricks come from',
   arcologyBase: 'Base allowance',
   arcologyRentLine: 'Rent, {name}',
+  arcologyDreamRentLine: 'Dream bonus, {name}', // draft
   arcologyCapacity: 'Capacity',
   arcologyUsed: 'Used',
   arcologyCostsTitle: 'Basic pieces',

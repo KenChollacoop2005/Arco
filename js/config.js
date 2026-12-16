@@ -637,6 +637,7 @@ export const REWARD_SEED_MAX = 4294967295; // reward seeds are 32 bit
 
 // Arcology (0.4, Run F3): every value below is a draft for Ken to tune
 export const ARCOLOGY_RENT = { common: 8, rare: 12, landmark: 18, exotic: 28 }; // draft: Bricks of capacity a deployed resident adds
+export const ARCOLOGY_DREAM_RENT = { common: 2, rare: 3, landmark: 5, exotic: 7 }; // draft: extra Bricks of rent while a housed resident's dream is met (Arcology only)
 export const ARCOLOGY_HALF_RENT = 0.5; // draft: share of rent paid while unhappy at the last filing
 export const ARCOLOGY_RENT_PERK_STEP = 0; // draft: rent share moved per rent perk size; 0 until perks are tuned
 export const ARCOLOGY_RENT_PERK_LIMIT = 0.25; // most a perk moves rent, either way

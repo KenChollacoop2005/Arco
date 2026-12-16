@@ -784,7 +784,9 @@ async function filePlans(request, env) {
   const claims = body.facts && typeof body.facts === 'object' ? body.facts : {};
   // Rent only from residents whose water and power are met; older clients leave the fact out
   const served = new Set(Object.entries(claims).filter(([, fact]) => fact && fact.needs !== false).map(([key]) => key));
-  const checked = planProblems(plan, { ...context, served });
+  // Dream rent only for residents whose dream the browser found met
+  const dreamed = new Set(Object.entries(claims).filter(([, fact]) => fact && fact.dream === true).map(([key]) => key));
+  const checked = planProblems(plan, { ...context, served, dreamed });
   if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
   const facts = Object.fromEntries(checked.deployed.map((key) => [key, cleanFacts(claims[key])]));
   if (Object.values(facts).some((entry) => !entry)) throw new Refusal(400, 'bad-facts');
