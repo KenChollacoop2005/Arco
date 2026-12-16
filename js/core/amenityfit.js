@@ -82,6 +82,10 @@ export const RAIL_JOIN_FOOT = 128; // first of four bits: a flight's foot railin
 export const RAIL_BANDS = [3, 1]; // arch local side of each railing band: low y, high y
 // Join bit for an end (0 high x, 1 low x) and a band (0 low y, 1 high y)
 export const railJoinBit = (endIndex, bandIndex, foot) => (foot ? RAIL_JOIN_FOOT : RAIL_JOIN) << (endIndex * 2 + bandIndex);
+export const RAIL_RING = 2048; // first of two bits: this arch draws the railing ring round a support two or more arches share, high end then low
+export const RAIL_RING_OPEN = 8192; // first of eight bits: the ring's open local sides, four per end, where an arch arrives
+// Ring opening bit for an end and a local side of the support cell
+export const ringOpenBit = (endIndex, side) => RAIL_RING_OPEN << (endIndex * 4 + side);
 
 const sameStep = (first, second) => first[0] === second[0] && first[1] === second[1];
 
@@ -126,17 +130,53 @@ function railJoins(world, instance) {
   return bits;
 }
 
-// Railing bits of a bridge arch: an end runs on where its support's roof is clear at deck level
-function bridgeRail(world, instance) {
-  let bits = BRIDGE_RAIL;
+// Cells just past an arch's end on its floor: local end side 0 high x, 2 low x
+function pastEnd(instance, local) {
   const cells = instanceCells(instance);
   const own = new Set(cells.map(([x, y]) => x + ',' + y));
-  for (const [local, bit] of RAIL_ENDS) {
-    const [stepX, stepY] = SIDES[(local + instance.rot) & 3];
-    const beyond = cells.filter(([x, y]) => !own.has(x + stepX + ',' + (y + stepY))).map(([x, y]) => [x + stepX, y + stepY]);
-    const level = instance.z + instance.h;
-    if (beyond.every(([x, y]) => moduleAt(world, x, y, level - 1) && !moduleAt(world, x, y, level))) bits |= bit;
+  const [stepX, stepY] = SIDES[(local + instance.rot) & 3];
+  return cells.filter(([x, y]) => !own.has(x + stepX + ',' + (y + stepY))).map(([x, y]) => [x + stepX, y + stepY]);
+}
+
+// An end runs on where its support's roof is clear at deck level
+const runsOn = (world, instance, local) => pastEnd(instance, local).every(([x, y]) => moduleAt(world, x, y, instance.z + instance.h - 1) && !moduleAt(world, x, y, instance.z + instance.h));
+
+// Bridge arches whose railed ends run on over one support cell, as {arch, local end side, world step from the arch to the cell}
+function arrivals(world, [x, y], level, bridges) {
+  const found = [];
+  for (const [stepX, stepY] of SIDES) {
+    const arch = moduleAt(world, x - stepX, y - stepY, level - 1);
+    if (!arch || arch.family !== ARCH_FAMILY || arch.z + arch.h !== level || !bridges || !(bridges.get(arch.id) || {}).bridge) continue;
+    for (const [local] of RAIL_ENDS) {
+      const [endX, endY] = SIDES[(local + arch.rot) & 3];
+      if (endX !== stepX || endY !== stepY) continue;
+      const past = pastEnd(arch, local);
+      if (past.length === 1 && past[0][0] === x && past[0][1] === y && runsOn(world, arch, local)) found.push({ arch, local, step: [stepX, stepY] });
+    }
   }
+  return found;
+}
+
+// Railing bits of a bridge arch: an end runs on where its support's roof is clear at deck level
+// Where two or more bridge arches run on over one support cell, none runs on; the lowest id draws one ring with an opening per arch
+function bridgeRail(world, instance, bridges = null) {
+  let bits = BRIDGE_RAIL;
+  RAIL_ENDS.forEach(([local, bit], endIndex) => {
+    if (!runsOn(world, instance, local)) return;
+    const past = pastEnd(instance, local);
+    const shared = past.length === 1 ? arrivals(world, past[0], instance.z + instance.h, bridges) : [];
+    if (shared.length < 2) {
+      bits |= bit;
+      return;
+    }
+    if (shared.some((entry) => entry.arch.id < instance.id)) return;
+    bits |= RAIL_RING << endIndex;
+    // Each arriving arch opens the side of the cell it comes from, in this arch's own frame
+    for (const { step } of shared) {
+      const side = [0, 1, 2, 3].find((each) => SIDES[(each + instance.rot) & 3][0] === -step[0] && SIDES[(each + instance.rot) & 3][1] === -step[1]);
+      bits |= ringOpenBit(endIndex, side);
+    }
+  });
   return bits | railJoins(world, instance);
 }
 
@@ -149,7 +189,7 @@ export function fitAmenity(world, instance, bridges = null) {
     // Pipes over the stream keep off faces with a neighbour on the arch's floor
     const trim = av === ARCH_OVER_WATER ? trimOf(world, instance, instance.z) : 0;
     const status = bridges ? bridges.get(instance.id) : null;
-    const br = !bridges ? instance.br || 0 : status && status.bridge ? bridgeRail(world, instance) : 0;
+    const br = !bridges ? instance.br || 0 : status && status.bridge ? bridgeRail(world, instance, bridges) : 0;
     if (av === (instance.av || 0) && trim === (instance.trim || 0) && br === (instance.br || 0)) return instance;
     const fitted = { ...instance, av, trim, br };
     if (!av) delete fitted.av;

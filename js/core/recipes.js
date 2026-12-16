@@ -14,7 +14,7 @@ import { gardenDecor } from './gardendecor.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
-import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW, railJoinBit } from './amenityfit.js';
+import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW, RAIL_RING, railJoinBit, ringOpenBit } from './amenityfit.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const CUT_OVER_MM = 1; // cut overshoot past a face
@@ -269,6 +269,29 @@ export function bridgeRails(kit) {
       return sum + x * nextY - nextX * y;
     }, 0);
     kit.add('concreteStub', prismZ(area < 0 ? outline.reverse() : outline, kit.H - SINK_MM, kit.H + CLIMB_RAIL_MM));
+  });
+  // One railing ring round a support two or more arches share: a bar on each side no arch arrives at, corners mitred
+  [0, 1].forEach((endIndex) => {
+    if (!(bits & (RAIL_RING << endIndex))) return;
+    const center = [endIndex === 0 ? kit.W + CELL_MM / 2 : -CELL_MM / 2, kit.D / 2];
+    const half = CELL_MM / 2;
+    const open = (side) => (bits & ringOpenBit(endIndex, side & 3)) !== 0;
+    const LOCAL = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    const [outer, inner] = [half - kit.inset, half - kit.inset - THIN_MM];
+    for (let side = 0; side < 4; side++) {
+      const [normal, tangent] = [LOCAL[side], LOCAL[(side + 1) & 3]];
+      const at = (out, along) => [center[0] + normal[0] * out + tangent[0] * along, center[1] + normal[1] * out + tangent[1] * along];
+      const piece = (from, to) => kit.add('concreteStub', prismZ([at(outer, from[0]), at(outer, to[0]), at(inner, to[1]), at(inner, from[1])], kit.H - SINK_MM, kit.H + CLIMB_RAIL_MM));
+      const nextOpen = (sign) => open(side + (sign > 0 ? 1 : 3));
+      if (!open(side)) {
+        // A closed side: corner to corner, mitred beside another bar, run to the cell edge beside an opening
+        const end = (sign) => (nextOpen(sign) ? [sign * half, sign * half] : [sign * outer, sign * inner]);
+        piece(end(-1), end(1));
+        continue;
+      }
+      // Between two openings: a short mitred piece from the corner to the edge on each side joins the two arches' railings
+      for (const sign of [-1, 1]) if (nextOpen(sign)) piece([sign * outer, sign * inner], [sign * half, sign * half]);
+    }
   });
 }
 

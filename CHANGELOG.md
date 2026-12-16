@@ -8,6 +8,7 @@ One entry per version. The last number goes up for a run of fixes, the middle on
 - A resident housed in the Arcology shows whether each perk is at work on their Collection card, instead of "Perks work only in the Arcology".
 - Puzzle resident cards show water and power as covered or not covered again, instead of small per-resident figures. Scoring is unchanged.
 - Bridge planter beds are built from stacked planks with corner posts, the odd crate side, battens, straps and nail heads, and each bed slants a little. Each side of a row has its own soil level. Bigger clutter turns up on the walkway now and then (a fertiliser sack, a seed box, a dirt pile, a plank stack, a watering can), always leaving half the walkway clear. The water inlet sits in the middle of its bed's end wall, half way up.
+- Where two, three or four bridge arches meet on one block, their railings join in one ring round its top with an opening for each arch, instead of overlapping.
 
 ## 0.4.26 (Dec 16, 2026)
 
