@@ -235,3 +235,28 @@ test('condition text: the description alone, plus "The highlighted piece counts.
   const needs = body.querySelector('.need-chips').querySelectorAll('.line-reason').map((reason) => reason.textContent);
   assert.deepEqual(needs, [`${COPY.needWater}: ${COPY.traitDetails['need:water']}`]);
 });
+
+// Ken, Run T6C step 3: rarity under the name; half rent in the panel with its reason, never on the drawer card
+test('resident panel: a rarity tag, and half rent in the warning colour with why; the drawer card shows only the figure', async () => {
+  const { halfReason } = await import('../js/core/arcology.js');
+  const body = document.createElement('div');
+  renderResidentDetail(body, record('o1', 'rare', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+8 Bricks', half: COPY.halfRentWhy.dream, perks: [], supply: null } });
+  const tag = body.querySelector('.resident-title .rarity-tag');
+  assert.equal(tag.dataset.rarity, 'rare');
+  assert.equal(tag.textContent, COPY.rarityNames.rare);
+  assert.ok(body.querySelector('.resident-rent').classList.contains('is-half'));
+  assert.equal(body.querySelector('.resident-half-why').textContent, `Half rent: ${COPY.halfRentWhy.dream}`);
+  const full = document.createElement('div');
+  renderResidentDetail(full, record('o2', 'common', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+4 Bricks', half: null, perks: [], supply: null } });
+  assert.ok(!full.querySelector('.resident-rent').classList.contains('is-half'));
+  assert.equal(full.querySelector('.resident-half-why'), null);
+  const card = cardsOf([record('o1', 'rare', 1001)], () => ({ rent: '+8 Bricks', half: COPY.halfRentWhy.dream, perks: [] }))[0];
+  assert.equal(card.querySelector('.card-rent').textContent, COPY.residentRent.replace('{rent}', '+8 Bricks'), 'no "half" on the card');
+  // The reason comes from the last filing's facts alone
+  assert.equal(halfReason({ asked: 5, met: 5, hates: 0, happy: false, wants: true, needs: true }), 'dream', 'Jonas Hall, Dec 14');
+  assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false, wants: true, needs: false }), 'need');
+  assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false, wants: false, needs: true }), 'want');
+  assert.equal(halfReason({ asked: 5, met: 5, hates: 1, happy: false, wants: true, needs: true }), 'hate');
+  assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false }), 'needwant', 'older filings');
+  assert.equal(halfReason({ asked: 5, met: 5, hates: 0, happy: true }), null);
+});

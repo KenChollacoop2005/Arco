@@ -1,4 +1,4 @@
-import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, planEffects, coreCellOf, planSkinIds } from '../../js/core/arcology.js';
+import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, halfReason, planEffects, coreCellOf, planSkinIds } from '../../js/core/arcology.js';
 import { perksOfRow } from '../../js/core/perks.js';
 import { luckShares } from '../../js/core/rewards.js';
 import { designOf } from '../../js/core/owned.js';
@@ -35,9 +35,11 @@ export function arcologyView(row, residentRows) {
   const live = new Set(residentRows.map((entry) => residentKey(entry.id)));
   const facts = parsed(row.facts) || {};
   const halfRent = [...unhappyKeys(facts)].filter((key) => live.has(key));
+  // Why each is on half rent, read from the same facts
+  const halfWhy = Object.fromEntries(halfRent.map((key) => [key, halfReason(facts[key])]));
   // Residents whose last filing met every want, for the Landlord's condition
   const wantsMet = Object.entries(facts).filter(([key, entry]) => live.has(key) && entry && entry.wants === true).map(([key]) => key);
-  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, wantsMet, helpSeen: !!row.help_seen };
+  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, halfWhy, wantsMet, helpSeen: !!row.help_seen };
 }
 
 // Saved designs a plan's skins name, as {id: design}

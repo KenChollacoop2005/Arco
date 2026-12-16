@@ -112,6 +112,17 @@ export function rentOf(rarity, { half = false, perk = null, mods = null } = {}) 
 // Residents a filing found unhappy, by plan key; they pay half rent until a later filing finds them happy
 export const unhappyKeys = (facts) => new Set(Object.entries(facts && typeof facts === 'object' ? facts : {}).filter(([, entry]) => entry && entry.happy === false).map(([key]) => key));
 
+// Why a filing found a resident unhappy, from its facts alone: a need, a want, a hate, else the dream
+export function halfReason(entry) {
+  if (!entry || entry.happy !== false) return null;
+  if (entry.needs === false) return 'need';
+  if (entry.wants === false) return 'want';
+  // Older filings count needs and wants together
+  if (entry.met < entry.asked) return entry.needs === true ? 'want' : 'needwant';
+  if (entry.hates > 0) return 'hate';
+  return 'dream';
+}
+
 // Extra rent while a resident's dream is met, by rarity
 export const dreamRentOf = (rarity) => ARCOLOGY_DREAM_RENT[rarity] ?? ARCOLOGY_DREAM_RENT[DEFAULT_RESIDENT_RARITY];
 

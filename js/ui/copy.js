@@ -901,6 +901,8 @@ export const COPY = {
   arcologyOwnedPrice: '{perCell} a cell',
   arcologyOwnedPriceBase: '{base} plus {perCell} a cell',
   arcologyHalfRent: '{rent}, half',
+  halfRentLine: 'Half rent: {why}', // draft: under a halved rent in the resident panel
+  halfRentWhy: { need: 'water or power was short at the last filing', want: 'a want was not met at the last filing', needwant: 'a need or want was not met at the last filing', hate: 'something they hate was near at the last filing', dream: 'their dream was not met at the last filing', unknown: 'unhappy at the last filing' }, // draft: why rent is halved, from the last filing
   arcologyHalfRentNote: 'Unhappy at the last filing, so half rent until a filing finds them happy',
   arcologyNoBricks: 'Needs {cost}, {spare} spare',
   arcologyOwnedEmpty: `No owned pieces yet. Open a ${DELIVERY} in the Collection.`,

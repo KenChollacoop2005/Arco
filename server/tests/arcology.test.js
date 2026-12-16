@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
-import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf } from '../../js/core/arcology.js';
+import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf, halfReason } from '../../js/core/arcology.js';
 import { easternMidnightAfter } from '../../js/core/daily.js';
 import { variantKey } from '../../js/core/grid.js';
 import { pieceVariant, designOf } from '../../js/core/owned.js';
@@ -120,7 +120,10 @@ test('filing: copies owned, Bricks within capacity (owned pieces included), resi
   const full = { pieces: [...home, at(owned, 9), ...roomy], residents: { [residentKey(resident)]: PIECE_ID_BASE } };
   const meh = { ...goodFacts, happy: false };
   assert.equal((await file(full, { [residentKey(resident)]: meh })).status, 200, 'rent was full at this filing');
-  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.halfRent, [residentKey(resident)]);
+  const view = (await call(env, 'GET', '/arcology', { token })).body.arcology;
+  assert.deepEqual(view.halfRent, [residentKey(resident)]);
+  // Run T6C: and why, from the same facts
+  assert.deepEqual(view.halfWhy, { [residentKey(resident)]: halfReason(meh) });
   assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).body.error, 'over-bricks', 'half rent now');
   const cut = ARCOLOGY_RENT.common - rentOf('common', { half: true });
   const smaller = { ...full, pieces: full.pieces.slice(0, full.pieces.length - cut) };

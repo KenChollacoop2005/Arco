@@ -135,11 +135,18 @@ export function setupArcology(app, hooks) {
     return capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
   };
   // The card shows the whole rent, dream bonus in; the breakdown lists the bonus on its own line
-  const rentText = (record, effects, { withDream = false } = {}) => {
+  // marked: the breakdown says half after the figure; cards show it on the panel instead
+  const rentText = (record, effects, { withDream = false, marked = true } = {}) => {
     if (!served(record)) return COPY.arcologyNoRentYet;
     const payer = payerOf(record, effects);
     const text = `+${bricksText(withDream ? payerRent(payer) : rentOf(payer.rarity, payer))}`;
-    return payer.half ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
+    return payer.half && marked ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
+  };
+  // Why a resident is on half rent, from the last filing; null when they pay in full
+  const halfText = (record) => {
+    if (!served(record) || !payerOf(record).half) return null;
+    const why = (data.arcology.halfWhy || {})[record.id];
+    return COPY.halfRentWhy[why] || COPY.halfRentWhy.unknown;
   };
   // Tray card and drawer extras: rent while housed here, perk ids; effects once per resident list
   let cardEffects = { list: null, effects: null };
@@ -157,7 +164,7 @@ export function setupArcology(app, hooks) {
       return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
     });
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
-    return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true }) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
+    return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, half: record.home !== null ? halfText(record) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
   }
   // Perks of a resident housed in the stored plan, judged as the Arcology judges them; null when not housed or not loaded
   let storedPerks = { text: null, effects: null };
