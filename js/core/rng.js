@@ -69,3 +69,6 @@ export function randomSeedText() {
   }
   return text;
 }
+
+// A pick from a list that only grows at the end, as it stood in that era
+export const pickGrown = (rng, list, sizes, era = 0) => rng.pick(list.slice(0, sizes[Math.min(Math.max(era, 0), sizes.length - 1)]));

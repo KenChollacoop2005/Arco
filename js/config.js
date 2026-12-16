@@ -656,6 +656,8 @@ export const ARCOLOGY_OWNED_PRICE = {
 export const ARCOLOGY_BASE_BRICKS = 20; // draft: base allowance, the same for everyone
 export const ARCOLOGY_STARTER_SPARE = 2; // fewest Bricks the starter leaves spare
 export const ARCOLOGY_STARTER_LIMIT = ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SPARE; // most Bricks the starter may use
+export const LOOK_ERA = 1; // look lists as they stand now; raise when one grows
+export const LOOK_SPAN = 2 ** 32; // a stored look is era * span + its seed
 export const ARCOLOGY_BASIC = [
   { id: 'home', family: 'housing', fp: '1x1', h: 1, seed: 4101, ports: 3 },
   { id: 'studio', family: 'studio', fp: '1x1', h: 1, seed: 4102, ports: 3 },

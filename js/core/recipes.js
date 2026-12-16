@@ -1478,6 +1478,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   // Port spots of the plain body, for looks that dress them
   kit.ports = options.ports || [];
   kit.looked = look !== undefined;
+  // Look era: which entries of a growing look list this look may pick
+  kit.lookEra = worn.lk !== undefined ? worn.le || 0 : 0;
   kit.baseSeed = worn.seed;
   // Arcology basic looks only: an older group skin never draws a garden piece
   kit.basicLook = worn.lk !== undefined;

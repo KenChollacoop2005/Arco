@@ -260,7 +260,7 @@ export function setupArcology(app, hooks) {
   const withPlanLooks = (modules, pieces) => modules.map((instance) => {
     const piece = instance.id >= PIECE_ID_BASE ? pieces[instance.id - PIECE_ID_BASE] : null;
     if (!piece) return instance;
-    const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance) };
+    const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance, 0) };
     if (piece.pid !== undefined) looked.pid = piece.pid;
     return piece.skin ? dressed(looked, piece.skin) : looked;
   });

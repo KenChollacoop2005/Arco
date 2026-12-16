@@ -1,5 +1,5 @@
 import { box, prismX, prismY, cyl, octagon } from './kit.js';
-import { makeRng, mixSeed } from './rng.js';
+import { pickGrown } from './rng.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const BLOCK_MM = [3.2, 2.2, 2]; // cinder block length, width, height
@@ -56,7 +56,8 @@ const CISTERN_LIP_MM = [10.8, 2.2, 0.8]; // funnel lip outer radius, rise over t
 const CISTERN_BOARD_MM = [1.5, 0.14, 0.06]; // board pour height, seam height, seam depth
 const CISTERN_SPOUT_MM = [0.9, 7]; // overflow spout radius and height, on the east side
 const CISTERN_SIDES = 18; // tank facets
-const CISTERN_LIDS = ['funnel', 'funnel', 'flat', 'cone']; // top styles, by look
+const CISTERN_LOOKS = ['funnel', 'funnel', 'flat', 'cone', 'twin', 'basin', 'square', 'flat', 'cone']; // top styles; append only, never reorder
+const CISTERN_LOOK_SIZES = [4, 9]; // tops a look picks from, by its look era
 const CISTERN_FLAT_MM = [0.4, 0.9]; // flat lid overhang and thickness
 const CISTERN_HATCH_MM = [2.4, 0.5]; // hatch half size and rise on a flat lid
 const CISTERN_CONE_MM = [0.4, 2.6, 0.3]; // cone cap overhang, rise, top radius share
@@ -69,8 +70,7 @@ const CISTERN_STREAKS = [0, 4]; // rain streaks under the top, by look
 const CISTERN_STREAK_MM = [0.35, 0.05, [2, 4.5]]; // streak half width, stand-out, length range
 const CISTERN_DAMP_CHANCE = 0.5; // odds of a damp line round the tank foot
 const CISTERN_DAMP_MM = 1.4; // damp line height over the pad
-const CISTERN_OPEN_TOPS = ['funnel', 'twin', 'basin', 'square']; // open tops a funnel roll becomes, by look
-const CISTERN_OPEN_SALT = 0x6f70656e; // open top roll, apart from the tank's own rolls
+const CISTERN_OPEN_TOPS = ['funnel', 'twin', 'basin', 'square']; // the open tops
 const CISTERN_TRAY_TOP = 'funnel'; // the plain tray body always shows the open funnel
 const CISTERN_EAST_MM = 20.7; // nothing but the spout reaches past this east of the cell origin
 const TWIN_MM = [4, 4.75, 4.2]; // twin tank radius, centre offset west and east of the middle
@@ -320,12 +320,13 @@ function solararray(kit) {
   }
 }
 
-// Top style of a cistern look: the tray body is the funnel; a funnel roll becomes one of the open tops
-function cisternTop(kit, rolled) {
-  if (!kit.looked) return CISTERN_TRAY_TOP;
-  if (rolled !== 'funnel') return rolled;
-  return makeRng(mixSeed(kit.variant.seed >>> 0, CISTERN_OPEN_SALT)).pick(CISTERN_OPEN_TOPS);
+// Top style of a cistern look, from the tops its look era knew; the tray body is the funnel
+function cisternTop(kit) {
+  const rolled = pickGrown(kit.rng, CISTERN_LOOKS, CISTERN_LOOK_SIZES, kit.lookEra);
+  return kit.looked ? rolled : CISTERN_TRAY_TOP;
 }
+export const CISTERN_TOPS = CISTERN_LOOKS;
+export const CISTERN_TOP_SIZES = CISTERN_LOOK_SIZES;
 export const CISTERN_OPEN = CISTERN_OPEN_TOPS;
 
 // Rain cistern: a squat board-formed concrete tank under a catch top, an overflow spout east
@@ -335,7 +336,7 @@ function cistern(kit) {
   kit.slab('concrete', kit.clear, 0, CISTERN_PAD_MM);
   const [radius, wallRange] = CISTERN_TANK_MM;
   const wall = kit.rng.range(...wallRange);
-  const lid = cisternTop(kit, kit.rng.pick(CISTERN_LIDS));
+  const lid = cisternTop(kit);
   kit.cisternTop = lid;
   if (lid === 'twin') twinTanks(kit, wall);
   else if (lid === 'basin') settlingBasin(kit);

@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM, LOOK_SPAN } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -61,7 +61,7 @@ export function plotLook(type, seed) {
 }
 
 // Look seed a placed basic piece shows: its render seed, a worn design's, its locked look, or none
-export const lookOf = (instance) => (instance.lk !== undefined ? instance.lk : Number.isInteger(instance.ws) ? instance.ws : Number.isInteger(instance.look) ? instance.look : null);
+export const lookOf = (instance) => (instance.lk !== undefined ? instance.lk : Number.isInteger(instance.ws) ? instance.ws : Number.isInteger(instance.look) ? instance.look % LOOK_SPAN : null);
 
 
 // Bed of a placed plot: inner half width and soil top, matching the body the recipe draws

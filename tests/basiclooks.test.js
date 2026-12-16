@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { basicPieces, bricksOfKey } from '../js/core/arcology.js';
-import { withLooks } from '../js/core/basiclooks.js';
+import { withLooks, stampLook, lookParts } from '../js/core/basiclooks.js';
 import { variantKey } from '../js/core/grid.js';
 import { variantMounts } from '../js/core/mounts.js';
 import { buildRecipe } from '../js/core/recipes.js';
@@ -50,7 +50,8 @@ test('a placed basic piece keeps the look of its first cell when moved, and a fr
   const first = build.place({ ...farm.variant, x: 1, y: 1, z: 0, rot: 0 });
   assert.ok(first.ok);
   const at11 = build.modules.find((instance) => instance.id === first.id);
-  assert.equal(at11.look, lookSeed({ ...farm.variant, x: 1, y: 1, z: 0 }));
+  // Run T6C: the stored look is today's look era over the seed of its first cell
+  assert.deepEqual(lookParts(at11.look), { lk: lookSeed({ ...farm.variant, x: 1, y: 1, z: 0 }), le: (await import('../js/config.js')).LOOK_ERA });
   const second = build.place({ ...farm.variant, x: 1, y: 2, z: 0, rot: 0 });
   const look12 = build.modules.find((instance) => instance.id === second.id).look;
   assert.notEqual(look12, at11.look, 'another cell, another look');
@@ -58,7 +59,8 @@ test('a placed basic piece keeps the look of its first cell when moved, and a fr
   assert.ok(build.move(second.id, { x: 1, y: 1, z: 0, rot: 0 }).ok);
   const moved = build.modules.find((instance) => instance.id === second.id);
   assert.equal(moved.look, look12, 'the look from 1,2 stays on at 1,1');
-  assert.equal(withLooks([moved])[0].lk, look12);
+  const shown = withLooks([moved])[0];
+  assert.deepEqual({ lk: shown.lk, le: shown.le }, lookParts(look12));
   assert.equal(withLooks([{ ...moved, skin: 'd', ws: 99 }])[0].lk, 99, 'a worn design still wins');
 });
 
@@ -117,7 +119,8 @@ test('Rain cistern tops: twin tanks, settling basin and square tank join the fun
   const plainPorts = JSON.stringify(variantMounts(entry.variant));
   const tray = buildRecipe(entry.variant);
   assert.equal(tray.kit.cisternTop, 'funnel', 'the tray body is the open funnel');
-  const cells = Array.from({ length: 400 }, (_, index) => ({ ...entry.variant, id: 1, x: index % 20, y: Math.floor(index / 20), z: 0, rot: 0 }));
+  // Run T6C: the new tops belong to pieces placed from that era on, so the cells are stamped as placed today
+  const cells = Array.from({ length: 400 }, (_, index) => ({ ...entry.variant, id: 1, x: index % 20, y: Math.floor(index / 20), z: 0, rot: 0 })).map((cell) => ({ ...cell, ...stampLook(cell) }));
   const looked = withLooks(cells);
   const seen = new Map();
   for (const instance of looked) {
@@ -147,4 +150,30 @@ test('Rain cistern tops: twin tanks, settling basin and square tank join the fun
   for (const top of [...CISTERN_OPEN, 'flat', 'cone']) assert.ok(seen.get(top) > 0, `${top} comes up`);
   const open = CISTERN_OPEN.reduce((sum, top) => sum + (seen.get(top) || 0), 0) / looked.length;
   assert.ok(open > 0.4 && open < 0.6, `open tops ${open}`);
+});
+
+// Ken, Run T6C: a look depends only on its stored seed and a look list that only grows at the end
+test('appending a look never changes an existing look; cisterns placed before the new tops keep their old top', async () => {
+  const { makeRng, pickGrown } = await import('../js/core/rng.js');
+  const { CISTERN_TOPS, CISTERN_TOP_SIZES } = await import('../js/core/salvage.js');
+  const { LOOK_ERA, LOOK_SPAN } = await import('../js/config.js');
+  const { cleanPlan } = await import('../js/core/arcology.js');
+  const grown = [...CISTERN_TOPS, 'new-top'];
+  const sizes = [...CISTERN_TOP_SIZES, grown.length];
+  for (let seed = 0; seed < 3000; seed++) {
+    const look = seed * 2654435761 >>> 0;
+    for (let era = 0; era <= LOOK_ERA; era++) assert.equal(pickGrown(makeRng(look), grown, sizes, era), pickGrown(makeRng(look), CISTERN_TOPS, CISTERN_TOP_SIZES, era), `seed ${look} era ${era}`);
+  }
+  // Looks stored before eras are era 0: only the tops the cistern had then
+  const entry = basicPieces().find((item) => item.id === 'cistern');
+  const old = Array.from({ length: 200 }, (_, index) => ({ ...entry.variant, id: 1, x: index % 20, y: Math.floor(index / 20), z: 0, rot: 0 })).map((cell) => ({ ...cell, ...stampLook(cell, 0) }));
+  const tops = new Set(withLooks(old).map((instance) => buildRecipe(instance).kit.cisternTop));
+  assert.deepEqual([...tops].sort(), [...new Set(CISTERN_TOPS.slice(0, CISTERN_TOP_SIZES[0]))].sort());
+  assert.deepEqual(lookParts(LOOK_ERA * LOOK_SPAN + 12345), { lk: 12345, le: LOOK_ERA });
+  // A plan keeps a stamped look through cleaning
+  const placed = { ...entry.variant, x: 0, y: 0, z: 0 };
+  const look = stampLook(placed).look;
+  assert.ok(look >= LOOK_SPAN);
+  const plan = cleanPlan({ pieces: [{ key: entry.key, cell: [0, 0, 0], rot: 0, look }], residents: {}, wires: null });
+  assert.equal(plan.pieces[0].look, look);
 });
