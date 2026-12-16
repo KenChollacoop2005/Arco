@@ -178,6 +178,23 @@ test('avatar: an owned resident brings its rarity for the frame; a Common, a str
   }
 });
 
+// Ken, Run T6C: the avatar keeps the resident's whole look, so an Exotic's design and an event mark come along from the owned row
+test('avatar: an owned Exotic brings its Exotic and event from the row; a stranger\'s row brings neither', async () => {
+  const env = makeEnv();
+  const player = await signUp(env, 'exotic_owner');
+  const other = await signUp(env, 'other_owner');
+  const add = (userId, rarity, data) => env.DB.db.prepare("INSERT INTO owned_residents (user_id, data, seed, rarity, source, temperament, status, acquired, origin) VALUES (?, ?, 1, ?, 'daily', 'threshold', 'collection', 1, ?) RETURNING id")
+    .get(userId, JSON.stringify({ v: 1, id: 'r1', name: 'Ada Vance', looks: 1234, ...data }), rarity, `test:${rarity}:${userId}:${JSON.stringify(data)}`).id;
+  const set = (avatar) => call(env, 'POST', '/account/avatar', { token: player.token, body: { avatar } });
+  const shown = async () => (await call(env, 'GET', `/profile?id=${player.user.playerId.replace('#', '')}`)).body.avatar;
+  await set({ looks: 1234, name: 'Ada Vance', owned: add(player.user.id, 'exotic', { exotic: 'mentor', event: 'winter' }) });
+  assert.deepEqual(await shown(), { looks: 1234, name: 'Ada Vance', rarity: 'exotic', exotic: 'mentor', event: 'winter' });
+  await set({ looks: 1234, name: 'Ada Vance', owned: add(player.user.id, 'common', { exotic: 'mentor' }) });
+  assert.deepEqual(await shown(), { looks: 1234, name: 'Ada Vance' }, 'only an Exotic carries an Exotic design');
+  await set({ looks: 1234, name: 'Ada Vance', owned: add(other.user.id, 'exotic', { exotic: 'mentor', event: 'winter' }) });
+  assert.deepEqual(await shown(), { looks: 1234, name: 'Ada Vance' }, 'a stranger\'s row');
+});
+
 test('midnight: yesterday\'s Daily is still ranked within the grace, then refused; a late result keeps the streak in order', async () => {
   const env = makeEnv();
   delete env.TEST_DATE;

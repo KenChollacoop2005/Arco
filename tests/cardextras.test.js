@@ -280,3 +280,17 @@ test('resident panel: a rarity tag, and half rent in the warning colour with why
   assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false }), 'needwant', 'older filings');
   assert.equal(halfReason({ asked: 5, met: 5, hates: 0, happy: true }), null);
 });
+
+// Ken, Run T6C: an equipped resident keeps the clothing their card shows (the Rare finish, an Exotic's design)
+test('an avatar is drawn in the same full look as its resident, finish and pattern included', async () => {
+  const { avatarFigure } = await import('../js/core/avatar.js');
+  const { makeResidentFigure, figureParams } = await import('../js/core/figure.js');
+  const patterned = Array.from({ length: 400 }, (_, index) => index + 1).find((looks) => figureParams(looks).pattern);
+  for (const avatar of [{ looks: 769216133, rarity: 'rare' }, { looks: 77, rarity: 'landmark' }, { looks: 77, rarity: 'exotic', exotic: Object.keys((await import('../js/config.js')).EXOTICS)[0] }, { looks: patterned }, { looks: patterned, event: 'winter' }]) {
+    const { figure } = avatarFigure({ ...avatar, name: 'Nathan Fraser' });
+    assert.deepEqual(figure.parts, makeResidentFigure(avatar).parts, JSON.stringify(avatar));
+  }
+  assert.ok(avatarFigure({ looks: 769216133, rarity: 'rare' }).figure.parts.some((part) => part.finish), 'the Rare finish shows');
+  assert.ok(avatarFigure({ looks: patterned }).figure.parts.some((part) => part.pattern), 'a plain pattern shows');
+  assert.notEqual(avatarFigure({ looks: 77, rarity: 'rare' }).key, avatarFigure({ looks: 77 }).key, 'cached apart');
+});

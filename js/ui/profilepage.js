@@ -206,12 +206,13 @@ export function setupProfilePage(api, { page, close }) {
         load(shown, COPY.profileSaved);
       }
     };
-    const option = (avatar, label, key) => {
+    // shown: the look drawn on the button, the resident's full look; avatar: what is sent
+    const option = (avatar, label, key, shown = avatar) => {
       const pick = makeButton('avatar-option', '');
       pick.setAttribute('aria-label', label);
       pick.title = label;
       pick.dataset.name = label.toLowerCase();
-      pick.append(avatarFigureEl(avatar, `pick:${key}`, PICKER_SIZE));
+      pick.append(avatarFigureEl(avatar, `pick:${key}`, PICKER_SIZE, avatarFigure(shown)));
       pick.addEventListener('click', () => choose(avatar));
       return pick;
     };
@@ -227,7 +228,10 @@ export function setupProfilePage(api, { page, close }) {
     // Owned residents, the same list the Collection shows; equipped as from their card
     api.owned().then((result) => {
       const entries = result.ok ? result.data.residents || [] : [];
-      for (const entry of entries) grid.append(option({ looks: entry.record.looks, name: entry.record.name, owned: entry.id }, entry.record.name, `owned-${entry.id}`));
+      for (const entry of entries) {
+        const avatar = { looks: entry.record.looks, name: entry.record.name, owned: entry.id };
+        grid.append(option(avatar, entry.record.name, `owned-${entry.id}`, { ...avatar, rarity: entry.rarity, exotic: entry.record.exotic, event: entry.record.event }));
+      }
       none.hidden = entries.length > 0;
       filter();
       // The full row can reach past the fold once the list arrives

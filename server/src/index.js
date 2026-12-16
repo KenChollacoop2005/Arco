@@ -517,13 +517,19 @@ async function setAvatar(request, env) {
   }
   const name = avatar && typeof avatar.name === 'string' ? avatar.name.trim() : '';
   if (!avatar || !Number.isInteger(avatar.looks) || avatar.looks < 0 || avatar.looks > AVATAR_LOOKS_MAX || !name || name.length > AVATAR_NAME_MAX) throw new Refusal(400, 'bad-avatar');
-  // Rarity for the frame comes from the player's own owned resident row, never from the request
+  // Rarity, Exotic and event for the frame and the full look come from the player's own owned resident row, never from the request
   let rarity = null;
+  const look = {};
   if (Number.isInteger(avatar.owned)) {
     const row = await env.DB.prepare("SELECT rarity, data FROM owned_residents WHERE id = ?1 AND user_id = ?2 AND status <> 'former'").bind(avatar.owned, user.id).first();
-    if (row && JSON.parse(row.data).looks === avatar.looks && FRAMED_RARITIES.includes(row.rarity)) rarity = row.rarity;
+    const data = row ? JSON.parse(row.data) : null;
+    if (data && data.looks === avatar.looks) {
+      if (FRAMED_RARITIES.includes(row.rarity)) rarity = row.rarity;
+      if (rarity === 'exotic' && typeof data.exotic === 'string') look.exotic = data.exotic;
+      if (typeof data.event === 'string' && data.event) look.event = data.event;
+    }
   }
-  const stored = { looks: avatar.looks, name, ...(rarity ? { rarity } : {}) };
+  const stored = { looks: avatar.looks, name, ...(rarity ? { rarity } : {}), ...look };
   await env.DB.prepare('UPDATE users SET avatar = ?1 WHERE id = ?2').bind(JSON.stringify(stored), user.id).run();
   return { status: 200, body: { avatar: stored } };
 }
