@@ -196,12 +196,13 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
   }
 }
 
-// Reason under a line, shown on hover as a tooltip or on tap
-export function withReason(line, text) {
+// Reason under a line, shown on hover as a tooltip or on tap; counts: the condition holds, so its piece is lit
+export function withReason(line, text, counts = false) {
   if (!text) return line;
-  line.title = text;
+  line.title = counts ? `${text} ${COPY.conditionCounts}` : text;
   line.classList.add('has-reason');
   line.append(node('p', 'need-reason line-reason', text));
+  if (counts) line.append(node('p', 'need-reason line-reason line-counts', COPY.conditionCounts));
   line.addEventListener('click', (event) => {
     if (event.target.closest('button')) return;
     line.classList.toggle('is-open');
@@ -222,15 +223,12 @@ function needChips(record, evaluation, placed, supply = null) {
     const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet;
     const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${status}`);
     chip.dataset.need = need;
+    // Only the description; the chip already says met or not
     const detail = traitDetail('need', { id: need });
-    if (judged) {
-      const why = COPY.reasons[`${need}:${judged.reason}`] || reasonText(judged.reason);
-      chip.title = why;
-      reasons.push(`${label}: ${why}`);
-    } else if (detail) reasons.push(`${label}: ${detail}`);
+    if (detail) reasons.push(`${label}: ${detail}`);
     line.append(chip);
   });
-  return withReason(line, reasons.join(' '));
+  return withReason(line, reasons.join(' '), placed && evaluation.needs.some((judged) => judged.met));
 }
 
 // One trait line: icon, short label, status chip; the reason on hover or tap
@@ -246,7 +244,9 @@ function traitLine(kind, trait, judged, nameOf, placed, index) {
   if (!placed) return withReason(line, detail);
   const good = kind === 'hate' ? !judged.triggered : judged.met;
   line.append(node('span', `chip ${good ? 'chip-full' : kind === 'hate' ? 'chip-dry' : 'chip-partial'}`, kind === 'hate' ? (judged.triggered ? COPY.traitTriggered : COPY.traitClear) : judged.met ? COPY.traitMet : COPY.traitNotMet));
-  return withReason(line, [detail, reasonText(judged.reason)].filter(Boolean).join(' '));
+  // The description alone; a perk's added trait has none, so its reason stays
+  const holds = kind === 'hate' ? judged.triggered : judged.met;
+  return withReason(line, detail || reasonText(judged.reason), holds);
 }
 
 // Perk section: name, what it gives, what it needs or costs, and whether it is at work

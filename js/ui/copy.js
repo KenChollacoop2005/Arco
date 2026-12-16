@@ -1107,6 +1107,7 @@ export const COPY = {
     'dream:cartosummit': 'A penthouse on floor 5 or higher',
   },
   // draft: what each need, want, hate and dream asks for, with no status; shown on click
+  conditionCounts: 'The highlighted piece counts.', // draft: under a condition that holds
   traitDetails: {
     'need:water': 'All the water the home needs must arrive through pipes from a water source. Water climbs only as high as its head allows.',
     'need:power': 'All the power the home needs must arrive through wires from a power source or a relay. A wire can run only so far before it needs a relay.',
@@ -1129,7 +1130,7 @@ export const COPY = {
     'want:stay': 'They stay in the home they started in.',
     'want:move': 'They move to a different home from the one they started in.',
     'hate:industry': 'Industry or smoke within {cells} cells, counted in cell steps on any axis, floors included. Counts: smokestack, chimney, vent stack, tank farm, conveyor gantry, cooling block, generator room, disposal.',
-    'hate:noise': 'A generator room, power room or pump room touching the home, on any side, above or below.',
+    'hate:noise': 'A generator room, power room, pump room or Scrappy lamp touching the home, on any side, above or below.',
     'hate:disposal': 'A disposal piece within {cells} cells, counted in cell steps on any axis, floors included.',
     'hate:heights': 'The home\'s lowest floor is above floor {floor}. Floor 1 is the level on the plinth.',
     'hate:ground': 'The home sits on floor 1, the level on the plinth.',

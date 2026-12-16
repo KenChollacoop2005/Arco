@@ -217,3 +217,21 @@ test('puzzle resident cards show needs as covered while the Arcology shows suppl
   renderResidentDetail(arcology, record('o1', 'common', 1001), { ...evaluation, needs: [{ id: 'water', met: true, reason: 'full', got: 1, need: 1 }] }, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+8 Bricks', perks: [], supply: { water: { got: '1', need: '1' } } } });
   assert.equal(arcology.querySelector('.need-chips .chip').textContent, `${COPY.needWater} 1 of 1`);
 });
+
+// Ken, Run T6C step 1: a condition shows its description only; one line more when it holds
+test('condition text: the description alone, plus "The highlighted piece counts." when the condition holds', () => {
+  const resident = { ...record('r1', 'common', 1001), wants: [{ id: 'lit' }, { id: 'alone' }], hates: [{ id: 'noise' }], dream: { id: 'bridge' } };
+  const evaluation = { home: 1001, points: 50, needs: [{ id: 'water', met: false, reason: 'no-water' }], wants: [{ id: 'lit', met: true, reason: 'lit-outside' }, { id: 'alone', met: false, reason: 'not-alone' }], hates: [{ id: 'noise', triggered: true, reason: 'noisy-room-adjacent' }], dream: { id: 'bridge', met: false, reason: 'no-bridge' } };
+  const body = document.createElement('div');
+  renderResidentDetail(body, resident, evaluation, { portrait: () => '', nameOf: (id) => id });
+  const lines = body.querySelectorAll('.trait-line');
+  const textOf = (line) => line.querySelectorAll('.line-reason').map((reason) => reason.textContent);
+  const byKind = (kind, index = 0) => lines.filter((line) => line.dataset.kind === kind)[index];
+  assert.deepEqual(textOf(byKind('want', 0)), [COPY.traitDetails['want:lit'], COPY.conditionCounts], 'met: description and the counts line');
+  assert.deepEqual(textOf(byKind('want', 1)), [COPY.traitDetails['want:alone']], 'not met: description only');
+  assert.deepEqual(textOf(byKind('hate')), [COPY.traitDetails['hate:noise'], COPY.conditionCounts], 'a triggered hate holds');
+  assert.deepEqual(textOf(byKind('dream')), [COPY.traitDetails['dream:bridge']], 'no "No bridge yet" sentence');
+  assert.ok(!body.textContent.includes(COPY.reasons['no-bridge']));
+  const needs = body.querySelector('.need-chips').querySelectorAll('.line-reason').map((reason) => reason.textContent);
+  assert.deepEqual(needs, [`${COPY.needWater}: ${COPY.traitDetails['need:water']}`]);
+});
