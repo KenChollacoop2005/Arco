@@ -225,7 +225,9 @@ export function wireBetween(graph, context, from, to, limitMm = MANUAL_REACH * C
 }
 
 // pinned wires, cut pairs, auto flag
-export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true }) {
+export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true, oldPower = false }) {
+  // Fixed rule: power ports take power in only, relays send it out only
+  const fixed = !oldPower;
   const seed = mixSeed(hashString(String(seedText)), POWER_SEED);
   const localRng = (key) => makeRng(mixSeed(seed, hashString(key)));
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
@@ -332,7 +334,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     return 1 + chainOf(nodes.find((other) => other.id === node.in[0].from));
   };
   const pools = new Map();
-  const canFeed = (node) => node.connected && node.out.length < node.fanout && node.reachLeft > 0 && node.ports.some((port) => port.left > 0) && pools.get(node.id).every((pool) => pool.spare > 0);
+  const canFeed = (node) => !(fixed && node.kind === 'consumer') && node.connected && node.out.length < node.fanout && node.reachLeft > 0 && node.ports.some((port) => port.left > 0) && pools.get(node.id).every((pool) => pool.spare > 0);
   // A first child on a one-in node must not stretch a chain past the limit
   const chainOk = (from) => from.out.length > 0 || from.in.length !== 1 || 1 + chainOf(nodes.find((other) => other.id === from.in[0].from)) <= MAX_CHAIN_LINKS;
   const links = [];
@@ -342,11 +344,13 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     entries.push(entry);
     heap.push(cost, entries.length - 1);
   };
+  // Fixed rule: sources feed anything; relays feed only other modules' power ports
+  const feedsInto = (from, to) => from.kind === 'source' || (from.kind === 'relay' && to.kind !== 'relay' && to.module !== from.module);
   // A feeder offers to its nearest nodes in batches
   const offer = (from) => {
     if (!auto || !canFeed(from)) return;
     if (!from.queue) {
-      from.queue = nodes.filter((to) => to.kind !== 'source' && to !== from && !to.connected).map((to) => ({ to, bound: lowerBound(from, to) })).filter(({ to, bound }) => {
+      from.queue = nodes.filter((to) => to.kind !== 'source' && to !== from && !to.connected && !(fixed && !feedsInto(from, to))).map((to) => ({ to, bound: lowerBound(from, to) })).filter(({ to, bound }) => {
         if (bound <= from.reachLeft + 1e-9) return true;
         to.fails.add('out of reach');
         return false;
@@ -401,24 +405,32 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     pins.push({ ports: [first, second], ends, route: pin.route, cells: pin.route.length / CELL_MM, linked: false, drawn: !!pin.drawn, order: pins.length });
   }
   // A powered module feeds its own box; a box never feeds its module
+  // Fixed rule: a host passes power to its own box only when a source feeds it directly
+  const fedBySource = (node) => node.kind === 'source' || node.in.some((link) => nodes.find((entry) => entry.id === link.from).kind === 'source');
   function joinOwnBoxes() {
+    let any = false;
     for (let joined = true; joined;) {
       joined = false;
       for (const node of nodes) {
         const other = nodes.find((entry) => entry.module === node.module && entry !== node);
         if (isBox(node)) continue;
+        if (fixed && !fedBySource(node)) continue;
         if (!node.connected || !other || other.connected || other.kind === 'source' || !pins.some((pin) => !pin.linked && pin.ends.includes(other)) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
         connect(node, other, { fromPort: node.ports[0] || other.ports[0], toPort: other.ports[0] || node.ports[0], route: null, cells: 0, internal: true });
         joined = true;
+        any = true;
       }
     }
+    return any;
   }
   function pinFrom(node) {
+    if (fixed && node.kind === 'consumer') return;
     for (const pin of pins) {
       if (pin.linked) continue;
       const side = pin.ends.indexOf(node);
       if (side < 0) continue;
       const other = pin.ends[1 - side];
+      if (fixed && !feedsInto(node, other)) continue;
       if (other.kind === 'source' || other.connected || (!pin.drawn && pin.cells > node.reachLeft + 1e-9) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
       connect(node, other, { fromPort: pin.ports[side], toPort: pin.ports[1 - side], route: pin.route, cells: pin.cells, pin });
     }
@@ -434,7 +446,8 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
   joinOwnBoxes();
   for (const node of nodes) if (node.kind === 'source') offer(node);
   // Cheapest link first; routes are found when an entry first comes up
-  while (heap.size > 0) {
+  // Fixed rule: hosts a source fed late still pass power to their boxes
+  for (let round = true; round; round = fixed && joinOwnBoxes()) while (heap.size > 0) {
     const [, index] = heap.pop();
     const entry = entries[index];
     const { from, to } = entry;
@@ -475,7 +488,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
     }
     return false;
   };
-  for (const leaf of nodes) {
+  for (const leaf of fixed ? [] : nodes) {
     if (!leaf.connected || leaf.kind !== 'consumer' || leaf.out.length > 0 || !leaf.rejoin || leaf.reachLeft <= 0 || !chainOk(leaf)) continue;
     let best = null;
     for (const relay of nodes) {

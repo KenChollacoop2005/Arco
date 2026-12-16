@@ -1611,7 +1611,8 @@ function connectPower(ctx) {
     const modules = reopenSides([...world.modules.values()], { keepMade: false });
     const consumers = modules.filter((instance) => (powerRole(instance) || {}).kind === 'consumer');
     if (consumers.length === 0) return;
-    const plan = planPower(modules, opts.seed, { ports: structureMounts(modules), context: stringContext(modules) });
+    // Old rule on purpose: generated layouts and share links stay the same
+    const plan = planPower(modules, opts.seed, { ports: structureMounts(modules), context: stringContext(modules), oldPower: true });
     if (Object.values(plan.consumers).some((report) => report.received > 0)) return;
     // Highest consumers first: their roofs are nearest open sky
     const target = consumers.sort((first, second) => second.z + second.h - first.z - first.h || first.id - second.id)[round % consumers.length];

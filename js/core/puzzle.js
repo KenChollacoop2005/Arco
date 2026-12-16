@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
-  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES, ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
@@ -254,6 +254,9 @@ export function scoringResidents(puzzle) {
 
 // True when a puzzle judges basic needs without extra wants: effects on, or a Daily after the cutoff
 export const sharesNeeds = (puzzle) => !!puzzle.effects || (typeof puzzle.date === 'string' && puzzle.date > DAILY_NEED_SHARE_AFTER);
+// Today's and past Dailies keep power passing along chains, so their par never moves
+export const oldPowerOn = (date) => typeof date === 'string' && date <= DAILY_POWER_FIX_AFTER;
+export const oldPowerFor = (puzzle) => !puzzle.effects && oldPowerOn(puzzle.date);
 
 // Scores a layout; cache maps a structure and extras key to its results
 export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.par ? puzzle.par.points : 0 } = {}) {
@@ -271,7 +274,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
   const key = layoutKey(layout, extra) + effectsKey(effects);
   let results = cache && cache.get(key);
   if (!results) {
-    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false });
+    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false, oldPower: oldPowerFor(puzzle) });
     if (cache) cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle) });
@@ -542,7 +545,8 @@ function plannedLines(puzzle, layout) {
   const modules = layoutModules(puzzle, layout);
   const base = serviceBase(modules);
   const extra = residentExtras(puzzle.residents, assignmentsOf(puzzle, layout));
-  const wires = prewire(base, structureResults(modules, puzzle.seed, extra, { base }).services, puzzle.seed);
+  const oldPower = oldPowerFor(puzzle);
+  const wires = prewire(base, structureResults(modules, puzzle.seed, extra, { base, oldPower }).services, puzzle.seed, { oldPower });
   const next = { ...layout };
   if (wiringEmpty(wires)) delete next.wires;
   else next.wires = wires;
@@ -792,9 +796,10 @@ function tryPuzzle(seed, week, rarityWeek = null, date = null) {
   const answerModules = layoutModules({ site: split.site, tray: removed }, plain);
   // The answer's automatic lines become drawn lines a player could draw
   const answerBase = serviceBase(answerModules);
-  const wires = prewire(answerBase, structureResults(answerModules, seed, {}, { base: answerBase }).services, seed);
+  const oldPower = oldPowerOn(date);
+  const wires = prewire(answerBase, structureResults(answerModules, seed, {}, { base: answerBase, oldPower }).services, seed, { oldPower });
   const wired = wiringEmpty(wires) ? plain : { ...plain, wires };
-  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false, decor: false });
+  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false, decor: false, oldPower });
   cache.set(layoutKey(wired, residentExtras([], {})), served);
   const fullyServed = (id) => ['water', 'power'].every((need) => ((served.services[need] && served.services[need].consumers) || {})[layoutId(id)]?.status === 'full');
   const servedIds = new Set(answer.modules.filter((instance) => fullyServed(instance.id)).map((instance) => instance.id));

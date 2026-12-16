@@ -143,7 +143,8 @@ test('a blocked route is refused with the blocking module and the attempted rout
 });
 
 // Fresh 11-24 daily with automatic lines only, for the cut and add scenario
-const fresh = JSON.parse(readFileSync(new URL('./fixtures/daily-2026-11-24-auto.json', import.meta.url)));
+// Dated like its daily file, so it keeps that day's power rule (Run T6C)
+const fresh = { ...JSON.parse(readFileSync(new URL('./fixtures/daily-2026-11-24-auto.json', import.meta.url))), date: '2026-11-24' };
 const FRESH_DRY_HOME = 1003; // studio the automatic wiring leaves short
 const FRESH_HELPING_WIRE = { a: { module: 1003, index: 6 }, b: { module: 1000, index: 9 }, type: 'power' }; // manual wire that needs the cut
 const FRESH_BUSY_WIRE = { a: { module: 18, index: 8 }, b: { module: 5, index: 0 }, type: 'power' }; // automatic wire to cut

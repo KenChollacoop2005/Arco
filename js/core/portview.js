@@ -94,7 +94,7 @@ export function portSkin(port, instance) {
   const family = instance ? instance.family : null;
   if (port.type === 'power') {
     if (port.relay || POWER_RELAYS[family]) return 'power-relay';
-    return POWER_SUPPLY[family] ? 'power-source' : 'power';
+    return POWER_SUPPLY[family] || (instance && instance.hub) ? 'power-source' : 'power';
   }
   if (port.type === 'water-out') {
     // Only wells, rain catchers, the Arcology Core and its basic tank make water

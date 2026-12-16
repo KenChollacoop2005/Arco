@@ -84,6 +84,7 @@ import { setupResults } from './ui/results.js';
 import { createPuzzleStore } from './core/puzzlestore.js';
 import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
+import { oldPowerFor } from './core/puzzle.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
@@ -357,7 +358,7 @@ app.structureListeners.push(async (result, phase) => {
   drawing.setServices(null);
   for (const listener of app.analysisListeners) listener(null, result);
   const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
-  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), effects }).catch(() => null);
+  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects }).catch(() => null);
   if (app.structure !== result || !analysis) return;
   app.analysis = freezeDeep(analysis);
   const flows = app.analysis.flows;
@@ -601,6 +602,8 @@ function linesShown() {
 }
 // Puzzle mode never wires on its own; the sandbox does
 const autoLines = () => !playing();
+// Today's and past Dailies keep their old power rule on screen too
+const oldPowerNow = () => app.mode === 'puzzle' && !!app.puzzle && oldPowerFor(app.puzzle);
 
 // Collision context for drawing, made once per structure
 let drawContext = { structure: null, context: null };
@@ -855,7 +858,7 @@ async function rewire() {
   const token = ++rewireToken;
   const started = performance.now();
   const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
-  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), effects }).catch(() => null);
+  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects }).catch(() => null);
   if (token !== rewireToken || app.structure !== structure || !report || !app.analysis) return;
   app.rewireWorkerMs = Math.round(performance.now() - started);
   app.rewireSolve = { ms: report.solveMs, reused: report.reused };

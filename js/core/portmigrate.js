@@ -66,7 +66,8 @@ function redrawn(modules, wiring, targets, seed) {
   const ruled = withArcologyRules(modules.map((instance) => ({ ...instance })));
   const base = serviceBase(ruled);
   const seedText = arcologySeedText(seed);
-  const offered = prewire(base, structureResults(ruled, seedText, {}, { base }).services, seedText).connections;
+  // Old power rule: the lines rejoin what they joined when the plan was saved
+  const offered = prewire(base, structureResults(ruled, seedText, {}, { base, oldPower: true }).services, seedText, { oldPower: true }).connections;
   const have = new Set(wiring.connections.map((line) => pairKey(line.a, line.b)));
   const pathOf = (target, lines) => {
     const typed = lines.filter((line) => line.type === target.type);

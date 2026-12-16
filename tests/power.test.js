@@ -289,14 +289,16 @@ test('a relay never feeds the module it is mounted on: only a wire from it does,
   const relayPort = structureMounts(modules).find((port) => port.module === 2 && port.relay);
   assert.ok(relayPort, 'the home carries a junction box');
   const wire = (a, b) => ({ a: { module: a[0], index: a[1] }, b: { module: b[0], index: b[1] }, type: 'power' });
-  const power = (connections) => structureResults(modules, 'relay-host', {}, { wiring: { connections, cuts: [] }, auto: false, decor: false }).services.power.consumers;
+  const power = (connections, oldPower = false) => structureResults(modules, 'relay-host', {}, { wiring: { connections, cuts: [] }, auto: false, decor: false, oldPower }).services.power.consumers;
   const R = relayPort.index;
   // Generator to the box, and the home's own power in wired on to a neighbour: the home stays dark
   let consumers = power([wire([1, 0], [2, R]), wire([2, 0], [4, 0])]);
   assert.equal(consumers[2].status, 'dry', 'generator to relay on a home leaves the home unpowered');
-  // Generator to the box, then the box to the home's power in: powered
+  // Run T6C rule: the box never powers its own home, even by a wire to its power in
   consumers = power([wire([1, 0], [2, R]), wire([2, R], [2, 1])]);
-  assert.equal(consumers[2].status, 'full', 'generator to relay to the home powers it');
+  assert.equal(consumers[2].status, 'dry', 'a relay never feeds the home it is mounted on');
+  // Today's and past Dailies keep the old rule, where that wire powered the home
+  assert.equal(power([wire([1, 0], [2, R]), wire([2, R], [2, 1])], true)[2].status, 'full', 'old rule: generator to relay to the home powers it');
   // The home powered by its own wire feeds a wire out of its box
   consumers = power([wire([1, 0], [2, 0]), wire([2, R], [4, 0])]);
   assert.equal(consumers[2].status, 'full');
@@ -304,4 +306,46 @@ test('a relay never feeds the module it is mounted on: only a wire from it does,
   // Sandbox auto lines: power from a box into its host only by a real wire to a power in
   const auto = structureResults(modules, 'relay-host', {}, { wiring: { connections: [wire([1, 0], [2, R])], cuts: [] }, auto: true, decor: false }).services.power;
   for (const link of auto.links.filter((entry) => entry.from === '2:box' && entry.to === '2')) assert.ok(!link.internal && link.toPort && !link.toPort.relay);
+});
+
+test('power ports take power in only: a chain of homes carries nothing on', async () => {
+  const { structureResults } = await import('../js/core/residents.js');
+  const modules = [part(1, 'generator', '1x1', 1, -2, 0, 0), part(2, 'housing', '1x1', 1, 0, 0, 0), part(3, 'housing', '1x1', 1, 2, 0, 0), part(4, 'housing', '1x1', 1, 4, 0, 0)];
+  const ports = structureMounts(modules).filter((port) => port.type === 'power' && !port.relay);
+  const first = (id) => ports.find((port) => port.module === id);
+  const second = (id) => ports.filter((port) => port.module === id)[1] || first(id);
+  const wire = (a, b) => ({ a: { module: a.module, index: a.index }, b: { module: b.module, index: b.index }, type: 'power' });
+  const connections = [wire(first(1), first(2)), wire(first(2), first(3)), wire(second(3), first(4))];
+  const plan = (oldPower) => structureResults(modules, 'chain', {}, { wiring: { connections, cuts: [] }, auto: false, decor: false, oldPower }).services.power.consumers;
+  const fixed = plan(false);
+  assert.equal(fixed[2].status, 'full', 'the home wired to the generator is powered');
+  assert.equal(fixed[3].status, 'dry', 'a wire on the same power in carries nothing on');
+  assert.equal(fixed[4].status, 'dry', 'nor does a wire from another port further down');
+  assert.equal(plan(true)[3].status, 'full', 'old rule: the chain passed power on');
+  // Automatic lines follow the same rule: no link ever leaves a home
+  const auto = structureResults(modules, 'chain', {}, { auto: true, decor: false }).services.power;
+  assert.ok(auto.links.every((link) => !['2', '3', '4'].includes(link.from)), 'no automatic wire starts at a home');
+});
+
+test('a relay sends power out only, and only once its host is fed by a source', async () => {
+  const { structureResults } = await import('../js/core/residents.js');
+  const box = { ...normalizeVariant({ family: 'housing', fp: '1x1', h: 1, seed: 3, mask: 15, roof: false, jb: 1 }), id: 2, x: 1, y: 0, z: 0, rot: 0 };
+  const modules = [part(1, 'generator', '1x1', 1, -2, 0, 0), box, part(4, 'housing', '1x1', 1, 1, 3, 0), part(5, 'housing', '1x1', 1, 4, 0, 0)];
+  const mounts = structureMounts(modules);
+  const R = mounts.find((port) => port.module === 2 && port.relay).index;
+  const wire = (a, b) => ({ a: { module: a[0], index: a[1] }, b: { module: b[0], index: b[1] }, type: 'power' });
+  const power = (connections) => structureResults(modules, 'relay-out', {}, { wiring: { connections, cuts: [] }, auto: false, decor: false }).services.power.consumers;
+  // Host fed by the generator: every wire out of its box gets power
+  let consumers = power([wire([1, 0], [2, 0]), wire([2, R], [4, 0]), wire([2, R], [5, 0])]);
+  assert.equal(consumers[2].status, 'full');
+  assert.equal(consumers[4].status, 'full', 'a host-powered relay feeds its wires');
+  assert.equal(consumers[5].status, 'full', 'every wire leaving the relay gets power');
+  // Host fed only through another home: its box stays dark
+  consumers = power([wire([1, 0], [5, 0]), wire([5, 0], [2, 0]), wire([2, R], [4, 0])]);
+  assert.equal(consumers[2].status, 'dry', 'a power in passes nothing on to the next home');
+  assert.equal(consumers[4].status, 'dry', 'an unfed host gives its box nothing');
+  // A wire from a source into the relay itself (the T4 rule)
+  consumers = power([wire([1, 0], [2, R]), wire([2, R], [4, 0])]);
+  assert.equal(consumers[4].status, 'full', 'a source wired into the relay feeds its wires');
+  assert.notEqual(consumers[2].status, 'full', 'and still never its host');
 });

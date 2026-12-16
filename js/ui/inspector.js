@@ -10,7 +10,7 @@ import { withTip } from './tagtips.js';
 import { bindDrawer } from './drawers.js';
 import { footprintText, floorText, categoryLabel, pieceName } from './cards.js';
 import { pairKey } from '../core/wiring.js';
-import { playablePort, HIDDEN_PORT_TYPES } from '../core/portview.js';
+import { playablePort, HIDDEN_PORT_TYPES, portSkin } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
 import { tierLines, arcologyHeightShare } from '../core/fx.js';
@@ -132,6 +132,8 @@ export function walkingText(walking, id, label = (type) => type) {
 }
 
 const PORT_COPY = { power: 'portPower', 'water-in': 'portWaterIn', 'water-out': 'portWaterOut', line: 'portLine' }; // port type to copy key
+// Power ports by role: source, relay or Power in; others by type
+const portName = (type, variant, port = { type }) => (type === 'power' ? COPY.portCardKinds[portSkin(port, variant)] : COPY[PORT_COPY[type]] || type);
 const CUTTABLE = { pipes: 'water', wires: 'power', lines: 'line', lights: 'line' }; // service lists by string type
 const hexColor = (value) => '#' + value.toString(16).padStart(6, '0');
 
@@ -460,7 +462,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const use = ports ? portUse(ports, placed ? flows.services : null, placed ? variant.id : 0) : null;
     if (!use) connections.append(node('p', 'hint', COPY.checking));
     else if (use.length === 0) connections.append(node('p', 'hint', COPY.noPorts));
-    else connections.append(rows(use.map((row) => [COPY[PORT_COPY[row.type]] || row.type, `${row.used} ${COPY.of} ${row.capacity}`])));
+    else connections.append(rows(use.map((row) => [portName(row.type, variant), `${row.used} ${COPY.of} ${row.capacity}`])));
     if (placed && flows && wire) connections.append(portList(flows, structure, variant, wire));
   }
 
@@ -480,7 +482,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       const used = strings.reduce((sum, group) => sum + group.count, 0);
       const item = node('li');
       const head = node('div', 'port-head');
-      const name = node('span', '', `${COPY[PORT_COPY[port.type]] || port.type} ${index}`);
+      const name = node('span', '', `${portName(port.type, variant, port)} ${index}`);
       const dot = node('span', 'port-dot');
       dot.style.background = hexColor(PORT_COLORS[port.type]);
       name.prepend(dot);

@@ -63,7 +63,7 @@ export function stringLightDemand(runs = []) {
 // extra: added demand per module id, {water, power}, for residents' wants
 // wiring, reused base and auto flag
 // decor false: no clotheslines, laundry, tarps or string lights (puzzles)
-export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null, auto = true, decor = true } = {}) {
+export function planServices(modules, seedText, { base = null, mounts = base ? base.mounts : structureMounts(modules), context = base ? base.context : stringContext(modules), extra = {}, wiring = null, auto = true, decor = true, oldPower = false } = {}) {
   const addWater = extra.water || {};
   const byKey = new Map(mounts.map((port) => [portKey(port.module, port.index), port]));
   const portOf = (end) => byKey.get(portKey(end.module, end.index));
@@ -84,7 +84,7 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const plain = decor ? planLines(modules, seedText, { ports: mounts, context, owners, pinned: pinned.line, cuts }) : NO_DECOR;
   const lightExtra = stringLightDemand(plain.lights);
   for (const [id, amount] of Object.entries(extra.power || {})) lightExtra[id] = (lightExtra[id] || 0) + amount;
-  const power = planPower(modules, seedText, { ports: mounts, context, wheels, extra: lightExtra, shared: powerShared, pinned: pinned.power, cuts, auto });
+  const power = planPower(modules, seedText, { ports: mounts, context, wheels, extra: lightExtra, shared: powerShared, pinned: pinned.power, cuts, auto, oldPower });
   const pumpsOn = new Set(modules.filter((instance) => PUMP_KINDS[instance.family] && hasPump(instance) && power.consumers[instance.id] && power.consumers[instance.id].status === 'full').map((instance) => instance.id));
   const water = planWater(modules, seedText, { ports: mounts, context, powered: pumpsOn, shared, extra: addWater, pinned: pinned.water, cuts, auto });
   const pipes = water.links.map((link) => ({

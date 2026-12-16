@@ -13,6 +13,7 @@ import { portRows, portSql } from '../tools/migrate-ports.js';
 
 const PLANS = JSON.parse(readFileSync(new URL('./fixtures/old-ports-plans.json', import.meta.url), 'utf8')); // two stored drafts from before Run F4E (Dec 4)
 // Service status of each consumer before the move, measured with the code before Run F4E
+// Measured under the power rule of that time, so statusOf uses it too (Run T6C)
 const SERVED_BEFORE = [
   { water: { 1003: 'full', 1004: 'full' }, power: { 1003: 'full' } },
   { water: { 1003: 'full', 1004: 'dry', 1006: 'dry', 1008: 'dry', 1010: 'full' }, power: { 1003: 'full', 1006: 'dry', 1010: 'full' } },
@@ -21,7 +22,7 @@ const SERVED_BEFORE = [
 const typesOf = (variant) => variantMounts(variant).map((port) => port.type).sort().join(',');
 function statusOf(plan, seed) {
   const ruled = withArcologyRules(planModules(plan).map((instance) => ({ ...instance })));
-  const services = structureResults(ruled, arcologySeedText(seed), {}, { wiring: plan.wires, base: serviceBase(ruled), auto: false, decor: false }).services;
+  const services = structureResults(ruled, arcologySeedText(seed), {}, { wiring: plan.wires, base: serviceBase(ruled), auto: false, decor: false, oldPower: true }).services;
   return Object.fromEntries(['water', 'power'].map((need) => [need, Object.fromEntries(Object.entries(services[need].consumers).map(([id, report]) => [id, report.status]))]));
 }
 

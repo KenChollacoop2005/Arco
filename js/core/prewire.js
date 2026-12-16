@@ -2,6 +2,7 @@ import { PIPE_LENGTH_CELLS, WIRE_BUDGET_CELLS, CELL_MM, DRAWABLE_MM, PIVOT_OFF_M
 import { plinthReachMm } from './grid.js';
 import { checkWiring, emptyWiring, drawnRoute, endKey } from './wiring.js';
 import { planServices } from './services.js';
+import { powerRole } from './power.js';
 import { nearWall, checkSegment, solidAt } from './drawn.js';
 
 const SAME_MM = 0.3; // points closer than this merge
@@ -180,8 +181,8 @@ function candidates(services, context, positionOf) {
 }
 
 // Extra lines for consumers still short: square routes from any port with room, water or power
-function fill(base, wiring, seedText, type) {
-  const services = planServices(base.modules, seedText, { base, wiring, auto: false });
+function fill(base, wiring, seedText, type, oldPower = false) {
+  const services = planServices(base.modules, seedText, { base, wiring, auto: false, oldPower });
   const reports = (type === 'water' ? services.water.consumers : services.power.consumers) || {};
   const short = new Set(Object.entries(reports).filter(([, report]) => report.status !== 'full').map(([id]) => Number(id)));
   if (short.size === 0) return wiring;
@@ -192,9 +193,13 @@ function fill(base, wiring, seedText, type) {
   const sources = base.mounts.filter((port) => port.type === fromType && free(port) && !short.has(port.module));
   const targets = base.mounts.filter((port) => port.type === toType && short.has(port.module) && free(port));
   const reach = (type === 'water' ? PIPE_LENGTH_CELLS : WIRE_BUDGET_CELLS) * CELL_MM;
+  // Fixed rule: only source and relay ports send power, and relays take it only from sources
+  const roleOf = new Map(base.modules.map((instance) => [instance.id, (powerRole(instance) || {}).kind]));
+  const sends = (port) => oldPower || type === 'water' || port.relay || roleOf.get(port.module) === 'source' || roleOf.get(port.module) === 'relay';
+  const takes = (port, source) => oldPower || type === 'water' || (!port.relay && roleOf.get(port.module) !== 'relay') || roleOf.get(source.module) === 'source';
   const pairs = [];
   for (const target of targets) for (const source of sources) {
-    if (source.module === target.module) continue;
+    if (source.module === target.module || !sends(source) || !takes(target, source)) continue;
     const gap = length(sub(source.position, target.position));
     if (gap <= reach) pairs.push({ source, target, gap });
   }
@@ -229,7 +234,7 @@ export function keepPassing(base, wiring) {
 }
 
 // Automatic lines that pass every drawing rule
-export function prewire(base, services, seedText = '') {
+export function prewire(base, services, seedText = '', { oldPower = false } = {}) {
   const positionOf = (end) => {
     const port = base.mounts.find((entry) => entry.module === end.module && entry.index === end.index);
     return port ? port.position : null;
@@ -250,6 +255,6 @@ export function prewire(base, services, seedText = '') {
     }).filter(Boolean);
   }
   chosen = keepPassing(base, { connections: chosen, cuts: [] }).connections;
-  const filled = fill(base, fill(base, { connections: chosen, cuts: [] }, seedText, 'power'), seedText, 'water');
+  const filled = fill(base, fill(base, { connections: chosen, cuts: [] }, seedText, 'power', oldPower), seedText, 'water', oldPower);
   return filled.connections.length === 0 ? emptyWiring() : filled;
 }
