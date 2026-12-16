@@ -31,13 +31,15 @@ const sections = (body) => body.querySelectorAll('.inspector-section-title').map
 const bridgeRow = (body) => {
   const line = body.querySelector('.bridge-line');
   if (!line) return null;
-  return { label: line.querySelector('dt').textContent, value: line.querySelector('dd').textContent, more: line.querySelector('.line-reason').textContent };
+  // Run T6C: what a bridge is shows always; the reason sits on its own line, green when it counts, red when not
+  const why = line.querySelector('.bridge-why');
+  return { label: line.querySelector('dt').textContent, value: line.querySelector('dd').textContent, more: line.querySelector('.bridge-about').textContent, why: why ? why.textContent : null, good: why ? why.classList.contains('is-bridge') : null };
 };
 const tops = (body) => body.querySelector('.inspector-head').querySelectorAll('dt').map((term) => term.textContent);
 
 test('Run T6A: an arch shows one bridge row, Yes, with what a bridge is on hover or tap, and nothing else', () => {
   const body = inspect([...TOWERS, ARCH], ARCH);
-  assert.deepEqual(bridgeRow(body), { label: COPY.bridgeRow, value: COPY.yes, more: COPY.bridgeAbout });
+  assert.deepEqual(bridgeRow(body), { label: COPY.bridgeRow, value: COPY.yes, more: COPY.bridgeAbout, why: COPY.bridgeWorks, good: true });
   assert.equal(COPY.bridgeAbout, "An arch counts as a bridge when it's the only link between two buildings and nothing with walls is built on top. Open pieces like planters or a market are fine.");
   assert.deepEqual(sections(body), [], 'no Needs, Receiving or Residents');
   assert.deepEqual(tops(body), [COPY.bridgeRow], 'only the bridge row under the name');
@@ -47,12 +49,13 @@ test('Run T6A: an arch shows one bridge row, Yes, with what a bridge is on hover
 test('Run T6A: a No arch gives its reason after what a bridge is', () => {
   const built = bridgeRow(inspect([...TOWERS, ARCH, basic(6, 'home', 1, 0, 2)], ARCH));
   assert.equal(built.value, COPY.no);
-  assert.equal(built.more, `${COPY.bridgeAbout} A home is built on top.`);
+  assert.equal(built.more, COPY.bridgeAbout);
+  assert.deepEqual([built.why, built.good], ['A home is built on top.', false]);
   const linked = bridgeRow(inspect([...TOWERS, ARCH, basic(7, 'slab', 1, 0, 0)], ARCH));
   assert.equal(linked.value, COPY.no);
-  assert.equal(linked.more, `${COPY.bridgeAbout} ${COPY.bridgeReasons.linked}`);
+  assert.deepEqual([linked.more, linked.why, linked.good], [COPY.bridgeAbout, COPY.bridgeReasons.linked, false]);
   const loose = bridgeRow(inspect([TOWERS[0], TOWERS[1], ARCH], ARCH));
-  assert.equal(loose.more, `${COPY.bridgeAbout} ${COPY.bridgeReasons['one-side']}`);
+  assert.deepEqual([loose.more, loose.why, loose.good], [COPY.bridgeAbout, COPY.bridgeReasons['one-side'], false]);
 });
 
 test('Run T6A: a bridge piece always counts; other pieces have no bridge row', () => {

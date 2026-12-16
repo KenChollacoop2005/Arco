@@ -314,7 +314,7 @@ function bridgeReason(structure, status) {
   return COPY.bridgeReasons[same ? 'same' : status.reason] || '';
 }
 
-// Bridge row for an arch or bridge piece; what it means opens on hover or tap
+// Bridge row for an arch or bridge piece: what it means, always shown, then why it does or does not count
 function bridgeLine(structure, variant) {
   const arch = variant.family === ARCH_FAMILY;
   if (!structure || variant.id === undefined || (!arch && !BRIDGE_FAMILIES.includes(variant.family))) return null;
@@ -323,8 +323,9 @@ function bridgeLine(structure, variant) {
   const list = rows([[COPY.bridgeRow, yesNo(status.bridge)]]);
   const line = node('div', 'bridge-line');
   line.append(list);
-  withReason(line, [COPY.bridgeAbout, status.bridge ? '' : bridgeReason(structure, status)].filter(Boolean).join(' '));
-  line.removeAttribute('title');
+  line.append(node('p', 'bridge-about', COPY.bridgeAbout));
+  const why = status.bridge ? COPY.bridgeWorks : bridgeReason(structure, status);
+  if (why) line.append(node('p', `bridge-why ${status.bridge ? 'is-bridge' : 'is-not'}`, why));
   return line;
 }
 

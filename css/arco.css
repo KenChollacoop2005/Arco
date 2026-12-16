@@ -416,8 +416,10 @@ body.grow-here #scene { cursor: crosshair; }
 .bridge-line { margin: 0 0 12px; }
 .bridge-line .rows { margin: 0; }
 .bridge-line .rows dt, .bridge-line .rows dd { color: var(--ink); font: inherit; font-weight: 400; }
-.bridge-line .line-reason { margin-top: 4px; }
-@media (hover: hover) { .bridge-line:hover .line-reason { display: block; } }
+.bridge-about { margin: 4px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-soft); }
+.bridge-why { margin: 4px 0 0; font-size: 12px; line-height: 1.4; }
+.bridge-why.is-bridge { color: var(--pass); }
+.bridge-why.is-not { color: var(--fail); }
 .inspector-occupants { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 /* Needs: label, status chip and amount, reason below */
 .need { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 12px; }
