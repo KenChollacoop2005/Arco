@@ -11,7 +11,7 @@ import { serverData } from '../server/src/sync.js';
 import { residentRecord } from '../js/core/roster.js';
 
 const PUZZLES = new URL('../puzzles/', import.meta.url); // daily files
-const EXOTIC_SEED = 'exotic-2333'; // a seed whose first try has an Exotic that par satisfies
+const EXOTIC_SEED = 'exotic-2360'; // a seed whose first try has an Exotic that par satisfies
 const EXOTIC_DATE = '2027-03-07'; // a Sunday, so four residents
 const at = (id, family, x, y, z = 0, extra = {}) => ({ id, family, fp: '1x1', h: 1, x, y, z, rot: 0, seed: id, mask: 15, roof: false, ...extra });
 
