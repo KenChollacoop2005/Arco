@@ -472,7 +472,7 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
   if (variant.sk !== undefined) return variantMounts(normalizeVariant({ ...variant, sk: undefined, mask: 0 }), rules);
   // A basic piece's look never moves its ports, nor does a bridge planter's or bridge arch's
   if (variant.lk !== undefined || variant.bp !== undefined || variant.br !== undefined) {
-    const { lk, bp, bj, bw, br, ...plain } = variant;
+    const { lk, bp, bj, bw, bq, br, ...plain } = variant;
     return variantMounts(plain, rules);
   }
   // A reopened platform keeps the ports of the mask it was made with

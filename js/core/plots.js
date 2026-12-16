@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -77,7 +77,30 @@ export function bedOf(instance) {
 export function bridgeBedSpan(share) {
   return [CELL_MM / 2 - (share / 100) * CELL_MM, CELL_MM / 2 - BRIDGE_BED_RAIL_MM];
 }
-const bridgeBedMiddle = (share) => (bridgeBedSpan(share)[0] + bridgeBedSpan(share)[1]) / 2;
+const BRIDGE_CUT_NONE = 5; // a side code's cut when its bed runs whole through the cell
+const BRIDGE_SIDE_CODES = 96; // span of one side's code: cut times 16, plus two rim steps
+
+// A bridge planter's bed code from its two local sides (low across first): cut in quarter cells off the middle or null, rim steps below and above it
+export function bridgeCode(sides) {
+  return 1 + sides.reduce((code, { cut, rims }, slot) => code + ((cut === null ? BRIDGE_CUT_NONE : cut + 2) * 16 + rims[0] * 4 + rims[1]) * BRIDGE_SIDE_CODES ** slot, 0);
+}
+
+// The two local sides of a bridge bed code, cut in mm off the cell middle along the walkway; null when there is no code
+export function bridgeSides(code) {
+  if (!code) return null;
+  return [0, 1].map((slot) => {
+    const side = Math.floor((code - 1) / BRIDGE_SIDE_CODES ** slot) % BRIDGE_SIDE_CODES;
+    const cut = Math.floor(side / 16);
+    return { cut: cut === BRIDGE_CUT_NONE ? null : ((cut - 2) * CELL_MM) / 4, rims: [Math.floor(side / 4) % 4, side % 4] };
+  });
+}
+
+// A bridge bed's soil, inner wall face to railing face, mm off the walkway's middle
+export function bridgeSoilSpan(share) {
+  const [inEdge, railFace] = bridgeBedSpan(share);
+  return [inEdge + BRIDGE_BED_WALL_MM.reduce((sum, value) => sum + value, 0), railFace];
+}
+const bridgeBedMiddle = (share) => (bridgeSoilSpan(share)[0] + bridgeSoilSpan(share)[1]) / 2;
 
 // Slots of a placed plot in world mm, index order fixed in the piece's own frame so a turned plot keeps its plants
 // Each: index, x, y, z (soil top), cell [x, y], pitch (mm between slot centres)

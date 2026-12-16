@@ -24,6 +24,7 @@ export const GROUPS = {
   steel: [0x7b8087, KIND_DETAIL, true],
   rust: [0x9c4b2a, KIND_DETAIL, true],
   steelStub: [0x7b8087, KIND_DETAIL, false],
+  linePipe: [0x737d82, KIND_DETAIL, true], // a bed's own pipes, the plain water line colour
   rustStub: [0x9c4b2a, KIND_DETAIL, false],
   holeStub: [0x2b2a27, KIND_DETAIL, false], // dark back of a pipe's open end, drawn only
   printConcrete: [0xb7b3aa, KIND_CONCRETE, true, true], // the water wheel's printed body, never drawn

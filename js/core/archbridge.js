@@ -1,8 +1,8 @@
-import { ARCOLOGY_BASIC, BRIDGE_FAMILIES, OPEN_TOP_FAMILIES, OPEN_TOP_BASICS, BRIDGE_BED_SHARE, BRIDGE_RUN_MAX } from '../config.js';
+import { ARCOLOGY_BASIC, BRIDGE_FAMILIES, OPEN_TOP_FAMILIES, OPEN_TOP_BASICS, BRIDGE_BED_SHARE, BRIDGE_RUN_MAX, BRIDGE_RIM_STEPS, BRIDGE_SPLIT, BRIDGE_BED_WALL_MM, SLOT_RING_REACH, CELL_MM } from '../config.js';
 import { ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
 import { SIDES, instanceCells, moduleAt, worldFromModules } from './grid.js';
-import { basicPlotOf, joinsWith, lookOf } from './plots.js';
+import { basicPlotOf, joinsWith, lookOf, slotLayout, bridgeCode } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
 
 const BODY_FIELDS = ['family', 'fp', 'h', 'seed']; // fields that fix a basic piece's body
@@ -93,8 +93,51 @@ function endBit(instance, bp, step) {
   return local[bp - 1] < 0 ? 1 : 2;
 }
 
+const ROW_SALT = 0x70a5; // keeps the bridge row bed roll apart
+
+// Local unit vector of a planter turned into the world
+function toWorld(instance, [x, y]) {
+  const [cos, sin] = TURNS[instance.rot & 3];
+  return [x * cos - y * sin, x * sin + y * cos];
+}
+
+// Seeded beds on each world side of a row's walkway: a split in cells from the row start (or null), and each bed's rim step
+// A split lands on quarter cells where its bed walls clear every slot ring
+function rowLayout(run, seed) {
+  const rng = makeRng(mixSeed(seed >>> 0, ROW_SALT));
+  const pitches = run.map((instance) => (slotLayout(instance)[0] || {}).pitch || 0);
+  const reach = BRIDGE_SPLIT[1] / 2 + BRIDGE_BED_WALL_MM[0];
+  const clear = (cut) => {
+    const cell = Math.floor(cut);
+    if (cut === cell) return true;
+    const pitch = pitches[cell];
+    const at = (cut - cell - 0.5) * CELL_MM;
+    return [-pitch / 2, pitch / 2].every((centre) => Math.abs(at - centre) >= SLOT_RING_REACH * pitch + reach);
+  };
+  const cuts = [];
+  for (let quarter = 2; quarter <= run.length * 4 - 2; quarter++) if (clear(quarter / 4)) cuts.push(quarter / 4);
+  return [0, 1].map(() => {
+    const cut = run.length > 1 && cuts.length > 0 && rng.chance(BRIDGE_SPLIT[0]) ? cuts[rng.int(0, cuts.length - 1)] : null;
+    const first = rng.int(0, BRIDGE_RIM_STEPS - 1);
+    const second = cut === null ? first : (first + rng.int(1, BRIDGE_RIM_STEPS - 1)) % BRIDGE_RIM_STEPS;
+    return { cut, rims: [first, second] };
+  });
+}
+
+// One planter's bed code from its row's layout: its two local sides, cuts in quarter cells off its middle
+function localCode(instance, index, layout, bp, axis) {
+  const along = Math.sign(toWorld(instance, bp === 1 ? [1, 0] : [0, 1])[axis]);
+  const across = toWorld(instance, bp === 1 ? [0, 1] : [1, 0])[1 - axis];
+  return bridgeCode([-1, 1].map((sign) => {
+    const { cut, rims } = layout[sign * across > 0 ? 1 : 0];
+    if (cut !== null && cut >= index && cut <= index + 1) return { cut: Math.round(along * (cut - index - 0.5) * 4), rims: along > 0 ? rims : [rims[1], rims[0]] };
+    const rim = rims[cut !== null && cut < index ? 1 : 0];
+    return { cut: null, rims: [rim, rim] };
+  }));
+}
+
 // Basic planters on bridge arch decks, alone or in a straight row of up to BRIDGE_RUN_MAX along the walkway
-// id to {arch, bp (walkway axis), bj (joined end bits), bw (bed width, hundredths of the arch), run (ids in row order)}
+// id to {arch, bp (walkway axis), bj (joined end bits), bw (bed width, hundredths of the arch), bq (bed code), run (ids in row order)}
 export function bridgeBeds(modules, bridges = archBridges(modules)) {
   const out = new Map();
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
@@ -128,12 +171,14 @@ export function bridgeBeds(modules, bridges = archBridges(modules)) {
     const seed = lookOf(run[0]) ?? run[0].seed;
     const bw = Math.round(makeRng(mixSeed(seed >>> 0, SHARE_SALT)).range(...BRIDGE_BED_SHARE) * 100);
     const step = axis === 0 ? [1, 0] : [0, 1];
+    const layout = rowLayout(run, seed);
     run.forEach((instance, index) => {
       const bp = bridgeAxis(instance, onArch.get(instance.id));
       let bj = 0;
       if (index > 0) bj |= endBit(instance, bp, step.map((value) => -value));
       if (index < run.length - 1) bj |= endBit(instance, bp, step);
-      out.set(instance.id, { arch: onArch.get(instance.id), bp, bj, bw, run: run.map((member) => member.id) });
+      const bq = localCode(instance, index, layout, bp, axis);
+      out.set(instance.id, { arch: onArch.get(instance.id), bp, bj, bw, bq, run: run.map((member) => member.id) });
     });
   }
   return out;
@@ -144,10 +189,11 @@ export const bridgePlanters = (modules, bridges = archBridges(modules)) => new M
 
 // A planter with its bridge bed fields set, or cleared when it has none
 export function withBridgeFields(instance, entry) {
-  const fields = entry ? { bp: entry.bp, bj: entry.bj, bw: entry.bw } : {};
-  if ((instance.bp || 0) === (fields.bp || 0) && (instance.bj || 0) === (fields.bj || 0) && (instance.bw || 0) === (fields.bw || 0)) return instance;
+  const fields = entry ? { bp: entry.bp, bj: entry.bj, bw: entry.bw, bq: entry.bq } : {};
+  const keys = ['bp', 'bj', 'bw', 'bq'];
+  if (keys.every((key) => (instance[key] || 0) === (fields[key] || 0))) return instance;
   const fitted = { ...instance, ...fields };
-  for (const key of ['bp', 'bj', 'bw']) if (!fields[key]) delete fitted[key];
+  for (const key of keys) if (!fields[key]) delete fitted[key];
   return fitted;
 }
 
