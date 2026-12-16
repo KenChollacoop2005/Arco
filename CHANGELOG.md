@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.26 (Dec 16, 2026)
+
+- Opening the Arcology straight after loading the page shows your own plan, tray and Bricks again, instead of the Sandbox's building. While the plan loads, the plinth stays empty.
+- The Arcology now saves, files or sends anything only when your own Arcology plan is on screen.
+- A resident's card rent includes the dream bonus while their dream is met. The Bricks breakdown still lists the bonus on its own line.
+- In the Arcology and Infinite, a planter, farm plot or hydroponic on the roof of a resident's building meets "A garden on the roof". The Daily is unchanged.
+- Stairs keep their railing beside open pieces such as planters, markets, pumps, scrappy supply pieces and lampposts. They widen only toward a walled module.
+
 ## 0.4.25 (Dec 15, 2026)
 
 - The Arcology shows how many residents have changed since your last filing, beside File plans. A resident card no longer keeps an old result after a move.
