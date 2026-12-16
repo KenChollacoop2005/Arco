@@ -17,7 +17,7 @@ export const visitorsOf = (records) => records.filter((record) => residentOrigin
 
 // Residents sections of the Collection page: owned residents and visitors, the turning figure and their traits
 // account: user() and setAvatar(avatar), read only while a resident is shown; owned(): {residents, caps} from the server
-export function setupResidentArchive(app, { store, showroom, archive, account, owned = () => ({ residents: [], caps: null }), housed = () => new Set() }) {
+export function setupResidentArchive(app, { store, showroom, archive, account, owned = () => ({ residents: [], caps: null }), housed = () => new Set(), perksAt = () => null }) {
   const query = (selector) => document.querySelector(selector);
   const page = query('#archive');
   const section = query('#archiveResidents');
@@ -99,7 +99,8 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
       });
     }
     const pressed = (group) => (record && shown.group === group ? record.id : null);
-    renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned') });
+    // A resident housed in the Arcology shows its perks as the Arcology judges them
+    renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned'), extraOf: (entry) => perksAt(entry.id) });
     renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'visitor'), pressedId: pressed('visitor'), shownId: pressed('visitor') });
     renderResidentCards(query('#formerList'), formerRecords(), { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'former'), pressedId: pressed('former'), shownId: pressed('former') });
     // Each card gets a remove button, like module cards

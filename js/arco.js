@@ -108,6 +108,7 @@ import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
 import { screenSteps, runListeners } from './core/screens.js';
+import { residentKey } from './core/arcology.js';
 import { TUTOR_COPY } from './ui/tutorialcopy.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from './tutorial/basics.js';
 import { flattenChapters, chapterStarts } from './tutorial/engine.js';
@@ -1029,7 +1030,7 @@ const archive = setupArchive(app, {
     return builder.pickKey(entry.key);
   },
 });
-const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, owned: ownedState, housed: (onReady) => (arcology ? arcology.housedKeys(onReady) : new Set()), account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
+const residentArchive = setupResidentArchive(app, { store: residentStore, showroom, archive, owned: ownedState, housed: (onReady) => (arcology ? arcology.housedKeys(onReady) : new Set()), perksAt: (id) => (arcology ? arcology.perksAt(residentKey(String(id).replace(/^owned-/, ''))) : null), account: { user: () => api.user(), setAvatar: (avatar) => api.setAvatar(avatar) } });
 archive.render();
 
 // Puzzle tab: daily files and live puzzles come from their own worker

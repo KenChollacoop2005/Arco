@@ -159,6 +159,22 @@ export function setupArcology(app, hooks) {
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
     return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true }) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
   }
+  // Perks of a resident housed in the stored plan, judged as the Arcology judges them; null when not housed or not loaded
+  let storedPerks = { text: null, effects: null };
+  function perksAt(key) {
+    if (!data || here()) return null;
+    const plan = cleanPlan(data.arcology.draft || data.arcology.filed);
+    const entry = residentByKey(key);
+    if (!plan || !entry || plan.residents[key] === undefined || plan.residents[key] === null) return null;
+    const text = JSON.stringify(plan);
+    if (storedPerks.text !== text) storedPerks = { text, effects: planEffects(plan, ownedGroups(data.pieces, plan.skins || {}, designs()), ownedSpec(), previousFacts()) };
+    const live = storedPerks.effects.perks.filter((perk) => perk.key === key);
+    const perks = ((entry.perks && entry.perks.perks) || []).map((perk) => {
+      const shown = live.find((item) => item.id === perk.id);
+      return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
+    });
+    return { perks: [...perks, ...live.filter((perk) => !perks.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason }))] };
+  }
   // A resident's own water and power: the home's supply shared over its slots, live from the flows
   function supplyOf(record) {
     const flows = hooks.flows ? hooks.flows() : null;
@@ -912,7 +928,7 @@ export function setupArcology(app, hooks) {
 
   return {
     testReset, testChanged,
-    refuseMove, clearResidents, traitsOf, load, ownedChanged, bricksOf, buildEffects, fits, cardInfo, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    refuseMove, clearResidents, traitsOf, load, ownedChanged, bricksOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;
