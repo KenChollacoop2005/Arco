@@ -205,3 +205,15 @@ test('the action box comes before the Skin drawer in the side panel', () => {
   assert.ok(html.indexOf('class="panel action-panel"') < html.indexOf('id="skinPanel"'));
   assert.ok(html.indexOf('id="skinPanel"') < html.indexOf('id="residentPanel"'));
 });
+
+// Ken, Run T6C: puzzle residents read covered, never a per-slot figure; the Arcology keeps its figures
+test('puzzle resident cards show needs as covered while the Arcology shows supply figures', () => {
+  const evaluation = { home: 1001, points: 70, needs: [{ id: 'water', met: true, reason: 'full', got: 0.05, need: 0.05 }], wants: [], hates: [], dream: null };
+  const body = document.createElement('div');
+  renderResidentDetail(body, record('r1', 'common', 1001), evaluation, { portrait: () => '', nameOf: (id) => id });
+  const chip = body.querySelector('.need-chips .chip');
+  assert.equal(chip.textContent, `${COPY.needWater} ${COPY.needMet}`);
+  const arcology = document.createElement('div');
+  renderResidentDetail(arcology, record('o1', 'common', 1001), { ...evaluation, needs: [{ id: 'water', met: true, reason: 'full', got: 1, need: 1 }] }, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+8 Bricks', perks: [], supply: { water: { got: '1', need: '1' } } } });
+  assert.equal(arcology.querySelector('.need-chips .chip').textContent, `${COPY.needWater} 1 of 1`);
+});

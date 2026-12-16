@@ -216,8 +216,8 @@ function needChips(record, evaluation, placed, supply = null) {
   record.needs.forEach((need, index) => {
     const judged = placed ? evaluation.needs[index] : null;
     const label = need === 'water' ? COPY.needWater : COPY.needPower;
-    // A placed resident's figures come from the same calculation as its met or short
-    const own = judged && judged.got !== undefined ? { got: unitsText(judged.got, !judged.met), need: unitsText(judged.need) } : null;
+    // Arcology only: figures from the same calculation as met or short; puzzles say Met
+    const own = supply && judged && judged.got !== undefined ? { got: unitsText(judged.got, !judged.met), need: unitsText(judged.need) } : null;
     const amounts = own || (supply && supply[need]);
     const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet;
     const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${status}`);
