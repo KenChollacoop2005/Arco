@@ -1,5 +1,8 @@
 import { COPY } from './copy.js';
 import { badgeSvg, pinLight } from './badgeart.js';
+import { placeStickers, bagLight } from './bagart.js';
+import { STICKERS } from './stickerart.js';
+import { bagBodies, bagGravity, shakeBag, stepBag, stickerPose } from '../core/bagphysics.js';
 import { scrapShape, scrapPath, scrapKey, scrapDrag, scrapZoom, cutPaper, notebookPage, pinCard, SCRAP_VIEW, SCRAP_WHEEL_RATE } from '../core/scrap.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -235,6 +238,8 @@ function backgroundOf(badge, playerId) {
     const shape = pinCard(key, playerId);
     return { paper: cardSvg(shape), sleeve: sleeveSvg(shape), tilt: shape.tilt };
   }
+  // The bag is the badge: no paper behind it, hanging straight so its stickers fall straight down
+  if (badge.style === 'bag') return { paper: null, tilt: 0 };
   const shape = cutPaper(key);
   return { paper: paperSvg(shape), tilt: shape.tilt };
 }
@@ -252,6 +257,7 @@ export function setupBadgeViewer({ host = document.body } = {}) {
   let gradient = null;
   let sleeve = null;
   let pinArt = null;
+  let bag = null;
   let rest = 0;
   let turn = { rotateX: 0, rotateY: 0 };
   let zoom = 1;
@@ -275,6 +281,25 @@ export function setupBadgeViewer({ host = document.body } = {}) {
       pinLight(pinArt, across, down);
       sleeveLight(sleeve, across, down);
     }
+    if (bag) bagLight(bag.art, 0.5 + rotateY / 60, 0.5 - rotateX / 60);
+  }
+
+  // Bag stickers: a drag shakes them, then they fall with the bag's turn until still
+  function shake(from, to) {
+    if (!bag || bag.still) return;
+    shakeBag(bag.bodies, to.rotateX - from.rotateX, to.rotateY - from.rotateY);
+    bag.shaken = performance.now();
+    if (!bag.frame) {
+      bag.last = bag.shaken;
+      bag.frame = requestAnimationFrame(tumble);
+    }
+  }
+  function tumble(now) {
+    if (!bag) return;
+    const moving = stepBag(bag.bodies, bagGravity(turn.rotateY), (now - bag.last) / 1000, (now - bag.shaken) / 1000);
+    bag.last = now;
+    placeStickers(bag.art, bag.bodies.map(stickerPose));
+    bag.frame = moving ? requestAnimationFrame(tumble) : 0;
   }
 
   function open(badge, playerId, from = null) {
@@ -284,13 +309,15 @@ export function setupBadgeViewer({ host = document.body } = {}) {
     const stage = node('div', 'badge-viewer-stage');
     scrap = node('div', `badge-scrap is-${badge.style || 'stamp'}`);
     const paper = background.paper;
-    gradient = paper.querySelector('.badge-scrap-light');
+    gradient = paper ? paper.querySelector('.badge-scrap-light') : null;
     sleeve = background.sleeve || null;
     const art = node('div', 'badge-scrap-art');
     const drawn = badgeSvg(badge, { size: VIEWER_BADGE_SIZE, key: `viewer:${playerId}` });
     pinArt = badge.style === 'pin' ? drawn : null;
+    // Each opening starts from the resting layout; reduced motion keeps the stickers still
+    bag = badge.style === 'bag' ? { art: drawn, bodies: bagBodies(STICKERS), frame: 0, last: 0, shaken: 0, still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches } : null;
     art.append(drawn);
-    scrap.append(paper, art, ...(sleeve ? [sleeve] : []));
+    scrap.append(...(paper ? [paper] : []), art, ...(sleeve ? [sleeve] : []));
     stage.append(scrap);
     const words = node('div', 'badge-viewer-words');
     const title = node('h2', 'badge-viewer-name', badge.name);
@@ -316,6 +343,8 @@ export function setupBadgeViewer({ host = document.body } = {}) {
     gradient = null;
     sleeve = null;
     pinArt = null;
+    if (bag && bag.frame) cancelAnimationFrame(bag.frame);
+    bag = null;
     pointers.clear();
     grab = null;
     if (returnTo && returnTo.focus) returnTo.focus();
@@ -359,7 +388,9 @@ export function setupBadgeViewer({ host = document.body } = {}) {
     const dy = event.clientY - grab.y;
     if (Math.hypot(dx, dy) > DRAG_SLOP_PX) dragged = true;
     const next = scrapDrag(grab.turn, dx, dy);
+    const from = turn;
     lean(next.rotateX, next.rotateY);
+    shake(from, turn);
   });
   const release = (event) => {
     if (!pointers.delete(event.pointerId)) return;

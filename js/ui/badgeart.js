@@ -1,4 +1,5 @@
 import { sketchRng, inkCircle, sketchWeight } from '../core/sketch.js';
+import { bagSvg } from './bagart.js';
 import { JELLY_TENTACLES, JELLY_FRILLS, JELLY_BELL, JELLY_HEART, JELLY_RIBS, JELLY_DOTS, JELLY_SHINES, JELLY_EDGE, JELLY_LINE, JELLY_RIB, JELLY_RIB_OPACITY, JELLY_ENAMELS, JELLY_SPECKLE } from './jellyfishart.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -295,8 +296,10 @@ const PIN_ART = { 'player-one': playerOneArt }; // pin art id to its drawing
 
 const ART = { creator: creatorArt, groundbreaker: groundbreakerArt }; // badge art id to its drawing
 
-// Badge as stamp, sticker or wax seal
+// Badge as stamp, sticker, wax seal, pin or bag
 export function badgeSvg(badge, { size = 96, key = badge.id } = {}) {
+  // The bag is the badge itself: no paper, no ink
+  if (badge.style === 'bag') return bagSvg({ size });
   const rng = sketchRng(`badge:${badge.id}:${key}`);
   const small = size < SMALL_SIZE;
   const sticker = badge.style === 'sticker';

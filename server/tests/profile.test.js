@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
 import { SYNC_KINDS } from '../src/config.js';
-import { badgeSql } from '../../tools/grant-badge.js';
+import { badgeSql, dryRunSql } from '../../tools/grant-badge.js';
 import { rebuildStatsSql } from '../src/stats.js';
 const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests start empty
 
@@ -200,4 +200,29 @@ test('the badge tool grants once, keeps notes quoted, removes, and refuses bad i
   assert.equal(run(badgeSql({ player: '000-001', badge: 'tester', remove: true })).length, 1);
   assert.throws(() => badgeSql({ player: '1', badge: 'tester' }), /bad player id/);
   assert.throws(() => badgeSql({ player: '000-001', badge: "x'; DROP TABLE users; --" }), /bad badge id/);
+});
+
+// Ken, Run T6C: the sticker bag only for the accounts that existed on Dec 16 2026, named from one config line
+test('the sticker bag: a bag badge for players 1 to 4 only, shown under its config name', async () => {
+  const { BADGE_NAMES, STICKER_BAG, EXCLUSIVE_BADGES } = await import('../src/config.js');
+  const { badgeAllowed } = await import('../src/stats.js');
+  const env = makeEnv();
+  const players = [];
+  for (const name of ['sadly', 'kenny', 'yamyam', 'ratking', 'latecomer']) players.push(await signUp(env, name));
+  const row = env.DB.db.prepare('SELECT * FROM badges WHERE id = ?').get(STICKER_BAG);
+  assert.deepEqual([row.style, row.art, row.description], ['bag', STICKER_BAG, 'Was there for beta 0.4.20.']);
+  assert.deepEqual(EXCLUSIVE_BADGES[STICKER_BAG], [1, 2, 3, 4]);
+  const run = (sql) => env.DB.db.prepare(sql).all();
+  for (const player of players.slice(0, 4)) assert.equal(run(badgeSql({ player: player.user.playerId, badge: STICKER_BAG, now: 7 })).length, 1);
+  assert.throws(() => badgeSql({ player: players[4].user.playerId, badge: STICKER_BAG }), /#000-001, #000-002, #000-003, #000-004 only/);
+  assert.throws(() => env.DB.db.prepare("INSERT INTO user_badges (user_id, badge_id, granted) VALUES (5, 'sticker-bag', 1)").run(), /exclusive-badge/);
+  assert.throws(() => env.DB.db.prepare("UPDATE user_badges SET user_id = 5 WHERE user_id = 1 AND badge_id = 'sticker-bag'").run(), /exclusive-badge/);
+  assert.equal(badgeAllowed(STICKER_BAG, 4), true);
+  assert.equal(badgeAllowed(STICKER_BAG, 5), false);
+  const shown = (await call(env, 'GET', '/profile?id=000-003')).body.badges.find((badge) => badge.id === STICKER_BAG);
+  assert.deepEqual([shown.name, shown.style], [BADGE_NAMES[STICKER_BAG], 'bag']);
+  // A dry run reads only
+  const [check] = run(dryRunSql({ player: '000-002', badge: STICKER_BAG }));
+  assert.deepEqual({ ...check }, { player: 2, username: 'kenny', badge: STICKER_BAG, held: 1 });
+  assert.ok(/^SELECT /.test(dryRunSql({ player: '000-004', badge: STICKER_BAG })));
 });

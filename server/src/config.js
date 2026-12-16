@@ -44,8 +44,10 @@ export const FRAMED_RARITIES = ['rare', 'landmark', 'exotic']; // owned resident
 export const ALL_TIME_BOARDS = ['streak', 'wins', 'average']; // all-time board kinds
 export const FRIENDS_MAX = 100; // players on one friends list
 export const BOARD_OFFSET_MAX = 100000; // deepest board page start
-export const BADGE_STYLES = ['stamp', 'sticker', 'seal', 'pin']; // badge looks; unknown ones read as stamp
-export const EXCLUSIVE_BADGES = { creator: 2, 'player-one': 1 }; // badge id to the one player id that may hold it
+export const BADGE_STYLES = ['stamp', 'sticker', 'seal', 'pin', 'bag']; // badge looks; unknown ones read as stamp
+export const STICKER_BAG = 'sticker-bag'; // the sticker bag badge id
+export const BADGE_NAMES = { [STICKER_BAG]: 'STASH' }; // shown names set here instead of in the badges table; a rename is this line
+export const EXCLUSIVE_BADGES = { creator: [2], 'player-one': [1], [STICKER_BAG]: [1, 2, 3, 4] }; // badge id to the player ids that may hold it; the bag: every account on Dec 16 2026
 export const RELEASE_BADGE = 'groundbreaker'; // granted at sign up while the release window is open
 export const RELEASE_BADGE_UNTIL = ''; // last Eastern date of the window, YYYY-MM-DD; empty means open
 
