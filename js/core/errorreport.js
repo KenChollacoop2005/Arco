@@ -48,12 +48,22 @@ export function errorText(thrown, { browser, origin = '' } = {}) {
   return [message, trimmed, `Browser: ${browser}`].filter(Boolean).join('\n').slice(0, ERROR_TEXT_MAX);
 }
 
+// Known harmless browser warnings, never sent as feedback
+export const BENIGN_ERRORS = [
+  /ResizeObserver loop (completed with undelivered notifications|limit exceeded)/i, // layout settles in the next frame
+  /^Script error\.?$/i, // a cross-origin script hides its details, nothing to act on
+  /The play\(\) request was interrupted/i, // a sound cut short by the next one
+];
+
+// True for a known harmless browser warning
+export const isBenign = (thrown) => BENIGN_ERRORS.some((pattern) => pattern.test(partsOf(thrown).message.replace(/^Error: /, '')));
+
 // Sends each distinct error once, at most ERROR_REPORTS_MAX per page load
 // send(entry) posts {text, kind, tab, version}; failures are ignored
 export function createErrorReporter({ send, tab, version, browser, origin = '' }) {
   const seen = new Set();
   return function report(thrown) {
-    if (seen.size >= ERROR_REPORTS_MAX) return false;
+    if (seen.size >= ERROR_REPORTS_MAX || isBenign(thrown)) return false;
     const text = errorText(thrown, { browser, origin });
     const key = text.split('\n').slice(0, 2).join('\n');
     if (seen.has(key)) return false;

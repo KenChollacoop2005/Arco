@@ -48,3 +48,16 @@ test('a failing send never throws back into the page', async () => {
   const broken = createErrorReporter({ send: () => { throw new Error('no api'); }, tab: () => 'generate', version: '0.3.3', browser: 'Chrome 131' });
   assert.doesNotThrow(() => broken(new Error('boom')));
 });
+
+test('error reports (Ken, Run T6C): harmless browser warnings are never sent, real errors still are', () => {
+  const sent = [];
+  const report = createErrorReporter({ send: (entry) => sent.push(entry), tab: () => 'arcology', version: '0.4.27', browser: 'Edge 143' });
+  assert.equal(report('ResizeObserver loop completed with undelivered notifications.'), false);
+  assert.equal(report('ResizeObserver loop limit exceeded'), false);
+  assert.equal(report(new Error('ResizeObserver loop completed with undelivered notifications.')), false);
+  assert.equal(report('Script error.'), false);
+  assert.equal(sent.length, 0, 'nothing sent for noise');
+  assert.equal(report(new TypeError("Cannot read properties of null (reading 'points')")), true);
+  assert.equal(report('Uncaught ReferenceError: resize is not defined'), true, 'an error that names a resize is still real');
+  assert.equal(sent.length, 2);
+});
