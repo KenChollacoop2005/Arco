@@ -162,7 +162,7 @@ export const HATES = {
 export const DREAMS = {
   tall: { roll: (rng) => ({ floors: rng.int(...TALL_FLOORS) }), test: (ctx, home, resident, trait) => verdict(ctx.mass(home.id).floors >= trait.floors, 'tall-enough', 'too-short') },
   bridge: { test: (ctx, home) => verdict(ctx.mass(home.id).bridged, 'bridged', 'no-bridge') },
-  garden: { test: (ctx, home) => verdict(ctx.mass(home.id).members.some((other) => other.family === 'garden' && other.z > 0), 'roof-garden', 'no-roof-garden') },
+  garden: { test: (ctx, home) => verdict(ctx.mass(home.id).members.some((other) => ctx.gardens.includes(other.family) && other.z > 0), 'roof-garden', 'no-roof-garden') },
   market: { test: (ctx, home) => verdict(ctx.mass(home.id).members.some((other) => other.family === 'market'), 'has-market', 'no-market') },
 };
 
@@ -475,6 +475,8 @@ export function evaluateResidents(modules, results, residents, assignments, effe
   ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);
   ctx.specialRarity = new Map(Object.entries((effects && effects.rarities) || {}).map(([id, rarity]) => [Number(id), rarity]));
+  // Roof gardens: with effects (Arcology, Infinite) planters, farm plots and hydroponics count; the Daily keeps gardens only
+  ctx.gardens = effects ? ['garden', ...FARM_FAMILIES] : ['garden'];
   ctx.food = effects && effects.farms ? new Map(Object.entries(effects.farms).map(([id, weight]) => [Number(id), weight])) : null;
   return residents.map((resident) => {
     const homeId = ctx.homeOf(resident.id);

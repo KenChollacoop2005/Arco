@@ -1144,7 +1144,7 @@ export const COPY = {
     'hate:feud': '{resident} lives in this home or in a home touching it, on any side, above or below.',
     'dream:tall': 'The home\'s building reaches floor {floors} or higher. A building is every piece joined by touching faces; walkways and bridges join buildings but are not part of one.',
     'dream:bridge': 'A walkway, bridge or conveyor gantry touches both this home\'s building and a different building.',
-    'dream:garden': 'A garden sits in this home\'s building above floor 1.',
+    'dream:garden': 'A garden sits in this home\'s building above floor 1. In the Arcology and Infinite a planter, farm plot or hydroponic counts too.',
     'dream:market': 'A market is part of this home\'s building, touching the home directly or through other pieces.',
     'dream:mentorlibrary': 'A powered library within {library} cells, and {residents} or more other residents housed within {residentCells} cells, measured in a straight line from the nearest part of the home.',
     'dream:mentorschool': 'A school within {school} cells and a lookout within {lookout} cells, measured in a straight line from the nearest part of the home.',
