@@ -31,3 +31,18 @@ test('on-screen controls start off, are kept on the device, and follow the accou
   assert.deepEqual(saved, [{ onscreenControls: true }]);
   assert.equal(createControlsSetting({ user: () => null, onChange() {}, saveSettings() {} }).on(), true, 'a reload keeps it');
 });
+
+// Ken, Run T6C: the pipe-cutting bar sits just above the on-screen controls whenever they show
+test('with the on-screen controls on, the wire bar is lifted above them by their measured height', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  const { readFileSync } = await import('node:fs');
+  installFakeDom();
+  globalThis.requestAnimationFrame = () => 1;
+  Object.defineProperty(Object.getPrototypeOf(document.body), 'offsetHeight', { configurable: true, get() { return this.className === 'screen-controls' ? 41 : 0; } });
+  const { setupScreenControls } = await import('../js/ui/screencontrols.js');
+  setupScreenControls({ mode: 'puzzle', modeListeners: [] }, { zoom: () => 1 }, { on: () => true, onChange() {} });
+  assert.ok(document.body.classList.contains('has-screen-controls'));
+  assert.equal(document.body.style['--screen-controls-height'], '41px');
+  const css = readFileSync(new URL('../css/arco.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('body.has-screen-controls .wire-bar { bottom: calc((var(--gap) + var(--screen-controls-height, 38px)) / var(--ui) + var(--gap)); }'));
+});

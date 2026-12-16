@@ -92,6 +92,8 @@ export function setupScreenControls(app, rig, setting) {
     const shown = setting.on() && SHOWN_MODES.includes(app.mode) && !document.body.classList.contains('tutorial-on') && !document.body.classList.contains('has-title');
     bar.hidden = !shown;
     document.body.classList.toggle('has-screen-controls', shown);
+    // Bars docked at the bottom sit just above this one
+    if (shown && bar.offsetHeight > 0) document.body.style.setProperty('--screen-controls-height', `${bar.offsetHeight}px`);
     if (shown && !frame) follow();
   }
   setting.onChange(refresh);

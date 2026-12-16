@@ -944,6 +944,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 /* Placing and moving residents */
 /* Wiring tool */
 .wire-bar { top: auto; bottom: var(--gap); }
+body.has-screen-controls .wire-bar { bottom: calc((var(--gap) + var(--screen-controls-height, 38px)) / var(--ui) + var(--gap)); } /* the controls bar takes no UI zoom */
 .wire-bar .assembly-count { min-width: 300px; max-width: 520px; text-align: left; font-family: var(--font-ui); }
 /* On-screen controls: a small bar at the bottom centre */
 .screen-controls { position: fixed; left: 50%; bottom: var(--gap); transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--paper); border: 1px solid var(--ink); }
