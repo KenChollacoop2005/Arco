@@ -9,7 +9,7 @@ const { STICKERS } = await import('../js/ui/stickerart.js');
 const { bagBodies, bagGravity, shakeBag, stepBag, stickerPose, bodyOutline, BAG_BOX } = await import('../js/core/bagphysics.js');
 
 const bag = { id: 'sticker-bag', name: 'Any name', art: 'sticker-bag', colour: '#3b6fd1', style: 'bag' };
-const LAYOUT = JSON.parse(readFileSync(new URL('../notes/sticker-bag/sticker-bag-layout.json', import.meta.url), 'utf8'));
+const LAYOUT = [[104, 222, -24], [160, 206, 22], [132, 252, -4]]; // sticker-bag-layout.json: leaf base x, y and turn of each sticker
 const LABEL_BOTTOM = 110; // label strip bottom in the bag box
 const EPSILON = 1e-9; // float rounding in the wall test
 const byClass = (svg, name) => svg.all.filter((element) => (element.getAttribute('class') || '').split(' ').includes(name));
@@ -17,7 +17,7 @@ const outside = (bodies) => Math.max(0, ...bodies.flatMap((body) => bodyOutline(
 
 // Ken, Run T6C: the stickers rest where the layout puts them, inside the bag and clear of the label
 test('the bag badge: stickers at the layout, inside the walls and under the label, at every size', () => {
-  assert.deepEqual(STICKERS.map((sticker) => [sticker.x, sticker.y, sticker.turn]), LAYOUT.stickers.map((entry) => [entry.x, entry.y, entry.rotation_deg]));
+  assert.deepEqual(STICKERS.map((sticker) => [sticker.x, sticker.y, sticker.turn]), LAYOUT);
   const bodies = bagBodies(STICKERS);
   assert.ok(outside(bodies) <= EPSILON, 'the resting layout is inside');
   assert.ok(BAG_BOX.top > LABEL_BOTTOM, 'the label is above the inner area');
