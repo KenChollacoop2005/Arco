@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.27 (Dec 16, 2026)
+
+- Perk values for new residents now come from fresh randomness on the server, evenly over every allowed value. Before, they were worked out from the resident's look and could never change.
+- A resident housed in the Arcology shows whether each perk is at work on their Collection card, instead of "Perks work only in the Arcology".
+
 ## 0.4.26 (Dec 16, 2026)
 
 - Opening the Arcology straight after loading the page shows your own plan, tray and Bricks again, instead of the Sandbox's building. While the plan loads, the plinth stays empty.
