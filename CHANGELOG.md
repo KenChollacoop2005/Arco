@@ -2,6 +2,18 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.30 (Dec 17, 2026)
+
+- A home whose resident wants extra water or power now shows it: Needs reads, for example, "Water 1 (+0.5 wanted)" and Receiving counts against the total. Green when the total arrives, amber when only the basic need does, red below that. The resident card follows the same colours.
+- Water and power amounts show exactly, so 1.5 stays 1.5.
+- Resident cards no longer show a points number. The happiness meter stays.
+- The Residents Clear button in the Arcology asks first.
+- The Solar array's two ports sit on separate concrete blocks: one centre front, one centre left, right or back depending on the array.
+- The Rain cistern's second outlet sits at the same height as the first, anywhere on the tank except the ladder.
+- The tutorial shows the power ports on a house first, then the water ports on the rain catcher.
+- Tomato, pepper and the other bushy crops have a stem and branches down to the soil, with a low clump of leaves at the base.
+- Planks on arch planters are as long and as wide as planter box boards.
+
 ## 0.4.29 (Dec 16, 2026)
 
 - In the Arcology you can always take a resident out, move them, or send a piece back to the tray, even when that takes Bricks below 0. The Bricks counter turns red, nothing that costs Bricks can be placed, and File plans waits until Bricks are back at 0 or more. Your plan still saves as usual.
