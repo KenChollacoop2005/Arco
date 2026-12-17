@@ -28,8 +28,6 @@ const MARKET_AZIMUTH = 90; // heading that shows the market spot past the homes
 const PORT_STEP_SHARE = 0.52; // a port step's two ends span this share of the scene's shorter side
 const PUMP_TURN_DEG = 15; // the power pump step turns the view this far left
 const PORT_CLOSE_MM = 14; // the port close-up reaches this far round the tip
-const HOME_POWER_PORTS = [0, 1, 2, 3]; // the ground floor home's power ports, by index
-const HOME_POWER = HOME_POWER_PORTS.map((index) => ({ port: { piece: 'home', index } })); // power ports card targets
 const POWER_PORT_ORDER = ['power-source', 'power', 'power-relay']; // power port card rows, source first
 const WATER_PORT_ORDER = ['water-source', 'water-in', 'water-out']; // water port card rows, source first
 const portRows = (skins) => skins.map((skin) => ({ skins: [skin], ...COPY.tutorialPorts[skin] })); // a port types card
@@ -151,8 +149,8 @@ const chapters = [
   {
     id: 'water',
     steps: [
-      watch('water', 'portsPower', HOME_POWER, { scene: [fit(HOME_POWER, { pad: PORT_CLOSE_MM })], ports: portRows(POWER_PORT_ORDER) }),
       watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher'] }, fit([piece('catcher'), piece('home'), ...linePorts('catcherHome')])] }),
+      watch('water', 'portsPower', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: portRows(POWER_PORT_ORDER) }),
       watch('water', 'portsWater', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: portRows(WATER_PORT_ORDER) }),
       doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: BEND_AT, dashed: true }], scene: [portView('catcherHome')], boxSide: 'right', allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
       doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, boxSide: 'right', demo: [{ from: BEND_AT }, { click: BEND_AT, button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
