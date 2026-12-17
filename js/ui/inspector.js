@@ -667,6 +667,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const tidy = !!state.arcology;
     const bridge = tidy ? bridgeLine(state.structure, variant) : null;
     if (bridge) top.append(bridge);
+    // Arcology function, boost and service lines; an unmet requirement in red
+    for (const line of state.pieceLines || []) top.append(node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', line.text));
     body.append(top);
     const plot = state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
@@ -674,7 +676,9 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const capacity = residentCapacity(variant);
     const own = state.lights && state.lights.modules[variant.id];
     const radius = own ? own.radius : lightRadius(variant);
-    const asking = !tidy || !!variant.hub || asksForSupply(variant);
+    // Effects may add demand (Arcology amenities), so a consumer in the live flows asks too
+    const listed = ['water', 'power'].some((need) => !!(flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id]));
+    const asking = !tidy || !!variant.hub || asksForSupply(variant) || listed;
     const ported = (flows && flows.ports ? flows.ports.filter((port) => port.module === variant.id) : variantMounts(variant)).some((port) => playablePort(port) && !HIDDEN_PORT_TYPES.includes(port.type));
     const output = outputBlock(variant, flows, !!state.arcology || !!variant.hub, false);
     const extra = [...(!tidy || capacity > 0 ? [[COPY.residents, capacity > 0 ? String(capacity) : COPY.none]] : []), ...(radius > 0 ? [[COPY.providesLight, `${radius} ${COPY.cellsUnit}`]] : [])];

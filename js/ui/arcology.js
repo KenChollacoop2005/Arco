@@ -1,5 +1,5 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES } from '../config.js';
-import { residentCapacity } from '../core/catalog.js';
+import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES, SERVICE_CATEGORIES } from '../config.js';
+import { residentCapacity, FAMILIES } from '../core/catalog.js';
 import { unitsText } from '../core/residents.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
@@ -173,11 +173,21 @@ export function setupArcology(app, hooks) {
     return COPY.halfRentWhy[why] || COPY.halfRentWhy.unknown;
   };
   // Tray card and drawer extras: rent while housed here, perk ids; effects once per resident list
-  let cardEffects = { list: null, effects: null };
+  let cardEffects = { list: null, effects: null, services: null };
+  // Amenities serving a resident, one per category: label and build id
+  const servedByOf = (record) => {
+    const { services, fromLayout } = cardEffects.services;
+    const own = services.residents[record.id] || {};
+    return Object.keys(SERVICE_CATEGORIES).filter((category) => own[category] !== undefined).map((category) => {
+      const id = fromLayout.get(own[category]) ?? own[category];
+      const instance = modulesNow().find((item) => item.id === id);
+      return { id, label: instance ? FAMILIES[instance.family].label : category };
+    });
+  };
   function cardInfo(record) {
     if (!here()) return null;
     const list = hooks.residents.list();
-    if (cardEffects.list !== list) cardEffects = { list, effects: effectsFor(list).effects };
+    if (cardEffects.list !== list) cardEffects = { list, effects: effectsFor(list).effects, services: servicesFor(list) };
     const entry = residentByKey(record.id);
     // Each rolled perk with whether it is at work now, and why not; a housing preference joins when it counts
     const live = cardEffects.effects.perks.filter((perk) => perk.key === record.id);
@@ -188,7 +198,7 @@ export function setupArcology(app, hooks) {
       return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
     });
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
-    return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, half: record.home !== null ? halfText(record) : null, perks: [...rolled, ...extra], supply: supplyOf(record), dreamPending: dreamPending(record) };
+    return { servedBy: record.home !== null ? servedByOf(record) : [], rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, half: record.home !== null ? halfText(record) : null, perks: [...rolled, ...extra], supply: supplyOf(record), dreamPending: dreamPending(record) };
   }
   // Perks of a resident housed in the stored plan, judged as the Arcology judges them; null when not housed or not loaded
   let storedPerks = { text: null, effects: null };

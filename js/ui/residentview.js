@@ -309,6 +309,18 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   body.append(head);
   if (actions) body.append(actions);
   if (!stored) body.append(needChips(record, evaluation, placed, extra && extra.supply ? extra.supply : null));
+  // Arcology: amenities serving this resident, one chip per category; hover lights the amenity
+  if (extra && extra.servedBy && extra.servedBy.length > 0) {
+    const served = node('div', 'served-chips');
+    served.append(node('span', 'resident-where', COPY.servedByLabel));
+    for (const item of extra.servedBy) {
+      const chip = node('span', 'served-chip', item.label);
+      chip.addEventListener('mouseenter', () => extra.hover && extra.hover(item.id));
+      chip.addEventListener('mouseleave', () => extra.hover && extra.hover(null));
+      served.append(chip);
+    }
+    body.append(served);
+  }
   const items = node('ul', 'trait-list');
   record.wants.forEach((trait, index) => items.append(traitLine('want', trait, placed ? evaluation.wants[index] : {}, nameOf, placed, index)));
   record.hates.forEach((trait, index) => items.append(traitLine('hate', trait, placed ? evaluation.hates[index] : {}, nameOf, placed, index)));

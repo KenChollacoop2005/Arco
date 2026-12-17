@@ -750,7 +750,12 @@ const residentPanel = setupResidentPanel(app, residents, {
   fits: fitsHome,
   allow: (action) => !app.tutorial || app.tutorial.allow(action),
   // Arcology cards and drawer: rent while deployed, perk tags
-  extraOf: (record) => (arcology && app.mode === 'arcology' ? arcology.cardInfo(record) : null),
+  extraOf: (record) => {
+    const info = arcology && app.mode === 'arcology' ? arcology.cardInfo(record) : null;
+    // A Served by chip lights its amenity while hovered
+    if (info) info.hover = (id) => { for (const instance of app.structure ? app.structure.modules : []) modules.setState(instance.id, instance.id === id ? STATE_HIGHLIGHT : app.selection.includes(instance.id) ? STATE_SELECTED : STATE_NORMAL); };
+    return info;
+  },
   select: (id) => select(id, false),
   face: (id) => {
     const box = modules.boxOf(id);
