@@ -2,6 +2,10 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.32 (Dec 17, 2026)
+
+- Everything from 0.4.30 is undone, so the game plays as it did in 0.4.29: Needs no longer adds a wanted extra, resident cards show the points number again, Residents Clear no longer asks first, the solar array and rain cistern ports sit where they did, the tutorial shows the catcher first again, and bushy crops and arch planter planks look as they did. The changes in 0.4.31 stay.
+
 ## 0.4.31 (Dec 17, 2026)
 
 - Back to tray closes the resident card on the right, or shows a housemate still living there.
