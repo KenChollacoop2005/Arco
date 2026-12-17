@@ -52,9 +52,12 @@ function residentReport({ modules, seed, residents, assignments, preview, wiring
   return { evaluations: base.evaluations, points: base.points, raw: base.raw, previews };
 }
 
+// Added demand shown: residents' extra wants, then the Arcology's perks
+const shownExtra = (want, effects) => mergeExtra(want || {}, effects);
+
 // Water, power and lines again after a wiring change, with the lights they feed
-// effects: the Arcology's perk effects by module id, or none
-function flowsReport({ modules, seed, wiring, auto = true, decor = true, effects = null, oldPower = false }) {
+// effects: the Arcology's perk effects by module id, or none; want: residents' extra wants by home
+function flowsReport({ modules, seed, wiring, auto = true, decor = true, effects = null, oldPower = false, want = null }) {
   const started = performance.now();
   const reused = lastBase.hash === structureHash(modules);
   const base = baseOf(modules);
@@ -62,7 +65,7 @@ function flowsReport({ modules, seed, wiring, auto = true, decor = true, effects
     attachFx(modules, effects);
     attachFx(base.modules, effects);
   }
-  const services = planServices(modules, seed, { base, wiring, auto, decor, oldPower, extra: effects ? mergeExtra({}, effects) : {} });
+  const services = planServices(modules, seed, { base, wiring, auto, decor, oldPower, extra: shownExtra(want, effects) });
   return { services, lights: lightPlan(modules, services), solveMs: Math.round(performance.now() - started), reused };
 }
 
@@ -95,7 +98,7 @@ self.onmessage = (event) => {
     attachFx(modules, effects);
     attachFx(base.modules, effects);
     // Water, power and lines as strings on the physical ports, manual ones pinned
-    const services = planServices(modules, seed, { base, wiring: event.data.wiring || null, auto: event.data.auto !== false, decor: event.data.decor !== false, oldPower: event.data.oldPower === true, extra: effects ? mergeExtra({}, effects) : {} });
+    const services = planServices(modules, seed, { base, wiring: event.data.wiring || null, auto: event.data.auto !== false, decor: event.data.decor !== false, oldPower: event.data.oldPower === true, extra: shownExtra(event.data.want, effects) });
     // Pours from runoff and disposal stubs
     const flows = { ports, services, pours: pourPaths(modules, context) };
     // Walking: per module reach and nearest amenities, and the drawing lines

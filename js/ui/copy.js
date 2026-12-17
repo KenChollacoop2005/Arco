@@ -352,6 +352,9 @@ export const COPY = {
   chipPowered: 'Powered',
   chipPartlyPowered: 'Partly powered',
   chipNotPowered: 'Not powered',
+  chipWantShort: 'Basic met', // draft: basic need met, a resident's extra want not
+  needWanted: '{need} (+{extra} wanted)', // draft: a home's need with a resident's extra want
+  whyWantShort: 'The basic need is met, but not the extra a resident here wants.', // draft
   whyWaterNoRoute: 'No pipe route reaches it.',
   whyWaterNoWall: 'No pipe route along the walls reaches it.',
   whyWaterEmpty: 'The water feeding it has run out.',
@@ -508,6 +511,7 @@ export const COPY = {
   needPower: 'Power',
   needMet: 'covered',
   needNotMet: 'not covered',
+  needBasicMet: 'basic covered', // draft: basic need covered, the extra want not
   needSupplyOf: '{got} of {need}', // draft: a resident's water or power in the Arcology
   traitMet: 'Done',
   traitNotMet: 'Not done',
