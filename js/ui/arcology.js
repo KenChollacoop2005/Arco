@@ -528,6 +528,29 @@ export function setupArcology(app, hooks) {
     renderNotices();
     renderStatus();
     renderUnfiled();
+    renderBlocked();
+  }
+
+  // Blocked drawn lines: a count under File plans, the first one lit on the plinth
+  let blockedLines = [];
+  let blockedLit = 0;
+  let blockedReport = null;
+  function renderBlocked() {
+    const button = query('#arcologyBlocked');
+    if (!button) return;
+    const report = hooks.residents.report();
+    const fresh = here() && !!data && !!report && report.puzzle === app.puzzle && layoutDiff(report.layout, currentPlan()) === null;
+    if (here() && !fresh) return;
+    const lines = (fresh && report.blocked) || [];
+    // A new report re-lights the line, since a structure change clears it
+    const changed = (fresh ? report : null) !== blockedReport;
+    const same = JSON.stringify(lines.map((line) => line.index)) === JSON.stringify(blockedLines.map((line) => line.index));
+    blockedReport = fresh ? report : null;
+    blockedLines = lines;
+    button.hidden = lines.length === 0;
+    button.textContent = ['water', 'power', 'line'].map((type) => [type, lines.filter((line) => line.type === type).length]).filter(([, count]) => count > 0).map(([type, count]) => fill(COPY.arcologyBlocked[type][count === 1 ? 0 : 1], { count })).join(', ');
+    if (!same) blockedLit = 0;
+    if (changed && hooks.flagLine) hooks.flagLine(lines.length > 0 ? lines[blockedLit].points : null);
   }
 
   // The last filed plan scored by today's rules, so a rule change never leaves an old result
@@ -751,6 +774,13 @@ export function setupArcology(app, hooks) {
   fileButton.addEventListener('click', file);
   revertButton.addEventListener('click', revert);
   query('#arcologyHow').addEventListener('click', () => openArcologyHelp());
+  // Each click lights the next blocked line
+  query('#arcologyBlocked').addEventListener('click', () => {
+    if (blockedLines.length === 0 || !hooks.flagLine) return;
+    blockedLit = (blockedLit + 1) % blockedLines.length;
+    hooks.flagLine(null);
+    hooks.flagLine(blockedLines[blockedLit].points);
+  });
   statusButton.addEventListener('click', () => {
     breakdown.hidden = !breakdown.hidden;
     statusButton.setAttribute('aria-expanded', String(!breakdown.hidden));

@@ -1,7 +1,7 @@
 import { PIECE_ID_BASE } from '../config.js';
 import { variantKey } from './grid.js';
 import { residentRecord } from './roster.js';
-import { scorePuzzleLayout, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor, scoringResidents, sharesNeeds, oldPowerFor } from './puzzle.js';
+import { scorePuzzleLayout, scoreArcologyLoose, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor, scoringResidents, sharesNeeds, oldPowerFor } from './puzzle.js';
 import { mapWiring, wiringEmpty, baseFrom, emptyWiring } from './wiring.js';
 import { residentExtras, structureResults, evaluateResidents } from './residents.js';
 import { scoreLayout } from './scoring.js';
@@ -160,15 +160,19 @@ function looseScore(puzzle, layout, cache) {
 export function playScore(puzzle, layout, { preview = null, cache = new Map() } = {}) {
   const checked = scorePuzzleLayout(puzzle, layout, { cache });
   let { score, evaluations } = checked;
-  if (!checked.valid && !checked.problems.some((problem) => BLOCKING.includes(problem))) ({ score, evaluations } = looseScore(puzzle, layout, cache));
+  // The Arcology never leaves its rules; blocked lines carry nothing
+  const arcology = !!(puzzle.effects && puzzle.effects.arcology);
+  let blocked = [];
+  if (!checked.valid && !checked.problems.some((problem) => BLOCKING.includes(problem))) ({ score, evaluations, blocked = [] } = arcology ? scoreArcologyLoose(puzzle, layout, { cache }) : looseScore(puzzle, layout, cache));
   const previews = {};
   if (preview && score) {
     for (const home of preview.homes) {
       const moved = { ...layout, residents: { ...layout.residents, [preview.resident]: home } };
-      previews[home] = looseScore(puzzle, moved, cache).score.raw;
+      previews[home] = (arcology ? scoreArcologyLoose(puzzle, moved, { cache, blocked }) : looseScore(puzzle, moved, cache)).score.raw;
     }
   }
-  return { valid: checked.valid, problems: checked.problems, details: checked.details || {}, score, evaluations, previews };
+  const lines = blocked.map((line) => ({ index: line.index, type: line.type, reason: line.reason, points: line.points }));
+  return { valid: checked.valid, problems: checked.problems, details: checked.details || {}, score, evaluations, previews, ...(arcology ? { blocked: lines } : {}) };
 }
 
 // Problems in the order a player should fix them

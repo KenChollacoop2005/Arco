@@ -266,6 +266,28 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
   const validity = validateLayout(puzzle, layout, { baseOf, effectsOf });
   if (!validity.ok) return { valid: false, problems: validity.problems, details: validity.details || {}, score: null, evaluations: [] };
   const effects = validity.effects || null;
+  return { valid: true, problems: [], ...scoreChecked(puzzle, layout, effects, { cache, par }), ...(effects ? { effects } : {}) };
+}
+
+// Arcology plan with a broken rule: blocked lines carry nothing, the rest keeps the Arcology rules
+export function scoreArcologyLoose(puzzle, layout, { cache = null, blocked = null } = {}) {
+  const modules = layoutModules(puzzle, layout);
+  const effects = layoutEffects(puzzle, layout, modules);
+  const wiring = parseWiring(layout.wires);
+  let lines = blocked || [];
+  if (!blocked && wiring && !wiringEmpty(wiring)) {
+    const base = baseFrom(cache, structureKey(layout), attachFx(modules, effects));
+    attachFx(base.modules, effects);
+    lines = wiringProblems(base, wiring);
+  }
+  const dropped = new Set(lines.map((line) => line.index));
+  const kept = dropped.size > 0 ? { ...layout, wires: { ...layout.wires, connections: layout.wires.connections.filter((connection, index) => !dropped.has(index)) } } : layout;
+  return { ...scoreChecked(puzzle, kept, effects, { cache, par: puzzle.par ? puzzle.par.points : 0 }), blocked: lines };
+}
+
+// Score and evaluations of a layout under its effects
+function scoreChecked(puzzle, layout, effects, { cache, par }) {
+  const baseOf = (modules) => baseFrom(cache, structureKey(layout), modules);
   const modules = attachFx(layoutModules(puzzle, layout), effects);
   const base = layout.wires ? baseOf(modules) : null;
   if (base && effects) attachFx(base.modules, effects);
@@ -279,7 +301,7 @@ export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.p
   }
   const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle) });
   const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
-  return { valid: true, problems: [], score, evaluations, ...(effects ? { effects } : {}) };
+  return { score, evaluations };
 }
 
 // Modules nothing else rests on

@@ -742,6 +742,8 @@ export const COPY = {
   arcologyFile: 'File plans',
   arcologyUnfiledOne: '1 unfiled resident', // draft
   arcologyUnfiled: '{count} unfiled residents', // draft
+  // Draft: drawn lines that carry nothing, by type, one and many
+  arcologyBlocked: { water: ['1 pipe is blocked', '{count} pipes are blocked'], power: ['1 wire is blocked', '{count} wires are blocked'], line: ['1 line is blocked', '{count} lines are blocked'] },
   arcologyRevert: 'Revert to last filed',
   arcologyHow: 'How the Arcology works',
   arcologyNoticesTitle: 'Notices',

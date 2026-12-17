@@ -1430,6 +1430,8 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 /* Unfiled residents: a quiet count, names on hover or focus */
 .arcology-unfiled { position: relative; margin-top: -4px; }
 .arcology-unfiled[hidden] { display: none; }
+.arcology-blocked { width: 100%; min-height: 0; margin-top: -4px; padding: 2px 0; border: 0; background: none; font: 11px var(--font-mono); color: var(--fail); text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; }
+.arcology-blocked[hidden] { display: none; }
 .arcology-unfiled-count { width: 100%; min-height: 0; padding: 2px 0; border: 0; background: none; font: 11px var(--font-mono); color: var(--ink-soft); text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; }
 .arcology-unfiled-list { display: none; position: absolute; left: 0; top: 100%; z-index: 30; min-width: 160px; max-height: 40vh; overflow-y: auto; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--paper); border: 1px solid var(--hairline); box-shadow: 0 4px 14px rgb(0 0 0 / 0.08); }
 .arcology-unfiled:hover .arcology-unfiled-list, .arcology-unfiled:focus-within .arcology-unfiled-list { display: grid; }
