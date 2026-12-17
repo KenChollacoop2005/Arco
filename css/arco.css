@@ -1496,8 +1496,15 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .inspector-fn { margin: 0 0 6px; font: 12px var(--font-mono); color: var(--ink); }
 .inspector-fn.is-unmet { color: var(--fail); }
 .served-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
-.served-chip { padding: 1px 6px; border: 1px solid var(--ink); font: 10px var(--font-mono); cursor: default; }
-.served-chip:hover { background: var(--ink); color: var(--paper); }
+.served-chip { padding: 1px 6px; border: 1px solid var(--chip-colour, var(--ink)); background: var(--chip-colour, var(--ink)); color: var(--paper); font: 10px var(--font-mono); cursor: default; }
+.served-chip.is-empty { background: transparent; color: var(--ink-soft); opacity: 0.45; }
+.served-chip[data-category='care'] { --chip-colour: #3f9a62; } /* category colours from AMENITY_COLOURS */
+.served-chip[data-category='food'] { --chip-colour: #b63a2a; }
+.served-chip[data-category='learning'] { --chip-colour: #2c5b8f; }
+.served-chip[data-category='leisure'] { --chip-colour: #e0457b; }
+.served-chip[data-category='services'] { --chip-colour: #e8b923; }
+.served-chip[data-category='services']:not(.is-empty) { color: var(--ink); }
+.served-chip[data-category='spirit'] { --chip-colour: #d8432a; }
 .skin-cards { --card-min: 74px; }
 .skin-cards .card[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--ink); }
 .skin-cards .card-default img { visibility: hidden; }

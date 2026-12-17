@@ -313,10 +313,15 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   if (extra && extra.servedBy && extra.servedBy.length > 0) {
     const served = node('div', 'served-chips');
     served.append(node('span', 'resident-where', COPY.servedByLabel));
+    // All six categories: served ones filled, with the amenity's name on hover; the rest faint
     for (const item of extra.servedBy) {
-      const chip = node('span', 'served-chip', item.label);
-      chip.addEventListener('mouseenter', () => extra.hover && extra.hover(item.id));
-      chip.addEventListener('mouseleave', () => extra.hover && extra.hover(null));
+      const chip = node('span', item.id === null ? 'served-chip is-empty' : 'served-chip', item.label);
+      chip.dataset.category = item.category;
+      if (item.id !== null) {
+        chip.title = item.name;
+        chip.addEventListener('mouseenter', () => extra.hover && extra.hover(item.id));
+        chip.addEventListener('mouseleave', () => extra.hover && extra.hover(null));
+      }
       served.append(chip);
     }
     body.append(served);

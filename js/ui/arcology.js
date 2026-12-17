@@ -174,14 +174,16 @@ export function setupArcology(app, hooks) {
   };
   // Tray card and drawer extras: rent while housed here, perk ids; effects once per resident list
   let cardEffects = { list: null, effects: null, services: null };
-  // Amenities serving a resident, one per category: label and build id
+  // Every service category for a resident: the serving amenity's name and build id, or empty
   const servedByOf = (record) => {
     const { services, fromLayout } = cardEffects.services;
     const own = services.residents[record.id] || {};
-    return Object.keys(SERVICE_CATEGORIES).filter((category) => own[category] !== undefined).map((category) => {
+    return Object.keys(SERVICE_CATEGORIES).map((category) => {
+      const label = COPY.serviceCategoryNames[category];
+      if (own[category] === undefined) return { category, label, id: null, name: '' };
       const id = fromLayout.get(own[category]) ?? own[category];
       const instance = modulesNow().find((item) => item.id === id);
-      return { id, label: instance ? FAMILIES[instance.family].label : category };
+      return { category, label, id, name: instance ? FAMILIES[instance.family].label : label };
     });
   };
   function cardInfo(record) {
