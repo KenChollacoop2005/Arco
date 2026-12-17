@@ -197,12 +197,14 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
 }
 
 // Reason under a line, shown on hover as a tooltip or on tap; counts: the condition holds, so its piece is lit
-export function withReason(line, text, counts = false) {
+export function withReason(line, text, counts = false, pending = false) {
   if (!text) return line;
-  line.title = counts ? `${text} ${COPY.conditionCounts}` : text;
+  line.title = [text, counts ? COPY.conditionCounts : '', pending ? COPY.planFilePending : ''].filter(Boolean).join(' ');
   line.classList.add('has-reason');
   line.append(node('p', 'need-reason line-reason', text));
   if (counts) line.append(node('p', 'need-reason line-reason line-counts', COPY.conditionCounts));
+  // A met dream waits for the next filing to take effect
+  if (pending) line.append(node('p', 'need-reason line-reason line-pending', COPY.planFilePending));
   line.addEventListener('click', (event) => {
     if (event.target.closest('button')) return;
     line.classList.toggle('is-open');
@@ -232,7 +234,7 @@ function needChips(record, evaluation, placed, supply = null) {
 }
 
 // One trait line: icon, short label, status chip; the reason on hover or tap
-function traitLine(kind, trait, judged, nameOf, placed, index) {
+function traitLine(kind, trait, judged, nameOf, placed, index, pending = false) {
   const solid = kind === 'hate' ? !placed || judged.triggered : !placed || judged.met;
   const line = node('li', 'trait-line');
   line.dataset.kind = kind;
@@ -243,10 +245,11 @@ function traitLine(kind, trait, judged, nameOf, placed, index) {
   const detail = traitDetail(kind, trait, nameOf);
   if (!placed) return withReason(line, detail);
   const good = kind === 'hate' ? !judged.triggered : judged.met;
-  line.append(node('span', `chip ${good ? 'chip-full' : kind === 'hate' ? 'chip-dry' : 'chip-partial'}`, kind === 'hate' ? (judged.triggered ? COPY.traitTriggered : COPY.traitClear) : judged.met ? COPY.traitMet : COPY.traitNotMet));
+  const waiting = good && pending && kind !== 'hate';
+  line.append(node('span', `chip ${waiting ? 'chip-pending' : good ? 'chip-full' : kind === 'hate' ? 'chip-dry' : 'chip-partial'}`, kind === 'hate' ? (judged.triggered ? COPY.traitTriggered : COPY.traitClear) : judged.met ? COPY.traitMet : COPY.traitNotMet));
   // The description alone; a perk's added trait has none, so its reason stays
   const holds = kind === 'hate' ? judged.triggered : judged.met;
-  return withReason(line, detail || reasonText(judged.reason), holds);
+  return withReason(line, detail || reasonText(judged.reason), holds, waiting);
 }
 
 // Perk section: name, what it gives, what it needs or costs, and whether it is at work
@@ -302,7 +305,7 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   const items = node('ul', 'trait-list');
   record.wants.forEach((trait, index) => items.append(traitLine('want', trait, placed ? evaluation.wants[index] : {}, nameOf, placed, index)));
   record.hates.forEach((trait, index) => items.append(traitLine('hate', trait, placed ? evaluation.hates[index] : {}, nameOf, placed, index)));
-  if (record.dream) items.append(traitLine('dream', record.dream, placed ? evaluation.dream : {}, nameOf, placed, 0));
+  if (record.dream) items.append(traitLine('dream', record.dream, placed ? evaluation.dream : {}, nameOf, placed, 0, !!extra && !!extra.dreamPending));
   body.append(items);
   const perks = extra ? extra.perks : restingPerks(record);
   if (perks.length > 0) body.append(perkDetail(perks));

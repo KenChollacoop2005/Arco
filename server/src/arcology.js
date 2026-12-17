@@ -39,7 +39,9 @@ export function arcologyView(row, residentRows) {
   const halfWhy = Object.fromEntries(halfRent.map((key) => [key, halfReason(facts[key])]));
   // Residents whose last filing met every want, for the Landlord's condition
   const wantsMet = Object.entries(facts).filter(([key, entry]) => live.has(key) && entry && entry.wants === true).map(([key]) => key);
-  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, halfWhy, wantsMet, helpSeen: !!row.help_seen };
+  // Dreams the last filing counted, so the browser can mark a newer one pending
+  const dreamsMet = Object.entries(facts).filter(([key, entry]) => live.has(key) && entry && entry.dream === true).map(([key]) => key);
+  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, halfWhy, wantsMet, dreamsMet, helpSeen: !!row.help_seen };
 }
 
 // Saved designs a plan's skins name, as {id: design}

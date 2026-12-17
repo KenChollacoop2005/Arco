@@ -1111,6 +1111,7 @@ export const COPY = {
   },
   // draft: what each need, want, hate and dream asks for, with no status; shown on click
   conditionCounts: 'The highlighted piece counts.', // draft: under a condition that holds
+  planFilePending: 'Plan file pending', // draft: under a met dream that waits for the next filing
   traitDetails: {
     'need:water': 'All the water the home needs must arrive through pipes from a water source. Water climbs only as high as its head allows.',
     'need:power': 'All the power the home needs must arrive through wires from a power source or a relay. A wire can run only so far before it needs a relay.',

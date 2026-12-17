@@ -128,6 +128,8 @@ export function setupArcology(app, hooks) {
     const evaluation = record.home === null ? null : hooks.residents.evaluation(record.id);
     return !!evaluation && !!evaluation.dream && !!evaluation.dream.met;
   };
+  // A dream met now that the last filing did not count; it takes effect at the next filing
+  const dreamPending = (record) => dreamMet(record) && !!data && !(data.arcology.dreamsMet || []).includes(record.id);
   // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects, the dream bonus
   const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null, dream: dreamMet(record) });
   const capacity = (records = hooks.residents.list()) => {
@@ -164,7 +166,7 @@ export function setupArcology(app, hooks) {
       return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
     });
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
-    return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, half: record.home !== null ? halfText(record) : null, perks: [...rolled, ...extra], supply: supplyOf(record) };
+    return { rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, half: record.home !== null ? halfText(record) : null, perks: [...rolled, ...extra], supply: supplyOf(record), dreamPending: dreamPending(record) };
   }
   // Perks of a resident housed in the stored plan, judged as the Arcology judges them; null when not housed or not loaded
   let storedPerks = { text: null, effects: null };

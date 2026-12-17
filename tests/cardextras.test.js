@@ -294,3 +294,24 @@ test('an avatar is drawn in the same full look as its resident, finish and patte
   assert.ok(avatarFigure({ looks: patterned }).figure.parts.some((part) => part.pattern), 'a plain pattern shows');
   assert.notEqual(avatarFigure({ looks: 77, rarity: 'rare' }).key, avatarFigure({ looks: 77 }).key, 'cached apart');
 });
+
+// Ken, Run T8 step 3: a met dream the last filing did not count shows Done in yellow with "Plan file pending"
+test('a met dream waiting for filing: Done in the game yellow, "Plan file pending" in its description and hover text; green once filed', () => {
+  const resident = { ...record('r1', 'common', 1001), dream: { id: 'bridge' } };
+  const evaluation = { home: 1001, points: 50, needs: [{ id: 'water', met: true, reason: 'full' }], wants: [], hates: [], dream: { id: 'bridge', met: true, reason: 'bridged' } };
+  const dreamLine = (extra) => {
+    const body = document.createElement('div');
+    renderResidentDetail(body, resident, evaluation, { portrait: () => '', nameOf: (id) => id, extra });
+    return body.querySelectorAll('.trait-line').find((line) => line.dataset.kind === 'dream');
+  };
+  const pending = dreamLine({ rent: '+5', perks: [], dreamPending: true });
+  assert.equal(pending.querySelector('.chip').textContent, COPY.traitMet);
+  assert.ok(pending.querySelector('.chip').className.includes('chip-pending'), 'yellow chip');
+  assert.equal(pending.querySelector('.line-pending').textContent, COPY.planFilePending);
+  assert.ok(pending.title.endsWith(COPY.planFilePending), 'hover text');
+  const filed = dreamLine({ rent: '+5', perks: [], dreamPending: false });
+  assert.ok(filed.querySelector('.chip').className.includes('chip-full'), 'green chip');
+  assert.equal(filed.querySelector('.line-pending'), null);
+  assert.match(css, /\.line-pending\s*\{\s*color:\s*var\(--power\)/);
+  assert.match(css, /\.chip-pending\s*\{\s*border-color:\s*var\(--power\);\s*color:\s*var\(--power\)/);
+});

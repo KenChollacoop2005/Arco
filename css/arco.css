@@ -431,6 +431,7 @@ body.grow-here #scene { cursor: crosshair; }
 .chip { padding: 1px 6px; border: 1px solid var(--hairline); font-size: 11px; line-height: 1.4; white-space: nowrap; }
 .chip-full { border-color: var(--pass); color: var(--pass); }
 .chip-partial { border-color: var(--warn); color: var(--warn); }
+.chip-pending { border-color: var(--power); color: var(--power); } /* met, waiting for the next filing */
 .chip-dry { border-color: var(--fail); color: var(--fail); }
 .inspector-service { margin: 0 0 6px; font-size: 12px; color: var(--ink-soft); }
 .checks { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 0 0; border-top: 1px solid var(--hairline); list-style: none; }
@@ -696,6 +697,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .has-reason { cursor: help; }
 .line-reason { display: none; }
 .has-reason.is-open .line-reason { display: block; }
+.line-pending { color: var(--power); }
 .need-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .need-chips .line-reason { flex-basis: 100%; }
 .resident-name-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
