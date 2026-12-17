@@ -135,6 +135,22 @@ test('filing: copies owned, Bricks within capacity (owned pieces included), resi
   assert.equal(env.DB.db.prepare('SELECT status FROM owned_residents WHERE id = ?').get(resident).status, 'collection');
 });
 
+// Ken, Dec 16: Bricks may go below 0; the draft still saves, filing waits for 0 or more
+test('overdraft: a plan 2 Bricks below 0 saves and reloads as it was; filing it is refused until Bricks are back at 0', async () => {
+  const env = makeEnv();
+  const { token } = await signUp(env, 'overdraft');
+  await call(env, 'GET', '/arcology', { token });
+  const blocks = Array.from({ length: ARCOLOGY_BASE_BRICKS + 2 }, (unused, index) => ({ key: basicById('block').key, cell: [index % 6 - 3, Math.floor(index / 6) - 2, 0], rot: 0 }));
+  const plan = { pieces: blocks, residents: {}, wires: { connections: [], cuts: [] }, skins: {} };
+  assert.equal((await call(env, 'POST', '/arcology/draft', { token, body: { plan } })).status, 200, 'saved at -2');
+  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.draft.pieces, blocks, 'kept on reload');
+  const refused = await call(env, 'POST', '/arcology/file', { token, body: { plan, facts: {} } });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.body.error, 'over-bricks');
+  const level = { ...plan, pieces: blocks.slice(0, ARCOLOGY_BASE_BRICKS) };
+  assert.equal((await call(env, 'POST', '/arcology/file', { token, body: { plan: level, facts: {} } })).status, 200, 'files at 0');
+});
+
 test('skins: only a saved design of the same family and footprint, from the player\'s own Collection', async () => {
   const env = makeEnv();
   const { token, user } = await signUp(env, 'skinner');
