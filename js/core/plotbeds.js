@@ -1,5 +1,5 @@
 import { CELL_MM, PIPE_RADIUS_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE_RIM_MM, BRIDGE_RIM_STEPS, BRIDGE_BED_WALL_MM, BRIDGE_SPLIT, SLOT_RING_REACH, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
-import { box, prismX, prismY, prismZ } from './kit.js';
+import { box, prismX, prismY, prismZ, prism } from './kit.js';
 import { plotLook, plotPortSpots, bridgeBedSpan, bridgeSoilSpan, bridgeSides, bridgeSoilTop } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
 
@@ -718,6 +718,13 @@ const BRIDGE_END_STAGGER_MM = 0.3; // plank ends at a cut end stop unevenly by u
 const BRIDGE_ASKEW = [0.45, 0.35]; // chance a bed has one plank knocked askew, and most it lifts at one end
 const BRIDGE_ASKEW_OUT_MM = 0.06; // an askew plank stands this much prouder
 const BRIDGE_ODD_TONE = 0.3; // chance a plank is another wood tone
+const BRIDGE_WALL_SALT = 0x3a11; // keeps each bed wall's layout roll apart
+const BRIDGE_WALL_LAYOUTS = ['h', 'mixed', 'v', 'hv', 'vh']; // horizontal only, horizontal and upright sections, upright only, uprights outside horizontals, horizontals outside uprights
+const BRIDGE_WALL_SECTIONS = [1, 3]; // sections per bed wall, each turned on its own
+const BRIDGE_WALL_TURN_DEG = 7; // most a wall section turns from above
+const BRIDGE_BOARD_TURN_DEG = 1.5; // most an upright board turns off its section
+const BRIDGE_VBOARD_MM = [0.9, 1.6]; // upright board width range
+const BRIDGE_LAYER_MM = 0.18; // outer layer board thickness
 const BRIDGE_SLAT = 0.18; // chance a plank is a reused pallet slat or crate side
 const BRIDGE_CRATE_TONES = ['paintTeal', 'paintRose', 'paintOchre']; // old crate side paints
 const BRIDGE_NAILS = 0.3; // chance a plain plank shows its nail heads
@@ -836,6 +843,65 @@ export function bridgeBed(kit, type, seed, axis, joined = 0, share = 38, code = 
   // A profile in (along, z) swept across, and one in (across, z) swept along; both counter-clockwise
   const sweepAcross = (group, poly, acrossLow, acrossHigh) => kit.add(group, axis === 0 ? prismY(poly.map(([a, z]) => [centerX + a, z]), centerY + Math.min(acrossLow, acrossHigh), centerY + Math.max(acrossLow, acrossHigh)) : prismX(poly.map(([a, z]) => [centerY + a, z]), centerX + Math.min(acrossLow, acrossHigh), centerX + Math.max(acrossLow, acrossHigh)));
   const sweepAlong = (group, poly, alongLow, alongHigh) => kit.add(group, axis === 0 ? prismX(poly.map(([c, z]) => [centerY + c, z]), centerX + alongLow, centerX + alongHigh) : prismY(poly.map(([c, z]) => [centerX + c, z]), centerY + alongLow, centerY + alongHigh));
+  // A profile in (along, z) swept across, turned from above about a pivot
+  const sweepTurned = (group, poly, acrossLow, acrossHigh, turn, pivotAlong, pivotAcross) => {
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const [alongX, alongY, acrossX, acrossY] = axis === 0 ? [1, 0, 0, 1] : [0, 1, 1, 0];
+    const [originX, originY] = at(pivotAlong, pivotAcross);
+    const turnedAlong = [cos * alongX + sin * acrossX, cos * alongY + sin * acrossY, 0];
+    const turnedAcross = [-sin * alongX + cos * acrossX, -sin * alongY + cos * acrossY, 0];
+    kit.add(group, prism([originX, originY, 0], turnedAlong, [0, 0, 1], turnedAcross, poly.map(([along, z]) => [along - pivotAlong, z]), Math.min(acrossLow, acrossHigh) - pivotAcross, Math.max(acrossLow, acrossHigh) - pivotAcross));
+  };
+  // One bed wall from its own roll: horizontal, mixed sections, vertical, or two layers; each section turned a little from above
+  const bridgeWall = (boards, { from, to, rimAt, sideIndex, bedIndex, inner, face0, wall }) => {
+    const wallRng = makeRng(mixSeed(seed >>> 0, BRIDGE_WALL_SALT + sideIndex * 4 + bedIndex));
+    const layout = BRIDGE_WALL_LAYOUTS[wallRng.int(0, BRIDGE_WALL_LAYOUTS.length - 1)];
+    const count = layout === 'mixed' ? wallRng.int(2, BRIDGE_WALL_SECTIONS[1]) : wallRng.int(...BRIDGE_WALL_SECTIONS);
+    const cuts = [from, ...Array.from({ length: count - 1 }, (unused, index) => from + ((to - from) * (index + 1 + wallRng.range(-0.25, 0.25))) / count), to];
+    const startsLevel = wallRng.chance(0.5);
+    const toneOf = () => (wallRng.chance(BRIDGE_ODD_TONE) ? PLOT_TONES[(PLOT_TONES.indexOf(own.tone) + 1 + wallRng.int(0, PLOT_TONES.length - 2)) % PLOT_TONES.length] : own.tone);
+    const proudest = Math.max(0, ...boards.map((board) => board.stand));
+    for (let index = 0; index < count; index++) {
+      const [low, high] = [cuts[index], cuts[index + 1]];
+      const kind = layout === 'mixed' ? ((index % 2 === 0) === startsLevel ? 'h' : 'v') : layout;
+      const turn = (wallRng.range(-1, 1) * BRIDGE_WALL_TURN_DEG * Math.PI) / 180;
+      const [pivotAlong, pivotAcross] = [(low + high) / 2, inner(face0 + wall / 2)];
+      // Main layer on the wall line; an outer layer stands on its walkway face
+      const outerLevel = kind === 'vh';
+      if (kind !== 'v') {
+        for (const board of boards) {
+          const [boardLow, boardHigh] = [Math.max(board.from, low), Math.min(board.to, high)];
+          if (boardHigh - boardLow < 0.05) continue;
+          const stand = outerLevel ? 0 : board.stand;
+          const across = outerLevel ? [inner(face0 - BRIDGE_LAYER_MM), inner(face0)] : [inner(face0 - stand), inner(face0 - stand + wall)];
+          sweepTurned(board.tone, board.profile(boardLow, boardHigh), ...across, turn, pivotAlong, pivotAcross);
+          // Nail heads near the board's ends, on the walkway face
+          if (!board.nailed || boardHigh - boardLow < BRIDGE_NAIL_IN_MM * 3) continue;
+          const face = outerLevel ? face0 - BRIDGE_LAYER_MM : face0 - stand;
+          for (const nail of [boardLow + BRIDGE_NAIL_IN_MM, boardHigh - BRIDGE_NAIL_IN_MM]) {
+            const [bottom, top] = [board.profile(nail, nail)[0][1], board.profile(nail, nail)[2][1]];
+            const middleZ = (bottom + top) / 2;
+            sweepTurned('steel', [[nail - BRIDGE_NAIL_MM, middleZ - BRIDGE_NAIL_MM], [nail + BRIDGE_NAIL_MM, middleZ - BRIDGE_NAIL_MM], [nail + BRIDGE_NAIL_MM, middleZ + BRIDGE_NAIL_MM], [nail - BRIDGE_NAIL_MM, middleZ + BRIDGE_NAIL_MM]], inner(face - BRIDGE_NAIL_MM / 2), inner(face + 0.02), turn, pivotAlong, pivotAcross);
+          }
+        }
+      }
+      if (kind === 'h') continue;
+      // Upright boards side by side, each a touch off the section's line
+      const across = kind === 'hv' ? [inner(face0 - proudest - BRIDGE_LAYER_MM), inner(face0 - proudest)] : [inner(face0), inner(face0 + wall)];
+      for (let left = low; high - left > 0.05;) {
+        const right = Math.min(high, left + wallRng.range(...BRIDGE_VBOARD_MM));
+        const middle = (left + right) / 2;
+        // The board's middle on the turned section, then its own small turn about it
+        const along = pivotAlong + (middle - pivotAlong) * Math.cos(turn);
+        const shift = (middle - pivotAlong) * Math.sin(turn);
+        const top = Math.min(rimAt(middle) + wallRng.range(-BRIDGE_WAVER_MM, BRIDGE_WAVER_MM / 2), BRIDGE_TOP_MM);
+        const half = (right - left) / 2;
+        const boardTurn = turn + (wallRng.range(-1, 1) * BRIDGE_BOARD_TURN_DEG * Math.PI) / 180;
+        sweepTurned(toneOf(), [[along - half, -BOARD_SINK_MM], [along + half, -BOARD_SINK_MM], [along + half, top], [along - half, top]], across[0] + shift, across[1] + shift, boardTurn, along, pivotAcross + shift);
+        left = right;
+      }
+    }
+  };
   // Round pipes along the walkway or across it, the water line's own size
   const pipeAlong = (from, to, across, z) => kit.add(LINE_PIPE, axis === 0 ? prismX(pipeSection(centerY + across, z), centerX + from, centerX + to) : prismY(pipeSection(centerX + across, z), centerY + from, centerY + to));
   const pipeAcross = (from, to, along, z) => kit.add(LINE_PIPE, axis === 0 ? prismY(pipeSection(centerX + along, z), centerY + from, centerY + to) : prismX(pipeSection(centerY + along, z), centerX + from, centerX + to));
@@ -858,13 +924,14 @@ export function bridgeBed(kit, type, seed, axis, joined = 0, share = 38, code = 
       const crops = own.soil - PLOT_SOIL_GAP_MM;
       const soil = Math.min(soilTop, crops, Math.min(rimAt(from), rimAt(to)) - BRIDGE_SOIL_UNDER_MM);
       const inner = (across) => sign * across;
-      // Courses: two or three planks stacked along the side, each its own height, stand-off and joints
+      // Courses: two or three planks stacked along the side, each its own height, stand-off and joints; drawn below by the wall's layout
       const count = rng.int(...BRIDGE_COURSES);
       const weights = Array.from({ length: count }, () => rng.range(...BRIDGE_COURSE_SPREAD));
       const total = weights.reduce((sum, value) => sum + value, 0);
       const splits = weights.reduce((list, value) => [...list, list[list.length - 1] + value / total], [0]);
       const askew = rng.chance(BRIDGE_ASKEW[0]) ? rng.int(0, count - 1) : -1;
       let proud = 0;
+      const boards = [];
       for (let course = 0; course < count; course++) {
         const out = rng.range(...BRIDGE_COURSE_OUT_MM);
         proud = Math.max(proud, out);
@@ -878,25 +945,21 @@ export function bridgeBed(kit, type, seed, axis, joined = 0, share = 38, code = 
           if (boardTo < end) boardTo += BOARD_OVERLAP_MM;
           const lowAt = (along) => (course === 0 ? -BOARD_SINK_MM : rimAt(along) * splits[course] - BRIDGE_COURSE_LAP_MM);
           const waver = course === count - 1 ? [rng.range(-BRIDGE_WAVER_MM, BRIDGE_WAVER_MM / 2), rng.range(-BRIDGE_WAVER_MM, BRIDGE_WAVER_MM / 2)] : [0, 0];
-          const highAt = (along, bit) => rimAt(along) * splits[course + 1] + waver[bit];
           // A board knocked askew lifts one end and stands a little proud
           const lift = index === tilted ? rng.range(0.4, 1) * BRIDGE_ASKEW[1] : 0;
           const [liftFrom, liftTo] = rng.chance(0.5) ? [lift, 0] : [0, lift];
-          const poly = [[boardFrom, lowAt(boardFrom) + liftFrom], [boardTo, lowAt(boardTo) + liftTo], [boardTo, Math.min(highAt(boardTo, 1) + liftTo, BRIDGE_TOP_MM)], [boardFrom, Math.min(highAt(boardFrom, 0) + liftFrom, BRIDGE_TOP_MM)]];
           const stand = out + (lift > 0 ? BRIDGE_ASKEW_OUT_MM : 0);
           const slat = rng.chance(BRIDGE_SLAT);
           const tone = slat ? (rng.chance(0.5) ? BRIDGE_CRATE_TONES[rng.int(0, BRIDGE_CRATE_TONES.length - 1)] : 'woodPale') : rng.chance(BRIDGE_ODD_TONE) ? other() : own.tone;
-          sweepAcross(tone, poly, inner(face0 - stand), inner(face0 - stand + wall));
-          // Nail heads near the board's ends, on the walkway face
-          if (slat || rng.chance(BRIDGE_NAILS)) {
-            const middleZ = (lowAt(boardFrom) + highAt(boardFrom, 0)) / 2 + liftFrom;
-            for (const nail of [boardFrom + BRIDGE_NAIL_IN_MM, boardTo - BRIDGE_NAIL_IN_MM]) {
-              if (boardTo - boardFrom < BRIDGE_NAIL_IN_MM * 3) break;
-              part('steel', nail - BRIDGE_NAIL_MM, nail + BRIDGE_NAIL_MM, inner(face0 - stand - BRIDGE_NAIL_MM / 2), inner(face0 - stand + 0.02), middleZ - BRIDGE_NAIL_MM, middleZ + BRIDGE_NAIL_MM);
-            }
-          }
+          const nailed = slat || rng.chance(BRIDGE_NAILS);
+          // Lift and waver run straight from one end to the other, so a cut piece keeps the board's line
+          const share = (along) => (boardTo > boardFrom ? (along - boardFrom) / (boardTo - boardFrom) : 0);
+          const raise = (along) => liftFrom + (liftTo - liftFrom) * share(along);
+          const topAt = (along) => Math.min(rimAt(along) * splits[course + 1] + waver[0] + (waver[1] - waver[0]) * share(along) + raise(along), BRIDGE_TOP_MM);
+          boards.push({ from: boardFrom, to: boardTo, stand, tone, nailed, profile: (low, high) => [[low, lowAt(low) + raise(low)], [high, lowAt(high) + raise(high)], [high, topAt(high)], [low, topAt(low)]] });
         });
       }
+      bridgeWall(boards, { from, to, rimAt, sideIndex, bedIndex: beds[sideIndex].indexOf(bed), inner, face0, wall });
       // Corner posts inside each closed end, the boards nailed to them
       const postTop = (along) => Math.min(rimAt(along) + (style === 1 ? postRise : rng.range(-0.1, postRise / 2)), BRIDGE_TOP_MM);
       for (const [edge, closed] of [[from, bed.low], [to, bed.high]]) {

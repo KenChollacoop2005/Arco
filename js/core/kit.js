@@ -30,7 +30,7 @@ export const box = (minX, minY, minZ, maxX, maxY, maxZ) => ({
   max: [Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ)],
 });
 
-const prism = (origin, axisA, axisB, axisC, poly, from, to) => ({
+export const prism = (origin, axisA, axisB, axisC, poly, from, to) => ({
   kind: 'prism',
   origin,
   axes: [axisA, axisB, axisC],

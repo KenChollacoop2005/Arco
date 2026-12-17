@@ -213,21 +213,40 @@ test('bridge beds (Ken, Run T6C): the two sides roll their own soil, so a row ne
   assert.ok(differs >= 15, `${differs} rows differ`);
 });
 
-test('bridge beds (Ken, Run T6C): bed sides are planks stacked two or three high, with corner posts', () => {
-  for (let lk = 1; lk <= 16; lk++) {
-    const parts = boxes({ ...planter(6, 0, 0, 0), lk, bp: 1, bj: 0, bw: 37 }).filter((part) => WOOD.includes(part.group) || ['paintTeal', 'paintRose', 'paintOchre'].includes(part.group));
-    const [inEdge] = bridgeBedSpan(37);
+// Ken, Run T8 (replaces the T6C stacked-planks pin): walls horizontal, mixed, upright or layered, sections turned from above
+const WALL_WOOD = ['woodPale', 'woodDark', 'woodMid', 'woodGrey', 'paintTeal', 'paintRose', 'paintOchre'];
+// Wood boards in a bed wall band, with their turn from above in degrees and their size along and up
+function wallBoards(variant, sign) {
+  const [inEdge] = bridgeBedSpan(37);
+  return buildRecipe(variant, undefined, { forms: true }).ops.filter((op) => op.shape && op.shape.kind === 'prism' && op.shape.axes[1][2] === 1 && !op.cut).filter((op) => WOOD.includes(op.group) || WALL_WOOD.includes(op.group)).map((op) => {
+    const { axes, poly, from, to } = op.shape;
+    const origin = op.shape.origin || [0, 0, 0];
+    const across = origin[1] + axes[2][1] * (from + to) / 2;
+    const turn = (Math.atan2(axes[0][1], axes[0][0]) * 180) / Math.PI;
+    const along = Math.max(...poly.map(([a]) => a)) - Math.min(...poly.map(([a]) => a));
+    const up = Math.max(...poly.map(([, z]) => z)) - Math.min(...poly.map(([, z]) => z));
+    return { group: op.group, turn, along, up, across: sign * (across - CELL_MM / 2), low: Math.min(...poly.map(([, z]) => z)) };
+  }).filter((board) => board.across >= inEdge - 0.8 && board.across <= inEdge + 2);
+}
+
+test('bridge beds (Ken, Run T8): walls are horizontal planks, upright boards, a mix, or one layer over the other; sections turn up to 7 degrees', () => {
+  const kinds = new Set();
+  let turned = 0;
+  let walls = 0;
+  for (let lk = 1; lk <= 40; lk++) {
     for (const sign of [-1, 1]) {
-      // Inner wall planks: long along the walkway, thin across, stacked in height
-      const wall = parts.filter((part) => {
-        const [low, high] = part.y.map((value) => sign * (value - CELL_MM / 2)).sort((one, two) => one - two);
-        return low >= inEdge - 0.01 && high <= inEdge + 1.4 && part.x[1] - part.x[0] > 1.5;
-      });
-      const bottoms = new Set(wall.map((part) => Math.round(part.z[0] * 4) / 4).filter((value) => value > 0.3));
-      assert.ok(bottoms.size >= 1, `look ${lk}: planks stacked on the ${sign > 0 ? 'high' : 'low'} side`);
-      assert.ok(wall.every((part) => part.z[1] - part.z[0] < 4.5), `look ${lk}: no full-height boards`);
+      const boards = wallBoards({ ...planter(6, 0, 0, 0), lk, bp: 1, bj: 0, bw: 37 }, sign);
+      if (boards.length === 0) continue;
+      walls += 1;
+      const upright = boards.filter((board) => board.along <= 1.65 && board.up > 1.5 && board.low < 0.05);
+      const level = boards.filter((board) => board.along > 1.65);
+      kinds.add(upright.length > 0 && level.length > 0 ? 'both' : upright.length > 0 ? 'upright' : 'level');
+      for (const board of boards) assert.ok(Math.abs(board.turn) <= 7 + 1.5 + 1e-6 && Math.abs(Math.abs(board.turn) - 180) > 30, `look ${lk}: board turned ${board.turn.toFixed(1)}`);
+      if (boards.some((board) => Math.abs(board.turn) >= 3 && Math.abs(board.turn) <= 9)) turned += 1;
     }
   }
+  assert.deepEqual([...kinds].sort(), ['both', 'level', 'upright'], 'every kind of wall shows up');
+  assert.ok(turned >= walls / 3, `${turned} of ${walls} walls visibly askew`);
 });
 
 test('bridge beds (Ken, Run T6C): bigger clutter shows up on some beds and stands on the deck', () => {
