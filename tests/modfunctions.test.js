@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MODULE_PLAIN_SHARE, MODULE_PREMIUM_BRICKS, SERVICE_CAPACITY, SERVICE_RANGE, SERVICE_FARM_BONUS, SERVICE_STAFF, PIECE_ID_BASE } from '../js/config.js';
+import { rollFunction, groupFunction, functionChoices, assignServices, serviceCapacity, workingReason, functionBricks } from '../js/core/modfunctions.js';
+import { ownedGroups, basicById, planServiceRent, planProblems, planEffects, bricksBreakdown } from '../js/core/arcology.js';
+import { normalizeVariant } from '../js/core/catalog.js';
+import { computeEffects } from '../js/core/perkeffects.js';
+
+const IDS = Array.from({ length: 4000 }, (unused, index) => index + 1); // owned piece ids to roll
+const TOLERANCE = 0.03; // share tolerance over 4000 rolls
+const at = (id, family, x, y, z = 0, fp = '1x1', h = 1) => ({ ...normalizeVariant({ family, fp, h, seed: 3 }), id, x, y, z, rot: 0 });
+const home = (key, id, x, y, z = 0) => ({ key, at: at(id, 'housing', x, y, z) });
+const firstId = (family, rarity, fn) => IDS.find((id) => rollFunction({ family, rarity, id }) === fn);
+
+test('roll: Commons are Plain about half the time, Rare and up never; the same id always rolls the same', () => {
+  const plain = IDS.filter((id) => rollFunction({ family: 'laundromat', rarity: 'common', id }) === null).length / IDS.length;
+  assert.ok(Math.abs(plain - MODULE_PLAIN_SHARE) < TOLERANCE, `plain share ${plain}`);
+  for (const rarity of ['rare', 'landmark', 'exotic']) assert.ok(IDS.slice(0, 500).every((id) => rollFunction({ family: 'canteen', rarity, id }) !== null), rarity);
+  for (const id of IDS.slice(0, 200)) assert.equal(rollFunction({ family: 'fins', rarity: 'common', id }), rollFunction({ family: 'fins', rarity: 'common', id }));
+  // Utilities and homes roll nothing; families only get their own functions
+  assert.equal(rollFunction({ family: 'floodlight', rarity: 'exotic', id: 7 }), null);
+  assert.equal(rollFunction({ family: 'housing', rarity: 'rare', id: 7 }), null);
+  assert.ok(functionChoices('library').includes('readingroom') && !functionChoices('laundromat').includes('readingroom'));
+  assert.ok(functionChoices('canteen').includes('nightmarket') && !functionChoices('clinic').includes('nightmarket'));
+  // A group rolls by its oldest copy; a special keeps its special
+  const group = { plain: { family: 'canteen' }, rarity: 'rare', ids: [40, 12, 33], special: null };
+  assert.equal(groupFunction(group), rollFunction({ family: 'canteen', rarity: 'rare', id: 12 }));
+  assert.equal(groupFunction({ ...group, special: 'highlift' }), null);
+});
+
+test('costs: Free is 0 Bricks and Premium 3 more, through the effects at filing', () => {
+  assert.equal(functionBricks('community', 6), 0);
+  assert.equal(functionBricks('flagship', 6), 6 + MODULE_PREMIUM_BRICKS);
+  assert.equal(functionBricks('service', 6), 6);
+  for (const [fn, expected] of [['community', 0], ['flagship', null], ['service', null]]) {
+    const id = firstId('clinic', 'rare', fn);
+    const groups = ownedGroups([{ id, family: 'clinic', fp: '1x1', seed: 5, rarity: 'rare' }]);
+    const plan = { pieces: [{ key: groups[0].key, cell: [0, 0, 0], rot: 0 }], residents: {} };
+    const bricks = bricksBreakdown(plan.pieces, groups, planEffects(plan, groups, {}));
+    assert.equal(bricks.used, expected ?? functionBricks(fn, groups[0].bricks), fn);
+  }
+});
+
+test('services: capacity by rarity and cells, one amenity per category per resident, oldest first, nearest first', () => {
+  assert.equal(serviceCapacity({ rarity: 'rare', cells: 4 }), SERVICE_CAPACITY.rare + 3, 'a Rare 2x2 canteen holds 3 + 3');
+  assert.equal(serviceCapacity({ rarity: 'common', cells: 1, fn: 'community' }), SERVICE_CAPACITY.common - 1);
+  assert.equal(serviceCapacity({ rarity: 'common', cells: 1, fn: 'flagship' }), SERVICE_CAPACITY.common + 3);
+  assert.equal(serviceCapacity({ rarity: 'common', category: 'food', farmNear: true }), SERVICE_CAPACITY.common + SERVICE_FARM_BONUS);
+  const homes = [home('a', 1, 1, 0), home('b', 2, 2, 0), home('c', 3, 3, 0)];
+  const older = at(10, 'canteen', 0, 0);
+  const newer = at(11, 'canteen', 3, 1);
+  const clinic = at(12, 'clinic', 0, -1);
+  const modules = [older, newer, clinic, ...homes.map((item) => item.at)];
+  const out = assignServices({ amenities: [{ instance: older, rarity: 'common' }, { instance: newer, rarity: 'common' }, { instance: clinic, rarity: 'common' }], homes, modules, supplied: () => true });
+  assert.deepEqual(out.amenities[10].served, ['a', 'b'], 'the older canteen takes the nearest two');
+  assert.deepEqual(out.amenities[11].served, ['c'], 'the newer one only picks up who is left');
+  assert.equal(out.amenities[12].served.length, 2, 'a different category serves the same people');
+  assert.equal(out.rent, 5);
+  assert.deepEqual(out.residents.a, { food: 10, care: 12 });
+  // The older one stops working: its residents move to the next
+  const off = assignServices({ amenities: [{ instance: older, rarity: 'common' }, { instance: newer, rarity: 'common' }], homes, modules, supplied: (id) => id !== 10 });
+  assert.equal(off.amenities[10].reason, 'water');
+  assert.deepEqual(off.amenities[11].served, ['c', 'b'], 'nearest first, up to its capacity');
+});
+
+test('services: range is 3 cells for Commons and 4 from Rare, as the amenity want measures it', () => {
+  const far = [home('near', 1, SERVICE_RANGE.common, 0), home('mid', 2, SERVICE_RANGE.rare, 0)];
+  const shrine = at(10, 'shrine', 0, 0);
+  const modules = [shrine, ...far.map((item) => item.at)];
+  const run = (rarity) => assignServices({ amenities: [{ instance: shrine, rarity }], homes: far, modules }).amenities[10].served;
+  assert.deepEqual(run('common'), ['near']);
+  assert.deepEqual(run('rare'), ['near', 'mid']);
+});
+
+test('services: each family checks its own requirement', () => {
+  const homes = [home('a', 1, 1, 0)];
+  const ctx = (modules, supplied = () => false, list = homes) => ({ modules, homes: list, supplied });
+  assert.equal(workingReason(at(10, 'clinic', 0, 0), 'common', ctx([])), 'water');
+  assert.equal(workingReason(at(10, 'clinic', 0, 0), 'common', ctx([], (id, need) => need === 'water')), 'power');
+  assert.equal(workingReason(at(10, 'arcade', 0, 0), 'common', ctx([], (id, need) => need === 'power')), null);
+  assert.equal(workingReason(at(10, 'library', 0, 0, 0, '1x2'), 'common', ctx([], () => true)), 'staff', `fewer than ${SERVICE_STAFF} housed nearby`);
+  const staff = [home('a', 1, 1, 0), home('b', 2, 2, 0), home('c', 3, 1, 1)];
+  assert.equal(workingReason(at(10, 'library', 0, 0, 0, '1x2'), 'common', ctx([], () => true, staff)), null);
+  const raised = at(10, 'playground', 0, 0, 2);
+  assert.equal(workingReason(raised, 'common', ctx([raised])), 'ground');
+  assert.equal(workingReason(raised, 'common', ctx([raised, at(11, 'terrace', 1, 0, 2)])), null, 'a touching terrace');
+  const lookout = at(10, 'lookout', 0, 0);
+  assert.equal(workingReason(lookout, 'common', ctx([lookout, at(11, 'deck', 0, 0, 3)])), 'open');
+  assert.equal(workingReason(at(10, 'shrine', 0, 0), 'common', ctx([])), null);
+});
+
+test('services: the Worker filing check and the browser count the same service rent', () => {
+  const pieces = [{ id: firstId('canteen', 'rare', 'service'), family: 'canteen', fp: '1x2', seed: 7, rarity: 'rare' }, { id: firstId('clinic', 'common', null), family: 'clinic', fp: '1x1', seed: 8, rarity: 'common' }];
+  const groups = ownedGroups(pieces);
+  const houses = basicById('home');
+  const plan = { pieces: [{ key: groups[0].key, cell: [0, 0, 0], rot: 0 }, { key: groups[1].key, cell: [0, -1, 0], rot: 0 }, { key: houses.key, cell: [2, 0, 0], rot: 0 }, { key: houses.key, cell: [2, 1, 0], rot: 0 }], residents: { o1: PIECE_ID_BASE + 2, o2: PIECE_ID_BASE + 2, o3: PIECE_ID_BASE + 3 }, wires: { connections: [], cuts: [] }, skins: {} };
+  const residents = { o1: { rarity: 'common', status: 'collection' }, o2: { rarity: 'common', status: 'collection' }, o3: { rarity: 'common', status: 'collection' } };
+  const working = new Set([PIECE_ID_BASE]);
+  const browser = planServiceRent(plan, groups, Object.keys(plan.residents), (id) => working.has(id)).rent;
+  const server = planProblems(plan, { groups, residents, working });
+  assert.equal(browser, 3, 'the canteen serves all three, the clinic has no water or power');
+  assert.equal(server.capacity.services, browser);
+  assert.equal(planProblems(plan, { groups, residents }).capacity.services, undefined, 'no supplied amenities, no service rent');
+});
+
+test('functions: Kitchen garden, Shrine of calm, Landmark view, Prefab and Billboard act on what is near', () => {
+  const people = [{ key: 'a', home: 1, rarity: 'common', wants: [{ id: 'outward' }], hates: [] }, { key: 'b', home: 2, rarity: 'common', wants: [], hates: [] }];
+  const homes = [at(1, 'housing', 1, 0), at(2, 'housing', 6, 0)];
+  const run = (family, fn, extra = []) => computeEffects({ modules: [at(50, family, 0, 0), ...homes, ...extra], residents: people, info: (id) => (id === 50 ? { owned: true, rarity: 'rare', fn } : { owned: false }), arcology: true });
+  assert.deepEqual(run('canteen', 'kitchengarden').residents.a.serves, ['food']);
+  assert.deepEqual(run('canteen', 'kitchengarden').residents.b.serves, [], 'too far');
+  assert.equal(run('shrine', 'shrineofcalm').residents.a.ignore, 1);
+  assert.deepEqual(run('fins', 'landmarkview').residents.a.serves, ['lookout']);
+  assert.equal(run('pilotis', 'prefab', [at(3, 'deck', 0, 1)]).bricks.cut[3], 1);
+  const board = run('fins', 'billboard');
+  assert.ok(board.moduleRent > 0);
+  assert.ok(board.residents.a.hates.some((hate) => hate.perk === 'billboard' && hate.triggered), 'wants an outward wall');
+  assert.equal(board.residents.b.hates.length, 0);
+  assert.ok(run('foodstall', 'nightmarket').residents.a.hates.some((hate) => hate.perk === 'nightmarket'), 'right next door');
+  assert.ok(run('pilotis', 'lamp').fx[50].lamp > 0);
+  assert.ok(run('canteen', 'community').bricks.set[50] === 0);
+});
