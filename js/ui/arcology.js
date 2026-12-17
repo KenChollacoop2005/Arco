@@ -119,7 +119,7 @@ export function setupArcology(app, hooks) {
   const modulesNow = () => (here() && app.structure ? app.structure.modules : []);
   const housed = (records = hooks.residents.list()) => records.filter((record) => record.home !== null);
   // Owned residents as the effects read them: rarity, perks, notice, wants
-  const ownedSpec = () => Object.fromEntries(liveResidents().map((entry) => [residentKey(entry.id), { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice, status: entry.status, wants: entry.record.wants || [] }]));
+  const ownedSpec = () => Object.fromEntries(liveResidents().map((entry) => [residentKey(entry.id), { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice, status: entry.status, wants: entry.record.wants || [], hates: entry.record.hates || [] }]));
   const previousFacts = () => Object.fromEntries(((data && data.arcology.wantsMet) || []).map((key) => [key, { wants: true }]));
   // Perk effects of the plan on show (or with records moved), keyed by plan ids, with the id maps
   function effectsFor(records = hooks.residents.list()) {
@@ -155,7 +155,7 @@ export function setupArcology(app, hooks) {
   const capacity = (records = hooks.residents.list()) => {
     const { effects } = effectsFor(records);
     const base = capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
-    const rent = servicesFor(records).services.rent;
+    const rent = servicesFor(records).services.rent + (effectsFor(records).effects.moduleRent || 0);
     return rent > 0 ? { ...base, services: rent, total: base.total + rent } : base;
   };
   // The card shows the whole rent, dream bonus in; the breakdown lists the bonus on its own line

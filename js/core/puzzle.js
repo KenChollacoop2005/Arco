@@ -229,7 +229,7 @@ export function layoutEffects(puzzle, layout, modules) {
   const residents = puzzle.residents.map((resident) => {
     const extra = (spec.residents || {})[resident.id] || {};
     const home = layout.residents[resident.id];
-    return { key: resident.id, home: home === undefined ? null : home, rarity: extra.rarity || resident.rarity, perks: extra.perks || null, notice: !!extra.notice, wants: resident.wants };
+    return { key: resident.id, home: home === undefined ? null : home, rarity: extra.rarity || resident.rarity, perks: extra.perks || null, notice: !!extra.notice, wants: resident.wants, hates: resident.hates || [] };
   });
   return computeEffects({ modules, residents, info, previous: spec.previous || {}, arcology: !!spec.arcology, unlimited: !!spec.unlimited });
 }

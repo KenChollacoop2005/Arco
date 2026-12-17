@@ -8,7 +8,8 @@ import { instanceCells } from './grid.js';
 import { boostedValues, luckTotal, wholeOf } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
-import { utilityBoost, supplyNeeds, functionValue } from './modfunctions.js';
+import { utilityBoost, supplyNeeds, functionValue, assignServices, serviceCategory } from './modfunctions.js';
+import { cellDistance } from './residents.js';
 
 const PERCENT = 100; // perk shares are stored in percent
 const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
@@ -80,14 +81,14 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: unlimited ? { ...ARCOLOGY_RULES, unlimited: true } : ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, set: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
-    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {},
+    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0,
   };
   const entry = (key) => {
     if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
     return out.residents[key];
   };
   const fxOf = (id) => {
-    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0 };
+    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, lamp: 0 };
     return out.fx[id];
   };
   const homeOf = (id) => {
@@ -150,6 +151,32 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     out.amenities[instance.id] = { ...fn, reach };
   }
   const reachedBy = (instance, reach) => deployed.filter((resident) => geo.gap(resident.at, instance) <= reach);
+
+  // Module functions on residents (Arcology): served by geometry here, before water and power are known
+  const placed = modules.filter((instance) => out.functions[instance.id]);
+  const homesNow = deployed.map((resident) => ({ key: resident.key, at: resident.at }));
+  const amenityList = modules.filter((instance) => (info(instance.id) || {}).fn !== undefined && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: (info(instance.id) || {}).rarity, fn: out.functions[instance.id] || null }));
+  const servedNow = arcology && amenityList.length > 0 ? assignServices({ amenities: amenityList, homes: homesNow, modules, supplied: () => true }) : null;
+  const servedOf = (instance) => (servedNow && servedNow.amenities[instance.id] ? servedNow.amenities[instance.id].served : []);
+  const reachOf = (instance, cells) => deployed.filter((resident) => cellDistance(instance, resident.at) <= cells);
+  const wantsView = (resident) => (resident.wants || []).some((want) => want.id === 'outward') || (resident.hates || []).some((hate) => hate.id === 'view');
+  for (const instance of placed) {
+    const fn = out.functions[instance.id];
+    const rarity = (info(instance.id) || {}).rarity || DEFAULT_RESIDENT_RARITY;
+    const reach = functionValue(fn, 'reach', rarity);
+    if (fn === 'readingroom') for (const key of servedOf(instance)) entry(key).shared += functionValue(fn, 'boost', rarity);
+    if (fn === 'bathsteam') for (const key of servedOf(instance)) entry(key).boost += functionValue(fn, 'happy', rarity);
+    if (fn === 'shrineofcalm') for (const resident of reachOf(instance, reach)) entry(resident.key).ignore += functionValue(fn, 'ignore', rarity);
+    if (fn === 'kitchengarden') for (const resident of reachOf(instance, reach)) entry(resident.key).serves.push('food');
+    if (fn === 'landmarkview') for (const resident of reachOf(instance, reach)) entry(resident.key).serves.push('lookout');
+    if (fn === 'nightmarket') for (const resident of reachOf(instance, functionValue(fn, 'noise', rarity))) entry(resident.key).hates.push({ id: 'perk', perk: 'nightmarket', triggered: true });
+    if (fn === 'billboard') {
+      out.moduleRent += functionValue(fn, 'rent', rarity);
+      for (const resident of reachOf(instance, reach).filter(wantsView)) entry(resident.key).hates.push({ id: 'perk', perk: 'billboard', triggered: true });
+    }
+    if (fn === 'prefab') for (const other of modules.filter((item) => geo.touching(instance, item))) cut(other.id, functionValue(fn, 'cut', rarity));
+    if (fn === 'lamp') fxOf(instance.id).lamp = functionValue(fn, 'radius', rarity);
+  }
 
   // Boost shares before values: Library and Mentor shared, a preference on its own
   for (const resident of deployed) {

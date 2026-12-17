@@ -1,6 +1,6 @@
 import { CELL_MM, STORY_MM, LIGHT_DEMAND, LIGHT_RADIUS_CELLS, WINDOW_LIT_SHARE, FLICKER_SHARE, SCRAP_LAMP } from '../config.js';
 import { isScrapLamp, fxOf } from './fx.js';
-import { instancePose, poseApply, cellInPlinth } from './grid.js';
+import { instancePose, poseApply, cellInPlinth, instanceCells } from './grid.js';
 import { buildRecipe } from './recipes.js';
 
 // Families that are outdoor lights in their own right
@@ -22,6 +22,13 @@ export function powerShare(report) {
 export function windowLight(share) {
   if (share <= 0) return [0, 0];
   return [share >= 1 ? WINDOW_LIT_SHARE : WINDOW_LIT_SHARE * share, share < FLICKER_SHARE ? 1 : 0];
+}
+
+// Top centre of a module in world mm, where a Lamp function's light sits
+function lampTop(instance) {
+  const cells = instanceCells(instance);
+  const middle = (axis) => (cells.reduce((sum, cell) => sum + cell[axis], 0) / cells.length + 0.5) * CELL_MM;
+  return [middle(0), middle(1), (instance.z + instance.h) * STORY_MM];
 }
 
 // Lamp and beacon points of one module in world mm
@@ -72,6 +79,9 @@ export function lightPlan(modules, services) {
     const share = shares.get(instance.id);
     const radius = lightRadius(instance);
     perModule[instance.id] = { share, window: windowLight(share), radius: LIGHT_FAMILIES.includes(instance.family) ? radius : 0 };
+    // A Lamp module function: one light on the piece's top, no power needed (Arcology)
+    const lamp = fxOf(instance).lamp;
+    if (lamp > 0) sources.push({ module: instance.id, kind: 'lamp', point: lampTop(instance), base: instance.z * STORY_MM, radius: lamp, lit: true });
     if (!LIGHT_FAMILIES.includes(instance.family) && !instance.bc) continue;
     const points = lampPoints(instance);
     for (const point of points.lamps) sources.push({ module: instance.id, kind: instance.family, point, base: instance.z * STORY_MM, radius, lit: share > 0 });

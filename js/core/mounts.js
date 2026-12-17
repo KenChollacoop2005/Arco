@@ -543,7 +543,8 @@ const PLOT_PORTS = Object.fromEntries(ARCOLOGY_BASIC.filter((entry) => entry.plo
 // Arcology amenity service ports, after every other port so no index moves (Run M1)
 export const SV_WATER = 1; // service flag: a water inlet
 export const SV_POWER = 2; // service flag: a power feed
-const SERVICE_PORT_RULES = [[SV_WATER, { type: 'water-in', sides: 'any', each: 'module', z: [0.15, 0.45], along: [0.3, 0.7] }], [SV_POWER, { type: 'power', sides: 'any', each: 'module', z: [0.55, 0.85], along: [0.3, 0.7] }]];
+export const SV_RELAY = 4; // service flag: a Relay core's relay port
+const SERVICE_PORT_RULES = [[SV_WATER, { type: 'water-in', sides: 'any', each: 'module', z: [0.15, 0.45], along: [0.3, 0.7] }], [SV_POWER, { type: 'power', sides: 'any', each: 'module', z: [0.55, 0.85], along: [0.3, 0.7] }], [SV_RELAY, { type: 'power', sides: 'any', each: 'module', z: [0.3, 0.7], along: [0.25, 0.75], capacity: 4, relay: true }]];
 const serviceRules = new Map(); // base rules to {flag: rules with service ports}
 function withService(rules, flag) {
   if (!flag) return rules;

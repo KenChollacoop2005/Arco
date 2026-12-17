@@ -962,7 +962,8 @@ export const PERK_AMENITY_GROUPS = {
   social: ['teahouse', 'foodstall', 'canteen', 'market', 'hall'],
   leisure: ['gym', 'arcade', 'playground', 'lookout', 'teahouse'],
   park: ['playground'],
-}; // draft: amenity want types a perk may stand in for
+  lookout: ['lookout'],
+}; // draft: amenity want types a perk or module function may stand in for
 export const PERK_QUIET_WANTS = ['calm']; // wants that make a Musician a hate
 export const DOG_TERRACE_FAMILIES = ['terrace']; // terraces a Dog Owner may use
 export const STRUCTURE_FAMILIES = ['core', 'deck', 'stair']; // basic structure pieces for the Mason

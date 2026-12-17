@@ -1444,7 +1444,7 @@ export const COPY = {
   perksShow: 'Show active perks', // draft: plus button on the closed panel
   perkPreference: { shacks: 'stacked shacks', studios: 'a studio', penthouse: 'a penthouse' },
   perkPreferenceLine: 'Prefers {type}.',
-  perkTraits: { 'want:chatterbox': 'Company: 2 or more residents within 2 cells', 'hate:recluse': 'Any resident within 2 cells', 'hate:celebrity': 'More than 4 residents within 2 cells', 'hate:musician': 'A musician nearby', 'want:earlyriser': 'An outward-facing wall' },
+  perkTraits: { 'want:chatterbox': 'Company: 2 or more residents within 2 cells', 'hate:recluse': 'Any resident within 2 cells', 'hate:celebrity': 'More than 4 residents within 2 cells', 'hate:musician': 'A musician nearby', 'want:earlyriser': 'An outward-facing wall', 'hate:nightmarket': 'A night market right next door', 'hate:billboard': 'A billboard in the view' },
   temperamentTitle: 'Temperament',
   temperamentWords: { 'half-met': 'Easygoing', 'all-needs': 'Particular', 'perfectly-happy': 'Proud', 'no-hates': 'Touchy' },
   temperamentRules: { 'half-met': 'Stays while at least half of their needs and wants are covered or done.', 'all-needs': 'Stays only while every need is covered and every want is done.', 'perfectly-happy': 'Stays only while perfectly happy.', 'no-hates': 'Stays while none of their hates is triggered.' },

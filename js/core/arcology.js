@@ -19,7 +19,7 @@ import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
 import { groupFunction, supplyNeeds, serviceCategory, assignServices } from './modfunctions.js';
-import { SV_WATER, SV_POWER } from './mounts.js';
+import { SV_WATER, SV_POWER, SV_RELAY } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 
 const PERCENT = 100; // perk rent shares are in percent
@@ -207,7 +207,7 @@ export function planServiceRent(plan, groups, deployed, supplied = () => false) 
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
 export function planEffects(plan, groups, residents, previous = {}, { unlimited = false } = {}) {
   const modules = planModules(plan, groups);
-  const list = Object.entries(plan.residents).filter(([key]) => residents[key] && residents[key].status !== 'former').map(([key, home]) => ({ key, home, rarity: residents[key].rarity, perks: residents[key].perks || null, notice: !!residents[key].notice, wants: residents[key].wants || [] }));
+  const list = Object.entries(plan.residents).filter(([key]) => residents[key] && residents[key].status !== 'former').map(([key, home]) => ({ key, home, rarity: residents[key].rarity, perks: residents[key].perks || null, notice: !!residents[key].notice, wants: residents[key].wants || [], hates: residents[key].hates || [] }));
   return computeEffects({ modules, residents: list, info: pieceInfo(plan, groups), previous, arcology: true, unlimited });
 }
 
@@ -296,7 +296,8 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
   // Amenities take water and power through Arcology service ports (sv, never part of the key)
   for (const group of groups.values()) {
     group.fn = groupFunction(group);
-    const sv = serviceFlag(group.plain.family);
+    // A Relay core carries a relay port of its own
+    const sv = serviceFlag(group.plain.family) | (group.fn === 'relaycore' ? SV_RELAY : 0);
     if (sv) {
       group.plain = { ...group.plain, sv };
       group.variant = { ...group.variant, sv };
@@ -422,7 +423,9 @@ export function planProblems(plan, { groups, residents, previous = {}, served = 
   const capacity = capacityOf(deployed.filter((key) => !served || served.has(key)).map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null, dream: !!dreamed && dreamed.has(key) })));
   // Service rent: amenities earn per resident they serve, counted like rent
   const services = planServiceRent({ ...plan, residents: Object.fromEntries(deployed.map((key) => [key, plan.residents[key]])) }, groups, deployed, (id) => !!working && working.has(id));
-  if (services.rent > 0) Object.assign(capacity, { services: services.rent, total: capacity.total + services.rent });
+  // Module rent (Billboards) joins the Services line
+  const moduleRent = services.rent + (effects.moduleRent || 0);
+  if (moduleRent > 0) Object.assign(capacity, { services: moduleRent, total: capacity.total + moduleRent });
   if (bricks.used > capacity.total) problems.push('over-bricks');
   return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks, services };
 }
