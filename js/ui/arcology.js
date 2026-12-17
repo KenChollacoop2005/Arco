@@ -9,7 +9,7 @@ import { bricksLeft, overdrawn, canPlace } from '../core/overdraft.js';
 import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js';
 import { makeThumb } from './collection.js';
 import {
-  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
+  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planServiceRent, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
   planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
@@ -33,7 +33,7 @@ import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
 import { shortLine, ownedLines, serviceText } from './functiontext.js';
-import { functionBricks } from '../core/modfunctions.js';
+import { functionBricks, supplyNeeds, serviceCategory } from '../core/modfunctions.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -138,9 +138,25 @@ export function setupArcology(app, hooks) {
   const dreamPending = (record) => dreamMet(record) && !!data && !(data.arcology.dreamsMet || []).includes(record.id);
   // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects, the dream bonus
   const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null, dream: dreamMet(record) });
+  // Service rent of the plan on show, by plan id; supplied reads the live flows through the id maps
+  function servicesFor(records = hooks.residents.list()) {
+    const { plan, fromLayout, toLayout } = effectsFor(records);
+    const flows = hooks.flows ? hooks.flows() : null;
+    const supplied = (id, need) => {
+      const table = flows && flows.services && flows.services[need] ? flows.services[need].consumers : null;
+      const report = table ? table[fromLayout.get(id) ?? id] : null;
+      return !!report && report.status === 'full';
+    };
+    const services = planServiceRent(plan, groups, Object.keys(plan.residents), supplied);
+    // Amenities with every supply need met, as the server takes them on File plans
+    const working = Object.entries(services.amenities).filter(([id, entry]) => supplyNeeds(entry.family).length > 0 && supplyNeeds(entry.family).every((need) => supplied(Number(id), need))).map(([id]) => Number(id));
+    return { services, working, fromLayout, toLayout };
+  }
   const capacity = (records = hooks.residents.list()) => {
     const { effects } = effectsFor(records);
-    return capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
+    const base = capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
+    const rent = servicesFor(records).services.rent;
+    return rent > 0 ? { ...base, services: rent, total: base.total + rent } : base;
   };
   // The card shows the whole rent, dream bonus in; the breakdown lists the bonus on its own line
   // marked: the breakdown says half after the figure; cards show it on the panel instead
@@ -495,6 +511,7 @@ export function setupArcology(app, hooks) {
       if (payerOf(record).half) rows.lastChild.title = COPY.arcologyHalfRentNote;
       if (served(record) && dreamMet(record)) row(fill(COPY.arcologyDreamRentLine, { name: record.name }), `+${bricksText(dreamRentOf(rarityOf(record)))}`);
     }
+    row(COPY.bricksServices, `+${bricksText(cap.services || 0)}`);
     row(COPY.arcologyCapacity, bricksText(cap.total), true);
     // Perk discounts per piece, extra Bricks, then the Foreman's share off the basic total
     if (bricks.saved > 0) row(COPY.arcologyDiscounts, `-${bricksText(bricks.saved)}`);
@@ -672,7 +689,8 @@ export function setupArcology(app, hooks) {
       return [key, { ...payerOf({ ...entry.record, rarity: entry.rarity, id: key }), ...spec[key] }];
     }));
     const dreamed = new Set(report.evaluations.filter((evaluation) => evaluation.dream && evaluation.dream.met).map((evaluation) => evaluation.id));
-    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)), dreamed });
+    const { working } = servicesFor();
+    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)), dreamed, working: new Set(working) });
     if (local.problems.length > 0) {
       say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
       return;
@@ -680,7 +698,7 @@ export function setupArcology(app, hooks) {
     const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) }]));
     filing = true;
     render();
-    const result = (await withinTime(hooks.api.fileArcology(plan, facts).catch((error) => { console.error('Filing failed to reach the server', error); return null; }), FILE_SEND_MS)) || { ok: false, error: 'server' };
+    const result = (await withinTime(hooks.api.fileArcology(plan, facts, working).catch((error) => { console.error('Filing failed to reach the server', error); return null; }), FILE_SEND_MS)) || { ok: false, error: 'server' };
     filing = false;
     if (!result.ok) {
       console.error('Filing refused', result.error);
@@ -868,7 +886,15 @@ export function setupArcology(app, hooks) {
   function pieceLines(variant) {
     if (!here() || !variant) return null;
     const group = groups.find((item) => item.key === variantKey(variant));
-    return group ? ownedLines(group.fn, group.plain.family, group.rarity, group.special) : null;
+    if (!group) return null;
+    const lines = ownedLines(group.fn, group.plain.family, group.rarity, group.special);
+    // An amenity's service line: serving count and rent, or the requirement it misses
+    if (variant.id !== undefined && serviceCategory(variant.family)) {
+      const { services, toLayout } = servicesFor();
+      const service = serviceText(services.amenities[toLayout.get(variant.id) ?? variant.id]);
+      if (service) lines.push(service);
+    }
+    return lines;
   }
 
   // Effects keyed by the build's module ids, for the line tool and the flow display

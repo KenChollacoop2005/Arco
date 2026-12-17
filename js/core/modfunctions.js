@@ -122,7 +122,7 @@ export function assignServices({ amenities, homes, modules, supplied = () => fal
     const farmNear = modules.some((other) => SERVICE_FARM_FAMILIES.includes(other.family) && cellDistance(instance, other) <= SERVICE_FARM_CELLS);
     const capacity = serviceCapacity({ rarity, cells: instanceCells(instance).length, fn, farmNear, category });
     const reason = workingReason(instance, rarity, ctx);
-    const entry = { category, served: [], capacity, rent: 0, reason };
+    const entry = { category, family: instance.family, served: [], capacity, rent: 0, reason };
     out.amenities[instance.id] = entry;
     if (reason) continue;
     const used = taken.get(category);

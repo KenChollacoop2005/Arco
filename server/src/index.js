@@ -806,7 +806,9 @@ async function filePlans(request, env) {
   const served = new Set(Object.entries(claims).filter(([, fact]) => fact && fact.needs !== false).map(([key]) => key));
   // Dream rent only for residents whose dream the browser found met
   const dreamed = new Set(Object.entries(claims).filter(([, fact]) => fact && fact.dream === true).map(([key]) => key));
-  const checked = planProblems(plan, { ...context, served, dreamed });
+  // Service rent only from amenities the browser found supplied through their ports; the rest is checked here
+  const working = new Set((Array.isArray(body.working) ? body.working : []).filter(Number.isInteger));
+  const checked = planProblems(plan, { ...context, served, dreamed, working });
   if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
   const facts = Object.fromEntries(checked.deployed.map((key) => [key, cleanFacts(claims[key])]));
   if (Object.values(facts).some((entry) => !entry)) throw new Refusal(400, 'bad-facts');

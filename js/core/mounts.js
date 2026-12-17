@@ -540,13 +540,25 @@ function plotRules(type) {
   return plotPortSpots(type).map(([kind, side, along]) => ({ type: kind, sides: 'any', each: 'side', only: [side], zMm: [z, z], along: [along, along] }));
 }
 const PLOT_PORTS = Object.fromEntries(ARCOLOGY_BASIC.filter((entry) => entry.plot).map((entry) => [entry.id, plotRules(entry.plot)]));
-// Port rules of a variant: the Core's own, an Arcology source's or plot's, else its family's
-export const portRulesOf = (variant) => (variant.hub ? HUB_PORTS : (variant.pe === 0 && OLD_SOURCE_PORTS[basicSourceId(variant)]) || SOURCE_PORTS[basicSourceId(variant)] || PLOT_PORTS[(basicPlotOf(variant) || {}).id] || MOUNT_PORTS[variant.family] || NO_PORTS);
+// Arcology amenity service ports, after every other port so no index moves (Run M1)
+export const SV_WATER = 1; // service flag: a water inlet
+export const SV_POWER = 2; // service flag: a power feed
+const SERVICE_PORT_RULES = [[SV_WATER, { type: 'water-in', sides: 'any', each: 'module', z: [0.15, 0.45], along: [0.3, 0.7] }], [SV_POWER, { type: 'power', sides: 'any', each: 'module', z: [0.55, 0.85], along: [0.3, 0.7] }]];
+const serviceRules = new Map(); // base rules to {flag: rules with service ports}
+function withService(rules, flag) {
+  if (!flag) return rules;
+  if (!serviceRules.has(rules)) serviceRules.set(rules, {});
+  const byFlag = serviceRules.get(rules);
+  if (!byFlag[flag]) byFlag[flag] = [...rules, ...SERVICE_PORT_RULES.filter(([bit]) => flag & bit).map(([, rule]) => rule)];
+  return byFlag[flag];
+}
+// Port rules of a variant: the Core's own, an Arcology source's or plot's, else its family's; plus Arcology service ports
+export const portRulesOf = (variant) => withService(variant.hub ? HUB_PORTS : (variant.pe === 0 && OLD_SOURCE_PORTS[basicSourceId(variant)]) || SOURCE_PORTS[basicSourceId(variant)] || PLOT_PORTS[(basicPlotOf(variant) || {}).id] || MOUNT_PORTS[variant.family] || NO_PORTS, variant.sv | 0);
 
 // String ports of a variant in its local mesh frame, from its seed
 export function variantMounts(variant, rules = portRulesOf(variant)) {
   // A skinned piece keeps the ports of its plain self
-  if (variant.sk !== undefined) return variantMounts({ ...normalizeVariant({ ...variant, sk: undefined, mask: 0 }), ...(variant.pe !== undefined ? { pe: variant.pe } : {}) }, rules);
+  if (variant.sk !== undefined) return variantMounts({ ...normalizeVariant({ ...variant, sk: undefined, mask: 0 }), ...(variant.pe !== undefined ? { pe: variant.pe } : {}), ...(variant.sv ? { sv: variant.sv } : {}) }, rules);
   // A basic piece's look never moves its ports, nor does a bridge planter's or bridge arch's
   if (variant.lk !== undefined || variant.bp !== undefined || variant.br !== undefined) {
     const { lk, bp, bj, bw, bq, br, ...plain } = variant;
@@ -558,7 +570,7 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
     const { pm, ...rest } = variant;
     return variantMounts({ ...rest, mask: pm }, rules);
   }
-  const key = variantKey(variant) + (variant.pe === 0 ? '|pe0' : '');
+  const key = variantKey(variant) + (variant.pe === 0 ? '|pe0' : '') + (variant.sv ? `|sv${variant.sv}` : '');
   if (rules === portRulesOf(variant) && portCache.has(key)) return portCache.get(key);
   const ports = [];
   const applies = (rule) => PORT_TYPES[rule.type] && !(rule.when === 'pump' && !hasPump(variant)) && !(rule.when === 'jbox' && !variant.jb) && !(rule.when === 'passPower' && variant.pt !== PT_POWER) && !(rule.when === 'passWater' && variant.pt !== PT_WATER);

@@ -18,7 +18,8 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
-import { groupFunction } from './modfunctions.js';
+import { groupFunction, supplyNeeds, serviceCategory, assignServices } from './modfunctions.js';
+import { SV_WATER, SV_POWER } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 
 const PERCENT = 100; // perk rent shares are in percent
@@ -190,6 +191,19 @@ export function pieceInfo(plan, groups = []) {
   return (id) => info.get(id) || { owned: false };
 }
 
+// Service port flag of an amenity family from its supply needs
+const serviceFlag = (family) => supplyNeeds(family).reduce((flag, need) => flag | (need === 'water' ? SV_WATER : SV_POWER), 0);
+
+// Service rent of a plan: owned amenities serve housed residents; supplied(id, need): a need came in through its ports
+export function planServiceRent(plan, groups, deployed, supplied = () => false) {
+  const modules = planModules(plan, groups);
+  const byId = new Map(modules.map((instance) => [instance.id, instance]));
+  const info = pieceInfo(plan, groups);
+  const homes = deployed.filter((key) => byId.has(plan.residents[key])).map((key) => ({ key, at: byId.get(plan.residents[key]) }));
+  const amenities = modules.filter((instance) => info(instance.id).owned && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: info(instance.id).rarity, fn: info(instance.id).fn || null }));
+  return assignServices({ amenities, homes, modules, supplied });
+}
+
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
 export function planEffects(plan, groups, residents, previous = {}, { unlimited = false } = {}) {
   const modules = planModules(plan, groups);
@@ -279,7 +293,15 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
     group.ids.push(piece.id);
   }
   // Module function from the oldest copy's id; its cost class moves the price through the effects
-  for (const group of groups.values()) group.fn = groupFunction(group);
+  // Amenities take water and power through Arcology service ports (sv, never part of the key)
+  for (const group of groups.values()) {
+    group.fn = groupFunction(group);
+    const sv = serviceFlag(group.plain.family);
+    if (sv) {
+      group.plain = { ...group.plain, sv };
+      group.variant = { ...group.variant, sv };
+    }
+  }
   return [...groups.values()];
 }
 
@@ -360,7 +382,8 @@ export function cleanPlan(raw) {
 // Returns the problems, Bricks used and capacity, with the perk effects and the Bricks breakdown
 // served: keys whose water and power are met, the only ones paying rent; none given counts every resident
 // dreamed: keys whose dream is met, who pay the dream bonus too
-export function planProblems(plan, { groups, residents, previous = {}, served = null, dreamed = null }) {
+// working: piece ids whose water and power came in through their ports, for service rent
+export function planProblems(plan, { groups, residents, previous = {}, served = null, dreamed = null, working = null }) {
   const problems = [];
   const left = new Map(groups.map((group) => [group.key, group.copies]));
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
@@ -397,8 +420,11 @@ export function planProblems(plan, { groups, residents, previous = {}, served = 
   for (const [home, { variant, rarities }] of room) if (!homeFits({ ...variant, id: home }, rarities, effects.homes)) problems.push('home-full');
   const bricks = bricksBreakdown(plan.pieces, groups, effects);
   const capacity = capacityOf(deployed.filter((key) => !served || served.has(key)).map((key) => ({ ...residents[key], mods: (effects.residents[key] || {}).rent || null, dream: !!dreamed && dreamed.has(key) })));
+  // Service rent: amenities earn per resident they serve, counted like rent
+  const services = planServiceRent({ ...plan, residents: Object.fromEntries(deployed.map((key) => [key, plan.residents[key]])) }, groups, deployed, (id) => !!working && working.has(id));
+  if (services.rent > 0) Object.assign(capacity, { services: services.rent, total: capacity.total + services.rent });
   if (bricks.used > capacity.total) problems.push('over-bricks');
-  return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks };
+  return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks, services };
 }
 
 // Plan layout for the shared puzzle scorer
