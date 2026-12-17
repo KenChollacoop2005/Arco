@@ -5,8 +5,9 @@ import { infinitePuzzle } from '../js/core/daily.js';
 import { ARCH_FAMILY } from '../js/core/catalog.js';
 import { layoutModules } from '../js/core/puzzle.js';
 
-// Infinite codes and their puzzle hashes without the generator stamp, measured on e14d3d2
-const CODES = { k7m2qp: 'd465288ddedcaf16', '8rh52a': '7bf1a7110945b5ad', h4ttn2: 'b75ff0bc7ca82d76' };
+// Infinite codes and their puzzle hashes without the generator stamp, measured again after a2a928f (Run T8)
+// a2a928f's power rule changed the drawn lines of the first two and re-rolled h4ttn2
+const CODES = { k7m2qp: 'bb311224e3dab202', '8rh52a': '416e509f2c24164b', h4ttn2: '31b4717136a8e233' };
 
 test('old Infinite codes still make the same puzzles, with no arches', () => {
   for (const [code, hash] of Object.entries(CODES)) {
