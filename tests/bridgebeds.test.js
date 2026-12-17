@@ -214,6 +214,7 @@ test('bridge beds (Ken, Run T6C): the two sides roll their own soil, so a row ne
 });
 
 // Ken, Run T8 (replaces the T6C stacked-planks pin): walls horizontal, mixed, upright or layered, sections turned from above
+const UPRIGHT_UP_MM = 4.5; // an upright runs deck to rim (5.1 mm or more); a course of two or three stays under 4.2
 const WALL_WOOD = ['woodPale', 'woodDark', 'woodMid', 'woodGrey', 'paintTeal', 'paintRose', 'paintOchre'];
 // Wood boards in a bed wall band, with their turn from above in degrees and their size along and up
 function wallBoards(variant, sign) {
@@ -238,8 +239,9 @@ test('bridge beds (Ken, Run T8): walls are horizontal planks, upright boards, a 
       const boards = wallBoards({ ...planter(6, 0, 0, 0), lk, bp: 1, bj: 0, bw: 37 }, sign);
       if (boards.length === 0) continue;
       walls += 1;
-      const upright = boards.filter((board) => board.along <= 1.65 && board.up > 1.5 && board.low < 0.05);
-      const level = boards.filter((board) => board.along > 1.65);
+      // Run T9: uprights are as wide as planter boards, so they are told apart by running deck to rim
+      const upright = boards.filter((board) => board.up > UPRIGHT_UP_MM && board.low < 0.05);
+      const level = boards.filter((board) => board.up <= UPRIGHT_UP_MM);
       kinds.add(upright.length > 0 && level.length > 0 ? 'both' : upright.length > 0 ? 'upright' : 'level');
       for (const board of boards) assert.ok(Math.abs(board.turn) <= 7 + 1.5 + 1e-6 && Math.abs(Math.abs(board.turn) - 180) > 30, `look ${lk}: board turned ${board.turn.toFixed(1)}`);
       if (boards.some((board) => Math.abs(board.turn) >= 3 && Math.abs(board.turn) <= 9)) turned += 1;
