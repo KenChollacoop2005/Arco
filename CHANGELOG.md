@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.35 (Dec 17, 2026)
+
+- Fixed: amenities placed in the Arcology had no water or power ports, so no line could reach them. Old and new copies now show their ports.
+- Amenity cards and the inspector say what an amenity is and does: its kind, how far it reaches, the rent per resident and how many it serves, then its function and what it needs.
+- Holding an owned piece in the build tray shows it in the inspector before you place it.
+- An amenity now draws 0.25 water or power per footprint cell for each utility it needs, so a small laundromat needs less than a large canteen.
+- A resident's card shows all six kinds of amenity: the ones serving them in colour, the rest faint.
+
 ## 0.4.34 (Dec 17, 2026)
 
 - Owned Arcology pieces can now do something. Each one gets a function from its id: about half of Common pieces are plain, Rare and up always have one. Some functions make a piece free to place, some cost 3 more Bricks.
