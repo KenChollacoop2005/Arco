@@ -19,7 +19,11 @@ test('basic pieces get a look seed where they stand; key, price and ports stay t
       assert.ok(Number.isInteger(instance.lk), entry.id);
       assert.equal(variantKey(instance), entry.key, `${entry.id}: same plan key`);
       assert.equal(bricksOfKey(variantKey(instance), []), entry.bricks, `${entry.id}: same price`);
-      assert.equal(JSON.stringify(variantMounts(instance)), plainPorts, `${entry.id}: same ports`);
+      // Run T8 (Ken): a rain cistern's second outlet follows its look; its first and every other piece's ports stay
+      const ports = entry.id === 'cistern' ? variantMounts(instance).slice(0, 1) : variantMounts(instance);
+      const plain = entry.id === 'cistern' ? JSON.stringify(JSON.parse(plainPorts).slice(0, 1)) : plainPorts;
+      assert.equal(JSON.stringify(ports), plain, `${entry.id}: same ports`);
+      assert.equal(variantMounts(instance).length, JSON.parse(plainPorts).length, `${entry.id}: same port count`);
       assert.ok(variantMounts(instance).every((port) => !port.extra), `${entry.id}: no extra ports`);
     }
     assert.ok(new Set(looked.map(meshKey)).size > 1, `${entry.id}: its own mesh per look`);
@@ -130,7 +134,9 @@ test('Rain cistern tops: twin tanks, settling basin and square tank join the fun
     assert.equal(variantKey(instance), entry.key, `${top}: same footprint and key`);
     assert.equal(bricksOfKey(variantKey(instance), []), entry.bricks, `${top}: same price`);
     assert.ok(isMidSource(instance), `${top}: same supply`);
-    assert.equal(JSON.stringify(variantMounts(instance)), plainPorts, `${top}: same ports`);
+    // Run T8 (Ken): the second outlet follows the look; the first stays
+    assert.equal(JSON.stringify(variantMounts(instance).slice(0, 1)), JSON.stringify(JSON.parse(plainPorts).slice(0, 1)), `${top}: same first port`);
+    assert.equal(variantMounts(instance).length, 2, `${top}: two outlets`);
     const [port] = variantMounts(instance);
     const edge = kit.W - kit.clear;
     const spot = { min: [edge - 1.2, port.position[1] - 2, 5.8], max: [edge + 2, port.position[1] + 2, 8.2] };

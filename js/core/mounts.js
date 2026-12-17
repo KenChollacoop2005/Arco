@@ -313,6 +313,33 @@ function portSpot(ops, rule, hit, side, others) {
   return others.every((other) => other.type === 'line' || apart(placed, other)) ? placed : null;
 }
 
+// A port straight over or under the first one on its face: each offset in turn until one has room
+function stackOn(ops, rule, ports) {
+  const base = ports[0];
+  if (!base) return null;
+  const normal = SIDES[base.side];
+  const cell = [0, 1].map((axis) => Math.floor((base.position[axis] - normal[axis] * PORT_SEAT_MM) / CELL_MM));
+  const tangent = [-normal[1], normal[0]];
+  const along = tangent[0] * (base.position[0] / CELL_MM - cell[0] - 0.5) + tangent[1] * (base.position[1] / CELL_MM - cell[1] - 0.5);
+  for (const offset of rule.stack) {
+    const hit = edgeHit(ops, base.side, cell, along, base.position[2] + offset);
+    const port = hit && portSpot(ops, rule, hit, base.side, ports)
+    if (port) return port;
+  }
+  return null;
+}
+
+// A stacked outlet with no room stacked: the rule's face spots in turn, a seeded try then a scan
+function faceSpot(ops, rule, variant, ports, rng) {
+  for (const spot of rule.face || []) {
+    const face = { ...spot, type: rule.type };
+    const group = edgeGroups(face, variant, FOOTPRINTS[variant.fp])[0];
+    const port = group && (placePort(ops, face, variant, group, rng, PORT_TRIES, ports) || groupScan(ops, face, variant, group, rng, ports));
+    if (port) return port;
+  }
+  return null;
+}
+
 // Surface hit from outside one cell edge
 function edgeHit(ops, side, cell, along, height) {
   const normal = SIDES[side];
@@ -449,13 +476,16 @@ const SCRAP_SOLAR_LOW_MM = PORT_SKIN_MM + 0.2; // a scrappy solar's port clears 
 const ARRAY_PORT_LOW_MM = PORT_SKIN_MM + 0.2; // a solar array's port clears the roof it stands on
 const ARRAY_PORT_HIGH_MM = 4; // solar array port top, still on its junction box
 const ARRAY_PORT_ALONG = [0.46, 0.54]; // solar array port spread, inside the junction box
+export const PORT_STACK_MM = 5.5; // a stacked outlet over or under its first; stem tips keep 5.3 apart
+const CISTERN_STACK_HIGHER = [6, 6.5, 7, 7.5]; // further heights over the first cistern outlet, past its spout
+const CISTERN_FACE = [{ sides: 'any', each: 'side', only: [0], z: [0.05, 0.95], along: [0.15, 0.85] }, { sides: 'any', each: 'module', z: [0.05, 0.95], along: [0.15, 0.85] }]; // a second cistern outlet with no stacked room: the east face, else any side
 export const SOURCE_PORTS = {
   power: [{ type: 'power', sides: 'any', each: 'side', only: THREE_SIDES, z: [0.2, 0.5], along: [0.3, 0.7], capacity: 4 }],
   water: [{ type: 'water-out', sides: 'any', each: 'side', only: THREE_SIDES, zMm: [5, 6], along: [0.46, 0.54] }],
   scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [SCRAP_SOLAR_LOW_MM, 4.5], along: [0.4, 0.6], capacity: 4 }],
   scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
-  solararray: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [ARRAY_PORT_LOW_MM, ARRAY_PORT_HIGH_MM], along: ARRAY_PORT_ALONG, capacity: 4 }],
-  cistern: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [7, 7], along: [0.5, 0.5] }],
+  solararray: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [ARRAY_PORT_LOW_MM, ARRAY_PORT_HIGH_MM], along: ARRAY_PORT_ALONG, capacity: 4 }, { type: 'power', stack: [PORT_STACK_MM], capacity: 4 }],
+  cistern: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [7, 7], along: [0.5, 0.5] }, { type: 'water-out', stack: [PORT_STACK_MM, ...CISTERN_STACK_HIGHER, -PORT_STACK_MM], face: CISTERN_FACE, looked: true }],
   scraplamp: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [SCRAP_SOLAR_LOW_MM, 4], along: [0.44, 0.56], capacity: 1 }],
 };
 // Basic plots: water, and power on hydroponics, on fittings on every side at one height
@@ -474,7 +504,8 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
   // A basic piece's look never moves its ports, nor does a bridge planter's or bridge arch's
   if (variant.lk !== undefined || variant.bp !== undefined || variant.br !== undefined) {
     const { lk, bp, bj, bw, bq, br, ...plain } = variant;
-    return variantMounts(plain, rules);
+    const ports = variantMounts(plain, rules);
+    return lk !== undefined && rules.some((rule) => rule.looked) ? lookedStack(variant, ports, rules) : ports;
   }
   // A reopened platform keeps the ports of the mask it was made with
   if (variant.pm !== undefined) {
@@ -492,6 +523,12 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
     const add = (rule, port) => ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...(rule.pass ? { pass: true } : {}), ...(rule.extra ? { extra: true } : {}), ...port });
     const used = rules.filter(applies);
     for (const rule of used) {
+      // A stacked outlet: straight over or under the first port, on the same face
+      if (rule.stack) {
+        const port = stackOn(ops, rule, ports) || faceSpot(ops, rule, variant, ports, rng);
+        if (port) add(rule, port);
+        continue;
+      }
       for (const group of edgeGroups(rule, variant, cells)) {
         const port = placePort(ops, rule, variant, group, rng, PORT_TRIES, ports) || groupScan(ops, rule, variant, group, rng, ports);
         if (port) add(rule, port);
@@ -500,6 +537,7 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
     // A needed type with no spot gets wider tries on any wall
     const fallbackRng = makeRng(mixSeed(variant.seed >>> 0, FALLBACK_SEED));
     for (const rule of used) {
+      if (rule.stack) continue;
       if (ports.some((port) => port.type === rule.type && !!port.pass === !!rule.pass && !!port.relay === !!rule.relay)) continue;
       const port = fallbackPort(ops, rule, variant, cells, fallbackRng, ports);
       if (port) add(rule, port);
@@ -520,6 +558,22 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
   }
   if (rules === portRulesOf(variant)) portCache.set(key, ports);
   return ports;
+}
+
+const lookedCache = new Map(); // stacked outlets per piece look
+// A look's own body places its stacked outlets: over the first port where it has room, else under; the first port never moves
+function lookedStack(variant, ports, rules) {
+  const key = `${variantKey(variant)}:l${variant.lk}:${variant.le ?? ''}`;
+  if (lookedCache.has(key)) return lookedCache.get(key);
+  const { ops } = buildRecipe(variant);
+  const rng = makeRng(mixSeed(variant.seed >>> 0, MOUNT_SEED + variant.lk));
+  const kept = ports.filter((port, index) => !(rules[index] && rules[index].looked));
+  for (const rule of rules.filter((entry) => entry.looked)) {
+    const port = stackOn(ops, rule, kept) || faceSpot(ops, rule, variant, kept, rng);
+    if (port) kept.push({ index: kept.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: false, ...port });
+  }
+  lookedCache.set(key, kept);
+  return kept;
 }
 
 // String ports of a placed module in world mm

@@ -149,3 +149,52 @@ test('Run T6A: each supply tier reaches a little further, in the Arcology only',
     assert.equal(tierBends(plain, 'water') + tierBends(plain, 'power'), 0, `${id} bends outside the Arcology`);
   }
 });
+
+// Ken, Run T8: outlets by tier, 1, 2 and 3, on every look, on the plinth and stacked on a module
+const TIER_PORTS = { scrapsolar: 1, scrapwater: 1, solararray: 2, cistern: 2, power: 3, water: 3 };
+const LOOK_SAMPLE = Array.from({ length: 24 }, (unused, index) => index * 7919 + 13);
+
+test('supply outlets scale with tier on every look: scrappy 1, solar array and rain cistern 2, generator room and water main 3; the first never moves', async () => {
+  const { LOOK_ERA } = await import('../js/config.js');
+  for (const [id, count] of Object.entries(TIER_PORTS)) {
+    const plain = variantMounts(basicById(id).variant);
+    assert.equal(plain.length, count, `${id} tray body`);
+    for (const lk of LOOK_SAMPLE) {
+      for (const le of [0, LOOK_ERA]) {
+        const ports = variantMounts({ ...basicById(id).variant, lk, le });
+        assert.equal(ports.length, count, `${id} look ${lk} era ${le}`);
+        assert.deepEqual(ports[0].position, plain[0].position, `${id} look ${lk}: the first outlet stays put`);
+        assert.ok(ports.every((port) => port.capacity >= 2), `${id} each outlet takes 2 lines or more`);
+      }
+    }
+  }
+});
+
+test('the solar array stacks its second outlet straight over the first; a rain cistern stacks it where its look has room', async () => {
+  const { PORT_STACK_MM } = await import('../js/core/mounts.js');
+  const [first, second] = variantMounts(basicById('solararray').variant);
+  assert.equal(second.side, first.side);
+  assert.ok(Math.abs(second.position[1] - first.position[1]) < 1e-6 && Math.abs(second.position[0] - first.position[0]) < 1e-6, 'same spot on the face');
+  assert.ok(Math.abs(second.position[2] - first.position[2] - PORT_STACK_MM) < 1e-6, 'straight over');
+  let stacked = 0;
+  for (const lk of LOOK_SAMPLE) {
+    const [base, extra] = variantMounts({ ...basicById('cistern').variant, lk, le: 0 });
+    if (extra.side === base.side && Math.abs(extra.position[1] - base.position[1]) < 1e-6) stacked += 1;
+  }
+  assert.ok(stacked > 0, 'some cistern looks stack');
+});
+
+test('every look of every supply piece keeps its outlets on the plinth and stacked on a module', async () => {
+  const { LOOK_ERA } = await import('../js/config.js');
+  for (const [id, count] of Object.entries(TIER_PORTS)) {
+    for (const lk of LOOK_SAMPLE.slice(0, 6)) {
+      for (const under of ['home', 'block', null]) {
+        const below = under ? [{ ...basicById(under).variant, id: PIECE_ID_BASE, x: 3, y: 2, z: 0, rot: 0 }] : [];
+        const piece = { ...basicById(id).variant, lk, le: LOOK_ERA, id: PIECE_ID_BASE + 1, x: 3, y: 2, z: under ? 1 : 0, rot: lk & 3 };
+        const ports = structureMounts([coreInstance([0, 0]), ...below, piece]).filter((port) => port.module === piece.id);
+        assert.equal(ports.length, count, `${id} look ${lk} on ${under || 'plinth'}`);
+        assert.ok(ports.every((port) => port.active), `${id} look ${lk} on ${under || 'plinth'} all open`);
+      }
+    }
+  }
+});
