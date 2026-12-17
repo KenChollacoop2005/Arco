@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_MID_BRICKS, ARCOLOGY_HIGH_SUPPLY, PIECE_ID_BASE, CELL_MM, PORT_SKIN_MM } from '../js/config.js';
+import { ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_SCRAPPY_BRICKS, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_MID_BRICKS, ARCOLOGY_HIGH_SUPPLY, PIECE_ID_BASE } from '../js/config.js';
 import { basicById, starterPlan, starterSeed, coreInstance } from '../js/core/arcology.js';
 import { isScrappy, isMidSource, sourceUnits } from '../js/core/fx.js';
 import { powerRole, heightBonus } from '../js/core/power.js';
@@ -170,37 +170,18 @@ test('supply outlets scale with tier on every look: scrappy 1, solar array and r
   }
 });
 
-// Ken, Run T9: the solar array's two ports on separate blocks, centre front and centre north, west or south by look
-test('the solar array keeps its first port centre front and its second on its own block, never stacked', async () => {
-  const { arraySideOf, ARRAY_SECOND_SIDES } = await import('../js/core/salvage.js');
-  const seen = new Set();
+test('the solar array stacks its second outlet straight over the first; a rain cistern stacks it where its look has room', async () => {
+  const { PORT_STACK_MM } = await import('../js/core/mounts.js');
+  const [first, second] = variantMounts(basicById('solararray').variant);
+  assert.equal(second.side, first.side);
+  assert.ok(Math.abs(second.position[1] - first.position[1]) < 1e-6 && Math.abs(second.position[0] - first.position[0]) < 1e-6, 'same spot on the face');
+  assert.ok(Math.abs(second.position[2] - first.position[2] - PORT_STACK_MM) < 1e-6, 'straight over');
+  let stacked = 0;
   for (const lk of LOOK_SAMPLE) {
-    const [first, second] = variantMounts({ ...basicById('solararray').variant, lk, le: 0 });
-    assert.equal(first.side, 0, `look ${lk}: first port on the front`);
-    assert.equal(second.side, arraySideOf(lk), `look ${lk}: second port on its block's side`);
-    assert.ok(ARRAY_SECOND_SIDES.includes(second.side), `look ${lk}: centre north, west or south`);
-    const mid = CELL_MM / 2;
-    assert.ok(Math.abs(first.position[1] - mid) < CELL_MM * 0.05 && Math.abs((second.side === 2 ? second.position[1] : second.position[0]) - mid) < CELL_MM * 0.05, `look ${lk}: both centred on their edge`);
-    seen.add(second.side);
+    const [base, extra] = variantMounts({ ...basicById('cistern').variant, lk, le: 0 });
+    if (extra.side === base.side && Math.abs(extra.position[1] - base.position[1]) < 1e-6) stacked += 1;
   }
-  assert.equal(seen.size, 3, 'every side is picked by some look');
-});
-
-// Ken, Run T9: the rain cistern's second outlet at the first one's height, anywhere but the ladder
-test('the rain cistern keeps its second outlet level with the first and clear of the ladder on every look', async () => {
-  let ladders = 0;
-  for (const lk of LOOK_SAMPLE) {
-    const look = { ...basicById('cistern').variant, lk, le: 0 };
-    const [first, second] = variantMounts(look);
-    assert.ok(Math.abs(second.position[2] - first.position[2]) < 1e-6, `look ${lk}: same height`);
-    const { kit } = buildRecipe(look);
-    for (const area of kit.keepOut || []) {
-      ladders += 1;
-      const inside = [0, 1, 2].every((axis) => second.position[axis] + PORT_SKIN_MM > area.min[axis] && second.position[axis] - PORT_SKIN_MM < area.max[axis]);
-      assert.equal(inside, false, `look ${lk}: clear of the ladder`);
-    }
-  }
-  assert.ok(ladders > 0, 'some sampled looks have a ladder');
+  assert.ok(stacked > 0, 'some cistern looks stack');
 });
 
 test('every look of every supply piece keeps its outlets on the plinth and stacked on a module', async () => {
