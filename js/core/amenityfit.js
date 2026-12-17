@@ -82,8 +82,8 @@ export const RAIL_JOIN_FOOT = 128; // first of four bits: a flight's foot railin
 export const RAIL_BANDS = [3, 1]; // arch local side of each railing band: low y, high y
 // Join bit for an end (0 high x, 1 low x) and a band (0 low y, 1 high y)
 export const railJoinBit = (endIndex, bandIndex, foot) => (foot ? RAIL_JOIN_FOOT : RAIL_JOIN) << (endIndex * 2 + bandIndex);
-export const RAIL_RING = 2048; // first of two bits: this arch draws the railing ring round a support two or more arches share, high end then low
-export const RAIL_RING_OPEN = 8192; // first of eight bits: the ring's open local sides, four per end, where an arch arrives
+export const RAIL_RING = 2048; // first of two bits: this arch draws the inner corner joins on a shared support, high end then low
+export const RAIL_RING_OPEN = 8192; // first of eight bits: the shared support's local sides, four per end, where an arch arrives
 // Ring opening bit for an end and a local side of the support cell
 export const ringOpenBit = (endIndex, side) => RAIL_RING_OPEN << (endIndex * 4 + side);
 
@@ -158,7 +158,7 @@ function arrivals(world, [x, y], level, bridges) {
 }
 
 // Railing bits of a bridge arch: an end runs on where its support's roof is clear at deck level
-// Where two or more bridge arches run on over one support cell, none runs on; the lowest id draws one ring with an opening per arch
+// Where two or more bridge arches run on over one support cell, none runs on; the lowest id joins their inner corners
 function bridgeRail(world, instance, bridges = null) {
   let bits = BRIDGE_RAIL;
   RAIL_ENDS.forEach(([local, bit], endIndex) => {

@@ -270,7 +270,7 @@ export function bridgeRails(kit) {
     }, 0);
     kit.add('concreteStub', prismZ(area < 0 ? outline.reverse() : outline, kit.H - SINK_MM, kit.H + CLIMB_RAIL_MM));
   });
-  // One railing ring round a support two or more arches share: a bar on each side no arch arrives at, corners mitred
+  // Inner corners of a support two or more arches share: join railings of arches arriving on neighbouring sides
   [0, 1].forEach((endIndex) => {
     if (!(bits & (RAIL_RING << endIndex))) return;
     const center = [endIndex === 0 ? kit.W + CELL_MM / 2 : -CELL_MM / 2, kit.D / 2];
@@ -283,12 +283,7 @@ export function bridgeRails(kit) {
       const at = (out, along) => [center[0] + normal[0] * out + tangent[0] * along, center[1] + normal[1] * out + tangent[1] * along];
       const piece = (from, to) => kit.add('concreteStub', prismZ([at(outer, from[0]), at(outer, to[0]), at(inner, to[1]), at(inner, from[1])], kit.H - SINK_MM, kit.H + CLIMB_RAIL_MM));
       const nextOpen = (sign) => open(side + (sign > 0 ? 1 : 3));
-      if (!open(side)) {
-        // A closed side: corner to corner, mitred beside another bar, run to the cell edge beside an opening
-        const end = (sign) => (nextOpen(sign) ? [sign * half, sign * half] : [sign * outer, sign * inner]);
-        piece(end(-1), end(1));
-        continue;
-      }
+      if (!open(side)) continue;
       // Between two openings: a short mitred piece from the corner to the edge on each side joins the two arches' railings
       for (const sign of [-1, 1]) if (nextOpen(sign)) piece([sign * outer, sign * inner], [sign * half, sign * half]);
     }
