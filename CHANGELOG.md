@@ -2,6 +2,12 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.33 (Dec 17, 2026)
+
+- The 0.4.30 changes are back: wanted extra water and power in Needs, no points number on resident cards, Residents Clear asks first, the new solar array and rain cistern ports, the tutorial's power ports first, bushy crop stems and arch planter planks.
+- A blocked pipe or wire no longer changes the Arcology's numbers. It carries nothing, and everything else is still judged by the Arcology's rules, so resident cards, rent and Bricks stay right. A red line under File plans says how many are blocked, and clicking it lights the next one.
+- Solar arrays and rain cisterns keep the ports they were placed with. New ones get the newer ports. Older ones keep whichever ports keep more of their drawn lines, or the older ports on a tie.
+
 ## 0.4.32 (Dec 17, 2026)
 
 - Everything from 0.4.30 is undone, so the game plays as it did in 0.4.29: Needs no longer adds a wanted extra, resident cards show the points number again, Residents Clear no longer asks first, the solar array and rain cistern ports sit where they did, the tutorial shows the catcher first again, and bushy crops and arch planter planks look as they did. The changes in 0.4.31 stay.
