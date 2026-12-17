@@ -1,5 +1,6 @@
-import { MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_STAFF } from '../config.js';
-import { functionValue, utilityBoost } from '../core/modfunctions.js';
+import { MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_STAFF, SERVICE_RENT, SERVICE_NEEDS } from '../config.js';
+import { functionValue, utilityBoost, serviceCategory, serviceRange, serviceCapacity } from '../core/modfunctions.js';
+import { FOOTPRINTS } from '../core/grid.js';
 import { COPY } from './copy.js';
 
 const PERCENT = 100; // shares shown as percents
@@ -27,8 +28,31 @@ export function boostLine(family, rarity) {
 // One short tray line: the function's name or the boost
 export const shortLine = (fn, family, rarity, special = null) => (fn && COPY.moduleFunctionNames[fn] ? fill(COPY.moduleFunctionShort, { name: COPY.moduleFunctionNames[fn] }) : special ? '' : boostLine(family, rarity));
 
-// Lines an owned piece shows: its function or its boost; Plain and special pieces show nothing here
-export const ownedLines = (fn, family, rarity, special = null) => [functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity))].filter(Boolean).map((text) => ({ text }));
+// What an amenity is and does: category, range, rent per resident and capacity; short for cards
+export function amenityLine(family, rarity, fn = null, fp = '1x1', short = false) {
+  const category = serviceCategory(family);
+  if (!category) return '';
+  const perResident = functionValue(fn, 'perResident', rarity) || SERVICE_RENT;
+  const values = {
+    category: COPY.serviceCategoryNames[category], range: serviceRange(rarity), capacity: serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn }),
+    rent: perResident === 1 ? COPY.amenityRentOne : fill(COPY.amenityRentMany, { count: perResident }),
+  };
+  return fill(short ? COPY.amenityShort : COPY.amenityLine, values);
+}
+
+// What an amenity needs to work, in words
+export function needsLine(family) {
+  const needs = SERVICE_NEEDS[family];
+  if (!needs) return '';
+  if (needs.length === 0) return COPY.needsNothing;
+  return fill(COPY.needsLine, { list: needs.map((need) => fill(COPY.needsWords[need], { count: SERVICE_STAFF })).join(COPY.needsAnd) });
+}
+
+// Lines an owned piece shows: an amenity's summary, then its function or a utility's boost; Plain pieces show only the summary
+export const ownedLines = (fn, family, rarity, special = null, fp = '1x1') => [amenityLine(family, rarity, fn, fp), functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity))].filter(Boolean).map((text) => ({ text }));
+
+// Card lines: the short amenity summary, then the function name or its whole line
+export const cardLines = (fn, family, rarity, special = null, fp = '1x1', whole = false) => [amenityLine(family, rarity, fn, fp, true), whole ? functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity)) : shortLine(fn, family, rarity, special)].filter(Boolean);
 
 // An amenity's service line, or the requirement it misses
 export function serviceText(entry) {

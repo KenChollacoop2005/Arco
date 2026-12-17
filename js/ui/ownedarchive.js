@@ -11,7 +11,7 @@ import { createRevealProps } from '../render/revealprops.js';
 import { makeThumb } from './collection.js';
 import { footprintText } from './cards.js';
 import { pieceFunction, pieceExtras } from '../core/piecefacts.js';
-import { ownedLines } from './functiontext.js';
+import { cardLines } from './functiontext.js';
 import { variantKey } from '../core/grid.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
@@ -42,7 +42,7 @@ export function pieceCard(piece, onPress, thumb = '') {
   if (thumb) image.src = thumb;
   card.append(image, node('strong', 'card-name', pieceName(piece)), node('small', 'card-size', variant ? footprintText(variant) : piece.fp), rarityTag(rarity));
   // Arcology function or a utility's boost, one line; Plain shows nothing
-  for (const line of ownedLines(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special)) card.append(node('small', 'card-fn', line.text));
+  for (const text of cardLines(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp, true)) card.append(node('small', 'card-fn', text));
   // A quirk would push the tag about, so it lives in the tooltip
   const quirk = quirkOf(piece);
   card.title = quirk ? `${pieceName(piece)}, ${COPY.quirkNames[quirk] || quirk}` : pieceName(piece);

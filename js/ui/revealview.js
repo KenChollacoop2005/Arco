@@ -90,7 +90,7 @@ export function revealDetails(piece) {
     extras.special && COPY.specialNames[extras.special],
     extras.amenity && fill(COPY.revealAmenity, { name: COPY.amenityFunctionNames[extras.amenity] }),
     extras.quirk && COPY.quirkNames[extras.quirk],
-    ...ownedLines(pieceFunction(piece), piece.family, pieceRarity(piece), extras.special).map((line) => line.text),
+    ...ownedLines(pieceFunction(piece), piece.family, pieceRarity(piece), extras.special, piece.fp).map((line) => line.text),
   ].filter(Boolean);
   const ports = variant ? portCounts(variant).map(({ type, count }) => fill(COPY.revealPortCount, { count, port: type === 'power' ? COPY.portCardKinds[portSkin({ type }, variant)] : COPY[PORT_COPY[type]] || type })) : [];
   const needs = variant ? needsOf(variant).map((need) => COPY[need]) : [];

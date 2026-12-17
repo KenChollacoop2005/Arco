@@ -1491,7 +1491,7 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-breakdown p { margin: 0; font-size: 11px; color: var(--ink-soft); }
 .build-panel .seg.arcology-only { margin-bottom: 8px; }
 .card-note { justify-self: start; font: 10px var(--font-mono); color: var(--ink-soft); }
-.card-fn { justify-self: start; font: 10px var(--font-mono); color: var(--ink); } /* Arcology module function or boost, one line */
+.card-fn { justify-self: start; font: 10px var(--font-mono); color: var(--ink); white-space: pre-line; } /* Arcology amenity summary and function, up to two lines */
 .piece-card .card-fn { padding-right: 52px; } /* clear of the rarity tag */
 .inspector-fn { margin: 0 0 6px; font: 12px var(--font-mono); color: var(--ink); }
 .inspector-fn.is-unmet { color: var(--fail); }

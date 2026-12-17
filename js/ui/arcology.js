@@ -32,7 +32,7 @@ import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
-import { shortLine, ownedLines, serviceText } from './functiontext.js';
+import { cardLines, ownedLines, serviceText, needsLine, amenityLine, functionLine, boostLine } from './functiontext.js';
 import { functionBricks, supplyNeeds, serviceCategory } from '../core/modfunctions.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
@@ -288,7 +288,7 @@ export function setupArcology(app, hooks) {
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
         if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
-        return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb, fnLine: group ? shortLine(group.fn, group.plain.family, group.rarity, group.special) : '' };
+        return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb, fnLine: group ? cardLines(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp).join('\n') : '' };
       }
       return { ...entry, tab: basic.tab, countLabel: test ? countText(Infinity) : bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
@@ -897,7 +897,7 @@ export function setupArcology(app, hooks) {
     if (!here() || !variant) return null;
     const group = groups.find((item) => item.key === variantKey(variant));
     if (!group) return null;
-    const lines = ownedLines(group.fn, group.plain.family, group.rarity, group.special);
+    const lines = ownedLines(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp);
     // An amenity's service line: serving count and rent, or the requirement it misses
     if (variant.id !== undefined && serviceCategory(variant.family)) {
       const { services, toLayout } = servicesFor();
