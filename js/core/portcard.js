@@ -3,10 +3,12 @@ import { FAMILIES } from './catalog.js';
 import { portSkin } from './portview.js';
 import { heightBonus } from './power.js';
 import { arcologyHeightShare } from './fx.js';
-import { NO_SCALE, shownUnits, exactUnits } from './units.js';
+import { NO_SCALE, shownUnits } from './units.js';
 
 const STRING_LISTS = ['pipes', 'wires', 'lines', 'lights']; // service lists that end on ports
-const round = exactUnits; // card numbers exact, never rounded to a hundredth
+const ROUND = 100; // card numbers to a hundredth
+
+const round = (value) => Math.round(value * ROUND) / ROUND;
 const sameEnd = (end, port) => end.module === port.module && end.index === port.index;
 const labelOf = (modules, id) => {
   const instance = modules.find((entry) => entry.id === id);
