@@ -1,7 +1,7 @@
 import {
   MODULE_FUNCTION_VERSION, MODULE_PLAIN_SHARE, MODULE_PREMIUM_BRICKS, MODULE_FUNCTION_FAMILIES, MODULE_UTILITY_FAMILIES, MODULE_UTILITY_BOOST,
   MODULE_FUNCTIONS, SERVICE_RENT, SERVICE_RANGE, SERVICE_CAPACITY, SERVICE_CAPACITY_PER_CELL, SERVICE_FARM_BONUS, SERVICE_FARM_CELLS, SERVICE_FARM_FAMILIES,
-  SERVICE_STAFF, SERVICE_CATEGORIES, SERVICE_NEEDS, DEFAULT_RESIDENT_RARITY, DOG_TERRACE_FAMILIES,
+  SERVICE_STAFF, SERVICE_CATEGORIES, SERVICE_NEEDS, DEFAULT_RESIDENT_RARITY, DOG_TERRACE_FAMILIES, SERVICE_DEMAND,
 } from '../config.js';
 import { AMENITY_IDS } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -72,6 +72,13 @@ export function serviceCapacity({ rarity, cells = 1, fn = null, farmNear = false
   const base = (SERVICE_CAPACITY[rarity] ?? SERVICE_CAPACITY[DEFAULT_RESIDENT_RARITY]) + Math.max(0, cells - 1) * SERVICE_CAPACITY_PER_CELL;
   const farm = category === 'food' && farmNear ? SERVICE_FARM_BONUS : 0;
   return Math.max(0, base + functionValue(fn, 'capacity') + farm);
+}
+
+// Units an amenity draws of one utility: per footprint cell, the function's own demand or the default
+export function serviceDemand(family, fn, need, cells = 1) {
+  if (!supplyNeeds(family).includes(need)) return 0;
+  const own = fn && MODULE_FUNCTIONS[fn] && MODULE_FUNCTIONS[fn].demand ? MODULE_FUNCTIONS[fn].demand[need] : undefined;
+  return (own ?? SERVICE_DEMAND[need]) * cells;
 }
 
 // Supply needs an amenity draws through its ports

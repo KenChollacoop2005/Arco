@@ -1076,7 +1076,7 @@ export const MODULE_FUNCTIONS = {
   greenwall: { kind: 'decor', cost: 'standard', skip: 'no garden want, only a garden dream' },
   billboard: { kind: 'decor', cost: 'standard', rent: { common: 3, rare: 3, landmark: 4, exotic: 5 }, reach: 3 },
   landmarkview: { kind: 'decor', cost: 'standard', reach: 3 },
-}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium) and values by rarity; skip: not built yet
+}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium) and values by rarity; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; skip: not built yet
 export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
 export const SERVICE_RANGE = { common: 3, rare: 4, landmark: 4, exotic: 4 }; // draft: cells from an amenity to a served home
 export const SERVICE_CAPACITY = { common: 2, rare: 3, landmark: 5, exotic: 8 }; // draft: residents an amenity serves
@@ -1085,7 +1085,7 @@ export const SERVICE_FARM_BONUS = 2; // draft: Food capacity added by a farm or 
 export const SERVICE_FARM_CELLS = 3; // draft: cells a farm or planter counts within for Food
 export const SERVICE_FARM_FAMILIES = ['farm', 'planter']; // farms and planters for the Food bonus
 export const SERVICE_STAFF = 3; // draft: housed residents within range a Learning amenity needs
-export const SERVICE_DEMAND = { water: 0.5, power: 0.5 }; // draft: units a working amenity draws per need
+export const SERVICE_DEMAND = { water: 0.25, power: 0.25 }; // draft: units an amenity draws per footprint cell for each utility it needs; a function's own demand replaces it
 export const SERVICE_CATEGORIES = {
   care: ['clinic', 'pharmacy', 'bathhouse'],
   food: ['foodstall', 'canteen', 'teahouse'],

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODULE_PLAIN_SHARE, MODULE_PREMIUM_BRICKS, SERVICE_CAPACITY, SERVICE_RANGE, SERVICE_FARM_BONUS, SERVICE_STAFF, PIECE_ID_BASE } from '../js/config.js';
-import { rollFunction, groupFunction, functionChoices, assignServices, serviceCapacity, workingReason, functionBricks } from '../js/core/modfunctions.js';
+import { serviceDemand, rollFunction, groupFunction, functionChoices, assignServices, serviceCapacity, workingReason, functionBricks } from '../js/core/modfunctions.js';
 import { ownedGroups, basicById, planServiceRent, planProblems, planEffects, bricksBreakdown } from '../js/core/arcology.js';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { computeEffects, mergeExtra } from '../js/core/perkeffects.js';
@@ -143,4 +143,14 @@ test('ports: an owned amenity placed in the Arcology keeps its service ports, an
   assert.equal(services.water.consumers[PIECE_ID_BASE].status, 'full');
   const supplied = (id, need) => services[need].consumers[id] && services[need].consumers[id].status === 'full';
   assert.equal(planServiceRent(plan, groups, [], supplied).amenities[PIECE_ID_BASE].reason, null, 'working');
+});
+
+test('supply cost: 0.25 per footprint cell for each utility an amenity needs, a function may set its own (Run M1b)', () => {
+  assert.equal(serviceDemand('laundromat', null, 'water', 1), 0.25);
+  assert.equal(serviceDemand('laundromat', null, 'power', 1), 0, 'a laundromat needs no power');
+  assert.equal(serviceDemand('canteen', 'service', 'water', 4), 1, 'a 2x2 canteen');
+  assert.equal(serviceDemand('clinic', null, 'power', 2), 0.5);
+  const effects = computeEffects({ modules: [at(50, 'canteen', 0, 0, 0, '2x2')], info: () => ({ owned: true, rarity: 'rare', fn: null }), arcology: true });
+  assert.equal(effects.extra.water[50], 1);
+  assert.equal(effects.extra.power[50], undefined);
 });

@@ -1,14 +1,14 @@
 import {
   PERKS, PUMP_KINDS, POWER_RELAYS, SOURCE_FAMILIES, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, AMENITY_FUNCTIONS, PERK_AMENITY_GROUPS, PERK_QUIET_WANTS,
   DOG_TERRACE_FAMILIES, STRUCTURE_FAMILIES, FARM_FAMILIES, PERK_SAVE_RARITIES, PREFERENCE_FAMILIES, PREFERENCE_HAPPY, PREFERENCE_BOOST, DEFAULT_RESIDENT_RARITY,
-  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_DEMAND,
+  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS,
 } from '../config.js';
 import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
 import { boostedValues, luckTotal, wholeOf } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
-import { utilityBoost, supplyNeeds, functionValue, assignServices, serviceCategory } from './modfunctions.js';
+import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory } from './modfunctions.js';
 import { cellDistance } from './residents.js';
 
 const PERCENT = 100; // perk shares are stored in percent
@@ -112,7 +112,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (!piece.owned) continue;
     const rarity = piece.rarity || DEFAULT_RESIDENT_RARITY;
     // Amenities draw water and power for their services; Bath steam a little more water
-    if (arcology && piece.fn !== undefined) for (const need of supplyNeeds(instance.family)) add(need, instance.id, SERVICE_DEMAND[need] + (need === 'water' && piece.fn === 'bathsteam' ? functionValue('bathsteam', 'water', rarity) : 0));
+    if (arcology && piece.fn !== undefined) for (const need of supplyNeeds(instance.family)) add(need, instance.id, serviceDemand(instance.family, piece.fn, need, instanceCells(instance).length) + (need === 'water' && piece.fn === 'bathsteam' ? functionValue('bathsteam', 'water', rarity) : 0));
     // Module function cost class: Free costs nothing, Premium a few more Bricks
     if (arcology && piece.fn && MODULE_FUNCTIONS[piece.fn]) {
       out.functions[instance.id] = piece.fn;
