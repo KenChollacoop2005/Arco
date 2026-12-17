@@ -906,8 +906,7 @@ export const COPY = {
   arcologyHalfRentNote: 'Unhappy at the last filing, so half rent until a filing finds them happy',
   arcologyNoBricks: 'Needs {cost}, {spare} spare',
   arcologyOwnedEmpty: `No owned pieces yet. Open a ${DELIVERY} in the Collection.`,
-  arcologyKeepRent: '{name} pays {rent} of rent. Taking them out would leave {used} used of {total}.',
-  arcologyClearRent: 'The build needs their rent. Taking everyone out would leave {used} used of {total}.', // draft
+  arcologyOverdrawn: 'Bricks are below 0. Get back to 0 or more to file.', // draft
   arcologyBricksLabel: 'Bricks',
   arcologyHoused: 'Housed residents', // draft: row under Modules in Your Arcology
   arcologyPending: 'On notice', // draft: row shown only while someone is on notice

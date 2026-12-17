@@ -719,7 +719,6 @@ async function scoreResidents(payload) {
   const details = Object.fromEntries(Object.entries(report.details || {}).map(([problem, detail]) => [problem, detail.module !== undefined ? { ...detail, module: back(detail.module) } : detail]));
   return { ...report, details, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
 }
-// The Arcology refuses taking out a resident whose rent the build needs
 // The Arcology's homes take wards and packed rooms
 const fitsHome = (instance, occupants) => (arcology ? arcology.fits(instance, occupants) : null);
 // Arcology likes: a liked crop grown near home adds to the boost after scoring
@@ -727,7 +726,7 @@ const scoreWithLikes = (payload) => scoreResidents(payload).then((report) => (ar
 // Arcology Pins button hides or shows the home pins, on by default
 toggles.register({ id: 'arcologyPins', on: true });
 const pinsOn = () => app.mode !== 'arcology' || !!toggles.get('arcologyPins');
-const residents = setupResidents(app, { marks: residentMarks, scorer: scoreWithLikes, wiring: () => builder.wiring(), refuse: (id, home) => !!arcology && arcology.refuseMove(id, home), fits: fitsHome, pinsOn });
+const residents = setupResidents(app, { marks: residentMarks, scorer: scoreWithLikes, wiring: () => builder.wiring(), fits: fitsHome, pinsOn });
 app.residents = residents;
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {

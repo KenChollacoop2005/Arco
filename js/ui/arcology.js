@@ -5,10 +5,11 @@ import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
 import { showNote } from './toast.js';
+import { bricksLeft, overdrawn, canPlace } from '../core/overdraft.js';
 import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js';
 import { makeThumb } from './collection.js';
 import {
-  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, clearAllCheck, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
+  arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
   planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
@@ -70,6 +71,7 @@ export function setupArcology(app, hooks) {
   const fileButton = query('#arcologyFile');
   const revertButton = query('#arcologyRevert');
   const stateLine = query('#arcologyState');
+  let overdraft = false; // Bricks below 0 at the last count
   const statusWrap = query('#arcologyStatusWrap');
   const statusButton = query('#arcologyStatus');
   const breakdown = query('#arcologyBreakdown');
@@ -242,13 +244,13 @@ export function setupArcology(app, hooks) {
   // Tray: owned pieces with their copies and Bricks, basic pieces with their Bricks; a piece that will not fit says so
   function trayEntries(modules) {
     if (!puzzle) return [];
-    const spare = capacity().total - usedOf();
+    const spare = bricksLeft(usedOf(), capacity().total);
     return trayLeft(puzzle, modules).map((entry) => {
       const basic = basicByKey(entry.key);
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
       const cost = costOf(entry.variant);
       const unlock = basic ? lockedUntil(basic.id) : 0;
-      const refused = test ? '' : unlock > 0 ? lockText(unlock) : cost > spare ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
+      const refused = test ? '' : unlock > 0 ? lockText(unlock) : !canPlace(cost, spare) ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
         if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
@@ -435,7 +437,13 @@ export function setupArcology(app, hooks) {
     const records = hooks.residents.list();
     clearTimeout(holdTimer);
     if (!force && shownBricks && hooks.residents.settled && !hooks.residents.settled()) holdTimer = setTimeout(() => renderStatus(true), BRICKS_HOLD_MS);
-    else countBricks(usedOf(), capacity(records).total);
+    else {
+      const used = usedOf();
+      const total = capacity(records).total;
+      overdraft = !test && overdrawn(used, total);
+      countBricks(used, total);
+    }
+    gateFiling();
     hooks.countsChanged && hooks.countsChanged(counts());
     if (!breakdown.hidden) renderBreakdown();
     renderPerks();
@@ -506,11 +514,17 @@ export function setupArcology(app, hooks) {
     }));
   }
 
+  // File plans waits while Bricks are below 0, and says so
+  function gateFiling() {
+    const ready = here() && !!data;
+    fileButton.disabled = !ready || filing || overdraft;
+    if (ready && !loading) stateLine.textContent = overdraft ? COPY.arcologyOverdrawn : message || (data.arcology.filedAt ? fill(COPY.arcologyFiledAt, { date: new Date(data.arcology.filedAt).toLocaleString('en-US', DATE_STYLE) }) : COPY.arcologyDraft);
+  }
+
   function render() {
     const ready = here() && !!data;
-    fileButton.disabled = !ready || filing;
     revertButton.disabled = !ready || !data.arcology.filed;
-    if (ready && !loading) stateLine.textContent = message || (data.arcology.filedAt ? fill(COPY.arcologyFiledAt, { date: new Date(data.arcology.filedAt).toLocaleString('en-US', DATE_STYLE) }) : COPY.arcologyDraft);
+    gateFiling();
     renderNotices();
     renderStatus();
     renderUnfiled();
@@ -566,33 +580,12 @@ export function setupArcology(app, hooks) {
     query('#arcologyUnfiledList').replaceChildren(...items);
   }
 
-  // Taking out a resident whose rent the build needs is refused, with the sums
-  function refuseMove(id, home) {
-    if (!here() || home !== null) return false;
-    const records = hooks.residents.list();
-    const record = records.find((entry) => entry.id === id);
-    if (!record || record.home === null) return false;
-    const moved = records.map((entry) => (entry.id === id ? { ...entry, home: null } : entry));
-    const after = capacity(moved);
-    const used = bricksNow(moved).used;
-    if (used <= after.total) return false;
-    const payer = payerOf(record, effectsFor().effects);
-    showNote(fill(COPY.arcologyKeepRent, { name: record.name, rent: bricksText(payerRent(payer)), used: bricksText(used), total: bricksText(after.total) }));
-    return true;
-  }
-
-  // Clear: every resident back in the tray, refused when the build then costs more than rent covers
+  // Clear: every resident back in the tray, even when Bricks then fall below 0
   function clearResidents() {
     if (!here()) return '';
     const records = hooks.residents.list();
     if (housed(records).length === 0) return '';
     const moved = records.map((entry) => ({ ...entry, home: null }));
-    const { plan, effects } = effectsFor(moved);
-    const check = clearAllCheck(plan.pieces, groups, effects);
-    if (check.refused) {
-      showNote(fill(COPY.arcologyClearRent, { used: bricksText(check.used), total: bricksText(check.total) }));
-      return '';
-    }
     hooks.residents.setRecords(moved);
     return COPY.residentsCleared;
   }
@@ -604,7 +597,7 @@ export function setupArcology(app, hooks) {
 
   // File plans: the browser's happiness goes with them; the server checks the rest and gives notices
   async function file() {
-    if (filing || !ownScene('filing')) return;
+    if (filing || overdraft || !ownScene('filing')) return;
     const plan = currentPlan();
     const isFresh = (given) => !!given && given.puzzle === app.puzzle && layoutDiff(given.layout, plan) === null;
     let report = hooks.residents.report();
@@ -938,7 +931,7 @@ export function setupArcology(app, hooks) {
 
   return {
     testReset, testChanged,
-    refuseMove, clearResidents, traitsOf, load, ownedChanged, bricksOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    clearResidents, traitsOf, load, ownedChanged, bricksOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;

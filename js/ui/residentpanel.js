@@ -231,7 +231,7 @@ export function setupResidentPanel(app, residents, hooks) {
     box.open = true;
     boxStatus.textContent = `${record.name} ${COPY.newResidentAdded}`;
   });
-  // Clear: every deployed resident back in the tray, refused like one would be when rent is needed
+  // Clear: every deployed resident back in the tray
   query('#residentsClear').addEventListener('click', () => {
     if (placing || !hooks.clearAll) return;
     boxStatus.textContent = hooks.clearAll();
