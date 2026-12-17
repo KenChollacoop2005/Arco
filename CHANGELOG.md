@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.31 (Dec 17, 2026)
+
+- Back to tray closes the resident card on the right, or shows a housemate still living there.
+- When a piece can't be picked up or returned because something rests on it, the message names that piece and it lights up for a moment.
+
 ## 0.4.30 (Dec 17, 2026)
 
 - A home whose resident wants extra water or power now shows it: Needs reads, for example, "Water 1 (+0.5 wanted)" and Receiving counts against the total. Green when the total arrives, amber when only the basic need does, red below that. The resident card follows the same colours.
