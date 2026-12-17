@@ -261,7 +261,7 @@ test('every read-only lesson step times by its own text, never a fixed length', 
       assert.equal(stepTime(step, true), Math.round(time * COMFY_FACTOR));
     }
   }
-  assert.deepEqual([READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS], [1200, 45, 1800, 5000, 1.5, 1200]);
+  assert.deepEqual([READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS], [1000, 55, 1500, 6500, 1.5, 1200], 'Ken, Run T8: 1.0 s plus 55 ms a character, 1.5 to 6.5 s');
 });
 
 test('Lesson 1: two short welcome boxes, an Identify hover step that waits, and the site tags in the site box', () => {

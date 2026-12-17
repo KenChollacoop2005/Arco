@@ -840,6 +840,12 @@ export const TUTOR_FOCUS = {
   ghostPulse: 0.25, // how far its yellow swings each pulse
   pulseS: 1.2, // seconds per pulse, as the outlines
 }; // tutorial 3D focus: the target stays, the rest fades
+export const TUTOR_READ = {
+  baseMs: 1000, // a read-only step's time before its text
+  msPerChar: 55, // reading time per character of box text
+  minMs: 1500, // shortest a read-only step stays up
+  maxMs: 6500, // longest a read-only step stays up
+}; // draft: tutorial reading time, longer text longer
 export const ARCOLOGY_BASIC_COUNT = 999; // basic pieces on offer; Bricks are the real limit
 export const ARCOLOGY_STARTER_FILLERS = [1, 3]; // draft: plain filler pieces in the starter, fewest and most
 export const ARCOLOGY_STARTER_STAIR = 0.5; // draft: chance the starter tries one stair
