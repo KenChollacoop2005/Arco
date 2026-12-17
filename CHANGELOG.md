@@ -2,6 +2,10 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.29 (Dec 16, 2026)
+
+- In the Arcology you can always take a resident out, move them, or send a piece back to the tray, even when that takes Bricks below 0. The Bricks counter turns red, nothing that costs Bricks can be placed, and File plans waits until Bricks are back at 0 or more. Your plan still saves as usual.
+
 ## 0.4.28 (Dec 16, 2026)
 
 - Infinite, the tutorial and future Dailies show water and power in whole units, so a home needs 1 of each. Scoring and par are unchanged.
