@@ -1,5 +1,5 @@
 import { box, prismX, prismY, cyl, octagon } from './kit.js';
-import { pickGrown } from './rng.js';
+import { pickGrown, makeRng, mixSeed } from './rng.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const BLOCK_MM = [3.2, 2.2, 2]; // cinder block length, width, height
@@ -44,7 +44,10 @@ const ARRAY_DEPTH_MM = 15; // panel depth, high edge to low edge
 const ARRAY_LOW_MM = 1.6; // low edge over the base
 const ARRAY_RISE_MM = [5, 9]; // high edge over the low edge, by look
 const ARRAY_LEG_MM = 0.45; // rack leg half width
-const ARRAY_BOX_MM = [2.6, 5, 8.2]; // junction box depth, width, height, on the east edge; tall enough for two stacked ports
+const ARRAY_BOX_MM = [2.6, 5, 3.4]; // concrete port block depth, width, height, one per port
+const ARRAY_BLOCK_GAP_MM = 0.6; // panels keep this clear of a side port block
+const ARRAY_SIDE_SALT = 0x5a1d; // keeps the second block's side apart from other seed rolls
+export const ARRAY_SECOND_SIDES = [1, 2, 3]; // local sides north, west, south for the second port block
 const ARRAY_FRAME_GROUPS = ['steel', 'steel', 'tinGrey', 'soot']; // rack frame finish, by look
 const ARRAY_BARS = [0, 1, 2]; // frame bars across each panel, by look
 const ARRAY_BAR_MM = 0.35; // frame bar width
@@ -274,13 +277,26 @@ function waterworks(kit) {
   kit.add('rust', box(centerX - radius * 0.7 - 0.4, centerY + radius * 0.55, MAIN_PAD_MM - SINK_MM, centerX - radius * 0.7 + 0.4, centerY + radius * 0.55 + 1.2, wall + 0.6));
 }
 
-// Solar array: a tidy rack of matched panels on steel legs over a clean concrete base, a junction box east
-// Look: panel count, tilt, frame finish and bars, and a kerb; the junction box and base never move (the port sits there)
+// Side of a solar array's second port block, from its look seed (each array its own), else its seed
+export const arraySideOf = (seed) => makeRng(mixSeed(seed >>> 0, ARRAY_SIDE_SALT)).pick(ARRAY_SECOND_SIDES);
+
+// Solar array: a tidy rack of matched panels on steel legs over a clean concrete base, a port block centre front (east)
+// and a second at centre north, west or south by look; look: panel count, tilt, frame finish and bars, and a kerb
 function solararray(kit) {
   kit.slab('concrete', kit.clear, 0, ARRAY_BASE_MM);
   const [boxDepth, boxWidth, boxHeight] = ARRAY_BOX_MM;
   const east = kit.W - kit.clear;
-  kit.add('steel', box(east - boxDepth, kit.D / 2 - boxWidth / 2, ARRAY_BASE_MM - SINK_MM, east, kit.D / 2 + boxWidth / 2, ARRAY_BASE_MM + boxHeight));
+  const second = arraySideOf(kit.variant.seed);
+  const [low0, top0] = [ARRAY_BASE_MM - SINK_MM, ARRAY_BASE_MM + boxHeight];
+  const [midX, midY] = [kit.W / 2, kit.D / 2];
+  const blocks = {
+    0: box(east - boxDepth, midY - boxWidth / 2, low0, east, midY + boxWidth / 2, top0),
+    1: box(midX - boxWidth / 2, kit.D - kit.clear - boxDepth, low0, midX + boxWidth / 2, kit.D - kit.clear, top0),
+    2: box(kit.clear, midY - boxWidth / 2, low0, kit.clear + boxDepth, midY + boxWidth / 2, top0),
+    3: box(midX - boxWidth / 2, kit.clear, low0, midX + boxWidth / 2, kit.clear + boxDepth, top0),
+  };
+  kit.add('concrete', blocks[0]);
+  kit.add('concrete', blocks[second]);
   const to = east - boxDepth - 0.8;
   const from = to - ARRAY_DEPTH_MM;
   const rise = kit.rng.range(...ARRAY_RISE_MM);
@@ -288,8 +304,9 @@ function solararray(kit) {
   const frame = kit.rng.pick(ARRAY_FRAME_GROUPS);
   const bars = kit.rng.pick(ARRAY_BARS);
   const low = ARRAY_BASE_MM + ARRAY_LOW_MM;
-  const south = kit.clear + 0.6;
-  const north = kit.D - kit.clear - 0.6;
+  // Panels stop short of a north or south port block
+  const south = kit.clear + 0.6 + (second === 3 ? boxDepth + ARRAY_BLOCK_GAP_MM : 0);
+  const north = kit.D - kit.clear - 0.6 - (second === 1 ? boxDepth + ARRAY_BLOCK_GAP_MM : 0);
   const width = (north - south - ARRAY_GAP_MM * (panels - 1)) / panels;
   const tilt = (z, a = from, b = to) => [[a, low + (rise * (to - a)) / ARRAY_DEPTH_MM + z], [b, low + (rise * (to - b)) / ARRAY_DEPTH_MM + z], [b, low + (rise * (to - b)) / ARRAY_DEPTH_MM + z + PANEL_SKIN_MM], [a, low + (rise * (to - a)) / ARRAY_DEPTH_MM + z + PANEL_SKIN_MM]];
   for (let index = 0; index < panels; index++) {
@@ -393,6 +410,8 @@ function roundTank(kit, wall, lid) {
     const face = centerX - radius - off;
     for (const y of [centerY - spread, centerY + spread]) kit.add('steel', box(face - half, y - half, CISTERN_PAD_MM - SINK_MM, face + half, y + half, wall + 1));
     for (let z = CISTERN_PAD_MM + step; z < wall; z += step) kit.add('steel', box(face - half, centerY - spread, z, centerX - radius + SINK_MM * 2, centerY + spread, z + half * 2));
+    // Ladder footprint, kept clear of ports
+    kit.keepOut = [...(kit.keepOut || []), { min: [face - half, centerY - spread - half, 0], max: [centerX - radius + SINK_MM * 2, centerY + spread + half, wall + 1] }];
   }
   // Weathering: rain streaks down the north, west and south walls, and a damp line at the foot
   const [streakHalf, streakOut, streakLength] = CISTERN_STREAK_MM;

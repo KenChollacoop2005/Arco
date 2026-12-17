@@ -19,9 +19,10 @@ test('basic pieces get a look seed where they stand; key, price and ports stay t
       assert.ok(Number.isInteger(instance.lk), entry.id);
       assert.equal(variantKey(instance), entry.key, `${entry.id}: same plan key`);
       assert.equal(bricksOfKey(variantKey(instance), []), entry.bricks, `${entry.id}: same price`);
-      // Run T8 (Ken): a rain cistern's second outlet follows its look; its first and every other piece's ports stay
-      const ports = entry.id === 'cistern' ? variantMounts(instance).slice(0, 1) : variantMounts(instance);
-      const plain = entry.id === 'cistern' ? JSON.stringify(JSON.parse(plainPorts).slice(0, 1)) : plainPorts;
+      // Runs T8 and T9 (Ken): a rain cistern's and a solar array's second outlet follows its look; the first and every other piece's ports stay
+      const looksMove = ['cistern', 'solararray'].includes(entry.id);
+      const ports = looksMove ? variantMounts(instance).slice(0, 1) : variantMounts(instance);
+      const plain = looksMove ? JSON.stringify(JSON.parse(plainPorts).slice(0, 1)) : plainPorts;
       assert.equal(JSON.stringify(ports), plain, `${entry.id}: same ports`);
       assert.equal(variantMounts(instance).length, JSON.parse(plainPorts).length, `${entry.id}: same port count`);
       assert.ok(variantMounts(instance).every((port) => !port.extra), `${entry.id}: no extra ports`);
