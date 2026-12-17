@@ -4,7 +4,12 @@ import { MODULE_PLAIN_SHARE, MODULE_PREMIUM_BRICKS, SERVICE_CAPACITY, SERVICE_RA
 import { rollFunction, groupFunction, functionChoices, assignServices, serviceCapacity, workingReason, functionBricks } from '../js/core/modfunctions.js';
 import { ownedGroups, basicById, planServiceRent, planProblems, planEffects, bricksBreakdown } from '../js/core/arcology.js';
 import { normalizeVariant } from '../js/core/catalog.js';
-import { computeEffects } from '../js/core/perkeffects.js';
+import { computeEffects, mergeExtra } from '../js/core/perkeffects.js';
+import { createBuild } from '../js/core/build.js';
+import { instanceMounts } from '../js/core/mounts.js';
+import { attachFx } from '../js/core/fx.js';
+import { structureResults } from '../js/core/residents.js';
+import { coreInstance, planEffects as effectsOfPlan } from '../js/core/arcology.js';
 
 const IDS = Array.from({ length: 4000 }, (unused, index) => index + 1); // owned piece ids to roll
 const TOLERANCE = 0.03; // share tolerance over 4000 rolls
@@ -119,4 +124,23 @@ test('functions: Kitchen garden, Shrine of calm, Landmark view, Prefab and Billb
   assert.ok(run('foodstall', 'nightmarket').residents.a.hates.some((hate) => hate.perk === 'nightmarket'), 'right next door');
   assert.ok(run('pilotis', 'lamp').fx[50].lamp > 0);
   assert.ok(run('canteen', 'community').bricks.set[50] === 0);
+});
+
+test('ports: an owned amenity placed in the Arcology keeps its service ports, and a pipe from the Core makes it work (Run M1b)', () => {
+  const groups = ownedGroups([{ id: 5, family: 'canteen', fp: '2x2', seed: 1624558882, rarity: 'rare' }]);
+  const core = coreInstance();
+  const build = createBuild([core]);
+  assert.ok(build.place({ ...groups[0].variant, x: 2, y: -1, z: 0, rot: 2 }).ok);
+  const canteen = build.modules.find((instance) => instance.family === 'canteen');
+  const inlet = instanceMounts(canteen).find((port) => port.type === 'water-in');
+  assert.ok(inlet, 'the placed copy has its water inlet');
+  const plan = { pieces: [{ key: groups[0].key, cell: [2, -1, 0], rot: 2 }], residents: {}, core: [core.x, core.y] };
+  const effects = effectsOfPlan(plan, groups, {});
+  const modules = attachFx(build.modules.map((instance) => ({ ...instance, id: instance.hub ? instance.id : PIECE_ID_BASE })), effects);
+  const out = instanceMounts(core).find((port) => port.type === 'water-out');
+  const wires = { connections: [{ a: { module: core.id, index: out.index }, b: { module: PIECE_ID_BASE, index: inlet.index }, type: 'water', pivots: [] }], cuts: [] };
+  const services = structureResults(modules, 'arcology:7', mergeExtra({ water: {}, power: {} }, effects), { wiring: wires, auto: false, decor: false }).services;
+  assert.equal(services.water.consumers[PIECE_ID_BASE].status, 'full');
+  const supplied = (id, need) => services[need].consumers[id] && services[need].consumers[id].status === 'full';
+  assert.equal(planServiceRent(plan, groups, [], supplied).amenities[PIECE_ID_BASE].reason, null, 'working');
 });

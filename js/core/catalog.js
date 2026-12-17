@@ -287,6 +287,7 @@ export function rollPassThrough(familyId, seed, mask) {
   return rng.chance(PASS_POWER_SHARE) ? PT_POWER : PT_WATER;
 }
 
+const SERVICE_FLAGS = 7; // service port flags: water, power, relay
 export function normalizeVariant(variant) {
   const family = FAMILIES[variant.family];
   const record = {
@@ -321,6 +322,8 @@ export function normalizeVariant(variant) {
   if (Number.isInteger(variant.ps) && variant.ps > 0 && variant.ps < 15) record.ps = variant.ps;
   // An arch over the stream, set where it was placed
   if (variant.wet && variant.family === ARCH_FAMILY) record.wet = 1;
+  // Arcology service ports of an owned piece (Run M1); never part of the key
+  if (Number.isInteger(variant.sv) && (variant.sv & SERVICE_FLAGS) > 0) record.sv = variant.sv & SERVICE_FLAGS;
   return record;
 }
 
