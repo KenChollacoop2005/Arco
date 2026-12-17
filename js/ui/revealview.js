@@ -3,7 +3,8 @@ import { DELIVERY_RARITY_ODDS, RESIDENT_RARITIES, REVEAL_GLOW } from '../config.
 import { revealBeats, revealVariant, popAt, stampTilt, chanceOf, CONFETTI } from '../core/reveal.js';
 import { makeRng, mixSeed } from '../core/rng.js';
 import { pieceVariant, pieceRarity } from '../core/owned.js';
-import { portCounts, needsOf, pieceExtras } from '../core/piecefacts.js';
+import { ownedLines } from './functiontext.js';
+import { portCounts, needsOf, pieceExtras, pieceFunction } from '../core/piecefacts.js';
 import { portSkin } from '../core/portview.js';
 import { later } from './motionclock.js';
 
@@ -89,6 +90,7 @@ export function revealDetails(piece) {
     extras.special && COPY.specialNames[extras.special],
     extras.amenity && fill(COPY.revealAmenity, { name: COPY.amenityFunctionNames[extras.amenity] }),
     extras.quirk && COPY.quirkNames[extras.quirk],
+    ...ownedLines(pieceFunction(piece), piece.family, pieceRarity(piece), extras.special).map((line) => line.text),
   ].filter(Boolean);
   const ports = variant ? portCounts(variant).map(({ type, count }) => fill(COPY.revealPortCount, { count, port: type === 'power' ? COPY.portCardKinds[portSkin({ type }, variant)] : COPY[PORT_COPY[type]] || type })) : [];
   const needs = variant ? needsOf(variant).map((need) => COPY[need]) : [];

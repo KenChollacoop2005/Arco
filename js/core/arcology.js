@@ -18,6 +18,7 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
+import { groupFunction } from './modfunctions.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 
 const PERCENT = 100; // perk rent shares are in percent
@@ -158,7 +159,9 @@ export function bricksBreakdown(pieces, groups = [], effects = null) {
     const price = bricksOfKey(piece.key, groups);
     const cut = effects ? effects.bricks.cut[id] || 0 : 0;
     const more = effects ? effects.bricks.add[id] || 0 : 0;
-    const after = price > 0 && cut > 0 ? Math.max(1, price - cut) : price;
+    // A Free module function sets the price outright
+    const set = effects && effects.bricks.set ? effects.bricks.set[id] : undefined;
+    const after = set !== undefined ? set : price > 0 && cut > 0 ? Math.max(1, price - cut) : price;
     saved += price - after;
     added += more;
     if (basicByKey(piece.key)) basic += after + more;
@@ -182,7 +185,7 @@ export function pieceInfo(plan, groups = []) {
   const info = new Map();
   plan.pieces.forEach((piece, index) => {
     const group = byKey.get(piece.key);
-    info.set(PIECE_ID_BASE + index, group ? { owned: true, rarity: group.rarity, seed: group.plain.seed, special: group.special !== undefined ? group.special : undefined } : { owned: false });
+    info.set(PIECE_ID_BASE + index, group ? { owned: true, rarity: group.rarity, seed: group.plain.seed, special: group.special !== undefined ? group.special : undefined, fn: group.fn || null } : { owned: false });
   });
   return (id) => info.get(id) || { owned: false };
 }
@@ -275,6 +278,8 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
     group.copies += 1;
     group.ids.push(piece.id);
   }
+  // Module function from the oldest copy's id; its cost class moves the price through the effects
+  for (const group of groups.values()) group.fn = groupFunction(group);
   return [...groups.values()];
 }
 
@@ -284,7 +289,7 @@ export function effectsSpec(groups, owned = {}, wantsMet = []) {
   return {
     arcology: true,
     residents: Object.fromEntries(Object.entries(owned).map(([key, entry]) => [key, { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice }])),
-    owned: Object.fromEntries(groups.map((group) => [group.key, { rarity: group.rarity, seed: group.plain.seed, special: group.special }])),
+    owned: Object.fromEntries(groups.map((group) => [group.key, { rarity: group.rarity, seed: group.plain.seed, special: group.special, fn: group.fn || null }])),
     previous: Object.fromEntries(wantsMet.map((key) => [key, { wants: true }])),
   };
 }

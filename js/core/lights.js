@@ -1,5 +1,5 @@
 import { CELL_MM, STORY_MM, LIGHT_DEMAND, LIGHT_RADIUS_CELLS, WINDOW_LIT_SHARE, FLICKER_SHARE, SCRAP_LAMP } from '../config.js';
-import { isScrapLamp } from './fx.js';
+import { isScrapLamp, fxOf } from './fx.js';
 import { instancePose, poseApply, cellInPlinth } from './grid.js';
 import { buildRecipe } from './recipes.js';
 
@@ -10,7 +10,7 @@ export const LIGHT_FAMILIES = ['lamppost', 'floodlight'];
 export const lightDemand = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.power : LIGHT_DEMAND[instance.family] || 0) + (instance.bc ? LIGHT_DEMAND.beacon : 0);
 
 // Outdoor light reach in cells; the Scrappy lamp reaches 1 module round it
-export const lightRadius = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.radius : LIGHT_RADIUS_CELLS[instance.family] || 0);
+export const lightRadius = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.radius : LIGHT_RADIUS_CELLS[instance.family] || 0) * (1 + fxOf(instance).boost);
 
 // Share of demand met, 0 when not a consumer
 export function powerShare(report) {

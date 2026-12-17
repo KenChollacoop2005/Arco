@@ -1,13 +1,14 @@
 import {
   PERKS, PUMP_KINDS, POWER_RELAYS, SOURCE_FAMILIES, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, AMENITY_FUNCTIONS, PERK_AMENITY_GROUPS, PERK_QUIET_WANTS,
   DOG_TERRACE_FAMILIES, STRUCTURE_FAMILIES, FARM_FAMILIES, PERK_SAVE_RARITIES, PREFERENCE_FAMILIES, PREFERENCE_HAPPY, PREFERENCE_BOOST, DEFAULT_RESIDENT_RARITY,
-  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY,
+  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS,
 } from '../config.js';
 import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
 import { boostedValues, luckTotal, wholeOf } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
+import { utilityBoost } from './modfunctions.js';
 
 const PERCENT = 100; // perk shares are stored in percent
 const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
@@ -78,15 +79,15 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   const out = {
     rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: unlimited ? { ...ARCOLOGY_RULES, unlimited: true } : ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
-    bricks: { cut: {}, add: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
-    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {},
+    bricks: { cut: {}, add: {}, set: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
+    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {},
   };
   const entry = (key) => {
     if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
     return out.residents[key];
   };
   const fxOf = (id) => {
-    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0 };
+    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0 };
     return out.fx[id];
   };
   const homeOf = (id) => {
@@ -109,7 +110,15 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     const piece = info(instance.id) || {};
     if (!piece.owned) continue;
     const rarity = piece.rarity || DEFAULT_RESIDENT_RARITY;
+    // Module function cost class: Free costs nothing, Premium a few more Bricks
+    if (arcology && piece.fn && MODULE_FUNCTIONS[piece.fn]) {
+      out.functions[instance.id] = piece.fn;
+      if (MODULE_FUNCTIONS[piece.fn].cost === 'free') out.bricks.set[instance.id] = 0;
+      if (MODULE_FUNCTIONS[piece.fn].cost === 'premium') out.bricks.add[instance.id] = (out.bricks.add[instance.id] || 0) + MODULE_PREMIUM_BRICKS;
+    }
     const special = piece.special !== undefined ? piece.special : specialOf({ family: instance.family, rarity, seed: piece.seed });
+    // Utility pieces: rarity raises their main stat, Arcology only; a special piece keeps its special instead
+    if (arcology && !special && utilityBoost(instance.family, rarity) > 0) fxOf(instance.id).boost = utilityBoost(instance.family, rarity);
     if (!special || !SPECIAL_MODULES[special]) continue;
     out.specials[instance.id] = special;
     out.rarities[instance.id] = rarity;
@@ -126,10 +135,11 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     }
   }
 
-  // Amenity functions: Commons by a seeded chance, rarer ones always and stronger
+  // Amenity functions: Commons by a seeded chance, rarer ones always and stronger; Arcology pieces with module functions skip them
   const functions = [];
   for (const instance of modules) {
     const piece = info(instance.id) || {};
+    if (arcology && piece.fn !== undefined) continue;
     const fn = amenityFunction({ family: instance.family, rarity: piece.owned ? piece.rarity : DEFAULT_RESIDENT_RARITY, seed: piece.seed !== undefined ? piece.seed : instance.seed || 0 });
     if (!fn) continue;
     const table = AMENITY_FUNCTIONS[fn.kind];

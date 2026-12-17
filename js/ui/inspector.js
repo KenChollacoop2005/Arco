@@ -577,6 +577,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks);
     const bridge = bridgeLine(state.structure, variant);
     if (bridge) body.querySelector('.inspector-head').append(bridge);
+    // Arcology function, boost and service lines; an unmet requirement in red
+    for (const line of state.pieceLines || []) body.querySelector('.inspector-head').append(node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', line.text));
     const plot = placed && state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
     needsDrawer(state, variant, placed);

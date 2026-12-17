@@ -73,6 +73,7 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
     card.title = `${categoryLabel(family)}, ${family.group}`;
     card.append(node('span', 'card-count', entry.countLabel || countText(count)));
     if (entry.note) card.append(node('span', 'card-note', entry.note));
+    if (entry.fnLine) card.append(node('span', 'card-fn', entry.fnLine));
     // A piece the Field Journal has not opened yet: a padlock in the corner, when it opens in the tooltip
     if (entry.locked) {
       card.classList.add('is-locked');

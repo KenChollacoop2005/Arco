@@ -32,6 +32,8 @@ import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
+import { shortLine, ownedLines, serviceText } from './functiontext.js';
+import { functionBricks } from '../core/modfunctions.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -201,7 +203,11 @@ export function setupArcology(app, hooks) {
     };
     return { water: amounts('water'), power: amounts('power') };
   }
-  const costOf = (variant) => bricksOfKey(variantKey(variant), groups);
+  // Bricks of a piece key; an owned piece's function may make it Free or Premium
+  const costOf = (variant) => {
+    const group = groups.find((item) => item.key === variantKey(variant));
+    return group ? functionBricks(group.fn, group.bricks) : bricksOfKey(variantKey(variant), groups);
+  };
   // Bricks with perk discounts, from the plan on show
   const bricksNow = (records = hooks.residents.list()) => {
     const { plan, effects } = effectsFor(records);
@@ -256,7 +262,7 @@ export function setupArcology(app, hooks) {
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
         if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
-        return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb };
+        return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb, fnLine: group ? shortLine(group.fn, group.plain.family, group.rarity, group.special) : '' };
       }
       return { ...entry, tab: basic.tab, countLabel: test ? countText(Infinity) : bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
@@ -858,6 +864,12 @@ export function setupArcology(app, hooks) {
 
   // Bricks a placed piece uses, for the inspector; null outside the Arcology
   const bricksOf = (variant) => (here() && variant ? costOf(variant) : null);
+  // Inspector lines of an owned piece: its function or boost; null outside the Arcology
+  function pieceLines(variant) {
+    if (!here() || !variant) return null;
+    const group = groups.find((item) => item.key === variantKey(variant));
+    return group ? ownedLines(group.fn, group.plain.family, group.rarity, group.special) : null;
+  }
 
   // Effects keyed by the build's module ids, for the line tool and the flow display
   function buildEffects() {
@@ -974,7 +986,7 @@ export function setupArcology(app, hooks) {
 
   return {
     testReset, testChanged,
-    clearResidents, traitsOf, load, ownedChanged, bricksOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    clearResidents, traitsOf, load, ownedChanged, bricksOf, pieceLines, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;

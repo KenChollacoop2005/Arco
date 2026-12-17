@@ -1,24 +1,29 @@
 import { NOISY_FAMILIES, WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS, GRAVITY_HEAD, ARCOLOGY_SOURCE_LINES, HOME_DEMAND_FLOOR, ARCOLOGY_BASIC, ARCOLOGY_SCRAPPY_SUPPLY, ARCOLOGY_MID_SUPPLY, ARCOLOGY_HIGH_SUPPLY, PLOT_TYPES, ARCOLOGY_CORE_SUPPLY, MODULE_TEST_SUPPLY,
-  ARCOLOGY_HEIGHT_PER_FLOOR, ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_ROUND } from '../config.js';
+  ARCOLOGY_HEIGHT_PER_FLOOR, ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_ROUND, MODULE_UTILITY_STEP, POWER_RELAYS } from '../config.js';
 import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
-const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, heads: Object.freeze({}), baseBudget: null, arc: null });
+const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, heads: Object.freeze({}), baseBudget: null, arc: null });
 
 export const fxOf = (instance) => (instance && instance.fx) || NO_FX;
+
+// Units raised by a rarity boost share, to the nearest step (owned utilities in the Arcology)
+export const boostedUnits = (units, boost) => (boost > 0 && units > 0 ? Math.round((units * (1 + boost)) / MODULE_UTILITY_STEP) * MODULE_UTILITY_STEP : units);
 
 // Head of a running pump: the world's base for its family, plus perks and specials
 export function pumpHead(instance, pump) {
   const fx = fxOf(instance);
   const base = fx.heads[instance.family] !== undefined ? fx.heads[instance.family] : WATER_SOURCES[pump][1];
-  return base + fx.head;
+  return boostedUnits(base, fx.boost) + fx.head;
 }
 
 // Drawn wire budget from a source or relay, cells
 export function wireBudget(instance) {
   const fx = fxOf(instance);
   const tier = sourceLines(instance);
-  return (tier ? tier.wire : fx.baseBudget === null ? WIRE_BUDGET_CELLS : fx.baseBudget) + fx.budget;
+  const base = tier ? tier.wire : fx.baseBudget === null ? WIRE_BUDGET_CELLS : fx.baseBudget;
+  // A relay's rarity boost is its reach
+  return (instance && POWER_RELAYS[instance.family] ? Math.round(base * (1 + fx.boost)) : base) + fx.budget;
 }
 
 // Demand after cuts and additions; a home never needs less than the floor

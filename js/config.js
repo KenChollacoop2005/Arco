@@ -1048,6 +1048,60 @@ export const SPECIAL_MODULES = {
 export const SPECIAL_CHANCE = { common: 0, rare: 0.5, landmark: 0.75, exotic: 1 }; // draft: chance a Delivery piece of a special family is special
 export const PLANTED_QUIRK_CHANCE = 0.25; // draft: chance a Delivery support is planted
 
+// Module functions and services (0.4, Run M1): every value is a draft; Arcology only, owned pieces
+export const MODULE_FUNCTION_VERSION = 1; // catalogue version; a new one rerolls every function
+export const MODULE_PLAIN_SHARE = 0.5; // draft: share of Common pieces that roll Plain
+export const MODULE_PREMIUM_BRICKS = 3; // draft: Bricks a Premium function adds
+export const MODULE_FUNCTION_FAMILIES = {
+  structural: ['pilotis', 'transfer', 'strut', 'pier', 'buttress', 'support', 'arch', 'archway', 'core', 'deck', 'stair', 'ramp', 'walkway', 'bridge', 'podium'],
+  decor: ['brise', 'fins', 'spout', 'panel', 'steps', 'planter', 'balcony', 'terrace', 'patio', 'vent', 'skylight', 'antenna', 'plant', 'pipes', 'smokestack', 'chimney', 'cooling', 'tankfarm', 'gantry'],
+}; // draft: families that roll structural or decor functions
+export const MODULE_UTILITY_FAMILIES = ['pumproom', 'smallpump', 'pumptank', 'powerroom', 'turbine', 'solar', 'generator', 'well', 'raincatcher', 'lamppost', 'floodlight']; // useful pieces: rarity boosts their main stat
+export const MODULE_UTILITY_BOOST = { common: 0, rare: 0.25, landmark: 0.5, exotic: 1 }; // draft: share added to a utility's main stat
+export const MODULE_UTILITY_STEP = 0.25; // boosted outputs round to this
+export const MODULE_FUNCTIONS = {
+  service: { kind: 'amenity', cost: 'standard' },
+  community: { kind: 'amenity', cost: 'free', capacity: -1 },
+  flagship: { kind: 'amenity', cost: 'premium', capacity: 3 },
+  readingroom: { kind: 'amenity', families: ['library', 'school'], cost: 'standard', boost: { common: 0.1, rare: 0.1, landmark: 0.15, exotic: 0.2 } },
+  shrineofcalm: { kind: 'amenity', families: ['shrine'], cost: 'standard', reach: 2, ignore: 1 },
+  kitchengarden: { kind: 'amenity', families: ['canteen', 'foodstall', 'teahouse'], cost: 'standard', reach: 3 },
+  bathsteam: { kind: 'amenity', families: ['bathhouse'], cost: 'standard', happy: { common: 0.25, rare: 0.25, landmark: 0.5, exotic: 0.75 }, water: 1 },
+  nightmarket: { kind: 'amenity', categories: ['food', 'leisure'], cost: 'standard', perResident: 2, noise: 1 },
+  pumpcore: { kind: 'structural', cost: 'premium', skip: 'no pump role for a non-pump family yet' },
+  relaycore: { kind: 'structural', cost: 'standard' },
+  prefab: { kind: 'structural', cost: 'standard', cut: 1 },
+  lamp: { kind: 'structural', cost: 'standard', radius: { common: 1.5, rare: 1.5, landmark: 2, exotic: 2.5 } },
+  greenwall: { kind: 'decor', cost: 'standard', skip: 'no garden want, only a garden dream' },
+  billboard: { kind: 'decor', cost: 'standard', rent: { common: 3, rare: 3, landmark: 4, exotic: 5 }, reach: 3 },
+  landmarkview: { kind: 'decor', cost: 'standard', reach: 3 },
+}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium) and values by rarity; skip: not built yet
+export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
+export const SERVICE_RANGE = { common: 3, rare: 4, landmark: 4, exotic: 4 }; // draft: cells from an amenity to a served home
+export const SERVICE_CAPACITY = { common: 2, rare: 3, landmark: 5, exotic: 8 }; // draft: residents an amenity serves
+export const SERVICE_CAPACITY_PER_CELL = 1; // draft: more served per footprint cell past the first
+export const SERVICE_FARM_BONUS = 2; // draft: Food capacity added by a farm or planter nearby
+export const SERVICE_FARM_CELLS = 3; // draft: cells a farm or planter counts within for Food
+export const SERVICE_FARM_FAMILIES = ['farm', 'planter']; // farms and planters for the Food bonus
+export const SERVICE_STAFF = 3; // draft: housed residents within range a Learning amenity needs
+export const SERVICE_DEMAND = { water: 0.5, power: 0.5 }; // draft: units a working amenity draws per need
+export const SERVICE_CATEGORIES = {
+  care: ['clinic', 'pharmacy', 'bathhouse'],
+  food: ['foodstall', 'canteen', 'teahouse'],
+  learning: ['school', 'library'],
+  leisure: ['arcade', 'gym', 'playground', 'lookout'],
+  services: ['laundromat', 'courier', 'workshop', 'barber'],
+  spirit: ['shrine'],
+}; // service categories; a resident counts once per category
+export const SERVICE_NEEDS = {
+  clinic: ['water', 'power'], pharmacy: ['water', 'power'], bathhouse: ['water', 'power'],
+  foodstall: ['water'], canteen: ['water'], teahouse: ['water'],
+  school: ['power', 'staff'], library: ['power', 'staff'],
+  arcade: ['power'], gym: ['power'], playground: ['ground'], lookout: ['open'],
+  laundromat: ['water'], courier: ['power'], workshop: ['power'], barber: ['power'],
+  shrine: [],
+}; // what makes an amenity work: water, power (through its ports), staff, ground (ground floor or terrace), open (nothing above)
+
 // Release
 export const ARCH_TRIES = { unit: [0, 0, 0], block: [2, 3, 4], mega: [1, 1, 2] }; // draft: arches the generator adds across gaps, by scale and density
 export const VERSION = "0.4.33"; // shown on the title stamp and the profile menu
