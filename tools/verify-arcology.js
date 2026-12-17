@@ -7,6 +7,7 @@ import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { happiness } from '../js/core/roster.js';
 import { designOf } from '../js/core/owned.js';
 import { variantOf } from '../js/core/collection.js';
+import { puzzleHomeOf } from '../js/core/puzzlehome.js';
 
 const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangler project
 const DATABASE = 'arco'; // D1 database name
@@ -35,13 +36,22 @@ export function designsFrom(rows) {
 
 // Re-scores one stored filing: {userId, verified, reason, residents: [{key, claimed, scored, keep}]}
 // residentRows: every owned resident of the player, former ones too; pieceRows: owned pieces
+// Filings before puzzle homes were kept judged stay and move without them, so either rule may match
 export function verifyFiling(row, residentRows, pieceRows, designs = {}) {
+  const now = scoreFiling(row, residentRows, pieceRows, designs, true);
+  if (now.verified === MATCH) return now;
+  const before = scoreFiling(row, residentRows, pieceRows, designs, false);
+  return before.verified === MATCH ? before : now;
+}
+
+// Re-scores a filing, with or without the residents' puzzle homes
+function scoreFiling(row, residentRows, pieceRows, designs, homes) {
   const plan = cleanPlan(parsed(row.filed));
   const claims = parsed(row.facts) || {};
   if (!plan) return { userId: row.user_id, verified: MISMATCH, reason: 'bad-plan', residents: [] };
   const byKey = new Map(residentRows.map((entry) => [residentKey(entry.id), entry]));
   const keys = Object.keys(plan.residents).filter((key) => byKey.has(key));
-  const residents = keys.map((key) => ({ ...parsed(byKey.get(key).data), id: key }));
+  const residents = keys.map((key) => ({ ...parsed(byKey.get(key).data), id: key, ...(homes ? { homeFamily: puzzleHomeOf(byKey.get(key).home_family, byKey.get(key).seed) } : {}) }));
   const groups = ownedGroups(pieceRows, plan.skins, designs);
   // Perks as filed; the Landlord reads this filing's wants, since the one before is not kept
   const owned = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, perks: perksOfRow(byKey.get(key)), notice: !!byKey.get(key).notice_at }]));
@@ -85,7 +95,7 @@ function run() {
   const filter = flags.has('--all') ? 'filed IS NOT NULL' : 'filed IS NOT NULL AND verified = 0';
   const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
   const select = `SELECT user_id, seed, filed, facts FROM arcologies WHERE ${filter} ORDER BY user_id;
-SELECT id, user_id, data, rarity, temperament, perks, notice_at FROM owned_residents WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
+SELECT id, user_id, data, seed, rarity, temperament, perks, notice_at, home_family FROM owned_residents WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
 SELECT id, user_id, family, fp, rarity, seed FROM owned_pieces WHERE user_id IN (SELECT user_id FROM arcologies WHERE ${filter});
 SELECT user_id, item_id, data FROM sync_items WHERE kind = 'collection' AND deleted = 0 AND user_id IN (SELECT user_id FROM arcologies WHERE ${filter});`;
   const [filings, residents, pieces, designs] = d1('verify-arcology-select.sql', select, where, persistTo, true).map((part) => part.results);

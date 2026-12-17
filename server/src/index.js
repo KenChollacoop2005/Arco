@@ -7,6 +7,7 @@ import {
 } from './config.js';
 import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
 import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
+import { layoutHomeFamily } from '../../js/core/puzzlehome.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
 import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds, ownedGroups } from '../../js/core/arcology.js';
@@ -370,7 +371,7 @@ async function submit(request, env) {
       // A late result for yesterday rebuilds the row, so the streak stays in date order
       ...(date === today(env) ? [env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, percent, dayBefore(date))] : rebuildStatsSql([user.id]).split(';\n').map((sql) => env.DB.prepare(sql))),
       env.DB.prepare('INSERT INTO daily_rewards (user_id, puzzle_date, puzzle_id, seed, percent, happiness, rolls, offers, granted, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)')
-        .bind(user.id, date, puzzleId, seed, percent, JSON.stringify(cleanHappy), JSON.stringify(rolls), JSON.stringify(offerRecords(puzzle, rolls)), now.getTime(), expires),
+        .bind(user.id, date, puzzleId, seed, percent, JSON.stringify(cleanHappy), JSON.stringify(rolls), JSON.stringify(offerRecords(puzzle, rolls, layout)), now.getTime(), expires),
     ]);
     const granted = await grantDelivery(env, user.id, date, rolls, now.getTime());
     return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false, reward: rewardView(rolls, { date, expires, now: now.getTime(), granted }) } };
@@ -602,6 +603,17 @@ async function readReward(request, env) {
   return { status: 200, body: { reward: rewardView(rolls, { date: row.puzzle_date, expires: row.expires, picked: row.choice || null, now: nowOf(env).getTime(), granted }) } };
 }
 
+// Puzzle home for an offer stored before it was kept: the filed layout and the Daily file
+async function livedIn(env, request, userId, date, residentId) {
+  try {
+    const result = await env.DB.prepare('SELECT layout FROM results WHERE user_id = ?1 AND puzzle_date = ?2 ORDER BY id LIMIT 1').bind(userId, date).first();
+    const puzzle = result ? await loadPuzzle(env, date, request) : null;
+    return puzzle ? layoutHomeFamily(puzzle, JSON.parse(result.layout), residentId) : null;
+  } catch {
+    return null;
+  }
+}
+
 // The one resident a Daily may give; the Permit Delivery is granted on its own
 async function pickReward(request, env) {
   const user = await needUser(request, env);
@@ -621,7 +633,9 @@ async function pickReward(request, env) {
   const rolls = JSON.parse(row.rolls);
   if (choice === DELIVERY_CHOICE || !rolls.choices.includes(choice)) throw new Refusal(400, 'bad-choice');
   if (counts.results[0].residents >= OWNED_CAPS.residents) throw new Refusal(409, 'collection-full');
-  const grant = env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, JSON.parse(row.offers), choice, now, rewardOrigin(date)));
+  const offers = JSON.parse(row.offers);
+  const lived = 'homeFamily' in (offers[choice] || {}) ? null : await livedIn(env, request, user.id, date, choice);
+  const grant = env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, offers, choice, now, rewardOrigin(date), lived));
   try {
     const [, granted] = await env.DB.batch([
       env.DB.prepare('INSERT INTO reward_picks (user_id, puzzle_date, choice, picked) VALUES (?1, ?2, ?3, ?4)').bind(user.id, date, choice, now),

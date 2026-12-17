@@ -3,6 +3,7 @@ import { WANTS, HATES, DREAMS, rollResident, migrateTrait, liveTraits } from './
 import { SEXES, sexOfName } from './names.js';
 import { residentCapacity } from './catalog.js';
 import { hashString, mixSeed } from './rng.js';
+import { isHomeFamily } from './puzzlehome.js';
 import { SIDES, instanceCells } from './grid.js';
 
 export const RESIDENTS_KEY = 'arco.residents'; // storage key for saved residents
@@ -32,13 +33,14 @@ function cleanTraits(list, table) {
   return out.every(Boolean) ? out : null;
 }
 
-// Optional rarity, event, source, held item, collected time and named Exotic; common and none are left out
+// Optional rarity, event, source, held item, collected time, named Exotic and puzzle home; common and none are left out
 function extrasOf(value) {
   const out = {};
   if (RESIDENT_RARITIES.includes(value.rarity) && value.rarity !== DEFAULT_RESIDENT_RARITY) out.rarity = value.rarity;
   for (const field of ['event', 'source', 'heldItem']) if (typeof value[field] === 'string' && value[field] && value[field].length <= RESIDENT_TAG_MAX) out[field] = value[field];
   if (Number.isInteger(value.collected) && value.collected > 0) out.collected = value.collected;
   if (typeof value.exotic === 'string' && Object.hasOwn(EXOTICS, value.exotic)) out.exotic = value.exotic;
+  if (isHomeFamily(value.homeFamily)) out.homeFamily = value.homeFamily;
   return out;
 }
 

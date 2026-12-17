@@ -1131,8 +1131,8 @@ export const COPY = {
     'want:water': 'The home\'s pipes bring at least half a unit more water than it needs.',
     'want:power': 'The home\'s wires bring at least half a unit more power than it needs.',
     'want:lit': 'A powered outdoor light reaches the centre of one of the home\'s cells, measured in a straight line from the lamp.',
-    'want:stay': 'They stay in the home they started in.',
-    'want:move': 'They move to a different home from the one they started in.',
+    'want:stay': 'They stay in the home they started in. In the Arcology: a home of the same kind as the one they had in their puzzle.',
+    'want:move': 'They move to a different home from the one they started in. In the Arcology: a different kind of home from the one they had in their puzzle.',
     'hate:industry': 'Industry or smoke within {cells} cells, counted in cell steps on any axis, floors included. Counts: smokestack, chimney, vent stack, tank farm, conveyor gantry, cooling block, generator room, disposal.',
     'hate:noise': 'A generator room, power room, pump room or Scrappy lamp touching the home, on any side, above or below.',
     'hate:disposal': 'A disposal piece within {cells} cells, counted in cell steps on any axis, floors included.',
@@ -1224,6 +1224,8 @@ export const COPY = {
     'dark-outside': 'No powered light reaches the home. Place a lamp post or floodlight within its reach and wire it to power.',
     stayed: 'Still in the home they started in. Move them to a different home.',
     moved: 'They moved. Put them back in the home they started in.',
+    'same-kind': 'This home is the same kind as the one they had in their puzzle.', // draft
+    'other-kind': 'This home is a different kind from the one they had in their puzzle.', // draft
     'industry-or-smoke-near': 'Industry or smoke is within the range above. Move the home or those pieces farther apart.',
     'clear-air': 'No industry or smoke close by.',
     'noisy-room-adjacent': 'A generator room, power room or pump room touches the home. Move one of them so they no longer touch.',

@@ -584,6 +584,7 @@ export const PAR_SHARE = [0.85, 0.85, 0.9, 0.9, 0.9, 0.95, 0.95]; // draft: par 
 export const PAR_HATE_EASE = 0.02; // draft: share taken off par per extra hate a rarer resident brings
 export const PAR_SHARE_FLOOR = 0.8; // lowest share par may fall to
 export const PIECE_ID_BASE = 1000; // ids of placed tray pieces start here
+export const PUZZLE_HOME_FALLBACK = ['housing', 'studio']; // an unknown puzzle home is one of these: Housing unit, Studio
 
 // Collection and Arcology (0.4): every value below is a draft for Ken to tune
 export const DAILY_RARITY_ODDS = { rare: 0.15, landmark: 0.04, exotic: 0.004 }; // draft: Daily resident odds on the easiest day

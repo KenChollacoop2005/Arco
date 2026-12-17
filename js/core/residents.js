@@ -120,6 +120,9 @@ function floodlit(ctx, home) {
   }));
 }
 
+// No start home here (the Arcology): judge by the kind of home they had in their puzzle
+const byKind = (resident) => (resident.start === null || resident.start === undefined) && typeof resident.homeFamily === 'string';
+
 // Trait table: roll(rng, setup) gives parameters, test(ctx, home, resident, trait) gives met and a reason code
 export const WANTS = {
   high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) >= trait.floor, 'high-enough', 'too-low') },
@@ -137,8 +140,8 @@ export const WANTS = {
   water: { test: (ctx, home) => verdict(ctx.waterIn(home) >= (needDemand(ctx, home, 'water') ?? waterBase(home)) + EXTRA_SUPPLY, 'extra-water', 'no-extra-water') },
   power: { test: (ctx, home) => verdict(ctx.powerIn(home) >= (needDemand(ctx, home, 'power') ?? ctx.powerBase(home)) + EXTRA_SUPPLY, 'extra-power', 'no-extra-power') },
   lit: { test: (ctx, home) => verdict(litHome(ctx, home), 'lit-outside', 'dark-outside') },
-  stay: { needs: 'start', test: (ctx, home, resident) => verdict(home.id === resident.start, 'stayed', 'moved') },
-  move: { needs: 'start', test: (ctx, home, resident) => verdict(home.id !== resident.start, 'moved', 'stayed') },
+  stay: { needs: 'start', test: (ctx, home, resident) => (byKind(resident) ? verdict(home.family === resident.homeFamily, 'same-kind', 'other-kind') : verdict(home.id === resident.start, 'stayed', 'moved')) },
+  move: { needs: 'start', test: (ctx, home, resident) => (byKind(resident) ? verdict(home.family !== resident.homeFamily, 'other-kind', 'same-kind') : verdict(home.id !== resident.start, 'moved', 'stayed')) },
 };
 
 // Hates: met means triggered
