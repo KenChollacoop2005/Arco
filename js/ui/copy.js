@@ -480,7 +480,6 @@ export const COPY = {
   residentOf: 'of',
   residentPrev: 'Previous resident in this home',
   residentNext: 'Next resident in this home',
-  residentPoints: 'points',
   residentNeeds: 'Needs',
   residentWants: 'Wants',
   residentHates: 'Hates',

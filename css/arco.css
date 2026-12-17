@@ -679,8 +679,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .resident-head .resident-portrait { width: 100%; height: auto; aspect-ratio: 140 / 186; object-fit: contain; }
 .resident-title { display: grid; gap: 3px; min-width: 0; }
 .resident-big-name { margin: 0; font: 800 20px/1.05 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
-.resident-where, .resident-points { margin: 0; font-size: 12px; color: var(--ink-soft); }
-.resident-points { font-family: var(--font-mono); color: var(--ink); }
+.resident-where { margin: 0; font-size: 12px; color: var(--ink-soft); }
 .resident-section { display: grid; gap: 6px; }
 .resident-heading { margin: 0; font: 400 10px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
 .trait-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
