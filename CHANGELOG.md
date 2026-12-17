@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.34 (Dec 17, 2026)
+
+- Owned Arcology pieces can now do something. Each one gets a function from its id: about half of Common pieces are plain, Rare and up always have one. Some functions make a piece free to place, some cost 3 more Bricks.
+- Amenities earn a Brick of rent for each resident they serve nearby, while they work: a canteen needs water, a clinic water and power, a school power and 3 residents nearby, and so on. Each resident counts once per kind of amenity, and the oldest amenity keeps its residents.
+- Amenities in the Arcology have water and power ports to draw lines to.
+- Rare, Landmark and Exotic pumps, sources, relays and lights are 25%, 50% and 100% stronger.
+- The first functions: Service, Community, Flagship, Reading room, Shrine of calm, Kitchen garden, Bath steam, Night market, Relay core, Prefab, Lamp, Billboard and Landmark view.
+- Owned piece cards, the build tray and the inspector show a piece's function. The inspector shows how many residents an amenity serves, or what it still needs in red. The Bricks breakdown has a Services line, and a resident's card shows which amenities serve them.
+
 ## 0.4.33 (Dec 17, 2026)
 
 - The 0.4.30 changes are back: wanted extra water and power in Needs, no points number on resident cards, Residents Clear asks first, the new solar array and rain cistern ports, the tutorial's power ports first, bushy crop stems and arch planter planks.
