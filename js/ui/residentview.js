@@ -301,6 +301,7 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   title.append(tag);
   const where = home ? `${FAMILIES[home.family].label}, ${COPY.residentLevel.toLowerCase()} ${home.z}` : COPY.residentNotPlaced;
   if (!stored) title.append(node('p', 'resident-where', where));
+  if (!stored && placed) title.append(node('p', 'resident-points', `${evaluation.points} ${COPY.residentPoints}`));
   if (!stored) title.append(meter(placed ? evaluation : null));
   // Half rent in the warning colour, with why on the line under it
   if (extra && extra.rent) title.append(node('p', `resident-rent${extra.half ? ' is-half' : ''}`, fill(COPY.residentRent, { rent: extra.rent })));
