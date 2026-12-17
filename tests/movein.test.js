@@ -159,3 +159,20 @@ test('Move, then a press on the residents tray, puts the resident in the tray in
   const fits = (instance, occupants) => homeFits(instance, occupants.map((entry) => rarityOf(entry)), {});
   await movesBackToTray('Arcology', { puzzle, modules, records: records.map((record, index) => ({ ...record, home: homes[index] })), wires: plan.wires || null, fits, mode: 'arcology' });
 });
+
+// Ken's playtest (Dec 17): Back to tray closes the drawer, or shows a housemate left behind
+test('Back to tray in the Daily leaves no card for the returned resident', async () => {
+  const daily = parsePuzzle(readFileSync(new URL(`../puzzles/${DAILY}.json`, import.meta.url), 'utf8'));
+  const records = daily.residents.map((resident) => residentRecord(resident, daily.par.layout.residents[resident.id] ?? null));
+  const { residents, element } = world({ puzzle: daily, modules: layoutModules(daily, daily.par.layout), records, wires: daily.par.layout.wires });
+  await settle();
+  const record = residents.list().find((entry) => entry.home !== null);
+  assert.ok(record, 'someone is housed');
+  const home = record.home;
+  residents.select(record.id);
+  element.residentBack.click();
+  assert.equal(residents.list().find((entry) => entry.id === record.id).home, null, 'back in the tray');
+  const left = residents.list().filter((entry) => entry.home === home);
+  assert.equal(residents.selected(), left.length > 0 ? left[0].id : null, 'the drawer moves off the returned resident');
+  if (left.length === 0) assert.equal(element.residentPanel.hidden, true, 'the drawer closes');
+});

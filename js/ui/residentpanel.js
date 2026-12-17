@@ -249,10 +249,11 @@ export function setupResidentPanel(app, residents, hooks) {
   backButton.addEventListener('click', () => {
     const record = recordOf(residents.selected());
     if (!record || record.home === null || placing || !allowed({ kind: 'unhouse', resident: record.id })) return;
+    const home = record.home;
     if (!residents.assign(record.id, null)) return;
     status.textContent = '';
     boxStatus.textContent = `${record.name} ${COPY.residentBackDone}`;
-    residents.select(record.id);
+    showHomeAfter(home);
   });
   moveButton.addEventListener('click', () => {
     const record = recordOf(residents.selected());
@@ -295,12 +296,18 @@ export function setupResidentPanel(app, residents, hooks) {
     }
     stop();
     status.textContent = '';
+    const home = record ? record.home : null;
     if (!record || !residents.assign(record.id, null)) {
       render();
       return;
     }
     boxStatus.textContent = `${record.name} ${COPY.residentBackDone}`;
-    residents.select(record.id);
+    showHomeAfter(home);
+  }
+  // After a return the drawer shows a housemate left behind, else closes
+  function showHomeAfter(home) {
+    const left = home === null ? [] : occupantsOf(records(), home);
+    residents.select(left.length > 0 ? left[0].id : null);
   }
   // Pressing the tray puts a moved resident in the tray; the drawer puts them back home
   let swallowClick = false;
