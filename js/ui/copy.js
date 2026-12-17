@@ -124,7 +124,6 @@ export const COPY = {
   confirmDeleteModule: 'Delete this module?',
   clear: 'Clear',
   confirmClear: 'Clear everything you placed? Locked pieces stay.',
-  confirmClearResidents: 'Move every resident out and back to the tray? This cannot be undone.', // draft
   confirmClearArcology: 'Clear every piece off the plinth? The Core stays, and Ctrl Z brings them back.', // draft
   backToGenerated: 'Back to generated',
   resetPuzzle: 'Reset puzzle',
