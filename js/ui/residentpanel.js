@@ -6,6 +6,7 @@ import { isHome } from '../core/residents.js';
 import { traitFocus } from '../core/focus.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_ROOM, STATE_FULL } from '../render/materials.js';
 import { COPY } from './copy.js';
+import { confirmAt } from './confirm.js';
 import { setupResidentFilters } from './residentfilters.js';
 import { keepScroll } from './drawerfit.js';
 
@@ -231,9 +232,12 @@ export function setupResidentPanel(app, residents, hooks) {
     box.open = true;
     boxStatus.textContent = `${record.name} ${COPY.newResidentAdded}`;
   });
-  // Clear: every deployed resident back in the tray
-  query('#residentsClear').addEventListener('click', () => {
-    if (placing || !hooks.clearAll) return;
+  // Clear asks first, beside the pointer (at the button from the keyboard), then every deployed resident goes back in the tray
+  const clearButton = query('#residentsClear');
+  clearButton.addEventListener('click', async (event) => {
+    if (placing || !hooks.clearAll || document.body.dataset.mode !== 'arcology' || !residents.list().some((record) => record.home !== null)) return;
+    const at = event.detail > 0 ? { x: event.clientX, y: event.clientY } : clearButton;
+    if (!(await confirmAt(at, COPY.confirmClearResidents, COPY.clear)) || placing) return;
     boxStatus.textContent = hooks.clearAll();
   });
   query('#residentSave').addEventListener('click', () => {
