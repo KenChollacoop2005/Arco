@@ -232,11 +232,12 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
 
   // True when a change breaks a module that was fine
   function breaksOthers(next, skipId) {
+    return brokenBy(next, skipId).length > 0;
+  }
+  // Modules a change would leave broken that were fine before
+  function brokenBy(next, skipId) {
     const before = problemIds(modules);
-    for (const id of problemIds(next)) {
-      if (id !== skipId && !before.has(id)) return true;
-    }
-    return false;
+    return [...problemIds(next)].filter((id) => id !== skipId && !before.has(id));
   }
 
   function check(instance) {
@@ -448,6 +449,11 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       rules = { locked: new Set(locked), keepMasks, idBase, cutLines, arcology, stamp, covered };
     },
     isLocked: (id) => rules.locked.has(id),
+    // Modules that would be left without support if these left
+    restingOn(chosen) {
+      const ids = withLeaners(modules, chosen);
+      return brokenBy(modules.filter((instance) => !ids.includes(instance.id)), 0);
+    },
     // What a removal takes with it: struts and buttresses that lean on it
     removalOf: (ids) => withLeaners(modules, ids),
     undo() {

@@ -7,7 +7,7 @@ import { letterOf, historyOf } from './keys.js';
 import { FAMILIES } from '../core/catalog.js';
 import { variantKey, cellInPlinth, footprintSize } from '../core/grid.js';
 import { CELL_MM, STORY_MM } from '../config.js';
-import { STATE_HIDDEN, STATE_NORMAL, STATE_SELECTED } from '../render/materials.js';
+import { STATE_HIDDEN, STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT } from '../render/materials.js';
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const ALL = 'all'; // category filter value for every category
@@ -18,6 +18,7 @@ const TRAY_SKIP = '.button-grid, .field-row, summary'; // controls in the drawer
 const SIDE_FACE_MAX_Z = 0.5; // a hit normal flatter than this is a side face
 const LEVEL_DOWN_KEY = 'q'; // ghost one rest level down its column
 const LEVEL_UP_KEY = 'e'; // ghost one rest level up its column
+const RESTING_FLASH_MS = 1600; // how long pieces resting on a refused one glow
 
 // Hooks: show(modules, {only}), grow(modules, zone), targetAt(event), rayAt(event), surfaceAt(event), moved(id, instance),
 // confirmRemove(ids, anchor) -> Promise<bool> before pieces leave the plinth; anchorOf(ids) a screen point {x, y}
@@ -169,6 +170,20 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     if (!result.ok) status.textContent = result.reason;
     else apply();
     return result.ok;
+  }
+
+  // Names what rests on a refused piece and lights it up for a moment
+  let restingTimer = null;
+  function restingNote(ids) {
+    const names = [...new Set(build.modules.filter((instance) => ids.includes(instance.id)).map((instance) => FAMILIES[instance.family].label.toLowerCase()))];
+    const text = COPY.restsOnNote.replace('{names}', names.join(', '));
+    clearTimeout(restingTimer);
+    for (const id of ids) moduleView.setState(id, STATE_HIGHLIGHT);
+    restingTimer = setTimeout(() => {
+      for (const id of ids) if (build.modules.some((instance) => instance.id === id) && moving() !== id) moduleView.setState(id, app.selection.includes(id) ? STATE_SELECTED : STATE_NORMAL);
+    }, RESTING_FLASH_MS);
+    showNote(text);
+    return text;
   }
 
   function rotate() {
@@ -512,7 +527,13 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       }
       if (!(await removeOk([id], point || (hooks.anchorOf && hooks.anchorOf([id])) || palette))) return false;
       status.textContent = '';
-      if (!report(build.remove([id]))) return false;
+      const result = build.remove([id]);
+      const resting = result.ok ? [] : build.restingOn([id]);
+      if (resting.length > 0) {
+        status.textContent = restingNote(resting);
+        return false;
+      }
+      if (!report(result)) return false;
       refreshPalette();
       return true;
     },
@@ -522,7 +543,8 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       if (!allowed({ kind: 'lift', id })) return false;
       const result = build.lift(id);
       if (!result.ok) {
-        status.textContent = build.isLocked(id) && tray ? lockNote(id) : result.reason;
+        const resting = build.isLocked(id) ? [] : build.restingOn([id]);
+        status.textContent = build.isLocked(id) && tray ? lockNote(id) : resting.length > 0 ? restingNote(resting) : result.reason;
         return false;
       }
       const { id: unused, x, y, z, rot, ...variant } = result.instance;

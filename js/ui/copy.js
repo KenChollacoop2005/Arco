@@ -140,6 +140,7 @@ export const COPY = {
   remove: 'Delete',
   returnToTray: 'Return to tray',
   anchorNote: 'This piece anchors the site (a core, the ground floor, or under one), so it stays put.',
+  restsOnNote: 'Resting on this piece: {names}. Move or return that first.',
   anchorChip: 'Anchor',
   siteChip: 'Site piece',
   siteCard: 'Site · -3',

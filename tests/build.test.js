@@ -207,3 +207,22 @@ test('a lifted module moves as one undo step, keeps its id, and anchors or suppo
   assert.equal(build.lift(first).ok, false);
   assert.equal(build.move(first, at(housing, 5, 0, 0)).ok, false);
 });
+
+// Ken's playtest (Dec 17): a held-up site house names the gantry resting on it
+test('lifting or removing a piece with something on it names what rests there', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { anchorIds, layoutModules } = await import('../js/core/puzzle.js');
+  const { parsePuzzle } = await import('../js/core/daily.js');
+  const puzzle = parsePuzzle(readFileSync(new URL('../puzzles/2026-12-17.json', import.meta.url), 'utf8'));
+  const build = createBuild(layoutModules(puzzle, { pieces: [], residents: {} }), { stream: puzzle.stream });
+  build.setRules({ locked: [...anchorIds(puzzle.site)], keepMasks: true, idBase: 1000, cutLines: true });
+  const gantry = puzzle.site.find((instance) => instance.family === 'gantry').id;
+  for (const family of ['studio', 'shacks']) {
+    const house = puzzle.site.find((instance) => instance.family === family && instance.z === 1).id;
+    assert.equal(build.lift(house).ok, false, `${family}: held up, so it stays`);
+    assert.deepEqual(build.restingOn([house]), [gantry], `${family}: the gantry rests on it`);
+  }
+  assert.equal(build.remove([gantry]).ok, true, 'the gantry itself can go back');
+  const studio = puzzle.site.find((instance) => instance.family === 'studio').id;
+  assert.equal(build.lift(studio).ok, true, 'then the studio lifts');
+});
