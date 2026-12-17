@@ -37,6 +37,15 @@ export function needSupply(report, wantExtra = 0, slots = 1) {
   return { got: (met ? need : got) / share, need: need / share, met, status: met ? 'full' : got > 0 ? 'partial' : 'none' };
 }
 
+// A home's supply against its basic need plus a wanted extra; tone full, wanted (basic only) or short
+export function wantedSupply(report, extra = 0, slots = 1) {
+  const basic = needSupply(report, extra, slots);
+  if (!report || extra <= 0) return { ...basic, extra: 0, extraGot: 0, tone: basic.met ? 'full' : 'short' };
+  const extraGot = Math.min(extra, Math.max(0, report.received - Math.max(0, report.demand - extra)));
+  const done = extraGot >= extra - SUPPLY_SLACK;
+  return { ...basic, extra, extraGot: done ? extra : extraGot, tone: !basic.met ? 'short' : done ? 'full' : 'wanted' };
+}
+
 // A supply figure as text; a short amount rounds down so it never reads as full
 export function unitsText(value, short = false) {
   const scaled = value * SUPPLY_PLACES;
@@ -444,6 +453,16 @@ function needOf(ctx, home, need) {
   return { id: need, met: report.status === 'full', reason: report.status === 'full' ? 'full' : report.status === 'partial' ? 'partial' : 'none' };
 }
 
+// A need with its resident's wanted extra on top, where needs are shared
+function withWanted(ctx, home, resident, judged) {
+  if (!ctx.wantExtra || !home || !resident.wants.some((trait) => trait.id === judged.id)) return judged;
+  const report = judged.id === 'water' ? ctx.waterReport(home) : ctx.powerReport(home);
+  const extra = ctx.wantExtra[judged.id][home.id] || 0;
+  if (!report || extra <= 0) return judged;
+  const supply = wantedSupply(report, extra, residentCapacity(home));
+  return { ...judged, wanted: supply.extra, wantedGot: supply.extraGot, tone: supply.tone };
+}
+
 // Basic demand of a home without its residents' wants, or null outside the Arcology and Infinite
 function needDemand(ctx, home, need) {
   if (!ctx.wantExtra) return null;
@@ -497,7 +516,7 @@ export function evaluateResidents(modules, results, residents, assignments, effe
     const result = {
       id: resident.id,
       home: home ? home.id : null,
-      needs: resident.needs.map((need) => needOf(ctx, home, need)),
+      needs: resident.needs.map((need) => withWanted(ctx, home, resident, needOf(ctx, home, need))),
       wants: [...resident.wants.map((trait) => servedWant(ctx, home, own, judge('want', trait))), ...perkWants],
       hates: ignoreHates([...resident.hates.map((trait) => {
         const judged = judge('hate', trait);

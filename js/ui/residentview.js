@@ -212,6 +212,8 @@ export function withReason(line, text, counts = false, pending = false) {
   return line;
 }
 
+const WANT_TONES = { full: 'chip-full', wanted: 'chip-partial', short: 'chip-dry' }; // wanted supply tone to chip class
+
 // Needs as chips on one line, each with its reason; supply: amounts per need in the Arcology, or null
 function needChips(record, evaluation, placed, supply = null) {
   const line = node('div', 'need-chips');
@@ -219,11 +221,17 @@ function needChips(record, evaluation, placed, supply = null) {
   record.needs.forEach((need, index) => {
     const judged = placed ? evaluation.needs[index] : null;
     const label = need === 'water' ? COPY.needWater : COPY.needPower;
+    // A wanted extra on top: green at the total, amber at the basic need only, red below it
+    const wanted = !!judged && judged.wanted > 0;
+    const tone = !placed ? '' : wanted ? WANT_TONES[judged.tone] : judged.met ? 'chip-full' : 'chip-dry';
     // Arcology only: figures from the same calculation as met or short; puzzles say Met
-    const own = supply && judged && judged.got !== undefined ? { got: unitsText(judged.got, !judged.met), need: unitsText(judged.need) } : null;
+    const got = judged && judged.got !== undefined ? judged.got + (wanted ? judged.wantedGot : 0) : 0;
+    const total = judged && judged.need !== undefined ? judged.need + (wanted ? judged.wanted : 0) : 0;
+    const own = supply && judged && judged.got !== undefined ? { got: unitsText(got, wanted ? judged.tone !== 'full' : !judged.met), need: unitsText(total) } : null;
     const amounts = own || (supply && supply[need]);
-    const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : judged.met ? COPY.needMet : COPY.needNotMet;
-    const chip = node('span', `chip ${!placed ? '' : judged.met ? 'chip-full' : 'chip-dry'}`, `${label} ${status}`);
+    const said = wanted && judged.tone === 'wanted' ? COPY.needBasicMet : judged && judged.met ? COPY.needMet : COPY.needNotMet;
+    const status = amounts ? fill(COPY.needSupplyOf, { got: amounts.got, need: amounts.need }) : !placed ? COPY.residentNotPlacedShort : said;
+    const chip = node('span', `chip ${tone}`, `${label} ${status}`);
     chip.dataset.need = need;
     // Only the description; the chip already says met or not
     const detail = traitDetail('need', { id: need });

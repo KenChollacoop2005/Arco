@@ -18,14 +18,15 @@ import { tierLines, arcologyHeightShare } from '../core/fx.js';
 import { archBridges } from '../core/archbridge.js';
 import { rolesOf } from '../core/water.js';
 import { powerRole } from '../core/power.js';
-import { NO_SCALE, shownUnits } from '../core/units.js';
+import { NO_SCALE, shownUnits, exactUnits } from '../core/units.js';
+import { wantedSupply } from '../core/residents.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
 const RULE_ORDER = ['size', 'base', 'overhang', 'bridge', 'wall', 'solid'];
 const WATER_STATUS = { full: 'waterFull', partial: 'waterPartial', dry: 'waterDry' }; // consumer status to copy key
 const WATER_REASON = { 'no route': 'waterNoRoute', 'no wall route': 'waterNoWall', 'source empty': 'waterEmpty', 'no free port': 'waterNoPort' }; // solver reason to copy key
-const amount = (value) => String(Number(value.toFixed(2)));
+const amount = (value) => String(exactUnits(value));
 let unitScale = NO_SCALE; // shown units per solver unit, set each render
 const units = (value, need) => amount(shownUnits(value, need, unitScale));
 // A joined plot shows its whole bed's figures
@@ -82,14 +83,24 @@ const WATER_WHY = { 'no route': 'whyWaterNoRoute', 'no wall route': 'whyWaterNoW
 const POWER_WHY = { 'no route': 'whyPowerNoRoute', 'source empty': 'whyPowerEmpty', 'relay at throughput': 'whyPowerRelayFull', 'no free port': 'whyPowerNoPort', 'blocked by module': 'whyPowerBlocked' }; // power reason to sentence
 const fraction = (report, need) => `${units(shownOf(report).received, need)} / ${units(shownOf(report).demand, need)}`;
 
-// Water need as status, amount and a plain reason
-export function waterNeed(flows, id) {
+// A home with a resident's wanted extra: green at the total, amber at the basic need only, red below it
+function withWant(need, report, extra, kind) {
+  if (!need || !need.status || !report || report.relay || !(extra > 0)) return need;
+  const supply = wantedSupply(shownOf(report), extra);
+  const full = kind === 'water' ? COPY.chipFull : COPY.chipPowered;
+  const tone = supply.tone === 'full' ? 'full' : supply.tone === 'wanted' ? 'partial' : 'dry';
+  const reason = supply.tone === 'wanted' ? [need.reason, COPY.whyWantShort].filter(Boolean).join(' ') : need.reason;
+  return { ...need, tone, chip: supply.tone === 'full' ? full : supply.tone === 'wanted' ? COPY.chipWantShort : need.chip, reason };
+}
+
+// Water need as status, amount and a plain reason; extra: a resident's wanted extra on top
+export function waterNeed(flows, id, extra = 0) {
   const report = flows && flows.services && flows.services.water.consumers[id];
   if (!report) return null;
   let reason = '';
   if (report.status !== 'full' && report.reason === 'out of head') reason = report.short === null ? COPY.whyWaterNoHead : `${COPY.whyWaterShortBy} ${amount(report.short)}.`;
   else if (report.status !== 'full' && report.reason) reason = COPY[WATER_WHY[report.reason]] || report.reason;
-  return { status: report.status, chip: COPY[WATER_CHIP[report.status]], amount: fraction(report, 'water'), reason, notes: [] };
+  return withWant({ status: report.status, chip: COPY[WATER_CHIP[report.status]], amount: fraction(report, 'water'), reason, notes: [] }, report, extra, 'water');
 }
 
 // What is wrong with the nearest relay, when it is not already feeding the module
@@ -102,7 +113,7 @@ export function nearestRelayText(relay) {
 }
 
 // Power need as status, amount, reason and notes on making, relays and pumps
-export function powerNeed(flows, id) {
+export function powerNeed(flows, id, extra = 0) {
   const power = flows && flows.services && flows.services.power;
   if (!power || !power.consumers) return null;
   const notes = [];
@@ -121,7 +132,7 @@ export function powerNeed(flows, id) {
   else if (report.status !== 'full' && report.reason) reason = COPY[POWER_WHY[report.reason]] || report.reason;
   const relayText = nearestRelayText(report.nearestRelay);
   if (relayText) reason = [reason, relayText].filter(Boolean).join(' ');
-  return { status: report.status, chip: COPY[POWER_CHIP[report.status]], amount: fraction(report, 'power'), reason, notes };
+  return withWant({ status: report.status, chip: COPY[POWER_CHIP[report.status]], amount: fraction(report, 'power'), reason, notes }, report, extra, 'power');
 }
 
 // One walking line: the nearest amenity and how the plinth reaches this module
@@ -287,13 +298,17 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
   return block;
 }
 
+// Residents' wanted extra on one home for one need
+const wantedOn = (wanted, id, need) => (wanted && wanted[need] && wanted[need][id]) || 0;
+
 // Water and power as two chips on one line; reasons and notes on hover or tap
-function needRow(flows, id) {
+function needRow(flows, id, wanted = null) {
   const line = node('div', 'need-chips');
   const reasons = [];
-  for (const [label, need] of [[COPY.water, waterNeed(flows, id)], [COPY.power, powerNeed(flows, id)]]) {
+  for (const [label, need] of [[COPY.water, waterNeed(flows, id, wantedOn(wanted, id, 'water'))], [COPY.power, powerNeed(flows, id, wantedOn(wanted, id, 'power'))]]) {
     const status = need && need.status;
-    const chip = node('span', `chip${status ? ` chip-${status}` : ''}`, status ? `${label} ${need.chip} ${need.amount}` : `${label}: ${flows ? COPY.noNeed : COPY.checking}`);
+    const tone = need && (need.tone || status);
+    const chip = node('span', `chip${tone ? ` chip-${tone}` : ''}`, status ? `${label} ${need.chip} ${need.amount}` : `${label}: ${flows ? COPY.noNeed : COPY.checking}`);
     const texts = need ? [need.reason, ...need.notes].filter(Boolean) : [];
     if (texts.length > 0) {
       chip.title = texts.join(' ');
@@ -447,11 +462,11 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     body.append(top);
   }
 
-  function needsDrawer({ flows, lights }, variant, placed) {
+  function needsDrawer({ flows, lights, wanted }, variant, placed) {
     const needs = drawer('needs', COPY.needs, 'open');
     const capacity = residentCapacity(variant);
     if (placed) {
-      needs.append(needRow(flows, variant.id));
+      needs.append(needRow(flows, variant.id, wanted));
     }
     needs.append(rows([[COPY.residents, capacity > 0 ? String(capacity) : COPY.none]]));
     const own = placed && lights && lights.modules[variant.id];
@@ -667,7 +682,9 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       const asks = node('div', 'need-chips');
       for (const [label, need] of [[COPY.water, 'water'], [COPY.power, 'power']]) {
         const report = flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id];
-        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${units(shownOf(report).demand || 0, need)}`));
+        const extra = report && !report.relay ? Math.min(wantedOn(state.wanted, variant.id, need), shownOf(report).demand || 0) : 0;
+        const figure = extra > 0 ? fillIn(COPY.needWanted, { need: units(shownOf(report).demand - extra, need), extra: units(extra, need) }) : units((report && shownOf(report).demand) || 0, need);
+        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${figure}`));
       }
       if (asks.children.length === 0) asks.append(node('span', 'chip', flows ? COPY.noNeed : COPY.checking));
       needs.append(asks);
@@ -676,7 +693,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     // Receiving: what reaches it now, or what a source sends out
     if (asking || ported || output) {
       const receiving = section(COPY.receiving);
-      if (asking || !output) receiving.append(needRow(flows, variant.id));
+      if (asking || !output) receiving.append(needRow(flows, variant.id, state.wanted));
       if (output) receiving.append(output);
     }
     // Residents living here

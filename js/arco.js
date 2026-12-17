@@ -86,6 +86,7 @@ import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
 import { oldPowerFor } from './core/puzzle.js';
 import { unitScaleFor, NO_SCALE } from './core/units.js';
+import { residentExtras } from './core/residents.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
@@ -290,9 +291,21 @@ function refreshDuplicate() {
 
 // Connections drawer: Connect from here opens the wiring tool, Cut cuts that string
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
+// Residents' extra water and power wants by home, as the scorer adds them
+const wantedNow = () => {
+  const records = app.residents ? app.residents.list() : [];
+  return residentExtras(records, Object.fromEntries(records.map((record) => [record.id, record.home])));
+};
+let shownWanted = null; // wanted extras the shown flows were planned with
+const shownWant = () => {
+  const want = wantedNow();
+  shownWanted = JSON.stringify(want);
+  return want;
+};
+
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ units: unitsNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
+  inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -359,7 +372,7 @@ app.structureListeners.push(async (result, phase) => {
   drawing.setServices(null);
   for (const listener of app.analysisListeners) listener(null, result);
   const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
-  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects }).catch(() => null);
+  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects, want: shownWant() }).catch(() => null);
   if (app.structure !== result || !analysis) return;
   app.analysis = freezeDeep(analysis);
   const flows = app.analysis.flows;
@@ -728,6 +741,10 @@ toggles.register({ id: 'arcologyPins', on: true });
 const pinsOn = () => app.mode !== 'arcology' || !!toggles.get('arcologyPins');
 const residents = setupResidents(app, { marks: residentMarks, scorer: scoreWithLikes, wiring: () => builder.wiring(), fits: fitsHome, pinsOn });
 app.residents = residents;
+// A resident with an extra want moving in or out changes the shown flows
+residents.onChange(() => {
+  if (app.analysis && JSON.stringify(wantedNow()) !== shownWanted) rewire();
+});
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
   fits: fitsHome,
@@ -860,7 +877,8 @@ async function rewire() {
   const token = ++rewireToken;
   const started = performance.now();
   const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
-  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects }).catch(() => null);
+  const want = shownWant();
+  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects, want }).catch(() => null);
   if (token !== rewireToken || app.structure !== structure || !report || !app.analysis) return;
   app.rewireWorkerMs = Math.round(performance.now() - started);
   app.rewireSolve = { ms: report.solveMs, reused: report.reused };

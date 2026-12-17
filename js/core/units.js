@@ -12,3 +12,8 @@ export function unitScaleFor(puzzle) {
 
 // A water or power amount in shown units
 export const shownUnits = (value, need, scale = NO_SCALE) => value * ((scale && scale[need]) || 1);
+
+const UNIT_PLACES = 1000; // shown amounts keep three decimals, float noise cut
+
+// A shown amount as an exact number: 1.5 stays 1.5, never rounded to whole
+export const exactUnits = (value) => Math.round(value * UNIT_PLACES) / UNIT_PLACES;
