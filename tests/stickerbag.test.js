@@ -67,13 +67,13 @@ test('bag physics: hard shakes stay inside, stickers turn only a little, and eve
   assert.deepEqual(bagBodies(STICKERS).map(stickerPose).map((pose) => [pose.x, pose.y].map(Math.round)), STICKERS.map((sticker) => [sticker.x, sticker.y]));
 });
 
-// Ken, Run T6C: the working name lives in one place, the server config
+// Ken, Run T6C: the working name lives in one place, the server config; Run T8: High Ground
 test('the bag badge name is written in exactly one place', () => {
   const files = (dir) => readdirSync(dir).flatMap((name) => {
     const path = `${dir}/${name}`;
     return statSync(path).isDirectory() ? files(path) : /\.(js|css|html|sql)$/.test(name) ? [path] : [];
   });
   const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-  const holders = ['js', 'css', 'server/src', 'server/migrations', 'tools'].flatMap((dir) => files(`${root}${dir}`)).concat([`${root}index.html`]).filter((path) => readFileSync(path, 'utf8').includes("'STASH'") || readFileSync(path, 'utf8').includes('"STASH"'));
+  const holders = ['js', 'css', 'server/src', 'server/migrations', 'tools'].flatMap((dir) => files(`${root}${dir}`)).concat([`${root}index.html`]).filter((path) => readFileSync(path, 'utf8').includes("'High Ground'") || readFileSync(path, 'utf8').includes('"High Ground"'));
   assert.deepEqual(holders.map((path) => path.slice(root.length)), ['server/src/config.js']);
 });
