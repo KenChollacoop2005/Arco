@@ -571,6 +571,16 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     advanced.append(rows([[COPY.seed, String(variant.seed)], [COPY.mask, mask], [COPY.profiles, variant.prof ? String(variant.prof) : COPY.none], [COPY.stories, String(variant.h)], [COPY.roof, yesNo(variant.roof)]]));
   }
 
+  // An owned piece held in the Arcology tray, not placed: name, rarity, cost, what it does and needs
+  function previewView(preview) {
+    const top = node('div', 'inspector-head');
+    const tag = node('span', 'rarity-tag', preview.rarityName);
+    tag.dataset.rarity = preview.rarity;
+    top.append(node('p', 'inspector-name', preview.name), tag, node('p', 'inspector-sub', preview.cost));
+    for (const line of preview.lines) top.append(node('p', 'inspector-fn', line));
+    body.append(top);
+  }
+
   // A placed module (it has an id) or a saved variant (no id)
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
@@ -733,7 +743,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       body.replaceChildren();
       const play = !!state.play;
       if (!play) placePrint(state.printDrawer, null);
-      if (play && selected && selected.id !== undefined) playModuleView(state, selected);
+      if (!selected && state.preview) previewView(state.preview);
+      else if (play && selected && selected.id !== undefined) playModuleView(state, selected);
       else if (selected) moduleView(state, selected);
       else if (play && state.structure) playStructureView(state);
       else if (state.structure) structureView(state);

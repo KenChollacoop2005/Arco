@@ -303,9 +303,11 @@ const shownWant = () => {
   return want;
 };
 
+let previewEntry = null; // tray card held now, previewed while nothing is selected
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, pieceLines: arcology ? arcology.pieceLines(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
+  const preview = !selected && previewEntry && arcology && app.mode === 'arcology' ? arcology.previewOf(previewEntry.variant) : null;
+  inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, pieceLines: arcology ? arcology.pieceLines(selected) : null, preview, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -499,6 +501,11 @@ function anchorOfPieces(ids) {
 
 const builder = setupBuild(app, canvas, modules, collectionPanel, {
   confirmRemove,
+  // An owned card held in the Arcology tray previews in the inspector until placed or put down
+  picked: (entry) => {
+    previewEntry = entry;
+    showInspector();
+  },
   anchorOf: anchorOfPieces,
   show: showBuild,
   grow: growStructure,

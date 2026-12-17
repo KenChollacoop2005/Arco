@@ -77,7 +77,14 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     });
   }
 
+  let pickedKey = null; // last pick the picked hook heard of
   function refreshPalette() {
+    // Tell the page when the held card changes, for the owned piece preview
+    const key = picked && !picked.moving ? picked.key : null;
+    if (key !== pickedKey) {
+      pickedKey = key;
+      if (hooks.picked) hooks.picked(key ? picked : null);
+    }
     const list = shown();
     const empty = query('#buildEmpty');
     empty.hidden = (emptyText ? list : cards()).length > 0;

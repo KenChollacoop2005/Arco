@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
-import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf, halfReason } from '../../js/core/arcology.js';
+import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf, halfReason, ownedGroups } from '../../js/core/arcology.js';
+import { functionBricks } from '../../js/core/modfunctions.js';
 import { easternMidnightAfter } from '../../js/core/daily.js';
 import { variantKey } from '../../js/core/grid.js';
 import { pieceVariant, designOf } from '../../js/core/owned.js';
@@ -88,7 +89,7 @@ test('filing: copies owned, Bricks within capacity (owned pieces included), resi
   const { token, user } = await signUp(env, 'checker');
   await call(env, 'GET', '/arcology', { token });
   const piece = { family: 'clinic', fp: '1x1', seed: 9 };
-  addPiece(env, user.id, piece);
+  const pieceId = addPiece(env, user.id, piece);
   const owned = { key: variantKey(pieceVariant(piece)) };
   const resident = addResident(env, user.id);
   const gone = addResident(env, user.id, { status: 'former', name: 'Old Hand' });
@@ -102,8 +103,10 @@ test('filing: copies owned, Bricks within capacity (owned pieces included), resi
   assert.equal((await file({ pieces: home, residents: { [residentKey(gone)]: PIECE_ID_BASE } })).body.error, 'not-owned');
   assert.equal((await file({ pieces: home, residents: { [residentKey(theirs)]: PIECE_ID_BASE } })).body.error, 'not-owned');
   assert.equal((await file({ pieces: home, residents: { [residentKey(resident)]: PIECE_ID_BASE } })).body.error, 'bad-facts', 'happiness is claimed per deployed resident');
-  // Rent from a deployed resident makes room for more pieces; the owned piece uses Bricks by its rarity
-  const ownedCost = ownedBrickCost(pieceVariant(piece), 'common');
+  // Rent from a deployed resident makes room for more pieces; the owned piece uses Bricks by its rarity, moved by its rolled function (Run M1)
+  const [ownedGroup] = ownedGroups([{ id: pieceId, ...piece, rarity: 'common' }]);
+  assert.equal(ownedGroup.bricks, ownedBrickCost(pieceVariant(piece), 'common'));
+  const ownedCost = functionBricks(ownedGroup.fn, ownedGroup.bricks);
   const roomy = Array.from({ length: ARCOLOGY_BASE_BRICKS + ARCOLOGY_RENT.common - basicById('home').bricks - ownedCost }, (unused, index) => at(basicById('block'), index + 1));
   const over = await file({ pieces: [...home, at(owned, 9), ...roomy, at(basicById('block'), 99)], residents: { [residentKey(resident)]: PIECE_ID_BASE } }, { [residentKey(resident)]: goodFacts });
   assert.equal(over.body.error, 'over-bricks', 'the owned piece counts');

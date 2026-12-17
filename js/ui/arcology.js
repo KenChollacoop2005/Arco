@@ -892,6 +892,15 @@ export function setupArcology(app, hooks) {
 
   // Bricks a placed piece uses, for the inspector; null outside the Arcology
   const bricksOf = (variant) => (here() && variant ? costOf(variant) : null);
+  // Preview of an owned piece held in the tray: name, rarity, cost, what it does, its function and what it needs
+  function previewOf(variant) {
+    if (!here() || !variant) return null;
+    const group = groups.find((item) => item.key === variantKey(variant));
+    if (!group) return null;
+    const { family, fp } = group.plain;
+    const lines = [amenityLine(family, group.rarity, group.fn, fp), functionLine(group.fn, group.rarity) || (group.special ? '' : boostLine(family, group.rarity)), needsLine(family)].filter(Boolean);
+    return { name: FAMILIES[family].label, rarity: group.rarity, rarityName: COPY.rarityNames[group.rarity] || group.rarity, cost: fill(COPY.previewCost, { bricks: bricksText(costOf(variant)) }), lines };
+  }
   // Inspector lines of an owned piece: its function or boost; null outside the Arcology
   function pieceLines(variant) {
     if (!here() || !variant) return null;
@@ -1022,7 +1031,7 @@ export function setupArcology(app, hooks) {
 
   return {
     testReset, testChanged,
-    clearResidents, traitsOf, load, ownedChanged, bricksOf, pieceLines, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    clearResidents, traitsOf, load, ownedChanged, bricksOf, pieceLines, previewOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;
