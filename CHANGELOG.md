@@ -2,6 +2,18 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.28 (Dec 16, 2026)
+
+- Infinite, the tutorial and future Dailies show water and power in whole units, so a home needs 1 of each. Scoring and par are unchanged.
+- Where bridge arches meet on one block, only the short joins at the inside corners stay; the outer railing round the block is gone.
+- A dream met since the last filing shows Done in yellow with "Plan file pending" until the next filing counts it.
+- The Rain cistern and the Solar array each have a second outlet, so supplies give 1, 2 and 3 outlets by tier. The array's sits straight over the first on a taller junction box; the cistern's goes over the first where its look leaves room, else elsewhere on the tank.
+- Bridge planter walls vary by bed and by side: level boards, upright boards, sections of both, or one layered over the other, in sections set a little askew.
+- The tutorial shows the port types in two boxes, power first, then water.
+- Tutorial boxes stay up for a time that follows their length: 1 second plus 55 ms a character, between 1.5 and 6.5 seconds.
+- Residents remember the kind of home they had in their Daily. In the Arcology "To stay in their home" is met in a home of that kind and "A new home" in any other kind.
+- The sticker bag badge is now called High Ground.
+
 ## 0.4.27 (Dec 16, 2026)
 
 - Perk values for new residents now come from fresh randomness on the server, evenly over every allowed value. Before, they were worked out from the resident's look and could never change.
