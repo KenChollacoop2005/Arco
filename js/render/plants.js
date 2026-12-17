@@ -26,6 +26,12 @@ const STALK_TONE = 0.08; // each stalk's brightness and hue change, either way
 const PART_SIZE = 0.2; // each head, fruit or leaf's size change, either way
 const PART_TILT_DEG = 15; // most a head, fruit or leaf tilts
 const SEED_SPAN = 100; // per plant seed range fed to the shader
+const BUSH_STEM_TOP = 0.3; // bush stem height, share of the plant
+const BUSH_STEM_SHARE = 0.025; // bush stem half width, share of the plant height
+const BUSH_STEM_MIN_MM = 0.1; // thinnest bush stem half width
+const BUSH_BRANCH_SHARE = 0.7; // branch half width, share of the stem's
+const BUSH_BRANCH_FROM = [0.4, 0.85]; // branches leave the stem between these shares of its height
+const BUSH_CLUMP = [0.2, 0.18]; // low leaf clump radius and height, shares of the plant
 
 const colorOf = (hex) => new THREE.Color(hex);
 
@@ -115,6 +121,25 @@ function lump(out, center, radius, height, color, sides = 6) {
   }
 }
 
+// A thin square limb between two points
+function limb(out, from, to, half, color) {
+  const along = to.map((value, axis) => value - from[axis]);
+  const length = Math.hypot(...along) || 1;
+  const unit = along.map((value) => value / length);
+  const across = Math.abs(unit[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const side = cross(unit, across);
+  const sideLength = Math.hypot(...side);
+  const first = side.map((value) => (value / sideLength) * half);
+  const second = cross(unit, first);
+  const ring = (at) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => at.map((value, axis) => value + first[axis] * a + second[axis] * b));
+  const [low, high] = [ring(from), ring(to)];
+  for (let corner = 0; corner < 4; corner++) {
+    const next = (corner + 1) % 4;
+    out.quad(low[corner], low[next], high[next], high[corner], color);
+  }
+}
+
 // A thin upright post
 function post(out, base, height, half, color) {
   const corners = [[-half, -half], [half, -half], [half, half], [-half, half]].map(([x, y]) => [base[0] + x, base[1] + y]);
@@ -189,11 +214,22 @@ function form(out, crop, size, grown, rng, detail) {
       break;
     }
     case 'bush': {
-      for (let index = 0; index < count(3); index++) {
-        const [x, y] = [Math.cos(turn + index * 2.1) * height * 0.18, Math.sin(turn + index * 2.1) * height * 0.18];
+      const clusters = count(3);
+      const centres = Array.from({ length: clusters }, (unused, index) => [Math.cos(turn + index * 2.1) * height * 0.18, Math.sin(turn + index * 2.1) * height * 0.18, height * 0.35]);
+      // Stem from the soil with a branch into each leaf cluster and a low clump; it sways by height, so least at the base
+      const stemTop = height * BUSH_STEM_TOP;
+      const half = Math.max(BUSH_STEM_MIN_MM, height * BUSH_STEM_SHARE);
+      out.stalk(-1, [0, 0, 0], false);
+      post(out, [0, 0, 0], stemTop, half, stem);
+      centres.forEach((centre, index) => {
+        const from = stemTop * (BUSH_BRANCH_FROM[0] + ((BUSH_BRANCH_FROM[1] - BUSH_BRANCH_FROM[0]) * index) / Math.max(1, clusters - 1));
+        limb(out, [0, 0, from], centre, half * BUSH_BRANCH_SHARE, stem);
+      });
+      lump(out, [0, 0, 0], height * BUSH_CLUMP[0], height * BUSH_CLUMP[1], leafColor);
+      centres.forEach(([x, y, z], index) => {
         out.stalk(index, [x, y, 0]);
-        lump(out, [x, y, height * 0.35], height * 0.32, height * 0.55, leafColor);
-      }
+        lump(out, [x, y, z], height * 0.32, height * 0.55, leafColor);
+      });
       if (grown) for (let index = 0; index < count(6); index++) {
         const at = [Math.cos(turn + index * 1.1) * height * 0.33, Math.sin(turn + index * 1.1) * height * 0.33, height * (0.35 + (index % 3) * 0.15)];
         out.stalk(20 + index, at, false);
@@ -367,6 +403,22 @@ transformed.y += cos(uTime * ${(SWAY_SPEED * 0.8).toFixed(3)} + stalkPhase * 1.3
   return material;
 }
 
+// Geometry of a crop at a stage; sprout: a "?" seedling
+export function plantGeometry(cropId, stage, sprout = false, detail = 1) {
+  const crop = cropById(cropId);
+  const out = soup();
+  const rng = makeRng(hashString(`${cropId}:${stage}:${sprout ? 1 : 0}`));
+  if (sprout) {
+    const pale = { ...crop, leaf: SPROUT_COLOR };
+    if (stage === 'grown') lump(out, [0, 0, 1.4], 0.9, 1.6, colorOf(SPROUT_COLOR), 6);
+    seedling(out, pale, rng);
+    out.stalk(-1, [0, 0, 0], false);
+    post(out, [0.9, 0, 0], TAG_MM[2], 0.07, colorOf(TRUNK_COLOR));
+  } else if (stage === 'seedling') seedling(out, crop, rng);
+  else form(out, crop, stage === 'grown' ? 1 : MIDDLE_SHARE, stage === 'grown', rng, detail);
+  return out.geometry();
+}
+
 export function createPlants(view, light = false) {
   const group = new THREE.Group();
   view.scene.add(group);
@@ -380,20 +432,7 @@ export function createPlants(view, light = false) {
   // Geometry of a crop at a stage, built once
   function geometryOf(cropId, stage, sprout) {
     const key = `${cropId}:${stage}:${sprout ? 1 : 0}`;
-    if (!geometries.has(key)) {
-      const crop = cropById(cropId);
-      const out = soup();
-      const rng = makeRng(hashString(key));
-      if (sprout) {
-        const pale = { ...crop, leaf: SPROUT_COLOR };
-        if (stage === 'grown') lump(out, [0, 0, 1.4], 0.9, 1.6, colorOf(SPROUT_COLOR), 6);
-        seedling(out, pale, rng);
-        out.stalk(-1, [0, 0, 0], false);
-        post(out, [0.9, 0, 0], TAG_MM[2], 0.07, colorOf(TRUNK_COLOR));
-      } else if (stage === 'seedling') seedling(out, crop, rng);
-      else form(out, crop, stage === 'grown' ? 1 : MIDDLE_SHARE, stage === 'grown', rng, detail);
-      geometries.set(key, out.geometry());
-    }
+    if (!geometries.has(key)) geometries.set(key, plantGeometry(cropId, stage, sprout, detail));
     return geometries.get(key);
   }
 
