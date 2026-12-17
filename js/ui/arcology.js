@@ -24,6 +24,8 @@ import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
+import { stampPorts } from '../core/mounts.js';
+import { stampPortEras } from '../core/portera.js';
 import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js';
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
@@ -95,7 +97,7 @@ export function setupArcology(app, hooks) {
   // Plot slots and pauses by plot id; modules carry only the id, so undo never loses a planting
   const farm = createFarm({ instant: () => !!test && test.instant });
   // A new piece locks its look; a new plot takes the next plot id
-  const stampPiece = (instance) => ({ ...stampLook(instance), ...(isPlot(instance) ? { pid: farm.newPlotId(modulesNow()) } : {}) });
+  const stampPiece = (instance) => ({ ...stampLook(instance), ...stampPorts(instance), ...(isPlot(instance) ? { pid: farm.newPlotId(modulesNow()) } : {}) });
   // Lines taken out because a neighbour covered their port
   const coveredNote = (count) => showNote(fill(count === 1 ? COPY.linesCoveredOne : COPY.linesCovered, { count }));
 
@@ -266,6 +268,7 @@ export function setupArcology(app, hooks) {
     if (!piece) return instance;
     const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance, 0) };
     if (piece.pid !== undefined) looked.pid = piece.pid;
+    if (piece.pe !== undefined) looked.pe = piece.pe;
     return piece.skin ? dressed(looked, piece.skin) : looked;
   });
 
@@ -292,7 +295,9 @@ export function setupArcology(app, hooks) {
     const records = recordsFor(plan);
     makePuzzle(records);
     const known = new Set(puzzle.tray.map((entry) => entry.key));
-    const kept = knownPart(plan, known);
+    // Pieces from before port eras get the era that keeps most of their lines, saved at once
+    const eras = stampPortEras(knownPart(plan, known), groups);
+    const kept = eras.plan;
     const modules = withPlanLooks(layoutModules(test && test.stream ? { ...puzzle, stream: test.stream } : puzzle, planLayout(kept)), kept.pieces);
     const newPlots = farm.load(modules, kept.pieces);
     const homes = recordsFor(kept);
@@ -305,8 +310,9 @@ export function setupArcology(app, hooks) {
       installing = false;
     }
     hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
-    lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 ? '' : JSON.stringify(kept);
-    if ((newPlots || checked.removed > 0) && pickedAt < 0) queueSave();
+    const stamped = eras.stamped.length > 0;
+    lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 || stamped ? '' : JSON.stringify(kept);
+    if ((newPlots || checked.removed > 0 || stamped) && pickedAt < 0) queueSave();
     if (checked.removed > 0) coveredNote(checked.removed);
     render();
     if (pickedAt >= 0) {
@@ -555,8 +561,15 @@ export function setupArcology(app, hooks) {
 
   // The last filed plan scored by today's rules, so a rule change never leaves an old result
   let filedScore = { text: null, puzzle: null, plan: null, evaluations: null };
+  let filedEras = { raw: null, plan: null };
   function filedBaseline() {
-    const filed = data && data.arcology.filed ? cleanPlan(data.arcology.filed) : null;
+    // The filed plan's unstamped pieces take eras the same way, worked out once per filing
+    const raw = data && data.arcology.filed ? data.arcology.filed : null;
+    if (filedEras.raw !== raw) {
+      const cleaned = raw ? cleanPlan(raw) : null;
+      filedEras = { raw, plan: cleaned ? stampPortEras(cleaned, groups).plan : null };
+    }
+    const filed = filedEras.plan;
     if (!filed) return { plan: null, evaluations: [] };
     const kept = knownPart(filed, new Set(puzzle.tray.map((entry) => entry.key)));
     const text = JSON.stringify(kept);

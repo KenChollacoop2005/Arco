@@ -44,7 +44,7 @@ export function stringContext(modules) {
     boxesNear: planIndex(boxes),
     byId,
     opsOf(instance) {
-      const key = variantKey(instance);
+      const key = variantKey(instance) + (instance.pe === 0 ? '|pe0' : '');
       if (!ops.has(key)) ops.set(key, buildRecipe(instance).ops);
       return ops.get(key);
     },

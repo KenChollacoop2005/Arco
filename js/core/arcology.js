@@ -4,7 +4,7 @@ import {
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
   ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, SCRAP_LAMP, ARCOLOGY_MID_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
-  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS, LOOK_ERA, LOOK_SPAN,
+  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS, LOOK_ERA, LOOK_SPAN, PORT_ERA,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -173,7 +173,7 @@ export function bricksBreakdown(pieces, groups = [], effects = null) {
 export function planModules(plan, groups = []) {
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
   const core = coreCellOf(plan) ? [coreInstance(plan.core)] : [];
-  return core.concat(plan.pieces.map((piece, index) => (variants.has(piece.key) ? { ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 } : null)).filter(Boolean));
+  return core.concat(plan.pieces.map((piece, index) => (variants.has(piece.key) ? { ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3, ...eraOf(piece) } : null)).filter(Boolean));
 }
 
 // What the effects need to know of each placed piece: owned or basic, rarity, seed, special
@@ -324,6 +324,8 @@ export function knownPart(plan, known) {
 // Checked plan or null: pieces, residents to homes, drawn lines, skins
 // A locked piece look: a whole number that fits in 32 bits
 const lookOk = (look) => Number.isInteger(look) && look >= 0 && look < (LOOK_ERA + 1) * LOOK_SPAN;
+// A piece's port era stamp, when it has one
+export const eraOf = (piece) => (Number.isInteger(piece.pe) && piece.pe >= 0 && piece.pe <= PORT_ERA ? { pe: piece.pe } : {});
 
 export function cleanPlan(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pieces) || raw.pieces.length > ARCOLOGY_PLAN_PIECES || !raw.pieces.every(cellOk)) return null;
@@ -340,7 +342,7 @@ export function cleanPlan(raw) {
   const gardens = raw.pieces.map(cleanPlotFields);
   if (gardens.includes(null) || !plotIdsUnique(raw.pieces)) return null;
   return {
-    pieces: raw.pieces.map((piece, index) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}), ...gardens[index] })),
+    pieces: raw.pieces.map((piece, index) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}), ...eraOf(piece), ...gardens[index] })),
     residents: Object.fromEntries(Object.entries(residents).filter(([, home]) => home !== null)),
     wires,
     skins: { ...skins },

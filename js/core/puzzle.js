@@ -119,7 +119,7 @@ export function layoutModules(puzzle, layout) {
     if (move === null) continue;
     site.push(move ? { ...instance, x: move.cell[0], y: move.cell[1], z: move.cell[2], rot: move.rot & 3, siteMoved: 1 } : instance);
   }
-  const pieces = layout.pieces.map((piece, index) => ({ ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3 }));
+  const pieces = layout.pieces.map((piece, index) => ({ ...variants.get(piece.key), id: PIECE_ID_BASE + index, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot & 3, ...(piece.pe !== undefined ? { pe: piece.pe } : {}) }));
   // An arch over the stream is marked wet where it stands
   const arched = pieces.filter((instance) => instance.family === ARCH_FAMILY);
   const stream = arched.length > 0 && puzzle.stream ? streamFrom(puzzle.stream) : null;

@@ -45,6 +45,7 @@ const ARRAY_LOW_MM = 1.6; // low edge over the base
 const ARRAY_RISE_MM = [5, 9]; // high edge over the low edge, by look
 const ARRAY_LEG_MM = 0.45; // rack leg half width
 const ARRAY_BOX_MM = [2.6, 5, 3.4]; // concrete port block depth, width, height, one per port
+const ARRAY_OLD_BOX_MM = [2.6, 5, 8.2]; // port era 0: steel junction box east, tall enough for two stacked ports
 const ARRAY_BLOCK_GAP_MM = 0.6; // panels keep this clear of a side port block
 const ARRAY_SIDE_SALT = 0x5a1d; // keeps the second block's side apart from other seed rolls
 export const ARRAY_SECOND_SIDES = [1, 2, 3]; // local sides north, west, south for the second port block
@@ -286,7 +287,8 @@ function solararray(kit) {
   kit.slab('concrete', kit.clear, 0, ARRAY_BASE_MM);
   const [boxDepth, boxWidth, boxHeight] = ARRAY_BOX_MM;
   const east = kit.W - kit.clear;
-  const second = arraySideOf(kit.variant.seed);
+  // Port era 0: one tall junction box east, panels full width
+  const second = kit.oldPorts ? null : arraySideOf(kit.variant.seed);
   const [low0, top0] = [ARRAY_BASE_MM - SINK_MM, ARRAY_BASE_MM + boxHeight];
   const [midX, midY] = [kit.W / 2, kit.D / 2];
   const blocks = {
@@ -295,8 +297,11 @@ function solararray(kit) {
     2: box(kit.clear, midY - boxWidth / 2, low0, kit.clear + boxDepth, midY + boxWidth / 2, top0),
     3: box(midX - boxWidth / 2, kit.clear, low0, midX + boxWidth / 2, kit.clear + boxDepth, top0),
   };
-  kit.add('concrete', blocks[0]);
-  kit.add('concrete', blocks[second]);
+  if (kit.oldPorts) kit.add('steel', box(east - ARRAY_OLD_BOX_MM[0], midY - ARRAY_OLD_BOX_MM[1] / 2, low0, east, midY + ARRAY_OLD_BOX_MM[1] / 2, ARRAY_BASE_MM + ARRAY_OLD_BOX_MM[2]));
+  else {
+    kit.add('concrete', blocks[0]);
+    kit.add('concrete', blocks[second]);
+  }
   const to = east - boxDepth - 0.8;
   const from = to - ARRAY_DEPTH_MM;
   const rise = kit.rng.range(...ARRAY_RISE_MM);
