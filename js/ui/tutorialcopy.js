@@ -129,7 +129,8 @@ export const TUTOR_COPY = {
     water: {
       title: 'Water',
       source: 'This rain catcher is a water source.',
-      ports: 'Ports are the small marks on each piece. Each kind has its own mark.',
+      portsPower: 'Ports are the small marks on each piece. These are the power ports.',
+      portsWater: 'And these are the water ports.',
       bendDo: 'Pipes run from a port that gives water to one that takes it. Click empty space to bend.',
       unbendDo: 'Changed your mind? Take the bend back.',
       finishDo: 'Now end the pipe at the home.',

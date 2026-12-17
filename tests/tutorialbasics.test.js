@@ -291,14 +291,22 @@ test('Lesson 2: building upward in general, and residents move in the main way t
   }
 });
 
-test('Lesson 3: ports card first, the catcher home pipe before the pump, then turbine to pump and top home, each hands-on step framed', () => {
+// Ken, Run T8: the port types card splits in two, power then water, camera held
+test('Lesson 3: ports cards first, the catcher home pipe before the pump, then turbine to pump and top home, each hands-on step framed', () => {
   const water = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'water').steps;
   const power = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'power').steps;
   const opsOf = (step) => step.scene || [];
   assert.deepEqual(opsOf(water[0]).find((op) => op.op === 'site').add, ['catcher'], 'no pump on show yet');
-  assert.deepEqual(water[1].ports.map((row) => row.skins[0]), ['water-source', 'power-source', 'water-in', 'power', 'water-out', 'power-relay']);
-  assert.ok(water[1].ports.every((row) => row.name && row.line));
+  assert.deepEqual(water[1].ports.map((row) => row.skins[0]), ['power-source', 'power', 'power-relay'], 'power ports first');
+  assert.deepEqual(water[1].ports.map((row) => row.name), ['Power source', 'Power in', 'Power relay']);
+  assert.deepEqual(water[2].ports.map((row) => row.skins[0]), ['water-source', 'water-in', 'water-out'], 'then water ports');
+  assert.deepEqual(water[2].ports.map((row) => row.name), ['Water source', 'Water in', 'Water out']);
+  for (const step of [water[1], water[2]]) assert.ok(step.ports.every((row) => row.name && row.line));
   assert.ok(opsOf(water[1]).some((op) => op.op === 'camera' && op.fit && op.fit.length === 1 && op.fit[0].port), 'the ports card frames one port close');
+  assert.equal(water[2].mode, 'watch');
+  assert.deepEqual(water[2].focus, water[1].focus, 'same focus');
+  assert.deepEqual(water[2].scene, water[1].scene, 'same framing, so the camera holds');
+  assert.deepEqual(Object.keys(water[2]).sort(), Object.keys(water[1]).sort(), 'only the box changes');
   const lineOrder = [...water, ...power].filter((step) => step.wait && step.wait.action && step.wait.action.kind === 'line').map((step) => step.wait.action.ends.join('>'));
   assert.deepEqual(lineOrder, ['catcher>home', 'catcher>pump', 'pump>topHome', 'turbine>pump', 'turbine>topHome', 'turbine>home']);
   const pumpShown = water.findIndex((step) => opsOf(step).some((op) => op.op === 'site' && op.add.includes('pump')));

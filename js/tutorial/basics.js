@@ -28,8 +28,9 @@ const MARKET_AZIMUTH = 90; // heading that shows the market spot past the homes
 const PORT_STEP_SHARE = 0.52; // a port step's two ends span this share of the scene's shorter side
 const PUMP_TURN_DEG = 15; // the power pump step turns the view this far left
 const PORT_CLOSE_MM = 14; // the port close-up reaches this far round the tip
-const PORT_SKIN_ORDER = ['water-source', 'power-source', 'water-in', 'power', 'water-out', 'power-relay']; // port card rows, sources first
-const PORT_ROWS = PORT_SKIN_ORDER.map((skin) => ({ skins: [skin], ...COPY.tutorialPorts[skin] })); // the port types card
+const POWER_PORT_ORDER = ['power-source', 'power', 'power-relay']; // power port card rows, source first
+const WATER_PORT_ORDER = ['water-source', 'water-in', 'water-out']; // water port card rows, source first
+const portRows = (skins) => skins.map((skin) => ({ skins: [skin], ...COPY.tutorialPorts[skin] })); // a port types card
 
 // Text box from a chapter's copy key; at points the leader somewhere other than the focus
 function say(chapter, key, at = null) {
@@ -149,7 +150,8 @@ const chapters = [
     id: 'water',
     steps: [
       watch('water', 'source', piece('catcher'), { scene: [{ op: 'site', add: ['catcher'] }, fit([piece('catcher'), piece('home'), ...linePorts('catcherHome')])] }),
-      watch('water', 'ports', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: PORT_ROWS }),
+      watch('water', 'portsPower', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: portRows(POWER_PORT_ORDER) }),
+      watch('water', 'portsWater', linePorts('catcherHome')[0], { scene: [fit([linePorts('catcherHome')[0]], { pad: PORT_CLOSE_MM })], ports: portRows(WATER_PORT_ORDER) }),
       doStep('water', 'bendDo', linePorts('catcherHome')[0], { kind: 'bend' }, { demo: [{ click: linePorts('catcherHome')[0] }, { click: BEND_AT, dashed: true }], scene: [portView('catcherHome')], boxSide: 'right', allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'unbend' }], hint: hint('water', 'lineHint') }),
       doStep('water', 'unbendDo', null, { kind: 'unbend' }, { joined: true, boxSide: 'right', demo: [{ from: BEND_AT }, { click: BEND_AT, button: 'right' }], allow: [{ kind: 'line-start', piece: 'catcher' }, { kind: 'bend' }], hint: hint('water', 'lineHint') }),
       lineStep('water', 'finishDo', 'lineHint', 'catcherHome', 'water', ['catcher', 'home'], { focus: linePorts('catcherHome')[1], demo: [{ from: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[0] }, { click: linePorts('catcherHome')[1], dashed: true }] }),
