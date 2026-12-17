@@ -291,22 +291,27 @@ test('Lesson 2: building upward in general, and residents move in the main way t
   }
 });
 
-// Ken, Run T8: the port types card splits in two, power then water, camera held
-test('Lesson 3: ports cards first, the catcher home pipe before the pump, then turbine to pump and top home, each hands-on step framed', () => {
+// Ken, Run T9: power ports at the house first, then the catcher and its water ports, then the lesson as before
+test('Lesson 3: ports cards first, the catcher home pipe before the pump, then turbine to pump and top home, each hands-on step framed', async () => {
+  const { BASICS_PUZZLE } = await import('../js/tutorial/basicspuzzle.js');
+  const { variantMounts } = await import('../js/core/mounts.js');
   const water = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'water').steps;
   const power = BASICS_TUTORIAL.chapters.find((chapter) => chapter.id === 'power').steps;
   const opsOf = (step) => step.scene || [];
-  assert.deepEqual(opsOf(water[0]).find((op) => op.op === 'site').add, ['catcher'], 'no pump on show yet');
-  assert.deepEqual(water[1].ports.map((row) => row.skins[0]), ['power-source', 'power', 'power-relay'], 'power ports first');
-  assert.deepEqual(water[1].ports.map((row) => row.name), ['Power source', 'Power in', 'Power relay']);
-  assert.deepEqual(water[2].ports.map((row) => row.skins[0]), ['water-source', 'water-in', 'water-out'], 'then water ports');
-  assert.deepEqual(water[2].ports.map((row) => row.name), ['Water source', 'Water in', 'Water out']);
-  for (const step of [water[1], water[2]]) assert.ok(step.ports.every((row) => row.name && row.line));
-  assert.ok(opsOf(water[1]).some((op) => op.op === 'camera' && op.fit && op.fit.length === 1 && op.fit[0].port), 'the ports card frames one port close');
-  assert.equal(water[2].mode, 'watch');
-  assert.deepEqual(water[2].focus, water[1].focus, 'same focus');
-  assert.deepEqual(water[2].scene, water[1].scene, 'same framing, so the camera holds');
-  assert.deepEqual(Object.keys(water[2]).sort(), Object.keys(water[1]).sort(), 'only the box changes');
+  const [homePower, source, homeWater] = water;
+  assert.deepEqual(homePower.ports.map((row) => row.skins[0]), ['power-source', 'power', 'power-relay'], 'power ports first');
+  assert.deepEqual(homePower.ports.map((row) => row.name), ['Power source', 'Power in', 'Power relay']);
+  const home = BASICS_PUZZLE.site.find((piece) => piece.id === 1);
+  const powerIndexes = variantMounts(home).filter((port) => port.type === 'power').map((port) => port.index);
+  assert.ok(homePower.focus.length > 0 && homePower.focus.every((target) => target.port.piece === 'home' && powerIndexes.includes(target.port.index)), 'the highlight is on the house\'s power ports');
+  assert.ok(opsOf(homePower).some((op) => op.op === 'camera' && op.fit && op.fit.every((target) => target.port && target.port.piece === 'home')), 'the camera frames the house\'s power ports');
+  assert.equal(opsOf(homePower).some((op) => op.op === 'site'), false, 'no catcher on show yet');
+  assert.deepEqual(opsOf(source).find((op) => op.op === 'site').add, ['catcher'], 'then the catcher, no pump on show yet');
+  assert.deepEqual(homeWater.ports.map((row) => row.skins[0]), ['water-source', 'water-in', 'water-out'], 'then water ports');
+  assert.deepEqual(homeWater.ports.map((row) => row.name), ['Water source', 'Water in', 'Water out']);
+  for (const step of [homePower, homeWater]) assert.ok(step.ports.every((row) => row.name && row.line));
+  assert.ok(opsOf(homeWater).some((op) => op.op === 'camera' && op.fit && op.fit.length === 1 && op.fit[0].port && op.fit[0].port.piece === 'catcher'), 'the water card frames the catcher\'s port close');
+  assert.equal(homeWater.mode, 'watch');
   const lineOrder = [...water, ...power].filter((step) => step.wait && step.wait.action && step.wait.action.kind === 'line').map((step) => step.wait.action.ends.join('>'));
   assert.deepEqual(lineOrder, ['catcher>home', 'catcher>pump', 'pump>topHome', 'turbine>pump', 'turbine>topHome', 'turbine>home']);
   const pumpShown = water.findIndex((step) => opsOf(step).some((op) => op.op === 'site' && op.add.includes('pump')));
