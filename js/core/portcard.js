@@ -3,6 +3,7 @@ import { FAMILIES } from './catalog.js';
 import { portSkin } from './portview.js';
 import { heightBonus } from './power.js';
 import { arcologyHeightShare } from './fx.js';
+import { NO_SCALE, shownUnits } from './units.js';
 
 const STRING_LISTS = ['pipes', 'wires', 'lines', 'lights']; // service lists that end on ports
 const ROUND = 100; // card numbers to a hundredth
@@ -25,7 +26,7 @@ function facts(skin, port, services, instance, arcology = false) {
     const height = instance ? heightBonus(instance) : null;
     // The Arcology's bonus is a share of the piece's own output
     const arcShare = height && arcology ? arcologyHeightShare(instance) : null;
-    const bonus = !height ? [] : [arcShare !== null ? { key: 'heightBonus', value: `+${Math.round(arcShare * 100)}%`, unit: '' } : { key: 'heightBonus', value: `+${round(height.bonus)}`, unit: 'units' }, { key: 'floor', value: height.floor }];
+    const bonus = !height ? [] : [arcShare !== null ? { key: 'heightBonus', value: `+${Math.round(arcShare * 100)}%`, unit: '' } : { key: 'heightBonus', value: height.bonus, unit: 'units', plus: true }, { key: 'floor', value: height.floor }];
     return [{ key: 'supply', value: round(node.supply), unit: 'units' }, ...bonus, { key: 'reach', value: node.reach, unit: 'cells' }];
   }
   if (skin === 'power-relay') {
@@ -57,9 +58,15 @@ function facts(skin, port, services, instance, arcology = false) {
   return [];
 }
 
+// Unit facts in shown units: power skins by the power scale, water skins by the water scale
+function scaled(list, skin, scale) {
+  const need = skin.startsWith('power') ? 'power' : 'water';
+  return list.map((fact) => (fact.unit !== 'units' ? fact : { ...fact, value: round(shownUnits(fact.value, need, scale)), ...(fact.of !== undefined ? { of: round(shownUnits(fact.of, need, scale)) } : {}) }));
+}
+
 // What a port's hover card says: kind, module, lines on it and its numbers
-// arcology: the Arcology's height rule, a share of the piece's own output
-export function portCard(port, { modules, services, arcology = false }) {
+// arcology: the Arcology's height rule, a share of the piece's own output; scale: shown units
+export function portCard(port, { modules, services, arcology = false, scale = NO_SCALE }) {
   const instance = modules.find((entry) => entry.id === port.module) || null;
   const skin = portSkin(port, instance);
   const ends = [];
@@ -75,6 +82,6 @@ export function portCard(port, { modules, services, arcology = false }) {
     used: Math.min(ends.length, port.capacity),
     capacity: port.capacity,
     to: ends.map((id) => labelOf(modules, id)),
-    facts: services ? facts(skin, port, services, instance, arcology) : [],
+    facts: services ? scaled(facts(skin, port, services, instance, arcology), skin, scale).map((fact) => (fact.plus ? { key: fact.key, value: `+${fact.value}`, unit: fact.unit } : fact)) : [],
   };
 }

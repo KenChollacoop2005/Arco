@@ -18,6 +18,7 @@ import { tierLines, arcologyHeightShare } from '../core/fx.js';
 import { archBridges } from '../core/archbridge.js';
 import { rolesOf } from '../core/water.js';
 import { powerRole } from '../core/power.js';
+import { NO_SCALE, shownUnits } from '../core/units.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
@@ -25,6 +26,8 @@ const RULE_ORDER = ['size', 'base', 'overhang', 'bridge', 'wall', 'solid'];
 const WATER_STATUS = { full: 'waterFull', partial: 'waterPartial', dry: 'waterDry' }; // consumer status to copy key
 const WATER_REASON = { 'no route': 'waterNoRoute', 'no wall route': 'waterNoWall', 'source empty': 'waterEmpty', 'no free port': 'waterNoPort' }; // solver reason to copy key
 const amount = (value) => String(Number(value.toFixed(2)));
+let unitScale = NO_SCALE; // shown units per solver unit, set each render
+const units = (value, need) => amount(shownUnits(value, need, unitScale));
 // A joined plot shows its whole bed's figures
 const shownOf = (report) => report.bed || report;
 
@@ -32,7 +35,7 @@ const shownOf = (report) => report.bed || report;
 export function waterText(flows, id) {
   const report = flows && flows.services && flows.services.water.consumers[id];
   if (!report) return null;
-  const parts = [`${COPY.water}: ${amount(shownOf(report).received)} ${COPY.waterOf} ${amount(shownOf(report).demand)}`, COPY[WATER_STATUS[report.status]]];
+  const parts = [`${COPY.water}: ${units(shownOf(report).received, 'water')} ${COPY.waterOf} ${units(shownOf(report).demand, 'water')}`, COPY[WATER_STATUS[report.status]]];
   if (report.reason === 'out of head') parts.push(report.short === null ? COPY.waterNoHead : `${COPY.waterShortBy} ${amount(report.short)}`);
   else if (report.reason) parts.push(COPY[WATER_REASON[report.reason]]);
   return parts.join(', ');
@@ -52,12 +55,12 @@ export function powerText(flows, id) {
   if (!power || !power.consumers) return null;
   const lines = [];
   const source = (power.nodes || []).find((node) => node.module === id && node.kind === 'source');
-  if (source) lines.push(`${COPY.powerMakes} ${amount(source.supply)} ${COPY.powerUnits}`);
+  if (source) lines.push(`${COPY.powerMakes} ${units(source.supply, 'power')} ${COPY.powerUnits}`);
   const report = power.consumers[id];
   if (report && !report.relay) {
     if (report.status === 'dry') lines.push(`${COPY.notPowered}: ${powerReason(report)}`);
     else {
-      const parts = [`${COPY.power}: ${amount(shownOf(report).received)} ${COPY.powerOf} ${amount(shownOf(report).demand)}`];
+      const parts = [`${COPY.power}: ${units(shownOf(report).received, 'power')} ${COPY.powerOf} ${units(shownOf(report).demand, 'power')}`];
       if (report.status === 'partial') parts.push(COPY.powerPartial, powerReason(report));
       lines.push(parts.filter(Boolean).join(', '));
     }
@@ -68,7 +71,7 @@ export function powerText(flows, id) {
     const relay = power.consumers[key];
     if (!relay || !relay.relay) continue;
     const node = (power.nodes || []).find((entry) => entry.id === key);
-    lines.push(relay.fed ? `${COPY.relayPasses} ${amount(relay.received)} ${COPY.powerOf} ${amount(node ? node.throughput : 0)}` : [COPY.relayIdle, relay.reason && COPY[POWER_REASON[relay.reason]]].filter(Boolean).join(', '));
+    lines.push(relay.fed ? `${COPY.relayPasses} ${units(relay.received, 'power')} ${COPY.powerOf} ${units(node ? node.throughput : 0, 'power')}` : [COPY.relayIdle, relay.reason && COPY[POWER_REASON[relay.reason]]].filter(Boolean).join(', '));
   }
   return lines.length > 0 ? lines.join('. ') : null;
 }
@@ -77,7 +80,7 @@ const WATER_CHIP = { full: 'chipFull', partial: 'chipPartial', dry: 'chipDry' };
 const POWER_CHIP = { full: 'chipPowered', partial: 'chipPartlyPowered', dry: 'chipNotPowered' }; // power status to chip copy
 const WATER_WHY = { 'no route': 'whyWaterNoRoute', 'no wall route': 'whyWaterNoWall', 'source empty': 'whyWaterEmpty', 'no free port': 'whyWaterNoPort' }; // water reason to sentence
 const POWER_WHY = { 'no route': 'whyPowerNoRoute', 'source empty': 'whyPowerEmpty', 'relay at throughput': 'whyPowerRelayFull', 'no free port': 'whyPowerNoPort', 'blocked by module': 'whyPowerBlocked' }; // power reason to sentence
-const fraction = (report) => `${amount(shownOf(report).received)} / ${amount(shownOf(report).demand)}`;
+const fraction = (report, need) => `${units(shownOf(report).received, need)} / ${units(shownOf(report).demand, need)}`;
 
 // Water need as status, amount and a plain reason
 export function waterNeed(flows, id) {
@@ -86,7 +89,7 @@ export function waterNeed(flows, id) {
   let reason = '';
   if (report.status !== 'full' && report.reason === 'out of head') reason = report.short === null ? COPY.whyWaterNoHead : `${COPY.whyWaterShortBy} ${amount(report.short)}.`;
   else if (report.status !== 'full' && report.reason) reason = COPY[WATER_WHY[report.reason]] || report.reason;
-  return { status: report.status, chip: COPY[WATER_CHIP[report.status]], amount: fraction(report), reason, notes: [] };
+  return { status: report.status, chip: COPY[WATER_CHIP[report.status]], amount: fraction(report, 'water'), reason, notes: [] };
 }
 
 // What is wrong with the nearest relay, when it is not already feeding the module
@@ -104,7 +107,7 @@ export function powerNeed(flows, id) {
   if (!power || !power.consumers) return null;
   const notes = [];
   const source = (power.nodes || []).find((node) => node.module === id && node.kind === 'source');
-  if (source) notes.push(`${COPY.powerMakes} ${amount(source.supply)} ${COPY.powerUnits}.`);
+  if (source) notes.push(`${COPY.powerMakes} ${units(source.supply, 'power')} ${COPY.powerUnits}.`);
   const report = power.consumers[id];
   const pump = flows.services.water && flows.services.water.pumps && flows.services.water.pumps[id];
   if (pump) notes.push(pump.runs ? COPY.whyPumpRuns : COPY.whyPumpOff);
@@ -118,7 +121,7 @@ export function powerNeed(flows, id) {
   else if (report.status !== 'full' && report.reason) reason = COPY[POWER_WHY[report.reason]] || report.reason;
   const relayText = nearestRelayText(report.nearestRelay);
   if (relayText) reason = [reason, relayText].filter(Boolean).join(' ');
-  return { status: report.status, chip: COPY[POWER_CHIP[report.status]], amount: fraction(report), reason, notes };
+  return { status: report.status, chip: COPY[POWER_CHIP[report.status]], amount: fraction(report, 'power'), reason, notes };
 }
 
 // One walking line: the nearest amenity and how the plinth reaches this module
@@ -228,7 +231,7 @@ const fillIn = (text, values) => Object.entries(values).reduce((line, [key, valu
 
 // Height note for a turbine or solar against its standard supply
 function heightText(height) {
-  const values = { floor: height.floor, delta: amount(height.delta) };
+  const values = { floor: height.floor, delta: units(height.delta, 'power') };
   if (height.delta > 0) return fillIn(COPY.outputHeightUp, values);
   return fillIn(height.delta < 0 ? COPY.outputHeightDown : COPY.outputHeightLevel, values);
 }
@@ -240,12 +243,12 @@ function supplyNotes(variant, flows, homes = true) {
   const notes = [];
   for (const need of ['water', 'power']) {
     const source = services[need] && services[need].sources && services[need].sources[variant.id];
-    if (source) notes.push(fillIn(COPY[need === 'water' ? 'arcologySupplyingWater' : 'arcologySupplyingPower'], { sent: amount(source.sent), supply: amount(source.supply) }));
+    if (source) notes.push(fillIn(COPY[need === 'water' ? 'arcologySupplyingWater' : 'arcologySupplyingPower'], { sent: units(source.sent, need), supply: units(source.supply, need) }));
   }
   if (homes && residentCapacity(variant) > 0) {
     for (const need of ['water', 'power']) {
       const report = services[need] && services[need].consumers && services[need].consumers[variant.id];
-      if (report) notes.push(fillIn(COPY[need === 'water' ? 'arcologyGetsWater' : 'arcologyGetsPower'], { got: amount(report.received), need: amount(report.demand) }));
+      if (report) notes.push(fillIn(COPY[need === 'water' ? 'arcologyGetsWater' : 'arcologyGetsPower'], { got: units(report.received, need), need: units(report.demand, need) }));
     }
   }
   return notes;
@@ -265,14 +268,14 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
     block.append(line);
   };
   if (power) {
-    main('bolt', `${COPY.outputLabel} ${amount(power.supply)}`);
+    main('bolt', `${COPY.outputLabel} ${units(power.supply, 'power')}`);
     // The Arcology's height bonus is a share of the piece's own output
     if (power.height && arcology) block.append(node('p', 'output-note', fillIn(COPY.outputHeightShare, { floor: power.height.floor, percent: Math.round(arcologyHeightShare(variant) * 100) })));
     else if (power.height) block.append(node('p', 'output-note', heightText(power.height)));
     if (tier) block.append(node('p', 'output-note', fillIn(COPY.outputWireReach, { cells: tier.wire, bends: tier.wireBends })));
   }
   if (water) {
-    if (water.supply > 0) main('drop', `${COPY.outputLabel} ${amount(water.supply)}`);
+    if (water.supply > 0) main('drop', `${COPY.outputLabel} ${units(water.supply, 'water')}`);
     // A pump that only pushes shows its head as the main line
     const head = water.head === null ? '' : `${COPY.outputHead} ${water.head}`;
     if (head && water.supply > 0) block.append(node('p', 'output-note', head));
@@ -601,10 +604,10 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       const tint = ` supply-${need}`;
       const name = node('span', `supply-need${tint}`);
       name.append(serviceIcon(need === 'water' ? 'drop' : 'bolt'), node('span', '', need === 'water' ? COPY.water : COPY.power));
-      table.append(name, node('span', `supply-value${tint}${short ? ' is-short' : ''}`, amount(entry.needed)), node('span', `supply-value${tint}`, amount(entry.supply)));
+      table.append(name, node('span', `supply-value${tint}${short ? ' is-short' : ''}`, units(entry.needed, need)), node('span', `supply-value${tint}`, units(entry.supply, need)));
       if (!isPlot) continue;
       for (const [label, value] of [[COPY.supplyBuildings, entry.needed - entry.plots], [COPY.supplyPlots, entry.plots]]) {
-        if (!empty(value)) table.append(node('span', `supply-part${tint}`, label), node('span', 'supply-value supply-part', amount(value)), node('span', ''));
+        if (!empty(value)) table.append(node('span', `supply-part${tint}`, label), node('span', 'supply-value supply-part', units(value, need)), node('span', ''));
       }
     }
     box.append(table);
@@ -664,7 +667,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       const asks = node('div', 'need-chips');
       for (const [label, need] of [[COPY.water, 'water'], [COPY.power, 'power']]) {
         const report = flows && flows.services && flows.services[need] && flows.services[need].consumers && flows.services[need].consumers[variant.id];
-        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${amount(shownOf(report).demand || 0)}`));
+        if (report && !report.relay) asks.append(node('span', 'chip', `${label} ${units(shownOf(report).demand || 0, need)}`));
       }
       if (asks.children.length === 0) asks.append(node('span', 'chip', flows ? COPY.noNeed : COPY.checking));
       needs.append(asks);
@@ -700,6 +703,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   return {
     // state: structure, checks, flows, walking, printOf, socketsOf, fit; play: the Arcology and puzzle layout
     render(state, selected) {
+      unitScale = state.units || NO_SCALE;
       const showing = selected ? (selected.id !== undefined ? selected.id : selected) : null;
       if (showing !== heldFor) held.clear();
       heldFor = showing;

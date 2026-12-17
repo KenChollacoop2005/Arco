@@ -269,7 +269,7 @@ export function setupLines(app, hooks) {
       return;
     }
     const flows = hooks.flows();
-    const data = portCard(port, { modules: hooks.modules(), services: flows ? flows.services : null, arcology: app.mode === 'arcology' });
+    const data = portCard(port, { modules: hooks.modules(), services: flows ? flows.services : null, arcology: app.mode === 'arcology', scale: hooks.units ? hooks.units() : undefined });
     const line = (className, text) => {
       const element = document.createElement('p');
       element.className = className;

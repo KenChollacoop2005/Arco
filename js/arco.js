@@ -85,6 +85,7 @@ import { createPuzzleStore } from './core/puzzlestore.js';
 import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
 import { oldPowerFor } from './core/puzzle.js';
+import { unitScaleFor, NO_SCALE } from './core/units.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
@@ -291,7 +292,7 @@ function refreshDuplicate() {
 const wireHooks = { connectFrom: (end) => lineTool.startFrom(end), cut: (group) => cutFromInspector(group) };
 function showInspector() {
   const selected = selectedModule();
-  inspector.render({ anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
+  inspector.render({ units: unitsNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
   query('#saveModule').disabled = !selected;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
@@ -604,6 +605,8 @@ function linesShown() {
 const autoLines = () => !playing();
 // Today's and past Dailies keep their old power rule on screen too
 const oldPowerNow = () => app.mode === 'puzzle' && !!app.puzzle && oldPowerFor(app.puzzle);
+// Shown water and power units: whole units in newer puzzles
+const unitsNow = () => (app.mode === 'puzzle' && app.puzzle ? unitScaleFor(app.puzzle) : NO_SCALE);
 
 // Collision context for drawing, made once per structure
 let drawContext = { structure: null, context: null };
@@ -885,6 +888,7 @@ const lineTool = setupLines(app, {
   picker,
   marks: portMarks,
   flows: () => app.analysis && app.analysis.flows,
+  units: () => unitsNow(),
   modules: () => (app.structure ? app.structure.modules : []),
   // The Arcology's perks change wire reach, head and bends
   effects: () => (arcology && app.mode === 'arcology' ? arcology.buildEffects() : null),
