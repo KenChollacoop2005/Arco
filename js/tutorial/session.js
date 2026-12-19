@@ -9,12 +9,13 @@ import { createDemo } from './demo.js';
 import { createTutorialChrome, showExitNote } from './chrome.js';
 import { anchorIds } from '../core/puzzle.js';
 import { PANEL_SELECTORS, panelStates, stepPanels, stepTargets, stepFocus, clickAllowed, isSceneTarget } from './focus.js';
-import { cameraEaseMs, clampDirection, orderShare, STEP_GAP_MS } from './pace.js';
+import { cameraEaseMs, clampDirection, orderShare, STEP_GAP_MS, CLICK_SLOP_PX } from './pace.js';
 import { confettiPuff } from '../ui/confetti.js';
 
 const TUTORIAL_UI = ['.tut-chrome', '.tut-overlay', '.tut-ident', '.tut-banner', 'dialog', '[role="dialog"]', '[role="alertdialog"]']; // the tutorial's own parts and dialogs, never locked
 const LOCKED_EVENTS = ['pointerdown', 'click', 'dblclick', 'contextmenu']; // events the lock stops outside the focus
 const READING = '.has-reason'; // condition lines open their description at any step
+const CLICK_SKIP = 'button, a, input, select, textarea, .tut-chrome'; // controls a click-to-continue press leaves alone
 const IDENTIFY_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']; // stopped first, on the window, while Identify is on
 const SAFE_SIDE_PX = 8; // boxes keep this far from the frame
 const CUT_PAD_PX = 8; // a UI cut-out reaches this far past its target
@@ -401,6 +402,7 @@ export function createTutorialSession(app, hooks) {
       ports: step.ports || null,
       note: step.note || null,
       side: step.boxSide || null,
+      go: state.clickToGo ? hooks.copy.clickToGo : '',
     };
   }
 
@@ -602,11 +604,25 @@ export function createTutorialSession(app, hooks) {
     const found = Object.entries(PANEL_SELECTORS).find(([, selector]) => element.closest(selector));
     return found ? { zone: 'panel', panel: found[0] } : { zone: 'other' };
   }
+  // Where the last press began, so a drag never reads as a click
+  let pressedAt = null;
   // Clicks outside the focus are held back; in Identify a click does nothing but on the tutorial's own controls
   function lockListener(event) {
     if (!run || !current || run.state().ended) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
+    // A long read-only step: a still click anywhere but a control moves on; drags stay camera moves
+    if (run.state().clickToGo && !target.closest(CLICK_SKIP)) {
+      if (event.type === 'pointerdown') pressedAt = [event.clientX, event.clientY];
+      if (event.type === 'click' && pressedAt && Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) <= CLICK_SLOP_PX) {
+        pressedAt = null;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        run.next();
+        return;
+      }
+      if (event.type === 'pointerdown' || event.type === 'click') return;
+    }
     if (target.closest(READING) && !target.closest('button')) return;
     const spot = zoneOf(target);
     if (clickAllowed({ ...spot, point: { x: event.clientX, y: event.clientY } }, lockFocus())) return;

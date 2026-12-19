@@ -93,9 +93,10 @@ export function createTutorialOverlay(hooks) {
   const hint = node('p', 'tut-box-hint');
   const note = node('p', 'tut-box-note');
   const actions = node('div', 'tut-box-actions');
+  const go = node('p', 'tut-box-go');
   const chips = node('div', 'tut-box-chips');
   const ports = node('div', 'tut-box-ports');
-  main.append(text, note, chips, ports, act, hint, actions);
+  main.append(text, note, chips, ports, act, hint, actions, go);
   side.append(count, mouse, keys);
   body.append(main, side);
   box.append(head, body);
@@ -190,6 +191,8 @@ export function createTutorialOverlay(hooks) {
     }
     actions.hidden = !(next.actions && next.actions.length);
     box.classList.toggle('has-actions', !actions.hidden);
+    go.textContent = next.go || '';
+    go.hidden = !next.go;
   }
 
   // Outline paths for each found target: a glow under a sharp line

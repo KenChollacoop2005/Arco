@@ -125,6 +125,9 @@
   color: var(--tut-accent);
 }
 .tut-box-hint[hidden] { display: none; }
+/* Long read-only steps: a faint line saying a click moves on */
+.tut-box-go { margin: 8px 0 0; font: 400 11px/1.3 var(--font-mono); letter-spacing: 0.04em; color: var(--tut-text-soft); opacity: 0.7; }
+.tut-box-go[hidden] { display: none; }
 .tut-box-note { display: flex; gap: 6px; align-items: flex-start; max-width: 40ch; margin: 6px 0 0; font: 400 13px/1.4 var(--font-ui); color: var(--tut-text-soft); }
 .tut-box-note[hidden] { display: none; }
 .tut-box-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; stroke: currentColor; fill: none; stroke-width: 1.4; }

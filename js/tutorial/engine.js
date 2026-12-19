@@ -1,5 +1,5 @@
 // Tutorial runner: chapters of steps, waits, input gates and a snapshot per step for rewind
-import { DONE_PAUSE_MS, COMFY_FACTOR, readTime } from './pace.js';
+import { DONE_PAUSE_MS, COMFY_FACTOR, READ_CLICK_CHARS, readTime } from './pace.js';
 
 export { DONE_PAUSE_MS, COMFY_FACTOR };
 export const ALWAYS_ALLOWED = ['camera', 'identify', 'select', 'hover']; // actions no step locks
@@ -43,10 +43,14 @@ export function stepAllows(step, action) {
 // Everything a step's box gives to read: its text and any tag lines under it
 export const stepText = (step) => [step.bubble ? step.bubble.text : '', step.note ? step.note.text : '', ...(step.chips || []).map((chip) => `${chip.label} ${chip.line}`), ...(step.ports || []).map((row) => `${row.name} ${row.line}`)].filter(Boolean).join(' ');
 
-// Time a read-only step stays up: its text's reading time; a held step waits for a button
+// A long read-only step waits for a click or Next instead of a timer
+export const waitsForClick = (step) => !!step && step.mode !== 'do' && !step.final && !(step.wait && step.wait.ms !== undefined) && stepText(step).length > READ_CLICK_CHARS;
+
+// Time a read-only step stays up: its text's reading time; a held or long step waits for the player
 export function stepTime(step, comfy) {
   if (step.wait && step.wait.ms === Infinity) return Infinity;
   if (step.wait && Number.isFinite(step.wait.ms)) return step.wait.ms; // fixed time, for engine tests only
+  if (waitsForClick(step)) return Infinity;
   return readTime(stepText(step), comfy);
 }
 
@@ -198,6 +202,7 @@ export function createTutorialRun({ chapters, scene, hooks = {}, clock = realClo
       ended,
       doneHere,
       canNext: !!step && !ended && !step.final && (step.mode !== 'do' || done.has(index)),
+      clickToGo: !ended && waitsForClick(step),
       canPrev: index > 0,
     };
   }

@@ -5,6 +5,7 @@ export const TUTOR_COPY = {
   labels: { show: 'Watch', turn: 'Your turn', nice: 'Nice', warn: 'Watch out', ident: 'Identify' },
   niceDefault: 'Done',
   notNow: 'Not yet. Follow the highlighted step.',
+  clickToGo: 'Click to continue',
   title: 'Learning the basics',
   chapterTitle: '{number} · {title}',
   prev: 'Previous step',
