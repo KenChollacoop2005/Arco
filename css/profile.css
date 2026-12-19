@@ -434,6 +434,8 @@ body.has-movein > :not(.movein-page):not(.toast):not(.debug-page) { filter: blur
 @keyframes app-strike { to { transform: rotate(-0.6deg) scaleX(1); } }
 .app-actions { grid-column: 2 / 4; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; visibility: hidden; animation: app-show 1ms linear var(--at) forwards; }
 .app-actions:empty { display: none; }
+/* Signing space stays shut until the row's stamp lands, then the row grows */
+.app-rows .app-actions { max-height: 0; margin-top: -4px; overflow: hidden; animation: app-open 260ms ease-out var(--at) forwards; }
 .app-moved { font: 600 11px/1.6 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--app-approved); }
 .application-sheet { --slip-overhang: 46px; --app-pad: 32px; }
 .paper-pop-page:has(.application-sheet) { overflow-x: hidden; }
@@ -484,6 +486,7 @@ body.has-movein > :not(.movein-page):not(.toast):not(.debug-page) { filter: blur
 @keyframes app-ink { to { box-shadow: 0 0 2px 2px rgba(42, 138, 76, 0.28); } }
 @keyframes app-draw { to { stroke-dashoffset: 0; } }
 @keyframes app-show { to { visibility: visible; } }
+@keyframes app-open { from { visibility: visible; max-height: 0; margin-top: -4px; } to { visibility: visible; max-height: 96px; margin-top: 0; overflow: visible; } }
 @keyframes app-slide { 0% { visibility: visible; transform: translateX(110vw) rotate(7deg); } 80% { transform: translateX(-2%) rotate(-2.4deg); } 100% { visibility: visible; transform: translateX(0) rotate(-1.5deg); } }
 @media (max-width: 760px) {
   .application-sheet { --app-pad: 16px; }
