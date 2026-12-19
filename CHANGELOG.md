@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.37 (Dec 19, 2026)
+
+- A Daily submission now sends the score and each resident's happiness from one fresh check of the exact layout it sends, so the Tenancy Application's offer maths always matches what you submitted.
+- On the Tenancy Application every row is the same height until its stamp lands; the Sign here space then opens.
+- Clicking a line in Active perks opens the Residents drawer at that resident and shows them in the inspector. The list shows 5 lines before it scrolls.
+- In How to play, reading boxes with long text wait for a click or the Next key instead of moving on by themselves.
+- Pieces with the Lamp function have a small wall lamp on the side facing the camera (a short post on the roof when every side is covered), lit at night.
+
 ## 0.4.36 (Dec 19, 2026)
 
 - Garden mode has a new layout. The tools and inspector slide away; a seed tin on the left holds paper seed packets with tier, condition and name filters, and the Field Journal sits open on the right.
