@@ -6,7 +6,7 @@ import { lightPlan } from '../core/lights.js';
 import { particleEmitters } from '../core/emitters.js';
 import { residentExtras, structureResults, evaluateResidents } from '../core/residents.js';
 import { scoreLayout } from '../core/scoring.js';
-import { playScore } from '../core/puzzleplay.js';
+import { playScore, submissionOf } from '../core/puzzleplay.js';
 import { attachFx } from '../core/fx.js';
 import { mergeExtra } from '../core/perkeffects.js';
 import { serviceBase } from '../core/wiring.js';
@@ -75,6 +75,15 @@ self.onmessage = (event) => {
   if (event.data.kind === 'flows') {
     try {
       self.postMessage({ id, done: true, result: flowsReport(event.data) });
+    } catch (error) {
+      self.postMessage({ id, error: String(error && error.message ? error.message : error) });
+    }
+    return;
+  }
+  // A Daily's submission scored again from the layout it sends
+  if (event.data.kind === 'submission') {
+    try {
+      self.postMessage({ id, done: true, result: submissionOf(event.data.puzzle, event.data.layout) });
     } catch (error) {
       self.postMessage({ id, error: String(error && error.message ? error.message : error) });
     }

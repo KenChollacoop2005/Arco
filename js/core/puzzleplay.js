@@ -1,6 +1,6 @@
 import { PIECE_ID_BASE } from '../config.js';
 import { variantKey } from './grid.js';
-import { residentRecord } from './roster.js';
+import { residentRecord, happiness } from './roster.js';
 import { scorePuzzleLayout, scoreArcologyLoose, layoutModules, unusedTrayPieces, demolishedCount, movedSiteCount, layoutKey, structureKey, autoFor, scoringResidents, sharesNeeds, oldPowerFor } from './puzzle.js';
 import { mapWiring, wiringEmpty, baseFrom, emptyWiring } from './wiring.js';
 import { residentExtras, structureResults, evaluateResidents } from './residents.js';
@@ -173,6 +173,14 @@ export function playScore(puzzle, layout, { preview = null, cache = new Map() } 
   }
   const lines = blocked.map((line) => ({ index: line.index, type: line.type, reason: line.reason, points: line.points }));
   return { valid: checked.valid, problems: checked.problems, details: checked.details || {}, score, evaluations, previews, ...(arcology ? { blocked: lines } : {}) };
+}
+
+// What a Daily sends: score and meters from one fresh scoring of the layout itself
+export function submissionOf(puzzle, layout, { cache = new Map() } = {}) {
+  const scored = playScore(puzzle, layout, { cache });
+  if (!scored.valid || !scored.score) return null;
+  const meters = Object.fromEntries(scored.evaluations.map((evaluation) => [evaluation.id, happiness(evaluation).segments]));
+  return { puzzleId: puzzle.id, layout, points: scored.score.points, percent: scored.score.percent, happiness: meters };
 }
 
 // Problems in the order a player should fix them

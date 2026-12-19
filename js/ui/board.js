@@ -37,7 +37,8 @@ export function boardName(row) {
 
 // Today's board in the results sheet
 // hooks: openProfile(tab), onPosted(game)
-export function setupBoard(api, { section, openProfile, onPosted = () => {}, onReward = () => {} }) {
+// submission(puzzle, layout): the payload scored again from that exact layout
+export function setupBoard(api, { section, openProfile, onPosted = () => {}, onReward = () => {}, submission = null }) {
   let pending = null;
   let shown = null;
   const title = node('h3', 'results-board-title', COPY.boardTitle);
@@ -97,7 +98,8 @@ export function setupBoard(api, { section, openProfile, onPosted = () => {}, onR
       return;
     }
     note.textContent = COPY.boardLoading;
-    const sent = await api.submit({ puzzleId, layout: report.layout, points: report.score.points, percent: report.score.percent, happiness: happinessOf(report) });
+    const fresh = submission ? await submission(game.puzzle, report.layout).catch(() => null) : null;
+    const sent = await api.submit(fresh || { puzzleId, layout: report.layout, points: report.score.points, percent: report.score.percent, happiness: happinessOf(report) });
     if (shown !== puzzleId) return;
     if (sent.ok && sent.data.reward) onReward(sent.data.reward, game);
     const message = sent.ok ? '' : sent.error === 'already-submitted' ? COPY.boardAlready : sent.error === 'not-today' ? COPY.boardClosed : sent.error === 'offline' ? COPY.boardOffline : COPY.boardRefused;
