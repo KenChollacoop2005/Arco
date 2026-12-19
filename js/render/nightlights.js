@@ -15,6 +15,11 @@ const POINT_COLOR = 0xffb86b; // point light colour
 const POINT_DUSK_SHARE = 0.35; // point light strength at dusk, share of night
 const POINT_LIFT_MM = 4; // point light sits above its lamps
 const POINT_DECAY = 2; // physical falloff
+const FIXTURE_COLOR = 0x3b3a37; // lamp bracket and post steel
+const PLATE_MM = [0.6, 2.2, 3]; // wall plate depth, width, height
+const ARM_MM = 0.6; // bracket arm thickness
+const POST_RADIUS_MM = 0.55; // roof lamp post radius
+const FIXTURE_BULB_MM = 1.2; // Lamp function bulb radius
 
 function poolTexture() {
   const size = POOL_TEXTURE_PX;
@@ -62,6 +67,8 @@ export function createNightLights(view, light) {
   const bulbOn = new THREE.MeshStandardMaterial({ color: BULB_COLOR, emissive: BULB_COLOR, emissiveIntensity: 0, roughness: 0.6, clippingPlanes: sectionPlanes });
   const bulbOff = new THREE.MeshStandardMaterial({ color: BULB_OFF_COLOR, roughness: 0.6, clippingPlanes: sectionPlanes });
   const cordMaterial = new THREE.LineBasicMaterial({ color: CORD_COLOR, clippingPlanes: sectionPlanes });
+  const fixtureMaterial = new THREE.MeshStandardMaterial({ color: FIXTURE_COLOR, roughness: 0.7, metalness: 0.2, clippingPlanes: sectionPlanes });
+  const fixtureBulb = new THREE.SphereGeometry(FIXTURE_BULB_MM, 10, 8);
   const points = [];
   let parts = [];
   let time = 'day';
@@ -70,7 +77,7 @@ export function createNightLights(view, light) {
   function clear() {
     for (const part of parts) {
       group.remove(part);
-      if (part.geometry !== poolGeometry && part.geometry !== bulbGeometry) part.geometry.dispose();
+      if (part.geometry !== poolGeometry && part.geometry !== bulbGeometry && part.geometry !== fixtureBulb) part.geometry.dispose();
       if (part.dispose) part.dispose();
     }
     parts = [];
@@ -79,6 +86,30 @@ export function createNightLights(view, light) {
   function add(part) {
     group.add(part);
     parts.push(part);
+  }
+
+  // A Lamp function's own light: wall plate, arm and bulb, or a short post on the roof
+  function addFixture(fixture) {
+    const bulb = new THREE.Mesh(fixtureBulb, bulbOn);
+    bulb.position.set(...fixture.bulb);
+    add(bulb);
+    if (fixture.kind === 'post') {
+      const height = fixture.bulb[2] - fixture.base[2];
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(POST_RADIUS_MM, POST_RADIUS_MM, height, 8), fixtureMaterial);
+      post.rotation.x = Math.PI / 2;
+      post.position.set(fixture.base[0], fixture.base[1], fixture.base[2] + height / 2);
+      add(post);
+      return;
+    }
+    const [dx, dy] = fixture.normal;
+    const across = dx !== 0;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(across ? PLATE_MM[0] : PLATE_MM[1], across ? PLATE_MM[1] : PLATE_MM[0], PLATE_MM[2]), fixtureMaterial);
+    plate.position.set(fixture.wall[0], fixture.wall[1], fixture.wall[2] + FIXTURE_BULB_MM);
+    add(plate);
+    const reach = Math.hypot(fixture.bulb[0] - fixture.wall[0], fixture.bulb[1] - fixture.wall[1]);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(across ? reach : ARM_MM, across ? ARM_MM : reach, ARM_MM), fixtureMaterial);
+    arm.position.set((fixture.wall[0] + fixture.bulb[0]) / 2, (fixture.wall[1] + fixture.bulb[1]) / 2, fixture.wall[2] + FIXTURE_BULB_MM + ARM_MM / 2);
+    add(arm);
   }
 
   // Real lights only off the light preset, made on first need
@@ -107,17 +138,21 @@ export function createNightLights(view, light) {
 
   return {
     group,
-    warm: [{ material: poolMaterial, kind: 'mesh' }, { material: bulbOn, kind: 'instanced' }, { material: bulbOff, kind: 'instanced' }, { material: cordMaterial, kind: 'lines' }],
+    warm: [{ material: poolMaterial, kind: 'mesh' }, { material: bulbOn, kind: 'instanced' }, { material: bulbOff, kind: 'instanced' }, { material: cordMaterial, kind: 'lines' }, { material: fixtureMaterial, kind: 'mesh' }],
     // plan from lightPlan in core/lights.js
     set(plan) {
       clear();
       lampSpots = [];
       if (plan) {
         for (const source of plan.sources) {
+          if (source.fixture) addFixture(source.fixture);
           if (!source.lit || source.base === null) continue;
-          lampSpots.push(new THREE.Vector3(...source.point));
+          // A fixture's pool falls under its bulb, a roof post's on the roof
+          const fixture = source.fixture || null;
+          const glow = fixture ? fixture.bulb : source.point;
+          lampSpots.push(new THREE.Vector3(...glow));
           const pool = new THREE.Mesh(poolGeometry, poolMaterial);
-          pool.position.set(source.point[0], source.point[1], source.base + POOL_LIFT_MM);
+          pool.position.set(glow[0], glow[1], (fixture && fixture.kind === 'post' ? fixture.base[2] : source.base) + POOL_LIFT_MM);
           pool.renderOrder = 1;
           add(pool);
         }

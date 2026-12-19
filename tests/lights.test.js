@@ -6,7 +6,7 @@ import { generate } from '../js/core/generator.js';
 import { powerRole } from '../js/core/power.js';
 import { planServices, portUse } from '../js/core/services.js';
 import { structureMounts } from '../js/core/mounts.js';
-import { lightDemand, lightPlan, windowLight, litCells } from '../js/core/lights.js';
+import { lightDemand, lightPlan, windowLight, litCells, lampFixture } from '../js/core/lights.js';
 import { variantKey } from '../js/core/grid.js';
 
 const part = (id, family, fp, h, x, y, z, extra = {}) => ({ ...normalizeVariant({ family, fp, h, seed: 3, mask: 15, roof: false, ...extra }), id, x, y, z, rot: 0 });
@@ -108,4 +108,24 @@ test('with decoration off there are no plain lines and string lights light nothi
     for (const instance of modules) if (!['lamppost', 'floodlight'].includes(instance.family)) assert.equal(plan.modules[instance.id].radius, 0, seed);
   }
   assert.ok(before > 0, 'the sandbox still hangs string lights');
+});
+
+// Ken, Run F1: the Lamp function gets a small lamp on the side facing the home camera
+test('a Lamp function piece gets a wall lamp on its open camera-facing side, a roof post when boxed in', () => {
+  const lamp = (extra) => ({ ...part(1, 'housing', '1x1', 2, 0, 0, 0), fx: { lamp: 1.5 }, ...extra });
+  const alone = lampFixture(lamp());
+  assert.equal(alone.kind, 'wall');
+  assert.deepEqual(alone.normal, [0, -1], 'the home camera looks from the minus y side');
+  assert.deepEqual(alone.wall, [12.5, 0, 2 * 25 - 6]);
+  assert.ok(alone.bulb[1] < 0, 'the bulb hangs out from the wall');
+  // That side covered at the top story: the next best open side
+  assert.deepEqual(lampFixture(lamp(), new Set(['0,-1,1'])).normal, [1, 0]);
+  const boxed = lampFixture(lamp(), new Set(['0,-1,1', '1,0,1', '-1,0,1', '0,1,1']));
+  assert.equal(boxed.kind, 'post');
+  assert.ok(boxed.bulb[2] > boxed.base[2]);
+  // The plan carries the fixture; the lit point that residents read stays on the top
+  const plan = lightPlan([lamp(), part(2, 'housing', '1x1', 2, 0, -1, 0)], null);
+  const source = plan.sources.find((entry) => entry.kind === 'lamp');
+  assert.deepEqual(source.point, [12.5, 12.5, 50]);
+  assert.deepEqual(source.fixture.normal, [1, 0], 'the neighbour on the camera side pushes it round');
 });

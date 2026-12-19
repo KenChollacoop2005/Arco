@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, LIGHT_DEMAND, LIGHT_RADIUS_CELLS, WINDOW_LIT_SHARE, FLICKER_SHARE, SCRAP_LAMP } from '../config.js';
+import { CELL_MM, STORY_MM, LIGHT_DEMAND, LIGHT_RADIUS_CELLS, WINDOW_LIT_SHARE, FLICKER_SHARE, SCRAP_LAMP, CAMERA_AZIMUTH_DEG } from '../config.js';
 import { isScrapLamp, fxOf } from './fx.js';
 import { instancePose, poseApply, cellInPlinth, instanceCells } from './grid.js';
 import { buildRecipe } from './recipes.js';
@@ -25,6 +25,34 @@ export function windowLight(share) {
 }
 
 // Top centre of a module in world mm, where a Lamp function's light sits
+const BRACKET_DROP_MM = 6; // wall lamp bulb this far under the piece top
+const BRACKET_REACH_MM = 3.5; // wall lamp arm length out from the cell edge
+const POST_LAMP_MM = 8; // roof post lamp height, used when every side is covered
+const SIDE_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]]; // the four cell sides
+const FACING = [Math.sin((CAMERA_AZIMUTH_DEG * Math.PI) / 180), -Math.cos((CAMERA_AZIMUTH_DEG * Math.PI) / 180)]; // ground direction toward the home camera
+
+// The Lamp function's fixture: a wall bracket on the open side that faces the home camera most, else a short roof post
+export function lampFixture(instance, taken = new Set()) {
+  const cells = instanceCells(instance);
+  const level = instance.z + instance.h - 1;
+  const own = new Set(cells.map(([x, y]) => `${x},${y}`));
+  let best = null;
+  for (const [x, y] of cells) {
+    for (const [dx, dy] of SIDE_STEPS) {
+      if (own.has(`${x + dx},${y + dy}`) || taken.has(`${x + dx},${y + dy},${level}`)) continue;
+      const score = dx * FACING[0] + dy * FACING[1] + ((x + 0.5) * FACING[0] + (y + 0.5) * FACING[1]) * 1e-3;
+      if (!best || score > best.score) best = { score, x, y, dx, dy };
+    }
+  }
+  const top = (instance.z + instance.h) * STORY_MM;
+  if (!best) {
+    const [x, y] = lampTop(instance);
+    return { kind: 'post', base: [x, y, top], bulb: [x, y, top + POST_LAMP_MM] };
+  }
+  const wall = [(best.x + 0.5 + best.dx / 2) * CELL_MM, (best.y + 0.5 + best.dy / 2) * CELL_MM, top - BRACKET_DROP_MM];
+  return { kind: 'wall', wall, normal: [best.dx, best.dy], bulb: [wall[0] + best.dx * BRACKET_REACH_MM, wall[1] + best.dy * BRACKET_REACH_MM, wall[2]] };
+}
+
 function lampTop(instance) {
   const cells = instanceCells(instance);
   const middle = (axis) => (cells.reduce((sum, cell) => sum + cell[axis], 0) / cells.length + 0.5) * CELL_MM;
@@ -75,13 +103,16 @@ export function lightPlan(modules, services) {
   const perModule = {};
   const sources = [];
   const beacons = [];
+  // Cells held at each level, so a wall lamp never sits inside a neighbour
+  const taken = new Set();
+  for (const instance of modules) for (const [x, y] of instanceCells(instance)) for (let level = instance.z; level < instance.z + instance.h; level++) taken.add(`${x},${y},${level}`);
   for (const instance of modules) {
     const share = shares.get(instance.id);
     const radius = lightRadius(instance);
     perModule[instance.id] = { share, window: windowLight(share), radius: LIGHT_FAMILIES.includes(instance.family) ? radius : 0 };
     // A Lamp module function: one light on the piece's top, no power needed (Arcology)
     const lamp = fxOf(instance).lamp;
-    if (lamp > 0) sources.push({ module: instance.id, kind: 'lamp', point: lampTop(instance), base: instance.z * STORY_MM, radius: lamp, lit: true });
+    if (lamp > 0) sources.push({ module: instance.id, kind: 'lamp', point: lampTop(instance), base: instance.z * STORY_MM, radius: lamp, lit: true, fixture: lampFixture(instance, taken) });
     if (!LIGHT_FAMILIES.includes(instance.family) && !instance.bc) continue;
     const points = lampPoints(instance);
     for (const point of points.lamps) sources.push({ module: instance.id, kind: instance.family, point, base: instance.z * STORY_MM, radius, lit: share > 0 });
