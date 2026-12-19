@@ -13,7 +13,7 @@ function node(tag, className, text) {
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
 const COLLAPSED_KEY = 'arco.perks.collapsed'; // remembers the Active perks panel closed
-const PERK_LINES_SHOWN = 4; // the list scrolls inside itself past this many
+const PERK_LINES_SHOWN = 5; // the list scrolls inside itself past this many
 
 // One tidy line: the perk name in bold, from whom, and its value; a muted note after; tier: its rule colour
 function perkLine({ name, source, value = '', note = '', tier = 'piece', onPick = null }) {
@@ -67,7 +67,7 @@ function pieceLines(effects, moduleOf) {
 }
 
 // At most PERK_LINES_SHOWN lines show, then the list scrolls inside itself
-function capLines(list) {
+export function capLines(list) {
   const lines = list.children;
   list.style.maxHeight = '';
   const height = lines.length > PERK_LINES_SHOWN ? lines[PERK_LINES_SHOWN].offsetTop - lines[0].offsetTop : 0;

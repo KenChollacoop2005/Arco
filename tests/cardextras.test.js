@@ -161,8 +161,8 @@ test('Active perks: open by default with a toggle; each line has its perk name i
   globalThis.localStorage = saved;
 });
 
-// Ken, Run T6C: a resident's perk line selects them as their drawer card does; at most 4 lines, then the list scrolls
-test('Active perks: a resident line picks that resident by click or Enter; the list caps at four lines', async () => {
+// Ken, Run T6C: a resident's perk line selects them as their drawer card does; the list scrolls past its cap (5 since Run F1)
+test('Active perks: a resident line picks that resident by click or Enter; the list scrolls past its cap', async () => {
   const { renderActivePerks } = await import('../js/ui/perkpanel.js');
   const panel = document.createElement('div');
   const ids = ['siphon', 'hermit', 'pipefitter', 'host', 'lucky'];
@@ -179,6 +179,28 @@ test('Active perks: a resident line picks that resident by click or Enter; the l
   assert.equal(lines[0].getAttribute('role'), 'button');
   assert.ok(css.includes('.perk-lines.is-capped { overflow-y: auto;'), 'the capped list scrolls inside itself');
   assert.ok(!/\.arcology-perks \{[^}]*overflow-y/.test(css), 'the panel itself does not scroll');
+});
+
+// Ken, Run F1: five perk lines show, the sixth starts the inner scroll
+test('Active perks: the list shows at most five lines', async () => {
+  const { capLines } = await import('../js/ui/perkpanel.js');
+  const listOf = (count) => {
+    const list = document.createElement('ul');
+    for (let index = 0; index < count; index++) {
+      const line = document.createElement('li');
+      line.offsetTop = index * 24;
+      list.append(line);
+    }
+    return list;
+  };
+  const five = listOf(5);
+  capLines(five);
+  assert.equal(five.style.maxHeight, '');
+  assert.equal(five.classList.contains('is-capped'), false);
+  const seven = listOf(7);
+  capLines(seven);
+  assert.equal(seven.style.maxHeight, '120px');
+  assert.equal(seven.classList.contains('is-capped'), true);
 });
 
 // Ken, Run F4F: the perk symbol takes the colour of its perk's tier

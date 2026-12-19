@@ -1242,10 +1242,10 @@ arcology = setupArcology(app, {
   flows: () => (app.analysis ? app.analysis.flows : null),
   // The filed plans scored apart from the plan on show
   scoreLayout: (puzzle, layout) => scorer.call({ kind: 'puzzle', puzzle, layout }),
-  // A name in the unfiled list acts as a press on that resident's card
+  // A name in the unfiled list or a perk line acts as a press on that resident's drawer card
   pressResident: (id) => {
     const record = residents.list().find((entry) => entry.id === id);
-    if (record) residentPanel.press(record);
+    if (record) residentPanel.reveal(record);
   },
   select: (id) => select(id, false),
   selected: selectedModule,

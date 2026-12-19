@@ -411,5 +411,14 @@ export function setupResidentPanel(app, residents, hooks) {
       pressed = id;
       renderBox();
     },
+    // A press from outside the drawer: it opens and scrolls to their card
+    reveal(record) {
+      box.open = true;
+      press(record);
+      requestAnimationFrame(() => {
+        const card = [...list.children].find((element) => element.dataset.id === String(record.id));
+        if (card) card.scrollIntoView({ block: 'nearest' });
+      });
+    },
   };
 }
