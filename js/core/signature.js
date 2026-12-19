@@ -285,6 +285,29 @@ export function signaturePath(name, looks) {
   return { d: shaped.map(line).join(''), press: press.join(''), box, hand, words };
 }
 
+const LETTER_TOP = -16; // lettering box top, signature units above the baseline
+const LETTER_BOTTOM = 8; // lettering box bottom, room for descenders
+
+// Plain lettering in a Hershey hand, every letter kept: {d, box}; for labels, not signatures
+export function letteredPath(text, font = 'quick') {
+  const strokes = [];
+  let x = 0;
+  for (const char of plain(text)) {
+    const shape = glyph(font, char);
+    for (const points of shape.strokes) strokes.push(points.map(([px, py]) => [x + px, py]));
+    x += shape.width;
+  }
+  const shaped = strokes.map((stroke) => smooth(stroke.map(([px, py]) => [px * FONT_SCALE, py * FONT_SCALE])));
+  const all = shaped.flat();
+  if (all.length === 0) return { d: '', box: [0, 0, 1, 1] };
+  const line = (points) => points.map(([px, py], index) => `${index ? 'L' : 'M'}${round(px)} ${round(py)}`).join('');
+  const xs = all.map((point) => point[0]);
+  const ys = all.map((point) => point[1]);
+  // One line height for every word, so names letter at one size
+  const box = [Math.min(...xs) - 1, LETTER_TOP, Math.max(...xs) - Math.min(...xs) + 2, LETTER_BOTTOM - LETTER_TOP].map(round);
+  return { d: shaped.map(line).join(''), box };
+}
+
 const PLAYER_JITTER = 1.2; // a quick hand's first letter, font units off the glyph
 const PLAYER_SLANT = [0.15, 0.35]; // the player's lean, x per unit of height
 const PLAYER_GAP = [1, 4]; // pen lift between the letter and the scrawl, font units

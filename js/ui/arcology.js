@@ -333,7 +333,7 @@ export function setupArcology(app, hooks) {
     const eras = stampPortEras(knownPart(plan, known), groups);
     const kept = eras.plan;
     const modules = withPlanLooks(layoutModules(test && test.stream ? { ...puzzle, stream: test.stream } : puzzle, planLayout(kept)), kept.pieces);
-    const newPlots = farm.load(modules, kept.pieces);
+    const newPlots = farm.load(modules, kept.pieces, kept.cd);
     const homes = recordsFor(kept);
     // A line on a port a neighbour covers comes out as the plan opens
     const checked = withoutCoveredLines(parseWiring(kept.wires) || emptyWiring(), modules);
@@ -369,7 +369,7 @@ export function setupArcology(app, hooks) {
       // Plots carry their id, slots and pause
       Object.assign(piece, farm.pieceFields(instance));
     }
-    return { pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS };
+    return { pieces, residents, wires: layout.wires || emptyWiring(), skins: { ...skins }, core: [...coreCell], ports: ARCOLOGY_PLAN_PORTS, ...farm.planFields() };
   }
 
   // The draft follows every change, a moment after the last one; taken now, so leaving the tab still saves it
@@ -989,7 +989,8 @@ export function setupArcology(app, hooks) {
   // Growth: pauses follow water, seedlings sprout; a change goes to the draft
   function growTick() {
     if (!here() || !data) return;
-    if (farm.tick(modulesNow(), hooks.flows ? hooks.flows() : null)) queueSave();
+    const grew = farm.tick(modulesNow(), hooks.flows ? hooks.flows() : null);
+    if (farm.noteConditions(modulesNow()) || grew) queueSave();
   }
   setInterval(growTick, GARDEN_TICK_MS);
 

@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.36 (Dec 19, 2026)
+
+- Garden mode has a new layout. The tools and inspector slide away; a seed tin on the left holds paper seed packets with tier, condition and name filters, and the Field Journal sits open on the right.
+- The journal shows the plot you are tending in its real shape, joined beds included, with every slot, the time left, the plot's conditions and why it is paused. Ribbons turn to Plants, Conditions and Discoveries.
+- The seed in hand shows as a bookmark on the journal. Click a packet or a planted slot in the journal to pick a seed up, click an empty slot to plant, right-click to clear.
+- Conditions are filled in once one of your plots has them.
+- The scene dims properly again in Garden mode and the plot you are tending stays lit.
+
 ## 0.4.35 (Dec 17, 2026)
 
 - Fixed: amenities placed in the Arcology had no water or power ports, so no line could reach them. Old and new copies now show their ports.

@@ -21,6 +21,7 @@ import { specialOf } from './specials.js';
 import { groupFunction, supplyNeeds, serviceCategory, assignServices } from './modfunctions.js';
 import { SV_WATER, SV_POWER, SV_RELAY } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
+import { cleanConditions } from './gardenbook.js';
 
 const PERCENT = 100; // perk rent shares are in percent
 
@@ -376,6 +377,8 @@ export function cleanPlan(raw) {
     skins: { ...skins },
     ...(core ? { core: [...core] } : {}),
     ...(Number.isInteger(raw.ports) && raw.ports >= ARCOLOGY_FIRST_PORTS && raw.ports <= ARCOLOGY_PLAN_PORTS ? { ports: raw.ports } : {}),
+    // Growth conditions the player has seen on a plot
+    ...(cleanConditions(raw.cd).length > 0 ? { cd: cleanConditions(raw.cd) } : {}),
   };
 }
 

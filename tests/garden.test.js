@@ -191,7 +191,7 @@ test('Garden mode: only plots answer, arrows step plots, the held seed stays, sl
   garden.enter(first.id);
   assert.equal(garden.click(999999, {}), true);
   assert.ok(garden.active(), 'a click on another piece does not leave');
-  const seedButton = document.body.querySelectorAll('.seed-item').find((element) => element.title.startsWith('Wheat'));
+  const seedButton = document.body.querySelectorAll('.seed-packet').find((element) => element.title.startsWith('Wheat'));
   seedButton.dispatch('keydown', { key: 'Enter', preventDefault() {} });
   assert.equal(garden.seed(), 'wheat');
   garden.click(first.id, aim(first, 1));
@@ -208,20 +208,28 @@ test('Garden mode: only plots answer, arrows step plots, the held seed stays, sl
   assert.equal(farm.slotAt(first.pid, 1), null);
   assert.deepEqual(calls.selected, [first.id, second.id, first.id], 'each plot in turn is selected and framed');
   key('Escape');
+  assert.equal(garden.seed(), null, 'the first Esc puts the seed down');
+  assert.equal(app.tool, 'garden');
+  key('Escape');
   assert.equal(app.tool, null);
   assert.equal(calls.homes, 1);
 });
 
-test('seed strip filters by tier and name and lists every known crop', () => {
+test('seed tin filters by tier and name and lists every known crop', () => {
   const { garden, farm, first } = gardenRig();
   farm.setCrops({ found: ['corn', 'tomato', 'saffron'].map((crop) => ({ crop, at: 1 })) });
   garden.enter(first.id);
-  const titles = () => document.body.querySelectorAll('.seed-list .seed-item').map((element) => element.title.split(',')[0]);
+  const titles = () => document.body.querySelectorAll('.tin-packets .seed-packet').map((element) => element.title.split(',')[0]);
+  const tierField = document.body.querySelector('.tin-filter select');
+  const chooseTier = (value) => {
+    tierField.value = value;
+    tierField.dispatch('change');
+  };
   assert.equal(titles().length, 6);
-  document.body.querySelectorAll('.seed-tier').find((element) => element.textContent === 'Tier 2').click();
+  chooseTier('2');
   assert.deepEqual(titles(), ['Corn', 'Tomato']);
-  document.body.querySelectorAll('.seed-tier')[0].click();
-  const find = document.body.querySelector('.seed-search');
+  chooseTier('0');
+  const find = document.body.querySelector('.tin-search');
   find.value = 'saf';
   find.dispatch('input');
   assert.deepEqual(titles(), ['Saffron']);

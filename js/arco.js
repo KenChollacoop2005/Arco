@@ -1280,11 +1280,15 @@ garden = setupGarden(app, {
   likedBy: (crop) => arcology.likedBy(crop),
   select: (id) => select(id, false),
   busy: () => builder.holding() || builder.carrying() || residentPanel.placing() !== null || lineTool.drawing(),
-  // Spotlight on: fades in on the plot's box; off: fades out, then restore runs
-  dim: (on, box, restore) => {
+  // Normal drawers slide off while tending
+  drawers: ['#leftColumn', '#rightColumn', '.legend', '#leftTab', '#rightTab'].map(query).filter(Boolean),
+  reducedMotion: () => reducedMotion,
+  // Spotlight on: fades in on the bed's box, its plinth pool to reach; off: fades out, then restore runs
+  dim: (on, box, restore, reach = 0) => {
     residentMarks.setShown(!on && app.mode !== 'drawing' && pinsOn());
     lineTool.render();
     if (box) box.getCenter(sharedUniforms.uFocusAt.value);
+    if (on) sharedUniforms.uFocusReach.value = reach;
     focusGoal = on ? 1 : 0;
     focusDone = on ? null : restore || null;
     view.requestRender();

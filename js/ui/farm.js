@@ -4,6 +4,7 @@ import { bridgeBeds, withBridgeFields } from '../core/archbridge.js';
 import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings } from '../core/garden.js';
 import { cropById, growthOf, stageOf, timeLeft, knownCrops, isStarter } from '../core/crops.js';
 import { plotFacts, matchAt, tryKey } from '../core/breeding.js';
+import { cleanConditions, withActive } from '../core/gardenbook.js';
 
 // Garden state in the browser: slots by plot id, planting, growth ticks, water pauses and "?" seedlings
 const RECENT_MAX = 6; // seeds kept in the recent row
@@ -16,6 +17,7 @@ export function createFarm(hooks = {}) {
   let crops = { found: [], tries: {} };
   const recent = [];
   const listeners = [];
+  let conditions = [];
 
   const now = () => Date.now() + offset;
   // Planted time: long ago when plants grow at once
@@ -36,8 +38,9 @@ export function createFarm(hooks = {}) {
   const newPlotId = (modules) => nextPlotId([...gardens.keys(), ...modules.map((instance) => instance.pid || 0)]);
 
   // Plot slots from a plan; plots from before farming get an id and empty slots. True when any id was new or a seedling settled
-  function load(modules, pieces) {
+  function load(modules, pieces, seen = []) {
     gardens.clear();
+    conditions = cleanConditions(seen);
     for (const piece of pieces) if (piece.pid !== undefined) gardens.set(piece.pid, { plot: (piece.plot || []).map((slot) => (slot ? { ...slot } : null)), pa: piece.pa ?? null });
     let added = false;
     for (const instance of modules) {
@@ -259,6 +262,16 @@ export function createFarm(hooks = {}) {
     plantsOf,
     now,
     recent: () => [...recent],
+    conditions: () => [...conditions],
+    // A condition is discovered once it is active on any plot; true when one is new
+    noteConditions(modules) {
+      const seen = withActive(conditions, plotFacts(modules.filter((instance) => isPlot(instance) && instance.pid !== undefined)));
+      if (seen === conditions) return false;
+      conditions = seen;
+      changed();
+      return true;
+    },
+    planFields: () => (conditions.length > 0 ? { cd: [...conditions] } : {}),
     known: () => [...knownSet()],
     found: () => crops.found,
     setCrops(next, serverNow) {

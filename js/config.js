@@ -826,13 +826,22 @@ export const PLANT_LIGHT_SHARE = 0.5; // share of plants the light preset draws
 export const LIGHT_ENCLOSED_SIDES = 3; // filled side cells at a plot's level that make it enclosed
 export const GARDEN_TICK_MS = 4000; // growth check while the Arcology is open
 export const GARDEN_FOCUS = {
-  restDim: 0.3, // how much darker pieces that are not plots get
+  restDim: 0.55, // how much darker pieces that are not plots get (45% left)
   restGrey: 0.5, // how much colour pieces that are not plots lose
-  plotDim: 0.1, // how much darker the other plots get
+  plotDim: 0.45, // how much darker the other plots get
   lift: 0.05, // how much brighter the focused plot gets
-  poolMm: [16, 70], // light pool round the focused plot: fully lit inside, gone past
+  poolSoftMm: 12, // plinth light pool: lit to the bed's reach, gone this far past
   fadeMs: 450, // fade in and out, matched to the camera glide
 }; // draft: Garden mode spotlight
+export const GARDEN_BOOK = {
+  turnMs: 300, // journal page turn, out and in
+  widthPx: 300, // book width before it is laid out
+  bookmarkPx: 70, // bookmark width
+  bookmarkSwapMs: 150, // old bookmark slides down, then the new pops up
+  sketchMs: 1500, // a new plant's sketch drawing itself
+  revealHoldMs: 2000, // the new plant's page stays this long after drawing
+  slideMs: 250, // drawers sliding off and on
+}; // draft: Garden mode drawers and Field Journal book
 export const TUTOR_FOCUS = {
   keep: 0.35, // share of each faded piece still drawn
   grey: 0.85, // how much colour faded pieces lose
@@ -1105,7 +1114,7 @@ export const SERVICE_NEEDS = {
 
 // Release
 export const ARCH_TRIES = { unit: [0, 0, 0], block: [2, 3, 4], mega: [1, 1, 2] }; // draft: arches the generator adds across gaps, by scale and density
-export const VERSION = "0.4.35"; // shown on the title stamp and the profile menu
+export const VERSION = "0.4.36"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card
 
 // Amenity colours by category, life layer only (render, never printed)

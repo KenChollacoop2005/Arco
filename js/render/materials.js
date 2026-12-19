@@ -76,6 +76,7 @@ export const sharedUniforms = {
   uGlow: { value: 0 },
   uFocus: { value: 0 },
   uFocusAt: { value: new THREE.Vector3() },
+  uFocusReach: { value: 0 },
   uTutor: { value: 0 },
   uTutorMin: { value: Array.from({ length: TUTOR_FOCUS.boxes }, () => new THREE.Vector3(1, 1, 1)) },
   uTutorMax: { value: Array.from({ length: TUTOR_FOCUS.boxes }, () => new THREE.Vector3(-1, -1, -1)) },
@@ -164,6 +165,7 @@ varying float vPanel;
 varying vec3 vWorld;
 uniform float uFocus;
 uniform vec3 uFocusAt;
+uniform float uFocusReach;
 uniform float uTutor;
 uniform vec3 uTutorMin[${TUTOR_FOCUS.boxes}];
 uniform vec3 uTutorMax[${TUTOR_FOCUS.boxes}];
@@ -220,17 +222,16 @@ if (vState > 4.5 && vState < 5.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${ORA
 if (vState > 5.5 && vState < 6.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREEN}, ${glsl(ROOM_MIX)});
 if (vState > 6.5 && vState < 7.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${GREY}, ${glsl(FULL_MIX)});
 if (vState > 10.5) diffuseColor.rgb = mix(diffuseColor.rgb, ${YELLOW}, ${glsl(TUTOR_FOCUS.ghostMix)} + ${glsl(TUTOR_FOCUS.ghostPulse)} * sin(uTime * ${glsl(2 * 3.141592653589793)} / ${glsl(TUTOR_FOCUS.pulseS)}));
-// Garden spotlight: the rest dims and greys, other plots dim less, a pool of light round the focused plot
+// Garden spotlight: the rest dims and greys, other plots dim less; the plinth keeps a pool of light under the bed
 if (uFocus > 0.0) {
   #ifdef ARCO_PLINTH
-  float focusRest = 1.0;
+  float focusRest = smoothstep(uFocusReach, uFocusReach + ${glsl(GARDEN_FOCUS.poolSoftMm)}, distance(vWorld.xy, uFocusAt.xy));
   float focusPlot = 0.0;
   #else
   float focusRest = step(8.5, vState) * step(vState, 9.5);
   float focusPlot = step(7.5, vState) * step(vState, 8.5);
   #endif
-  float focusPool = 1.0 - smoothstep(${glsl(GARDEN_FOCUS.poolMm[0])}, ${glsl(GARDEN_FOCUS.poolMm[1])}, distance(vWorld.xy, uFocusAt.xy));
-  float focusShade = uFocus * (1.0 - focusPool);
+  float focusShade = uFocus;
   float focusGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(focusGrey), focusRest * focusShade * ${glsl(GARDEN_FOCUS.restGrey)});
   diffuseColor.rgb *= 1.0 - focusShade * (focusRest * ${glsl(GARDEN_FOCUS.restDim)} + focusPlot * ${glsl(GARDEN_FOCUS.plotDim)});
