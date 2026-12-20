@@ -1,4 +1,4 @@
-import { groupCarried, jointGroups, moduleItems, archEnds, ARCH_FAMILIES } from './supports.js';
+import { groupCarried, jointGroups, moduleItems, archEnds, spanEnds, ARCH_FAMILIES, WALL_SPAN_FAMILIES } from './supports.js';
 import { streamReason } from './stream.js';
 import { MAX_MODULES, PLOT_TYPES } from '../config.js';
 import { basicSourceId } from './fx.js';
@@ -88,6 +88,21 @@ function hasTwoDocks(world, instance) {
   }
   return ends === 2;
 }
+
+// What holds each end of a span: a top under it, a wall at its level, or nothing
+export function spanHolds(world, instance) {
+  const cells = instanceCells(instance);
+  const supports = supportsUnder(world, instance);
+  return spanEnds(cells).map(({ end, past }) => {
+    const under = end.map((cell) => supports[cells.findIndex((own) => own[0] === cell[0] && own[1] === cell[1])]).find(Boolean);
+    if (under) return { kind: 'floor', id: under === 'plinth' ? null : under.id };
+    const wall = past.map(([cellX, cellY]) => moduleAt(world, cellX, cellY, instance.z)).find((other) => other && other.id !== instance.id && !isArch(other));
+    return wall ? { kind: 'wall', id: wall.id } : { kind: 'none', id: null };
+  });
+}
+
+// Arcology gantries: each end on a top below or against a wall at its own level
+const wallSpan = (instance, options) => !!options.arcology && WALL_SPAN_FAMILIES.includes(instance.family) && !isDocked(instance);
 
 export function hasTwoSupports(world, instance) {
   if (isDocked(instance)) return hasTwoDocks(world, instance);
@@ -329,7 +344,8 @@ export function checkPlacement(world, instance, options = {}) {
   if (docked && !overGap(world, instance)) return { ok: false, reason: GAP_REASON };
   // A module with nothing under it may hang in a support's rigid group
   const hangs = !STANDING_FAMILIES.includes(instance.family) && groupCarried([...world.modules.values()], instance, instanceCells);
-  if (!docked && !isArch(instance) && !supports.some(Boolean) && !hangs) return { ok: false, reason: 'No support below' };
+  const spanOk = wallSpan(instance, options) && spanHolds(world, instance).every((hold) => hold.kind !== 'none');
+  if (!docked && !isArch(instance) && !supports.some(Boolean) && !hangs && !spanOk) return { ok: false, reason: 'No support below' };
   // Roof pieces (never stackable) sit fully on tops; roofed buildings may still cantilever
   if (!docked && !family.stack && placementOf(instance) === 'Cap' && supports.some((support) => !support)) return { ok: false, reason: CAP_REASON };
   // Raised steps and ramps sit fully on a top
@@ -339,7 +355,7 @@ export function checkPlacement(world, instance, options = {}) {
       return { ok: false, reason: 'Nothing can sit on that part' };
     }
   }
-  if (!docked && placementOf(instance) === 'Spanning' && !hasTwoSupports(world, instance)) {
+  if (!docked && placementOf(instance) === 'Spanning' && !(wallSpan(instance, options) ? spanOk : hasTwoSupports(world, instance))) {
     return { ok: false, reason: 'Needs support at both ends' };
   }
   const top = worldHeight(world) + 1;

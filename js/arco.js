@@ -362,7 +362,7 @@ app.structureListeners.push(async (result, phase) => {
   app.selection = [];
   showInspector();
   drawing.update(result, null);
-  const checks = await checker.call({ modules: result.modules });
+  const checks = await checker.call({ modules: result.modules, options: { arcology: app.mode === 'arcology' } });
   if (app.structure !== result) return;
   app.checks = checks;
   showInspector();

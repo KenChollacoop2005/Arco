@@ -1500,6 +1500,9 @@ export const COPY = {
   serveSegTips: { base: 'One place', bonus: 'Bonus place', removed: 'Place taken away by its function' }, // draft
   whoServed: "Who's served ({count})", // draft: closed row under the serving bar
   cardCapacity: 'Serves up to {count}', // draft: card capacity number, for screen readers
+  gantryHolds: 'One end {first}, the other {second}.', // draft: status line while a gantry is held
+  gantryHold: { floor: 'rests on the {name}', wall: 'joins the {name} wall', none: 'has nothing to hold it' }, // draft
+  gantryPlinth: 'plinth', // draft
   serviceUnmet: { water: 'Needs water', power: 'Needs power', staff: 'Needs {count} residents nearby', ground: 'Needs a ground floor or terrace', open: 'Needs nothing built above it' },
   servedByLabel: 'Served by',
   serviceCategoryNames: { care: 'Care', food: 'Food', learning: 'Learning', leisure: 'Leisure', services: 'Services', spirit: 'Spirit' },

@@ -5,9 +5,13 @@ import { renderBuildCards, CATEGORY_COPY, pieceName } from './cards.js';
 import { confirmAt } from './confirm.js';
 import { letterOf, historyOf } from './keys.js';
 import { FAMILIES } from '../core/catalog.js';
-import { variantKey, cellInPlinth, footprintSize } from '../core/grid.js';
+import { variantKey, cellInPlinth, footprintSize, worldFromModules } from '../core/grid.js';
+import { spanHolds } from '../core/placement.js';
+import { WALL_SPAN_FAMILIES } from '../core/supports.js';
 import { CELL_MM, STORY_MM } from '../config.js';
 import { STATE_HIDDEN, STATE_NORMAL, STATE_SELECTED, STATE_HIGHLIGHT } from '../render/materials.js';
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const ALL = 'all'; // category filter value for every category
@@ -143,15 +147,32 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
     return levelShift === 0 ? found : build.ghostCell(picked.variant, found.instance.x, found.instance.y, turn, { level: found.instance.z, shift: levelShift });
   }
 
+  // A held Arcology gantry: light what each end rests on or hangs from, and say it
+  let holdLit = [];
+  function showHolds(ghost) {
+    const gantry = !!ghost && ghost.ok && app.mode === 'arcology' && WALL_SPAN_FAMILIES.includes(ghost.instance.family) && !!app.structure;
+    const rest = gantry ? app.structure.modules.filter((instance) => instance.id !== ghost.instance.id) : [];
+    const holds = gantry ? spanHolds(worldFromModules(rest), ghost.instance) : null;
+    const ids = holds ? holds.map((hold) => hold.id).filter((id) => id !== null) : [];
+    for (const id of holdLit) if (!ids.includes(id)) moduleView.setState(id, app.selection.includes(id) ? STATE_SELECTED : STATE_NORMAL);
+    for (const id of ids) moduleView.setState(id, STATE_HIGHLIGHT);
+    holdLit = ids;
+    if (!holds) return '';
+    const nameOf = (hold) => (hold.id === null ? COPY.gantryPlinth : FAMILIES[rest.find((instance) => instance.id === hold.id).family].label);
+    const [first, second] = holds.map((hold) => fill(COPY.gantryHold[hold.kind], { name: nameOf(hold) }));
+    return fill(COPY.gantryHolds, { first, second });
+  }
+
   function refreshGhost() {
     const ghost = active() && picked ? ghostAt(pointerEvent) : null;
     moduleView.setGhost(ghost ? ghost.instance : null, ghost ? !ghost.ok : false);
+    const holdText = showHolds(ghost);
     // A spot can change the variant (its roof), so its own mesh may not be built yet
     if (ghost && moduleView.hasPart && !moduleView.hasPart(ghost.instance)) {
       const held = picked;
       moduleView.prepare([ghost.instance]).then(() => picked === held && refreshGhost(), () => {});
     }
-    if (picked && active()) status.textContent = ghost && !ghost.ok ? ghost.reason : pickedText();
+    if (picked && active()) status.textContent = ghost && !ghost.ok ? ghost.reason : holdText || pickedText();
   }
 
   // Picking the pressed card again puts it down, unless keep is set
@@ -293,6 +314,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   canvas.addEventListener('pointerleave', () => {
     pointerEvent = null;
     if (active() && picked) moduleView.setGhost(null, false);
+    showHolds(null);
   });
   // A card dragged onto the plinth places where it is dropped
   canvas.addEventListener('dragover', (event) => {
@@ -304,6 +326,7 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
   canvas.addEventListener('dragleave', () => {
     pointerEvent = null;
     moduleView.setGhost(null, false);
+    showHolds(null);
   });
   canvas.addEventListener('drop', (event) => {
     event.preventDefault();

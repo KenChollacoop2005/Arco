@@ -1,4 +1,4 @@
-import { SUPPORT_FAMILIES, ARCH_FAMILIES, archEnds } from './supports.js';
+import { SUPPORT_FAMILIES, ARCH_FAMILIES, WALL_SPAN_FAMILIES, archEnds, spanEnds } from './supports.js';
 import { CELL_MM, STORY_MM, PLINTH_DIAMETER_CELLS, DOCK_LIP_MM } from '../config.js';
 import { hashString } from './rng.js';
 import { profileBoxes, profileClaims } from './profiles.js';
@@ -200,6 +200,8 @@ function bodyBlock(instance) {
     ...(SUPPORT_FAMILIES.includes(instance.family) ? { support: true } : {}),
     // An arch rests on nothing below, only on the modules at both ends
     ...(ARCH_FAMILIES.includes(instance.family) ? { bottoms: [], ends: archEnds(instanceCells(instance), instance.rot) } : {}),
+    // An undocked gantry end with nothing under it may hang on a wall (Arcology rule)
+    ...(WALL_SPAN_FAMILIES.includes(instance.family) && !instance.dock ? { spanEnds: spanEnds(instanceCells(instance)) } : {}),
   };
 }
 

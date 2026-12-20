@@ -18,11 +18,11 @@ export function fitStatus(gap, clearance) {
 }
 
 // Stability and placement for a module list, plain data out
-export function runChecks(modules) {
+export function runChecks(modules, options = {}) {
   const world = worldFromModules(modules);
   const bodies = modules.map(toBody);
   const stability = checkStability(bodies);
-  const problems = new Map(validateStructure(world, { freeSides: true }).map((problem) => [problem.id, problem.reason]));
+  const problems = new Map(validateStructure(world, { freeSides: true, arcology: !!options.arcology }).map((problem) => [problem.id, problem.reason]));
   const perModule = {};
   for (const body of bodies) {
     const entry = stability.modules.get(body.id);

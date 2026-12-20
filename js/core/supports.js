@@ -3,6 +3,18 @@ import { CELL_MM, STORY_MM } from '../config.js';
 export const SUPPORT_FAMILIES = ['support']; // families that spread what they carry
 export const GROUP_REACH = 1; // cells a group reaches past its support, so at most 3 by 3
 export const ARCH_FAMILIES = ['archway']; // spans carried by the modules at both ends
+export const WALL_SPAN_FAMILIES = ['gantry']; // Arcology spans whose ends may hang on a wall at their level
+
+// Both ends of a span along its long side: its end cells and the cells just past them
+export function spanEnds(cells) {
+  const extent = (axis) => Math.max(...cells.map((cell) => cell[axis])) - Math.min(...cells.map((cell) => cell[axis]));
+  const axis = extent(0) >= extent(1) ? 0 : 1;
+  const along = cells.map((cell) => cell[axis]);
+  return [[Math.min(...along), -1], [Math.max(...along), 1]].map(([value, step]) => {
+    const end = cells.filter((cell) => cell[axis] === value);
+    return { end, past: end.map(([cellX, cellY]) => (axis === 0 ? [cellX + step, cellY] : [cellX, cellY + step])) };
+  });
+}
 
 // Cells just past both ends of an arch, along its span
 export function archEnds(cells, rot) {
@@ -18,7 +30,11 @@ const holderAt = (items, arch, [cellX, cellY]) => items.find((item) => !item.end
 // Arches join the modules at both ends; a group's floors must sit under all its tops
 function withArches(items, groups) {
   const arches = items.filter((item) => item.ends);
-  if (arches.length === 0) return groups;
+  // A span end with nothing under it hangs on the module just past it
+  const rests = (item, [cellX, cellY]) => items.some((other) => other.id !== item.id && other.z1 === item.z0 && other.cells.some(([x, y]) => x === cellX && y === cellY));
+  const hung = items.filter((item) => item.spanEnds && item.z0 > 0).map((item) => [item, item.spanEnds.filter(({ end }) => !end.some((cell) => rests(item, cell))).map(({ past }) => past.map((cell) => holderAt(items, item, cell)).find(Boolean)).filter(Boolean)]).filter(([, held]) => held.length > 0);
+  if (arches.length === 0 && hung.length === 0) return groups;
+  const joined = new Set(hung.map(([item]) => item.id));
   const parent = new Map();
   const find = (id) => {
     while (parent.has(id) && parent.get(id) !== id) id = parent.get(id);
@@ -35,6 +51,7 @@ function withArches(items, groups) {
     const held = arch.ends.map((cell) => holderAt(items, arch, cell));
     if (held.every(Boolean)) spans.push([arch, held]);
   }
+  spans.push(...hung);
   for (const [arch, held] of spans) for (const item of held) join(arch.id, item.id);
   const byId = new Map(items.map((item) => [item.id, item]));
   const parts = new Map();
@@ -51,12 +68,12 @@ function withArches(items, groups) {
     const floor = Math.max(...own.map((item) => item.z0));
     const roof = Math.min(...own.map((item) => item.z1));
     // A member lower than the arch's floor would load the group from below: its support groups stand alone
-    if (own.some((item) => item.ends) && floor >= roof) {
+    if (own.some((item) => item.ends || joined.has(item.id)) && floor >= roof) {
       merged.push(...groups.filter((group) => members.includes(group.members[0])));
       continue;
     }
     const support = members.map((id) => carried.get(id)).find((id) => id !== undefined);
-    merged.push({ support: support === undefined ? null : support, members, arched: own.some((item) => item.ends) });
+    merged.push({ support: support === undefined ? null : support, members, arched: own.some((item) => item.ends || joined.has(item.id)) });
   }
   return merged.sort((first, second) => first.members[0] - second.members[0]);
 }
@@ -102,6 +119,7 @@ export const moduleItems = (modules, cellsOf) => modules.map((instance) => {
   const cells = cellsOf(instance);
   const item = { id: instance.id, cells, z0: instance.z, z1: instance.z + instance.h, support: SUPPORT_FAMILIES.includes(instance.family) };
   if (ARCH_FAMILIES.includes(instance.family)) item.ends = archEnds(cells, instance.rot);
+  if (WALL_SPAN_FAMILIES.includes(instance.family) && !instance.dock) item.spanEnds = spanEnds(cells);
   return item;
 });
 
@@ -113,6 +131,7 @@ export const bodyItems = (bodies) => bodies.map((body) => ({
   z1: Math.round(body.z1 / STORY_MM),
   support: !!body.support,
   ...(body.ends ? { ends: body.ends } : {}),
+  ...(body.spanEnds ? { spanEnds: body.spanEnds } : {}),
 }));
 
 // True when a module would hang as a member of a support's group
