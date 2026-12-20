@@ -31,12 +31,14 @@ const MAX_PIXEL_RATIO = 2; // render scale cap
 const span = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
 const ease = (share) => share * share * (3 - 2 * share);
 
-// One figure as bone groups under a root, with its near hand's rest point
-function walker(figure, side) {
+const RIGHT_HAND = 'handL'; // the figure's own right hand (it faces -y)
+
+// One figure as bone groups under a root, with its right hand's rest point
+function walker(figure) {
   const root = new THREE.Group();
   const bones = figureBones(figure);
   for (const group of Object.values(bones)) root.add(group);
-  const hand = side < 0 ? 'handL' : 'handR';
+  const hand = RIGHT_HAND;
   return { root, bones, hand, rest: new THREE.Vector3(...figure.joints[hand]), height: figure.heightMm };
 }
 
@@ -51,8 +53,8 @@ export function createMoveInView(canvas, { left, right }) {
   const key = new THREE.DirectionalLight(0xfffaf2, KEY_INTENSITY);
   key.position.set(-0.5, -0.9, 0.8);
   scene.add(fill, key);
-  // Player from the left, resident from the right; near hands face the camera
-  const people = [walker(left, -1), walker(right, 1)];
+  // Player from the left, resident from the right; both dap with the right hand
+  const people = [walker(left), walker(right)];
   const height = Math.max(people[0].height, people[1].height);
   for (const person of people) scene.add(person.root);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, height * 40);
