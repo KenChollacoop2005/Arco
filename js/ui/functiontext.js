@@ -61,5 +61,13 @@ export function emptyBar(family, rarity, fn = null, fp = '1x1') {
 // Lines an owned piece shows: an amenity's summary, then its function or a utility's boost; Plain pieces show only the summary
 export const ownedLines = (fn, family, rarity, special = null, fp = '1x1') => [amenityLine(family, rarity, fn, fp), functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity))].filter(Boolean).map((text) => ({ text }));
 
-// Card lines: the short amenity summary, then the function name or its whole line
-export const cardLines = (fn, family, rarity, special = null, fp = '1x1', whole = false) => [amenityLine(family, rarity, fn, fp, true), whole ? functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity)) : shortLine(fn, family, rarity, special)].filter(Boolean);
+// Card facts: category tag, capacity, a short function chip; the full sentences go in the tooltip
+export function cardFacts(fn, family, rarity, special = null, fp = '1x1') {
+  const category = serviceCategory(family);
+  return {
+    category, categoryName: category ? COPY.serviceCategoryNames[category] : '',
+    capacity: category ? serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn }) : null,
+    chip: shortLine(fn, family, rarity, special),
+    tip: infoLines(fn, family, rarity, special, fp).join('\n'),
+  };
+}

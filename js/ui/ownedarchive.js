@@ -9,9 +9,9 @@ import { rarityTag } from './residentcard.js';
 import { later, motion } from './motionclock.js';
 import { createRevealProps } from '../render/revealprops.js';
 import { makeThumb } from './collection.js';
-import { footprintText } from './cards.js';
+import { footprintText, factsRow } from './cards.js';
 import { pieceFunction, pieceExtras } from '../core/piecefacts.js';
-import { cardLines, infoLines, emptyBar } from './functiontext.js';
+import { cardFacts, infoLines, emptyBar } from './functiontext.js';
 import { variantKey } from '../core/grid.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
@@ -41,11 +41,13 @@ export function pieceCard(piece, onPress, thumb = '') {
   image.alt = '';
   if (thumb) image.src = thumb;
   card.append(image, node('strong', 'card-name', pieceName(piece)), node('small', 'card-size', variant ? footprintText(variant) : piece.fp), rarityTag(rarity));
-  // Arcology function or a utility's boost, one line; Plain shows nothing
-  for (const text of cardLines(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp, true)) card.append(node('small', 'card-fn', text));
+  // Category, capacity and function chip; the full sentences live in the tooltip and the inspector
+  const facts = cardFacts(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp);
+  const row = factsRow(facts);
+  if (row) card.append(row);
   // A quirk would push the tag about, so it lives in the tooltip
   const quirk = quirkOf(piece);
-  card.title = quirk ? `${pieceName(piece)}, ${COPY.quirkNames[quirk] || quirk}` : pieceName(piece);
+  card.title = [quirk ? `${pieceName(piece)}, ${COPY.quirkNames[quirk] || quirk}` : pieceName(piece), facts.tip].filter(Boolean).join('\n');
   card.addEventListener('click', () => onPress(piece));
   card.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;

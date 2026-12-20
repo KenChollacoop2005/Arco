@@ -27,6 +27,24 @@ export function footprintText(variant) {
 
 // Count as shown on a card: infinite in the sandbox
 export const countText = (count) => (count === Infinity ? '∞' : String(count));
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+
+// Owned piece facts on a card: category tag, capacity with a person icon, function chip
+export function factsRow(facts) {
+  const row = document.createElement('span');
+  row.className = 'card-facts';
+  const part = (className, text) => {
+    const item = document.createElement('span');
+    item.className = className;
+    item.textContent = text;
+    row.append(item);
+    return item;
+  };
+  if (facts.category) part('card-cat', facts.categoryName).dataset.category = facts.category;
+  if (facts.capacity !== null) part('card-cap', String(facts.capacity)).setAttribute('aria-label', fill(COPY.cardCapacity, { count: facts.capacity }));
+  if (facts.chip) part('card-chip', facts.chip);
+  return row.children.length > 0 ? row : null;
+}
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -73,7 +91,9 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
     card.title = `${categoryLabel(family)}, ${family.group}`;
     card.append(node('span', 'card-count', entry.countLabel || countText(count)));
     if (entry.note) card.append(node('span', 'card-note', entry.note));
-    if (entry.fnLine) card.append(node('span', 'card-fn', entry.fnLine));
+    const facts = entry.facts ? factsRow(entry.facts) : null;
+    if (facts) card.append(facts);
+    if (entry.facts && entry.facts.tip) card.title += `\n${entry.facts.tip}`;
     // A piece the Field Journal has not opened yet: a padlock in the corner, when it opens in the tooltip
     if (entry.locked) {
       card.classList.add('is-locked');

@@ -61,3 +61,24 @@ test('serving bar: filled places, rent, a closed Who\'s served list whose names 
   assert.equal(off.querySelector('.serve-unmet').textContent, COPY.serviceUnmet.water);
   assert.equal(off.querySelector('.serve-who'), null);
 });
+
+test('card facts: a category tag, capacity and a short function chip; the full sentences only in the tooltip', async () => {
+  const { cardFacts } = await import('../js/ui/functiontext.js');
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { factsRow } = await import('../js/ui/cards.js');
+  const facts = cardFacts('community', 'canteen', 'common', null, '1x1');
+  assert.equal(facts.category, 'food');
+  assert.equal(facts.capacity, 1, 'Community serves one fewer than a Common 2');
+  assert.equal(facts.chip, COPY.moduleFunctionNames.community);
+  assert.ok(facts.tip.includes(COPY.moduleFunctionLines.community), 'the whole sentence goes in the tooltip');
+  const row = factsRow(facts);
+  assert.deepEqual(row.children.map((child) => child.className), ['card-cat', 'card-cap', 'card-chip']);
+  assert.equal(row.querySelector('.card-cat').dataset.category, 'food');
+  assert.equal(row.querySelector('.card-cap').textContent, '1');
+  const well = cardFacts(null, 'well', 'rare', null, '1x1');
+  assert.equal(well.category, null);
+  assert.equal(well.capacity, null);
+  assert.ok(well.chip.length > 0 && well.chip.length < 24, 'a utility shows its short boost');
+  assert.equal(factsRow(cardFacts(null, 'housing', 'common')), null, 'a Plain piece shows nothing');
+});
