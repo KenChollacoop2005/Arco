@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { SERVICE_CAPACITY, SERVICE_FARM_BONUS } from '../js/config.js';
 import { capacityParts, barSegments, serviceCapacity } from '../js/core/modfunctions.js';
 import { infoLines, emptyBar } from '../js/ui/functiontext.js';
@@ -81,4 +82,18 @@ test('card facts: a category tag, capacity and a short function chip; the full s
   assert.equal(well.capacity, null);
   assert.ok(well.chip.length > 0 && well.chip.length < 24, 'a utility shows its short boost');
   assert.equal(factsRow(cardFacts(null, 'housing', 'common')), null, 'a Plain piece shows nothing');
+});
+
+test('housing preference: a chip with a house on resident cards, in the ID card wants list and on the Works Permit', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { preferenceChip } = await import('../js/ui/residentview.js');
+  const full = preferenceChip('studios');
+  assert.equal(full.className, 'pref-chip');
+  assert.equal(full.querySelector('.pref-chip-text').textContent, 'Prefers a studio');
+  assert.equal(preferenceChip('studios', true).querySelector('.pref-chip-text').textContent, COPY.perkPreferenceShort.studios);
+  const source = (file) => readFileSync(new URL(`../js/ui/${file}`, import.meta.url), 'utf8');
+  assert.ok(source('residentview.js').includes("row.append(preferenceChip(prefersOf(record), true))"), 'tray cards');
+  assert.ok(source('residentcard.js').includes("item.append(preferenceChip(prefers))"), 'ID card wants list');
+  assert.ok(source('residentcard.js').includes("main.append(preferenceChip(perks.prefers))"), 'Works Permit');
 });

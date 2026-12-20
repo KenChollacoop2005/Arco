@@ -1,10 +1,10 @@
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
-import { traitText, traitDetail, traitIcon, perkTier, withReason } from './residentview.js';
+import { traitText, traitDetail, traitIcon, perkTier, withReason, preferenceChip } from './residentview.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentSpec, collectedText } from '../core/residentcard.js';
 import { residentId, noticeSpot, SIGN_INKS, NOTICE_OVERLAP, NOTICE_SIZE, NOTICE_VIEW } from '../core/residentid.js';
-import { perkName, perkLine, perkDownside, perkRolls, preferenceLine } from './perktext.js';
+import { perkName, perkLine, perkDownside, perkRolls } from './perktext.js';
 import { sexOfName } from '../core/names.js';
 import { avatarFigureEl } from './profilepage.js';
 import { makeResidentFigure, figureKey } from '../core/figure.js';
@@ -74,6 +74,13 @@ function personality(record, nameOf) {
     column.append(block);
   };
   group('want', COPY.residentWants, record.wants);
+  // Housing preference: a chip in the wants list
+  const prefers = record.perks && record.perks.prefers;
+  if (prefers) {
+    const item = node('li', 'id-card-trait is-prefer');
+    item.append(preferenceChip(prefers));
+    column.lastChild.querySelector('.id-card-trait-list').append(item);
+  }
   group('hate', COPY.residentHates, record.hates);
   if (record.dream) group('dream', COPY.residentDream, [record.dream]);
   return column;
@@ -366,7 +373,7 @@ function permitCard(record, origin, id, perks) {
     list.append(item);
   }
   main.append(list);
-  if (perks.prefers) main.append(node('p', 'permit-prefers', preferenceLine(perks.prefers)));
+  if (perks.prefers) main.append(preferenceChip(perks.prefers));
   const body = node('div', 'permit-body');
   body.append(side, main);
   const foot = node('footer', 'permit-foot');

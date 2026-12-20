@@ -24,6 +24,7 @@ const ICON_PATHS = {
   dream: { shape: 'M8 1.2l2 4.3l4.7 0.6l-3.4 3.3l0.8 4.7L8 11.9l-4.1 2.2l0.8-4.7L1.3 6.1L6 5.5z', mark: '' },
   perk: { shape: 'M8 1.3l5.8 3.35v6.7L8 14.7l-5.8-3.35v-6.7z', mark: 'M8 5.4v5.2M5.4 8h5.2' },
   home: { shape: 'M8 1.6L1.4 7.4h2v7h9.2v-7h2z', mark: 'M6.5 14.4v-4.2h3v4.2' },
+  prefer: { shape: 'M8 1.6L1.4 7.4h2v7h9.2v-7h2z', mark: 'M6.5 14.4v-4.2h3v4.2' },
 };
 
 // Perks of a record away from the Arcology: rolled, never at work
@@ -92,6 +93,16 @@ export function traitIcon(kind, solid, label) {
   return svg;
 }
 
+// Housing preference chip: a small house and the type; short on tray cards
+export function preferenceChip(prefers, short = false) {
+  const label = fill(COPY.perkPreferenceLine, { type: COPY.perkPreference[prefers] || prefers });
+  const chip = node('span', 'pref-chip');
+  chip.title = label;
+  chip.append(traitIcon('prefer', false, label), node('span', 'pref-chip-text', short ? COPY.perkPreferenceShort[prefers] || prefers : label));
+  return chip;
+}
+const prefersOf = (record) => (record.perks && record.perks.prefers ? record.perks.prefers : null);
+
 // A perk's symbol in its tier's colour
 function perkIcon(perk) {
   const icon = traitIcon('perk', perk.active, perkLabel(perk));
@@ -112,6 +123,7 @@ function iconRow(record, evaluation, nameOf, perks = []) {
     row.append(traitIcon('hate', !placed || triggered, traitText('hate', trait, nameOf)));
   });
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
+  if (prefersOf(record)) row.append(preferenceChip(prefersOf(record), true));
   for (const perk of perks) row.append(perkIcon(perk));
   return row;
 }

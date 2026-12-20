@@ -40,5 +40,3 @@ export function temperamentLines(temperament, revealed) {
   return { word: COPY.temperamentWords[temperament], rule: revealed ? COPY.temperamentRules[temperament] : COPY.temperamentHidden };
 }
 
-// Housing preference line, or empty
-export const preferenceLine = (prefers) => (prefers ? fill(COPY.perkPreferenceLine, { type: COPY.perkPreference[prefers] || prefers }) : '');

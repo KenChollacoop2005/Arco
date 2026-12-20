@@ -841,6 +841,12 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .permit-perk-text, .permit-facts dd { text-shadow: 0 0 3px var(--permit-face); }
 .permit-perk-down { color: #7d2f1f; }
 .permit-prefers { color: #3b5352; font-size: 11.5px; }
+.pref-chip { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px 0 3px; border: 1px solid var(--ink); border-radius: 2px; background: var(--paper); color: var(--ink); font: 10px/1.5 var(--font-mono); white-space: nowrap; } /* housing preference, Run F2 */
+.pref-chip .trait-icon { width: 11px; height: 11px; }
+.trait-prefer { --icon: var(--ink); }
+.trait-icons .pref-chip { margin-left: 3px; padding: 0 3px 0 2px; font-size: 9px; }
+.id-card-trait.is-prefer { display: block; }
+.permit-main > .pref-chip { justify-self: start; align-self: start; margin-top: 4px; font-size: 11px; }
 /* Roll meter: where a rolled value sits in its catalogue range */
 .permit-roll { display: grid; gap: 3px; margin-top: 3px; }
 .permit-roll-track { position: relative; max-width: 170px; height: 3px; border-radius: 2px; background: rgba(31, 79, 77, 0.22); }
