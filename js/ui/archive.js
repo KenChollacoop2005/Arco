@@ -155,12 +155,12 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
     showroom.setActive(mode === 'collection');
     if (mode === 'collection' && query('#archive').dataset.shown !== 'resident') show(shownEntry());
   });
-  // An owned piece on the showroom plinth; saved design actions stay off
-  async function showPiece(variant) {
+  // An owned piece on the showroom plinth with its function lines; saved design actions stay off
+  async function showPiece(variant, pieceLines = null) {
     shownKey = '';
     for (const id of ['#archivePlace', '#archiveStl', '#archiveDelete', '#archiveSkin']) query(id).disabled = true;
     query('#archiveSkinPick').hidden = true;
-    inspector.render({ printOf: () => null, socketsOf: () => null, fit: app.fit }, variant);
+    inspector.render({ printOf: () => null, socketsOf: () => null, fit: app.fit, pieceLines }, variant);
     render();
     if (app.mode !== 'collection') return;
     await moduleView.prepare([variant]);

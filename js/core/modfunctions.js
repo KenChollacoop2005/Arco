@@ -74,6 +74,20 @@ export function serviceCapacity({ rarity, cells = 1, fn = null, farmNear = false
   return Math.max(0, base + functionValue(fn, 'capacity') + farm);
 }
 
+// Capacity split for the serving bar: base, bonus (function, farm) and base removed by a function
+export function capacityParts(options) {
+  const base = serviceCapacity({ ...options, fn: null, farmNear: false });
+  const change = functionValue(options.fn, 'capacity');
+  const farm = options.category === 'food' && options.farmNear ? SERVICE_FARM_BONUS : 0;
+  return { base, bonus: Math.max(0, change) + farm, removed: Math.min(base, Math.max(0, -change)) };
+}
+
+// Serving bar segments: live base, then bonus, then crossed-out; served ones filled from the start
+export function barSegments(parts, served = 0) {
+  const live = [...Array(parts.base - parts.removed).fill('base'), ...Array(parts.bonus).fill('bonus')];
+  return [...live.map((kind, index) => ({ kind, filled: index < served })), ...Array(parts.removed).fill(null).map(() => ({ kind: 'removed', filled: false }))];
+}
+
 // Units an amenity draws of one utility: per footprint cell, the function's own demand or the default
 export function serviceDemand(family, fn, need, cells = 1) {
   if (!supplyNeeds(family).includes(need)) return 0;
@@ -129,7 +143,8 @@ export function assignServices({ amenities, homes, modules, supplied = () => fal
     const farmNear = modules.some((other) => SERVICE_FARM_FAMILIES.includes(other.family) && cellDistance(instance, other) <= SERVICE_FARM_CELLS);
     const capacity = serviceCapacity({ rarity, cells: instanceCells(instance).length, fn, farmNear, category });
     const reason = workingReason(instance, rarity, ctx);
-    const entry = { category, family: instance.family, served: [], capacity, rent: 0, reason };
+    const parts = capacityParts({ rarity, cells: instanceCells(instance).length, fn, farmNear, category });
+    const entry = { category, family: instance.family, served: [], capacity, parts, rent: 0, reason };
     out.amenities[instance.id] = entry;
     if (reason) continue;
     const used = taken.get(category);

@@ -20,6 +20,7 @@ import { rolesOf } from '../core/water.js';
 import { powerRole } from '../core/power.js';
 import { NO_SCALE, shownUnits, exactUnits } from '../core/units.js';
 import { wantedSupply } from '../core/residents.js';
+import { serveBar } from './servebar.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
@@ -389,6 +390,8 @@ function printLines(list, print) {
 // prefix keeps drawer states apart per place
 export function createInspector(body, prefix = 'arco.inspector', { fresh = () => false } = {}) {
   const held = new Map();
+  // One function line: text, an unmet requirement in red, or a serving bar
+  const fnLine = (line, hover) => (line.bar ? serveBar(line.bar, hover) : node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', typeof line === 'string' ? line : line.text));
   let heldFor = null;
   function drawer(name, title, fallback = 'closed', parent = body) {
     const section = node('details', 'drawer');
@@ -577,7 +580,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const tag = node('span', 'rarity-tag', preview.rarityName);
     tag.dataset.rarity = preview.rarity;
     top.append(node('p', 'inspector-name', preview.name), tag, node('p', 'inspector-sub', preview.cost));
-    for (const line of preview.lines) top.append(node('p', 'inspector-fn', line));
+    for (const line of preview.lines) top.append(fnLine(line));
     body.append(top);
   }
 
@@ -588,7 +591,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const bridge = bridgeLine(state.structure, variant);
     if (bridge) body.querySelector('.inspector-head').append(bridge);
     // Arcology function, boost and service lines; an unmet requirement in red
-    for (const line of state.pieceLines || []) body.querySelector('.inspector-head').append(node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', line.text));
+    for (const line of state.pieceLines || []) body.querySelector('.inspector-head').append(fnLine(line, state.serveHover));
     const plot = placed && state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
     needsDrawer(state, variant, placed);
@@ -678,7 +681,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const bridge = tidy ? bridgeLine(state.structure, variant) : null;
     if (bridge) top.append(bridge);
     // Arcology function, boost and service lines; an unmet requirement in red
-    for (const line of state.pieceLines || []) top.append(node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', line.text));
+    for (const line of state.pieceLines || []) top.append(fnLine(line, state.serveHover));
     body.append(top);
     const plot = state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);

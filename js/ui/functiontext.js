@@ -1,5 +1,5 @@
 import { MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_STAFF, SERVICE_RENT, SERVICE_NEEDS } from '../config.js';
-import { functionValue, utilityBoost, serviceCategory, serviceRange, serviceCapacity } from '../core/modfunctions.js';
+import { functionValue, utilityBoost, serviceCategory, serviceRange, serviceCapacity, capacityParts } from '../core/modfunctions.js';
 import { FOOTPRINTS } from '../core/grid.js';
 import { COPY } from './copy.js';
 
@@ -46,6 +46,16 @@ export function needsLine(family) {
   if (!needs) return '';
   if (needs.length === 0) return COPY.needsNothing;
   return fill(COPY.needsLine, { list: needs.map((need) => fill(COPY.needsWords[need], { count: SERVICE_STAFF })).join(COPY.needsAnd) });
+}
+
+// Info lines of an owned piece: amenity summary, function or boost, what it needs
+export const infoLines = (fn, family, rarity, special = null, fp = '1x1') => [amenityLine(family, rarity, fn, fp), functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity)), needsLine(family)].filter(Boolean);
+
+// An amenity's serving bar with nobody served yet, or null
+export function emptyBar(family, rarity, fn = null, fp = '1x1') {
+  const category = serviceCategory(family);
+  if (!category) return null;
+  return { category, parts: capacityParts({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn, category }), served: null, rent: 0 };
 }
 
 // Lines an owned piece shows: an amenity's summary, then its function or a utility's boost; Plain pieces show only the summary

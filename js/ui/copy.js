@@ -1496,6 +1496,9 @@ export const COPY = {
   utilityBoostLine: '{percent}% more {stat}',
   utilityStats: { water: 'water', power: 'power', head: 'pump head', reach: 'wire reach', light: 'light range' },
   serviceLine: 'Serving {served} of {capacity} · +{rent} Bricks',
+  serveBarLabel: '{served} of {capacity} served', // draft: serving bar, for screen readers
+  serveSegTips: { base: 'One place', bonus: 'Bonus place', removed: 'Place taken away by its function' }, // draft
+  whoServed: "Who's served ({count})", // draft: closed row under the serving bar
   serviceUnmet: { water: 'Needs water', power: 'Needs power', staff: 'Needs {count} residents nearby', ground: 'Needs a ground floor or terrace', open: 'Needs nothing built above it' },
   servedByLabel: 'Served by',
   serviceCategoryNames: { care: 'Care', food: 'Food', learning: 'Learning', leisure: 'Leisure', services: 'Services', spirit: 'Spirit' },

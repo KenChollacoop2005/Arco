@@ -11,7 +11,7 @@ import { createRevealProps } from '../render/revealprops.js';
 import { makeThumb } from './collection.js';
 import { footprintText } from './cards.js';
 import { pieceFunction, pieceExtras } from '../core/piecefacts.js';
-import { cardLines } from './functiontext.js';
+import { cardLines, infoLines, emptyBar } from './functiontext.js';
 import { variantKey } from '../core/grid.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
@@ -53,6 +53,15 @@ export function pieceCard(piece, onPress, thumb = '') {
     onPress(piece);
   });
   return card;
+}
+
+// Info panel lines of an owned piece: category, range, capacity, function, needs, then an empty serving bar
+export function pieceInfo(piece) {
+  const rarity = pieceRarity(piece);
+  const fn = pieceFunction(piece);
+  const lines = infoLines(fn, piece.family, rarity, pieceExtras(piece).special, piece.fp).map((text) => ({ text }));
+  const bar = emptyBar(piece.family, rarity, fn, piece.fp);
+  return bar ? [...lines, { bar }] : lines;
 }
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
@@ -104,7 +113,7 @@ export function setupOwnedArchive(app, { api, archive, showroom, moduleView = nu
     hooks.leaveResident();
     shownPiece = piece.id;
     render();
-    return archive.showPiece(pieceVariant(piece));
+    return archive.showPiece(pieceVariant(piece), pieceInfo(piece));
   }
 
   // The reveal over the app; See in Collection leaves the piece on the plinth, Close goes back, or on to the Arcology
