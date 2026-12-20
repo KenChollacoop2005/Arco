@@ -35,3 +35,29 @@ test('Collection info: category, range and capacity, function, needs and an empt
   assert.deepEqual(bar, { category: 'food', parts: { base: 2, bonus: 0, removed: 1 }, served: null, rent: 0 });
   assert.equal(emptyBar('housing', 'common', null, '1x1'), null, 'no bar on a non-amenity');
 });
+
+test('serving bar: filled places, rent, a closed Who\'s served list whose names light their home; off shows the missing need', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { serveBar } = await import('../js/ui/servebar.js');
+  const lit = [];
+  const bar = serveBar({ category: 'spirit', parts: { base: 3, bonus: 3, removed: 0 }, served: [{ name: 'Amy', home: 1002 }, { name: 'Ken', home: 1003 }], rent: 2, reason: null }, (id) => lit.push(id));
+  assert.equal(bar.dataset.category, 'spirit');
+  assert.equal(bar.querySelectorAll('.serve-seg').length, 6);
+  assert.equal(bar.querySelectorAll('.serve-seg.is-filled').length, 2);
+  assert.equal(bar.querySelectorAll('.serve-seg.is-bonus').length, 3);
+  assert.equal(bar.querySelector('.serve-rent').textContent, '+2 Bricks');
+  const who = bar.querySelector('.serve-who');
+  assert.ok(who && !who.open, 'Who\'s served starts closed');
+  const names = bar.querySelectorAll('.serve-names li');
+  assert.deepEqual(names.map((item) => item.textContent), ['Amy', 'Ken']);
+  names[1].dispatch('mouseenter');
+  names[1].dispatch('mouseleave');
+  assert.deepEqual(lit, [1003, null]);
+  const off = serveBar({ category: 'food', parts: { base: 2, bonus: 0, removed: 1 }, served: [], rent: 0, reason: 'water' });
+  assert.ok(off.classList.contains('is-off'));
+  assert.equal(off.querySelectorAll('.serve-seg.is-filled').length, 0);
+  assert.equal(off.querySelectorAll('.serve-seg.is-removed').length, 1);
+  assert.equal(off.querySelector('.serve-unmet').textContent, COPY.serviceUnmet.water);
+  assert.equal(off.querySelector('.serve-who'), null);
+});

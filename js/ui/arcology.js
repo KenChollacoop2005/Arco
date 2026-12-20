@@ -32,7 +32,7 @@ import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
-import { cardLines, ownedLines, serviceText, needsLine, amenityLine, functionLine, boostLine } from './functiontext.js';
+import { cardLines, ownedLines, infoLines, emptyBar } from './functiontext.js';
 import { functionBricks, supplyNeeds, serviceCategory } from '../core/modfunctions.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
@@ -900,7 +900,8 @@ export function setupArcology(app, hooks) {
     const group = groups.find((item) => item.key === variantKey(variant));
     if (!group) return null;
     const { family, fp } = group.plain;
-    const lines = [amenityLine(family, group.rarity, group.fn, fp), functionLine(group.fn, group.rarity) || (group.special ? '' : boostLine(family, group.rarity)), needsLine(family)].filter(Boolean);
+    const bar = emptyBar(family, group.rarity, group.fn, fp);
+    const lines = [...infoLines(group.fn, family, group.rarity, group.special, fp), ...(bar ? [{ bar }] : [])];
     return { name: FAMILIES[family].label, rarity: group.rarity, rarityName: COPY.rarityNames[group.rarity] || group.rarity, cost: fill(COPY.previewCost, { bricks: bricksText(costOf(variant)) }), lines };
   }
   // Inspector lines of an owned piece: its function or boost; null outside the Arcology
@@ -909,11 +910,13 @@ export function setupArcology(app, hooks) {
     const group = groups.find((item) => item.key === variantKey(variant));
     if (!group) return null;
     const lines = ownedLines(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp);
-    // An amenity's service line: serving count and rent, or the requirement it misses
+    // An amenity's serving bar: places, who is served and rent, or the requirement it misses
     if (variant.id !== undefined && serviceCategory(variant.family)) {
       const { services, toLayout } = servicesFor();
-      const service = serviceText(services.amenities[toLayout.get(variant.id) ?? variant.id]);
-      if (service) lines.push(service);
+      const entry = services.amenities[toLayout.get(variant.id) ?? variant.id];
+      const records = hooks.residents.list();
+      const served = entry ? entry.served.map((key) => records.find((record) => record.id === key)).filter(Boolean).map((record) => ({ name: record.name, home: record.home })) : [];
+      if (entry) lines.push({ bar: { category: entry.category, parts: entry.parts, served, rent: entry.rent, reason: entry.reason } });
     }
     return lines;
   }

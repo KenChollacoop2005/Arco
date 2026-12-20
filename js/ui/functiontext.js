@@ -63,10 +63,3 @@ export const ownedLines = (fn, family, rarity, special = null, fp = '1x1') => [a
 
 // Card lines: the short amenity summary, then the function name or its whole line
 export const cardLines = (fn, family, rarity, special = null, fp = '1x1', whole = false) => [amenityLine(family, rarity, fn, fp, true), whole ? functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity)) : shortLine(fn, family, rarity, special)].filter(Boolean);
-
-// An amenity's service line, or the requirement it misses
-export function serviceText(entry) {
-  if (!entry) return null;
-  if (entry.reason) return { text: fill(COPY.serviceUnmet[entry.reason], { count: SERVICE_STAFF }), unmet: true };
-  return { text: fill(COPY.serviceLine, { served: entry.served.length, capacity: entry.capacity, rent: entry.rent }) };
-}
