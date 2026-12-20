@@ -2,6 +2,21 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.38 (Dec 20, 2026)
+
+- In a dap-up, both residents now use their right hand.
+- Clearer wording on several perks and module functions, the Foreman's included.
+- A Collection piece's info shows what its function does and an empty serving bar.
+- A placed amenity shows a serving bar: one box per place, filled for each resident served, with bonus places and places its function takes away marked. "Who's served" lists them; hovering a name lights their home.
+- Module cards are shorter: a category tag, how many it serves, and a function chip.
+- A resident's housing preference shows as a chip with their wants.
+- The left drawers fit better on short windows; the Active perks list gives up room first.
+- In the Arcology, a Conveyor gantry end can join a wall beside it as well as rest on a top below. The ghost shows what each end holds.
+- New residents never roll a want and a hate that no layout can meet, such as wanting extra power while hating cables. A resident who already has such a pair gets a Weirdo stamp on their ID; that pair never counts toward a notice to vacate.
+- Glare now needs a clear line from the floodlight to the home: a building in between blocks it. This applies to Dailies from Dec 21 and in the Arcology. Four future Dailies were remade under the new rules.
+- Rare and up residents now wear one accent item instead of a finish over their whole top: glossy Rare blue enamel for Rares, gold with a dark edge line for Landmarks, and a material of their own for each named Exotic (the Rat King's crown in tarnished brass). Landmarks no longer carry an extra item.
+- Every building amenity shows its decoration on at least two faces, so owned amenities are never plain grey blocks. Decoration on a face hides when something is built against it. Printing is unchanged.
+
 ## 0.4.37 (Dec 19, 2026)
 
 - A Daily submission now sends the score and each resident's happiness from one fresh check of the exact layout it sends, so the Tenancy Application's offer maths always matches what you submitted.
