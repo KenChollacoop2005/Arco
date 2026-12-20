@@ -1391,6 +1391,8 @@ export const COPY = {
   perkNames: { rent: 'Rent', upkeep: 'Upkeep', morale: 'Morale' },
   quirkNames: { weathered: 'Weathered', patched: 'Patched', stained: 'Stained' },
   noticeStamp: 'Notice to vacate',
+  weirdoStamp: 'Weirdo',
+  weirdoTip: "Issued before a rule change. Their wants and hates can't all be met, so they will never leave over it.",
   // Perks (0.4, Run F4a): all draft
   perkTitle: 'Perks',
   perkNameOf: {

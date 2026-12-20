@@ -1,3 +1,4 @@
+import { impossiblePair } from './wantpairs.js';
 import {
   FIRST_FLOOR,
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
@@ -125,8 +126,30 @@ function waterBase(home) {
 function floodlit(ctx, home) {
   return ctx.lights.sources.some((source) => source.kind === 'floodlight' && source.lit && voxels(home).some(([x, y, level]) => {
     const centre = [(x + 0.5) * CELL_MM, (y + 0.5) * CELL_MM, (level + 0.5) * STORY_MM];
-    return Math.hypot(centre[0] - source.point[0], centre[1] - source.point[1], centre[2] - source.point[2]) <= source.radius * CELL_MM;
+    if (Math.hypot(centre[0] - source.point[0], centre[1] - source.point[1], centre[2] - source.point[2]) > source.radius * CELL_MM) return false;
+    return !ctx.glareSight || clearSight(ctx, source.point, centre, [home.id, source.module]);
   }));
+}
+
+const SIGHT_STEP_SHARE = 0.2; // line of sight sampled every fifth of a cell
+
+// True when no other module's cells lie on the straight line between two points, mm
+function clearSight(ctx, from, to, skip) {
+  if (!ctx.solid) {
+    ctx.solid = new Map();
+    for (const instance of ctx.modules) for (const [x, y, level] of voxels(instance)) ctx.solid.set(`${x},${y},${level}`, instance.id);
+  }
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const steps = Math.max(1, Math.ceil(length / (Math.min(CELL_MM, STORY_MM) * SIGHT_STEP_SHARE)));
+  const keyAt = (share) => [0, 1, 2].map((axis) => Math.floor((from[axis] + (to[axis] - from[axis]) * share) / (axis === 2 ? STORY_MM : CELL_MM))).join(',');
+  // The light's own spot never blocks it
+  const own = keyAt(0);
+  for (let step = 1; step < steps; step++) {
+    const key = keyAt(step / steps);
+    const id = ctx.solid.get(key);
+    if (key !== own && id !== undefined && !skip.includes(id)) return false;
+  }
+  return true;
 }
 
 // No start home here (the Arcology): judge by the kind of home they had in their puzzle
@@ -280,9 +303,9 @@ export const CONFLICTS = [
 
 const tag = (trait) => `${trait.kind}:${trait.id}`;
 
-// True when two traits may not sit on one resident
+// True when two traits may not sit on one resident: a listed conflict or a pair no layout can meet
 export function conflicting(first, second) {
-  if (tag(first) === tag(second)) return true;
+  if (tag(first) === tag(second) || impossiblePair(first, second)) return true;
   return CONFLICTS.some(([one, two, same]) => {
     const pair = (tag(first) === one && tag(second) === two) || (tag(first) === two && tag(second) === one);
     return pair && (!same || first[same] === second[same]);
@@ -492,8 +515,9 @@ function ignoreHates(hates, count) {
 // results: {services, analysis, walking, lights} for the structure; assignments: {residentId: homeId or null}
 // effects: perks and amenity functions (Arcology and Infinite), or null for the Daily
 // needShare: basic needs leave extra wants out (the Arcology, Infinite and newer Dailies)
-export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects } = {}) {
+export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects, glareSight = true } = {}) {
   const ctx = evaluationContext(modules, results, assignments);
+  ctx.glareSight = glareSight;
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
   ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);

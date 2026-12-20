@@ -1,3 +1,4 @@
+import { forgivenOf } from './wantpairs.js';
 import {
   ARCOLOGY_RENT, ARCOLOGY_DREAM_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
@@ -442,8 +443,13 @@ export const servedBy = (evaluation) => !!evaluation && evaluation.needs.every((
 // What a filing claims per resident: needs and wants asked and met, hates triggered, perfectly happy, meter
 export function residentFacts(evaluation, segments) {
   const asked = evaluation.needs.length + evaluation.wants.length;
-  const met = evaluation.needs.filter((need) => need.met).length + evaluation.wants.filter((want) => want.met).length;
-  const facts = { asked, met, hates: evaluation.hates.filter((hate) => hate.triggered).length, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)), ...(evaluation.dream ? { dream: !!evaluation.dream.met } : {}) };
+  // The failing half of an impossible pair never counts toward a notice; happy and rent stay as they are
+  const spare = forgivenOf(evaluation);
+  const unmet = evaluation.wants.filter((want) => !want.met).length - spare.wants;
+  const triggered = evaluation.hates.filter((hate) => hate.triggered).length;
+  const met = evaluation.needs.filter((need) => need.met).length + evaluation.wants.filter((want) => want.met).length + spare.wants;
+  const calm = !evaluation.happy && evaluation.home !== null && evaluation.home !== undefined && unmet === 0 && triggered - spare.hates === 0 && (!evaluation.dream || evaluation.dream.met || spare.dream);
+  const facts = { asked, met, hates: triggered - spare.hates, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)), ...(evaluation.dream ? { dream: !!evaluation.dream.met } : {}), ...(calm ? { calm: true } : {}) };
   // With effects: the boost and whether every want was met (Landlord)
   if (evaluation.boost === undefined) return facts;
   return { ...facts, boost: Math.max(-HAPPY_BOOST_MAX, Math.min(HAPPY_BOOST_MAX, evaluation.boost)), wants: evaluation.wants.every((want) => want.met) };
@@ -460,6 +466,9 @@ export function cleanFacts(raw) {
   // dream: whether a resident's dream was met, for the dream rent; residents without one leave it out
   if (raw.dream !== undefined && typeof raw.dream !== 'boolean') return null;
   if (raw.dream !== undefined) needs.dream = raw.dream;
+  // calm: happy but for the impossible half of a pair (Weirdo); only ever true
+  if (raw.calm !== undefined && raw.calm !== true) return null;
+  if (raw.calm === true) needs.calm = true;
   if (raw.boost === undefined && raw.wants === undefined) return { asked, met, hates, happy, segments, ...needs };
   const boost = raw.boost === undefined ? 0 : raw.boost;
   if (!Number.isFinite(boost) || Math.abs(boost) > HAPPY_BOOST_MAX) return null;
@@ -478,7 +487,7 @@ const shareMet = (facts) => (facts.asked === 0 ? 1 : metWithBoost(facts) / facts
 export function staysOn(temperament, facts) {
   if (temperament === COMMON_TEMPERAMENT) return facts.asked === 0 || metWithBoost(facts) >= commonsNeed(facts.asked);
   if (temperament === 'all-needs') return facts.met === facts.asked;
-  if (temperament === 'perfectly-happy') return facts.happy;
+  if (temperament === 'perfectly-happy') return facts.happy || facts.calm === true;
   if (temperament === 'no-hates') return facts.hates === 0;
   if (temperament === 'half-met') return shareMet(facts) >= ARCOLOGY_HALF_SHARE;
   return true;

@@ -1,3 +1,4 @@
+import { isWeirdo } from '../core/wantpairs.js';
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
 import { traitText, traitDetail, traitIcon, perkTier, withReason, preferenceChip } from './residentview.js';
@@ -188,6 +189,15 @@ function noticeSvg(stamp, looks) {
   return svg;
 }
 
+// Weirdo: a game stamp on the photo for a resident with an impossible pair
+export function weirdoStamp() {
+  const stamp = node('span', 'rid-weirdo', COPY.weirdoStamp);
+  stamp.title = COPY.weirdoTip;
+  stamp.tabIndex = 0;
+  stamp.setAttribute('aria-label', `${COPY.weirdoStamp}. ${COPY.weirdoTip}`);
+  return stamp;
+}
+
 // Signature in the resident's own hand over a line, its small label below
 function signatureEl(signature) {
   const { box, hand } = signature;
@@ -262,6 +272,7 @@ function residentIdCard(record, origin, id, notice = false, perks = null) {
     card.dataset.notice = 'true';
     card.append(noticeSvg(id.stamp, record.looks));
   }
+  if (isWeirdo(record)) photo.append(weirdoStamp());
   return card;
 }
 

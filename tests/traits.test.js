@@ -96,6 +96,14 @@ test('hates of the surroundings: industry or smoke, noise, disposal, the dark, f
   assert.equal(hate(LONE, { id: 'glare' }, { home: 1, lights: flood(true, 99) }).triggered, true);
   assert.equal(hate(LONE, { id: 'glare' }, { home: 1, lights: flood(false, 99) }).triggered, false, 'an unlit floodlight');
   assert.equal(hate(LONE, { id: 'glare' }, { home: 1, lights: flood(true, 101) }).triggered, false, 'just past its radius');
+  // Ken, Run F2: a solid piece on the straight line screens the glare; the home is still lit
+  const SCREENED = [...LONE, part(4, 'housing', '1x1', 1, 1, 0, 0)];
+  const litFlood = { ...flood(true, 99), cells: [[0, 0, 0]] };
+  assert.equal(hate(SCREENED, { id: 'glare' }, { home: 1, lights: litFlood }).triggered, false, 'a house in between blocks it');
+  assert.equal(want(SCREENED, { id: 'lit' }, { home: 1, lights: litFlood }).met, true, 'the same light still lights the home');
+  const results = { services: {}, analysis: analyze(SCREENED), walking: walkingNetwork(SCREENED), lights: litFlood };
+  const resident = { id: 'a', name: 'Test', looks: 1, needs: [], wants: [], hates: [{ id: 'glare' }], dream: null, start: null };
+  assert.equal(evaluateResidents(SCREENED, results, [resident], { a: 1 }, null, { glareSight: false })[0].hates[0].triggered, true, 'Dailies up to the change keep the old rule');
   const wires = (module) => ({ wires: [{ from: { module }, to: { module: 9 } }] });
   assert.equal(hate(LONE, { id: 'cables' }, { home: 1, services: wires(1) }).triggered, true);
   assert.equal(hate(LONE, { id: 'cables' }, { home: 1, services: wires(2) }).triggered, false);

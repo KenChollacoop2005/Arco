@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
-  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, DAILY_GLARE_SIGHT_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES, ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
@@ -19,6 +19,7 @@ import { powerRole } from './power.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { residentRarity } from './rarity.js';
 import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome, EXOTIC_DREAM_FAMILIES } from './residents.js';
+import { impossiblePairs } from './wantpairs.js';
 import { scoreLayout } from './scoring.js';
 import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring, mapWiring } from './wiring.js';
 import { prewire, keepPassing } from './prewire.js';
@@ -256,6 +257,8 @@ export function scoringResidents(puzzle) {
 export const sharesNeeds = (puzzle) => !!puzzle.effects || (typeof puzzle.date === 'string' && puzzle.date > DAILY_NEED_SHARE_AFTER);
 // Today's and past Dailies keep power passing along chains, so their par never moves
 export const oldPowerOn = (date) => typeof date === 'string' && date <= DAILY_POWER_FIX_AFTER;
+// Glare needs a clear line from the floodlight: the Arcology and Dailies after the rule change
+export const glareSightOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !== 'string' || puzzle.date > DAILY_GLARE_SIGHT_AFTER;
 export const oldPowerFor = (puzzle) => !puzzle.effects && oldPowerOn(puzzle.date);
 
 // Scores a layout; cache maps a structure and extras key to its results
@@ -299,7 +302,7 @@ function scoreChecked(puzzle, layout, effects, { cache, par }) {
     results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false, oldPower: oldPowerFor(puzzle) });
     if (cache) cache.set(key, results);
   }
-  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle) });
+  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle), glareSight: glareSightOn(puzzle) });
   const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
   return { score, evaluations };
 }
@@ -867,6 +870,8 @@ function puzzleTail({ seed, week, ids, rarities, presets, answer, answerLayout, 
     const residents = [];
     for (const [index, id] of ids.entries()) residents.push(name(rollResident(mixSeed(hashString(seed), attempt), id, { amenities, hates: week.hates, dream: week.dream, others: ids.filter((other) => other !== id), names: residents.map((resident) => resident.name), start: index < presets ? answerLayout.residents[id] : null, rarity: rarities[id] })));
     if (!residents.every((resident) => traitsOf(resident).length > 0)) continue;
+    // Never a pair no layout can meet, a named Exotic's dream included (Ken, Run F2)
+    if (residents.some((resident) => impossiblePairs(resident).length > 0)) continue;
     // A count want needs enough other residents to be met
     if (residents.some((resident) => resident.wants.some((want) => (WANT_OTHERS[want.id] || 0) > ids.length - 1))) continue;
     const added = missingPieces(makeRng(mixSeed(hashString(seed), attempt + ADDED_SALT)), residents, answer.modules);

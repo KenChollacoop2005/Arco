@@ -1428,6 +1428,26 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .rid-notice ellipse, .rid-notice-splat { fill: currentColor; }
 .rid-notice ellipse { opacity: 0.55; }
 .rid-notice-text { fill: currentColor; font: 800 19px var(--font-wordmark); letter-spacing: 0.08em; text-transform: uppercase; }
+/* Weirdo: a coloured game stamp across the photo's top corner */
+.rid-weirdo {
+  --weirdo-ink: #6b3fb8;
+  position: absolute;
+  top: 6px;
+  left: -6px;
+  z-index: 2;
+  padding: 1px 6px 0;
+  border: 2px solid var(--weirdo-ink);
+  outline: 1px solid var(--weirdo-ink);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--weirdo-ink) 12%, #fff);
+  color: var(--weirdo-ink);
+  font: 800 12px/1.3 var(--font-wordmark);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  cursor: help;
+}
+.rid-weirdo:focus-visible { outline: 2px solid var(--ink); }
 
 /* Arcology: command panel, status on the bar, breakdown, tray tabs, skins */
 .arcology-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
