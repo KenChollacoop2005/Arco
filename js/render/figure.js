@@ -1,14 +1,16 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { figureBatches, patternAt, finishAt } from '../core/figuremesh.js';
+import { ACCENT_MATERIALS } from '../core/figuretier.js';
 
 const MATTE_ROUGHNESS = 0.85; // painted wood body
 const GLOSS_ROUGHNESS = 0.28; // glossy head and hands
 const PATTERN_PX = 128; // pattern texture edge
 const FINISH_LOOK = {
-  metal: { roughness: 0.32, metalness: 0.55 },
-  woven: { roughness: 0.95, metalness: 0 },
-  enamel: { roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 },
-}; // material per Rare finish
+  metal: { roughness: 0.3, metalness: 0.75 },
+  none: { roughness: 0.95, metalness: 0 },
+  gloss: { roughness: 0.3, metalness: 0 },
+  enamel: { roughness: 0.18, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2 },
+}; // material per accent sheen; enamel keeps a slight sheen
 
 // Buffer geometry from one batch of triangles
 function batchGeometry(batch) {
@@ -66,7 +68,7 @@ function finishTexture(kind) {
 
 // Material of a finished part, or of a part that gives light
 function finishMaterial(kind) {
-  const look = FINISH_LOOK[kind];
+  const look = FINISH_LOOK[ACCENT_MATERIALS[kind].sheen];
   const options = { map: finishTexture(kind), vertexColors: true, roughness: look.roughness, metalness: look.metalness };
   return look.clearcoat ? new THREE.MeshPhysicalMaterial({ ...options, clearcoat: look.clearcoat, clearcoatRoughness: look.clearcoatRoughness }) : new THREE.MeshStandardMaterial(options);
 }

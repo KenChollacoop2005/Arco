@@ -1,6 +1,6 @@
 import { FIGURE_HEIGHT_M, FIGURE_STORY_M, FIGURE_ACCENTS, FIGURE_BOTTOMS, FIGURE_ITEM_COLORS, FIGURE_PATTERN_COLORS, FIGURE_PATTERN_SHARE, FIGURE_FEATURE_NONE_SHARE, FIGURE_FEATURE_WEIGHTS, FIGURE_ACCESSORY_NONE_SHARE, STORY_MM } from '../config.js';
 import { makeRng } from './rng.js';
-import { tierOf, tierParts, EXOTIC_LOOKS } from './figuretier.js';
+import { tierOf, tierParts, EXOTIC_LOOKS, ACCENT_SLOTS, ACCENT_MATERIALS } from './figuretier.js';
 
 export const PROFILES = { shoulders: [0.17, 0.12], base: [0.11, 0.19], straight: [0.145, 0.145] }; // body radius at top and base, share of height
 export const FEATURES = ['glasses', 'sunglasses', 'cap', 'beanie', 'bun', 'ponytail', 'headphones']; // one head feature
@@ -24,6 +24,8 @@ const HAND_OUT = 0.075; // hand gap outside the body
 const SHOULDER_DROP = 0.05; // shoulder pivot under the body top
 const SIDES = [-1, 1]; // left and right
 const FEATURE_GAP = 0.02; // features clear the head by this, share of its radius
+const HEAD_ITEMS = ['cap', 'beanie', 'headphones']; // head items that read on a 96 px card
+const CARD_HELD_ITEMS = ['umbrella']; // held items that read on a card; others hide or fall outside it
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
@@ -95,6 +97,27 @@ export function figureJoints(params) {
   return { ...joints, headR };
 }
 
+// Parts of each accent slot a card shows: head item, top, held item (not straps)
+function slotParts(parts, params) {
+  return {
+    head: HEAD_ITEMS.includes(params.feature) ? parts.filter((part) => part.role === 'feature') : [],
+    top: parts.filter((part) => part.name === 'torso' || part.name === 'shoulders'),
+    held: CARD_HELD_ITEMS.includes(params.accessory) ? parts.filter((part) => part.role === 'accessory' && part.color !== 'dark') : [],
+  };
+}
+
+// One slot, picked by the tier's roll among the slots they have, wears the accent material
+function markAccent(parts, params, tier) {
+  const slots = slotParts(parts, params);
+  const shown = ACCENT_SLOTS.filter((slot) => slots[slot].length > 0);
+  const pick = shown[tier.slot % shown.length];
+  const hex = ACCENT_MATERIALS[tier.finish].hex;
+  for (const part of slots[pick]) {
+    delete part.pattern;
+    Object.assign(part, { finish: true, hex });
+  }
+}
+
 // Figure parts in metres, by shape
 function partsInMetres(params, joints) {
   const H = params.height;
@@ -106,13 +129,10 @@ function partsInMetres(params, joints) {
   const waistR = bodyRadius(params, joints.waist[2], neckZ);
   const baseR = bodyRadius(params, 0, neckZ);
   const tier = params.tier || null;
-  // A Rare finish takes the whole top; an Exotic wears it on their own garment instead
-  const finished = !!(tier && tier.finish && !tier.exotic);
-  const patternOn = (where) => (params.pattern && params.pattern.on === where && !(finished && where === 'top') ? { pattern: true } : {});
-  const finishTop = finished ? { finish: true } : {};
+  const patternOn = (where) => (params.pattern && params.pattern.on === where ? { pattern: true } : {});
   // Two-tone peg body: torso over hips, one frustum together
-  put({ kind: 'cone', a: joints.waist, b: joints.neck, r1: waistR, r2: topR }, 'torso', 'top', { name: 'torso', ...patternOn('top'), ...finishTop });
-  put({ kind: 'dome', c: joints.neck, r: topR, h: topR * SHOULDER_DOME }, 'torso', 'top', { name: 'shoulders', ...finishTop });
+  put({ kind: 'cone', a: joints.waist, b: joints.neck, r1: waistR, r2: topR }, 'torso', 'top', { name: 'torso', ...patternOn('top') });
+  put({ kind: 'dome', c: joints.neck, r: topR, h: topR * SHOULDER_DOME }, 'torso', 'top', { name: 'shoulders' });
   // Hips stand on a soft rounded foot instead of a sharp rim
   const footZ = Math.min(baseR * BASE_ROUND, joints.waist[2] / 2);
   const footR = bodyRadius(params, footZ, neckZ);
@@ -232,7 +252,8 @@ function partsInMetres(params, joints) {
     const crank = [bikeX, 0, wheel];
     for (const [from, to] of [[[bikeX, 0.48, wheel], crank], [crank, seat], [seat, [bikeX, -0.32, 0.74]], [[bikeX, -0.48, wheel], bars], [add(bars, [-0.18, 0, 0]), add(bars, [0.18, 0, 0])]]) onGround({ kind: 'capsule', a: from, b: to, r: 0.02 }, 'item');
   }
-  // Rare finish, Landmark item, Exotic design and event mark
+  // Rare or Landmark accent on one slot they show; Exotic design and event mark
+  if (tier && tier.finish && !tier.exotic) markAccent(parts, params, tier);
   parts.push(...tierParts(params, joints, { topR, waistR, baseR, radiusAt: (z) => bodyRadius(params, z, neckZ) }));
   return parts;
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeFigure, makeResidentFigure, figureKey } from '../js/core/figure.js';
 import { figurePortrait, figureSurface } from '../js/core/figuremesh.js';
-import { tierOf, FINISHES, SIGNATURES, EXOTIC_IDS } from '../js/core/figuretier.js';
+import { tierOf, EXOTIC_IDS, ACCENT_MATERIALS, EXOTIC_ACCENTS } from '../js/core/figuretier.js';
 import { residentRecord, parseResident } from '../js/core/roster.js';
 import { rollResident } from '../js/core/residents.js';
 import { EVENT_MARK_COLOUR } from '../js/config.js';
@@ -12,7 +12,6 @@ const CARD_PX = 96; // thumbnail edge
 const VISIBLE_SHARE = 0.04; // average share of card pixels a tier changes at 96 px
 const VISIBLE_MIN = 0.02; // least share for any one card: about a 13 by 13 px patch
 const special = (figure) => figure.parts.filter((part) => part.finish || part.role === 'tier');
-const partText = (part) => JSON.stringify({ ...part, finish: undefined, pattern: undefined });
 
 // Share of pixels that differ clearly between two RGBA images
 function changed(first, second) {
@@ -34,55 +33,79 @@ test('a Common looks exactly as before; no tier parts', () => {
   }
 });
 
-test('every tier keeps the tier below: Rare has a finish, Landmark the same finish and an item, Exotic a finish and its own design', () => {
-  const finishes = new Set();
-  const items = new Set();
+// Ken, Run F2: one accent item replaces the Rare finish and the Landmark item
+test('Rare and Landmark: one accent item from their own look, enamel or gilded; the rest of the look stays', () => {
+  const slots = new Set();
+  const outline = (part) => JSON.stringify({ ...part, finish: undefined, hex: undefined, pattern: undefined });
   for (const looks of SEEDS) {
-    const rare = makeResidentFigure({ looks, rarity: 'rare' });
-    const landmark = makeResidentFigure({ looks, rarity: 'landmark' });
-    const exotic = makeResidentFigure({ looks, rarity: 'exotic' });
-    const rareTier = tierOf({ looks, rarity: 'rare' });
-    const landmarkTier = tierOf({ looks, rarity: 'landmark' });
-    assert.ok(FINISHES.includes(rareTier.finish) && rareTier.signature === null);
-    assert.equal(landmarkTier.finish, rareTier.finish, 'Landmark keeps the Rare finish');
-    assert.ok(SIGNATURES.includes(landmarkTier.signature));
-    finishes.add(rareTier.finish);
-    items.add(landmarkTier.signature);
-    // Landmark parts are the Rare parts plus its item
-    const landmarkTexts = new Set(landmark.parts.map(partText));
-    assert.ok(rare.parts.every((part) => landmarkTexts.has(partText(part))), `looks ${looks}: Landmark holds every Rare part`);
-    assert.ok(rare.parts.some((part) => part.finish), 'Rare finish on the outfit');
-    assert.ok(landmark.parts.some((part) => part.finish) && landmark.parts.some((part) => part.role === 'tier'), 'Landmark finish and item');
-    assert.ok(exotic.parts.some((part) => part.finish) && exotic.parts.filter((part) => part.role === 'tier').length >= 3, 'Exotic finish and design');
-    assert.ok(special(rare).length < special(landmark).length, 'Landmark shows more than Rare');
+    const plain = makeFigure(looks);
+    assert.equal(tierOf({ looks, rarity: 'rare' }).finish, 'enamel');
+    assert.equal(tierOf({ looks, rarity: 'landmark' }).finish, 'gilded');
+    for (const [rarity, material] of [['rare', 'enamel'], ['landmark', 'gilded']]) {
+      const figure = makeResidentFigure({ looks, rarity });
+      // Same shapes as the Common look: no added items
+      assert.deepEqual(figure.parts.map(outline), plain.parts.map(outline), `looks ${looks} ${rarity}`);
+      const marked = figure.parts.filter((part) => part.finish);
+      assert.ok(marked.length > 0 && marked.every((part) => part.hex === ACCENT_MATERIALS[material].hex));
+      const slot = marked.some((part) => part.name === 'torso') ? 'top' : marked.some((part) => part.role === 'feature') ? 'head' : 'held';
+      assert.ok(marked.every((part) => (slot === 'top' ? ['torso', 'shoulders'].includes(part.name) : part.role === (slot === 'head' ? 'feature' : 'accessory'))), `looks ${looks}: one item only`);
+      slots.add(slot);
+    }
+    // Rare and Landmark mark the same item
+    const where = (rarity) => makeResidentFigure({ looks, rarity }).parts.map((part) => !!part.finish).join();
+    assert.equal(where('rare'), where('landmark'));
+    // A shirt pattern off the accent stays
+    if (plain.params.pattern && plain.params.pattern.on === 'bottom') assert.ok(makeResidentFigure({ looks, rarity: 'rare' }).parts.some((part) => part.pattern));
   }
-  assert.equal(finishes.size, FINISHES.length, 'every finish shows up');
-  assert.equal(items.size, SIGNATURES.length, 'every Landmark item shows up');
+  assert.deepEqual([...slots].sort(), ['head', 'held', 'top'], 'every slot shows up');
 });
 
-test('tiers read at thumbnail size: each tier changes a clear share of a 96 px card, and never less than the tier below', () => {
+test('each named Exotic wears its own hand-picked accent in its own material', () => {
+  const materials = new Set();
+  for (const exotic of EXOTIC_IDS) {
+    const figure = makeResidentFigure({ looks: 1, rarity: 'exotic', exotic });
+    const marked = figure.parts.filter((part) => part.finish);
+    assert.ok(marked.length > 0, exotic);
+    assert.ok(marked.every((part) => part.hex === ACCENT_MATERIALS[EXOTIC_ACCENTS[exotic]].hex), exotic);
+    assert.ok(figure.parts.filter((part) => part.role === 'tier').length >= 3, `${exotic} keeps its design`);
+    materials.add(EXOTIC_ACCENTS[exotic]);
+  }
+  assert.equal(materials.size, EXOTIC_IDS.length, 'no two Exotics share a material');
+  assert.ok(!materials.has('enamel') && !materials.has('gilded'));
+  assert.equal(EXOTIC_ACCENTS.ratking, 'tarnished');
+});
+
+// Run F2: Rare and Landmark mark the same item, so each must read and the two must differ
+test('tiers read at thumbnail size: each tier changes a clear share of a 96 px card, and Rare and Landmark look different', () => {
   const shares = { rare: [], landmark: [] };
   for (const looks of SEEDS.slice(0, 16)) {
     const common = card({ looks });
-    const rare = changed(common, card({ looks, rarity: 'rare' }));
-    const landmark = changed(common, card({ looks, rarity: 'landmark' }));
-    assert.ok(rare >= VISIBLE_MIN, `looks ${looks}: Rare finish ${rare.toFixed(3)}`);
-    assert.ok(landmark >= rare, `looks ${looks}: Landmark ${landmark.toFixed(3)} under Rare ${rare.toFixed(3)}`);
+    const rareCard = card({ looks, rarity: 'rare' });
+    const landmarkCard = card({ looks, rarity: 'landmark' });
+    const rare = changed(common, rareCard);
+    const landmark = changed(common, landmarkCard);
+    assert.ok(rare >= VISIBLE_MIN, `looks ${looks}: Rare accent ${rare.toFixed(3)}`);
+    assert.ok(landmark >= VISIBLE_MIN, `looks ${looks}: Landmark accent ${landmark.toFixed(3)}`);
+    assert.ok(changed(rareCard, landmarkCard) >= VISIBLE_MIN, `looks ${looks}: Rare and Landmark too alike`);
     shares.rare.push(rare);
     shares.landmark.push(landmark);
   }
   const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
   assert.ok(mean(shares.rare) >= VISIBLE_SHARE, `Rare mean ${mean(shares.rare).toFixed(3)}`);
+  assert.ok(mean(shares.landmark) >= VISIBLE_SHARE, `Landmark mean ${mean(shares.landmark).toFixed(3)}`);
   for (const exotic of EXOTIC_IDS) {
     const share = changed(card({ looks: 5 }), card({ looks: 5, rarity: 'exotic', exotic }));
     assert.ok(share >= mean(shares.landmark), `${exotic} ${share.toFixed(3)} under the Landmark mean`);
   }
 });
 
-test('finishes mark thumbnails by sheen and sampler codes, not by new colours', () => {
-  const looks = SEEDS.find((seed) => tierOf({ looks: seed, rarity: 'rare' }).finish === 'metal');
-  const surface = figureSurface(makeResidentFigure({ looks, rarity: 'rare' }));
-  assert.equal(surface.finish, 'metal');
+test('accents mark thumbnails by sheen and sampler codes: enamel shines, gilded is metal', () => {
+  const looks = SEEDS[0];
+  const rare = figureSurface(makeResidentFigure({ looks, rarity: 'rare' }));
+  assert.equal(rare.finish, 'enamel');
+  assert.ok(rare.mask.includes(2) && rare.gloss.includes(2));
+  const surface = figureSurface(makeResidentFigure({ looks, rarity: 'landmark' }));
+  assert.equal(surface.finish, 'gilded');
   assert.ok(surface.mask.includes(2) && surface.gloss.includes(3));
   const plain = figureSurface(makeFigure(looks));
   assert.ok(!plain.mask.includes(2) && !plain.gloss.includes(3));

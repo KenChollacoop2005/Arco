@@ -1,5 +1,6 @@
 import { FIGURE_BODY_COLOR, FIGURE_DARK_COLOR } from '../config.js';
 import { rasterThumb, viewBasis } from './thumb.js';
+import { ACCENT_MATERIALS } from './figuretier.js';
 
 const LEAF_COLOR = 0x6f8f5e; // plant leaves
 const PAPER_COLOR = 0xf2efe8; // cups and newspapers
@@ -17,16 +18,13 @@ const WEAVE_COLS = 8; // woven checks around a part
 const WEAVE_ROWS = 5; // woven checks along a part
 const WEAVE_DARK = 0.45; // brightness of the under threads
 const WEAVE_GAP = 0.12; // dark gap between threads, share of a check
-const METAL_STREAKS = 9; // brushed streaks along a part
-const METAL_BAND = [0.38, 0.8]; // brushed metal brightness, low and high
-const METAL_TRIM = 0.16; // bright trim band at each end, share of the part
-const ENAMEL_COLS = 3; // enamel panels around a part
-const ENAMEL_ROWS = 2; // enamel panels along a part
-const ENAMEL_LINE = 0.11; // dark cloisonne line, share of a panel
-const ENAMEL_LINE_TONE = 0.12; // cloisonne line brightness
-const ENAMEL_SHADE = 0.62; // every other enamel panel this bright, for a two-tone inlay
+const BRUSH_STREAKS = 9; // brushed streaks along a part
+const BRUSH_BAND = [0.62, 1]; // brushed brightness, low and high
+const EDGE_LINE = 0.12; // dark edge line at each end, share of the part
+const EDGE_TONE = 0.42; // edge line brightness
+const MOTTLE_LOW = 0.58; // darkest tarnish or patina spot brightness
 export const SHEEN = { gloss: 1, enamel: 2, metal: 3, glow: 4 }; // per vertex sheen codes for thumbnails
-const FINISH_SHEEN = { metal: SHEEN.metal, enamel: SHEEN.enamel, woven: 0 }; // sheen a finish adds
+const FINISH_SHEEN = { metal: SHEEN.metal, enamel: SHEEN.enamel, gloss: SHEEN.gloss, none: 0 }; // sheen code per accent sheen
 const MASK = { pattern: 1, finish: 2 }; // per vertex sampler codes for thumbnails
 
 // sRGB hex to linear rgb
@@ -39,8 +37,9 @@ export function linearColor(hex) {
 
 export const figureColors = (params) => ({ skin: FIGURE_BODY_COLOR, top: params.accent, bottom: params.bottom, dark: FIGURE_DARK_COLOR, leaf: LEAF_COLOR, item: params.item, paper: PAPER_COLOR });
 
-// Brightness of a finish at a surface spot, 0 to 1, multiplied into the part's own colour
+// Brightness of an accent texture at a surface spot, 0 to 1; kind is a material or a texture
 export function finishAt(kind, u, v) {
+  if (ACCENT_MATERIALS[kind]) return finishAt(ACCENT_MATERIALS[kind].texture, u, v);
   if (kind === 'woven') {
     const col = u * WEAVE_COLS;
     const row = v * WEAVE_ROWS;
@@ -49,18 +48,14 @@ export function finishAt(kind, u, v) {
     if (inCol < WEAVE_GAP || inRow < WEAVE_GAP) return WEAVE_DARK * 0.7;
     return (Math.floor(col) + Math.floor(row)) % 2 === 0 ? 1 : WEAVE_DARK;
   }
-  if (kind === 'metal') {
-    if (v < METAL_TRIM || v > 1 - METAL_TRIM) return 1;
-    const streak = Math.sin(v * METAL_STREAKS * Math.PI * 2 + Math.sin(u * 13) * 0.6) * 0.5 + 0.5;
-    return METAL_BAND[0] + (METAL_BAND[1] - METAL_BAND[0]) * streak;
+  if (kind === 'brushed') {
+    const streak = Math.sin(v * BRUSH_STREAKS * Math.PI * 2 + Math.sin(u * 13) * 0.6) * 0.5 + 0.5;
+    return BRUSH_BAND[0] + (BRUSH_BAND[1] - BRUSH_BAND[0]) * streak;
   }
-  if (kind === 'enamel') {
-    const col = u * ENAMEL_COLS + (Math.floor(v * ENAMEL_ROWS) % 2) * 0.5;
-    const row = v * ENAMEL_ROWS;
-    const inCol = col - Math.floor(col);
-    const inRow = row - Math.floor(row);
-    if (inCol < ENAMEL_LINE || inRow < ENAMEL_LINE) return ENAMEL_LINE_TONE;
-    return (Math.floor(col) + Math.floor(row)) % 2 === 0 ? 1 : ENAMEL_SHADE;
+  if (kind === 'edged') return v < EDGE_LINE || v > 1 - EDGE_LINE ? EDGE_TONE : 1;
+  if (kind === 'mottled') {
+    const spots = (Math.sin(u * 31 + Math.sin(v * 17) * 2) * Math.sin(v * 23 + Math.sin(u * 11) * 2)) * 0.5 + 0.5;
+    return MOTTLE_LOW + (1 - MOTTLE_LOW) * (1 - spots * spots);
   }
   return 1;
 }
@@ -238,7 +233,7 @@ export function figureBatches(figure) {
 // Every batch in one list with per vertex sheen and sampler codes, for thumbnails
 export function figureSurface(figure, keep = () => true) {
   const { bones, pattern, finish } = figureBatches(figure);
-  const sheenOf = { matte: 0, gloss: SHEEN.gloss, pattern: 0, finish: finish ? FINISH_SHEEN[finish] : 0, glow: SHEEN.glow };
+  const sheenOf = { matte: 0, gloss: SHEEN.gloss, pattern: 0, finish: finish ? FINISH_SHEEN[ACCENT_MATERIALS[finish].sheen] : 0, glow: SHEEN.glow };
   const out = { positions: [], normals: [], colors: [], uvs: [], gloss: [], mask: [], index: [] };
   for (const [bone, batches] of Object.entries(bones)) {
     if (!keep(bone)) continue;
@@ -259,7 +254,7 @@ export function figureSurface(figure, keep = () => true) {
 }
 
 export const FIGURE_VIEW = { azimuth: -68, elevation: 10 }; // portraits: front three-quarter, slightly above
-const CARD_BELOW_NECK = 0.24; // card crop this far under the shoulders, share of height
+export const CARD_BELOW_NECK = 0.24; // card crop this far under the shoulders, share of height
 const CARD_ABOVE_HEAD = 0.04; // card room over the head, share of height
 const CARD_HALF_M = 0.8; // card portrait half height, metres, the same for every resident
 const CARD_DROP_M = 0.2; // card portrait centre this far under the head centre, metres
