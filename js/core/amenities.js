@@ -2,7 +2,7 @@ import { STORY_MM } from '../config.js';
 import { box, prismX, prismY, cyl, pyramid, octagon, groupAt } from './kit.js';
 import { openSides } from './catalog.js';
 import { makeStyle, applyFacades } from './facade.js';
-import { lifeAmenity } from './amenityforms.js';
+import { lifeAmenity, awning, band, clearOfPorts } from './amenityforms.js';
 import { amenityStyle, toneGroup } from './amenitystyle.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -389,6 +389,55 @@ const CAP_DRESS = {
   },
 };
 
+// Face dress colours per building kind: band, awning stripes, sign
+const KIND_DRESS = {
+  clinic: ['careTeal', ['careTeal', 'careWhite'], 'careTeal'], pharmacy: ['careTeal', ['careWhite', 'careTeal'], 'careTeal'], bathhouse: ['careTeal', ['careTeal', 'careWhite'], 'careWhite'],
+  foodstall: ['foodRed', ['foodRed', 'foodOchre'], 'foodOchre'], canteen: ['foodRed', ['foodRed', 'foodOchre'], 'foodOchre'],
+  school: ['learnBlue', ['learnBlue', 'learnPale'], 'learnPale'], library: ['learnBlue', ['learnPale', 'learnBlue'], 'learnBlue'],
+  arcade: ['leisurePink', ['leisurePink', 'leisureCyan'], 'leisureCyan'], gym: ['leisureLime', ['leisureLime', 'leisurePink'], 'leisurePink'],
+  laundromat: ['serviceYellow', ['serviceYellow', 'careWhite'], 'serviceGrey'], courier: ['serviceYellow', ['serviceYellow', 'serviceGrey'], 'serviceGrey'],
+  workshop: ['serviceYellow', ['serviceGrey', 'serviceYellow'], 'serviceYellow'], barber: ['serviceGrey', ['foodRed', 'careWhite'], 'serviceYellow'],
+};
+const DECOR_FACES_MIN = 2; // every building amenity shows decoration on this many faces
+const DRESS_BAND_DROP_MM = 3.2; // face dress band under the top
+const DRESS_AWNING_MM = [3, 4]; // face dress awning end margin, under the first story line
+const DRESS_SIGN_MM = [7, 3, 0.6]; // face dress sign width, height, out from the face
+
+// Extra faces to dress: walls past the facades, longest first, each pick's opposite next
+function dressFaces(kit) {
+  const sides = new Set(kit.facades.map((run) => run.side));
+  const need = DECOR_FACES_MIN - sides.size;
+  if (need <= 0) return [];
+  const spare = kit.walls.filter((run) => !sides.has(run.side)).sort((a, b) => b.length - a.length);
+  const picked = [];
+  let anchor = kit.facades[0] || null;
+  while (picked.length < need) {
+    const free = spare.filter((run) => !picked.some((other) => other.side === run.side));
+    if (free.length === 0) break;
+    const run = (anchor && free.find((each) => each.side === (anchor.side + 2) % 4)) || free[0];
+    picked.push(run);
+    anchor = run;
+  }
+  // A face built against shows nothing
+  return picked.filter((run) => !((kit.trim >> run.side) & 1));
+}
+
+// Render-only shop dress on faces without a facade: band, awning, sign, clear of ports
+function faceDress(kit, kind) {
+  const [bandGroup, stripes, signGroup] = KIND_DRESS[kind];
+  const [margin, under] = DRESS_AWNING_MM;
+  const [wide, tall, out] = DRESS_SIGN_MM;
+  const high = Math.min(STORY_MM, kit.H) - under;
+  for (const run of dressFaces(kit)) {
+    const low = kit.H - DRESS_BAND_DROP_MM;
+    if (clearOfPorts(kit, run, 0, run.length, low, low + 3.2)) band(kit, low, bandGroup, [run]);
+    if (run.length > margin * 2 + 2 && clearOfPorts(kit, run, margin, run.length - margin, high - 4, high)) awning(kit, run, margin, run.length - margin, high, stripes);
+    const middle = run.length / 2;
+    const signTop = low - 1.5;
+    if (signTop - tall > high + 1 && clearOfPorts(kit, run, middle - wide / 2, middle + wide / 2, signTop - tall, signTop)) kit.add(signGroup, run.box(middle - wide / 2, middle + wide / 2, signTop - tall, signTop, -out, SINK_MM));
+  }
+}
+
 // Adds a kind's render-only life layer
 export function dressAmenity(kit) {
   const kind = kit.variant.family;
@@ -399,7 +448,10 @@ export function dressAmenity(kit) {
   kit.add = (group, solid) => add(toneGroup(group, style.tone(group)), solid);
   try {
     if (CAP_DRESS[kind]) CAP_DRESS[kind](kit);
-    else lifeAmenity(kit);
+    else {
+      lifeAmenity(kit);
+      if (KIND_DRESS[kind]) faceDress(kit, kind);
+    }
   } finally {
     kit.add = add;
   }

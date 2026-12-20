@@ -44,7 +44,7 @@ function faceOrder(kit) {
 }
 
 // True when no wall port sits in a stretch
-function clearOfPorts(kit, run, from, to, low, high) {
+export function clearOfPorts(kit, run, from, to, low, high) {
   return kit.ports.every((port) => {
     if (port.roof || port.side !== run.side) return true;
     const along = (port.position[0] - run.origin[0]) * run.tangent[0] + (port.position[1] - run.origin[1]) * run.tangent[1];
@@ -380,7 +380,7 @@ const lifeFace = (kit) => {
 const seededCell = (kit) => kit.cellCenters()[styleOf(kit).cell % kit.cells.length];
 
 // Sloped cloth awning in stripes of the given groups
-function awning(kit, run, from, to, high, stripes, fullReach = AWNING_MM[0]) {
+export function awning(kit, run, from, to, high, stripes, fullReach = AWNING_MM[0]) {
   const [, drop, cloth, stripe, valance] = AWNING_MM;
   const style = styleOf(kit);
   const groups = style.swap ? [...stripes].reverse() : stripes;
@@ -397,7 +397,7 @@ function awning(kit, run, from, to, high, stripes, fullReach = AWNING_MM[0]) {
 }
 
 // Painted band on every open face at a height
-function band(kit, low, group, faces = openFaces(kit)) {
+export function band(kit, low, group, faces = openFaces(kit)) {
   const [tall, out] = BAND_MM;
   for (const run of faces) kit.add(group, run.box(Math.max(0, run.lo), Math.min(run.length, run.hi), low, low + tall, -out, SINK_MM));
 }

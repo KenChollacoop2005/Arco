@@ -160,3 +160,31 @@ test('one seed always dresses an amenity the same; seeds vary its life layer, ne
   const capped = AMENITY_KINDS.filter((kind) => CROWN_FAMILIES.includes(kind)).flatMap((kind) => [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => fitAmenity(worldFromModules([placed(kind, 0, 0, 0, 0, 1, { seed })]), placed(kind, 0, 0, 0, 0, 1, { seed }))));
   assert.ok(capped.every((instance) => instance.crown === 1), 'nothing on top still fits as crowned');
 });
+
+// Ken, Run F2: no plain grey amenity block; dress hides on a face built against
+test('every building amenity shows dress on at least two faces, render only, hidden on a face built against', () => {
+  for (const kind of BUILDINGS) {
+    for (const mask of [0, 1]) {
+      const base = variantOf(kind, { mask });
+      const plain = buildRecipe(base, CONNECTOR_CLEARANCE_MM, { forms: true });
+      const dressed = buildRecipe(base, CONNECTOR_CLEARANCE_MM, { forms: true, dress: true });
+      assert.deepEqual(printedOps(dressed.ops), printedOps(plain.ops), `${kind} mask ${mask}: print unchanged`);
+      const extra = dressed.ops.slice(plain.ops.length).filter((op) => !GROUPS[op.group][2]);
+      // Sides that got dress: render-only ops just outside a wall face
+      const sidesOf = (ops) => new Set(dressed.kit.walls.filter((run) => ops.some((op) => {
+        if (op.shape.kind !== 'box') return false;
+        const [x, y] = [0, 1].map((axis) => (op.shape.min[axis] + op.shape.max[axis]) / 2);
+        const along = (x - run.origin[0]) * run.tangent[0] + (y - run.origin[1]) * run.tangent[1];
+        const out = (x - run.origin[0]) * run.normal[0] + (y - run.origin[1]) * run.normal[1];
+        return along > -1 && along < run.length + 1 && out > 0 && out < AMENITY_REACH_MM + 8;
+      })).map((run) => run.side));
+      assert.ok(extra.length > 0, `${kind} mask ${mask}: dressed`);
+      const sides = sidesOf(extra);
+      assert.ok(sides.size >= 2, `${kind} mask ${mask}: dress on ${sides.size} faces`);
+      // Built against on every side: no face dress or life on the walls
+      const boxed = buildRecipe({ ...base, trim: 15, crown: 0 }, CONNECTOR_CLEARANCE_MM, { forms: true, dress: true });
+      const boxedPlain = buildRecipe({ ...base, trim: 15, crown: 0 }, CONNECTOR_CLEARANCE_MM, { forms: true });
+      assert.equal(boxed.ops.length, boxedPlain.ops.length, `${kind} mask ${mask}: hidden when built against`);
+    }
+  }
+});
