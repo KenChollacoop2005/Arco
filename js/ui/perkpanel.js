@@ -73,6 +73,8 @@ export function capLines(list) {
   const height = lines.length > PERK_LINES_SHOWN ? lines[PERK_LINES_SHOWN].offsetTop - lines[0].offsetTop : 0;
   list.classList.toggle('is-capped', height > 0);
   if (height > 0) list.style.maxHeight = `${height}px`;
+  if (height > 0) list.dataset.capPx = String(height);
+  else delete list.dataset.capPx;
 }
 
 // Every perk at work in the Arcology, one line each; details live in the resident inspector. filed: plan keys under the filed plans

@@ -171,6 +171,7 @@ export const STRING_BULB_MM = 0.55; // bulb radius
 
 // Side drawers
 export const DRAWER_CARD_MIN_PX = 110; // cards shrink to this width before a drawer scrolls
+export const DRAWER_CARD_TIGHT_PX = 80; // short windows: cards may shrink this far so both drawers keep a row
 
 // Toggles
 export const LIGHT_CORES_MAX = 4; // cores at or under this: light preset

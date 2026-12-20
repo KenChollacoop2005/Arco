@@ -1,5 +1,5 @@
 // Left column drawers share the column's height and scroll inside themselves
-import { DRAWER_CARD_MIN_PX } from '../config.js';
+import { DRAWER_CARD_MIN_PX, DRAWER_CARD_TIGHT_PX } from '../config.js';
 
 const ROUND_SLACK_PX = 1; // room held back for sub-pixel rounding
 
@@ -47,8 +47,8 @@ export function cardWidth({ natural, need, share, rows, min = DRAWER_CARD_MIN_PX
 const bodyOf = (drawer) => drawer.querySelector(':scope > .drawer-body');
 const shown = (element) => !element.hidden && element.getClientRects().length > 0; // offsetParent is null for the fixed column
 
-// Keeps the named drawers of a column inside it; keepRow drawers always show a full row; returns refit()
-export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCard = [] } = {}) {
+// Keeps the named drawers of a column inside it; keepRow drawers always show a full row; squeeze lists in fixed boxes give up room too; returns refit()
+export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCard = [], squeeze = [] } = {}) {
   let queued = false;
   let fitting = false;
 
@@ -77,28 +77,47 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
     const scrolled = drawers.map((drawer) => (bodyOf(drawer) ? bodyOf(drawer).scrollTop : 0));
     drawers.forEach(reset);
     const open = drawers.filter((drawer) => drawer.open && bodyOf(drawer));
+    // Squeezed lists start at their own cap (data-cap-px) or full height
+    const lists = squeeze.flatMap((selector) => [...pane.querySelectorAll(selector)]).filter(shown);
+    for (const list of lists) list.style.maxHeight = list.dataset.capPx ? `${list.dataset.capPx}px` : '';
     if (open.length > 0) {
       const style = getComputedStyle(column);
       const paneGap = parseFloat(getComputedStyle(pane).rowGap) || 0;
       const parts = [...pane.children].filter(shown);
       const fixed = parts.reduce((sum, part) => sum + (open.includes(part) ? part.offsetHeight - bodyOf(part).offsetHeight : part.offsetHeight), 0);
-      const room = column.clientHeight - ROUND_SLACK_PX - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) - fixed - paneGap * Math.max(0, parts.length - 1);
+      const listNeeds = lists.map((list) => list.offsetHeight);
+      const listMins = lists.map((list) => Math.min(list.offsetHeight, list.firstElementChild ? list.firstElementChild.offsetHeight : 0));
+      const room = column.clientHeight - ROUND_SLACK_PX - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) - fixed + listNeeds.reduce((sum, need) => sum + need, 0) - paneGap * Math.max(0, parts.length - 1);
       const layouts = open.map(cardsOf);
       const needs = open.map((drawer) => bodyOf(drawer).scrollHeight);
-      const mins = open.map((drawer, index) => {
+      const minsAt = (floor) => open.map((drawer, index) => {
         const cards = layouts[index];
         const whole = keepCard.some((selector) => drawer.matches(selector)); // keeps one full card plus header
         if (!cards || (!whole && !keepRow.some((selector) => drawer.matches(selector)))) return 0;
         const bottom = parseFloat(getComputedStyle(bodyOf(drawer)).paddingBottom) || 0;
-        const shrink = whole ? 0 : Math.max(0, cards.width - DRAWER_CARD_MIN_PX);
+        const shrink = whole && floor === DRAWER_CARD_MIN_PX ? 0 : Math.max(0, cards.width - floor);
         return cards.top - bodyOf(drawer).offsetTop + cards.height - shrink + bottom;
       });
-      const heights = shareHeights(room, needs, mins);
+      const total = (heights) => heights.reduce((sum, height) => sum + height, 0);
+      // Short windows: cards shrink further rather than cut a drawer's first row
+      const tight = total(minsAt(DRAWER_CARD_MIN_PX)) + total(listMins) > room;
+      const floor = tight ? DRAWER_CARD_TIGHT_PX : DRAWER_CARD_MIN_PX;
+      const mins = minsAt(floor);
+      // When tight, squeezed lists give up their room first
+      const shared = shareHeights(room, [...needs, ...(tight ? listMins : listNeeds)], [...mins, ...listMins]);
+      const heights = shared.slice(0, open.length);
+      // A squeezed list scrolls inside itself
+      lists.forEach((list, index) => {
+        const height = shared[open.length + index];
+        const squeezed = height < listNeeds[index] - 1;
+        if (squeezed) list.style.maxHeight = `${Math.floor(height)}px`;
+        list.classList.toggle('is-squeezed', squeezed);
+      });
       open.forEach((drawer, index) => {
         const body = bodyOf(drawer);
         const cards = layouts[index];
         if (cards && needs[index] > heights[index]) {
-          const width = cardWidth({ natural: cards.width, need: needs[index], share: heights[index], rows: cards.rows });
+          const width = cardWidth({ natural: cards.width, need: needs[index], share: heights[index], rows: cards.rows, min: floor });
           if (width < cards.width) cards.list.style.gridTemplateColumns = `repeat(auto-fill, ${Math.floor(width)}px)`;
         }
         if (body.scrollHeight > heights[index] + 1) body.style.maxHeight = `${Math.floor(heights[index])}px`;

@@ -1426,6 +1426,15 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 /* Arcology: command panel, status on the bar, breakdown, tray tabs, skins */
 .arcology-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
 .arcology-panel #arcologyFile, .arcology-panel #arcologyRevert { width: 100%; }
+@media (max-height: 900px) {
+  .arcology-panel > .drawer-body { grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; } /* short windows: Revert and How share a row */
+  .arcology-panel > .drawer-body > * { grid-column: 1 / -1; }
+  .arcology-panel > .drawer-body > #arcologyRevert, .arcology-panel > .drawer-body > #arcologyHow { grid-column: auto; }
+}
+@media (max-height: 800px) {
+  .arcology-panel > .drawer-body, .residents-panel > .drawer-body, .build-panel > .drawer-body { gap: 6px; } /* short windows: tighter rows so both drawers keep a row */
+  .arcology-panel > .drawer-body { padding-top: 10px; padding-bottom: 10px; }
+}
 .arcology-state { margin: 0; font: 11px var(--font-mono); color: var(--ink-soft); }
 /* Unfiled residents: a quiet count, names on hover or focus */
 .arcology-unfiled { position: relative; margin-top: -4px; }
@@ -1453,6 +1462,7 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-perks.is-collapsed .perk-panel-toggle::after { display: block; }
 .perk-lines { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.35; }
 .perk-lines.is-capped { overflow-y: auto; overscroll-behavior: contain; }
+.perk-lines.is-squeezed { overflow-y: auto; overscroll-behavior: contain; } /* short windows: the left column takes room back */
 .perk-line.is-pickable { cursor: pointer; }
 .perk-line.is-pickable:hover .perk-line-name, .perk-line.is-pickable:focus-visible .perk-line-name { text-decoration: underline; }
 .perk-line { --perk-rule: var(--resident-common); display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; padding: 5px 0 5px 8px; border-left: 3px solid var(--perk-rule); }
