@@ -2,6 +2,25 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.39 (Dec 22, 2026)
+
+- Cards keep one fixed size everywhere. Missing information leaves an empty line instead of changing the card.
+- Resident cards drop the happiness bar. A housing preference shows as a yellow house icon, and as a yellow "Prefers ..." line in the inspector and on the ID card.
+- Module cards share one layout: name, facts, price and output.
+- A selected amenity shows Service (category, range, how many are served), Function, Output (each missing need in red) and Needs.
+- Amenity prices are half their full output, rounded down, at least 1 Brick. A new Bargain function halves the price. The price shows everywhere a piece is placed.
+- In the Arcology, an Amenities button on a resident shows which amenities serve them. The Residents drawer lists newest first.
+- The Collection detail buttons sit in a 2 by 2 grid, and rows that said nothing are gone.
+- Active perks show three lines, and How is now a "?" in their header. Every drawer starts closed unless you opened it last time.
+- Both residents ease to a neutral pose before a dap.
+- Accent items catch reflections in 3D; enamel is glossier and gilded metal stronger.
+- Owned amenities show their full design: signs, awnings, windows and props. Props never hang over an empty edge, and awnings only sit over doors, windows or counters. Printing and ports are unchanged.
+- Floodlight glare says it needs a clear line of sight, within 3.5 cells.
+- The tutorial no longer waits for a click. Reading steps move on by themselves; the port steps stay up longer, and so do boxes with more than two sentences.
+- Perk rolls always land inside the range shown on the card.
+- "Cables across the windows" is now "Cable clutter": it only bothers a resident when more than one wire runs within 2 cells of their home. Water pipes do not count. Dailies up to Dec 22 keep the old rule.
+- Fixed two odd printed signatures (a loop on a printed capital, a stray line under initials) and added four flowing script signature styles.
+
 ## 0.4.38 (Dec 20, 2026)
 
 - In a dap-up, both residents now use their right hand.
