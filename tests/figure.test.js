@@ -209,6 +209,7 @@ test('move-in dap: a figure with a raised or front-held hand has a default pose 
   const plain = figureJoints({ ...raised.params, accessory: null, hold: null });
   const moved = ['handL', 'handR'].some((name) => Math.hypot(...plain[name].map((value, axis) => value * toMm - raised.joints[name][axis])) > 0.1);
   assert.ok(moved, 'its own pose differs from the default');
+  const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('../js/render/moveinview.js', import.meta.url), 'utf8');
   assert.ok(source.includes('accessory: null, hold: null') && source.includes('NEUTRAL_END_MS'), 'the move-in eases to it before the dap');
 });
