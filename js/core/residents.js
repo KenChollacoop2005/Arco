@@ -5,7 +5,7 @@ import {
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
-  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS,
+  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -87,6 +87,29 @@ export function cellGap(first, second) {
   let best = Infinity;
   for (const [ax, ay, az] of voxels(first)) for (const [bx, by, bz] of voxels(second)) best = Math.min(best, Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz)));
   return best;
+}
+
+const CABLE_SAMPLE_SHARE = 0.5; // wire paths sampled every half cell
+
+// Cells a wire passes through, sampled along its path
+function wireCells(points) {
+  const cells = new Set();
+  const cellOf = (point) => `${Math.floor(point[0] / CELL_MM)},${Math.floor(point[1] / CELL_MM)},${Math.floor(point[2] / STORY_MM)}`;
+  points.forEach((point, index) => {
+    cells.add(cellOf(point));
+    const next = points[index + 1];
+    if (!next) return;
+    const steps = Math.ceil(Math.hypot(next[0] - point[0], next[1] - point[1], next[2] - point[2]) / (CELL_MM * CABLE_SAMPLE_SHARE));
+    for (let step = 1; step < steps; step++) cells.add(cellOf(point.map((value, axis) => value + ((next[axis] - value) * step) / steps)));
+  });
+  return [...cells].map((key) => key.split(',').map(Number));
+}
+
+// Placed wires with a part within CABLE_CLUTTER_CELLS cell steps of the home, floors included
+function cablesNear(ctx, home) {
+  if (!ctx.wireCells) ctx.wireCells = ctx.wires.map((wire) => wireCells(wire.points || []));
+  const own = voxels(home);
+  return ctx.wireCells.filter((cells) => cells.some(([x, y, level]) => own.some(([homeX, homeY, homeLevel]) => Math.max(Math.abs(x - homeX), Math.abs(y - homeY), Math.abs(level - homeLevel)) <= CABLE_CLUTTER_CELLS))).length;
 }
 
 const within = (ctx, home, families, cells) => ctx.modules.some((other) => other.id !== home.id && families.includes(other.family) && cellGap(home, other) <= cells);
@@ -187,7 +210,8 @@ export const HATES = {
   walk: { roll: (rng) => ({ steps: rng.int(...LONG_WALK_STEPS) }), test: (ctx, home, resident, trait) => verdict(walkOf(ctx, home).plinthSteps > trait.steps, 'long-walk', 'short-walk') },
   dark: { test: (ctx, home) => verdict(!litHome(ctx, home), 'dark-outside', 'lit-outside') },
   glare: { test: (ctx, home) => verdict(floodlit(ctx, home), 'floodlit', 'no-floodlight') },
-  cables: { test: (ctx, home) => verdict(ctx.wired.has(home.id), 'cables-on-home', 'no-cables') },
+  // Cable clutter: wires running near the home (older Dailies: any wire on the home)
+  cables: { test: (ctx, home) => (ctx.cableClutter ? verdict(cablesNear(ctx, home) >= CABLE_CLUTTER_MIN, 'cable-clutter', 'few-cables') : verdict(ctx.wired.has(home.id), 'cables-on-home', 'no-cables')) },
   crowding: { roll: (rng) => ({ homes: rng.int(...CROWDING_HOMES) }), test: (ctx, home, resident, trait) => verdict(adjacentHomes(ctx, home).length > trait.homes, 'crowded', 'room-to-breathe') },
   view: { test: (ctx, home) => verdict(!outward(ctx, home), 'no-view', 'has-view') },
   amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, () => 'amenity-far') },
@@ -447,6 +471,8 @@ function evaluationContext(modules, { services, analysis, walking, lights }, ass
     walking,
     lights,
     wired,
+    // One entry per placed wire; extra strands on the same wire count once
+    wires: [...new Map(((services && services.wires) || []).map((wire) => [wire.link ?? wire, wire])).values()],
     litKeys: new Set(((lights && lights.cells) || []).map(([x, y, level]) => `${x},${y},${level}`)),
     adjacent: (id) => {
       const entry = analysis.modules[id];
@@ -515,9 +541,10 @@ function ignoreHates(hates, count) {
 // results: {services, analysis, walking, lights} for the structure; assignments: {residentId: homeId or null}
 // effects: perks and amenity functions (Arcology and Infinite), or null for the Daily
 // needShare: basic needs leave extra wants out (the Arcology, Infinite and newer Dailies)
-export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects, glareSight = true } = {}) {
+export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects, glareSight = true, cableClutter = true } = {}) {
   const ctx = evaluationContext(modules, results, assignments);
   ctx.glareSight = glareSight;
+  ctx.cableClutter = cableClutter;
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
   ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);

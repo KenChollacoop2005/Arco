@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS } from '../config.js';
+import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS, CABLE_CLUTTER_CELLS } from '../config.js';
 import { COMMUNITY_NEIGHBOURS, unitsText } from '../core/residents.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
@@ -42,7 +42,7 @@ function node(tag, className, text) {
   return element;
 }
 
-const RULE_VALUES = { outward: OUTWARD_REACH_CELLS, community: COMMUNITY_NEIGHBOURS, near: AMENITY_NEAR_CELLS, floodCells: LIGHT_RADIUS_CELLS.floodlight }; // fixed numbers a description names
+const RULE_VALUES = { outward: OUTWARD_REACH_CELLS, community: COMMUNITY_NEIGHBOURS, near: AMENITY_NEAR_CELLS, floodCells: LIGHT_RADIUS_CELLS.floodlight, cableCells: CABLE_CLUTTER_CELLS }; // fixed numbers a description names
 const traitKey = (kind, trait) => `${kind}:${trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id}`;
 // A trait template with its parameters, its Exotic rule numbers and fixed rule numbers filled in
 function fillTrait(template, trait, nameOf) {

@@ -4,7 +4,7 @@ import { normalizeVariant } from '../js/core/catalog.js';
 import { analyze } from '../js/core/analysis.js';
 import { walkingNetwork } from '../js/core/walking.js';
 import { evaluateResidents, residentExtras, rollResident, conflicting, traitsOf, liveTraits, WALKING_TRAITS, cellDistance } from '../js/core/residents.js';
-import { WALKING_ENABLED, AMENITY_NEAR_CELLS } from '../js/config.js';
+import { WALKING_ENABLED, AMENITY_NEAR_CELLS, CELL_MM, STORY_MM, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN } from '../js/config.js';
 import { NAME_EGGS } from '../js/core/names.js';
 
 // Hand-built structures through the real analysis and walking passes; solver and light reports by hand
@@ -104,9 +104,20 @@ test('hates of the surroundings: industry or smoke, noise, disposal, the dark, f
   const results = { services: {}, analysis: analyze(SCREENED), walking: walkingNetwork(SCREENED), lights: litFlood };
   const resident = { id: 'a', name: 'Test', looks: 1, needs: [], wants: [], hates: [{ id: 'glare' }], dream: null, start: null };
   assert.equal(evaluateResidents(SCREENED, results, [resident], { a: 1 }, null, { glareSight: false })[0].hates[0].triggered, true, 'Dailies up to the change keep the old rule');
+  // Dailies up to Run F3 keep the old rule: any wire on the home
   const wires = (module) => ({ wires: [{ from: { module }, to: { module: 9 } }] });
-  assert.equal(hate(LONE, { id: 'cables' }, { home: 1, services: wires(1) }).triggered, true);
-  assert.equal(hate(LONE, { id: 'cables' }, { home: 1, services: wires(2) }).triggered, false);
+  const oldRule = (services) => evaluateResidents(LONE, { services, analysis: analyze(LONE), walking: walkingNetwork(LONE), lights: null }, [{ ...resident, hates: [{ id: 'cables' }] }], { a: 1 }, null, { cableClutter: false })[0].hates[0].triggered;
+  assert.equal(oldRule(wires(1)), true);
+  assert.equal(oldRule(wires(2)), false);
+  // Ken, Run F3, Cable clutter: more than one placed wire within CABLE_CLUTTER_CELLS of the home; extra strands of one wire count once
+  const run = (link, cellX) => ({ link, from: { module: 2 }, to: { module: 9 }, points: [[(cellX + 0.5) * CELL_MM, -3 * CELL_MM, STORY_MM / 2], [(cellX + 0.5) * CELL_MM, 3 * CELL_MM, STORY_MM / 2]] });
+  const clutter = (list) => hate(LONE, { id: 'cables' }, { home: 1, services: { wires: list } });
+  assert.equal(clutter([run(1, 1)]).triggered, false, 'one wire nearby is fine');
+  assert.equal(clutter([run(1, 1), run(1, 2)]).triggered, false, 'two strands of one wire are one cable');
+  assert.equal(clutter([run(1, 1), run(2, CABLE_CLUTTER_CELLS)]).triggered, true, 'two wires nearby');
+  assert.equal(clutter([run(1, 1), run(2, CABLE_CLUTTER_CELLS + 1)]).reason, 'few-cables', 'the second wire is out of range');
+  assert.equal(clutter([run(1, 1), run(2, -1)]).reason, 'cable-clutter');
+  assert.equal(CABLE_CLUTTER_MIN, 2);
 });
 
 test('hates of the home: heights, ground floor, stairs only, long walk, crowding, no view, an amenity, a rival', () => {
