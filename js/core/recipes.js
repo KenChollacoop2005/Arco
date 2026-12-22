@@ -5,7 +5,7 @@ import { makeStyle, applyFacade, applyFacades, recess, railRecess, glassPane, gr
 import { addBalconies } from './balcony.js';
 import { addJetties } from './jetty.js';
 import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
-import { AMENITY_RECIPES, dressAmenity } from './amenities.js';
+import { AMENITY_RECIPES, dressAmenity, dropFloatingProps } from './amenities.js';
 import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
 import { basicPlotOf } from './plots.js';
@@ -1489,6 +1489,7 @@ export function buildRecipe(worn, clearance, options = {}) {
   addBalconies(kit);
   addJetties(kit);
   if (options.dress) dressAmenity(kit);
+  if (AMENITY_IDS.includes(variant.family)) dropFloatingProps(kit);
   if (isDocked(variant)) lift(kit.ops, DOCK_LIP_MM);
   return { ops: kit.ops, anchors: kit.anchors, kit };
 }

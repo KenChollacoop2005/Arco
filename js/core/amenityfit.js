@@ -36,6 +36,21 @@ function trimOf(world, instance, top, near = otherAt) {
   return trim;
 }
 
+// Local sides above the plinth with no module top in front, so floor props there would float
+function floatingOf(world, instance) {
+  if (instance.z === 0) return 0;
+  const cells = instanceCells(instance);
+  const own = new Set(cells.map(([x, y]) => x + ',' + y));
+  let floating = 0;
+  for (let side = 0; side < 4; side++) {
+    const [stepX, stepY] = SIDES[side];
+    const edge = cells.filter(([x, y]) => !own.has(x + stepX + ',' + (y + stepY)));
+    if (edge.some(([x, y]) => otherAt(world, x + stepX, y + stepY, instance.z - 1, instance.id))) continue;
+    floating |= 1 << ((side - instance.rot + 4) & 3);
+  }
+  return floating;
+}
+
 // Steps joins: a same-direction flight beside its left or right side, or one it runs on into
 export const STAIR_SEAM_LEFT = 1;
 export const STAIR_SEAM_RIGHT = 2;
@@ -211,6 +226,10 @@ export function fitAmenity(world, instance, bridges = null) {
   const cells = instanceCells(instance);
   const trim = trimOf(world, instance, instance.z + instance.h);
   const fitted = { ...instance, trim };
+  // Sides with nothing to stand on in front: floor props there are left out
+  const floating = floatingOf(world, instance);
+  if (floating) fitted.fl = floating;
+  else delete fitted.fl;
   if (CROWN_FAMILIES.includes(instance.family)) fitted.crown = cells.some(([x, y]) => otherAt(world, x, y, instance.z + instance.h, instance.id)) ? 0 : 1;
   return fitted;
 }
@@ -224,4 +243,4 @@ export function fitModules(modules) {
 }
 
 // Mesh cache key: the variant key plus how an amenity is fitted
-export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.av ? `|a${variant.av}${variant.av === 1 && variant.wx ? '.' + variant.wx : ''}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.br ? `|r${variant.br}` : '') + (variant.bp ? `|p${variant.bp}.${variant.bj || 0}.${variant.bw}.${variant.bq || 0}` : '') + (variant.wf === -1 ? '|wb' : '') + (variant.lk !== undefined ? `|l${variant.lk}${variant.le ? `.${variant.le}` : ''}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '') + (variant.pe === 0 ? '|pe0' : '');
+export const meshKey = (variant) => variantKey(variant) + (variant.trim ? `|t${variant.trim}` : '') + (variant.sj ? `|s${variant.sj}` : '') + (variant.av ? `|a${variant.av}${variant.av === 1 && variant.wx ? '.' + variant.wx : ''}` : '') + (variant.crown === 0 ? '|flat' : '') + (variant.br ? `|r${variant.br}` : '') + (variant.bp ? `|p${variant.bp}.${variant.bj || 0}.${variant.bw}.${variant.bq || 0}` : '') + (variant.wf === -1 ? '|wb' : '') + (variant.lk !== undefined ? `|l${variant.lk}${variant.le ? `.${variant.le}` : ''}` : '') + (variant.jn ? `|j${variant.jn}.${variant.js}` : '') + (variant.bs !== undefined ? `|b${variant.bm}.${variant.bs}.${variant.bg}.${variant.bz}` : '') + (variant.pe === 0 ? '|pe0' : '') + (variant.fl ? `|f${variant.fl}` : '');

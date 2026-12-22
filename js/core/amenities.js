@@ -2,8 +2,9 @@ import { STORY_MM } from '../config.js';
 import { box, prismX, prismY, cyl, pyramid, octagon, groupAt } from './kit.js';
 import { openSides } from './catalog.js';
 import { makeStyle, applyFacades } from './facade.js';
-import { lifeAmenity, awning, band, clearOfPorts } from './amenityforms.js';
+import { lifeAmenity, band, clearOfPorts } from './amenityforms.js';
 import { amenityStyle, toneGroup } from './amenitystyle.js';
+import { GROUPS } from './palette.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const SHOP_SILL_MM = 3; // shopfront sill
@@ -389,7 +390,7 @@ const CAP_DRESS = {
   },
 };
 
-// Face dress colours per building kind: band, awning stripes, sign
+// Face dress colours per building kind: band, stripes (unused since Run F3), sign
 const KIND_DRESS = {
   clinic: ['careTeal', ['careTeal', 'careWhite'], 'careTeal'], pharmacy: ['careTeal', ['careWhite', 'careTeal'], 'careTeal'], bathhouse: ['careTeal', ['careTeal', 'careWhite'], 'careWhite'],
   foodstall: ['foodRed', ['foodRed', 'foodOchre'], 'foodOchre'], canteen: ['foodRed', ['foodRed', 'foodOchre'], 'foodOchre'],
@@ -400,7 +401,7 @@ const KIND_DRESS = {
 };
 const DECOR_FACES_MIN = 2; // every building amenity shows decoration on this many faces
 const DRESS_BAND_DROP_MM = 3.2; // face dress band under the top
-const DRESS_AWNING_MM = [3, 4]; // face dress awning end margin, under the first story line
+const DRESS_STORY_CLEAR_MM = 4; // face dress sign keeps above this far under the first story line
 const DRESS_SIGN_MM = [7, 3, 0.6]; // face dress sign width, height, out from the face
 
 // Extra faces to dress: walls past the facades, longest first, each pick's opposite next
@@ -422,16 +423,15 @@ function dressFaces(kit) {
   return picked.filter((run) => !((kit.trim >> run.side) & 1));
 }
 
-// Render-only shop dress on faces without a facade: band, awning, sign, clear of ports
+// Render-only dress on faces without a facade: band and sign, clear of ports; no awning over a bare wall
 function faceDress(kit, kind) {
-  const [bandGroup, stripes, signGroup] = KIND_DRESS[kind];
-  const [margin, under] = DRESS_AWNING_MM;
+  const [bandGroup, , signGroup] = KIND_DRESS[kind];
+  const under = DRESS_STORY_CLEAR_MM;
   const [wide, tall, out] = DRESS_SIGN_MM;
   const high = Math.min(STORY_MM, kit.H) - under;
   for (const run of dressFaces(kit)) {
     const low = kit.H - DRESS_BAND_DROP_MM;
     if (clearOfPorts(kit, run, 0, run.length, low, low + 3.2)) band(kit, low, bandGroup, [run]);
-    if (run.length > margin * 2 + 2 && clearOfPorts(kit, run, margin, run.length - margin, high - 4, high)) awning(kit, run, margin, run.length - margin, high, stripes);
     const middle = run.length / 2;
     const signTop = low - 1.5;
     if (signTop - tall > high + 1 && clearOfPorts(kit, run, middle - wide / 2, middle + wide / 2, signTop - tall, signTop)) kit.add(signGroup, run.box(middle - wide / 2, middle + wide / 2, signTop - tall, signTop, -out, SINK_MM));
@@ -455,6 +455,30 @@ export function dressAmenity(kit) {
   } finally {
     kit.add = add;
   }
+}
+
+const FLOOR_PROP_MM = 1; // a drawn prop starting this low stands on the floor
+
+// Bounds of a box or cylinder op, null for other shapes
+function propBounds(shape) {
+  if (shape.kind === 'box') return { min: shape.min, max: shape.max };
+  if (shape.kind !== 'cyl') return null;
+  const radius = Math.max(shape.radiusLow, shape.radiusHigh);
+  return { min: [shape.center[0] - radius, shape.center[1] - radius, shape.from], max: [shape.center[0] + radius, shape.center[1] + radius, shape.to] };
+}
+
+// Drawn floor props outside a side with nothing to stand on are left out; printed parts stay
+export function dropFloatingProps(kit) {
+  if (!kit.floating) return;
+  const kept = kit.ops.filter((op) => {
+    const look = GROUPS[op.group] || GROUPS[String(op.group).replace(/\d+$/, '')];
+    const bounds = op.cut || (look && look[2]) ? null : propBounds(op.shape);
+    if (!bounds || bounds.min[2] > FLOOR_PROP_MM) return true;
+    const middle = [(bounds.min[0] + bounds.max[0]) / 2, (bounds.min[1] + bounds.max[1]) / 2];
+    const side = middle[0] > kit.W ? 0 : middle[1] > kit.D ? 1 : middle[0] < 0 ? 2 : middle[1] < 0 ? 3 : -1;
+    return side < 0 || !((kit.floating >> side) & 1);
+  });
+  kit.ops.splice(0, kit.ops.length, ...kept);
 }
 
 export const AMENITY_KINDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];

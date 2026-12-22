@@ -12,6 +12,7 @@ const PROBE_TOL_MM3 = 0.05; // volume slack for the socket test
 const MESH_TOL_MM = 0.001; // features smaller than this are merged
 const PRINT_FLIPPED = ['archway']; // families printed upside down
 const PORT_LOOK_FAMILIES = ['wheel', 'archway']; // piece looks that dress their own port spots
+const FULL_MASK = 15; // every side a facade
 
 export async function loadManifold(factory, options = {}) {
   const wasm = await factory(options);
@@ -230,12 +231,14 @@ export function createSolids(wasm) {
     // Amenity forms keep clear of the variant's port spots
     const ports = AMENITY_IDS.includes(variant.family) || PORT_LOOK_FAMILIES.includes(variant.family) ? variantMounts(variant) : [];
     const recipe = buildRecipe(variant, clearance, { dress: options.render !== false, forms: true, ports });
+    // An owned amenity (no facade sides) is drawn with its full design on every face not built against; print and ports keep the plain body
+    const display = options.render !== false && AMENITY_IDS.includes(variant.family) && (variant.mask | 0) === 0 ? buildRecipe({ ...variant, mask: ~(variant.trim || 0) & FULL_MASK }, clearance, { dress: true, forms: true, ports }) : null;
     const bin = new Set();
-    try {
-      const solids = groupSolids(recipe.ops, bin);
-      // Parts past a neighbouring face are trimmed away
-      if (recipe.kit.keep) {
-        const keep = shapeSolid(recipe.kit.keep, bin);
+    // Parts past a neighbouring face are trimmed away
+    const keptSolids = (built) => {
+      const solids = groupSolids(built.ops, bin);
+      if (built.kit.keep) {
+        const keep = shapeSolid(built.kit.keep, bin);
         for (const [group, solid] of solids) {
           const kept = Manifold.intersection(solid, keep);
           bin.add(kept);
@@ -243,8 +246,13 @@ export function createSolids(wasm) {
           else solids.set(group, kept);
         }
       }
-      const result = { anchors: recipe.anchors };
-      if (options.render !== false) result.render = mergeRender(solids, recipe.anchors);
+      return solids;
+    };
+    try {
+      const solids = keptSolids(recipe);
+      const result = { anchors: display ? display.anchors : recipe.anchors };
+      const shown = display ? keptSolids(display) : null;
+      if (options.render !== false) result.render = shown ? mergeRender(shown, display.anchors) : mergeRender(solids, recipe.anchors);
       let body = printedUnion(solids, bin);
       if (body && options.connectors) {
         const plan = connectorPlan(variant, recipe.kit.railBase || 0);
@@ -261,7 +269,9 @@ export function createSolids(wasm) {
           piece.delete();
           return 1;
         }).length;
-        if (options.edges !== false) result.edges = creaseEdges(result.solid, CREASE_DEG);
+        // Drawn edges follow what is shown
+        const shownBody = shown ? printedUnion(shown, bin) : null;
+        if (options.edges !== false) result.edges = creaseEdges(shownBody ? printMesh(shownBody, bin) : result.solid, CREASE_DEG);
         // An arch prints upside down, its band on the bed, so the curve faces up
         if (PRINT_FLIPPED.includes(variant.family)) result.solid = flipped(result.solid, recipe.kit.D, recipe.kit.H);
       }
