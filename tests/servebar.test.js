@@ -37,7 +37,7 @@ test('Collection info: category, range and capacity, function, needs and an empt
   assert.equal(emptyBar('housing', 'common', null, '1x1'), null, 'no bar on a non-amenity');
 });
 
-test('serving bar: filled places, rent, a closed Who\'s served list whose names light their home; off shows the missing need', async () => {
+test('serving bar: filled places, the served count, a closed Who\'s served list whose names light their home; off greys out', async () => {
   const { installFakeDom } = await import('./fakedom.js');
   installFakeDom();
   const { serveBar } = await import('../js/ui/servebar.js');
@@ -47,7 +47,7 @@ test('serving bar: filled places, rent, a closed Who\'s served list whose names 
   assert.equal(bar.querySelectorAll('.serve-seg').length, 6);
   assert.equal(bar.querySelectorAll('.serve-seg.is-filled').length, 2);
   assert.equal(bar.querySelectorAll('.serve-seg.is-bonus').length, 3);
-  assert.equal(bar.querySelector('.serve-rent').textContent, '+2 Bricks');
+  assert.equal(bar.querySelector('.serve-count').textContent, '2 of 6 served');
   const who = bar.querySelector('.serve-who');
   assert.ok(who && !who.open, 'Who\'s served starts closed');
   const names = bar.querySelectorAll('.serve-names li');
@@ -59,8 +59,29 @@ test('serving bar: filled places, rent, a closed Who\'s served list whose names 
   assert.ok(off.classList.contains('is-off'));
   assert.equal(off.querySelectorAll('.serve-seg.is-filled').length, 0);
   assert.equal(off.querySelectorAll('.serve-seg.is-removed').length, 1);
-  assert.equal(off.querySelector('.serve-unmet').textContent, COPY.serviceUnmet.water);
+  assert.equal(off.querySelector('.serve-count').textContent, '0 of 1 served');
   assert.equal(off.querySelector('.serve-who'), null);
+});
+
+test('amenity sections: Service with category, range and bar, Function with its effect, Output as rent or the missing need (Run F3)', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { amenityInfo } = await import('../js/ui/functiontext.js');
+  const { amenityBlock } = await import('../js/ui/servebar.js');
+  const placed = amenityInfo('community', 'canteen', 'rare', '1x1', { parts: { base: 3, bonus: 0, removed: 1 }, served: [{ name: 'Amy', home: 4 }], rent: 1, reason: null });
+  assert.equal(placed.range, 'Range 4 cells');
+  assert.equal(placed.output, '+1 Brick');
+  const block = amenityBlock(placed);
+  const titles = block.querySelectorAll('.inspector-section-title').map((item) => item.textContent);
+  assert.deepEqual(titles, [COPY.amenitySections.service, COPY.amenitySections.fn, COPY.amenitySections.output]);
+  assert.equal(block.querySelector('.amenity-fn-chip').textContent, COPY.moduleFunctionNames.community);
+  assert.equal(block.querySelector('.amenity-output').textContent, '+1 Brick');
+  const off = amenityBlock(amenityInfo(null, 'canteen', 'common', '1x1', { parts: { base: 2, bonus: 0, removed: 0 }, served: [], rent: 0, reason: 'water' }));
+  assert.equal(off.querySelector('.amenity-output.is-unmet').textContent, COPY.serviceUnmet.water);
+  assert.equal(off.querySelectorAll('.inspector-section-title').length, 2, 'no Function section without a function');
+  const held = amenityInfo(null, 'canteen', 'common', '1x1');
+  assert.ok(held.needs.length > 0, 'before placing it says what it needs');
+  assert.equal(amenityInfo(null, 'housing', 'common'), null);
 });
 
 test('card facts: a category tag, capacity and a short function chip; the full sentences only in the tooltip', async () => {

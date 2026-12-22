@@ -1509,6 +1509,10 @@ export const COPY = {
   serviceCategoryNames: { care: 'Care', food: 'Food', learning: 'Learning', leisure: 'Leisure', services: 'Services', spirit: 'Spirit' },
   amenityLine: '{category} · serves residents within {range} cells, {rent} each, up to {capacity}',
   amenityShort: '{category} · {range} cells · up to {capacity}',
+  amenityRange: 'Range {range} cells', // draft: amenity inspector, Service section
+  amenityUpTo: 'Up to {rent}', // draft: amenity output before it is placed
+  amenityServed: '{served} of {capacity} served', // draft: next to the serving bar
+  amenitySections: { service: 'Service', fn: 'Function', output: 'Output', needs: 'Needs' }, // draft: amenity inspector section titles
   amenityRentOne: '+1 Brick',
   amenityRentMany: '+{count} Bricks',
   needsLine: 'Needs {list}',

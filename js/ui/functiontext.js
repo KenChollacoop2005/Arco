@@ -8,15 +8,18 @@ const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) 
 // Main stat a utility's rarity boost raises, by family
 const BOOST_STATS = { lamppost: 'light', floodlight: 'light', powerroom: 'reach', smallpump: 'head', pumproom: 'head', pumptank: 'head', turbine: 'power', solar: 'power', generator: 'power', well: 'water', raincatcher: 'water' };
 
-// A function's plain line with its numbers, or ''
-export function functionLine(fn, rarity) {
+// A function's effect with its numbers, or ''
+export function functionEffect(fn, rarity) {
   if (!fn || !MODULE_FUNCTIONS[fn]) return '';
   const values = {
     capacity: functionValue(fn, 'capacity', rarity), bricks: MODULE_PREMIUM_BRICKS, percent: Math.round(functionValue(fn, 'boost', rarity) * PERCENT), reach: functionValue(fn, 'reach', rarity),
     water: functionValue(fn, 'water', rarity), rent: functionValue(fn, 'rent', rarity) || functionValue(fn, 'perResident', rarity), cut: functionValue(fn, 'cut', rarity),
   };
-  return `${COPY.moduleFunctionNames[fn]}: ${fill(COPY.moduleFunctionLines[fn], values)}`;
+  return fill(COPY.moduleFunctionLines[fn], values);
 }
+
+// A function's plain line with its numbers, or ''
+export const functionLine = (fn, rarity) => (fn && MODULE_FUNCTIONS[fn] ? `${COPY.moduleFunctionNames[fn]}: ${functionEffect(fn, rarity)}` : '');
 
 // A utility's boosted stat, or ''
 export function boostLine(family, rarity) {
@@ -69,5 +72,25 @@ export function cardFacts(fn, family, rarity, special = null, fp = '1x1') {
     capacity: category ? serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn }) : null,
     chip: shortLine(fn, family, rarity, special),
     tip: infoLines(fn, family, rarity, special, fp).join('\n'),
+  };
+}
+
+// +1 Brick, +n Bricks
+const rentWords = (rent) => (rent === 1 ? COPY.amenityRentOne : fill(COPY.amenityRentMany, { count: rent }));
+
+// An amenity's inspector sections: service (category, range, bar), function, output; null for other pieces
+// live: {served, rent, reason, parts} for a placed amenity, else the empty bar and the full-capacity output
+export function amenityInfo(fn, family, rarity, fp = '1x1', live = null) {
+  const category = serviceCategory(family);
+  if (!category) return null;
+  const bar = live ? { category, parts: live.parts, served: live.served, rent: live.rent, reason: live.reason } : emptyBar(family, rarity, fn, fp);
+  const perResident = functionValue(fn, 'perResident', rarity) || SERVICE_RENT;
+  const capacity = serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn });
+  return {
+    category, categoryName: COPY.serviceCategoryNames[category], range: fill(COPY.amenityRange, { range: serviceRange(rarity) }), bar,
+    fn: fn && MODULE_FUNCTIONS[fn] ? { name: COPY.moduleFunctionNames[fn], effect: functionEffect(fn, rarity) } : null,
+    output: live ? (live.reason ? '' : rentWords(live.rent || 0)) : fill(COPY.amenityUpTo, { rent: rentWords(perResident * capacity) }),
+    reason: live && live.reason ? live.reason : null,
+    needs: live ? '' : needsLine(family),
   };
 }

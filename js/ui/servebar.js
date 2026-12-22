@@ -11,10 +11,7 @@ function node(tag, className, text) {
   return element;
 }
 
-// Rent text for the bar: +1 Brick, +n Bricks
-const rentText = (rent) => (rent === 1 ? COPY.amenityRentOne : fill(COPY.amenityRentMany, { count: rent }));
-
-// Serving bar: one segment per place, filled per served resident, rent beside it
+// Serving bar: one segment per place, filled per served resident, the count beside it
 // bar: {category, parts, served: [{name, home}] | null, rent, reason}; hover(homeId | null)
 export function serveBar(bar, hover = () => {}) {
   const wrap = node('div', 'serve-bar');
@@ -33,10 +30,8 @@ export function serveBar(bar, hover = () => {}) {
   const live = cells.filter((cell) => cell.kind !== 'removed').length;
   segments.setAttribute('role', 'img');
   segments.setAttribute('aria-label', fill(COPY.serveBarLabel, { served: off ? 0 : served.length, capacity: live }));
-  row.append(segments, node('span', 'serve-rent', rentText(off ? 0 : bar.rent || 0)));
+  row.append(segments, node('span', 'serve-count', fill(COPY.amenityServed, { served: off ? 0 : served.length, capacity: live })));
   wrap.append(row);
-  // A missing requirement in red, as before
-  if (off) wrap.append(node('p', 'serve-unmet', fill(COPY.serviceUnmet[bar.reason], { count: SERVICE_STAFF })));
   // Who's served: closed by default, a name lights its home while hovered
   if (!off && served.length > 0) {
     const who = node('details', 'serve-who');
@@ -52,4 +47,37 @@ export function serveBar(bar, hover = () => {}) {
     wrap.append(who);
   }
   return wrap;
+}
+
+// A titled inspector section, like the inspector's own
+function section(title) {
+  const box = node('section', 'inspector-section amenity-section');
+  box.append(node('p', 'inspector-section-title', title));
+  return box;
+}
+
+// An amenity's Service, Function, Output (and Needs before placing) sections from amenityInfo
+export function amenityBlock(info, hover = () => {}) {
+  const block = node('div', 'amenity-block');
+  const service = section(COPY.amenitySections.service);
+  const head = node('div', 'amenity-service');
+  const chip = node('span', 'card-cat', info.categoryName);
+  chip.dataset.category = info.category;
+  head.append(chip, node('span', 'amenity-range', info.range));
+  service.append(head, serveBar(info.bar, hover));
+  block.append(service);
+  if (info.fn) {
+    const fn = section(COPY.amenitySections.fn);
+    fn.append(node('span', 'card-chip amenity-fn-chip', info.fn.name), node('p', 'amenity-effect', info.fn.effect));
+    block.append(fn);
+  }
+  const output = section(COPY.amenitySections.output);
+  output.append(info.reason ? node('p', 'amenity-output is-unmet', fill(COPY.serviceUnmet[info.reason], { count: SERVICE_STAFF })) : node('p', 'amenity-output', info.output));
+  block.append(output);
+  if (info.needs) {
+    const needs = section(COPY.amenitySections.needs);
+    needs.append(node('p', 'amenity-effect', info.needs));
+    block.append(needs);
+  }
+  return block;
 }

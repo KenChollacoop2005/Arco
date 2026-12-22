@@ -60,6 +60,8 @@
   --rarity-legendary: #c08a00;
   --prefer: #b98500; /* housing preference yellow */
   --drawer-card-w: 124px; /* left drawer cards, two per row */
+  --serve-seg-h: 16px; /* amenity inspector: serving bar segment height */
+  --serve-seg-max: 40px; /* amenity inspector: widest segment */
   --module-name-h: 16px; /* module card name row */
   --module-row-h: 14px; /* module card info and cost rows */
   --rarity-strip: 6px; /* resident and owned cards: left rarity strip */
@@ -1563,9 +1565,18 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .serve-seg.is-filled { background: var(--ink); }
 .serve-seg.is-bonus.is-filled { background: var(--chip-colour, var(--ink)); }
 .serve-seg.is-removed { border-style: dashed; opacity: 0.6; background: linear-gradient(to top right, transparent calc(50% - 0.7px), var(--ink) 50%, transparent calc(50% + 0.7px)); }
-.serve-rent { color: var(--ink-soft); }
-.serve-bar.is-off .serve-segs, .serve-bar.is-off .serve-rent { filter: grayscale(1); opacity: 0.4; }
-.serve-unmet { margin: 3px 0 0; color: var(--fail); }
+.serve-count { flex: none; color: var(--ink-soft); }
+.serve-bar.is-off .serve-segs, .serve-bar.is-off .serve-count { filter: grayscale(1); opacity: 0.4; }
+/* Amenity inspector sections (Run F3): full-width bar with larger segments */
+.amenity-block .serve-bar { margin: 0; }
+.amenity-block .serve-segs { flex: 1; flex-wrap: nowrap; gap: 4px; }
+.amenity-block .serve-seg { flex: 1 1 0; width: auto; max-width: var(--serve-seg-max); height: var(--serve-seg-h); }
+.amenity-service { display: flex; align-items: center; gap: 8px; font: 11px var(--font-mono); }
+.amenity-service .card-cat { font-size: 10px; line-height: 1.5; }
+.amenity-fn-chip { justify-self: start; font: 11px/1.5 var(--font-mono); }
+.amenity-effect { margin: 0; font-size: 12px; }
+.amenity-output { margin: 0; font: 600 13px var(--font-mono); color: var(--pass); }
+.amenity-output.is-unmet { color: var(--fail); }
 .serve-who { margin-top: 3px; }
 .serve-who summary { cursor: pointer; color: var(--ink-soft); font-size: 10px; }
 .serve-names { margin: 2px 0 0; padding: 0 0 0 12px; list-style: none; }

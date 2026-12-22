@@ -13,7 +13,7 @@ import { functionBricks } from '../core/modfunctions.js';
 import { ownedBrickCost } from '../core/arcology.js';
 import { bricksText } from './arcologyhelp.js';
 import { pieceFunction, pieceExtras } from '../core/piecefacts.js';
-import { cardFacts, infoLines, emptyBar } from './functiontext.js';
+import { cardFacts, infoLines, amenityInfo } from './functiontext.js';
 import { variantKey } from '../core/grid.js';
 
 const DATE_STYLE = { month: 'short', day: 'numeric', year: 'numeric' }; // Delivery arrival date
@@ -55,13 +55,12 @@ export function pieceCard(piece, onPress, thumb = '') {
   return card;
 }
 
-// Info panel lines of an owned piece: category, range, capacity, function, needs, then an empty serving bar
+// Info panel lines of an owned piece: an amenity's sections, else its function or boost and needs
 export function pieceInfo(piece) {
   const rarity = pieceRarity(piece);
   const fn = pieceFunction(piece);
-  const lines = infoLines(fn, piece.family, rarity, pieceExtras(piece).special, piece.fp).map((text) => ({ text }));
-  const bar = emptyBar(piece.family, rarity, fn, piece.fp);
-  return bar ? [...lines, { bar }] : lines;
+  const amenity = amenityInfo(fn, piece.family, rarity, piece.fp);
+  return amenity ? [{ amenity }] : infoLines(fn, piece.family, rarity, pieceExtras(piece).special, piece.fp).map((text) => ({ text }));
 }
 
 // Owned residents' data, Deliveries, owned pieces, former residents and open offers, all from the server
