@@ -12,7 +12,7 @@ import { moduleCardBody } from './cards.js';
 import { functionBricks } from '../core/modfunctions.js';
 import { ownedBrickCost } from '../core/arcology.js';
 import { bricksText } from './arcologyhelp.js';
-import { pieceFunction, pieceExtras } from '../core/piecefacts.js';
+import { pieceFunction, pieceExtras, pieceRolls } from '../core/piecefacts.js';
 import { cardFacts, infoLines, amenityInfo } from './functiontext.js';
 import { variantKey } from '../core/grid.js';
 
@@ -40,7 +40,7 @@ export function pieceCard(piece, onPress, thumb = '') {
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
   // Same fixed card as the Build tray: tag, picture, name, one info row, cost to place
-  const facts = cardFacts(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp);
+  const facts = cardFacts(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp, pieceRolls(piece));
   const cost = variant ? functionBricks(pieceFunction(piece), ownedBrickCost(variant, rarity)) : null;
   moduleCardBody(card, { rarity, thumb, name: pieceName(piece), facts, cost });
   // A quirk would push the tag about, so it lives in the tooltip
@@ -59,7 +59,7 @@ export function pieceCard(piece, onPress, thumb = '') {
 export function pieceInfo(piece) {
   const rarity = pieceRarity(piece);
   const fn = pieceFunction(piece);
-  const amenity = amenityInfo(fn, piece.family, rarity, piece.fp);
+  const amenity = amenityInfo(fn, piece.family, rarity, piece.fp, null, pieceRolls(piece));
   return amenity ? [{ amenity }] : infoLines(fn, piece.family, rarity, pieceExtras(piece).special, piece.fp).map((text) => ({ text }));
 }
 

@@ -148,7 +148,7 @@ export function setupArcology(app, hooks) {
     };
     const services = planServiceRent(plan, groups, Object.keys(plan.residents), supplied);
     // Amenities with every supply need met, as the server takes them on File plans
-    const working = Object.entries(services.amenities).filter(([id, entry]) => supplyNeeds(entry.family).length > 0 && supplyNeeds(entry.family).every((need) => supplied(Number(id), need))).map(([id]) => Number(id));
+    const working = Object.entries(services.amenities).filter(([id, entry]) => supplyNeeds(entry.family, entry.extra).length > 0 && supplyNeeds(entry.family, entry.extra).every((need) => supplied(Number(id), need))).map(([id]) => Number(id));
     return { services, working, fromLayout, toLayout };
   }
   const capacity = (records = hooks.residents.list()) => {
@@ -296,7 +296,7 @@ export function setupArcology(app, hooks) {
         const group = groups.find((item) => item.key === entry.key);
         if (test && !group) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: 'common', thumb };
         const output = group && serviceCategory(group.plain.family) ? outputOf(entry.key) : 0;
-        return { ...entry, tab: 'owned', module: true, countLabel: test ? countText(Infinity) : '', cost, output, refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
+        return { ...entry, tab: 'owned', module: true, countLabel: test ? countText(Infinity) : '', cost, output, refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp, { extra: group.extra || [], mod: group.mod || null }) : null };
       }
       return { ...entry, tab: basic.tab, module: true, rarity: null, cost, refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
@@ -904,7 +904,7 @@ export function setupArcology(app, hooks) {
     const group = groups.find((item) => item.key === variantKey(variant));
     if (!group) return null;
     const { family, fp } = group.plain;
-    const amenity = amenityInfo(group.fn, family, group.rarity, fp);
+    const amenity = amenityInfo(group.fn, family, group.rarity, fp, null, { extra: group.extra || [], mod: group.mod || null });
     const lines = amenity ? [{ amenity }] : infoLines(group.fn, family, group.rarity, group.special, fp);
     return { name: FAMILIES[family].label, rarity: group.rarity, rarityName: COPY.rarityNames[group.rarity] || group.rarity, cost: fill(COPY.previewCost, { bricks: bricksText(costOf(variant)) }), lines };
   }
@@ -924,7 +924,7 @@ export function setupArcology(app, hooks) {
         const served = entry ? entry.served.map((key) => records.find((record) => record.id === key)).filter(Boolean).map((record) => ({ name: record.name, home: record.home })) : [];
         if (entry) live = { parts: entry.parts, served, rent: entry.rent, reason: entry.reason, missing: entry.missing };
       }
-      return [{ amenity: amenityInfo(group.fn, family, group.rarity, fp, live) }];
+      return [{ amenity: amenityInfo(group.fn, family, group.rarity, fp, live, { extra: group.extra || [], mod: group.mod || null }) }];
     }
     return ownedLines(group.fn, family, group.rarity, group.special, fp);
   }

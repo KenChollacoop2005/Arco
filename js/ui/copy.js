@@ -1512,7 +1512,11 @@ export const COPY = {
   gantryHolds: 'One end {first}, the other {second}.', // draft: status line while a gantry is held
   gantryHold: { floor: 'rests on the {name}', wall: 'joins the {name} wall', none: 'has nothing to hold it' }, // draft
   gantryPlinth: 'plinth', // draft
-  serviceUnmet: { water: 'Needs water', power: 'Needs power', staff: 'Needs {count} residents nearby', ground: 'Needs a ground floor or terrace', open: 'Needs nothing built above it' },
+  serviceUnmet: {
+    water: 'Needs water', power: 'Needs power', staff: 'Needs {count} residents nearby', ground: 'Needs a ground floor or terrace', open: 'Needs nothing built above it',
+    quiet: 'Too close to industry', farm: 'Needs a farm or planter within {cells} cells', lit: 'Needs a light within {cells} cells', high: 'Needs to be on floor {floor} or higher',
+    walk: 'Needs a way down: the plinth, steps, a ramp, a bridge or a terrace', nextto: 'Needs a working {category} amenity within {cells} cells',
+  }, // draft: amenity Output when a requirement is missing (Run F4 extras)
   serviceCategoryNames: { care: 'Care', food: 'Food', learning: 'Learning', leisure: 'Leisure', services: 'Services', spirit: 'Spirit' },
   amenityLine: '{category} · serves residents within {range} cells, {rent} each, up to {capacity}',
   amenityShort: '{category} · {range} cells · up to {capacity}',
@@ -1525,7 +1529,13 @@ export const COPY = {
   needsLine: 'Needs {list}',
   needsNothing: 'Needs nothing to work',
   needsAnd: ' and ',
-  needsWords: { water: 'water', power: 'power', staff: '{count} residents nearby', ground: 'a ground floor or terrace', open: 'nothing built above it' },
+  needsWords: {
+    water: 'water', power: 'power', staff: '{count} residents nearby', ground: 'a ground floor or terrace', open: 'nothing built above it',
+    quiet: 'no industry within {cells} cells', farm: 'a farm or planter within {cells} cells', lit: 'a light within {cells} cells', high: 'floor {floor} or higher',
+    walk: 'a way down to the plinth', nextto: 'a working {category} amenity within {cells} cells',
+  }, // draft: Needs line (Run F4 extras)
+  rangeModifierNames: { wide: 'Wide reach', long: 'Long reach', close: 'Close-knit' }, // draft: amenity range modifiers
+  rangeModifierEffects: { wide: 'Range 1 cell longer', long: 'Range 2 cells longer; needs power', close: 'Range 1 cell shorter; serves 1 more resident' }, // draft
   previewCost: '{bricks} to place',
   bricksServices: 'Services',
   specialNames: { highlift: 'High-lift pump', twinturbine: 'Twin turbine', copperrelay: 'Copper relay', plantedsupport: 'Planted support', rainroof: 'Rain-catcher roof', sunterrace: 'Sun terrace', leanshacks: 'Lean shacks', packedshacks: 'Packed shacks' },

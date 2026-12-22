@@ -1,5 +1,5 @@
-import { MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_STAFF, SERVICE_RENT, SERVICE_NEEDS } from '../config.js';
-import { functionValue, utilityBoost, serviceCategory, serviceRange, serviceCapacity, capacityParts } from '../core/modfunctions.js';
+import { MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_STAFF, SERVICE_RENT, EXTRA_NEED_CELLS, EXTRA_NEED_HIGH_FLOOR, RANGE_MODIFIERS } from '../config.js';
+import { functionValue, utilityBoost, serviceCategory, serviceRange, serviceCapacity, capacityParts, amenityNeeds } from '../core/modfunctions.js';
 import { FOOTPRINTS } from '../core/grid.js';
 import { COPY } from './copy.js';
 
@@ -32,49 +32,61 @@ export function boostLine(family, rarity) {
 export const shortLine = (fn, family, rarity, special = null) => (fn && COPY.moduleFunctionNames[fn] ? fill(COPY.moduleFunctionShort, { name: COPY.moduleFunctionNames[fn] }) : special ? '' : boostLine(family, rarity));
 
 // What an amenity is and does: category, range, rent per resident and capacity; short for cards
-export function amenityLine(family, rarity, fn = null, fp = '1x1', short = false) {
+export function amenityLine(family, rarity, fn = null, fp = '1x1', short = false, { mod = null } = {}) {
   const category = serviceCategory(family);
   if (!category) return '';
   const perResident = functionValue(fn, 'perResident', rarity) || SERVICE_RENT;
   const values = {
-    category: COPY.serviceCategoryNames[category], range: serviceRange(rarity), capacity: serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn }),
+    category: COPY.serviceCategoryNames[category], range: serviceRange(category, mod), capacity: serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn, mod }),
     rent: perResident === 1 ? COPY.amenityRentOne : fill(COPY.amenityRentMany, { count: perResident }),
   };
   return fill(short ? COPY.amenityShort : COPY.amenityLine, values);
 }
 
 // What an amenity needs to work, in words
-export function needsLine(family) {
-  const needs = SERVICE_NEEDS[family];
-  if (!needs) return '';
+export function needsLine(family, extra = []) {
+  if (!serviceCategory(family)) return '';
+  const needs = amenityNeeds(family, extra);
   if (needs.length === 0) return COPY.needsNothing;
-  return fill(COPY.needsLine, { list: needs.map((need) => fill(COPY.needsWords[need], { count: SERVICE_STAFF })).join(COPY.needsAnd) });
+  return fill(COPY.needsLine, { list: needs.map((need) => needWords(COPY.needsWords, need)).join(COPY.needsAnd) });
 }
 
-// Info lines of an owned piece: amenity summary, function or boost, what it needs
-export const infoLines = (fn, family, rarity, special = null, fp = '1x1') => [amenityLine(family, rarity, fn, fp), functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity)), needsLine(family)].filter(Boolean);
+// One requirement in words from a table; nextto:category names the category
+export function needWords(table, need) {
+  const [key, category] = need.split(':');
+  return fill(table[key] || '', { count: SERVICE_STAFF, cells: EXTRA_NEED_CELLS[key] || 0, floor: EXTRA_NEED_HIGH_FLOOR, category: category ? COPY.serviceCategoryNames[category] : '' });
+}
+
+// A range modifier's name and effect, or null
+export const modifierInfo = (mod) => (mod && RANGE_MODIFIERS[mod] ? { id: mod, name: COPY.rangeModifierNames[mod], effect: COPY.rangeModifierEffects[mod] } : null);
+
+// Info lines of an owned piece: amenity summary, function or boost, modifier, what it needs
+export const infoLines = (fn, family, rarity, special = null, fp = '1x1', { extra = [], mod = null } = {}) => [amenityLine(family, rarity, fn, fp, false, { mod }), functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity)), modifierInfo(mod) ? `${modifierInfo(mod).name}: ${modifierInfo(mod).effect}` : '', needsLine(family, extra)].filter(Boolean);
 
 // An amenity's serving bar with nobody served yet, or null
-export function emptyBar(family, rarity, fn = null, fp = '1x1') {
+export function emptyBar(family, rarity, fn = null, fp = '1x1', mod = null) {
   const category = serviceCategory(family);
   if (!category) return null;
-  return { category, parts: capacityParts({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn, category }), served: null, rent: 0 };
+  return { category, parts: capacityParts({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn, category, mod }), served: null, rent: 0 };
 }
 
 // Lines an owned piece shows: an amenity's summary, then its function or a utility's boost; Plain pieces show only the summary
 export const ownedLines = (fn, family, rarity, special = null, fp = '1x1') => [amenityLine(family, rarity, fn, fp), functionLine(fn, rarity) || (special ? '' : boostLine(family, rarity))].filter(Boolean).map((text) => ({ text }));
 
 // Card facts: category tag, capacity, a short function chip; the full sentences go in the tooltip
-export function cardFacts(fn, family, rarity, special = null, fp = '1x1') {
+export function cardFacts(fn, family, rarity, special = null, fp = '1x1', { extra = [], mod = null } = {}) {
   const category = serviceCategory(family);
+  const modInfo = modifierInfo(mod);
   return {
     category, categoryName: category ? COPY.serviceCategoryNames[category] : '',
-    capacity: category ? serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn }) : null,
+    capacity: category ? serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn, mod }) : null,
+    mod: modInfo ? mod : null,
+    modTip: modInfo ? `${modInfo.name}: ${modInfo.effect}` : '',
     chip: shortLine(fn, family, rarity, special),
     fn: fn && COPY.moduleFunctionNames[fn] ? fn : null,
     boost: !fn && !special && !category && utilityBoost(family, rarity) > 0 && BOOST_STATS[family] ? fill(COPY.utilityBoostShort, { percent: Math.round(utilityBoost(family, rarity) * PERCENT) }) : '',
     fnTip: fn && COPY.moduleFunctionNames[fn] ? `${COPY.moduleFunctionNames[fn]}: ${functionEffect(fn, rarity)}` : '',
-    tip: infoLines(fn, family, rarity, special, fp).join('\n'),
+    tip: infoLines(fn, family, rarity, special, fp, { extra, mod }).join('\n'),
   };
 }
 
@@ -83,18 +95,21 @@ const rentWords = (rent) => (rent === 1 ? COPY.amenityRentOne : fill(COPY.amenit
 
 // An amenity's inspector sections: service (category, range, bar), function, output; null for other pieces
 // live: {served, rent, reason, parts} for a placed amenity, else the empty bar and the full-capacity output
-export function amenityInfo(fn, family, rarity, fp = '1x1', live = null) {
+export function amenityInfo(fn, family, rarity, fp = '1x1', live = null, { extra = [], mod = null } = {}) {
   const category = serviceCategory(family);
   if (!category) return null;
-  const bar = live ? { category, parts: live.parts, served: live.served, rent: live.rent, reason: live.reason } : emptyBar(family, rarity, fn, fp);
+  const bar = live ? { category, parts: live.parts, served: live.served, rent: live.rent, reason: live.reason } : emptyBar(family, rarity, fn, fp, mod);
   const perResident = functionValue(fn, 'perResident', rarity) || SERVICE_RENT;
-  const capacity = serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn });
+  const capacity = serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn, mod });
+  const range = serviceRange(category, mod);
   return {
-    category, categoryName: COPY.serviceCategoryNames[category], range: fill(COPY.amenityRange, { range: serviceRange(rarity) }), rangeCells: serviceRange(rarity), bar,
+    category, categoryName: COPY.serviceCategoryNames[category], range: fill(COPY.amenityRange, { range }), rangeCells: range, bar,
     fn: fn && MODULE_FUNCTIONS[fn] ? { id: fn, name: COPY.moduleFunctionNames[fn], effect: functionEffect(fn, rarity) } : null,
+    mod: modifierInfo(mod),
     output: live ? (live.reason ? '' : rentWords(live.rent || 0)) : fill(COPY.amenityUpTo, { rent: rentWords(perResident * capacity) }),
     reason: live && live.reason ? live.reason : null,
     missing: live && live.missing ? live.missing : live && live.reason ? [live.reason] : [],
-    needs: live ? '' : needsLine(family),
+    needs: live ? '' : needsLine(family, extra),
+    missingText: (live && live.missing ? live.missing : live && live.reason ? [live.reason] : []).map((need) => needWords(COPY.serviceUnmet, need)),
   };
 }

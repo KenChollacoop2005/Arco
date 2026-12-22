@@ -19,8 +19,8 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
-import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity } from './modfunctions.js';
-import { SV_WATER, SV_POWER, SV_RELAY } from './mounts.js';
+import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity, rollEntrance, rollModifier, rollExtraNeeds } from './modfunctions.js';
+import { SV_WATER, SV_POWER, SV_RELAY, variantMounts } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 import { cleanConditions } from './gardenbook.js';
 
@@ -197,13 +197,13 @@ export function pieceInfo(plan, groups = []) {
   const info = new Map();
   plan.pieces.forEach((piece, index) => {
     const group = byKey.get(piece.key);
-    info.set(PIECE_ID_BASE + index, group ? { owned: true, rarity: group.rarity, seed: group.plain.seed, special: group.special !== undefined ? group.special : undefined, fn: group.fn || null } : { owned: false });
+    info.set(PIECE_ID_BASE + index, group ? { owned: true, rarity: group.rarity, seed: group.plain.seed, special: group.special !== undefined ? group.special : undefined, fn: group.fn || null, extra: group.extra || [], mod: group.mod || null } : { owned: false });
   });
   return (id) => info.get(id) || { owned: false };
 }
 
 // Service port flag of an amenity family from its supply needs
-const serviceFlag = (family) => supplyNeeds(family).reduce((flag, need) => flag | (need === 'water' ? SV_WATER : SV_POWER), 0);
+const serviceFlag = (family, extra = []) => supplyNeeds(family, extra).reduce((flag, need) => flag | (need === 'water' ? SV_WATER : SV_POWER), 0);
 
 // Service rent of a plan: owned amenities serve housed residents; supplied(id, need): a need came in through its ports
 export function planServiceRent(plan, groups, deployed, supplied = () => false) {
@@ -211,7 +211,7 @@ export function planServiceRent(plan, groups, deployed, supplied = () => false) 
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const info = pieceInfo(plan, groups);
   const homes = deployed.filter((key) => byId.has(plan.residents[key])).map((key) => ({ key, at: byId.get(plan.residents[key]) }));
-  const amenities = modules.filter((instance) => info(instance.id).owned && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: info(instance.id).rarity, fn: info(instance.id).fn || null }));
+  const amenities = modules.filter((instance) => info(instance.id).owned && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: info(instance.id).rarity, fn: info(instance.id).fn || null, extra: info(instance.id).extra || [], mod: info(instance.id).mod || null }));
   return assignServices({ amenities, homes, modules, supplied });
 }
 
@@ -307,11 +307,21 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
   // Amenities take water and power through Arcology service ports (sv, never part of the key)
   for (const group of groups.values()) {
     group.fn = groupFunction(group);
+    // Amenities: a range modifier and extra requirements from the oldest copy's id; a special keeps neither
+    const oldest = group.ids.length > 0 ? Math.min(...group.ids) : null;
+    const amenity = !group.special && serviceCategory(group.plain.family);
+    group.mod = amenity ? rollModifier({ family: group.plain.family, rarity: group.rarity, id: oldest }) : null;
+    group.extra = amenity ? rollExtraNeeds({ family: group.plain.family, rarity: group.rarity, id: oldest, mod: group.mod }) : [];
     // A Relay core carries a relay port of its own
-    const sv = serviceFlag(group.plain.family) | (group.fn === 'relaycore' ? SV_RELAY : 0);
+    const sv = serviceFlag(group.plain.family, group.extra) | (group.fn === 'relaycore' ? SV_RELAY : 0);
     if (sv) {
       group.plain = { ...group.plain, sv };
       group.variant = { ...group.variant, sv };
+    }
+    // The entrance face, render only and never in the key; a side with a port weighs a little more
+    if (serviceCategory(group.plain.family)) {
+      group.ent = rollEntrance(oldest, [...new Set(variantMounts(group.plain).filter((port) => !port.roof && Number.isInteger(port.side)).map((port) => port.side))]);
+      if (group.ent !== null) group.variant = { ...group.variant, ent: group.ent };
     }
   }
   return [...groups.values()];
@@ -323,7 +333,7 @@ export function effectsSpec(groups, owned = {}, wantsMet = []) {
   return {
     arcology: true,
     residents: Object.fromEntries(Object.entries(owned).map(([key, entry]) => [key, { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice }])),
-    owned: Object.fromEntries(groups.map((group) => [group.key, { rarity: group.rarity, seed: group.plain.seed, special: group.special, fn: group.fn || null }])),
+    owned: Object.fromEntries(groups.map((group) => [group.key, { rarity: group.rarity, seed: group.plain.seed, special: group.special, fn: group.fn || null, extra: group.extra || [], mod: group.mod || null }])),
     previous: Object.fromEntries(wantsMet.map((key) => [key, { wants: true }])),
   };
 }

@@ -1,7 +1,6 @@
 import { COPY } from './copy.js';
 import { barSegments } from '../core/modfunctions.js';
-import { SERVICE_STAFF } from '../config.js';
-import { FUNCTION_SYMBOLS, symbolIcon } from './fnsymbols.js';
+import { FUNCTION_SYMBOLS, MODIFIER_SYMBOLS, symbolIcon } from './fnsymbols.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
@@ -64,7 +63,7 @@ export function amenityBlock(info, hover = () => {}, rangeHover = null) {
   // Output first and prominent; every missing requirement in red, one line each
   const output = section(COPY.amenitySections.output);
   output.classList.add('amenity-output-section');
-  if (info.reason) for (const need of info.missing.length > 0 ? info.missing : [info.reason]) output.append(node('p', 'amenity-output is-unmet', fill(COPY.serviceUnmet[need], { count: SERVICE_STAFF })));
+  if (info.reason) for (const text of info.missingText || []) output.append(node('p', 'amenity-output is-unmet', text));
   else output.append(node('p', 'amenity-output', info.output));
   block.append(output);
   const service = section(COPY.amenitySections.service);
@@ -85,12 +84,16 @@ export function amenityBlock(info, hover = () => {}, rangeHover = null) {
   head.append(chip, range);
   service.append(head, serveBar(info.bar, hover));
   block.append(service);
-  if (info.fn) {
+  if (info.fn || info.mod) {
     const fn = section(COPY.amenitySections.fn);
-    const name = node('p', 'amenity-fn-name');
-    if (FUNCTION_SYMBOLS[info.fn.id]) name.append(symbolIcon(FUNCTION_SYMBOLS[info.fn.id], info.fn.name, 'fn-symbol amenity-fn-symbol'));
-    name.append(node('span', '', info.fn.name));
-    fn.append(name, node('p', 'amenity-effect', info.fn.effect));
+    // The function, then a range modifier with its small symbol
+    for (const [item, symbols, className] of [[info.fn, FUNCTION_SYMBOLS, 'fn-symbol amenity-fn-symbol'], [info.mod, MODIFIER_SYMBOLS, 'fn-symbol mod-symbol amenity-fn-symbol']]) {
+      if (!item) continue;
+      const name = node('p', 'amenity-fn-name');
+      if (symbols[item.id]) name.append(symbolIcon(symbols[item.id], item.name, className));
+      name.append(node('span', '', item.name));
+      fn.append(name, node('p', 'amenity-effect', item.effect));
+    }
     block.append(fn);
   }
   if (info.needs) {

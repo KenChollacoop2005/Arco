@@ -324,6 +324,8 @@ export function normalizeVariant(variant) {
   if (variant.wet && variant.family === ARCH_FAMILY) record.wet = 1;
   // Arcology service ports of an owned piece (Run M1); never part of the key
   if (Number.isInteger(variant.sv) && (variant.sv & SERVICE_FLAGS) > 0) record.sv = variant.sv & SERVICE_FLAGS;
+  // An owned amenity's entrance side (Run F4); never part of the key
+  if (Number.isInteger(variant.ent) && variant.ent >= 0 && variant.ent < 4 && AMENITY_IDS.includes(variant.family)) record.ent = variant.ent;
   return record;
 }
 

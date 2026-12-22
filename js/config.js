@@ -1092,7 +1092,19 @@ export const MODULE_FUNCTIONS = {
   landmarkview: { kind: 'decor', cost: 'standard', reach: 3 },
 }; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium, bargain: half price) and values by rarity; fromId: first owned piece id that may roll it, so older rolls stay; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; skip: not built yet
 export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
-export const SERVICE_RANGE = { common: 3, rare: 4, landmark: 4, exotic: 4 }; // draft: cells from an amenity to a served home
+export const SERVICE_RANGE = { spirit: 2, care: 3, services: 3, food: 4, learning: 4, leisure: 5 }; // draft (Run F4): cells from an amenity to a served home, by category
+export const ENTRANCE_PORT_WEIGHT = 0.5; // draft: extra pick weight of a face with a port when an amenity's entrance is rolled (each face weighs 1)
+export const EXTRA_NEED_TIERS = { easy: ['water', 'power', 'quiet', 'lit'], medium: ['staff', 'farm', 'open', 'nextto'], hard: ['walk', 'high'] }; // draft: extra amenity requirements by how hard they are
+export const EXTRA_NEED_RULES = {
+  common: { counts: [0, 1], weights: [0.85, 0.15], tiers: ['easy'], hard: 0 },
+  rare: { counts: [1], weights: [1], tiers: ['easy', 'medium'], hard: 0 },
+  landmark: { counts: [1, 2], weights: [0.5, 0.5], tiers: ['easy', 'medium', 'hard'], hard: 0 },
+  exotic: { counts: [2, 3], weights: [0.5, 0.5], tiers: ['easy', 'medium', 'hard'], hard: 1 },
+}; // draft: extra requirements by rarity: how many (weighted), from which tiers, at least this many hard ones
+export const EXTRA_NEED_CELLS = { quiet: 2, farm: 3, nextto: 2, lit: 2 }; // draft: cells each extra requirement measures within
+export const EXTRA_NEED_HIGH_FLOOR = 3; // draft: the high floor requirement, this floor or higher (floors count from 1)
+export const RANGE_MODIFIER_CHANCE = { common: 0.2, rare: 0.35, landmark: 0.5, exotic: 1 }; // draft: chance an amenity rolls a range modifier
+export const RANGE_MODIFIERS = { wide: { range: 1 }, long: { range: 2, power: true }, close: { range: -1, capacity: 1 } }; // draft: Wide reach, Long reach (needs power), Close-knit
 export const SERVICE_CAPACITY = { common: 2, rare: 3, landmark: 5, exotic: 8 }; // draft: residents an amenity serves
 export const SERVICE_CAPACITY_PER_CELL = 1; // draft: more served per footprint cell past the first
 export const SERVICE_FARM_BONUS = 2; // draft: Food capacity added by a farm or planter nearby
@@ -1115,7 +1127,7 @@ export const SERVICE_NEEDS = {
   arcade: ['power'], gym: ['power'], playground: ['ground'], lookout: ['open'],
   laundromat: ['water'], courier: ['power'], workshop: ['power'], barber: ['power'],
   shrine: [],
-}; // what makes an amenity work: water, power (through its ports), staff, ground (ground floor or terrace), open (nothing above)
+}; // what makes an amenity work: water, power (through its ports), staff, ground (ground floor or terrace), open (nothing above); extra ones roll from EXTRA_NEED_TIERS
 
 // Release
 export const ARCH_TRIES = { unit: [0, 0, 0], block: [2, 3, 4], mega: [1, 1, 2] }; // draft: arches the generator adds across gaps, by scale and density

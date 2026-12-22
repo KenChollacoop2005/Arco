@@ -112,7 +112,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (!piece.owned) continue;
     const rarity = piece.rarity || DEFAULT_RESIDENT_RARITY;
     // Amenities draw water and power for their services; Bath steam a little more water
-    if (arcology && piece.fn !== undefined) for (const need of supplyNeeds(instance.family)) add(need, instance.id, serviceDemand(instance.family, piece.fn, need, instanceCells(instance).length) + (need === 'water' && piece.fn === 'bathsteam' ? functionValue('bathsteam', 'water', rarity) : 0));
+    if (arcology && piece.fn !== undefined) for (const need of supplyNeeds(instance.family, piece.extra || [])) add(need, instance.id, serviceDemand(instance.family, piece.fn, need, instanceCells(instance).length, piece.extra || []) + (need === 'water' && piece.fn === 'bathsteam' ? functionValue('bathsteam', 'water', rarity) : 0));
     // Module function cost class: Free costs nothing, Premium a few more Bricks
     if (arcology && piece.fn && MODULE_FUNCTIONS[piece.fn]) {
       out.functions[instance.id] = piece.fn;
@@ -156,7 +156,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   // Module functions on residents (Arcology): served by geometry here, before water and power are known
   const placed = modules.filter((instance) => out.functions[instance.id]);
   const homesNow = deployed.map((resident) => ({ key: resident.key, at: resident.at }));
-  const amenityList = modules.filter((instance) => (info(instance.id) || {}).fn !== undefined && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: (info(instance.id) || {}).rarity, fn: out.functions[instance.id] || null }));
+  const amenityList = modules.filter((instance) => (info(instance.id) || {}).fn !== undefined && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: (info(instance.id) || {}).rarity, fn: out.functions[instance.id] || null, extra: (info(instance.id) || {}).extra || [], mod: (info(instance.id) || {}).mod || null }));
   const servedNow = arcology && amenityList.length > 0 ? assignServices({ amenities: amenityList, homes: homesNow, modules, supplied: () => true }) : null;
   const servedOf = (instance) => (servedNow && servedNow.amenities[instance.id] ? servedNow.amenities[instance.id].served : []);
   const reachOf = (instance, cells) => deployed.filter((resident) => cellDistance(instance, resident.at) <= cells);

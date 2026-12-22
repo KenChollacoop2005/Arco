@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODULE_PLAIN_SHARE, MODULE_PREMIUM_BRICKS, SERVICE_CAPACITY, SERVICE_RANGE, SERVICE_FARM_BONUS, SERVICE_STAFF, PIECE_ID_BASE } from '../js/config.js';
-import { serviceDemand, rollFunction, groupFunction, functionChoices, assignServices, serviceCapacity, workingReason, functionBricks } from '../js/core/modfunctions.js';
+import { rollModifier, rollExtraNeeds, serviceRange, serviceDemand, rollFunction, groupFunction, functionChoices, assignServices, serviceCapacity, workingReason, functionBricks } from '../js/core/modfunctions.js';
 import { ownedGroups, basicById, planServiceRent, planProblems, planEffects, bricksBreakdown } from '../js/core/arcology.js';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { computeEffects, mergeExtra } from '../js/core/perkeffects.js';
@@ -16,6 +16,8 @@ const TOLERANCE = 0.03; // share tolerance over 4000 rolls
 const at = (id, family, x, y, z = 0, fp = '1x1', h = 1) => ({ ...normalizeVariant({ family, fp, h, seed: 3 }), id, x, y, z, rot: 0 });
 const home = (key, id, x, y, z = 0) => ({ key, at: at(id, 'housing', x, y, z) });
 const firstId = (family, rarity, fn) => IDS.find((id) => rollFunction({ family, rarity, id }) === fn);
+// Run F4: an id whose rolled extra requirements all fall in a met list and that rolls no range modifier
+const plainExtras = (family, rarity, met) => (id) => !rollModifier({ family, rarity, id }) && rollExtraNeeds({ family, rarity, id }).every((need) => met.includes(need));
 
 test('roll: Commons are Plain about half the time, Rare and up never; the same id always rolls the same', () => {
   const plain = IDS.filter((id) => rollFunction({ family: 'laundromat', rarity: 'common', id }) === null).length / IDS.length;
@@ -70,13 +72,22 @@ test('services: capacity by rarity and cells, one amenity per category per resid
   assert.deepEqual(off.amenities[11].served, ['c', 'b'], 'nearest first, up to its capacity');
 });
 
-test('services: range is 3 cells for Commons and 4 from Rare, as the amenity want measures it', () => {
-  const far = [home('near', 1, SERVICE_RANGE.common, 0), home('mid', 2, SERVICE_RANGE.rare, 0)];
+// Restated in Run F4: Ken moved range from rarity to category
+test('services: range is set by category, Spirit 2 up to Leisure 5, the same at every rarity', () => {
+  assert.deepEqual(SERVICE_RANGE, { spirit: 2, care: 3, services: 3, food: 4, learning: 4, leisure: 5 });
+  const far = [home('near', 1, SERVICE_RANGE.spirit, 0), home('mid', 2, SERVICE_RANGE.spirit + 1, 0)];
   const shrine = at(10, 'shrine', 0, 0);
   const modules = [shrine, ...far.map((item) => item.at)];
   const run = (rarity) => assignServices({ amenities: [{ instance: shrine, rarity }], homes: far, modules }).amenities[10].served;
   assert.deepEqual(run('common'), ['near']);
-  assert.deepEqual(run('rare'), ['near', 'mid']);
+  assert.deepEqual(run('rare'), ['near'], 'rarity no longer adds range');
+  const arcade = at(10, 'arcade', 0, 0);
+  const homes = [home('edge', 1, SERVICE_RANGE.leisure, 0), home('out', 2, SERVICE_RANGE.leisure + 1, 0)];
+  const served = assignServices({ amenities: [{ instance: arcade, rarity: 'common' }], homes, modules: [arcade, ...homes.map((item) => item.at)], supplied: () => true }).amenities[10].served;
+  assert.deepEqual(served, ['edge']);
+  assert.equal(serviceRange('food'), 4);
+  assert.equal(serviceRange('learning'), 4);
+  assert.equal(serviceRange('care'), 3);
 });
 
 test('services: each family checks its own requirement', () => {
@@ -97,7 +108,9 @@ test('services: each family checks its own requirement', () => {
 });
 
 test('services: the Worker filing check and the browser count the same service rent', () => {
-  const pieces = [{ id: firstId('canteen', 'rare', 'service'), family: 'canteen', fp: '1x2', seed: 7, rarity: 'rare' }, { id: firstId('clinic', 'common', null), family: 'clinic', fp: '1x1', seed: 8, rarity: 'common' }];
+  // Run F4: the canteen's id now also rolls one extra requirement; pick one this layout meets
+  const canteenId = IDS.find((id) => rollFunction({ family: 'canteen', rarity: 'rare', id }) === 'service' && plainExtras('canteen', 'rare', ['quiet', 'open', 'water', 'power'])(id));
+  const pieces = [{ id: canteenId, family: 'canteen', fp: '1x2', seed: 7, rarity: 'rare' }, { id: firstId('clinic', 'common', null), family: 'clinic', fp: '1x1', seed: 8, rarity: 'common' }];
   const groups = ownedGroups(pieces);
   const houses = basicById('home');
   const plan = { pieces: [{ key: groups[0].key, cell: [0, 0, 0], rot: 0 }, { key: groups[1].key, cell: [0, -1, 0], rot: 0 }, { key: houses.key, cell: [2, 0, 0], rot: 0 }, { key: houses.key, cell: [2, 1, 0], rot: 0 }], residents: { o1: PIECE_ID_BASE + 2, o2: PIECE_ID_BASE + 2, o3: PIECE_ID_BASE + 3 }, wires: { connections: [], cuts: [] }, skins: {} };
@@ -144,7 +157,10 @@ test('ports: an owned amenity placed in the Arcology keeps its service ports, an
   const services = structureResults(modules, 'arcology:7', mergeExtra({ water: {}, power: {} }, effects), { wiring: wires, auto: false, decor: false }).services;
   assert.equal(services.water.consumers[PIECE_ID_BASE].status, 'full');
   const supplied = (id, need) => services[need].consumers[id] && services[need].consumers[id].status === 'full';
-  assert.equal(planServiceRent(plan, groups, [], supplied).amenities[PIECE_ID_BASE].reason, null, 'working');
+  // Run F4: Ken's canteen 5 also rolled an extra requirement; the pipe meets water, only the extra is left
+  const entry = planServiceRent(plan, groups, [], supplied).amenities[PIECE_ID_BASE];
+  assert.equal(entry.missing.includes('water'), false, 'water arrives');
+  assert.deepEqual(entry.missing, groups[0].extra.filter((need) => need !== 'quiet' && need !== 'open'), 'working but for its rolled extra');
 });
 
 test('supply cost: 0.25 per footprint cell for each utility an amenity needs, a function may set its own (Run M1b)', () => {
