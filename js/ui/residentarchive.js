@@ -100,9 +100,9 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
     }
     const pressed = (group) => (record && shown.group === group ? record.id : null);
     // A resident housed in the Arcology shows its perks as the Arcology judges them
-    renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned'), extraOf: (entry) => perksAt(entry.id), meterShown: false });
-    renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'visitor'), pressedId: pressed('visitor'), shownId: pressed('visitor'), meterShown: false });
-    renderResidentCards(query('#formerList'), formerRecords(), { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'former'), pressedId: pressed('former'), shownId: pressed('former'), meterShown: false });
+    renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned'), extraOf: (entry) => perksAt(entry.id), meterShown: false, rentShown: false });
+    renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'visitor'), pressedId: pressed('visitor'), shownId: pressed('visitor'), meterShown: false, rentShown: false });
+    renderResidentCards(query('#formerList'), formerRecords(), { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'former'), pressedId: pressed('former'), shownId: pressed('former'), meterShown: false, rentShown: false });
     // Each card gets a remove button, like module cards
     [...list.children].forEach((card, index) => {
       const entry = records[index];

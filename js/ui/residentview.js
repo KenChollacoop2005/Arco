@@ -169,7 +169,7 @@ export function meter(evaluation) {
 }
 
 // Residents box cards, shaped like module cards: never consumed, a checklist of who is placed
-export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null, meterShown = true }) {
+export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null, meterShown = true, rentShown = true }) {
   list.replaceChildren();
   for (const record of records) {
     const evaluation = evaluationOf(record.id);
@@ -197,7 +197,7 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks));
     if (meterShown) card.append(meter(record.home === null ? null : evaluation));
     // Fixed size: the rent line is always there, empty when there is none
-    if (!meterShown || (extra && extra.rent)) card.append(node('span', 'card-rent', extra && extra.rent ? fill(COPY.residentRent, { rent: extra.rent }) : ''));
+    if (rentShown && (!meterShown || (extra && extra.rent))) card.append(node('span', 'card-rent', extra && extra.rent ? fill(COPY.residentRent, { rent: extra.rent }) : ''));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
