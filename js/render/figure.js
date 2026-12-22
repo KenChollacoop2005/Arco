@@ -88,7 +88,7 @@ function finishTexture(kind) {
 // Material of a finished part, or of a part that gives light
 function finishMaterial(kind) {
   const look = FINISH_LOOK[ACCENT_MATERIALS[kind].sheen];
-  const options = { map: finishTexture(kind), vertexColors: true, roughness: look.roughness, metalness: look.metalness, ...(look.env > 0 ? { envMap: accentEnvironment(), envMapIntensity: look.env } : {}) };
+  const options = { map: finishTexture(kind), vertexColors: true, roughness: ACCENT_MATERIALS[kind].rough ?? look.roughness, metalness: look.metalness, ...(look.env > 0 ? { envMap: accentEnvironment(), envMapIntensity: look.env } : {}) };
   return look.clearcoat ? new THREE.MeshPhysicalMaterial({ ...options, clearcoat: look.clearcoat, clearcoatRoughness: look.clearcoatRoughness, ...(look.iridescence ? { iridescence: look.iridescence, iridescenceIOR: look.iridescenceIOR } : {}) }) : new THREE.MeshStandardMaterial(options);
 }
 const glowMaterial = () => new THREE.MeshBasicMaterial({ vertexColors: true });

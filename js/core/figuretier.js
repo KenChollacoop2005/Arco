@@ -23,7 +23,7 @@ const RAT_PINK = 0xd99a9a; // rat ears, nose and tail
 // Accent materials: colour, surface texture and sheen (Ken may change them, notes/RESIDENT-LOOKS.md)
 export const ACCENT_MATERIALS = {
   enamel: { hex: 0x2f5fd0, texture: 'plain', sheen: 'enamel' }, // Rare: glossy paint in the Rare blue
-  gilded: { hex: 0xd9a930, texture: 'edged', sheen: 'metal' }, // Landmark: warm gold with a dark edge line
+  gilded: { hex: 0xf0c75e, texture: 'plain', sheen: 'metal', rough: 0.34 }, // Landmark: pale polished gold, no edge lines (Run F4: read as orange stripes)
   velvet: { hex: 0x6a2c78, texture: 'woven', sheen: 'none' }, // Mentor's scarf: plum velvet
   jade: { hex: 0x2e8c78, texture: 'plain', sheen: 'enamel' }, // Collector's coat: lacquered jade
   linen: { hex: 0xd8ccae, texture: 'woven', sheen: 'none' }, // Hermit's hood: undyed linen
