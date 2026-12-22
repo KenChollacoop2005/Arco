@@ -72,7 +72,9 @@ export function amenityBlock(info, hover = () => {}) {
     block.append(fn);
   }
   const output = section(COPY.amenitySections.output);
-  output.append(info.reason ? node('p', 'amenity-output is-unmet', fill(COPY.serviceUnmet[info.reason], { count: SERVICE_STAFF })) : node('p', 'amenity-output', info.output));
+  // Every missing requirement in red, one line each
+  if (info.reason) for (const need of info.missing.length > 0 ? info.missing : [info.reason]) output.append(node('p', 'amenity-output is-unmet', fill(COPY.serviceUnmet[need], { count: SERVICE_STAFF })));
+  else output.append(node('p', 'amenity-output', info.output));
   block.append(output);
   if (info.needs) {
     const needs = section(COPY.amenitySections.needs);

@@ -1061,7 +1061,8 @@ export const PLANTED_QUIRK_CHANCE = 0.25; // draft: chance a Delivery support is
 // Module functions and services (0.4, Run M1): every value is a draft; Arcology only, owned pieces
 export const MODULE_FUNCTION_VERSION = 1; // catalogue version; a new one rerolls every function
 export const MODULE_PLAIN_SHARE = 0.5; // draft: share of Common pieces that roll Plain
-export const MODULE_PREMIUM_BRICKS = 3; // draft: Bricks a Premium function adds
+export const MODULE_PREMIUM_BRICKS = 2; // draft: Bricks a Premium function adds (Ken, Run F3)
+export const AMENITY_PRICE_MIN = 1; // a Standard amenity costs at least this many Bricks
 export const MODULE_FUNCTION_FAMILIES = {
   structural: ['pilotis', 'transfer', 'strut', 'pier', 'buttress', 'support', 'arch', 'archway', 'core', 'deck', 'stair', 'ramp', 'walkway', 'bridge', 'podium'],
   decor: ['brise', 'fins', 'spout', 'panel', 'steps', 'planter', 'balcony', 'terrace', 'patio', 'vent', 'skylight', 'antenna', 'plant', 'pipes', 'smokestack', 'chimney', 'cooling', 'tankfarm', 'gantry'],
@@ -1073,6 +1074,7 @@ export const MODULE_FUNCTIONS = {
   service: { kind: 'amenity', cost: 'standard' },
   community: { kind: 'amenity', cost: 'free', capacity: -1 },
   flagship: { kind: 'amenity', cost: 'premium', capacity: 3 },
+  bargain: { kind: 'amenity', cost: 'bargain', fromId: 14 },
   readingroom: { kind: 'amenity', families: ['library', 'school'], cost: 'standard', boost: { common: 0.1, rare: 0.1, landmark: 0.15, exotic: 0.2 } },
   shrineofcalm: { kind: 'amenity', families: ['shrine'], cost: 'standard', reach: 2, ignore: 1 },
   kitchengarden: { kind: 'amenity', families: ['canteen', 'foodstall', 'teahouse'], cost: 'standard', reach: 3 },
@@ -1085,7 +1087,7 @@ export const MODULE_FUNCTIONS = {
   greenwall: { kind: 'decor', cost: 'standard', skip: 'no garden want, only a garden dream' },
   billboard: { kind: 'decor', cost: 'standard', rent: { common: 3, rare: 3, landmark: 4, exotic: 5 }, reach: 3 },
   landmarkview: { kind: 'decor', cost: 'standard', reach: 3 },
-}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium) and values by rarity; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; skip: not built yet
+}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium, bargain: half price) and values by rarity; fromId: first owned piece id that may roll it, so older rolls stay; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; skip: not built yet
 export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
 export const SERVICE_RANGE = { common: 3, rare: 4, landmark: 4, exotic: 4 }; // draft: cells from an amenity to a served home
 export const SERVICE_CAPACITY = { common: 2, rare: 3, landmark: 5, exotic: 8 }; // draft: residents an amenity serves

@@ -925,7 +925,7 @@ export function setupArcology(app, hooks) {
         const entry = services.amenities[toLayout.get(variant.id) ?? variant.id];
         const records = hooks.residents.list();
         const served = entry ? entry.served.map((key) => records.find((record) => record.id === key)).filter(Boolean).map((record) => ({ name: record.name, home: record.home })) : [];
-        if (entry) live = { parts: entry.parts, served, rent: entry.rent, reason: entry.reason };
+        if (entry) live = { parts: entry.parts, served, rent: entry.rent, reason: entry.reason, missing: entry.missing };
       }
       return [{ amenity: amenityInfo(group.fn, family, group.rarity, fp, live) }];
     }

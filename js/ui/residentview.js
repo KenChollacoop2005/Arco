@@ -330,10 +330,9 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   body.append(head);
   if (actions) body.append(actions);
   if (!stored) body.append(needChips(record, evaluation, placed, extra && extra.supply ? extra.supply : null));
-  // Arcology: amenities serving this resident, one chip per category; hover lights the amenity
-  if (extra && extra.servedBy && extra.servedBy.length > 0) {
+  // Arcology, Amenities on: one row of the six category chips; hover names and lights the amenity
+  if (extra && extra.servedShown && extra.servedBy && extra.servedBy.length > 0) {
     const served = node('div', 'served-chips');
-    served.append(node('span', 'resident-where', COPY.servedByLabel));
     // All six categories: served ones filled, with the amenity's name on hover; the rest faint
     for (const item of extra.servedBy) {
       const chip = node('span', item.id === null ? 'served-chip is-empty' : 'served-chip', item.label);

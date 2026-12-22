@@ -80,7 +80,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   const out = {
     rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: unlimited ? { ...ARCOLOGY_RULES, unlimited: true } : ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
-    bricks: { cut: {}, add: {}, set: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
+    bricks: { cut: {}, add: {}, set: {}, half: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
     clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0,
   };
   const entry = (key) => {
@@ -117,6 +117,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (arcology && piece.fn && MODULE_FUNCTIONS[piece.fn]) {
       out.functions[instance.id] = piece.fn;
       if (MODULE_FUNCTIONS[piece.fn].cost === 'free') out.bricks.set[instance.id] = 0;
+      if (MODULE_FUNCTIONS[piece.fn].cost === 'bargain') out.bricks.half[instance.id] = true;
       if (MODULE_FUNCTIONS[piece.fn].cost === 'premium') out.bricks.add[instance.id] = (out.bricks.add[instance.id] || 0) + MODULE_PREMIUM_BRICKS;
     }
     const special = piece.special !== undefined ? piece.special : specialOf({ family: instance.family, rarity, seed: piece.seed });

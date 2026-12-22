@@ -66,3 +66,11 @@ test('works on a long list', () => {
   const kept = filterResidents(many, { ...emptyChoice(), rarity: 'rare', checks: ['in'] }, () => ({ perk: false, like: false }));
   assert.equal(kept.length, 75);
 });
+
+test('Arcology Residents drawer: newest first, by collected time, then later server order first (Ken, Run F3)', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { newestFirst } = await import('../js/ui/residentpanel.js');
+  const list = [{ id: 'a', collected: 100 }, { id: 'b', collected: 300 }, { id: 'c', collected: 200 }, { id: 'd', collected: 300 }];
+  assert.deepEqual(newestFirst(list).map((record) => record.id), ['d', 'b', 'c', 'a']);
+});

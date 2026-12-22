@@ -33,11 +33,13 @@ test('roll: Commons are Plain about half the time, Rare and up never; the same i
   assert.equal(groupFunction({ ...group, special: 'highlift' }), null);
 });
 
-test('costs: Free is 0 Bricks and Premium 3 more, through the effects at filing', () => {
+test('costs: Free is 0 Bricks, Bargain half and Premium a few more, through the effects at filing', () => {
   assert.equal(functionBricks('community', 6), 0);
   assert.equal(functionBricks('flagship', 6), 6 + MODULE_PREMIUM_BRICKS);
   assert.equal(functionBricks('service', 6), 6);
-  for (const [fn, expected] of [['community', 0], ['flagship', null], ['service', null]]) {
+  assert.equal(functionBricks('bargain', 3), 1);
+  assert.equal(functionBricks('bargain', 1), 0);
+  for (const [fn, expected] of [['community', 0], ['flagship', null], ['service', null], ['bargain', null]]) {
     const id = firstId('clinic', 'rare', fn);
     const groups = ownedGroups([{ id, family: 'clinic', fp: '1x1', seed: 5, rarity: 'rare' }]);
     const plan = { pieces: [{ key: groups[0].key, cell: [0, 0, 0], rot: 0 }], residents: {} };
@@ -153,4 +155,37 @@ test('supply cost: 0.25 per footprint cell for each utility an amenity needs, a 
   const effects = computeEffects({ modules: [at(50, 'canteen', 0, 0, 0, '2x2')], info: () => ({ owned: true, rarity: 'rare', fn: null }), arcology: true });
   assert.equal(effects.extra.water[50], 1);
   assert.equal(effects.extra.power[50], undefined);
+});
+
+test('amenity price: half its full-capacity rent, rounded down, at least 1; Flagship +2, Bargain half (Ken, Run F3)', async () => {
+  const { amenityPrice, ownedBrickCost } = await import('../js/core/arcology.js');
+  assert.equal(amenityPrice({ family: 'laundromat', fp: '1x1', h: 1 }, 'common'), 1, 'a Common laundromat serving 2 costs 1');
+  assert.equal(amenityPrice({ family: 'canteen', fp: '2x2', h: 1 }, 'rare'), 3, 'a Rare 2x2 canteen serving 6 costs 3');
+  assert.equal(ownedBrickCost({ family: 'canteen', fp: '2x2', h: 1 }, 'rare'), 3, 'owned amenities use it');
+  assert.equal(MODULE_PREMIUM_BRICKS, 2);
+  assert.equal(functionBricks('flagship', 3), 5);
+  assert.equal(functionBricks('bargain', 3), 1);
+});
+
+test('Bargain rolls only on pieces from its first id, so older pieces keep their function (Ken\'s ids pinned)', () => {
+  assert.ok(!functionChoices('canteen', 13).includes('bargain'));
+  assert.ok(functionChoices('canteen', 14).includes('bargain'));
+  assert.equal(rollFunction({ family: 'laundromat', rarity: 'common', id: 1 }), 'community');
+  assert.equal(rollFunction({ family: 'canteen', rarity: 'rare', id: 5 }), 'community');
+  assert.equal(rollFunction({ family: 'laundromat', rarity: 'common', id: 10 }), null);
+  assert.equal(rollFunction({ family: 'clinic', rarity: 'common', id: 12 }), null);
+  assert.ok(IDS.slice(13).some((id) => rollFunction({ family: 'canteen', rarity: 'rare', id }) === 'bargain'), 'new pieces can roll it');
+});
+
+test('requirements follow the categories, and an amenity names every need it misses (Ken\'s clinic, Run F3)', async () => {
+  const { missingNeeds, supplyNeeds } = await import('../js/core/modfunctions.js');
+  const { SERVICE_NEEDS } = await import('../js/config.js');
+  const want = { clinic: ['water', 'power'], pharmacy: ['water', 'power'], bathhouse: ['water', 'power'], foodstall: ['water'], canteen: ['water'], teahouse: ['water'], school: ['power', 'staff'], library: ['power', 'staff'], arcade: ['power'], gym: ['power'], playground: ['ground'], lookout: ['open'], laundromat: ['water'], courier: ['power'], workshop: ['power'], barber: ['power'], shrine: [] };
+  assert.deepEqual(SERVICE_NEEDS, want);
+  const clinic = at(5, 'clinic', 0, 0);
+  const ctx = { supplied: () => false, homes: [], modules: [clinic] };
+  assert.deepEqual(missingNeeds(clinic, 'common', ctx), ['water', 'power']);
+  assert.equal(workingReason(clinic, 'common', ctx), 'water');
+  assert.deepEqual(missingNeeds(clinic, 'common', { ...ctx, supplied: (id, need) => need === 'water' }), ['power']);
+  assert.deepEqual(supplyNeeds('clinic'), ['water', 'power']);
 });

@@ -21,12 +21,13 @@ export function functionKind(family) {
   return Object.keys(MODULE_FUNCTION_FAMILIES).find((kind) => MODULE_FUNCTION_FAMILIES[kind].includes(family)) || null;
 }
 
-// Built functions a family may roll, catalogue order
-export function functionChoices(family) {
+// Built functions a family may roll, catalogue order; id leaves out functions newer than that piece
+export function functionChoices(family, id = Infinity) {
   const kind = functionKind(family);
-  return Object.keys(MODULE_FUNCTIONS).filter((id) => {
-    const entry = MODULE_FUNCTIONS[id];
+  return Object.keys(MODULE_FUNCTIONS).filter((fn) => {
+    const entry = MODULE_FUNCTIONS[fn];
     if (entry.skip || entry.kind !== kind) return false;
+    if (entry.fromId && id < entry.fromId) return false;
     if (entry.families && !entry.families.includes(family)) return false;
     return !entry.categories || entry.categories.includes(serviceCategory(family));
   });
@@ -34,8 +35,9 @@ export function functionChoices(family) {
 
 // One owned piece's function from its id: Commons Plain about half the time, rarer never
 export function rollFunction({ family, rarity = DEFAULT_RESIDENT_RARITY, id }) {
-  const choices = functionChoices(family);
-  if (!Number.isInteger(id) || choices.length === 0) return null;
+  if (!Number.isInteger(id)) return null;
+  const choices = functionChoices(family, id);
+  if (choices.length === 0) return null;
   const rng = makeRng(mixSeed(mixSeed(id >>> 0, FUNCTION_SALT), MODULE_FUNCTION_VERSION));
   if ((rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY && rng.next() < MODULE_PLAIN_SHARE) return null;
   return rng.pick(choices);
@@ -47,10 +49,11 @@ export function groupFunction(group) {
   return rollFunction({ family: group.plain.family, rarity: group.rarity, id: Math.min(...group.ids) });
 }
 
-// Bricks after a function's cost class: Free 0, Premium a few more
+// Bricks after a function's cost class: Free 0, Bargain half rounded down, Premium a few more
 export function functionBricks(fn, price) {
   const cost = fn && MODULE_FUNCTIONS[fn] ? MODULE_FUNCTIONS[fn].cost : 'standard';
   if (cost === 'free') return 0;
+  if (cost === 'bargain') return Math.floor(price / 2);
   return cost === 'premium' ? price + MODULE_PREMIUM_BRICKS : price;
 }
 
@@ -101,13 +104,18 @@ export const supplyNeeds = (family) => (SERVICE_NEEDS[family] || []).filter((nee
 // Why an amenity is not working, or null; supplied(id, need) says a need came in through its ports
 // ctx: {modules, homes: [{key, at}], supplied}
 export function workingReason(instance, rarity, ctx) {
-  for (const need of SERVICE_NEEDS[instance.family] || []) {
-    if (SUPPLY_NEEDS.includes(need) && !ctx.supplied(instance.id, need)) return need;
-    if (need === 'staff' && ctx.homes.filter((home) => cellDistance(instance, home.at) <= serviceRange(rarity)).length < SERVICE_STAFF) return 'staff';
-    if (need === 'ground' && instance.z !== 0 && !ctx.modules.some((other) => DOG_TERRACE_FAMILIES.includes(other.family) && touches(instance, other))) return 'ground';
-    if (need === 'open' && somethingAbove(instance, ctx.modules)) return 'open';
-  }
-  return null;
+  return missingNeeds(instance, rarity, ctx)[0] || null;
+}
+
+// Every requirement an amenity misses, in its family's order
+export function missingNeeds(instance, rarity, ctx) {
+  return (SERVICE_NEEDS[instance.family] || []).filter((need) => {
+    if (SUPPLY_NEEDS.includes(need)) return !ctx.supplied(instance.id, need);
+    if (need === 'staff') return ctx.homes.filter((home) => cellDistance(instance, home.at) <= serviceRange(rarity)).length < SERVICE_STAFF;
+    if (need === 'ground') return instance.z !== 0 && !ctx.modules.some((other) => DOG_TERRACE_FAMILIES.includes(other.family) && touches(instance, other));
+    if (need === 'open') return somethingAbove(instance, ctx.modules);
+    return false;
+  });
 }
 
 // Two modules share a face
@@ -142,9 +150,10 @@ export function assignServices({ amenities, homes, modules, supplied = () => fal
     const range = serviceRange(rarity);
     const farmNear = modules.some((other) => SERVICE_FARM_FAMILIES.includes(other.family) && cellDistance(instance, other) <= SERVICE_FARM_CELLS);
     const capacity = serviceCapacity({ rarity, cells: instanceCells(instance).length, fn, farmNear, category });
-    const reason = workingReason(instance, rarity, ctx);
+    const missing = missingNeeds(instance, rarity, ctx);
+    const reason = missing[0] || null;
     const parts = capacityParts({ rarity, cells: instanceCells(instance).length, fn, farmNear, category });
-    const entry = { category, family: instance.family, served: [], capacity, parts, rent: 0, reason };
+    const entry = { category, family: instance.family, served: [], capacity, parts, rent: 0, reason, missing };
     out.amenities[instance.id] = entry;
     if (reason) continue;
     const used = taken.get(category);

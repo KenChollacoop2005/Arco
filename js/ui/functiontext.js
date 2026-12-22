@@ -91,6 +91,7 @@ export function amenityInfo(fn, family, rarity, fp = '1x1', live = null) {
     fn: fn && MODULE_FUNCTIONS[fn] ? { name: COPY.moduleFunctionNames[fn], effect: functionEffect(fn, rarity) } : null,
     output: live ? (live.reason ? '' : rentWords(live.rent || 0)) : fill(COPY.amenityUpTo, { rent: rentWords(perResident * capacity) }),
     reason: live && live.reason ? live.reason : null,
+    missing: live && live.missing ? live.missing : live && live.reason ? [live.reason] : [],
     needs: live ? '' : needsLine(family),
   };
 }

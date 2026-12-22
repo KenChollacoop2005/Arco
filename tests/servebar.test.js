@@ -122,3 +122,21 @@ test('housing preference: a yellow house at the end of the card icons, a yellow 
   assert.ok(source('residentcard.js').includes("append(preferenceLine(prefers, 'li'))"), 'ID card wants list');
   assert.ok(source('residentcard.js').includes('main.append(preferenceLine(perks.prefers))'), 'Works Permit');
 });
+
+test('resident inspector: the category chips show only with Amenities on, as one row under Water and Power (Run F3)', async () => {
+  const { installFakeDom } = await import('./fakedom.js');
+  installFakeDom();
+  const { renderResidentDetail } = await import('../js/ui/residentview.js');
+  const record = { id: 'r1', name: 'Amy', looks: 1, needs: [], wants: [], hates: [], dream: null, home: null, start: null };
+  const servedBy = ['care', 'food', 'learning', 'leisure', 'services', 'spirit'].map((category, index) => ({ category, label: category, id: index === 0 ? 7 : null, name: index === 0 ? 'Clinic' : '' }));
+  const extra = { servedBy, perks: [], rent: null, supply: null };
+  const body = document.createElement('div');
+  renderResidentDetail(body, record, null, { portrait: () => '', nameOf: (id) => id, extra });
+  assert.equal(body.querySelector('.served-chips'), null, 'off by default');
+  renderResidentDetail(body, record, null, { portrait: () => '', nameOf: (id) => id, extra: { ...extra, servedShown: true } });
+  const row = body.querySelector('.served-chips');
+  assert.equal(row.querySelectorAll('.served-chip').length, 6);
+  assert.equal(row.querySelectorAll('.served-chip.is-empty').length, 5);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="residentAmenities"') > html.indexOf('id="residentBack"'), 'beside Move and Back to tray');
+});

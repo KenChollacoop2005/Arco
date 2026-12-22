@@ -5,7 +5,7 @@ import {
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
   ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, SCRAP_LAMP, ARCOLOGY_MID_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
-  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS, LOOK_ERA, LOOK_SPAN, PORT_ERA,
+  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS, LOOK_ERA, LOOK_SPAN, PORT_ERA, AMENITY_PRICE_MIN, SERVICE_RENT,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -19,7 +19,7 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
-import { groupFunction, supplyNeeds, serviceCategory, assignServices } from './modfunctions.js';
+import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity } from './modfunctions.js';
 import { SV_WATER, SV_POWER, SV_RELAY } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 import { cleanConditions } from './gardenbook.js';
@@ -78,8 +78,15 @@ export function brickCost(variant) {
 // Shelter costs something: extra Bricks per resident a housing piece holds
 export const shelterCost = (variant) => residentCapacity(variant) * ARCOLOGY_SHELTER_PER_SLOT;
 
-// Bricks an owned piece uses while built: by rarity, per cell of volume plus a base, plus shelter
+// A Standard amenity's price: half its full-capacity rent, rounded down, at least 1
+export function amenityPrice(variant, rarity) {
+  const capacity = serviceCapacity({ rarity: rarity || DEFAULT_RESIDENT_RARITY, cells: (FOOTPRINTS[variant.fp] || [[0, 0]]).length });
+  return Math.max(AMENITY_PRICE_MIN, Math.floor((SERVICE_RENT * capacity) / 2));
+}
+
+// Bricks an owned piece uses while built: amenities by their rent, others by rarity, volume and shelter
 export function ownedBrickCost(variant, rarity) {
+  if (serviceCategory(variant.family)) return amenityPrice(variant, rarity);
   const price = ARCOLOGY_OWNED_PRICE[rarity] || ARCOLOGY_OWNED_PRICE[DEFAULT_RESIDENT_RARITY];
   return price.base + cellsOf(variant) * price.perCell + shelterCost(variant);
 }
@@ -164,7 +171,9 @@ export function bricksBreakdown(pieces, groups = [], effects = null) {
     const more = effects ? effects.bricks.add[id] || 0 : 0;
     // A Free module function sets the price outright
     const set = effects && effects.bricks.set ? effects.bricks.set[id] : undefined;
-    const after = set !== undefined ? set : price > 0 && cut > 0 ? Math.max(1, price - cut) : price;
+    // A Bargain halves its price, rounded down, and may reach 0
+    const half = !!(effects && effects.bricks.half && effects.bricks.half[id]);
+    const after = set !== undefined ? set : half ? Math.floor(price / 2) : price > 0 && cut > 0 ? Math.max(1, price - cut) : price;
     saved += price - after;
     added += more;
     if (basicByKey(piece.key)) basic += after + more;

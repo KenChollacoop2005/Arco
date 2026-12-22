@@ -17,6 +17,9 @@ const TRAY_CARDS_SHOWN = 6; // Arcology Residents tray scrolls past this many
 // hooks: select(module id), face(module id), idAt(event), setState(id, state), canvas, carry(record), drop(), save(record)
 // extraOf(record): {rent, perks} for the open world, or null
 // Arcology: traitsOf(record) -> {perk, like}, frame(module id), clearAll() -> status text
+// Owned residents newest first: by when they were collected, then later in the server's order first
+export const newestFirst = (list) => list.map((record, index) => [record, index]).sort((first, second) => (second[0].collected || 0) - (first[0].collected || 0) || second[1] - first[1]).map(([record]) => record);
+
 export function setupResidentPanel(app, residents, hooks) {
   const query = (selector) => document.querySelector(selector);
   const box = query('#residentsDrawer');
@@ -31,6 +34,13 @@ export function setupResidentPanel(app, residents, hooks) {
   const backButton = query('#residentBack');
   const status = query('#residentStatus');
   const tools = query('#residentTools');
+  // Amenities chips under Water and Power: off by default, kept until the page reloads
+  const amenitiesButton = query('#residentAmenities');
+  let amenitiesShown = false;
+  if (amenitiesButton) amenitiesButton.addEventListener('click', () => {
+    amenitiesShown = !amenitiesShown;
+    renderDrawer();
+  });
   const records = () => residents.list();
   const recordOf = (id) => records().find((entry) => entry.id === id) || null;
   const nameOf = (id) => {
@@ -56,7 +66,8 @@ export function setupResidentPanel(app, residents, hooks) {
   const arcology = () => app.mode === 'arcology' && !!hooks.traitsOf;
   function shownRecords() {
     if (!arcology()) return records();
-    const kept = filters.apply(records(), hooks.traitsOf);
+    // Newest first in every filter, like the Collection; the server sends oldest first
+    const kept = newestFirst(filters.apply(records(), hooks.traitsOf));
     return kept.map((record) => (record.home !== null ? { ...record, deployed: true } : record));
   }
 
@@ -91,7 +102,9 @@ export function setupResidentPanel(app, residents, hooks) {
     const index = mates.findIndex((mate) => mate.id === record.id);
     for (const button of nav.querySelectorAll('button')) button.disabled = mates.length < 2;
     page.textContent = `${index + 1} ${COPY.residentOf} ${mates.length}`;
-    renderResidentDetail(detail, record, residents.evaluation(record.id), { portrait, nameOf, home: residents.homeOf(record.id), actions: tools, extra: hooks.extraOf ? hooks.extraOf(record) : null });
+    const extra = hooks.extraOf ? hooks.extraOf(record) : null;
+    if (amenitiesButton) amenitiesButton.setAttribute('aria-pressed', String(amenitiesShown));
+    renderResidentDetail(detail, record, residents.evaluation(record.id), { portrait, nameOf, home: residents.homeOf(record.id), actions: tools, extra: extra ? { ...extra, servedShown: amenitiesShown } : null });
     moveButton.disabled = record.home === null || !!placing;
     backButton.disabled = record.home === null || !!placing;
     // Daily residents join the Collection only through the server's offers

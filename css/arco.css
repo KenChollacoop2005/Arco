@@ -1661,7 +1661,7 @@ body.is-garden #scene { cursor: pointer; }
 /* Residents tray (Arcology): laid out like the Build tray; the list scrolls past six */
 .resident-filters { display: contents; }
 .resident-cards.is-capped { overflow-y: auto; scrollbar-width: thin; }
-#residentPins[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#residentPins[aria-pressed='true'], #residentAmenities[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* Name pins over homes: no pointer, rarity strip on the left */
 

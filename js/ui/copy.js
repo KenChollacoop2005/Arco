@@ -490,6 +490,8 @@ export const COPY = {
   residentMove: 'Move',
   residentSave: 'Save',
   residentBack: 'Back to tray',
+  residentAmenities: 'Amenities', // draft: resident inspector toggle for the served-by chips
+  residentAmenitiesTitle: 'Show which amenities serve this resident', // draft
   residentBackDone: 'is back in the Residents box.',
   residentsCleared: 'Everyone is back in the Residents box.', // draft
   residentSearch: 'Search by name', // draft
@@ -1478,11 +1480,12 @@ export const COPY = {
   temperamentWords: { 'half-met': 'Easygoing', 'all-needs': 'Particular', 'perfectly-happy': 'Proud', 'no-hates': 'Touchy' },
   temperamentRules: { 'half-met': 'Stays while at least half of their needs and wants are covered or done.', 'all-needs': 'Stays only while every need is covered and every want is done.', 'perfectly-happy': 'Stays only while perfectly happy.', 'no-hates': 'Stays while none of their hates is triggered.' },
   temperamentHidden: 'The exact rule shows after a happy filing or a notice.',
-  moduleFunctionNames: { service: 'Service', community: 'Community', flagship: 'Flagship', readingroom: 'Reading room', shrineofcalm: 'Shrine of calm', kitchengarden: 'Kitchen garden', bathsteam: 'Bath steam', nightmarket: 'Night market', pumpcore: 'Pump core', relaycore: 'Relay core', prefab: 'Prefab', lamp: 'Lamp', greenwall: 'Green wall', billboard: 'Billboard', landmarkview: 'Landmark view' },
+  moduleFunctionNames: { service: 'Service', community: 'Community', flagship: 'Flagship', bargain: 'Bargain', readingroom: 'Reading room', shrineofcalm: 'Shrine of calm', kitchengarden: 'Kitchen garden', bathsteam: 'Bath steam', nightmarket: 'Night market', pumpcore: 'Pump core', relaycore: 'Relay core', prefab: 'Prefab', lamp: 'Lamp', greenwall: 'Green wall', billboard: 'Billboard', landmarkview: 'Landmark view' },
   moduleFunctionLines: {
     service: 'Serves residents, with no extra effect.',
     community: 'Costs 0 Bricks to place. Serves 1 fewer resident.',
     flagship: 'Serves {capacity} more residents. Costs {bricks} more Bricks to place.',
+    bargain: 'Costs half the usual Bricks to place (rounded down).', // draft
     readingroom: 'Perks of residents it serves are {percent}% stronger.',
     shrineofcalm: 'Cancels one hate for residents within {reach} cells.',
     kitchengarden: 'Counts as a farm for the farm want of residents within {reach} cells.',
@@ -1505,7 +1508,6 @@ export const COPY = {
   gantryHold: { floor: 'rests on the {name}', wall: 'joins the {name} wall', none: 'has nothing to hold it' }, // draft
   gantryPlinth: 'plinth', // draft
   serviceUnmet: { water: 'Needs water', power: 'Needs power', staff: 'Needs {count} residents nearby', ground: 'Needs a ground floor or terrace', open: 'Needs nothing built above it' },
-  servedByLabel: 'Served by',
   serviceCategoryNames: { care: 'Care', food: 'Food', learning: 'Learning', leisure: 'Leisure', services: 'Services', spirit: 'Spirit' },
   amenityLine: '{category} · serves residents within {range} cells, {rent} each, up to {capacity}',
   amenityShort: '{category} · {range} cells · up to {capacity}',
