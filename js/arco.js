@@ -286,8 +286,9 @@ const selectedModule = () => {
 function refreshDuplicate() {
   const button = query('#duplicateModule');
   const holding = builder.duplicating();
-  button.textContent = holding ? COPY.unselect : COPY.duplicate;
-  button.disabled = !holding && !selectedModule();
+  button.textContent = holding ? COPY.unselect : app.mode === 'arcology' ? COPY.placeAnother : COPY.duplicate;
+  // The Arcology's Core has no second copy
+  button.disabled = !holding && (!selectedModule() || !!selectedModule().hub);
 }
 
 // Connections drawer: Connect from here opens the wiring tool, Cut cuts that string
@@ -313,7 +314,7 @@ function showInspector() {
   // Range N cells while hovered: the range shape round the selected amenity, like a resident's ranges
   const rangeHover = (cells) => traitHighlight.set(cells && selected ? rangeFocus(selected, cells) : null);
   inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, pieceLines: arcology ? arcology.pieceLines(selected) : null, serveHover, rangeHover, preview, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
-  query('#saveModule').disabled = !selected;
+  query('#saveModule').disabled = !selected || !!selected.hub;
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
   const anchored = !!selected && playing() && builder.isLocked(selected.id);

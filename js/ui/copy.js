@@ -284,7 +284,8 @@ export const COPY = {
   },
   lineBlockedBy: "Blocked by the {name}'s wall",
   unselect: 'Unselect',
-  save: 'Save',
+  saveSkin: 'Save skin', // draft: saves the selected piece's look as a design
+  placeAnother: 'Place another', // draft: Arcology, picks up one more of the selected piece
   duplicatePicked: 'Click or drop on the plinth to place a copy. R rotates, Esc stops.',
   exportModule: 'Export this module',
   exportSelection: 'Export selection',
