@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shareHeights, cardWidth } from '../js/ui/drawerfit.js';
-import { DRAWER_CARD_MIN_PX } from '../js/config.js';
+import { readFileSync } from 'node:fs';
+import { shareHeights } from '../js/ui/drawerfit.js';
 
 test('drawers share the room fairly and pass on what one does not need', () => {
   assert.deepEqual(shareHeights(500, [400, 400]), [250, 250]);
@@ -17,12 +17,12 @@ test('each open drawer keeps at least its header and one row', () => {
   assert.deepEqual(shareHeights(407, [400, 400], [0, 214]), [193, 214], 'a kept row is taken from the other drawer');
 });
 
-test('cards shrink to fit before a drawer scrolls, never under the minimum', () => {
-  assert.equal(DRAWER_CARD_MIN_PX, 110);
-  assert.equal(cardWidth({ natural: 130, need: 300, share: 320, rows: 2 }), 130);
-  assert.equal(cardWidth({ natural: 130, need: 330, share: 300, rows: 2 }), 115);
-  assert.equal(cardWidth({ natural: 130, need: 600, share: 300, rows: 2 }), DRAWER_CARD_MIN_PX);
-  assert.equal(cardWidth({ natural: 100, need: 600, share: 300, rows: 2 }), 100);
+test('cards never change size: the fit sets drawer heights only, the grid uses one fixed card width (Ken, Run F3)', () => {
+  const fit = readFileSync(new URL('../js/ui/drawerfit.js', import.meta.url), 'utf8');
+  assert.ok(!fit.includes('gridTemplateColumns'), 'no card width written by the fit');
+  const css = readFileSync(new URL('../css/arco.css', import.meta.url), 'utf8');
+  assert.match(css, /\.cards \{[^}]*grid-template-columns: repeat\(auto-fill, var\(--card-w, var\(--card-min\)\)\)/);
+  assert.match(css, /\.residents-panel > \.drawer-body \{ scrollbar-gutter: stable;/);
 });
 
 test('keepScroll: a re-render that empties and refills a list keeps its scroll (Ken, Run T7)', async () => {

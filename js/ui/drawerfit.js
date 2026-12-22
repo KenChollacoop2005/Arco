@@ -1,6 +1,4 @@
 // Left column drawers share the column's height and scroll inside themselves
-import { DRAWER_CARD_MIN_PX, DRAWER_CARD_TIGHT_PX } from '../config.js';
-
 const ROUND_SLACK_PX = 1; // room held back for sub-pixel rounding
 
 // Runs a re-render and puts each scroller back where it was, so a list never jumps to the top
@@ -38,12 +36,6 @@ export function shareHeights(room, needs, mins = needs.map(() => 0)) {
   }
 }
 
-// Card width that fits a list into its share: shrinks each row, never under the minimum
-export function cardWidth({ natural, need, share, rows, min = DRAWER_CARD_MIN_PX }) {
-  if (need <= share || rows <= 0 || natural <= min) return natural;
-  return Math.max(min, natural - (need - share) / rows);
-}
-
 const bodyOf = (drawer) => drawer.querySelector(':scope > .drawer-body');
 const shown = (element) => !element.hidden && element.getClientRects().length > 0; // offsetParent is null for the fixed column
 
@@ -55,17 +47,15 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
   function reset(drawer) {
     const body = bodyOf(drawer);
     if (body) body.style.maxHeight = '';
-    for (const list of drawer.querySelectorAll('.cards')) list.style.gridTemplateColumns = '';
   }
 
-  // Natural card layout of a drawer: width, height, rows and where the first row starts
+  // Card layout of a drawer: card height and where the first row starts
   function cardsOf(drawer) {
     const list = drawer.querySelector('.cards');
     const cards = list ? [...list.children].filter((card) => card.offsetParent !== null) : [];
     if (cards.length === 0) return null;
     const first = cards[0];
-    const rows = new Set(cards.map((card) => card.offsetTop)).size;
-    return { list, width: first.offsetWidth, height: first.offsetHeight, rows, top: first.offsetTop };
+    return { height: first.offsetHeight, top: first.offsetTop };
   }
 
   function fit() {
@@ -90,19 +80,16 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
       const room = column.clientHeight - ROUND_SLACK_PX - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) - fixed + listNeeds.reduce((sum, need) => sum + need, 0) - paneGap * Math.max(0, parts.length - 1);
       const layouts = open.map(cardsOf);
       const needs = open.map((drawer) => bodyOf(drawer).scrollHeight);
-      const minsAt = (floor) => open.map((drawer, index) => {
+      // Cards never change size: a drawer keeps its header and first row, then scrolls
+      const mins = open.map((drawer, index) => {
         const cards = layouts[index];
         const whole = keepCard.some((selector) => drawer.matches(selector)); // keeps one full card plus header
         if (!cards || (!whole && !keepRow.some((selector) => drawer.matches(selector)))) return 0;
         const bottom = parseFloat(getComputedStyle(bodyOf(drawer)).paddingBottom) || 0;
-        const shrink = whole && floor === DRAWER_CARD_MIN_PX ? 0 : Math.max(0, cards.width - floor);
-        return cards.top - bodyOf(drawer).offsetTop + cards.height - shrink + bottom;
+        return cards.top - bodyOf(drawer).offsetTop + cards.height + bottom;
       });
       const total = (heights) => heights.reduce((sum, height) => sum + height, 0);
-      // Short windows: cards shrink further rather than cut a drawer's first row
-      const tight = total(minsAt(DRAWER_CARD_MIN_PX)) + total(listMins) > room;
-      const floor = tight ? DRAWER_CARD_TIGHT_PX : DRAWER_CARD_MIN_PX;
-      const mins = minsAt(floor);
+      const tight = total(mins) + total(listMins) > room;
       // When tight, squeezed lists give up their room first
       const shared = shareHeights(room, [...needs, ...(tight ? listMins : listNeeds)], [...mins, ...listMins]);
       const heights = shared.slice(0, open.length);
@@ -115,11 +102,6 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
       });
       open.forEach((drawer, index) => {
         const body = bodyOf(drawer);
-        const cards = layouts[index];
-        if (cards && needs[index] > heights[index]) {
-          const width = cardWidth({ natural: cards.width, need: needs[index], share: heights[index], rows: cards.rows, min: floor });
-          if (width < cards.width) cards.list.style.gridTemplateColumns = `repeat(auto-fill, ${Math.floor(width)}px)`;
-        }
         if (body.scrollHeight > heights[index] + 1) body.style.maxHeight = `${Math.floor(heights[index])}px`;
       });
     }

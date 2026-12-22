@@ -59,6 +59,7 @@
   --rarity-rare: #2346c7;
   --rarity-legendary: #c08a00;
   --prefer: #b98500; /* housing preference yellow */
+  --drawer-card-w: 124px; /* left drawer cards, two per row */
   --module-name-h: 16px; /* module card name row */
   --module-row-h: 14px; /* module card info and cost rows */
   --rarity-strip: 6px; /* resident and owned cards: left rarity strip */
@@ -200,6 +201,8 @@ body[data-mode='drawing'] [data-pane='drawing'] { display: flex; }
 .panel[open] > summary::after { content: '\2212'; }
 .panel > .drawer-body { padding-top: 12px; }
 .build-panel > .drawer-body, .residents-panel > .drawer-body { overflow-y: auto; scrollbar-width: thin; } /* drawerfit.js caps their height */
+.build-panel > .drawer-body, .residents-panel > .drawer-body { scrollbar-gutter: stable; padding-right: 6px; } /* the scrollbar never narrows the cards */
+.build-panel .cards, .residents-panel .cards { --card-w: var(--drawer-card-w); }
 .inspector-panel, .resident-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; } /* right column panels shrink and scroll inside */
 .inspector-panel > .drawer:last-child { border-bottom: 0; }
 .action-panel { padding: 10px 14px; }
@@ -319,7 +322,7 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); ou
 .status:empty { display: none; }
 
 /* Cards */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, var(--card-w, var(--card-min))); justify-content: start; gap: 8px; margin: 0; padding: 0; list-style: none; } /* cards keep one fixed width; fewer per row instead (Run F3) */
 .cards:empty { display: none; }
 .card {
   position: relative;

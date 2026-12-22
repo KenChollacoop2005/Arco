@@ -295,11 +295,10 @@ export function setupArcology(app, hooks) {
       const refused = test ? '' : unlock > 0 ? lockText(unlock) : !canPlace(cost, spare) ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
-        if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
+        if (test && !group) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: 'common', thumb };
         const output = group && serviceCategory(group.plain.family) ? outputOf(entry.key) : 0;
-        return { ...entry, tab: 'owned', module: true, cost: bricksText(cost), output: output > 0 ? `+${bricksText(output)}` : '', refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
+        return { ...entry, tab: 'owned', module: true, countLabel: test ? countText(Infinity) : '', cost: bricksText(cost), output: output > 0 ? `+${bricksText(output)}` : '', refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
       }
-      if (test) return { ...entry, tab: basic.tab, countLabel: countText(Infinity), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
       return { ...entry, tab: basic.tab, module: true, rarity: null, cost: bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
