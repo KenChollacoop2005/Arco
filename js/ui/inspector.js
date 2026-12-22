@@ -420,7 +420,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     else if (printDrawer.parentNode !== printHome.parent) printHome.parent.insertBefore(printDrawer, printHome.next);
   }
 
-  function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null) {
+  function header(variant, family, placement, anchored = false, site = false, flows = null, bricks = null, { owned = false, amenity = false } = {}) {
     const top = node('div', 'inspector-head');
     const core = !!variant.hub;
     const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : pieceName(variant));
@@ -435,8 +435,10 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       lock.prepend(lockIcon());
       name.append(' ', lock);
     }
-    top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
-    top.append(rows([[COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : []), ...(Number.isInteger(bricks) ? [[COPY.arcologyBricksLabel, String(bricks)]] : [])]));
+    // An owned piece drops the internal family id and role; an amenity's category is in its Service section
+    if (!owned) top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
+    else top.append(name);
+    top.append(rows([...(amenity ? [] : [[COPY.category, categoryLabel(family)]]), ...(owned ? [] : [[COPY.role, family.group]]), [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : []), ...(Number.isInteger(bricks) ? [[COPY.arcologyBricksLabel, String(bricks)]] : [])]));
     const output = outputBlock(variant, flows, Number.isInteger(bricks) || core);
     if (output) top.append(output);
     body.append(top);
@@ -588,7 +590,8 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   // A placed module (it has an id) or a saved variant (no id)
   function moduleView(state, variant) {
     const placed = variant.id !== undefined;
-    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks);
+    const lines = state.pieceLines || [];
+    header(variant, FAMILIES[variant.family], placed ? placementOf(variant) : defaultPlacement(variant), !!state.anchored, !!state.site, state.flows, state.bricks, { owned: lines.length > 0, amenity: lines.some((line) => line.amenity) });
     const bridge = bridgeLine(state.structure, variant);
     if (bridge) body.querySelector('.inspector-head').append(bridge);
     // Arcology function, boost and service lines; an unmet requirement in red
