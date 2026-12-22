@@ -196,3 +196,19 @@ test('every portrait uses one framing on the head, whatever feature or accessory
   const sizes = SEEDS.slice(0, 40).map((seed) => { const figure = makeFigure(seed); const view = cardWindow(figure, 64, 64); return Math.round(((view.maxY - view.minY) / figure.heightMm) * figure.params.height * 1000); });
   assert.equal(new Set(sizes).size, 1);
 });
+
+test('move-in dap: a figure with a raised or front-held hand has a default pose its hands ease to first (Run F3)', async () => {
+  const { makeFigure, figureJoints } = await import('../js/core/figure.js');
+  let raised = null;
+  for (let looks = 1; looks < 4000 && !raised; looks++) {
+    const figure = makeFigure(looks);
+    if (['umbrella', 'coffee', 'balloon', 'plant', 'book', 'newspaper'].includes(figure.params.accessory) || figure.params.hold) raised = figure;
+  }
+  assert.ok(raised, 'some looks hold something');
+  const toMm = raised.heightMm / raised.params.height;
+  const plain = figureJoints({ ...raised.params, accessory: null, hold: null });
+  const moved = ['handL', 'handR'].some((name) => Math.hypot(...plain[name].map((value, axis) => value * toMm - raised.joints[name][axis])) > 0.1);
+  assert.ok(moved, 'its own pose differs from the default');
+  const source = readFileSync(new URL('../js/render/moveinview.js', import.meta.url), 'utf8');
+  assert.ok(source.includes('accessory: null, hold: null') && source.includes('NEUTRAL_END_MS'), 'the move-in eases to it before the dap');
+});

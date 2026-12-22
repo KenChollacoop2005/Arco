@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { figureBones } from './figure.js';
+import { figureJoints } from '../core/figure.js';
 
 export const MOVE_IN_MS = 3250; // whole moment, slide, walk, wind-up, dap and hold
 const SLIDE_END_MS = 700; // both glide in from the screen edges
@@ -9,6 +10,7 @@ const WINDUP_END_MS = 2200; // hands pulled back and up
 const REACH_END_MS = 2400; // hands swing in and meet
 const BUMP_MS = 2500; // the dap lands
 const PULL_END_MS = 2800; // hands settle after the bump
+const NEUTRAL_END_MS = 700; // both hands ease to the default pose while gliding in
 const SETTLE_SHARE = 0.12; // how far hands ease back after the bump
 const STEP_MS = 260; // one stride of the walk
 const BOB_MM_SHARE = 0.035; // walk bounce, share of height
@@ -33,13 +35,16 @@ const ease = (share) => share * share * (3 - 2 * share);
 
 const RIGHT_HAND = 'handL'; // the figure's own right hand (it faces -y)
 
-// One figure as bone groups under a root, with its right hand's rest point
+// One figure as bone groups under a root; rest: each hand as built, neutral: the default pose with nothing held
 function walker(figure) {
   const root = new THREE.Group();
   const bones = figureBones(figure);
   for (const group of Object.values(bones)) root.add(group);
-  const hand = RIGHT_HAND;
-  return { root, bones, hand, rest: new THREE.Vector3(...figure.joints[hand]), height: figure.heightMm };
+  const toMm = figure.heightMm / figure.params.height;
+  const plain = figureJoints({ ...figure.params, accessory: null, hold: null });
+  const hands = ['handL', 'handR'].map((name) => ({ name, rest: new THREE.Vector3(...figure.joints[name]), neutral: new THREE.Vector3(...plain[name]).multiplyScalar(toMm) }));
+  const dap = hands.find((entry) => entry.name === RIGHT_HAND);
+  return { root, bones, hands, hand: RIGHT_HAND, rest: dap.rest, neutral: dap.neutral, height: figure.heightMm };
 }
 
 // Two figures meet and dap up; draw(t) poses them at t ms
@@ -101,9 +106,12 @@ export function createMoveInView(canvas, { left, right }) {
       person.root.position.set(x, 0, stepping * height * BOB_MM_SHARE);
       person.root.rotation.z = -side * (WALK_TURN + (FACE_TURN - WALK_TURN) * turn);
       person.root.updateMatrixWorld(true);
-      meet.z = person.rest.z + height * REACH_UP_SHARE;
-      // Hand at rest, wound up and at the meeting point
-      const rest = person.root.localToWorld(person.rest.clone());
+      // Both hands ease from how the figure stands to the same default pose, so every dap starts alike
+      const calm = ease(span(t, 0, NEUTRAL_END_MS));
+      for (const entry of person.hands) if (entry.name !== person.hand) person.bones[entry.name].position.copy(entry.rest.clone().lerp(entry.neutral, calm).sub(entry.rest));
+      meet.z = person.neutral.z + height * REACH_UP_SHARE;
+      // Hand at its default pose, wound up and at the meeting point
+      const rest = person.root.localToWorld(person.rest.clone().lerp(person.neutral, calm));
       const wound = rest.clone().add(new THREE.Vector3(side * height * WINDUP_BACK_SHARE, 0, height * WINDUP_UP_SHARE));
       const met = meet.clone().add(new THREE.Vector3(-side * height * BUMP_SHARE * bump, 0, 0));
       local.copy(rest).lerp(wound, wind).lerp(met, swing).lerp(rest, settle);
