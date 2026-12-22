@@ -90,8 +90,8 @@ export function amenityInfo(fn, family, rarity, fp = '1x1', live = null) {
   const perResident = functionValue(fn, 'perResident', rarity) || SERVICE_RENT;
   const capacity = serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn });
   return {
-    category, categoryName: COPY.serviceCategoryNames[category], range: fill(COPY.amenityRange, { range: serviceRange(rarity) }), bar,
-    fn: fn && MODULE_FUNCTIONS[fn] ? { name: COPY.moduleFunctionNames[fn], effect: functionEffect(fn, rarity) } : null,
+    category, categoryName: COPY.serviceCategoryNames[category], range: fill(COPY.amenityRange, { range: serviceRange(rarity) }), rangeCells: serviceRange(rarity), bar,
+    fn: fn && MODULE_FUNCTIONS[fn] ? { id: fn, name: COPY.moduleFunctionNames[fn], effect: functionEffect(fn, rarity) } : null,
     output: live ? (live.reason ? '' : rentWords(live.rent || 0)) : fill(COPY.amenityUpTo, { rent: rentWords(perResident * capacity) }),
     reason: live && live.reason ? live.reason : null,
     missing: live && live.missing ? live.missing : live && live.reason ? [live.reason] : [],

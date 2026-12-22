@@ -63,7 +63,8 @@ test('serving bar: filled places, the served count, a closed Who\'s served list 
   assert.equal(off.querySelector('.serve-who'), null);
 });
 
-test('amenity sections: Service with category, range and bar, Function with its effect, Output as rent or the missing need (Run F3)', async () => {
+// Ken, Run F4: Output leads, then Service, then Function with its symbol
+test('amenity sections: Output as rent or the missing need, then Service with category, range and bar, then Function with its effect', async () => {
   const { installFakeDom } = await import('./fakedom.js');
   installFakeDom();
   const { amenityInfo } = await import('../js/ui/functiontext.js');
@@ -73,8 +74,9 @@ test('amenity sections: Service with category, range and bar, Function with its 
   assert.equal(placed.output, '+1 Brick');
   const block = amenityBlock(placed);
   const titles = block.querySelectorAll('.inspector-section-title').map((item) => item.textContent);
-  assert.deepEqual(titles, [COPY.amenitySections.service, COPY.amenitySections.fn, COPY.amenitySections.output]);
-  assert.equal(block.querySelector('.amenity-fn-chip').textContent, COPY.moduleFunctionNames.community);
+  assert.deepEqual(titles, [COPY.amenitySections.output, COPY.amenitySections.service, COPY.amenitySections.fn]);
+  assert.equal(block.querySelector('.amenity-fn-name').textContent.endsWith(COPY.moduleFunctionNames.community), true);
+  assert.match(block.querySelector('.amenity-fn-name').children[0].getAttribute('class'), /amenity-fn-symbol/, 'the function symbol leads its name');
   assert.equal(block.querySelector('.amenity-output').textContent, '+1 Brick');
   const off = amenityBlock(amenityInfo(null, 'canteen', 'common', '1x1', { parts: { base: 2, bonus: 0, removed: 0 }, served: [], rent: 0, reason: 'water' }));
   assert.equal(off.querySelector('.amenity-output.is-unmet').textContent, COPY.serviceUnmet.water);

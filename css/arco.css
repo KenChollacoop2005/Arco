@@ -1582,7 +1582,11 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .amenity-service .card-cat { font-size: 10px; line-height: 1.5; }
 .amenity-fn-chip { justify-self: start; font: 11px/1.5 var(--font-mono); }
 .amenity-effect { margin: 0; font-size: 12px; }
-.amenity-output { margin: 0; font: 600 13px var(--font-mono); color: var(--pass); }
+.amenity-output { margin: 0; font: 600 16px/1.3 var(--font-mono); color: var(--pass); } /* Output leads the amenity block */
+.amenity-output.is-unmet { font-size: 13px; }
+.amenity-fn-name { display: flex; align-items: center; gap: 5px; margin: 0; font: 600 12px var(--font-mono); }
+.amenity-fn-symbol { width: 14px; height: 14px; }
+.amenity-range.has-range { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .amenity-output.is-unmet { color: var(--fail); }
 .serve-who { margin-top: 3px; }
 .serve-who summary { cursor: pointer; color: var(--ink-soft); font-size: 10px; }

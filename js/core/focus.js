@@ -118,6 +118,11 @@ function shapesOf(kind, trait, home, focus) {
   return shapes;
 }
 
+// An amenity's service range: its own box and a straight-line cell sphere round it
+export function rangeFocus(instance, cells) {
+  return { modules: [instance.id], residents: [], level: null, rings: [], lines: [], shapes: [sphereOf(homeBox(instance), cells)], tone: 'want' };
+}
+
 // What a trait highlights
 // ctx: {modules, home (instance), homeOf(residentId), analysis ({modules, flows, walking, lights}), start (home id)}
 export function traitFocus(kind, trait, ctx) {

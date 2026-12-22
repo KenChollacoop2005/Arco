@@ -1,6 +1,7 @@
 import { COPY } from './copy.js';
 import { barSegments } from '../core/modfunctions.js';
 import { SERVICE_STAFF } from '../config.js';
+import { FUNCTION_SYMBOLS, symbolIcon } from './fnsymbols.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
@@ -56,26 +57,42 @@ function section(title) {
   return box;
 }
 
-// An amenity's Service, Function, Output (and Needs before placing) sections from amenityInfo
-export function amenityBlock(info, hover = () => {}) {
+// An amenity's Output, Service, Function (and Needs before placing) sections from amenityInfo
+// rangeHover(cells or null): shows the range shape in the world while Range is hovered
+export function amenityBlock(info, hover = () => {}, rangeHover = null) {
   const block = node('div', 'amenity-block');
+  // Output first and prominent; every missing requirement in red, one line each
+  const output = section(COPY.amenitySections.output);
+  output.classList.add('amenity-output-section');
+  if (info.reason) for (const need of info.missing.length > 0 ? info.missing : [info.reason]) output.append(node('p', 'amenity-output is-unmet', fill(COPY.serviceUnmet[need], { count: SERVICE_STAFF })));
+  else output.append(node('p', 'amenity-output', info.output));
+  block.append(output);
   const service = section(COPY.amenitySections.service);
   const head = node('div', 'amenity-service');
   const chip = node('span', 'card-cat', info.categoryName);
   chip.dataset.category = info.category;
-  head.append(chip, node('span', 'amenity-range', info.range));
+  const range = node('span', 'amenity-range', info.range);
+  if (rangeHover && info.rangeCells) {
+    range.classList.add('has-range');
+    range.tabIndex = 0;
+    const on = () => rangeHover(info.rangeCells);
+    const off = () => rangeHover(null);
+    range.addEventListener('mouseenter', on);
+    range.addEventListener('focus', on);
+    range.addEventListener('mouseleave', off);
+    range.addEventListener('blur', off);
+  }
+  head.append(chip, range);
   service.append(head, serveBar(info.bar, hover));
   block.append(service);
   if (info.fn) {
     const fn = section(COPY.amenitySections.fn);
-    fn.append(node('span', 'card-chip amenity-fn-chip', info.fn.name), node('p', 'amenity-effect', info.fn.effect));
+    const name = node('p', 'amenity-fn-name');
+    if (FUNCTION_SYMBOLS[info.fn.id]) name.append(symbolIcon(FUNCTION_SYMBOLS[info.fn.id], info.fn.name, 'fn-symbol amenity-fn-symbol'));
+    name.append(node('span', '', info.fn.name));
+    fn.append(name, node('p', 'amenity-effect', info.fn.effect));
     block.append(fn);
   }
-  const output = section(COPY.amenitySections.output);
-  // Every missing requirement in red, one line each
-  if (info.reason) for (const need of info.missing.length > 0 ? info.missing : [info.reason]) output.append(node('p', 'amenity-output is-unmet', fill(COPY.serviceUnmet[need], { count: SERVICE_STAFF })));
-  else output.append(node('p', 'amenity-output', info.output));
-  block.append(output);
   if (info.needs) {
     const needs = section(COPY.amenitySections.needs);
     needs.append(node('p', 'amenity-effect', info.needs));

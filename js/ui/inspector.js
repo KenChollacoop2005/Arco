@@ -391,7 +391,7 @@ function printLines(list, print) {
 export function createInspector(body, prefix = 'arco.inspector', { fresh = () => false } = {}) {
   const held = new Map();
   // One function line: text, an unmet requirement in red, or a serving bar
-  const fnLine = (line, hover) => (line.amenity ? amenityBlock(line.amenity, hover) : line.bar ? serveBar(line.bar, hover) : node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', typeof line === 'string' ? line : line.text));
+  const fnLine = (line, hover, rangeHover) => (line.amenity ? amenityBlock(line.amenity, hover, rangeHover) : line.bar ? serveBar(line.bar, hover) : node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', typeof line === 'string' ? line : line.text));
   let heldFor = null;
   function drawer(name, title, fallback = 'closed', parent = body) {
     const section = node('details', 'drawer');
@@ -598,7 +598,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const bridge = bridgeLine(state.structure, variant);
     if (bridge) body.querySelector('.inspector-head').append(bridge);
     // Arcology function, boost and service lines; an unmet requirement in red
-    for (const line of state.pieceLines || []) (line.amenity ? body : body.querySelector('.inspector-head')).append(fnLine(line, state.serveHover));
+    for (const line of state.pieceLines || []) (line.amenity ? body : body.querySelector('.inspector-head')).append(fnLine(line, state.serveHover, state.rangeHover));
     const plot = placed && state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
     needsDrawer(state, variant, placed);
@@ -695,7 +695,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     for (const line of (state.pieceLines || []).filter((item) => !item.amenity)) top.append(fnLine(line, state.serveHover));
     body.append(top);
     // An amenity's Service, Function and Output sections sit under the header
-    for (const line of (state.pieceLines || []).filter((item) => item.amenity)) body.append(fnLine(line, state.serveHover));
+    for (const line of (state.pieceLines || []).filter((item) => item.amenity)) body.append(fnLine(line, state.serveHover, state.rangeHover));
     const plot = state.plotBlock ? state.plotBlock(variant) : null;
     if (plot) body.append(plot);
     const { flows } = state;
