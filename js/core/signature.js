@@ -9,6 +9,16 @@ const SIGN_LEGIBILITY = { legible: 0.25, partial: 0.5, scrawl: 0.25 }; // per wo
 const SIGN_CAPITALS = { plain: 0.5, big: 0.3, loop: 0.2 }; // first capital style
 export const SIGN_ENDINGS = { none: 0.3, underline: 0.28, swing: 0.24, dots: 0.18 }; // flourish after the name
 export const SIGN_INKS = { blueBlack: '#1c2647', black: '#161616', fadedBlue: '#5a78b4' }; // pen colours
+// Single-stroke script styles on the Hershey script and cursive hands; classic keeps the rolled hand
+export const SIGN_STYLES = { classic: 0.7, flowing: 0.08, looped: 0.08, monogram: 0.07, compact: 0.07 };
+const STYLE_HANDS = {
+  flowing: { font: 'neat', joined: true, angular: false, capital: 'plain', ending: 'swing', legibility: 'legible', slant: [0.25, 0.42] },
+  looped: { font: 'quick', joined: true, angular: false, capital: 'loop', ending: 'underline', legibility: 'partial' },
+  monogram: { font: 'quick', form: 'initialSurname', joined: true, angular: false, capital: 'big', ending: 'none', legibility: 'scrawl' },
+  compact: { font: 'neat', form: 'firstInitial', joined: true, angular: false, capital: 'plain', ending: 'none', legibility: 'legible', spacing: [0.85, 0.95], size: [0.8, 0.95] },
+}; // style overrides: fixed values, or [low, high] ranges
+const PRINT_CAPITALS = ['plain', 'big']; // a printed capital never takes a cursive loop
+const PRINT_ENDINGS = ['none', 'dots']; // a print hand never underlines or swings
 const SIGN_JOINED_CHANCE = 0.5; // share of hands with one stroke through both names
 const SIGN_ANGULAR_CHANCE = 0.3; // share of hands with sharp scrawl turns
 const SIGN_SLANT = [-0.08, 0.42]; // lean, x per unit of height; below 0 leans back
@@ -101,7 +111,7 @@ export function signedWords(name, form) {
 // One resident's hand, seeded from name and looks
 export function signatureHand(name, looks) {
   const rng = rngFor(`hand:${name}|${looks}`);
-  return {
+  const hand = {
     font: weighted(rng, SIGN_FONTS),
     form: weighted(rng, SIGN_FORMS),
     joined: rng.chance(SIGN_JOINED_CHANCE),
@@ -117,12 +127,20 @@ export function signatureHand(name, looks) {
     wobble: two(rng.range(...SIGN_WOBBLE)),
     pressure: two(rng.range(...SIGN_PRESSURE)),
   };
+  const style = weighted(rng, SIGN_STYLES);
+  if (style !== 'classic') {
+    for (const [field, value] of Object.entries(STYLE_HANDS[style])) hand[field] = Array.isArray(value) ? two(rng.range(...value)) : value;
+    hand.style = style;
+  }
+  if (hand.font === 'print' && !PRINT_CAPITALS.includes(hand.capital)) hand.capital = 'plain';
+  if (hand.font === 'print' && !PRINT_ENDINGS.includes(hand.ending)) hand.ending = 'none';
+  return hand;
 }
 
 // Letters written before a word trails off; print never trails into cursive
-export function legibleCount(rng, word, font = 'neat') {
+export function legibleCount(rng, word, font = 'neat', forced = null) {
   if (word.includes('.') || !JOINS[font]) return word.length;
-  const style = weighted(rng, SIGN_LEGIBILITY);
+  const style = forced || weighted(rng, SIGN_LEGIBILITY);
   if (style === 'legible') return word.length;
   if (style === 'scrawl') return 1;
   return Math.min(word.length, rng.int(...LEGIBLE_PARTIAL) + 1);
@@ -200,7 +218,7 @@ function layout(rng, hand, words) {
   const join = JOINS[hand.font];
   let x = 0;
   words.forEach((word, wordIndex) => {
-    const keep = legibleCount(rng, word, hand.font);
+    const keep = legibleCount(rng, word, hand.font, hand.legibility || null);
     const before = strokes.length;
     [...word.slice(0, keep)].forEach((char, charIndex) => {
       const shape = glyph(hand.font, char);
@@ -235,9 +253,13 @@ function layout(rng, hand, words) {
   const end = x - WORD_GAP[0] * hand.spacing;
   const last = strokes[strokes.length - 1];
   const exit = last[last.length - 1];
-  // A print hand never swings a cursive stroke off its last letter
-  const ending = !join && hand.ending === 'swing' ? 'underline' : hand.ending;
-  if (ending === 'underline') strokes.push([[rng.range(-4, 6), rng.range(4, 7)], [end * rng.range(0.45, 0.6), rng.range(6, 9)], [end + rng.range(4, 12), rng.range(2, 6)]]);
+  const ending = hand.ending;
+  if (ending === 'underline') {
+    // An underline is always one smooth curve, even in an angular hand
+    const under = [[rng.range(-4, 6), rng.range(4, 7)], [end * rng.range(0.45, 0.6), rng.range(6, 9)], [end + rng.range(4, 12), rng.range(2, 6)]];
+    under.soft = true;
+    strokes.push(under);
+  }
   if (ending === 'swing') last.push([exit[0] + rng.range(4, 8), rng.range(5, 8)], [end * rng.range(0.45, 0.6), rng.range(9, 12)], [rng.range(0, end * 0.2), rng.range(7, 10)]);
   if (ending === 'dots') {
     const dots = rng.chance(0.5) ? 2 : 1;
@@ -261,7 +283,7 @@ export function signaturePath(name, looks) {
       const lifted = y + hand.wander * Math.sin(x * WANDER_WAVE + phases[0]) + wobble;
       return [(x - lifted * hand.slant) * FONT_SCALE, lifted * FONT_SCALE];
     });
-    return hand.angular ? moved : smooth(moved);
+    return hand.angular && !stroke.soft ? moved : smooth(moved);
   });
   const all = shaped.flat();
   const line = (points) => points.map(([x, y], index) => `${index ? 'L' : 'M'}${round(x)} ${round(y)}`).join('');
