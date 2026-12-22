@@ -1477,6 +1477,7 @@ export const COPY = {
   perksShow: 'Show active perks', // draft: plus button on the closed panel
   perkPreference: { shacks: 'stacked shacks', studios: 'a studio', penthouse: 'a penthouse' },
   perkPreferenceLine: 'Prefers {type}',
+  perkPreferenceActive: '{line}: active', // draft
   perkTraits: { 'want:chatterbox': 'Company: 2 or more residents within 2 cells', 'hate:recluse': 'Any resident within 2 cells', 'hate:celebrity': 'More than 4 residents within 2 cells', 'hate:musician': 'A musician nearby', 'want:earlyriser': 'An outward-facing wall', 'hate:nightmarket': 'A night market right next door', 'hate:billboard': 'A billboard in the view' },
   temperamentTitle: 'Temperament',
   temperamentWords: { 'half-met': 'Easygoing', 'all-needs': 'Particular', 'perfectly-happy': 'Proud', 'no-hates': 'Touchy' },

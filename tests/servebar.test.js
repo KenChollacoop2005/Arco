@@ -105,6 +105,7 @@ test('card facts: a category tag, capacity and a short function chip; the full s
   assert.equal(factsRow(cardFacts(null, 'housing', 'common')), null, 'a Plain piece shows nothing');
 });
 
+// Ken, Run F4: the house is the only sign, outline until active, solid and ': active' when met
 test('housing preference: a yellow house at the end of the card icons, a yellow line in the inspector, ID card and Works Permit', async () => {
   const { installFakeDom } = await import('./fakedom.js');
   installFakeDom();
@@ -112,12 +113,17 @@ test('housing preference: a yellow house at the end of the card icons, a yellow 
   const icon = preferenceIcon('studios');
   assert.ok(icon.getAttribute('class').includes('trait-prefer'), 'house icon');
   assert.equal(icon.getAttribute('aria-label'), 'Prefers a studio');
+  assert.ok(!icon.getAttribute('class').includes('is-solid'), 'outline when not met');
+  const active = preferenceIcon('studios', true);
+  assert.ok(active.getAttribute('class').includes('is-solid'), 'solid when active');
+  assert.equal(active.getAttribute('aria-label'), 'Prefers a studio: active');
   const line = preferenceLine('studios');
   assert.equal(line.className, 'pref-line');
   assert.equal(line.textContent, 'Prefers a studio');
   const source = (file) => readFileSync(new URL(`../js/ui/${file}`, import.meta.url), 'utf8');
   const view = source('residentview.js');
-  assert.ok(view.indexOf('row.append(preferenceIcon(prefersOf(record)))') > view.indexOf('for (const perk of perks) row.append(perkIcon(perk));'), 'last on the card icon row');
+  assert.ok(view.indexOf('row.append(preferenceIcon(prefersOf(record), ') > view.indexOf('row.append(perkIcon(perk));'), 'last on the card icon row');
+  assert.ok(view.includes("if (perk.id === PREFERENCE_PERK) return traitIcon('prefer'"), 'a preference perk draws the house, never the perk hexagon');
   assert.ok(view.includes('title.append(preferenceLine(prefersOf(record)))'), 'inspector');
   assert.ok(source('residentcard.js').includes("append(preferenceLine(prefers, 'li'))"), 'ID card wants list');
   assert.ok(source('residentcard.js').includes('main.append(preferenceLine(perks.prefers))'), 'Works Permit');

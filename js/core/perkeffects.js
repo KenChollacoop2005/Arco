@@ -14,7 +14,7 @@ import { cellDistance } from './residents.js';
 const PERCENT = 100; // perk shares are stored in percent
 const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
 const COMPANY_WANT = 2; // residents within reach a Chatterbox wants
-const PREFERENCE_PERK = 'preference'; // panel source for a housing preference
+export const PREFERENCE_PERK = 'preference'; // panel source for a housing preference
 const ARCOLOGY_RULES = Object.freeze({ supply: { water: ARCOLOGY_WATER_SUPPLY, power: ARCOLOGY_POWER_SUPPLY }, slot: ARCOLOGY_SLOT_DEMAND }); // finite supply, units per slot
 
 // Voxel and distance helpers on module instances

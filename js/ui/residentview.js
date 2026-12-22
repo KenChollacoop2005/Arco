@@ -6,6 +6,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
 import { perkName, perkLine, perkDownside, perkValue } from './perktext.js';
+import { PREFERENCE_PERK } from '../core/perkeffects.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
@@ -98,9 +99,10 @@ function preferenceText(prefers) {
   return fill(COPY.perkPreferenceLine, { type: COPY.perkPreference[prefers] || prefers });
 }
 
-// Housing preference on a card: a yellow house, the text on hover
-export function preferenceIcon(prefers) {
-  return traitIcon('prefer', true, preferenceText(prefers));
+// Housing preference: a yellow house, outline until housed in that type, solid when active
+export function preferenceIcon(prefers, active = false) {
+  const text = preferenceText(prefers);
+  return traitIcon('prefer', active, active ? fill(COPY.perkPreferenceActive, { line: text }) : text);
 }
 
 // Housing preference as a yellow line, for the inspector and ID card
@@ -111,6 +113,7 @@ const prefersOf = (record) => (record.perks && record.perks.prefers ? record.per
 
 // A perk's symbol in its tier's colour
 function perkIcon(perk) {
+  if (perk.id === PREFERENCE_PERK) return traitIcon('prefer', perk.active, perkLabel(perk));
   const icon = traitIcon('perk', perk.active, perkLabel(perk));
   icon.dataset.tier = perkTier(perk);
   return icon;
@@ -129,8 +132,8 @@ function iconRow(record, evaluation, nameOf, perks = []) {
     row.append(traitIcon('hate', !placed || triggered, traitText('hate', trait, nameOf)));
   });
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
-  for (const perk of perks) row.append(perkIcon(perk));
-  if (prefersOf(record)) row.append(preferenceIcon(prefersOf(record)));
+  for (const perk of perks.filter((item) => item.id !== PREFERENCE_PERK)) row.append(perkIcon(perk));
+  if (prefersOf(record)) row.append(preferenceIcon(prefersOf(record), perks.some((item) => item.id === PREFERENCE_PERK && item.active)));
   return row;
 }
 
@@ -142,8 +145,7 @@ export function renderPerkCards(list, rows, { onPress }) {
     card.dataset.tier = perkTier(perk);
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
-    const icon = traitIcon('perk', true, perkName(perk.id));
-    icon.dataset.tier = perkTier(perk);
+    const icon = perkIcon({ ...perk, active: true });
     card.append(icon, node('strong', 'card-name', perkName(perk.id)), node('span', 'perk-card-value', perkValue(perk.id, perk.values)), node('small', 'perk-card-owner', record.name));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
