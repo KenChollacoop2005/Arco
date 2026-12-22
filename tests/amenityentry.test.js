@@ -54,3 +54,15 @@ test('the entrance faces the stored entrance side when there is one', () => {
   // Side 1 is +y: the door sits at the far y face
   assert.ok(glass.every((op) => op.shape.min[1] > kit.D / 2), 'door on the +y face');
 });
+
+// Ken's clinic 12 rolled its entrance onto its port face; the full door has no room there
+test('an entrance face full of ports still gets a single door', () => {
+  const variant = { ...normalizeVariant({ family: 'clinic', fp: '1x1', h: 1, seed: 1461840610, mask: 15, roof: false, sv: 3 }), ent: 3 };
+  const { kit } = buildRecipe(variant, CONNECTOR_CLEARANCE_MM, { forms: true, ports: variantMounts({ ...variant, mask: 0 }) });
+  const before = kit.ops.length;
+  entranceAmenity(kit);
+  const added = kit.ops.slice(before).filter((op) => op.shape.kind === 'box');
+  assert.ok(added.length > 0);
+  assert.ok(added.every((op) => op.shape.max[1] < 1.5), 'all on side 3');
+  assert.deepEqual(printed(added), []);
+});

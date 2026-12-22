@@ -370,7 +370,14 @@ export function entranceAmenity(kit) {
   if (!ENTRY[kind]) return;
   const run = entryRun(kit);
   if (!run || run.length < 2 * (DOOR_HALF_MM + END_MM)) return;
+  const before = kit.ops.length;
   ENTRY[kind](kit, run);
+  if (kit.ops.length > before) return;
+  // Ports fill the face: a single door where they leave room, so the open face still reads as the way in
+  const at = spot(kit, run, DOOR_HALF_MM, 0, DOOR_TALL_MM + 1, DOOR_HALF_MM + END_MM);
+  if (at === null) return;
+  door(kit, run, at, DOOR_HALF_MM, { group: 'glass' });
+  step(kit, run, at, DOOR_HALF_MM);
 }
 
 export const ENTRY_KINDS = Object.keys(ENTRY);
