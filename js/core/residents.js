@@ -3,7 +3,7 @@ import {
   FIRST_FLOOR,
   RESIDENT_WANTS, RESIDENT_HATES, RESIDENT_DREAM_CHANCE, RESIDENT_ROLL_TRIES, HIGH_FLOOR, LOW_FLOOR, HEIGHTS_FLOOR, INDUSTRY_CELLS, DISPOSAL_CELLS,
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, BRIDGE_FAMILIES,
-  DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS,
+  DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS, SERVICE_CATEGORIES,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
   EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN,
 } from '../config.js';
@@ -465,6 +465,7 @@ function evaluationContext(modules, { services, analysis, walking, lights }, ass
   const waterReports = (services && services.water && services.water.consumers) || {};
   const powerReports = (services && services.power && services.power.consumers) || {};
   return {
+    supplyFull: (id, need) => ((need === 'water' ? waterReports : powerReports)[id] || {}).status === 'full',
     modules,
     byId,
     analysis,
@@ -519,6 +520,17 @@ function needDemand(ctx, home, need) {
   return report ? Math.max(0, report.demand - (ctx.wantExtra[need][home.id] || 0)) : null;
 }
 
+// Category of an amenity family, or null
+const categoryOf = (family) => Object.keys(SERVICE_CATEGORIES).find((category) => SERVICE_CATEGORIES[category].includes(family)) || null;
+
+// Arcology: a working amenity of the named one's category, within its own range, counts as the named one
+function standIn(ctx, home, judged) {
+  if (judged.met || judged.id !== 'amenity' || !ctx.standIns.length) return judged;
+  const category = categoryOf(judged.type);
+  const near = !!category && ctx.standIns.some((item) => item.category === category && ctx.byId.has(item.id) && item.supply.every((need) => ctx.supplyFull(item.id, need)) && cellDistance(home, ctx.byId.get(item.id)) <= item.range);
+  return near ? { ...judged, met: true, reason: 'category-near' } : judged;
+}
+
 // A want a perk or amenity stands in for: amenity types they serve, a sun terrace for an outward wall
 function servedWant(ctx, home, own, judged) {
   if (judged.met || !own) return judged;
@@ -546,6 +558,7 @@ export function evaluateResidents(modules, results, residents, assignments, effe
   ctx.glareSight = glareSight;
   ctx.cableClutter = cableClutter;
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
+  ctx.standIns = (effects && effects.standIns) || [];
   ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);
   ctx.specialRarity = new Map(Object.entries((effects && effects.rarities) || {}).map(([id, rarity]) => [Number(id), rarity]));
@@ -560,7 +573,8 @@ export function evaluateResidents(modules, results, residents, assignments, effe
       if (!home) return { ...trait, met: false, reason: 'no-home' };
       // A Patron lets nearby residents reach amenities from further away
       const shown = own && own.reach > 0 && kind === 'want' && (trait.id === 'amenity' || trait.id === 'farm') ? { ...trait, cells: (trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) + own.reach } : trait;
-      return { ...trait, ...TABLES[kind][trait.id].test(ctx, home, resident, shown) };
+      const judged = { ...trait, ...TABLES[kind][trait.id].test(ctx, home, resident, shown) };
+      return kind === 'dream' ? judged : standIn(ctx, home, judged);
     };
     const perkWants = own ? own.wants.map((trait) => (trait.judge ? { ...judge('want', { id: trait.id }), perk: trait.perk } : { id: 'perk', perk: trait.perk, met: !!trait.met, reason: trait.met ? 'perk-met' : 'perk-unmet' })) : [];
     const perkHates = own ? own.hates.map((trait) => ({ id: 'perk', perk: trait.perk, met: !!trait.triggered, triggered: !!trait.triggered, reason: trait.triggered ? 'perk-triggered' : 'perk-clear' })) : [];

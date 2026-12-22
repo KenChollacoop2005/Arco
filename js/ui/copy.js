@@ -1232,6 +1232,7 @@ export const COPY = {
     'amenity-far': 'Too far on foot. Move the home nearer one, or place one closer.',
     'amenity-unreachable': 'No way to walk there. Join the home to it with floors, stairs or walkways.',
     'amenity-close': 'One is within the range above.',
+    'category-near': 'A working amenity of the same kind is within its range.', // draft: Arcology stand-in (Run F4)
     'amenity-away': 'None within the range above. Place one closer, or move the home nearer one.',
     'farm-close': 'A farm is close enough.',
     'farm-away': 'No farm within the range above. Place a rooftop farm closer, or move the home nearer one.',
@@ -1534,6 +1535,7 @@ export const COPY = {
     quiet: 'no industry within {cells} cells', farm: 'a farm or planter within {cells} cells', lit: 'a light within {cells} cells', high: 'floor {floor} or higher',
     walk: 'a way down to the plinth', nextto: 'a working {category} amenity within {cells} cells',
   }, // draft: Needs line (Run F4 extras)
+  standInType: '{type} (any {category} amenity counts here)', // draft: Arcology amenity wants and hates
   rangeModifierNames: { wide: 'Wide reach', long: 'Long reach', close: 'Close-knit' }, // draft: amenity range modifiers
   rangeModifierEffects: { wide: 'Range 1 cell longer', long: 'Range 2 cells longer; needs power', close: 'Range 1 cell shorter; serves 1 more resident' }, // draft
   previewCost: '{bricks} to place',

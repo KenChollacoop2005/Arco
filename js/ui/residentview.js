@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS, CABLE_CLUTTER_CELLS } from '../config.js';
+import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS, CABLE_CLUTTER_CELLS, SERVICE_CATEGORIES } from '../config.js';
 import { COMMUNITY_NEIGHBOURS, unitsText } from '../core/residents.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
@@ -43,6 +43,17 @@ function node(tag, className, text) {
   return element;
 }
 
+// Arcology: a named amenity's whole category counts, said in the trait text
+let categoryStandIn = false;
+export const setCategoryStandIn = (on) => {
+  categoryStandIn = !!on;
+};
+const typeText = (type) => {
+  const text = String(type).replace(/_/g, ' ');
+  const category = categoryStandIn ? Object.keys(SERVICE_CATEGORIES).find((key) => SERVICE_CATEGORIES[key].includes(type)) : null;
+  return category ? fill(COPY.standInType, { type: text, category: COPY.serviceCategoryNames[category] }) : text;
+};
+
 const RULE_VALUES = { outward: OUTWARD_REACH_CELLS, community: COMMUNITY_NEIGHBOURS, near: AMENITY_NEAR_CELLS, floodCells: LIGHT_RADIUS_CELLS.floodlight, cableCells: CABLE_CLUTTER_CELLS }; // fixed numbers a description names
 const traitKey = (kind, trait) => `${kind}:${trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id}`;
 // A trait template with its parameters, its Exotic rule numbers and fixed rule numbers filled in
@@ -50,7 +61,7 @@ function fillTrait(template, trait, nameOf) {
   const rules = EXOTIC_DREAM_RULES[trait.id] || {};
   return template.replace(/\{(\w+)\}/g, (match, field) => {
     if (field === 'resident') return nameOf(trait.resident);
-    if (field === 'type') return String(trait.type).replace(/_/g, ' ');
+    if (field === 'type') return typeText(trait.type);
     if (trait[field] !== undefined) return String(trait[field]);
     return String(rules[field] !== undefined ? rules[field] : RULE_VALUES[field]);
   });

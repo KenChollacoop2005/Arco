@@ -145,3 +145,36 @@ test('modifiers: an amenity with Long reach serves two cells further', () => {
   assert.deepEqual(run(null), []);
   assert.deepEqual(run('long'), ['far']);
 });
+
+test('stand-in: in the Arcology a working amenity of the same category within its range meets a named amenity want', async () => {
+  const { evaluateResidents, structureResults } = await import('../js/core/residents.js');
+  const { computeEffects } = await import('../js/core/perkeffects.js');
+  const place = (id, family, x, y) => ({ id, family, fp: '1x1', h: 1, x, y, z: 0, rot: 0, seed: id, mask: 15, roof: false });
+  const person = { id: 'a', needs: [], wants: [{ id: 'amenity', type: 'gym', cells: 1 }], hates: [{ id: 'amenity', type: 'arcade', cells: 1 }], dream: null };
+  const owner = { key: 'a', home: 1, rarity: 'common', perks: null, notice: false, wants: [] };
+  const owned = (id) => (id === 50 ? { owned: true, rarity: 'rare', seed: id, fn: null } : { owned: false });
+  const judge = (modules, arcology) => {
+    const effects = computeEffects({ modules, residents: [owner], info: owned, arcology });
+    return evaluateResidents(modules, structureResults(modules, 'standin', {}, { decor: false }), [person], { a: 1 }, effects)[0];
+  };
+  const arcade = [place(1, 'housing', 0, 0), place(50, 'arcade', SERVICE_RANGE.leisure, 0)];
+  assert.equal(judge(arcade, true).wants[0].met, false, 'an arcade needs power to work');
+  const playground = [place(1, 'housing', 0, 0), place(50, 'playground', SERVICE_RANGE.leisure, 0)];
+  assert.equal(judge(playground, true).wants[0].met, true, 'a working playground stands in for the gym');
+  assert.equal(judge(playground, true).wants[0].reason, 'category-near');
+  assert.equal(judge(playground, false).wants[0].met, false, 'not outside the Arcology');
+  const far = [place(1, 'housing', 0, 0), place(50, 'playground', SERVICE_RANGE.leisure + 1, 0)];
+  assert.equal(judge(far, true).wants[0].met, false, 'out of its range');
+  assert.equal(judge(playground, true).hates[0].met, true, 'a working playground counts for a hated arcade');
+  const daily = evaluateResidents(playground, structureResults(playground, 'standin', {}, { decor: false }), [person], { a: 1 }, null)[0];
+  assert.equal(daily.wants[0].met, false, 'puzzles unchanged');
+});
+
+test('stand-in: Arcology trait text names the whole category', async () => {
+  const { traitText, setCategoryStandIn } = await import('../js/ui/residentview.js');
+  const want = { id: 'amenity', type: 'gym', cells: 3 };
+  setCategoryStandIn(true);
+  assert.ok(traitText('want', want).includes('gym (any Leisure amenity counts here)'));
+  setCategoryStandIn(false);
+  assert.equal(traitText('want', want).includes('counts here'), false);
+});

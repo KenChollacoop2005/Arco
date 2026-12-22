@@ -106,6 +106,7 @@ import { createControlsSetting, setupScreenControls } from './ui/screencontrols.
 import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen, lockIcon } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
+import { setCategoryStandIn } from './ui/residentview.js';
 import { setupTimePopover } from './ui/timepop.js';
 import { setupArcology } from './ui/arcology.js';
 import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
@@ -529,6 +530,7 @@ const growTool = setupGrowTool(app, canvas, { pointAt: (event, back) => picker.p
 export function setMode(next) {
   const mode = MODES.includes(next) ? next : 'generate';
   app.mode = mode;
+  setCategoryStandIn(mode === 'arcology');
   writeSetting(MODE_SETTING, mode);
   document.body.dataset.mode = mode;
   for (const tab of document.querySelectorAll('.tabs button')) {
