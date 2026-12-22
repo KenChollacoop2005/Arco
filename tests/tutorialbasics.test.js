@@ -5,8 +5,8 @@ import { installFakeDom } from './fakedom.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { BASICS_PUZZLE, BASICS_ANSWER, BASICS_LINES, BASICS_NAMES, BASICS_SPOTS } from '../js/tutorial/basicspuzzle.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from '../js/tutorial/basics.js';
-import { flattenChapters, chapterStarts, createTutorialRun, stepTime, stepText, waitsForClick } from '../js/tutorial/engine.js';
-import { READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS, READ_CLICK_CHARS } from '../js/tutorial/pace.js';
+import { flattenChapters, chapterStarts, createTutorialRun, stepTime, stepText, readFactor, sentenceCount } from '../js/tutorial/engine.js';
+import { READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS, PORT_READ_FACTOR, LONG_READ_FACTOR, readTime } from '../js/tutorial/pace.js';
 import { BASICS_PROGRESS_KEY, readProgress, markChapter, markFinished, markOffered, offerDue, resumeStep, markLessonStarted, markLessonDone, lessonState, lessonResume } from '../js/tutorial/progress.js';
 
 installFakeDom();
@@ -247,7 +247,7 @@ test('the first resident click only opens her card: no pick-up there, and the ca
   assert.match(panel, /kind: 'pick-resident', resident: record\.id, quiet: true/);
 });
 
-// Ken, Run F1: read-only text over READ_CLICK_CHARS waits for a click or Next; shorter text keeps its reading time
+// Ken, Run F3: no click-to-continue; every read-only step moves on by its reading time, port cards 1.5x, more than two sentences 1.3x
 test('every read-only lesson step times by its own text, never a fixed length', () => {
   for (const chapter of BASICS_TUTORIAL.chapters) {
     for (const step of chapter.steps) {
@@ -257,16 +257,16 @@ test('every read-only lesson step times by its own text, never a fixed length', 
       }
       if (step.final) continue;
       assert.ok(!step.wait || step.wait.ms === undefined, `${chapter.id}: ${step.bubble.text} has a fixed time`);
-      if (stepText(step).length > READ_CLICK_CHARS) {
-        assert.equal(stepTime(step, false), Infinity, `${chapter.id}: long text waits for a click`);
-        assert.equal(stepTime(step, true), Infinity);
-        continue;
-      }
-      const time = stepTime(step, false);
-      assert.equal(time, Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, READ_BASE_MS + stepText(step).length * READ_MS_PER_CHAR)));
-      assert.equal(stepTime(step, true), Math.round(time * COMFY_FACTOR));
+      const base = Math.min(READ_MAX_MS, Math.max(READ_MIN_MS, READ_BASE_MS + stepText(step).length * READ_MS_PER_CHAR));
+      assert.equal(readTime(stepText(step)), base);
+      const factor = step.ports ? PORT_READ_FACTOR : sentenceCount(step) > 2 ? LONG_READ_FACTOR : 1;
+      assert.equal(readFactor(step), factor);
+      assert.ok(Number.isFinite(stepTime(step, false)), `${chapter.id}: ${step.bubble.text} has a timer`);
+      assert.equal(stepTime(step, false), Math.round(base * factor));
+      assert.equal(stepTime(step, true), Math.round(Math.round(base * COMFY_FACTOR) * factor));
     }
   }
+  assert.deepEqual([PORT_READ_FACTOR, LONG_READ_FACTOR], [1.5, 1.3], 'Ken, Run F3: port steps 1.5x, long read-only steps 1.3x');
   assert.deepEqual([READ_BASE_MS, READ_MS_PER_CHAR, READ_MIN_MS, READ_MAX_MS, COMFY_FACTOR, DONE_PAUSE_MS], [1000, 55, 1500, 6500, 1.5, 1200], 'Ken, Run T8: 1.0 s plus 55 ms a character, 1.5 to 6.5 s');
 });
 
@@ -356,34 +356,8 @@ test('Lesson 4 ends on the second You are ready box with Play today\'s puzzle as
   assert.equal(readProgress(store).finished, true);
 });
 
-// Ken, Run F1: long read-only boxes never move on by timer; a click or Next does
-test('a long read-only step waits for the player, a short one keeps its timer', () => {
-  assert.equal(READ_CLICK_CHARS, 110);
-  const long = { mode: 'watch', bubble: { text: 'x'.repeat(READ_CLICK_CHARS + 1), at: null } };
-  const short = { mode: 'watch', bubble: { text: 'x'.repeat(READ_CLICK_CHARS), at: null } };
-  const chapters = [{ id: 'one', steps: [long, short, { mode: 'watch', final: true, bubble: { text: 'end', at: null }, wait: { ms: Infinity } }] }];
-  let now = 0;
-  const pending = [];
-  const clock = { now: () => now, setTimeout: (callback, ms) => (pending.push({ at: now + ms, callback }), pending.length), clearTimeout: (handle) => { if (pending[handle - 1]) pending[handle - 1].callback = null; } };
-  const tick = (ms) => {
-    now += ms;
-    for (const entry of pending) if (entry.callback && entry.at <= now) {
-      const callback = entry.callback;
-      entry.callback = null;
-      callback();
-    }
-  };
-  const run = createTutorialRun({ chapters, scene: { snapshot: () => ({}), restore: () => {}, apply: () => {} }, clock });
-  run.start(0);
-  assert.equal(run.state().clickToGo, true);
-  tick(60000);
-  assert.equal(run.state().index, 0, 'no timer on the long step');
-  assert.equal(run.next(), true);
-  assert.equal(run.state().index, 1);
-  assert.equal(run.state().clickToGo, false);
-  tick(READ_MAX_MS);
-  assert.equal(run.state().index, 2, 'the short step still moves on by its timer');
-  assert.equal(run.state().clickToGo, false, 'a final box is never click to continue');
-  const waiting = flattenChapters(BASICS_TUTORIAL.chapters).filter(waitsForClick).map((step) => `${step.chapterId} ${step.inChapter + 1}`);
-  assert.deepEqual(waiting, ['site 3', 'water 1', 'water 3', 'water 8']);
+// Ken, Run F3: the two port card steps are the only ones stretched 1.5x
+test('the two port card steps read 1.5x longer', () => {
+  const stretched = flattenChapters(BASICS_TUTORIAL.chapters).filter((step) => readFactor(step) === PORT_READ_FACTOR).map((step) => `${step.chapterId} ${step.inChapter + 1}`);
+  assert.equal(stretched.length, 2);
 });

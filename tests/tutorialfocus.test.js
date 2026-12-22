@@ -147,8 +147,6 @@ test('seeking snaps to a reached step and rewinds the scene to exactly that step
     const { index, step, doneHere } = run.state();
     if (!seen.has(index)) seen.set(index, scene.state());
     if (step.mode === 'do' && !doneHere) run.notify(step.wait.action);
-    // A long read-only step waits for the player's click
-    if (run.state().clickToGo) run.next();
     clock.tick(100);
   }
   const reached = run.state().reached;

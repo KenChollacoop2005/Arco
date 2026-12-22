@@ -13,8 +13,9 @@ export const READ_MS_PER_CHAR = TUTOR_READ.msPerChar; // reading time per charac
 export const READ_MIN_MS = TUTOR_READ.minMs; // shortest a read-only step stays up
 export const READ_MAX_MS = TUTOR_READ.maxMs; // longest a read-only step stays up
 export const COMFY_FACTOR = 1.5; // comfy reading multiplies a read-only step's time
-export const READ_CLICK_CHARS = 110; // read-only text longer than this waits for a click, no timer
-export const CLICK_SLOP_PX = 5; // a press that moves further is a camera drag, not a click
+export const PORT_READ_FACTOR = 1.5; // port card steps stay up this much longer
+export const LONG_READ_FACTOR = 1.3; // read-only text of more than LONG_READ_SENTENCES stays up this much longer
+export const LONG_READ_SENTENCES = 2; // sentences before a step counts as long
 
 // Time a read-only step stays up for its text; the one timing formula
 export function readTime(text, comfy = false) {
