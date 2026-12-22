@@ -30,7 +30,7 @@ import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
-import { unfiledKeys } from '../core/unfiled.js';
+import { unfiledKeys, homePiece } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
 import { cardFacts, ownedLines, infoLines, amenityInfo } from './functiontext.js';
 import { functionBricks, supplyNeeds, serviceCategory } from '../core/modfunctions.js';
@@ -644,6 +644,8 @@ export function setupArcology(app, hooks) {
     const baseline = filedBaseline();
     // Kept as it was until both scores belong to the plans on show
     if (fresh && baseline) unfiled = unfiledKeys(liveResidents().map((entry) => residentKey(entry.id)), { plan, evaluations: report.evaluations }, baseline.plan ? baseline : null);
+    // Listed and counted: only residents housed in the Arcology now
+    unfiled = unfiled.filter((key) => homePiece(plan, key) !== null);
     box.hidden = unfiled.length === 0;
     query('#arcologyUnfiledCount').textContent = fill(unfiled.length === 1 ? COPY.arcologyUnfiledOne : COPY.arcologyUnfiled, { count: unfiled.length });
     const items = unfiled.map((key) => {

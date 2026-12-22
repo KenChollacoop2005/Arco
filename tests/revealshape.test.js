@@ -81,7 +81,8 @@ test('detail triangles group into separate features from the bottom up, concrete
 });
 
 // Ken, Run F4G: the debug page's test modules show what each case needs
-test('the reveal test modules: the busy gym has many features at every seed, only the playground is wall-less', async () => {
+// Ken, Run F4: the lookout is an open frame by design, wall-less like the playground
+test('the reveal test modules: the busy gym has many features at every seed, only the playground and the lookout are wall-less', async () => {
   const { getSolids } = await import('./helpers.js');
   const { REVEAL_PIECES } = await import('../js/ui/debugpage.js');
   const { pieceVariant } = await import('../js/core/owned.js');
@@ -95,7 +96,7 @@ test('the reveal test modules: the busy gym has many features at every seed, onl
     return { walled: isWalled(geometry, footprintOutline(variant.fp), variant.h * STORY_MM), features: featureGroups(geometry, 10).length };
   };
   for (const seed of REVEAL_PIECES.busy.seeds) assert.ok(shapeOf(REVEAL_PIECES.busy, seed).features >= 8, `gym ${seed}`);
-  for (const [key, piece] of Object.entries(REVEAL_PIECES)) assert.equal(shapeOf(piece, 9).walled, key !== 'open', key);
+  for (const [key, piece] of Object.entries(REVEAL_PIECES)) assert.equal(shapeOf(piece, 9).walled, key !== 'open' && key !== 'tall', key);
 });
 
 // Ken, Run F4H: delivered bricks go into the walls band by band

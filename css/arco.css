@@ -697,7 +697,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .resident-heading { margin: 0; font: 400 10px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
 .trait-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .trait-line { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; font-size: 12px; }
-.trait-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trait-label { min-width: 0; overflow-wrap: anywhere; } /* inspector labels wrap; cards keep icons */
 .trait-line .line-reason { grid-column: 2 / 4; }
 /* Inspector perks: like wants and hates, with what each gives and needs */
 .perk-detail { display: grid; gap: 3px; margin-top: 8px; }
