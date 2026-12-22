@@ -42,7 +42,7 @@ export function pieceCard(piece, onPress, thumb = '') {
   // Same fixed card as the Build tray: tag, picture, name, one info row, cost to place
   const facts = cardFacts(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp);
   const cost = variant ? functionBricks(pieceFunction(piece), ownedBrickCost(variant, rarity)) : null;
-  moduleCardBody(card, { rarity, thumb, name: pieceName(piece), facts, cost: cost === null ? '' : bricksText(cost) });
+  moduleCardBody(card, { rarity, thumb, name: pieceName(piece), facts, cost });
   // A quirk would push the tag about, so it lives in the tooltip
   const quirk = quirkOf(piece);
   card.title = [quirk ? `${pieceName(piece)}, ${COPY.quirkNames[quirk] || quirk}` : pieceName(piece), facts.tip].filter(Boolean).join('\n');

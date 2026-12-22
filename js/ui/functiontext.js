@@ -71,6 +71,9 @@ export function cardFacts(fn, family, rarity, special = null, fp = '1x1') {
     category, categoryName: category ? COPY.serviceCategoryNames[category] : '',
     capacity: category ? serviceCapacity({ rarity, cells: (FOOTPRINTS[fp] || [[0, 0]]).length, fn }) : null,
     chip: shortLine(fn, family, rarity, special),
+    fn: fn && COPY.moduleFunctionNames[fn] ? fn : null,
+    boost: !fn && !special && !category && utilityBoost(family, rarity) > 0 && BOOST_STATS[family] ? fill(COPY.utilityBoostShort, { percent: Math.round(utilityBoost(family, rarity) * PERCENT) }) : '',
+    fnTip: fn && COPY.moduleFunctionNames[fn] ? `${COPY.moduleFunctionNames[fn]}: ${functionEffect(fn, rarity)}` : '',
     tip: infoLines(fn, family, rarity, special, fp).join('\n'),
   };
 }

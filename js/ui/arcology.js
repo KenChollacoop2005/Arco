@@ -296,9 +296,9 @@ export function setupArcology(app, hooks) {
         const group = groups.find((item) => item.key === entry.key);
         if (test && !group) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: 'common', thumb };
         const output = group && serviceCategory(group.plain.family) ? outputOf(entry.key) : 0;
-        return { ...entry, tab: 'owned', module: true, countLabel: test ? countText(Infinity) : '', cost: bricksText(cost), output: output > 0 ? `+${bricksText(output)}` : '', refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
+        return { ...entry, tab: 'owned', module: true, countLabel: test ? countText(Infinity) : '', cost, output, refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
       }
-      return { ...entry, tab: basic.tab, module: true, rarity: null, cost: bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
+      return { ...entry, tab: basic.tab, module: true, rarity: null, cost, refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
 

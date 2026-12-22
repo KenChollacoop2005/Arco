@@ -6,6 +6,7 @@ import { floorOf, topFloorOf } from '../core/residents.js';
 import { confirmAt } from './confirm.js';
 import { basicSourceId } from '../core/fx.js';
 import { ARCOLOGY_BASIC } from '../config.js';
+import { FUNCTION_SYMBOLS, MODIFIER_SYMBOLS, BRICK_SYMBOL, symbolIcon } from './fnsymbols.js';
 
 // Category to copy key, base for families outside every category
 export const CATEGORY_COPY = { base: 'catBase', social: 'catSocial', nature: 'catNature', industrial: 'catIndustrial', walled: 'catWalled', utilities: 'catUtilities' };
@@ -42,7 +43,11 @@ export function factsRow(facts) {
   };
   if (facts.category) part('card-cat', facts.categoryName).dataset.category = facts.category;
   if (facts.capacity !== null) part('card-cap', String(facts.capacity)).setAttribute('aria-label', fill(COPY.cardCapacity, { count: facts.capacity }));
-  if (facts.chip) part('card-chip', facts.chip);
+  // A function is a symbol with its name and effect on hover; a utility keeps its short stat
+  if (facts.fn && FUNCTION_SYMBOLS[facts.fn]) row.append(symbolIcon(FUNCTION_SYMBOLS[facts.fn], facts.fnTip || facts.chip, 'fn-symbol card-symbol'));
+  else if (facts.boost) part('card-chip', facts.boost).title = facts.chip;
+  else if (facts.chip) part('card-chip', facts.chip);
+  if (facts.mod && MODIFIER_SYMBOLS[facts.mod]) row.append(symbolIcon(MODIFIER_SYMBOLS[facts.mod], facts.modTip || '', 'fn-symbol card-symbol card-mod'));
   return row.children.length > 0 ? row : null;
 }
 
@@ -59,7 +64,21 @@ const basicIdOf = (variant) => (ARCOLOGY_BASIC.find((entry) => ['family', 'fp', 
 export const pieceName = (variant) => COPY.arcologyBasicNames[basicSourceId(variant) || basicIdOf(variant)] || FAMILIES[variant.family].label;
 
 // Fixed module card: rarity tag, picture, name, one info row, cost and output line; empty parts keep their room
-export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = null, cost = '', output = '' }) {
+const CARD_NAME_LONG = 13; // characters before a module card name steps down a size
+const CARD_NAME_LONGER = 16; // characters before it steps down again
+
+// Bricks on a card foot: the brick symbol and the number, the words on hover
+function brickAmount(className, count, signed = false) {
+  const item = node('span', className);
+  if (count === null || count === undefined || count === '' || (signed && !(count > 0))) return item;
+  const words = fill(count === 1 ? COPY.arcologyBrick : COPY.arcologyBricks, { count });
+  item.title = signed ? fill(COPY.cardOutputTip, { bricks: words }) : words;
+  item.append(symbolIcon(BRICK_SYMBOL, item.title, 'fn-symbol card-brick'), node('span', 'card-amount', signed ? `+${count}` : String(count)));
+  return item;
+}
+
+// cost and output: whole Bricks, output only for placed amenities
+export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = null, cost = null, output = 0 }) {
   card.classList.add('module-card');
   if (rarity) {
     const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
@@ -69,10 +88,14 @@ export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = 
   const image = node('img');
   image.alt = '';
   if (thumb) image.src = thumb;
-  card.append(image, node('strong', 'card-name', name));
+  // Long names step down a size so they never cut off
+  const title = node('strong', 'card-name', name);
+  title.title = name;
+  if (name.length > CARD_NAME_LONG) title.dataset.long = name.length > CARD_NAME_LONGER ? '2' : '1';
+  card.append(image, title);
   card.append((facts && factsRow(facts)) || node('span', 'card-facts'));
   const foot = node('span', 'card-foot');
-  foot.append(node('span', 'card-cost', cost), node('span', 'card-output', output));
+  foot.append(brickAmount('card-cost', cost), brickAmount('card-output', output, true));
   card.append(foot);
 }
 

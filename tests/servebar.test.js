@@ -84,7 +84,8 @@ test('amenity sections: Service with category, range and bar, Function with its 
   assert.equal(amenityInfo(null, 'housing', 'common'), null);
 });
 
-test('card facts: a category tag, capacity and a short function chip; the full sentences only in the tooltip', async () => {
+// Ken, Run F4: the function is a symbol with its name and effect on hover, never a text chip
+test('card facts: a category tag, capacity and a function symbol; the full sentences only in the tooltip', async () => {
   const { cardFacts } = await import('../js/ui/functiontext.js');
   const { installFakeDom } = await import('./fakedom.js');
   installFakeDom();
@@ -95,7 +96,8 @@ test('card facts: a category tag, capacity and a short function chip; the full s
   assert.equal(facts.chip, COPY.moduleFunctionNames.community);
   assert.ok(facts.tip.includes(COPY.moduleFunctionLines.community), 'the whole sentence goes in the tooltip');
   const row = factsRow(facts);
-  assert.deepEqual(row.children.map((child) => child.className), ['card-cat', 'card-cap', 'card-chip']);
+  assert.deepEqual(row.children.map((child) => child.className || child.getAttribute('class')), ['card-cat', 'card-cap', 'fn-symbol card-symbol']);
+  assert.ok(row.children[2].getAttribute('aria-label').startsWith(`${COPY.moduleFunctionNames.community}: `), 'name and effect on hover');
   assert.equal(row.querySelector('.card-cat').dataset.category, 'food');
   assert.equal(row.querySelector('.card-cap').textContent, '1');
   const well = cardFacts(null, 'well', 'rare', null, '1x1');
