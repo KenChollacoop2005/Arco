@@ -500,7 +500,14 @@ test('rolling: many rolls spread over every step value of the range, ends includ
     if (engineer) heads[engineer.values.head] += 1;
   }
   assert.ok(Math.abs(heads[0.5] - heads[1]) < 200, `engineer head 0.5 and 1: ${heads[0.5]} and ${heads[1]}`);
-  assert.deepEqual(stepValues('electrician', 'reach', 'common'), [1, 2], 'a range under one step still has its top');
+  // Ken, Run F3: every roll lands inside its own range, the range snapped inward to the step
+  assert.deepEqual(stepValues('electrician', 'reach', 'common'), [1], 'a Common 1 to 1.5 never rolls 2');
+  assert.deepEqual(perkRange('electrician', 'reach', 'rare'), [2, 2, 1], 'a Rare 1.5 to 2.25 reads and rolls 2');
+  assert.deepEqual(stepValues('mason', 'bricks', 'rare'), [2], 'no step inside 1.5 to 1.5: the rounded value');
+  for (const id of Object.keys(PERKS)) for (const stat of Object.keys(PERKS[id].up)) for (const rarity of ['common', 'rare', 'landmark', 'exotic']) {
+    const [low, high] = perkRange(id, stat, rarity);
+    for (const value of stepValues(id, stat, rarity)) assert.ok(value >= low && value <= high, `${rarity} ${id} ${stat} ${value} inside ${low} to ${high}`);
+  }
 });
 
 test('re-roll: only stats with more than one value change, the perk stays, the update waits for the stored text', () => {

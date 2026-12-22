@@ -18,11 +18,15 @@ const tidy = (value) => Math.round(value * ROUND_DIGITS) / ROUND_DIGITS;
 const toStep = (value, step) => tidy(Math.round(value / step) * step);
 const rarityIn = (rarity) => (RESIDENT_RARITIES.includes(rarity) ? rarity : DEFAULT_RESIDENT_RARITY);
 
-// Upside range for a resident rarity: general perks scale, the rest keep their own
+// Upside range for a resident rarity: general perks scale, the rest keep their own; ends snapped inward to the step, one rounded value when no step fits
 export function perkRange(id, stat, rarity) {
   const [low, high, step] = PERKS[id].up[stat];
   const scale = PERKS[id].tier === 'general' ? PERK_SCALE[rarityIn(rarity)] || 1 : 1;
-  return [tidy(low * scale), tidy(high * scale), step];
+  const [scaledLow, scaledHigh] = [tidy(low * scale), tidy(high * scale)];
+  const first = tidy(Math.ceil(tidy(scaledLow / step)) * step);
+  const last = tidy(Math.floor(tidy(scaledHigh / step)) * step);
+  if (last < first) return [toStep(scaledLow, step), toStep(scaledLow, step), step];
+  return [first, last, step];
 }
 
 // Where a value sits in its range, 0 to 1; a fixed value sits at the top
@@ -32,12 +36,11 @@ export function perkPosition(id, stat, rarity, value) {
   return Math.max(0, Math.min(1, (value - low) / (high - low)));
 }
 
-// Every value a stat can roll: its range's ends on the step grid and each step between
+// Every value a stat can roll: each step from its range's low end to its high end
 export function stepValues(id, stat, rarity) {
   const [low, high, step] = perkRange(id, stat, rarity);
-  const first = toStep(low, step);
-  const count = Math.max(1, Math.round((toStep(high, step) - first) / step) + 1);
-  return Array.from({ length: count }, (unused, index) => tidy(first + index * step));
+  const count = Math.max(1, Math.round((high - low) / step) + 1);
+  return Array.from({ length: count }, (unused, index) => tidy(low + index * step));
 }
 
 // One value, each step value equally likely; one draw, so later rolls stay put

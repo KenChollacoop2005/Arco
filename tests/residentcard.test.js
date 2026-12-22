@@ -228,8 +228,9 @@ test('a perk roll reads as a value on its catalogue range, with a band, and a on
   const { perkRange } = await import('../js/core/perks.js');
   const [roll] = perkRolls({ id: 'appraiser', values: { odds: 16 } }, 'rare');
   assert.deepEqual([roll.low, roll.high], perkRange('appraiser', 'odds', 'rare').slice(0, 2));
-  assert.equal(roll.text, 'Rolled 16 (range 15 to 22.5) · low roll');
-  assert.equal(perkRolls({ id: 'appraiser', values: { odds: 22.5 } }, 'rare')[0].band, 'high');
+  // Ken, Run F3: the range shown is the step-snapped one the roll comes from
+  assert.equal(roll.text, 'Rolled 16 (range 15 to 22) · low roll');
+  assert.equal(perkRolls({ id: 'appraiser', values: { odds: 22 } }, 'rare')[0].band, 'high');
   const [fixed] = perkRolls({ id: 'hydrologist', values: { climb: 1 } }, 'rare');
   assert.deepEqual([fixed.band, fixed.text], ['fixed', 'Fixed at 1']);
 });
