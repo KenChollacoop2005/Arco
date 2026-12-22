@@ -11,7 +11,6 @@ import { setupResidentFilters } from './residentfilters.js';
 import { keepScroll } from './drawerfit.js';
 
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
-const TRAY_CARDS_SHOWN = 6; // Arcology Residents tray scrolls past this many
 
 // Residents box on the left, Resident drawer on the right
 // hooks: select(module id), face(module id), idAt(event), setState(id, state), canvas, carry(record), drop(), save(record)
@@ -24,7 +23,6 @@ export function setupResidentPanel(app, residents, hooks) {
   const query = (selector) => document.querySelector(selector);
   const box = query('#residentsDrawer');
   const list = query('#residentCards');
-  box.addEventListener('toggle', () => keepScroll([list], capList));
   const count = query('#residentsCount');
   const drawer = query('#residentPanel');
   const detail = query('#residentDetail');
@@ -72,7 +70,7 @@ export function setupResidentPanel(app, residents, hooks) {
   }
 
   // The card list, the drawer body and the left column all keep their scroll through a re-render
-  const scrollers = () => [list, box.querySelector('.drawer-body'), box.closest('.column')];
+  const scrollers = () => [box.querySelector('.drawer-body'), box.closest('.column')];
   function renderBox() {
     keepScroll(scrollers(), drawBox);
   }
@@ -82,16 +80,6 @@ export function setupResidentPanel(app, residents, hooks) {
     const shown = shownRecords();
     count.textContent = records().length === 0 ? '' : arcology() && filters.filtering() ? `${shown.length} / ${records().length}` : String(records().length);
     renderResidentCards(list, shown, { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected(), extraOf: hooks.extraOf || null, meterShown: !arcology() });
-    capList();
-  }
-
-  // Arcology: at most TRAY_CARDS_SHOWN cards show, then the list scrolls inside itself
-  function capList() {
-    list.style.maxHeight = '';
-    const cards = list.children;
-    const capped = arcology() && !box.hidden && box.open && cards.length > TRAY_CARDS_SHOWN;
-    list.classList.toggle('is-capped', capped);
-    if (capped) list.style.maxHeight = `${cards[TRAY_CARDS_SHOWN].offsetTop - cards[0].offsetTop - 1}px`;
   }
 
   function renderDrawer() {

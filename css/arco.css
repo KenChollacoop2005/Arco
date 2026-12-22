@@ -591,9 +591,9 @@ body[data-mode='collection'] .archive { display: grid; }
 body[data-mode='collection'] .stage,
 body[data-mode='collection'] .column,
 body[data-mode='collection'] .legend { display: none; }
-body[data-mode='arcology'] .legend { left: var(--gap); right: auto; bottom: var(--gap); width: var(--panel-left-width); } /* Arcology: Controls anchored bottom left at every width */
-body[data-mode='arcology'] .column-left { bottom: calc(var(--gap) + var(--legend-height, 40px) + var(--panel-gap)); } /* left drawers end just above Controls */
-body[data-mode='arcology'] .column-right { bottom: var(--gap); scrollbar-width: thin; } /* right column fits the window and scrolls inside */
+body[data-mode='arcology'] .legend { left: auto; right: var(--gap); bottom: var(--gap); width: var(--panel-right-width); } /* Arcology: Controls bottom right, as wide as the inspector */
+body[data-mode='arcology'] .column-left { bottom: var(--gap); } /* left drawers run to the bottom */
+body[data-mode='arcology'] .column-right { bottom: calc(var(--gap) + var(--legend-height, 40px) + var(--panel-gap)); scrollbar-width: thin; } /* inspector ends just above Controls and scrolls inside */
 body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column-right :is(.inspector-panel, .resident-panel) { flex: none; overflow-y: visible; } /* panels keep full height; the column scrolls */
 .archive {
   --paper: #202224;
@@ -1664,7 +1664,6 @@ body.is-garden #scene { cursor: pointer; }
 
 /* Residents tray (Arcology): laid out like the Build tray; the list scrolls past six */
 .resident-filters { display: contents; }
-.resident-cards.is-capped { overflow-y: auto; scrollbar-width: thin; }
 #residentPins[aria-pressed='true'], #residentAmenities[aria-pressed='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* Name pins over homes: no pointer, rarity strip on the left */

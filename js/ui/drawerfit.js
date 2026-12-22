@@ -50,13 +50,15 @@ const bodyOf = (drawer) => drawer.querySelector(':scope > .drawer-body');
 const shown = (element) => !element.hidden && element.getClientRects().length > 0; // offsetParent is null for the fixed column
 
 // Keeps the named drawers of a column inside it; keepRow drawers always show a full row; squeeze lists in fixed boxes give up room too; returns refit()
-export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCard = [], squeeze = [] } = {}) {
+// equal: drawers that share their room evenly when open together
+export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCard = [], squeeze = [], equal = [] } = {}) {
   let queued = false;
   let fitting = false;
 
   function reset(drawer) {
     const body = bodyOf(drawer);
     if (body) body.style.maxHeight = '';
+    if (body) body.style.height = '';
   }
 
   // Card layout of a drawer: card height and where the first row starts
@@ -105,6 +107,15 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
       // When tight, squeezed lists give up their room first
       const shared = shareHeights(room, [...needs, ...(tight ? listMins : listNeeds)], [...floors, ...listMins]);
       const heights = shared.slice(0, open.length);
+      // Equal drawers split their combined room, never past the larger one's content
+      const pair = open.map((drawer, index) => index).filter((index) => equal.some((selector) => open[index].matches(selector)));
+      if (pair.length > 1) {
+        const even = Math.min(pair.reduce((sum, index) => sum + heights[index], 0) / pair.length, Math.max(...pair.map((index) => needs[index])));
+        for (const index of pair) {
+          heights[index] = even;
+          bodyOf(open[index]).style.height = `${Math.floor(even)}px`;
+        }
+      }
       // A squeezed list scrolls inside itself
       lists.forEach((list, index) => {
         const height = shared[open.length + index];
