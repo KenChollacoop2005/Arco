@@ -58,7 +58,31 @@ function node(tag, className, text) {
 const basicIdOf = (variant) => (ARCOLOGY_BASIC.find((entry) => ['family', 'fp', 'h', 'seed'].every((field) => entry[field] === variant[field])) || {}).id;
 export const pieceName = (variant) => COPY.arcologyBasicNames[basicSourceId(variant) || basicIdOf(variant)] || FAMILIES[variant.family].label;
 
+// Fixed module card: rarity tag, picture, name, one info row, cost and output line; empty parts keep their room
+export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = null, cost = '', output = '' }) {
+  card.classList.add('module-card');
+  if (rarity) {
+    const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
+    tag.dataset.rarity = rarity;
+    card.append(tag);
+  }
+  const image = node('img');
+  image.alt = '';
+  if (thumb) image.src = thumb;
+  card.append(image, node('strong', 'card-name', name));
+  card.append((facts && factsRow(facts)) || node('span', 'card-facts'));
+  const foot = node('span', 'card-foot');
+  foot.append(node('span', 'card-cost', cost), node('span', 'card-output', output));
+  card.append(foot);
+}
+
 function cardShell(entry) {
+  if (entry.module) {
+    const card = node('li', 'card');
+    card.dataset.rarity = entry.rarity || 'common';
+    moduleCardBody(card, { rarity: entry.rarity || null, thumb: entry.thumb, name: pieceName(entry.variant), facts: entry.facts, cost: entry.cost, output: entry.output });
+    return { card, family: FAMILIES[entry.variant.family] };
+  }
   const family = FAMILIES[entry.variant.family];
   const card = node('li', 'card');
   card.dataset.rarity = entry.rarity || 'common';
@@ -89,9 +113,10 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
     const count = entry.count === undefined ? Infinity : entry.count;
     if (entry.key) card.dataset.key = entry.key;
     card.title = `${categoryLabel(family)}, ${family.group}`;
-    card.append(node('span', 'card-count', entry.countLabel || countText(count)));
-    if (entry.note) card.append(node('span', 'card-note', entry.note));
-    const facts = entry.facts ? factsRow(entry.facts) : null;
+    // Module cards show a count only for owned copies; cost and facts are already in their body
+    if (!entry.module || entry.rarity) card.append(node('span', 'card-count', entry.countLabel || countText(count)));
+    if (entry.note && !entry.module) card.append(node('span', 'card-note', entry.note));
+    const facts = entry.facts && !entry.module ? factsRow(entry.facts) : null;
     if (facts) card.append(facts);
     if (entry.facts && entry.facts.tip) card.title += `\n${entry.facts.tip}`;
     // A piece the Field Journal has not opened yet: a padlock in the corner, when it opens in the tooltip

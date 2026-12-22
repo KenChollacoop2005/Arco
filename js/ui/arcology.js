@@ -281,6 +281,12 @@ export function setupArcology(app, hooks) {
   function trayEntries(modules) {
     if (!puzzle) return [];
     const spare = bricksLeft(usedOf(), capacity().total);
+    // Rent each owned design earns from its placed amenity copies
+    const { services, toLayout } = servicesFor();
+    const outputOf = (key) => modules.filter((instance) => variantKey(instance) === key).reduce((sum, instance) => {
+      const entry = services.amenities[toLayout.get(instance.id) ?? instance.id];
+      return sum + (entry && entry.rent ? entry.rent : 0);
+    }, 0);
     return trayLeft(puzzle, modules).map((entry) => {
       const basic = basicByKey(entry.key);
       const thumb = hooks.puzzleUi.thumbOf(entry.variant);
@@ -290,9 +296,11 @@ export function setupArcology(app, hooks) {
       if (!basic) {
         const group = groups.find((item) => item.key === entry.key);
         if (test) return { ...entry, tab: DELIVERY_FAMILIES.includes(entry.variant.family) ? 'owned' : 'sandbox', countLabel: countText(Infinity), refused, rarity: group ? group.rarity : 'common', thumb };
-        return { ...entry, tab: 'owned', note: bricksText(cost), refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
+        const output = group && serviceCategory(group.plain.family) ? outputOf(entry.key) : 0;
+        return { ...entry, tab: 'owned', module: true, cost: bricksText(cost), output: output > 0 ? `+${bricksText(output)}` : '', refused, rarity: group ? group.rarity : 'common', thumb, facts: group ? cardFacts(group.fn, group.plain.family, group.rarity, group.special, group.plain.fp) : null };
       }
-      return { ...entry, tab: basic.tab, countLabel: test ? countText(Infinity) : bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
+      if (test) return { ...entry, tab: basic.tab, countLabel: countText(Infinity), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
+      return { ...entry, tab: basic.tab, module: true, rarity: null, cost: bricksText(cost), refused, locked: unlock > 0 ? lockText(unlock) : '', thumb };
     }).sort((first, second) => trayRank(first.key) - trayRank(second.key));
   }
 

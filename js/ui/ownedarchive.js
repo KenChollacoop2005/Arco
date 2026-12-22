@@ -5,11 +5,13 @@ import { applicationWaiting } from '../core/application.js';
 import { openReveal, darkenScreen, REVEAL_DARK_MS } from './revealview.js';
 import { revealVariant } from '../core/reveal.js';
 import { dailyNumber } from '../core/puzzleplay.js';
-import { rarityTag } from './residentcard.js';
 import { later, motion } from './motionclock.js';
 import { createRevealProps } from '../render/revealprops.js';
 import { makeThumb } from './collection.js';
-import { footprintText, factsRow } from './cards.js';
+import { moduleCardBody } from './cards.js';
+import { functionBricks } from '../core/modfunctions.js';
+import { ownedBrickCost } from '../core/arcology.js';
+import { bricksText } from './arcologyhelp.js';
 import { pieceFunction, pieceExtras } from '../core/piecefacts.js';
 import { cardFacts, infoLines, emptyBar } from './functiontext.js';
 import { variantKey } from '../core/grid.js';
@@ -28,7 +30,7 @@ const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) 
 const countText = (count, cap) => (cap ? fill(COPY.sectionCount, { count, cap }) : '');
 export const pieceName = (piece) => (FAMILIES[piece.family] ? FAMILIES[piece.family].label : piece.family);
 
-// Owned piece card: picture, name and footprint like a saved design, rarity tag bottom right
+// Owned piece card: the fixed module card
 export function pieceCard(piece, onPress, thumb = '') {
   const card = node('li', 'card piece-card');
   const rarity = pieceRarity(piece);
@@ -37,14 +39,10 @@ export function pieceCard(piece, onPress, thumb = '') {
   card.dataset.id = String(piece.id);
   card.tabIndex = 0;
   card.setAttribute('role', 'button');
-  const image = node('img');
-  image.alt = '';
-  if (thumb) image.src = thumb;
-  card.append(image, node('strong', 'card-name', pieceName(piece)), node('small', 'card-size', variant ? footprintText(variant) : piece.fp), rarityTag(rarity));
-  // Category, capacity and function chip; the full sentences live in the tooltip and the inspector
+  // Same fixed card as the Build tray: tag, picture, name, one info row, cost to place
   const facts = cardFacts(pieceFunction(piece), piece.family, rarity, pieceExtras(piece).special, piece.fp);
-  const row = factsRow(facts);
-  if (row) card.append(row);
+  const cost = variant ? functionBricks(pieceFunction(piece), ownedBrickCost(variant, rarity)) : null;
+  moduleCardBody(card, { rarity, thumb, name: pieceName(piece), facts, cost: cost === null ? '' : bricksText(cost) });
   // A quirk would push the tag about, so it lives in the tooltip
   const quirk = quirkOf(piece);
   card.title = [quirk ? `${pieceName(piece)}, ${COPY.quirkNames[quirk] || quirk}` : pieceName(piece), facts.tip].filter(Boolean).join('\n');

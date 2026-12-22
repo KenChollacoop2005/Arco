@@ -59,6 +59,8 @@
   --rarity-rare: #2346c7;
   --rarity-legendary: #c08a00;
   --prefer: #b98500; /* housing preference yellow */
+  --module-name-h: 16px; /* module card name row */
+  --module-row-h: 14px; /* module card info and cost rows */
   --rarity-strip: 6px; /* resident and owned cards: left rarity strip */
   --score-tab-width: 120px; /* Arcology status box, the old score counter's size */
   --score-bar-width: 760px; /* puzzle score bar across the top */
@@ -1326,10 +1328,19 @@ body[data-mode='arcology'] #buildReturn { display: block; }
 .owned-card[data-rarity='common'] { --rarity-edge: var(--resident-common); }
 .owned-card.is-shown { outline: 1px dashed var(--ink-soft); outline-offset: 2px; }
 .delivery-card { cursor: default; }
-/* Owned piece cards: laid out like saved designs, rarity tag in the bottom right corner */
-.piece-card { align-content: start; } /* name and footprint keep their spots in a tall row */
-.piece-card[data-rarity] { --rarity-edge: transparent; }
-.piece-card .rarity-tag { position: absolute; right: 6px; bottom: 5px; padding: 0 4px; font-size: 8px; letter-spacing: 0.08em; }
+/* Module cards (Collection and Arcology Build tray): one fixed layout like resident cards (Run F3) */
+.module-card { align-content: start; grid-template-rows: auto var(--module-name-h) var(--module-row-h) var(--module-row-h); }
+.module-card .card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.module-card .card-facts { flex-wrap: nowrap; min-width: 0; overflow: hidden; justify-self: stretch; padding-right: 0; }
+.module-card .rarity-tag { position: absolute; z-index: 1; top: 5px; left: calc(var(--card-strip, 3px) + 4px); padding: 0 4px; background: var(--field-bg); font-size: 8px; letter-spacing: 0.08em; }
+.module-card .card-count { top: 5px; bottom: auto; }
+.module-card[data-rarity] { --card-strip: var(--rarity-strip); --rarity-edge: var(--resident-common); padding-left: calc(var(--rarity-strip) + 5px); }
+.module-card[data-rarity='rare'] { --rarity-edge: var(--resident-rare); }
+.module-card[data-rarity='landmark'] { --rarity-edge: var(--resident-landmark); }
+.module-card[data-rarity='exotic'] { --rarity-edge: var(--resident-exotic); }
+.module-card:not(:has(.rarity-tag)) { --rarity-edge: transparent; }
+.card-foot { display: flex; justify-content: space-between; gap: 4px; min-width: 0; font: 10px/1.3 var(--font-mono); color: var(--ink-soft); white-space: nowrap; }
+.card-output { color: var(--pass); font-weight: 600; }
 .delivery-card button { justify-self: start; }
 .id-card-perk { margin: 0; font: 11px/1.3 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 /* Permit Delivery reveal: a dark stage, a big plinth, an edge glow in the rarity colour, stamps, confetti and a drawer */
@@ -1531,7 +1542,6 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .build-panel .seg.arcology-only { margin-bottom: 8px; }
 .card-note { justify-self: start; font: 10px var(--font-mono); color: var(--ink-soft); }
 .card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; justify-self: start; font: 9px/1.3 var(--font-mono); color: var(--ink); } /* owned piece: category, capacity, function */
-.piece-card .card-facts { padding-right: 52px; } /* clear of the rarity tag */
 .card-cat { padding: 0 4px; background: var(--chip-colour, var(--ink)); color: var(--paper); text-transform: uppercase; letter-spacing: 0.06em; }
 .card-cat[data-category='services'] { color: var(--ink); }
 .card-cap { display: inline-flex; align-items: center; gap: 2px; }
