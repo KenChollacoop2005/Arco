@@ -58,6 +58,7 @@
   --rarity-uncommon: #2f9e78;
   --rarity-rare: #2346c7;
   --rarity-legendary: #c08a00;
+  --prefer: #b98500; /* housing preference yellow */
   --rarity-strip: 6px; /* resident and owned cards: left rarity strip */
   --score-tab-width: 120px; /* Arcology status box, the old score counter's size */
   --score-bar-width: 760px; /* puzzle score bar across the top */
@@ -647,6 +648,11 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .resident-card.is-shown { background: var(--field-bg); }
 .resident-card .resident-portrait { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 .resident-card .meter { max-width: none; }
+.resident-card .trait-icons { flex-wrap: nowrap; min-width: 0; overflow: hidden; } /* one row of condition icons */
+.resident-card .trait-icon { flex: 0 1 14px; min-width: 8px; }
+.resident-card .card-rent { min-height: 1.3em; } /* fixed size: an empty rent line keeps its height */
+.trait-icons .trait-prefer { margin-left: auto; }
+.trait-icons .trait-perk ~ .trait-prefer { margin-left: 0; }
 .resident-name { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .trait-icons { display: flex; flex-wrap: wrap; gap: 0; }
 .trait-icon { width: 14px; height: 14px; flex: none; overflow: visible; }
@@ -841,12 +847,9 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .permit-perk-text, .permit-facts dd { text-shadow: 0 0 3px var(--permit-face); }
 .permit-perk-down { color: #7d2f1f; }
 .permit-prefers { color: #3b5352; font-size: 11.5px; }
-.pref-chip { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px 0 3px; border: 1px solid var(--ink); border-radius: 2px; background: var(--paper); color: var(--ink); font: 10px/1.5 var(--font-mono); white-space: nowrap; } /* housing preference, Run F2 */
-.pref-chip .trait-icon { width: 11px; height: 11px; }
-.trait-prefer { --icon: var(--ink); }
-.trait-icons .pref-chip { margin-left: 3px; padding: 0 3px 0 2px; font-size: 9px; }
-.id-card-trait.is-prefer { display: block; }
-.permit-main > .pref-chip { justify-self: start; align-self: start; margin-top: 4px; font-size: 11px; }
+.trait-prefer { --icon: var(--prefer); } /* housing preference, yellow house */
+.pref-line { margin: 0; color: var(--prefer); font: 600 11px/1.4 var(--font-mono); list-style: none; }
+.permit-main > .pref-line { justify-self: start; align-self: start; margin-top: 4px; }
 /* Roll meter: where a rolled value sits in its catalogue range */
 .permit-roll { display: grid; gap: 3px; margin-top: 3px; }
 .permit-roll-track { position: relative; max-width: 170px; height: 3px; border-radius: 2px; background: rgba(31, 79, 77, 0.22); }

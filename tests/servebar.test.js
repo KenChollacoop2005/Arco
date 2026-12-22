@@ -84,16 +84,20 @@ test('card facts: a category tag, capacity and a short function chip; the full s
   assert.equal(factsRow(cardFacts(null, 'housing', 'common')), null, 'a Plain piece shows nothing');
 });
 
-test('housing preference: a chip with a house on resident cards, in the ID card wants list and on the Works Permit', async () => {
+test('housing preference: a yellow house at the end of the card icons, a yellow line in the inspector, ID card and Works Permit', async () => {
   const { installFakeDom } = await import('./fakedom.js');
   installFakeDom();
-  const { preferenceChip } = await import('../js/ui/residentview.js');
-  const full = preferenceChip('studios');
-  assert.equal(full.className, 'pref-chip');
-  assert.equal(full.querySelector('.pref-chip-text').textContent, 'Prefers a studio');
-  assert.equal(preferenceChip('studios', true).querySelector('.pref-chip-text').textContent, COPY.perkPreferenceShort.studios);
+  const { preferenceIcon, preferenceLine } = await import('../js/ui/residentview.js');
+  const icon = preferenceIcon('studios');
+  assert.ok(icon.getAttribute('class').includes('trait-prefer'), 'house icon');
+  assert.equal(icon.getAttribute('aria-label'), 'Prefers a studio');
+  const line = preferenceLine('studios');
+  assert.equal(line.className, 'pref-line');
+  assert.equal(line.textContent, 'Prefers a studio');
   const source = (file) => readFileSync(new URL(`../js/ui/${file}`, import.meta.url), 'utf8');
-  assert.ok(source('residentview.js').includes("row.append(preferenceChip(prefersOf(record), true))"), 'tray cards');
-  assert.ok(source('residentcard.js').includes("item.append(preferenceChip(prefers))"), 'ID card wants list');
-  assert.ok(source('residentcard.js').includes("main.append(preferenceChip(perks.prefers))"), 'Works Permit');
+  const view = source('residentview.js');
+  assert.ok(view.indexOf('row.append(preferenceIcon(prefersOf(record)))') > view.indexOf('for (const perk of perks) row.append(perkIcon(perk));'), 'last on the card icon row');
+  assert.ok(view.includes('title.append(preferenceLine(prefersOf(record)))'), 'inspector');
+  assert.ok(source('residentcard.js').includes("append(preferenceLine(prefers, 'li'))"), 'ID card wants list');
+  assert.ok(source('residentcard.js').includes('main.append(preferenceLine(perks.prefers))'), 'Works Permit');
 });

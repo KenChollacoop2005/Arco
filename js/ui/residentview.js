@@ -93,13 +93,19 @@ export function traitIcon(kind, solid, label) {
   return svg;
 }
 
-// Housing preference chip: a small house and the type; short on tray cards
-export function preferenceChip(prefers, short = false) {
-  const label = fill(COPY.perkPreferenceLine, { type: COPY.perkPreference[prefers] || prefers });
-  const chip = node('span', 'pref-chip');
-  chip.title = label;
-  chip.append(traitIcon('prefer', false, label), node('span', 'pref-chip-text', short ? COPY.perkPreferenceShort[prefers] || prefers : label));
-  return chip;
+// Housing preference text, "Prefers a studio"
+function preferenceText(prefers) {
+  return fill(COPY.perkPreferenceLine, { type: COPY.perkPreference[prefers] || prefers });
+}
+
+// Housing preference on a card: a yellow house, the text on hover
+export function preferenceIcon(prefers) {
+  return traitIcon('prefer', true, preferenceText(prefers));
+}
+
+// Housing preference as a yellow line, for the inspector and ID card
+export function preferenceLine(prefers, tag = 'p') {
+  return node(tag, 'pref-line', preferenceText(prefers));
 }
 const prefersOf = (record) => (record.perks && record.perks.prefers ? record.perks.prefers : null);
 
@@ -123,8 +129,8 @@ function iconRow(record, evaluation, nameOf, perks = []) {
     row.append(traitIcon('hate', !placed || triggered, traitText('hate', trait, nameOf)));
   });
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
-  if (prefersOf(record)) row.append(preferenceChip(prefersOf(record), true));
   for (const perk of perks) row.append(perkIcon(perk));
+  if (prefersOf(record)) row.append(preferenceIcon(prefersOf(record)));
   return row;
 }
 
@@ -163,7 +169,7 @@ export function meter(evaluation) {
 }
 
 // Residents box cards, shaped like module cards: never consumed, a checklist of who is placed
-export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null }) {
+export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null, meterShown = true }) {
   list.replaceChildren();
   for (const record of records) {
     const evaluation = evaluationOf(record.id);
@@ -188,8 +194,10 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     if (record.deployed) card.append(traitIcon('home', true, COPY.residentInArcology));
     const extra = extraOf ? extraOf(record) : null;
     const perks = extra ? extra.perks : restingPerks(record);
-    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks), meter(record.home === null ? null : evaluation));
-    if (extra && extra.rent) card.append(node('span', 'card-rent', fill(COPY.residentRent, { rent: extra.rent })));
+    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks));
+    if (meterShown) card.append(meter(record.home === null ? null : evaluation));
+    // Fixed size: the rent line is always there, empty when there is none
+    if (!meterShown || (extra && extra.rent)) card.append(node('span', 'card-rent', extra && extra.rent ? fill(COPY.residentRent, { rent: extra.rent }) : ''));
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -317,6 +325,7 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   // Half rent in the warning colour, with why on the line under it
   if (extra && extra.rent) title.append(node('p', `resident-rent${extra.half ? ' is-half' : ''}`, fill(COPY.residentRent, { rent: extra.rent })));
   if (extra && extra.rent && extra.half) title.append(node('p', 'resident-half-why', fill(COPY.halfRentLine, { why: extra.half })));
+  if (prefersOf(record)) title.append(preferenceLine(prefersOf(record)));
   head.append(image, title);
   body.append(head);
   if (actions) body.append(actions);
