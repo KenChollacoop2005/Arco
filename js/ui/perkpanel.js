@@ -14,6 +14,7 @@ const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) 
 
 const COLLAPSED_KEY = 'arco.perks.collapsed'; // remembers the Active perks panel closed
 const PERK_LINES_SHOWN = 5; // the list scrolls inside itself past this many
+const PERK_LINES_MIN = 3; // short windows: lines kept before the list scrolls
 
 // One tidy line: the perk name in bold, from whom, and its value; a muted note after; tier: its rule colour
 function perkLine({ name, source, value = '', note = '', tier = 'piece', onPick = null }) {
@@ -75,11 +76,15 @@ export function capLines(list) {
   if (height > 0) list.style.maxHeight = `${height}px`;
   if (height > 0) list.dataset.capPx = String(height);
   else delete list.dataset.capPx;
+  // The least room it gives up on short windows: three lines
+  const least = lines.length > PERK_LINES_MIN ? lines[PERK_LINES_MIN].offsetTop - lines[0].offsetTop : 0;
+  if (least > 0) list.dataset.minPx = String(least);
+  else delete list.dataset.minPx;
 }
 
 // Every perk at work in the Arcology, one line each; details live in the resident inspector. filed: plan keys under the filed plans
 // pickResident(key): a click on a resident's line, as on their drawer card
-export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident = null }) {
+export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident = null, onHelp = null }) {
   const lines = effects.perks.filter((perk) => perk.active).map((perk) => perkLine({
     name: perkName(perk.id),
     source: nameOfKey(perk.key),
@@ -99,9 +104,16 @@ export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, 
   toggle.title = collapsed ? COPY.perksShow : COPY.perksHide;
   toggle.addEventListener('click', () => {
     storeCollapsed(!collapsed);
-    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident });
+    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident, onHelp });
   });
-  head.append(node('h3', 'perk-panel-title', COPY.activePerksTitle), toggle);
+  // How the Arcology works: a small ? in the header row
+  const help = node('button', 'plain perk-panel-help', '?');
+  help.type = 'button';
+  help.id = 'arcologyHow';
+  help.title = COPY.arcologyHow;
+  help.setAttribute('aria-label', COPY.arcologyHow);
+  if (onHelp) help.addEventListener('click', onHelp);
+  head.append(node('h3', 'perk-panel-title', COPY.activePerksTitle), help, toggle);
   const parts = [head];
   panel.classList.toggle('is-collapsed', collapsed);
   if (collapsed) {

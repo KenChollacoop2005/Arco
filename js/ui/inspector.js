@@ -468,7 +468,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   }
 
   function needsDrawer({ flows, lights, wanted }, variant, placed) {
-    const needs = drawer('needs', COPY.needs, 'open');
+    const needs = drawer('needs', COPY.needs);
     const capacity = residentCapacity(variant);
     if (placed) {
       needs.append(needRow(flows, variant.id, wanted));

@@ -36,6 +36,16 @@ export function shareHeights(room, needs, mins = needs.map(() => 0)) {
   }
 }
 
+// Drawer minimums that fit the room: a kept card gives way to its tools first, then all shrink alike, so the column never overflows
+export function fitFloors(room, mins, listMins = [], toolsOnly = mins.map(() => null)) {
+  const total = (heights) => heights.reduce((sum, height) => sum + height, 0);
+  let floors = [...mins];
+  if (total(floors) + total(listMins) > room) floors = floors.map((min, index) => (toolsOnly[index] === null ? min : Math.min(min, toolsOnly[index])));
+  const left = Math.max(0, room - total(listMins));
+  const sum = total(floors);
+  return sum > left && sum > 0 ? floors.map((min) => (min * left) / sum) : floors;
+}
+
 const bodyOf = (drawer) => drawer.querySelector(':scope > .drawer-body');
 const shown = (element) => !element.hidden && element.getClientRects().length > 0; // offsetParent is null for the fixed column
 
@@ -76,7 +86,8 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
       const parts = [...pane.children].filter(shown);
       const fixed = parts.reduce((sum, part) => sum + (open.includes(part) ? part.offsetHeight - bodyOf(part).offsetHeight : part.offsetHeight), 0);
       const listNeeds = lists.map((list) => list.offsetHeight);
-      const listMins = lists.map((list) => Math.min(list.offsetHeight, list.firstElementChild ? list.firstElementChild.offsetHeight : 0));
+      // A squeezed list keeps its own least room (data-min-px), else one line
+      const listMins = lists.map((list) => Math.min(list.offsetHeight, list.dataset.minPx ? Number(list.dataset.minPx) : list.firstElementChild ? list.firstElementChild.offsetHeight : 0));
       const room = column.clientHeight - ROUND_SLACK_PX - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) - fixed + listNeeds.reduce((sum, need) => sum + need, 0) - paneGap * Math.max(0, parts.length - 1);
       const layouts = open.map(cardsOf);
       const needs = open.map((drawer) => bodyOf(drawer).scrollHeight);
@@ -90,8 +101,9 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
       });
       const total = (heights) => heights.reduce((sum, height) => sum + height, 0);
       const tight = total(mins) + total(listMins) > room;
+      const floors = fitFloors(room, mins, listMins, open.map((drawer, index) => (layouts[index] && keepCard.some((selector) => drawer.matches(selector)) ? layouts[index].top - bodyOf(drawer).offsetTop : null)));
       // When tight, squeezed lists give up their room first
-      const shared = shareHeights(room, [...needs, ...(tight ? listMins : listNeeds)], [...mins, ...listMins]);
+      const shared = shareHeights(room, [...needs, ...(tight ? listMins : listNeeds)], [...floors, ...listMins]);
       const heights = shared.slice(0, open.length);
       // A squeezed list scrolls inside itself
       lists.forEach((list, index) => {

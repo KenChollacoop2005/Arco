@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shareHeights } from '../js/ui/drawerfit.js';
+import { shareHeights, fitFloors } from '../js/ui/drawerfit.js';
 
 test('drawers share the room fairly and pass on what one does not need', () => {
   assert.deepEqual(shareHeights(500, [400, 400]), [250, 250]);
@@ -45,4 +45,11 @@ test('keepScroll: a re-render that empties and refills a list keeps its scroll (
   });
   assert.deepEqual([list.scrollTop, body.scrollTop], [420, 260]);
   assert.equal(keepScroll([], () => 'drawn'), 'drawn');
+});
+
+test('short windows: a kept resident card gives way to its tools first, then every minimum shrinks so the column never overflows (Run F3)', () => {
+  assert.deepEqual(fitFloors(600, [250, 300], [50]), [250, 300], 'room enough: unchanged');
+  assert.deepEqual(fitFloors(500, [250, 300], [50], [80, null]), [80, 300], 'the resident card goes first');
+  const floors = fitFloors(300, [250, 300], [50], [80, null]);
+  assert.ok(Math.abs(floors[0] + floors[1] + 50 - 300) < 1e-9, 'then all fit exactly');
 });

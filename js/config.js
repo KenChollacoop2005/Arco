@@ -490,7 +490,7 @@ export const POINTS = {
 // Puzzles: content rules, site split, tray, par search
 // UI scale
 export const UI_REF_HEIGHT = 1000; // window height where the UI is full size
-export const UI_MIN_SCALE = 0.78; // smallest UI scale, on short windows
+export const UI_MIN_SCALE = 0.68; // smallest UI scale, on short windows (0.78 until Run F3: 1366x768 at 125% fell 112 px short)
 
 // Loading card: share of the bar per stage
 export const LOAD_WEIGHTS = { puzzle: 0.5, structure: 0.3, shaders: 0.2 };

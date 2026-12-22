@@ -91,7 +91,6 @@ export function setupArcology(app, hooks) {
   let lastSaved = '';
   let filing = false;
   let message = '';
-  let entered = false;
   // New owned residents or pieces wait for the parked world to show
   let ownedStale = false;
   let coreCell = ARCOLOGY_CORE.cell;
@@ -509,7 +508,7 @@ export function setupArcology(app, hooks) {
     const nameOfKey = (key) => (residentByKey(key) || { record: { name: key } }).record.name;
     const moduleOf = (id) => modulesNow().find((instance) => instance.id === (fromLayout.get(id) ?? id)) || null;
     const pickResident = (key) => hooks.pressResident && hooks.pressResident(key);
-    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident });
+    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident, onHelp: () => openArcologyHelp() });
   }
 
   // Breakdown: base allowance, rent per housed resident, used, and the basic piece prices
@@ -829,7 +828,6 @@ export function setupArcology(app, hooks) {
 
   fileButton.addEventListener('click', file);
   revertButton.addEventListener('click', revert);
-  query('#arcologyHow').addEventListener('click', () => openArcologyHelp());
   // Each click lights the next blocked line
   query('#arcologyBlocked').addEventListener('click', () => {
     if (blockedLines.length === 0 || !hooks.flagLine) return;
@@ -855,9 +853,7 @@ export function setupArcology(app, hooks) {
       return;
     }
     if (!hooks.api.user()) return;
-    // The tray is the main tool here, so Build opens on the first visit
-    if (!entered) query('#buildDrawer').open = true;
-    entered = true;
+    // Drawers start as the player left them, closed the first time (Ken, Run F3)
     // A parked Arcology comes back as it was, undo included
     // Until the plan is on the plinth the Arcology shows its own empty plinth, never the last screen's build
     if (!data || !puzzle || !ownerNow()) {
@@ -895,7 +891,6 @@ export function setupArcology(app, hooks) {
     data = null;
     dataOwner = null;
     puzzle = null;
-    entered = false;
   });
   render();
 

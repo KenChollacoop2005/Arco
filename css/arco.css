@@ -1471,11 +1471,6 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 /* Arcology: command panel, status on the bar, breakdown, tray tabs, skins */
 .arcology-panel > .drawer-body { display: grid; gap: 10px; padding: 12px 14px 14px; }
 .arcology-panel #arcologyFile, .arcology-panel #arcologyRevert { width: 100%; }
-@media (max-height: 900px) {
-  .arcology-panel > .drawer-body { grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; } /* short windows: Revert and How share a row */
-  .arcology-panel > .drawer-body > * { grid-column: 1 / -1; }
-  .arcology-panel > .drawer-body > #arcologyRevert, .arcology-panel > .drawer-body > #arcologyHow { grid-column: auto; }
-}
 @media (max-height: 800px) {
   .arcology-panel > .drawer-body, .residents-panel > .drawer-body, .build-panel > .drawer-body { gap: 6px; } /* short windows: tighter rows so both drawers keep a row */
   .arcology-panel > .drawer-body { padding-top: 10px; padding-bottom: 10px; }
@@ -1501,6 +1496,8 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-perks { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); }
 .perk-panel-title { margin: 0; font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
 .perk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.perk-panel-title { flex: 1; }
+.perk-panel-help { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; font: 600 11px/1 var(--font-mono); } /* How the Arcology works */
 .perk-panel-toggle { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; }
 .perk-panel-toggle::before, .perk-panel-toggle::after { content: ''; position: absolute; left: 5px; right: 5px; top: 9px; height: 2px; background: currentColor; }
 .perk-panel-toggle::after { display: none; transform: rotate(90deg); }

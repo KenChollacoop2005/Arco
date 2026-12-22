@@ -345,13 +345,10 @@ export function setupPuzzle(app, hooks) {
   }
 
   // Puzzle tab: the chosen kind, loaded on first visit
-  let entered = false;
   function enter() {
     // A guided run holds the tab with its own world
     if (app.tutorial) return;
-    // The tray is the main tool here, so Build opens on the first visit
-    if (!entered) query('#buildDrawer').open = true;
-    entered = true;
+    // Drawers start as the player left them, closed the first time (Ken, Run F3)
     const kind = kindNow();
     // A Daily loaded before midnight gives way to today's
     if (kind === 'daily' && staleDaily(games.get(kind), easternDate())) {
