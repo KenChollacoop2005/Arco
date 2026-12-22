@@ -403,6 +403,7 @@ body.grow-here #scene { cursor: crosshair; }
 .rows dt { color: var(--ink-soft); }
 .rows dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 12px; }
 .inspector-name { margin: 0 0 2px; font: 800 22px/1.05 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }
+.inspector-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; } /* Core, Site piece and Anchor tags, one row under the name */
 .inspector-sub { margin: 0 0 12px; color: var(--ink-soft); }
 /* Play-mode inspector: sections that never fold, titled like drawers */
 .inspector-section { display: grid; gap: 8px; padding: 11px 14px 14px; border-bottom: 1px solid var(--hairline); }
@@ -593,6 +594,8 @@ body[data-mode='collection'] .column,
 body[data-mode='collection'] .legend { display: none; }
 body[data-mode='arcology'] .legend { left: auto; right: var(--gap); bottom: var(--gap); width: var(--panel-right-width); } /* Arcology: Controls bottom right, as wide as the inspector */
 body[data-mode='arcology'] .column-left { bottom: var(--gap); } /* left drawers run to the bottom */
+body[data-mode='puzzle'] .legend { left: auto; right: var(--gap); bottom: var(--gap); width: var(--panel-right-width); } /* puzzles: Controls as wide as the right panel */
+body[data-mode='puzzle'] .column-right { bottom: calc(var(--gap) + var(--legend-height, 40px) + var(--panel-gap)); scrollbar-width: thin; } /* right panel runs down to Controls */
 body[data-mode='arcology'] .column-right { bottom: calc(var(--gap) + var(--legend-height, 40px) + var(--panel-gap)); scrollbar-width: thin; } /* inspector ends just above Controls and scrolls inside */
 body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column-right :is(.inspector-panel, .resident-panel) { flex: none; overflow-y: visible; } /* panels keep full height; the column scrolls */
 .archive {
@@ -688,7 +691,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .resident-panel > .drawer-body { padding-top: 12px; }
 .resident-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; font: 11px var(--font-mono); color: var(--ink-soft); }
 .resident-nav button { min-width: 30px; padding: 2px 8px; }
-.resident-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+.resident-head { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 10px; align-items: center; } /* text column wide enough for 'Housing unit, level 0' */
 .resident-head .resident-portrait { width: 100%; height: auto; aspect-ratio: 140 / 186; object-fit: contain; }
 .resident-title { display: grid; gap: 3px; min-width: 0; }
 .resident-big-name { margin: 0; font: 800 20px/1.05 var(--font-wordmark); letter-spacing: 0.03em; text-transform: uppercase; }

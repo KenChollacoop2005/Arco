@@ -424,20 +424,23 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const top = node('div', 'inspector-head');
     const core = !!variant.hub;
     const name = node('p', 'inspector-name', core ? COPY.arcologyCoreName : pieceName(variant));
+    // Tags sit on their own row under the name, never in the title line
+    const tags = node('p', 'inspector-tags');
     if (core) {
       const lock = withTip(node('span', 'anchor-chip', COPY.arcologyCoreChip), COPY.tagTips.core);
       lock.prepend(lockIcon());
-      name.append(' ', lock);
+      tags.append(lock);
     }
-    if (site) name.append(' ', withTip(node('span', 'anchor-chip site-chip', COPY.siteChip), COPY.tagTips.site));
+    if (site) tags.append(withTip(node('span', 'anchor-chip site-chip', COPY.siteChip), COPY.tagTips.site));
     if (anchored) {
       const lock = withTip(node('span', 'anchor-chip', COPY.anchorChip), COPY.tagTips.anchor);
       lock.prepend(lockIcon());
-      name.append(' ', lock);
+      tags.append(lock);
     }
+    top.append(name);
+    if (tags.children.length > 0) top.append(tags);
     // An owned piece drops the internal family id and role; an amenity's category is in its Service section
-    if (!owned) top.append(name, node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
-    else top.append(name);
+    if (!owned) top.append(node('p', 'inspector-sub', `${COPY.family}: ${family.id}`));
     top.append(rows([...(amenity ? [] : [[COPY.category, categoryLabel(family)]]), ...(owned ? [] : [[COPY.role, family.group]]), [COPY.placement, placement], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : []), ...(variant.id !== undefined ? [[COPY.floorLabel, floorText(variant)]] : []), ...(Number.isInteger(bricks) ? [[COPY.arcologyBricksLabel, String(bricks)]] : [])]));
     const output = outputBlock(variant, flows, Number.isInteger(bricks) || core);
     if (output) top.append(output);
@@ -670,16 +673,20 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const family = FAMILIES[variant.family];
     const top = node('div', 'inspector-head');
     const name = node('p', 'inspector-name', variant.hub ? COPY.arcologyCoreName : pieceName(variant));
+    // Tags sit on their own row under the name, never in the title line
+    const tags = node('p', 'inspector-tags');
     const chip = (text, tip, locked) => {
       const tag = withTip(node('span', `anchor-chip${locked ? '' : ' site-chip'}`, text), tip);
       if (locked) tag.prepend(lockIcon());
-      name.append(' ', tag);
+      tags.append(tag);
     };
     if (variant.hub) chip(COPY.arcologyCoreChip, COPY.tagTips.core, true);
     if (state.site) chip(COPY.siteChip, COPY.tagTips.site, false);
     if (state.anchored) chip(COPY.anchorChip, COPY.tagTips.anchor, true);
     const bricks = Number.isInteger(state.bricks) ? state.bricks : null;
-    top.append(name, node('p', 'inspector-sub', [floorText(variant), ...(bricks !== null ? [bricksLine(bricks)] : [])].join(' · ')));
+    top.append(name);
+    if (tags.children.length > 0) top.append(tags);
+    top.append(node('p', 'inspector-sub', [floorText(variant), ...(bricks !== null ? [bricksLine(bricks)] : [])].join(' · ')));
     // The Arcology shows only what applies; puzzles keep every section
     const tidy = !!state.arcology;
     const bridge = tidy ? bridgeLine(state.structure, variant) : null;

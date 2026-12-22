@@ -75,7 +75,7 @@ async function housesEveryone(label, setup, homes) {
     assert.equal(residents.selected(), id, `${label}: ${id} is selected`);
     assert.equal(shown.at(-1), home, `${label}: the inspector shows ${home}`);
     assert.equal(residents.homeOf(id).id, home, `${label}: ${home} lists ${id}`);
-    assert.match(element.residentStatus.textContent, new RegExp(COPY.residentPlacedIn));
+    assert.equal(element.residentStatus.textContent, '', `${label}: no moved-in log line (Ken, Run F4)`);
     await settle();
     const evaluation = residents.evaluation(id);
     assert.ok(evaluation, `${label}: ${id} is scored`);

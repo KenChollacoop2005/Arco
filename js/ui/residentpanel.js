@@ -186,7 +186,7 @@ export function setupResidentPanel(app, residents, hooks) {
     boxStatus.textContent = '';
     // Only a move that happened is reported
     if (!residents.assign(record.id, id)) return true;
-    status.textContent = `${record.name} ${COPY.residentPlacedIn}`;
+    status.textContent = '';
     residents.select(record.id);
     hooks.select(id);
     return true;
