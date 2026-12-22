@@ -3,6 +3,7 @@ import { box, prismX, prismY, cyl, pyramid, octagon, groupAt } from './kit.js';
 import { openSides } from './catalog.js';
 import { makeStyle, applyFacades } from './facade.js';
 import { lifeAmenity, band, clearOfPorts } from './amenityforms.js';
+import { entranceAmenity } from './amenityentry.js';
 import { amenityStyle, toneGroup } from './amenitystyle.js';
 import { GROUPS } from './palette.js';
 
@@ -452,6 +453,7 @@ export function dressAmenity(kit) {
       lifeAmenity(kit);
       if (KIND_DRESS[kind]) faceDress(kit, kind);
     }
+    entranceAmenity(kit);
   } finally {
     kit.add = add;
   }

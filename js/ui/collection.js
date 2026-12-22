@@ -9,7 +9,7 @@ import { readSetting, writeSetting } from './legend.js';
 const THUMB_PX = 96; // thumbnail edge in pixels
 const FILE_NAME = 'arco-collection.json'; // export file name
 const THUMB_VIEW_KEY = 'arco.thumbView'; // which thumbnail view saved pictures use
-const THUMB_VIEW_VERSION = '4'; // 4: owned amenities drawn with their full design
+const THUMB_VIEW_VERSION = '5'; // 5: amenity entrances
 const THUMB_TURNS_DEG = { solararray: 180 }; // basic pieces drawn from the other side, so panels face the viewer
 
 // Picture of a cached part as a PNG data URL
