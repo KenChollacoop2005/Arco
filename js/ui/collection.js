@@ -9,7 +9,7 @@ import { readSetting, writeSetting } from './legend.js';
 const THUMB_PX = 96; // thumbnail edge in pixels
 const FILE_NAME = 'arco-collection.json'; // export file name
 const THUMB_VIEW_KEY = 'arco.thumbView'; // which thumbnail view saved pictures use
-const THUMB_VIEW_VERSION = '6'; // 6: utility looks and trait marks
+const THUMB_VIEW_VERSION = '7'; // 7: utility looks by outline
 const THUMB_TURNS_DEG = { solararray: 180 }; // basic pieces drawn from the other side, so panels face the viewer
 
 // Picture of a cached part as a PNG data URL

@@ -43,3 +43,41 @@ test('visible traits: Self-cleaning tray, Solar lamp panel and Overflow spout, d
     assert.deepEqual(printed(drawn(marked)), printed(drawn(base)), `${trait} never prints`);
   }
 });
+
+// Ken, Run M3: looks differ in overall shape, not only at the base
+const extent = (ops) => {
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (const { shape: op } of ops) {
+    const [min, max] = op.kind === 'box' ? [op.min, op.max] : op.kind === 'cyl' ? [[op.center[0] - Math.max(op.radiusLow, op.radiusHigh), op.center[1] - Math.max(op.radiusLow, op.radiusHigh), op.from], [op.center[0] + Math.max(op.radiusLow, op.radiusHigh), op.center[1] + Math.max(op.radiusLow, op.radiusHigh), op.to]] : [null, null];
+    if (!min) continue;
+    for (let axis = 0; axis < 3; axis++) {
+      low[axis] = Math.min(low[axis], min[axis]);
+      high[axis] = Math.max(high[axis], max[axis]);
+    }
+  }
+  return [...low, ...high];
+};
+const LOOK_SHAPE_MIN_MM = 2; // two looks differ by at least this in some edge of their added parts
+const BASE_TOP_MM = 4.5; // a look whose added parts all sit below this is only a base
+
+test('every utility look changes the outline above the base, and no two looks share an outline', () => {
+  for (const family of ['floodlight', 'smallpump', 'powerroom', 'generator', 'raincatcher', 'well']) {
+    const byLook = new Map();
+    for (const seed of SEEDS) {
+      const variant = variantOf(family, { seed });
+      const look = utilityLookOf(variant);
+      if (look === 0 || byLook.has(look)) continue;
+      const base = plain(variant).length;
+      byLook.set(look, extent(drawn(variant).slice(base)));
+    }
+    for (const [look, box] of byLook) assert.ok(box[5] > BASE_TOP_MM, `${family} look ${look} reaches above the base`);
+    const boxes = [...byLook.entries()];
+    for (let first = 0; first < boxes.length; first++) {
+      for (let second = first + 1; second < boxes.length; second++) {
+        const apart = Math.max(...boxes[first][1].map((value, index) => Math.abs(value - boxes[second][1][index])));
+        assert.ok(apart >= LOOK_SHAPE_MIN_MM, `${family} looks ${boxes[first][0]} and ${boxes[second][0]}`);
+      }
+    }
+  }
+});
