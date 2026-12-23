@@ -2,6 +2,20 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.40 (Dec 23, 2026)
+
+- The amenity inspector wraps long condition text instead of cutting it off. The Arcology's unfiled list only shows housed residents.
+- Collection resident cards drop the rent line. The housing preference is one yellow house: outline until met, solid when active.
+- Module cards show the function as a small symbol and Bricks with a brick, cost on the left and output on the right.
+- In the Arcology, Residents and Build share the left column evenly with one scrollbar each, and Controls sit bottom right. In puzzles, inspector tags have their own row and the panel reaches down to Controls.
+- The amenity inspector leads with Output. Hovering the range shows it on the plinth.
+- The Landmark gilded accent is a pale polished gold.
+- Sandbox Save is now Save skin. A placed Arcology piece offers Rotate, Return to tray, Place another and Save skin.
+- Every amenity has an entrance with props out front. In the Arcology, nothing can be built against an amenity's entrance face.
+- Amenity range depends on its category: Spirit 2, Care and Services 3, Food and Learning 4, Leisure 5.
+- Owned amenities can need more than their family's basics: from none for most Commons to three for Exotics. Some gain Wide reach, Long reach or Close-knit.
+- In the Arcology, a resident who wants a gym is happy with any working Leisure amenity in range.
+
 ## 0.4.39 (Dec 22, 2026)
 
 - Cards keep one fixed size everywhere. Missing information leaves an empty line instead of changing the card.

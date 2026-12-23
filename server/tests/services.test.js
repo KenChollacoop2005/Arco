@@ -29,7 +29,10 @@ test('filing: service rent from amenities the browser found supplied, counted by
   const { token, user } = (await call(env, 'POST', '/signup', { body: { username: 'servicer', password: PASSWORD } })).body;
   await call(env, 'GET', '/arcology', { token });
   const piece = { family: 'canteen', fp: '1x2', seed: 7, rarity: 'rare' };
+  // Run F4: Rare amenities roll one extra requirement by id; five unplaced pieces first give id 6, which rolls one this layout meets
+  for (let filler = 0; filler < 5; filler++) addPiece(env, user.id, { family: 'housing', fp: '1x1', seed: filler + 1, rarity: 'common' });
   const id = addPiece(env, user.id, piece);
+  assert.deepEqual(ownedGroups([{ id, ...piece }])[0].extra, ['quiet']);
   const [group] = ownedGroups([{ id, ...piece }]);
   const people = [addResident(env, user.id, 'Ada Moss'), addResident(env, user.id, 'Bo Lane')].map(residentKey);
   const homeKey = basicById('home').key;
