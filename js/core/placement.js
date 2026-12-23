@@ -2,7 +2,7 @@ import { groupCarried, jointGroups, moduleItems, archEnds, spanEnds, ARCH_FAMILI
 import { streamReason } from './stream.js';
 import { MAX_MODULES, PLOT_TYPES } from '../config.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, isPlot } from './plots.js';
+import { basicPlotOf, isPlot, plotTypeOf, PLANTER_BOX } from './plots.js';
 import {
   SIDES,
   claimedCells,
@@ -235,7 +235,7 @@ function capBelow(world, instance, strict, arcology = false, archStops = false) 
     for (let level = instance.z - 1; level >= 0; level--) {
       const other = moduleAt(world, cellX, cellY, level);
       if (other && archStops && isArch(other)) break;
-      if (other && other.id !== instance.id && strictCap(other, strict) && !(arcology && isPlot(other))) return true;
+      if (other && other.id !== instance.id && strictCap(other, strict) && !(arcology && isPlot(other) && plotTypeOf(other) !== PLANTER_BOX)) return true;
     }
   }
   return false;

@@ -43,8 +43,8 @@ export function functionChoices(family, id = Infinity) {
   });
 }
 
-// Signature traits a family may roll, skipped ones left out
-export const signaturePool = (family) => (SIGNATURE_POOLS[family] || []).filter((fn) => MODULE_FUNCTIONS[fn] && !MODULE_FUNCTIONS[fn].skip);
+// Signature traits a family may roll; no id gives only traits every piece may roll
+export const signaturePool = (family, id = 0) => (SIGNATURE_POOLS[family] || []).filter((fn) => MODULE_FUNCTIONS[fn] && !MODULE_FUNCTIONS[fn].skip && !(MODULE_FUNCTIONS[fn].fromId && id < MODULE_FUNCTIONS[fn].fromId));
 
 // True for a trait rolled from a signature pool
 export const isSignature = (fn) => !!fn && Object.values(SIGNATURE_POOLS).some((pool) => pool.includes(fn));
@@ -52,7 +52,7 @@ export const isSignature = (fn) => !!fn && Object.values(SIGNATURE_POOLS).some((
 // One owned piece's function from its id: a signature trait by rarity chance, else Commons Plain about half the time
 export function rollFunction({ family, rarity = DEFAULT_RESIDENT_RARITY, id }) {
   if (!Number.isInteger(id)) return null;
-  const pool = signaturePool(family);
+  const pool = signaturePool(family, id);
   if (pool.length > 0) {
     const own = makeRng(mixSeed(mixSeed(id >>> 0, SIGNATURE_SALT), MODULE_FUNCTION_VERSION));
     if (own.next() < (SIGNATURE_CHANCE[rarity || DEFAULT_RESIDENT_RARITY] ?? SIGNATURE_CHANCE[DEFAULT_RESIDENT_RARITY])) return own.pick(pool);
@@ -85,7 +85,7 @@ export function functionValue(fn, stat, rarity = DEFAULT_RESIDENT_RARITY) {
   // Signature values grow with rarity, rounded to their step
   if (typeof value === 'number' && (MODULE_FUNCTIONS[fn].scale || []).includes(stat)) {
     const step = SIGNATURE_STEPS[stat] || 1;
-    return Math.round((value * (SIGNATURE_SCALE[rarity] ?? 1)) / step + 1e-9) * step;
+    return Number((Math.round((value * (SIGNATURE_SCALE[rarity] ?? 1)) / step + 1e-9) * step).toFixed(6));
   }
   return typeof value === 'number' ? value : value[rarity] ?? value[DEFAULT_RESIDENT_RARITY] ?? 0;
 }

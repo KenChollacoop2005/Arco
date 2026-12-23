@@ -48,6 +48,10 @@ export const FUNCTION_SYMBOLS = {
   splitter: 'M1.5 8H7l6.5-5M7 8l6.5 5', // one line into two
   cleanburn: 'M3 13C3 7 7 3 13.5 2.5 13 9 9 13 3 13zM3 13l6.5-6.5', // leaf
   overdrive: 'M2 12.5a6 6 0 0 1 12 0M8 12.5l3.5-4.5', // gauge in the red
+  teagarden: 'M2.5 9h8v2a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3zM10.5 9.5h1.5a1.5 1.5 0 0 1 0 3h-1.5M6.5 9V5M6.5 6C4.5 6 3.5 4.8 3.5 3c2 0 3 1.2 3 3zM6.5 5c0-1.6 1-2.8 3-2.8 0 1.8-1 2.8-3 2.8z', // cup with a sprout
+  seedexchange: 'M2 4h11M10.5 1.5L13 4l-2.5 2.5M14 12H3M5.5 9.5L3 12l2.5 2.5M8 6.5c1.6.6 1.6 2.4 0 3-1.6-.6-1.6-2.4 0-3z', // seed between swap arrows
+  planterlip: 'M2 8.5h12M3 8.5l1 5.5h8l1-5.5M8 1.5c1.8 2.2 2.2 3.1 2.2 3.8a2.2 2.2 0 0 1-4.4 0c0-.7.4-1.6 2.2-3.8z', // drop over a planter box
+  twinrotor: 'M8 7.5v7M5 14.5h6M2 7.5h12M4.5 4.5v6M11.5 4.5v6', // two rotors on one bar
 };
 
 // Range modifiers, shown beside the function symbol

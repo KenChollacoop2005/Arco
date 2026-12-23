@@ -10,6 +10,7 @@ import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
 import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds, lightIds } from './modfunctions.js';
 import { cellDistance } from './residents.js';
+import { isPlot, plotTypeOf, PLANTER_BOX } from './plots.js';
 
 const PERCENT = 100; // perk shares are stored in percent
 const CROWD_REACH = 2; // cells a crowd hate or company want counts residents in
@@ -220,6 +221,12 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (fn === 'overdrive') {
       fxOf(instance.id).power += value('power');
       noise(fn, value('cells'));
+    }
+    if (fn === 'seedexchange') for (const other of modules.filter((item) => item.id !== instance.id && isPlot(item) && plotTypeOf(item) !== PLANTER_BOX && geo.gap(instance, item) <= value('cells'))) cut(other.id, value('cut'));
+    if (fn === 'planterlip') fxOf(instance.id).supply -= value('less');
+    if (fn === 'twinrotor') {
+      fxOf(instance.id).boost += value('boost');
+      noise(fn, value('noise'));
     }
   }
 

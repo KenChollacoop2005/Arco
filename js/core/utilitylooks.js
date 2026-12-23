@@ -1,5 +1,8 @@
 import { box, cyl, pyramid } from './kit.js';
 import { makeRng, mixSeed } from './rng.js';
+import { CELL_MM, SIGNATURE_PLANTERS } from '../config.js';
+import { FOOTPRINTS } from './grid.js';
+import { planterBoxOf } from './plots.js';
 
 // Seeded looks for owned utility pieces with one body, and marks for visible traits; mesh builds only, prints and ports keep the plain body
 const LOOK_SALT = 0x4c6b; // keeps the look roll apart from shape rolls
@@ -168,8 +171,22 @@ function traitMark(kit, at) {
   }
 }
 
+// Built-in planter box: four board walls round a soil fill, in the first footprint cell
+function planterBox(kit) {
+  const box0 = planterBoxOf(kit.variant);
+  const [cellX, cellY] = (FOOTPRINTS[kit.variant.fp] || [[0, 0]])[0];
+  const [x, y] = [cellX * CELL_MM + box0.x, cellY * CELL_MM + box0.y];
+  const { half, wall, floor, top, soil } = box0;
+  kit.add('woodStub', box(x - half, y - half, floor - SINK_MM, x + half, y - half + wall, top));
+  kit.add('woodStub', box(x - half, y + half - wall, floor - SINK_MM, x + half, y + half, top));
+  kit.add('woodStub', box(x - half, y - half + wall, floor - SINK_MM, x - half + wall, y + half - wall, top));
+  kit.add('woodStub', box(x + half - wall, y - half + wall, floor - SINK_MM, x + half, y + half - wall, top));
+  kit.add('darkStub', box(x - half + wall, y - half + wall, floor - SINK_MM, x + half - wall, y + half - wall, soil));
+}
+
 // Adds the seeded look and the trait mark of an owned utility piece; mesh builds only
 export function dressUtility(kit) {
+  if (SIGNATURE_PLANTERS.includes(kit.variant.tr)) planterBox(kit);
   const paint = LOOKS[kit.variant.family];
   const at = [kit.W / 2, kit.D / 2];
   const look = utilityLookOf({ ...kit.variant, seed: kit.baseSeed });

@@ -891,7 +891,7 @@ export const COPY = {
   journalNextPage: 'Next page',
   journalCloseBook: 'Close the Field Journal',
   plotLikedBy: 'Liked by {names}. A grown plant within {cells} cells of their home makes them a little happier.',
-  plotTypeNames: { planter: 'Planter', farmplot: 'Farm plot', hydro: 'Scrappy hydroponic', hydrofull: 'Hydroponic' },
+  plotTypeNames: { planter: 'Planter', farmplot: 'Farm plot', hydro: 'Scrappy hydroponic', hydrofull: 'Hydroponic', planterbox: 'Planter box' },
   crops: {
     wheat: { name: 'Wheat' },
     bean: { name: 'Runner bean' },
@@ -1486,14 +1486,14 @@ export const COPY = {
   perkPreferenceActive: '{line}: active', // draft
   cardOutputTip: 'Earning {bricks} now', // draft
   utilityBoostShort: '+{percent}%', // draft: a utility's boost on a card, the sentence on hover
-  perkTraits: { 'want:chatterbox': 'Company: 2 or more residents within 2 cells', 'hate:recluse': 'Any resident within 2 cells', 'hate:celebrity': 'More than 4 residents within 2 cells', 'hate:musician': 'A musician nearby', 'want:earlyriser': 'An outward-facing wall', 'hate:nightmarket': 'A night market right next door', 'hate:billboard': 'A billboard in the view', 'hate:latenight': 'A late night food stall right next door', 'hate:neon': 'Neon signs right next door', 'hate:overdrive': 'A generator room on overdrive nearby' },
+  perkTraits: { 'want:chatterbox': 'Company: 2 or more residents within 2 cells', 'hate:recluse': 'Any resident within 2 cells', 'hate:celebrity': 'More than 4 residents within 2 cells', 'hate:musician': 'A musician nearby', 'want:earlyriser': 'An outward-facing wall', 'hate:nightmarket': 'A night market right next door', 'hate:billboard': 'A billboard in the view', 'hate:latenight': 'A late night food stall right next door', 'hate:neon': 'Neon signs right next door', 'hate:overdrive': 'A generator room on overdrive nearby', 'hate:twinrotor': 'A twin rotor turbine right next door' },
   temperamentTitle: 'Temperament',
   temperamentWords: { 'half-met': 'Easygoing', 'all-needs': 'Particular', 'perfectly-happy': 'Proud', 'no-hates': 'Touchy' },
   temperamentRules: { 'half-met': 'Stays while at least half of their needs and wants are covered or done.', 'all-needs': 'Stays only while every need is covered and every want is done.', 'perfectly-happy': 'Stays only while perfectly happy.', 'no-hates': 'Stays while none of their hates is triggered.' },
   temperamentHidden: 'The exact rule shows after a happy filing or a notice.',
   moduleFunctionNames: { service: 'Service', community: 'Community', flagship: 'Flagship', bargain: 'Bargain', readingroom: 'Reading room', shrineofcalm: 'Shrine of calm', kitchengarden: 'Kitchen garden', bathsteam: 'Bath steam', nightmarket: 'Night market', pumpcore: 'Pump core', relaycore: 'Relay core', prefab: 'Prefab', lamp: 'Lamp', greenwall: 'Green wall', billboard: 'Billboard', landmarkview: 'Landmark view',
     soupkitchen: 'Soup kitchen', latenight: 'Late night', nightclinic: 'Night clinic', dispensary: 'Dispensary', hotspring: 'Hot spring', afterschool: 'After school', neon: 'Neon', rooftopcourt: 'Rooftop court', shaded: 'Shaded', panorama: 'Panorama', greywater: 'Greywater', express: 'Express', repairshop: 'Repair shop', gossip: 'Gossip',
-    condenser: 'Condenser', growlights: 'Grow lights', selfcleaning: 'Self-cleaning', tracker: 'Tracker', tallmast: 'Tall mast', overflow: 'Overflow', warmlight: 'Warm light', searchlight: 'Searchlight', solarlamp: 'Solar lamp', quietpump: 'Quiet', booster: 'Booster', longline: 'Long line', splitter: 'Splitter', cleanburn: 'Clean burn', overdrive: 'Overdrive' }, // Run M2 signature traits: draft
+    condenser: 'Condenser', growlights: 'Grow lights', selfcleaning: 'Self-cleaning', tracker: 'Tracker', tallmast: 'Tall mast', overflow: 'Overflow', warmlight: 'Warm light', searchlight: 'Searchlight', solarlamp: 'Solar lamp', quietpump: 'Quiet', booster: 'Booster', longline: 'Long line', splitter: 'Splitter', cleanburn: 'Clean burn', overdrive: 'Overdrive', teagarden: 'Tea garden', seedexchange: 'Seed exchange', planterlip: 'Planter lip', twinrotor: 'Twin rotor' }, // Run M2 and M3 signature traits: draft
   moduleFunctionLines: {
     service: 'Serves residents, with no extra effect.',
     community: 'Costs 0 Bricks to place. Serves 1 fewer resident.',
@@ -1538,6 +1538,10 @@ export const COPY = {
     splitter: 'Extra lines it carries: {lines}.',
     cleanburn: 'Never counts as industry or smoke.',
     overdrive: 'Makes {power} more power. Residents within {cells} cells hate it.',
+    teagarden: 'Has a built-in planter box with {slots} seed slot.',
+    seedexchange: 'Planters and plots within {cells} cells cost {cut} Brick less (at least 1).',
+    planterlip: 'Has a built-in planter box with {slots} seed slot that is always watered. Gives {less} less water.',
+    twinrotor: 'Makes {percent}% more power. Residents within {noise} cell hate the noise.',
   },
   moduleFunctionShort: '{name}',
   utilityBoostLine: '{percent}% more {stat}',

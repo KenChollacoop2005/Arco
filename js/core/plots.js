@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM, LOOK_SPAN } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM, LOOK_SPAN, SIGNATURE_PLANTERS, PLANTER_BOX_MM, PLANTER_BOX_AT } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -11,6 +11,7 @@ const JOIN_SALT = 0x4a01; // keeps seam details apart from bed looks
 const SIDE_STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // world sides east, north, west, south
 const CORNER_STEPS = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; // world corners between each side and the next
 const BED_SALT = 0xbed5; // keeps bed shape seeds apart from looks
+export const PLANTER_BOX = 'planterbox'; // plot type of a built-in planter box trait
 
 // Basic plot entry of a piece by its fixed family, size and seed, or null
 export const basicPlotOf = (instance) => (instance && BASIC_PLOTS.find((entry) => SAME.every((field) => instance[field] === entry[field]))) || null;
@@ -20,6 +21,7 @@ export function plotTypeOf(instance) {
   if (!instance) return null;
   const basic = basicPlotOf(instance);
   if (basic) return basic.plot;
+  if (SIGNATURE_PLANTERS.includes(instance.tr)) return PLANTER_BOX;
   return FARM_FAMILIES.includes(instance.family) ? (instance.z > 0 ? 'planter' : 'farmplot') : null;
 }
 export const isPlot = (instance) => plotTypeOf(instance) !== null;
@@ -39,12 +41,23 @@ export const recipeTypeOf = (type) => (type && PLOT_TYPES[type] && PLOT_TYPES[ty
 
 // Slots across one cell: the type's own, or an owned farm's by height
 export function slotsAcross(instance) {
+  if (plotTypeOf(instance) === PLANTER_BOX) return PLOT_TYPES[PLANTER_BOX].slots;
   if (basicPlotOf(instance)) return PLOT_TYPES[basicPlotOf(instance).plot].slots;
   return instance.z > 0 ? PLOT_OWNED_SLOTS.raised : PLOT_OWNED_SLOTS.ground;
 }
 
 // Slot count of a plot: per footprint cell, across times along
-export const slotCount = (instance) => (isPlot(instance) ? (FOOTPRINTS[instance.fp] || [[0, 0]]).length * slotsAcross(instance) ** 2 : 0);
+export const slotCount = (instance) => (isPlot(instance) ? slotCells(instance).length * slotsAcross(instance) ** 2 : 0);
+
+// Footprint cells that hold slots: a planter box sits in the first cell only
+export const slotCells = (instance) => (plotTypeOf(instance) === PLANTER_BOX ? [(FOOTPRINTS[instance.fp] || [[0, 0]])[0]] : FOOTPRINTS[instance.fp] || [[0, 0]]);
+
+// Built-in planter box of a piece in its own frame: middle x, y, floor, rim top, soil top, half size, wall
+export function planterBoxOf(instance) {
+  const [half, wall, tall, drop] = PLANTER_BOX_MM;
+  const [x, y, floor] = PLANTER_BOX_AT[instance.family] || [CELL_MM / 2, CELL_MM / 2, 0];
+  return { x, y, floor, top: floor + tall, soil: floor + tall - drop, half, wall };
+}
 
 // Seeded bed look from a look seed: half width, wall, rim top, soil top, board turn, tone, worn notches
 export function plotLook(type, seed) {
@@ -66,6 +79,10 @@ export const lookOf = (instance) => (instance.lk !== undefined ? instance.lk : N
 
 // Bed of a placed plot: inner half width and soil top, matching the body the recipe draws
 export function bedOf(instance) {
+  if (plotTypeOf(instance) === PLANTER_BOX) {
+    const box = planterBoxOf(instance);
+    return { inner: box.half - box.wall, soil: box.soil };
+  }
   const basic = basicPlotOf(instance);
   const look = basic ? lookOf(instance) : null;
   if (!basic) return { inner: OWNED_BED.half, soil: OWNED_BED.soil };
@@ -118,8 +135,9 @@ export function slotLayout(instance) {
   const pitch = (inner * 2) / across;
   const pose = instancePose(instance);
   const slots = [];
-  for (const [cellX, cellY] of FOOTPRINTS[instance.fp] || [[0, 0]]) {
-    const middle = [(cellX + 0.5) * CELL_MM, (cellY + 0.5) * CELL_MM];
+  const box = plotTypeOf(instance) === PLANTER_BOX ? planterBoxOf(instance) : null;
+  for (const [cellX, cellY] of slotCells(instance)) {
+    const middle = box ? [cellX * CELL_MM + box.x, cellY * CELL_MM + box.y] : [(cellX + 0.5) * CELL_MM, (cellY + 0.5) * CELL_MM];
     for (let row = 0; row < across; row++) {
       for (let column = 0; column < across; column++) {
         const local = [middle[0] - inner + (column + 0.5) * pitch, middle[1] - inner + (row + 0.5) * pitch];

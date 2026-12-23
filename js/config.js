@@ -711,6 +711,7 @@ export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
 export const PLOT_TYPES = {
   planter: { slots: 2, rule: 'cap', roof: true, wet: false, bricks: 2, water: 0.5, power: 0, joins: true },
   farmplot: { slots: 3, rule: 'ground', roof: false, wet: false, bricks: 3, water: 1, power: 0, joins: true },
+  planterbox: { slots: 1, rule: 'owned', roof: false, wet: false, bricks: 0, water: 0, power: 0, joins: false, kind: 'planter' }, // built-in planter box trait; crops read it as a planter
   hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 3, water: 0.5, power: 0.5, unlock: 5 },
   hydrofull: { slots: 3, rule: 'cap', roof: true, wet: true, bricks: 6, water: 1, power: 1, unlock: 15, joins: true, kind: 'hydro' },
 }; // draft: plot types (hydro is the Scrappy hydroponic); unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed; kind: the plot type recipes read it as
@@ -1092,7 +1093,7 @@ export const MODULE_FUNCTIONS = {
   landmarkview: { kind: 'decor', cost: 'standard', reach: 3 },
   soupkitchen: { kind: 'signature', cost: 'standard', perFarm: 1, upTo: 3, cells: 3, scale: ['upTo'] },
   latenight: { kind: 'signature', cost: 'standard', lit: 2, noise: 1, scale: ['lit'] },
-  teagarden: { kind: 'signature', cost: 'standard', reach: 2, skip: 'no garden want, only a garden dream' },
+  teagarden: { kind: 'signature', cost: 'standard', slots: 1, fromId: 15 },
   nightclinic: { kind: 'signature', cost: 'standard', lit: 2, capacity: 1, scale: ['lit', 'capacity'] },
   dispensary: { kind: 'signature', cost: 'standard', capacity: 1, cells: 3, scale: ['capacity'] },
   hotspring: { kind: 'signature', cost: 'standard', capacity: 2, water: 1, scale: ['capacity'] },
@@ -1123,6 +1124,9 @@ export const MODULE_FUNCTIONS = {
   splitter: { kind: 'signature', cost: 'standard', lines: 1, scale: ['lines'] },
   cleanburn: { kind: 'signature', cost: 'standard' },
   overdrive: { kind: 'signature', cost: 'standard', power: 1, cells: 2, scale: ['power'] },
+  seedexchange: { kind: 'signature', cost: 'standard', cut: 1, cells: 2, scale: ['cut'], fromId: 15 },
+  planterlip: { kind: 'signature', cost: 'standard', slots: 1, less: 0.25, fromId: 15 },
+  twinrotor: { kind: 'signature', cost: 'standard', boost: 0.3, noise: 1, scale: ['boost'], fromId: 15 },
 }; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium, bargain: half price) and values by rarity; fromId: first owned piece id that may roll it, so older rolls stay; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; signature: rolled only from SIGNATURE_POOLS, the stats in scale grow with rarity; skip: not built yet
 export const SIGNATURE_CHANCE = { common: 0.4, rare: 0.6, landmark: 0.8, exotic: 1 }; // draft (Run M2): chance a piece with a signature pool rolls from it instead of the shared functions
 export const SIGNATURE_SCALE = { common: 1, rare: 1.5, landmark: 2, exotic: 3 }; // draft (Run M2): signature values times this by rarity
@@ -1130,14 +1134,17 @@ export const SIGNATURE_STEPS = { upTo: 1, lit: 1, capacity: 1, boost: 0.05, reac
 export const SIGNATURE_POOLS = {
   canteen: ['soupkitchen'], foodstall: ['latenight'], teahouse: ['teagarden'], clinic: ['nightclinic'], pharmacy: ['dispensary'], bathhouse: ['hotspring'],
   school: ['afterschool'], library: ['readingroom'], arcade: ['neon'], gym: ['rooftopcourt'], playground: ['shaded'], lookout: ['panorama'],
-  laundromat: ['greywater'], courier: ['express'], workshop: ['repairshop'], barber: ['gossip'], shrine: ['shrineofcalm'], plant: ['greenhouse', 'condenser', 'growlights'],
-  solar: ['selfcleaning', 'tracker'], turbine: ['silent', 'tallmast'], raincatcher: ['selfwatering', 'overflow'], floodlight: ['warmlight', 'searchlight', 'solarlamp'],
+  laundromat: ['greywater'], courier: ['express'], workshop: ['repairshop'], barber: ['gossip'], shrine: ['shrineofcalm'], plant: ['greenhouse', 'condenser', 'growlights', 'seedexchange'],
+  solar: ['selfcleaning', 'tracker'], turbine: ['silent', 'tallmast', 'twinrotor'], raincatcher: ['selfwatering', 'overflow', 'planterlip'], floodlight: ['warmlight', 'searchlight', 'solarlamp'],
   pumproom: ['quietpump', 'booster'], smallpump: ['booster'], pumptank: ['booster'], powerroom: ['longline', 'splitter'], generator: ['cleanburn', 'overdrive'],
 }; // draft (Run M2): traits only this family rolls; skipped ones are never rolled; Quiet only on the pump room, the one noisy pump
 export const SIGNATURE_SHADE_FAMILIES = ['planter']; // Shaded: pieces that give shade (there is no tree piece)
 export const SIGNATURE_CALM = ['cleanburn']; // traits whose piece never counts as industry or smoke
 export const SIGNATURE_HUSHED = ['quietpump']; // traits whose piece never counts as noise
 export const SIGNATURE_SOURCES = ['greywater', 'condenser', 'overflow']; // traits that add a water source port
+export const SIGNATURE_PLANTERS = ['teagarden', 'planterlip']; // traits with a built-in planter box of seed slots (Run M3)
+export const PLANTER_BOX_MM = [2.2, 0.4, 2.4, 0.5]; // built-in planter box half size, wall, height, soil below the rim
+export const PLANTER_BOX_AT = { teahouse: [9, 9, 1.6], raincatcher: [5, 5, 2] }; // box middle in the piece's first cell and its floor, mm
 export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
 export const SERVICE_RANGE = { spirit: 2, care: 3, services: 3, food: 4, learning: 4, leisure: 5 }; // draft (Run F4): cells from an amenity to a served home, by category
 export const ENTRANCE_PORT_WEIGHT = 0.5; // draft: extra pick weight of a face with a port when an amenity's entrance is rolled (each face weighs 1)

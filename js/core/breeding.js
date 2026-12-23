@@ -1,6 +1,6 @@
 import { CELL_MM, LIGHT_ENCLOSED_SIDES, CROP_PITY_TRIES, MODULE_FUNCTIONS } from '../config.js';
 import { FOOTPRINTS, SIDES, instanceCells, instancePose, poseApply, moduleAt, worldFromModules, worldHeight } from './grid.js';
-import { plotTypeOf, slotsAcross, heightOf, recipeTypeOf } from './plots.js';
+import { plotTypeOf, slotsAcross, slotCells, heightOf, recipeTypeOf } from './plots.js';
 import { CROPS, CROP_IDS, cropById, chanceOf } from './crops.js';
 import { hashString, mixSeed } from './rng.js';
 
@@ -49,7 +49,7 @@ function slotUnits(instance) {
   const across = slotsAcross(instance);
   const pose = instancePose(instance);
   const units = [];
-  for (const [cellX, cellY] of FOOTPRINTS[instance.fp] || [[0, 0]]) {
+  for (const [cellX, cellY] of slotCells(instance)) {
     for (let row = 0; row < across; row++) {
       for (let column = 0; column < across; column++) {
         const [x, y] = poseApply(pose, (cellX + (column + 0.5) / across) * CELL_MM, (cellY + (row + 0.5) / across) * CELL_MM, 0);
