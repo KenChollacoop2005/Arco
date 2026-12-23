@@ -3,6 +3,7 @@ import {
   MODULE_FUNCTIONS, SERVICE_RENT, SERVICE_RANGE, SERVICE_CAPACITY, SERVICE_CAPACITY_PER_CELL, SERVICE_FARM_BONUS, SERVICE_FARM_CELLS, SERVICE_FARM_FAMILIES,
   SERVICE_STAFF, SERVICE_CATEGORIES, SERVICE_NEEDS, DEFAULT_RESIDENT_RARITY, DOG_TERRACE_FAMILIES, SERVICE_DEMAND,
   ENTRANCE_PORT_WEIGHT, EXTRA_NEED_TIERS, EXTRA_NEED_RULES, EXTRA_NEED_CELLS, EXTRA_NEED_HIGH_FLOOR, RANGE_MODIFIER_CHANCE, RANGE_MODIFIERS, LIGHT_RADIUS_CELLS, BRIDGE_FAMILIES,
+  SIGNATURE_CHANCE, SIGNATURE_SCALE, SIGNATURE_STEPS, SIGNATURE_POOLS, SIGNATURE_SHADE_FAMILIES, SIGNATURE_CALM,
 } from '../config.js';
 import { AMENITY_IDS } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -13,6 +14,7 @@ const FUNCTION_SALT = 0x6d0f; // keeps function rolls apart from other rolls
 const ENTRANCE_SALT = 0x3e17; // keeps entrance rolls apart
 const EXTRA_SALT = 0x5a1d; // keeps extra requirement rolls apart
 const MODIFIER_SALT = 0x2b9c; // keeps range modifier rolls apart
+const SIGNATURE_SALT = 0x71c3; // keeps signature rolls apart, so M1 rolls stay
 const SUPPLY_NEEDS = ['water', 'power']; // requirements met through ports
 const CLAIMED_NEEDS = SUPPLY_NEEDS; // requirements the browser reports and the server takes through working
 const WALK_FAMILIES = ['steps', 'ramp', ...BRIDGE_FAMILIES, ...DOG_TERRACE_FAMILIES]; // pieces that carry people off the plinth
@@ -41,9 +43,20 @@ export function functionChoices(family, id = Infinity) {
   });
 }
 
-// One owned piece's function from its id: Commons Plain about half the time, rarer never
+// Signature traits a family may roll, skipped ones left out
+export const signaturePool = (family) => (SIGNATURE_POOLS[family] || []).filter((fn) => MODULE_FUNCTIONS[fn] && !MODULE_FUNCTIONS[fn].skip);
+
+// True for a trait rolled from a signature pool
+export const isSignature = (fn) => !!fn && Object.values(SIGNATURE_POOLS).some((pool) => pool.includes(fn));
+
+// One owned piece's function from its id: a signature trait by rarity chance, else Commons Plain about half the time
 export function rollFunction({ family, rarity = DEFAULT_RESIDENT_RARITY, id }) {
   if (!Number.isInteger(id)) return null;
+  const pool = signaturePool(family);
+  if (pool.length > 0) {
+    const own = makeRng(mixSeed(mixSeed(id >>> 0, SIGNATURE_SALT), MODULE_FUNCTION_VERSION));
+    if (own.next() < (SIGNATURE_CHANCE[rarity || DEFAULT_RESIDENT_RARITY] ?? SIGNATURE_CHANCE[DEFAULT_RESIDENT_RARITY])) return own.pick(pool);
+  }
   const choices = functionChoices(family, id);
   if (choices.length === 0) return null;
   const rng = makeRng(mixSeed(mixSeed(id >>> 0, FUNCTION_SALT), MODULE_FUNCTION_VERSION));
@@ -69,6 +82,11 @@ export function functionBricks(fn, price) {
 export function functionValue(fn, stat, rarity = DEFAULT_RESIDENT_RARITY) {
   const value = MODULE_FUNCTIONS[fn] && MODULE_FUNCTIONS[fn][stat];
   if (value === undefined) return 0;
+  // Signature values grow with rarity, rounded to their step
+  if (typeof value === 'number' && (MODULE_FUNCTIONS[fn].scale || []).includes(stat)) {
+    const step = SIGNATURE_STEPS[stat] || 1;
+    return Math.round((value * (SIGNATURE_SCALE[rarity] ?? 1)) / step + 1e-9) * step;
+  }
   return typeof value === 'number' ? value : value[rarity] ?? value[DEFAULT_RESIDENT_RARITY] ?? 0;
 }
 
@@ -76,24 +94,28 @@ export function functionValue(fn, stat, rarity = DEFAULT_RESIDENT_RARITY) {
 export const utilityBoost = (family, rarity) => (MODULE_UTILITY_FAMILIES.includes(family) ? MODULE_UTILITY_BOOST[rarity] || 0 : 0);
 
 // Cells from an amenity to a served home: by its category, moved by a range modifier, at least 1
-export const serviceRange = (category, mod = null) => Math.max(1, (SERVICE_RANGE[category] ?? 0) + ((RANGE_MODIFIERS[mod] || {}).range || 0));
+export const serviceRange = (category, mod = null, fn = null, rarity = DEFAULT_RESIDENT_RARITY) => Math.max(1, (SERVICE_RANGE[category] ?? 0) + ((RANGE_MODIFIERS[mod] || {}).range || 0) + functionValue(fn, 'range', rarity));
 
 // Capacity a range modifier adds (Close-knit)
 const modCapacity = (mod) => (RANGE_MODIFIERS[mod] || {}).capacity || 0;
 
 // Residents an amenity serves: by rarity, per extra footprint cell, its function and modifier, a farm near a Food amenity
-export function serviceCapacity({ rarity, cells = 1, fn = null, farmNear = false, category = null, mod = null }) {
+export function serviceCapacity({ rarity, cells = 1, fn = null, farmNear = false, category = null, mod = null, bonus = 0 }) {
   const base = (SERVICE_CAPACITY[rarity] ?? SERVICE_CAPACITY[DEFAULT_RESIDENT_RARITY]) + Math.max(0, cells - 1) * SERVICE_CAPACITY_PER_CELL;
   const farm = category === 'food' && farmNear ? SERVICE_FARM_BONUS : 0;
-  return Math.max(0, base + functionValue(fn, 'capacity') + modCapacity(mod) + farm);
+  return Math.max(0, base + fnCapacity(fn, rarity) + modCapacity(mod) + farm + bonus);
 }
+
+const PLACED_CAPACITY = ['dispensary', 'rooftopcourt', 'shaded']; // signature capacity that depends on where the piece stands
+// Capacity a function always adds; a signature's grows with rarity, M1's stays flat
+const fnCapacity = (fn, rarity) => (PLACED_CAPACITY.includes(fn) ? 0 : functionValue(fn, 'capacity', isSignature(fn) ? rarity : DEFAULT_RESIDENT_RARITY));
 
 // Capacity split for the serving bar: base, bonus (function, modifier, farm) and base removed by a function
 export function capacityParts(options) {
   const base = serviceCapacity({ ...options, fn: null, farmNear: false, mod: null });
-  const change = functionValue(options.fn, 'capacity');
+  const change = fnCapacity(options.fn, options.rarity);
   const farm = options.category === 'food' && options.farmNear ? SERVICE_FARM_BONUS : 0;
-  return { base, bonus: Math.max(0, change) + modCapacity(options.mod) + farm, removed: Math.min(base, Math.max(0, -change)) };
+  return { base, bonus: Math.max(0, change) + modCapacity(options.mod) + farm + (options.bonus || 0), removed: Math.min(base, Math.max(0, -change)) };
 }
 
 // A seeded stream for one roll of an owned piece's id
@@ -170,21 +192,21 @@ export const supplyNeeds = (family, extra = []) => amenityNeeds(family, extra).f
 
 // Why an amenity is not working, or null; supplied(id, need) says a claimed need is met
 // ctx: {modules, homes: [{key, at}], supplied, working (ids of working amenities by category, for nextto)}
-export function workingReason(instance, rarity, ctx, extra = [], mod = null) {
-  return missingNeeds(instance, rarity, ctx, extra, mod)[0] || null;
+export function workingReason(instance, rarity, ctx, extra = [], mod = null, fn = null) {
+  return missingNeeds(instance, rarity, ctx, extra, mod, fn)[0] || null;
 }
 
 // Any module of these families within cells
 const near = (instance, modules, families, cells) => modules.some((other) => other.id !== instance.id && families.includes(other.family) && cellDistance(instance, other) <= cells);
 
 // Every requirement an amenity misses, its family's first, then its extras
-export function missingNeeds(instance, rarity, ctx, extra = [], mod = null) {
+export function missingNeeds(instance, rarity, ctx, extra = [], mod = null, fn = null) {
   return amenityNeeds(instance.family, extra).filter((need) => {
     if (CLAIMED_NEEDS.includes(need)) return !ctx.supplied(instance.id, need);
-    if (need === 'staff') return ctx.homes.filter((home) => cellDistance(instance, home.at) <= serviceRange(serviceCategory(instance.family), mod)).length < SERVICE_STAFF;
+    if (need === 'staff') return ctx.homes.filter((home) => cellDistance(instance, home.at) <= serviceRange(serviceCategory(instance.family), mod, fn, rarity)).length < SERVICE_STAFF;
     if (need === 'ground') return instance.z !== 0 && !ctx.modules.some((other) => DOG_TERRACE_FAMILIES.includes(other.family) && touches(instance, other));
     if (need === 'open') return somethingAbove(instance, ctx.modules);
-    if (need === 'quiet') return near(instance, ctx.modules, INDUSTRY_FAMILIES, EXTRA_NEED_CELLS.quiet);
+    if (need === 'quiet') return near(instance, ctx.modules.filter((other) => !(ctx.calm && ctx.calm.has(other.id))), INDUSTRY_FAMILIES, EXTRA_NEED_CELLS.quiet);
     if (need === 'farm') return !near(instance, ctx.modules, SERVICE_FARM_FAMILIES, EXTRA_NEED_CELLS.farm);
     if (need === 'lit') return !near(instance, ctx.modules, LIGHT_FAMILIES, EXTRA_NEED_CELLS.lit);
     if (need === 'high') return instance.z + 1 < EXTRA_NEED_HIGH_FLOOR;
@@ -217,27 +239,28 @@ function somethingAbove(instance, modules) {
 }
 
 // Ids of amenities working on every requirement but nextto, the ones a nextto requirement counts
-export function workingIds({ amenities, homes, modules, supplied = () => false }) {
-  const ctx = { modules, homes, supplied, working: null };
-  return new Set(amenities.filter(({ instance, rarity, extra = [], mod = null }) => missingNeeds(instance, rarity, ctx, extra.filter((need) => !need.startsWith(`${NEXT_TO}:`)), mod).length === 0).map(({ instance }) => instance.id));
+export function workingIds({ amenities, homes, modules, supplied = () => false, calm = new Set() }) {
+  const ctx = { modules, homes, supplied, working: null, calm };
+  return new Set(amenities.filter(({ instance, rarity, extra = [], mod = null, fn = null }) => missingNeeds(instance, rarity, ctx, extra.filter((need) => !need.startsWith(`${NEXT_TO}:`)), mod, fn).length === 0).map(({ instance }) => instance.id));
 }
 
 // Who each working amenity serves: by category, oldest amenity first, nearest residents first
 // amenities: [{instance, rarity, fn, extra, mod}] in placement order; homes: [{key, at}]; supplied(id, need)
 // Returns {amenities: {id: {category, served, capacity, rent, reason}}, residents: {key: {category: id}}, rent}
-export function assignServices({ amenities, homes, modules, supplied = () => false }) {
+export function assignServices({ amenities, homes, modules, supplied = () => false, calm = new Set() }) {
   const out = { amenities: {}, residents: {}, rent: 0 };
   const taken = new Map(Object.keys(SERVICE_CATEGORIES).map((category) => [category, new Set()]));
-  const ctx = { modules, homes, supplied, working: workingIds({ amenities, homes, modules, supplied }) };
+  const ctx = { modules, homes, supplied, calm, working: workingIds({ amenities, homes, modules, supplied, calm }) };
   for (const { instance, rarity, fn, extra = [], mod = null } of amenities) {
     const category = serviceCategory(instance.family);
     if (!category) continue;
-    const range = serviceRange(category, mod);
+    const range = serviceRange(category, mod, fn, rarity);
     const farmNear = modules.some((other) => SERVICE_FARM_FAMILIES.includes(other.family) && cellDistance(instance, other) <= SERVICE_FARM_CELLS);
-    const capacity = serviceCapacity({ rarity, cells: instanceCells(instance).length, fn, farmNear, category, mod });
-    const missing = missingNeeds(instance, rarity, ctx, extra, mod);
+    const bonus = signatureCapacity(instance, fn, rarity, modules, amenities);
+    const capacity = serviceCapacity({ rarity, cells: instanceCells(instance).length, fn, farmNear, category, mod, bonus });
+    const missing = missingNeeds(instance, rarity, ctx, extra, mod, fn);
     const reason = missing[0] || null;
-    const parts = capacityParts({ rarity, cells: instanceCells(instance).length, fn, farmNear, category, mod });
+    const parts = capacityParts({ rarity, cells: instanceCells(instance).length, fn, farmNear, category, mod, bonus });
     const entry = { category, family: instance.family, extra, mod, range, served: [], capacity, parts, rent: 0, reason, missing };
     out.amenities[instance.id] = entry;
     if (reason) continue;
@@ -257,3 +280,20 @@ export function assignServices({ amenities, homes, modules, supplied = () => fal
   }
   return out;
 }
+
+// Capacity a signature trait adds where it stands; Dispensaries nearby add once, the largest
+export function signatureCapacity(instance, fn, rarity, modules, amenities = []) {
+  const value = (stat) => functionValue(fn, stat, rarity);
+  let bonus = 0;
+  if (fn === 'soupkitchen') bonus += Math.min(value('upTo'), value('perFarm') * modules.filter((other) => SERVICE_FARM_FAMILIES.includes(other.family) && cellDistance(instance, other) <= value('cells')).length);
+  if (fn === 'rooftopcourt' && !somethingAbove(instance, modules)) bonus += value('capacity');
+  if (fn === 'shaded' && near(instance, modules, SIGNATURE_SHADE_FAMILIES, value('cells'))) bonus += value('capacity');
+  if (serviceCategory(instance.family) === 'care') {
+    const givers = amenities.filter((other) => other.fn === 'dispensary' && other.instance.id !== instance.id && cellDistance(instance, other.instance) <= functionValue('dispensary', 'cells', other.rarity));
+    bonus += Math.max(0, ...givers.map((other) => functionValue('dispensary', 'capacity', other.rarity)));
+  }
+  return bonus;
+}
+
+// Ids of pieces whose trait keeps them from counting as industry; fnOf(id) gives a piece's function
+export const calmIds = (modules, fnOf) => new Set(modules.filter((instance) => SIGNATURE_CALM.includes(fnOf(instance.id))).map((instance) => instance.id));

@@ -1090,7 +1090,54 @@ export const MODULE_FUNCTIONS = {
   greenwall: { kind: 'decor', cost: 'standard', skip: 'no garden want, only a garden dream' },
   billboard: { kind: 'decor', cost: 'standard', rent: { common: 3, rare: 3, landmark: 4, exotic: 5 }, reach: 3 },
   landmarkview: { kind: 'decor', cost: 'standard', reach: 3 },
-}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium, bargain: half price) and values by rarity; fromId: first owned piece id that may roll it, so older rolls stay; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; skip: not built yet
+  soupkitchen: { kind: 'signature', cost: 'standard', perFarm: 1, upTo: 3, cells: 3, scale: ['upTo'] },
+  latenight: { kind: 'signature', cost: 'standard', lit: 2, noise: 1, scale: ['lit'] },
+  teagarden: { kind: 'signature', cost: 'standard', reach: 2, skip: 'no garden want, only a garden dream' },
+  nightclinic: { kind: 'signature', cost: 'standard', lit: 2, capacity: 1, scale: ['lit', 'capacity'] },
+  dispensary: { kind: 'signature', cost: 'standard', capacity: 1, cells: 3, scale: ['capacity'] },
+  hotspring: { kind: 'signature', cost: 'standard', capacity: 2, water: 1, scale: ['capacity'] },
+  afterschool: { kind: 'signature', cost: 'standard', boost: 0.05, scale: ['boost'] },
+  neon: { kind: 'signature', cost: 'standard', lit: 3, noise: 1, scale: ['lit'] },
+  rooftopcourt: { kind: 'signature', cost: 'standard', capacity: 1, scale: ['capacity'] },
+  shaded: { kind: 'signature', cost: 'standard', capacity: 1, cells: 2, scale: ['capacity'] },
+  panorama: { kind: 'signature', cost: 'standard', reach: 4, scale: ['reach'] },
+  greywater: { kind: 'signature', cost: 'standard', spring: 0.25, scale: ['spring'] },
+  express: { kind: 'signature', cost: 'standard', range: 2, scale: ['range'] },
+  repairshop: { kind: 'signature', cost: 'standard', cut: 1, scale: ['cut'] },
+  gossip: { kind: 'signature', cost: 'standard', happy: 0.1, scale: ['happy'] },
+  greenhouse: { kind: 'signature', cost: 'standard', cells: 2, speed: 0.25, skip: 'growth is a stored time share; a speed set by where pieces stand would run growth backwards when one moves' },
+  condenser: { kind: 'signature', cost: 'standard', spring: 0.25, scale: ['spring'] },
+  growlights: { kind: 'signature', cost: 'standard', cells: 2 },
+  selfcleaning: { kind: 'signature', cost: 'standard', water: 0.25, clean: 0.5, scale: ['clean'] },
+  tracker: { kind: 'signature', cost: 'standard', boost: 0.25, cells: 1, scale: ['boost'] },
+  silent: { kind: 'signature', cost: 'standard', skip: 'a turbine is neither industry nor noisy, so it would change nothing' },
+  tallmast: { kind: 'signature', cost: 'standard', floors: 1, scale: ['floors'] },
+  selfwatering: { kind: 'signature', cost: 'standard', slots: 3, skip: 'seed slots live only on basic plot pieces; an owned piece has no plot store' },
+  overflow: { kind: 'signature', cost: 'standard', spring: 0.25, scale: ['spring'] },
+  warmlight: { kind: 'signature', cost: 'standard' },
+  searchlight: { kind: 'signature', cost: 'standard', light: 2, glare: 1, scale: ['light'] },
+  solarlamp: { kind: 'signature', cost: 'standard' },
+  quietpump: { kind: 'signature', cost: 'standard' },
+  booster: { kind: 'signature', cost: 'standard', head: 1, power: 0.25, scale: ['head'] },
+  longline: { kind: 'signature', cost: 'standard', reach: 2, scale: ['reach'] },
+  splitter: { kind: 'signature', cost: 'standard', lines: 1, scale: ['lines'] },
+  cleanburn: { kind: 'signature', cost: 'standard' },
+  overdrive: { kind: 'signature', cost: 'standard', power: 1, cells: 2, scale: ['power'] },
+}; // draft: kind, families or service categories it rolls on, cost class (free, standard, premium, bargain: half price) and values by rarity; fromId: first owned piece id that may roll it, so older rolls stay; demand: units per footprint cell by utility, replacing SERVICE_DEMAND; signature: rolled only from SIGNATURE_POOLS, the stats in scale grow with rarity; skip: not built yet
+export const SIGNATURE_CHANCE = { common: 0.4, rare: 0.6, landmark: 0.8, exotic: 1 }; // draft (Run M2): chance a piece with a signature pool rolls from it instead of the shared functions
+export const SIGNATURE_SCALE = { common: 1, rare: 1.5, landmark: 2, exotic: 3 }; // draft (Run M2): signature values times this by rarity
+export const SIGNATURE_STEPS = { upTo: 1, lit: 1, capacity: 1, boost: 0.05, reach: 1, spring: 0.25, range: 1, cut: 1, happy: 0.05, clean: 0.25, floors: 1, light: 1, head: 1, lines: 1, power: 0.25 }; // scaled signature values round to these
+export const SIGNATURE_POOLS = {
+  canteen: ['soupkitchen'], foodstall: ['latenight'], teahouse: ['teagarden'], clinic: ['nightclinic'], pharmacy: ['dispensary'], bathhouse: ['hotspring'],
+  school: ['afterschool'], library: ['readingroom'], arcade: ['neon'], gym: ['rooftopcourt'], playground: ['shaded'], lookout: ['panorama'],
+  laundromat: ['greywater'], courier: ['express'], workshop: ['repairshop'], barber: ['gossip'], shrine: ['shrineofcalm'], plant: ['greenhouse', 'condenser', 'growlights'],
+  solar: ['selfcleaning', 'tracker'], turbine: ['silent', 'tallmast'], raincatcher: ['selfwatering', 'overflow'], floodlight: ['warmlight', 'searchlight', 'solarlamp'],
+  pumproom: ['quietpump', 'booster'], smallpump: ['booster'], pumptank: ['booster'], powerroom: ['longline', 'splitter'], generator: ['cleanburn', 'overdrive'],
+}; // draft (Run M2): traits only this family rolls; skipped ones are never rolled; Quiet only on the pump room, the one noisy pump
+export const SIGNATURE_SHADE_FAMILIES = ['planter']; // Shaded: pieces that give shade (there is no tree piece)
+export const SIGNATURE_CALM = ['cleanburn']; // traits whose piece never counts as industry or smoke
+export const SIGNATURE_HUSHED = ['quietpump']; // traits whose piece never counts as noise
+export const SIGNATURE_SOURCES = ['greywater', 'condenser', 'overflow']; // traits that add a water source port
 export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
 export const SERVICE_RANGE = { spirit: 2, care: 3, services: 3, food: 4, learning: 4, leisure: 5 }; // draft (Run F4): cells from an amenity to a served home, by category
 export const ENTRANCE_PORT_WEIGHT = 0.5; // draft: extra pick weight of a face with a port when an amenity's entrance is rolled (each face weighs 1)

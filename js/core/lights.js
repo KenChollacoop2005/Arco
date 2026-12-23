@@ -7,10 +7,13 @@ import { buildRecipe } from './recipes.js';
 export const LIGHT_FAMILIES = ['lamppost', 'floodlight'];
 
 // Power a module's own lights draw, always on
-export const lightDemand = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.power : LIGHT_DEMAND[instance.family] || 0) + (instance.bc ? LIGHT_DEMAND.beacon : 0);
+export const lightDemand = (instance) => (fxOf(instance).sunlamp ? 0 : isScrapLamp(instance) ? SCRAP_LAMP.power : LIGHT_DEMAND[instance.family] || 0) + (instance.bc ? LIGHT_DEMAND.beacon : 0);
 
 // Outdoor light reach in cells; the Scrappy lamp reaches 1 module round it
-export const lightRadius = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.radius : LIGHT_RADIUS_CELLS[instance.family] || 0) * (1 + fxOf(instance).boost);
+export const lightRadius = (instance) => (isScrapLamp(instance) ? SCRAP_LAMP.radius : LIGHT_RADIUS_CELLS[instance.family] || 0) * (1 + fxOf(instance).boost) + (fxOf(instance).light || 0);
+
+// Glare reach in cells: the light's own, a Searchlight's glare step instead of its light step (Run M2)
+export const glareRadius = (instance) => lightRadius(instance) - (fxOf(instance).light || 0) + (fxOf(instance).glare || 0);
 
 // Share of demand met, 0 when not a consumer
 export function powerShare(report) {
@@ -115,7 +118,8 @@ export function lightPlan(modules, services) {
     if (lamp > 0) sources.push({ module: instance.id, kind: 'lamp', point: lampTop(instance), base: instance.z * STORY_MM, radius: lamp, lit: true, fixture: lampFixture(instance, taken) });
     if (!LIGHT_FAMILIES.includes(instance.family) && !instance.bc) continue;
     const points = lampPoints(instance);
-    for (const point of points.lamps) sources.push({ module: instance.id, kind: instance.family, point, base: instance.z * STORY_MM, radius, lit: share > 0 });
+    const fx = fxOf(instance);
+    for (const point of points.lamps) sources.push({ module: instance.id, kind: instance.family, point, base: instance.z * STORY_MM, radius, lit: share > 0 || fx.sunlamp, glare: fx.warm ? 0 : glareRadius(instance) });
     for (const point of points.beacons) beacons.push({ module: instance.id, point, lit: share > 0 });
   }
   const strings = ((services && services.lights) || []).map((run) => ({ ...run, lit: shares.get(run.owner) > 0 }));

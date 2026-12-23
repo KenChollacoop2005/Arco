@@ -113,6 +113,8 @@ function cablesNear(ctx, home) {
 }
 
 const within = (ctx, home, families, cells) => ctx.modules.some((other) => other.id !== home.id && families.includes(other.family) && cellGap(home, other) <= cells);
+// Industry near a home, leaving out pieces whose trait keeps them clean (Run M2)
+const industryWithin = (ctx, home, families, cells) => within({ ...ctx, modules: ctx.calm && ctx.calm.size > 0 ? ctx.modules.filter((other) => !ctx.calm.has(other.id)) : ctx.modules }, home, families, cells);
 const walkOf = (ctx, home) => ctx.walking.modules[home.id] || { reached: false, stepFree: false, plinthSteps: Infinity, nearest: {} };
 const amenitySteps = (ctx, home, type) => (walkOf(ctx, home).nearest[type] || { steps: Infinity }).steps;
 // Fewest straight-line cells between two modules' voxels
@@ -147,9 +149,9 @@ function waterBase(home) {
 }
 
 function floodlit(ctx, home) {
-  return ctx.lights.sources.some((source) => source.kind === 'floodlight' && source.lit && voxels(home).some(([x, y, level]) => {
+  return ctx.lights.sources.some((source) => source.kind === 'floodlight' && source.lit && (source.glare ?? source.radius) > 0 && voxels(home).some(([x, y, level]) => {
     const centre = [(x + 0.5) * CELL_MM, (y + 0.5) * CELL_MM, (level + 0.5) * STORY_MM];
-    if (Math.hypot(centre[0] - source.point[0], centre[1] - source.point[1], centre[2] - source.point[2]) > source.radius * CELL_MM) return false;
+    if (Math.hypot(centre[0] - source.point[0], centre[1] - source.point[1], centre[2] - source.point[2]) > (source.glare ?? source.radius) * CELL_MM) return false;
     return !ctx.glareSight || clearSight(ctx, source.point, centre, [home.id, source.module]);
   }));
 }
@@ -183,7 +185,7 @@ export const WANTS = {
   high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) >= trait.floor, 'high-enough', 'too-low') },
   low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) <= trait.floor, 'low-enough', 'too-high') },
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
-  calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!within(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
+  calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!industryWithin(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
   amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, (steps) => (steps === Infinity ? 'amenity-unreachable' : 'amenity-far')) },
   farm: { roll: () => ({ cells: AMENITY_NEAR_CELLS }), test: (ctx, home, resident, trait) => verdict(foodNear(ctx, home, trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) >= FARM_WANT_FOOD - 1e-9, 'farm-close', 'farm-away') },
   stepfree: { test: (ctx, home) => verdict(walkOf(ctx, home).stepFree, 'step-free', walkOf(ctx, home).reached ? 'stairs-only' : 'unreachable') },
@@ -201,8 +203,8 @@ export const WANTS = {
 
 // Hates: met means triggered
 export const HATES = {
-  industry: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])], trait.cells), 'industry-or-smoke-near', 'clear-air') },
-  noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => isNoisy(ctx.byId.get(id))), 'noisy-room-adjacent', 'quiet') },
+  industry: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(industryWithin(ctx, home, [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])], trait.cells), 'industry-or-smoke-near', 'clear-air') },
+  noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => !(ctx.hushed && ctx.hushed.has(id)) && isNoisy(ctx.byId.get(id))), 'noisy-room-adjacent', 'quiet') },
   disposal: { roll: (rng) => ({ cells: rng.int(...DISPOSAL_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, ['disposal'], trait.cells), 'disposal-near', 'no-disposal-near') },
   heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) > trait.floor, 'too-high', 'low-enough') },
   ground: { test: (ctx, home) => verdict(floorOf(home) === FIRST_FLOOR, 'ground-floor', 'off-the-ground') },
@@ -559,6 +561,8 @@ export function evaluateResidents(modules, results, residents, assignments, effe
   ctx.cableClutter = cableClutter;
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
   ctx.standIns = (effects && effects.standIns) || [];
+  ctx.calm = new Set((effects && effects.calm) || []);
+  ctx.hushed = new Set((effects && effects.hushed) || []);
   ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
   ctx.residents = residents.map((resident) => resident.id);
   ctx.specialRarity = new Map(Object.entries((effects && effects.rarities) || {}).map(([id, rarity]) => [Number(id), rarity]));

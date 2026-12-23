@@ -3,7 +3,7 @@ import { NOISY_FAMILIES, WATER_SOURCES, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BEND
 import { basicPlotOf } from './plots.js';
 
 // Module effects from perks, amenities and specials, set on scoring copies only (never stored)
-const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, heads: Object.freeze({}), baseBudget: null, arc: null });
+const NO_FX = Object.freeze({ head: 0, budget: 0, bends: Object.freeze({ power: 0, water: 0 }), nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, lamp: 0, light: 0, glare: 0, warm: false, sunlamp: false, floors: 0, clean: 0, spring: 0, washed: false, heads: Object.freeze({}), baseBudget: null, arc: null });
 
 export const fxOf = (instance) => (instance && instance.fx) || NO_FX;
 
@@ -101,7 +101,10 @@ export function sourceUnits(instance, table, row, fallback, height = false) {
 }
 
 // Arcology height share: per floor above the plinth, capped
-export const arcologyHeightShare = (instance) => Math.min(ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_PER_FLOOR * Math.max(0, instance.z || 0));
+export const arcologyHeightShare = (instance) => Math.min(ARCOLOGY_HEIGHT_MAX, ARCOLOGY_HEIGHT_PER_FLOOR * Math.max(0, (instance.z || 0) + (fxOf(instance).floors || 0)));
+
+// Power share a washed Self-cleaning solar adds (Run M2)
+export const cleanBoost = (instance) => (fxOf(instance).washed ? fxOf(instance).clean || 0 : 0);
 // Own output raised by height, rounded down to the step
 const raisedUnits = (units, instance) => Math.floor((units * (1 + arcologyHeightShare(instance))) / ARCOLOGY_HEIGHT_ROUND + 1e-9) * ARCOLOGY_HEIGHT_ROUND;
 

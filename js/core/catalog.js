@@ -3,7 +3,7 @@ import { makeRng, mixSeed } from './rng.js';
 import { amenityCapped } from './amenitystyle.js';
 import {
   EXTRA_PORT_SHARES, EXTRA_POWER_SHARE, PASS_THROUGH_SHARE, PASS_POWER_SHARE, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND,
-  SOURCE_FAMILIES, STORE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE,
+  SOURCE_FAMILIES, STORE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, SIGNATURE_POOLS,
 } from '../config.js';
 
 const ANY = ['1x1', '1x2', '2x2', '2x3', 'L3', 'L4'];
@@ -287,7 +287,7 @@ export function rollPassThrough(familyId, seed, mask) {
   return rng.chance(PASS_POWER_SHARE) ? PT_POWER : PT_WATER;
 }
 
-const SERVICE_FLAGS = 7; // service port flags: water, power, relay
+const SERVICE_FLAGS = 15; // service port flags: water, power, relay, source
 export function normalizeVariant(variant) {
   const family = FAMILIES[variant.family];
   const record = {
@@ -326,6 +326,8 @@ export function normalizeVariant(variant) {
   if (Number.isInteger(variant.sv) && (variant.sv & SERVICE_FLAGS) > 0) record.sv = variant.sv & SERVICE_FLAGS;
   // An owned amenity's entrance side (Run F4); never part of the key
   if (Number.isInteger(variant.ent) && variant.ent >= 0 && variant.ent < 4 && AMENITY_IDS.includes(variant.family)) record.ent = variant.ent;
+  // An owned piece's signature trait (Run M2), for its look and local rules; never part of the key
+  if (typeof variant.tr === 'string' && (SIGNATURE_POOLS[variant.family] || []).includes(variant.tr)) record.tr = variant.tr;
   return record;
 }
 

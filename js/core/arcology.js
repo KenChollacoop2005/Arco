@@ -5,7 +5,7 @@ import {
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
   ARCOLOGY_CORE, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_SCRAPPY_BRICKS, SCRAP_LAMP, ARCOLOGY_MID_BRICKS, ARCOLOGY_CORE_SEARCH, ARCOLOGY_CORE_TRIES, ARCOLOGY_PLAN_PORTS, ARCOLOGY_FIRST_PORTS,
-  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS, LOOK_ERA, LOOK_SPAN, PORT_ERA, AMENITY_PRICE_MIN, SERVICE_RENT,
+  ARCOLOGY_PLINTH_CELLS, ARCOLOGY_SCENE_CELLS, LOOK_ERA, LOOK_SPAN, PORT_ERA, AMENITY_PRICE_MIN, SERVICE_RENT, SIGNATURE_SOURCES,
 } from '../config.js';
 import { FAMILIES, normalizeVariant, residentCapacity } from './catalog.js';
 import { variantKey, FOOTPRINTS, cellInPlinth, worldFromModules } from './grid.js';
@@ -19,8 +19,8 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
-import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity, rollEntrance, rollModifier, rollExtraNeeds } from './modfunctions.js';
-import { SV_WATER, SV_POWER, SV_RELAY, variantMounts } from './mounts.js';
+import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity, rollEntrance, rollModifier, rollExtraNeeds, isSignature, calmIds } from './modfunctions.js';
+import { SV_WATER, SV_POWER, SV_RELAY, SV_SOURCE, variantMounts } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 import { cleanConditions } from './gardenbook.js';
 
@@ -212,7 +212,7 @@ export function planServiceRent(plan, groups, deployed, supplied = () => false) 
   const info = pieceInfo(plan, groups);
   const homes = deployed.filter((key) => byId.has(plan.residents[key])).map((key) => ({ key, at: byId.get(plan.residents[key]) }));
   const amenities = modules.filter((instance) => info(instance.id).owned && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: info(instance.id).rarity, fn: info(instance.id).fn || null, extra: info(instance.id).extra || [], mod: info(instance.id).mod || null }));
-  return assignServices({ amenities, homes, modules, supplied });
+  return assignServices({ amenities, homes, modules, supplied, calm: calmIds(modules, (id) => info(id).fn) });
 }
 
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
@@ -313,11 +313,13 @@ export function ownedGroups(pieces, skins = {}, designs = {}) {
     group.mod = amenity ? rollModifier({ family: group.plain.family, rarity: group.rarity, id: oldest }) : null;
     group.extra = amenity ? rollExtraNeeds({ family: group.plain.family, rarity: group.rarity, id: oldest, mod: group.mod }) : [];
     // A Relay core carries a relay port of its own
-    const sv = serviceFlag(group.plain.family, group.extra) | (group.fn === 'relaycore' ? SV_RELAY : 0);
+    const sv = serviceFlag(group.plain.family, group.extra) | (group.fn === 'relaycore' ? SV_RELAY : 0) | (group.fn === 'selfcleaning' ? SV_WATER : 0) | (SIGNATURE_SOURCES.includes(group.fn) ? SV_SOURCE : 0);
     if (sv) {
       group.plain = { ...group.plain, sv };
       group.variant = { ...group.variant, sv };
     }
+    // A signature trait rides on the variant for its look and local rules, never in the key
+    if (isSignature(group.fn)) group.variant = { ...group.variant, tr: group.fn };
     // The entrance face, render only and never in the key; a side with a port weighs a little more
     if (serviceCategory(group.plain.family)) {
       group.ent = rollEntrance(oldest, [...new Set(variantMounts(group.plain).filter((port) => !port.roof && Number.isInteger(port.side)).map((port) => port.side))]);

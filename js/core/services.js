@@ -74,6 +74,8 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const cuts = manual ? manual.cuts : new Set();
   // Gravity water, then power, then pumped water
   const gravity = planWater(modules, seedText, { ports: mounts, context, powered: new Set(), shared, extra: addWater, pinned: pinned.water, cuts, auto });
+  // Self-cleaning solar: washed when its water came in by gravity, before power is solved (Run M2)
+  for (const instance of modules) if (instance.fx && instance.fx.clean > 0) instance.fx = { ...instance.fx, washed: (gravity.consumers[instance.id] || {}).status === 'full' };
   const wheels = {};
   for (const instance of modules) if (WHEEL_FAMILIES.includes(instance.family)) wheels[instance.id] = (gravity.solved.nodes[String(instance.id)] || { received: 0 }).received;
   // Lines first: string lights add demand to the module that feeds them

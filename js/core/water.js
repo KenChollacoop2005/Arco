@@ -251,6 +251,12 @@ export function rolesOf(instance, powered, extra = {}) {
   } else if (fx.rain > 0) {
     roles.push({ kind: 'source', supply: fx.rain, head: null, row: 'rain' });
   }
+  // A signature trait's source port: more water on a source or pump, else a small source of its own (Run M2)
+  if (fx.spring > 0) {
+    const own = roles.find((role) => role.kind === 'source' || role.kind === 'pump');
+    if (own) own.supply += fx.spring;
+    else roles.push({ kind: 'source', supply: fx.spring, head: null, row: 'rain' });
+  }
   if (instance.family === 'watermain') roles.push({ kind: 'main', supply: 0, head: null });
   // A raised wheel passes water on; what passes by gravity turns it
   if (WHEEL_JUNCTIONS.includes(instance.family)) roles.push({ kind: 'main', supply: 0, head: null, wheel: true });

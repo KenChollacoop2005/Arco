@@ -19,13 +19,16 @@ const firstId = (family, rarity, fn) => IDS.find((id) => rollFunction({ family, 
 // Run F4: an id whose rolled extra requirements all fall in a met list and that rolls no range modifier
 const plainExtras = (family, rarity, met) => (id) => !rollModifier({ family, rarity, id }) && rollExtraNeeds({ family, rarity, id }).every((need) => met.includes(need));
 
-test('roll: Commons are Plain about half the time, Rare and up never; the same id always rolls the same', () => {
-  const plain = IDS.filter((id) => rollFunction({ family: 'laundromat', rarity: 'common', id }) === null).length / IDS.length;
+test('roll: Commons without a signature trait are Plain about half the time, Rare and up never; the same id always rolls the same', () => {
+  // Run M2: a signature roll comes first, so Plain is half of what is left
+  const shared = IDS.filter((id) => rollFunction({ family: 'laundromat', rarity: 'common', id }) !== 'greywater');
+  const plain = shared.filter((id) => rollFunction({ family: 'laundromat', rarity: 'common', id }) === null).length / shared.length;
   assert.ok(Math.abs(plain - MODULE_PLAIN_SHARE) < TOLERANCE, `plain share ${plain}`);
   for (const rarity of ['rare', 'landmark', 'exotic']) assert.ok(IDS.slice(0, 500).every((id) => rollFunction({ family: 'canteen', rarity, id }) !== null), rarity);
   for (const id of IDS.slice(0, 200)) assert.equal(rollFunction({ family: 'fins', rarity: 'common', id }), rollFunction({ family: 'fins', rarity: 'common', id }));
-  // Utilities and homes roll nothing; families only get their own functions
-  assert.equal(rollFunction({ family: 'floodlight', rarity: 'exotic', id: 7 }), null);
+  // Utilities roll only their signature pool (Run M2), homes nothing; families only get their own functions
+  assert.ok(['warmlight', 'searchlight', 'solarlamp'].includes(rollFunction({ family: 'floodlight', rarity: 'exotic', id: 7 })));
+  assert.ok(IDS.slice(0, 500).every((id) => [null, 'warmlight', 'searchlight', 'solarlamp'].includes(rollFunction({ family: 'floodlight', rarity: 'common', id }))));
   assert.equal(rollFunction({ family: 'housing', rarity: 'rare', id: 7 }), null);
   assert.ok(functionChoices('library').includes('readingroom') && !functionChoices('laundromat').includes('readingroom'));
   assert.ok(functionChoices('canteen').includes('nightmarket') && !functionChoices('clinic').includes('nightmarket'));
@@ -186,10 +189,11 @@ test('amenity price: half its full-capacity rent, rounded down, at least 1; Flag
 test('Bargain rolls only on pieces from its first id, so older pieces keep their function (Ken\'s ids pinned)', () => {
   assert.ok(!functionChoices('canteen', 13).includes('bargain'));
   assert.ok(functionChoices('canteen', 14).includes('bargain'));
-  assert.equal(rollFunction({ family: 'laundromat', rarity: 'common', id: 1 }), 'community');
+  // Run M2: Ken's laundromat 1 and clinic 12 now roll their signature trait; the rest keep their M1 roll
+  assert.equal(rollFunction({ family: 'laundromat', rarity: 'common', id: 1 }), 'greywater');
   assert.equal(rollFunction({ family: 'canteen', rarity: 'rare', id: 5 }), 'community');
   assert.equal(rollFunction({ family: 'laundromat', rarity: 'common', id: 10 }), null);
-  assert.equal(rollFunction({ family: 'clinic', rarity: 'common', id: 12 }), null);
+  assert.equal(rollFunction({ family: 'clinic', rarity: 'common', id: 12 }), 'nightclinic');
   assert.ok(IDS.slice(13).some((id) => rollFunction({ family: 'canteen', rarity: 'rare', id }) === 'bargain'), 'new pieces can roll it');
 });
 

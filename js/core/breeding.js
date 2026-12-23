@@ -1,4 +1,4 @@
-import { CELL_MM, LIGHT_ENCLOSED_SIDES, CROP_PITY_TRIES } from '../config.js';
+import { CELL_MM, LIGHT_ENCLOSED_SIDES, CROP_PITY_TRIES, MODULE_FUNCTIONS } from '../config.js';
 import { FOOTPRINTS, SIDES, instanceCells, instancePose, poseApply, moduleAt, worldFromModules, worldHeight } from './grid.js';
 import { plotTypeOf, slotsAcross, heightOf, recipeTypeOf } from './plots.js';
 import { CROPS, CROP_IDS, cropById, chanceOf } from './crops.js';
@@ -8,6 +8,16 @@ import { hashString, mixSeed } from './rng.js';
 const REACH_SLACK = 1.05; // neighbour reach past half the two slot pitches
 const SECTORS = 8; // directions a slot has neighbours in
 const UNIT = 2 ** 32; // seeded rolls are 32 bit
+
+const GROW_LIGHTS = 'growlights'; // Plant room trait: plots in reach count as open light (Run M2)
+
+// Fewest straight-line cells between two modules' voxels
+function voxelGap(first, second) {
+  const voxels = (instance) => instanceCells(instance).flatMap(([x, y]) => Array.from({ length: instance.h }, (unused, step) => [x, y, instance.z + step]));
+  let best = Infinity;
+  for (const [ax, ay, az] of voxels(first)) for (const [bx, by, bz] of voxels(second)) best = Math.min(best, Math.hypot(ax - bx, ay - by, az - bz));
+  return best;
+}
 
 // Light on a plot: open with nothing above it, shade when covered and mostly enclosed, else partial
 export function lightOf(world, instance) {
@@ -53,8 +63,9 @@ function slotUnits(instance) {
 // Every plot on the plinth: type, height, light, slot spots; gardens by plot id give the slots' plants
 export function plotFacts(modules) {
   const world = worldFromModules(modules);
+  const lamps = modules.filter((instance) => instance.tr === GROW_LIGHTS);
   return modules.filter((instance) => instance.pid !== undefined && plotTypeOf(instance)).map((instance) => ({
-    instance, pid: instance.pid, type: plotTypeOf(instance), height: heightOf(instance), light: lightOf(world, instance), units: slotUnits(instance), z: instance.z,
+    instance, pid: instance.pid, type: plotTypeOf(instance), height: heightOf(instance), light: lamps.some((lamp) => voxelGap(lamp, instance) <= MODULE_FUNCTIONS[GROW_LIGHTS].cells) ? 'open' : lightOf(world, instance), units: slotUnits(instance), z: instance.z,
   }));
 }
 

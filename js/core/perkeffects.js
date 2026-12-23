@@ -1,14 +1,14 @@
 import {
   PERKS, PUMP_KINDS, POWER_RELAYS, SOURCE_FAMILIES, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, AMENITY_FUNCTIONS, PERK_AMENITY_GROUPS, PERK_QUIET_WANTS,
   DOG_TERRACE_FAMILIES, STRUCTURE_FAMILIES, FARM_FAMILIES, PERK_SAVE_RARITIES, PREFERENCE_FAMILIES, PREFERENCE_HAPPY, PREFERENCE_BOOST, DEFAULT_RESIDENT_RARITY,
-  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS,
+  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SIGNATURE_HUSHED, SIGNATURE_SOURCES,
 } from '../config.js';
 import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
 import { boostedValues, luckTotal, wholeOf } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
-import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory } from './modfunctions.js';
+import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds } from './modfunctions.js';
 import { cellDistance } from './residents.js';
 
 const PERCENT = 100; // perk shares are stored in percent
@@ -81,14 +81,14 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: unlimited ? { ...ARCOLOGY_RULES, unlimited: true } : ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, set: {}, half: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
-    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0, standIns: [],
+    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0, standIns: [], calm: [], hushed: [],
   };
   const entry = (key) => {
     if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
     return out.residents[key];
   };
   const fxOf = (id) => {
-    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, lamp: 0 };
+    if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, lamp: 0, light: 0, glare: 0, warm: false, sunlamp: false, floors: 0, clean: 0, spring: 0 };
     return out.fx[id];
   };
   const homeOf = (id) => {
@@ -157,7 +157,8 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   const placed = modules.filter((instance) => out.functions[instance.id]);
   const homesNow = deployed.map((resident) => ({ key: resident.key, at: resident.at }));
   const amenityList = modules.filter((instance) => (info(instance.id) || {}).fn !== undefined && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: (info(instance.id) || {}).rarity, fn: out.functions[instance.id] || null, extra: (info(instance.id) || {}).extra || [], mod: (info(instance.id) || {}).mod || null }));
-  const servedNow = arcology && amenityList.length > 0 ? assignServices({ amenities: amenityList, homes: homesNow, modules, supplied: () => true }) : null;
+  const calm = arcology ? calmIds(modules, (id) => out.functions[id]) : new Set();
+  const servedNow = arcology && amenityList.length > 0 ? assignServices({ amenities: amenityList, homes: homesNow, modules, supplied: () => true, calm }) : null;
   const servedOf = (instance) => (servedNow && servedNow.amenities[instance.id] ? servedNow.amenities[instance.id].served : []);
   // Arcology: amenities working on geometry, with their category, range and supply needs, for named amenity wants
   out.standIns = servedNow ? Object.entries(servedNow.amenities).filter(([, entry]) => !entry.reason).map(([id, entry]) => ({ id: Number(id), category: entry.category, range: entry.range, supply: supplyNeeds(entry.family, entry.extra) })) : [];
@@ -179,6 +180,47 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     }
     if (fn === 'prefab') for (const other of modules.filter((item) => geo.touching(instance, item))) cut(other.id, functionValue(fn, 'cut', rarity));
     if (fn === 'lamp') fxOf(instance.id).lamp = functionValue(fn, 'radius', rarity);
+    signatureEffect(instance, fn, rarity);
+  }
+  out.calm = [...calm];
+  out.hushed = placed.filter((instance) => SIGNATURE_HUSHED.includes(out.functions[instance.id])).map((instance) => instance.id);
+
+  // One signature trait's effect (Run M2): local only, by range or on the piece itself
+  function signatureEffect(instance, fn, rarity) {
+    const value = (stat) => functionValue(fn, stat, rarity);
+    const noise = (perk, cells) => {
+      for (const resident of reachOf(instance, cells)) entry(resident.key).hates.push({ id: 'perk', perk, triggered: true });
+    };
+    if (fn === 'latenight' || fn === 'neon') {
+      fxOf(instance.id).lamp = value('lit');
+      noise(fn, value('noise'));
+    }
+    if (fn === 'nightclinic') fxOf(instance.id).lamp = value('lit');
+    if (fn === 'hotspring') add('water', instance.id, value('water'));
+    if (fn === 'afterschool') for (const key of servedOf(instance)) entry(key).shared += value('boost');
+    if (fn === 'gossip') for (const key of servedOf(instance)) entry(key).boost += value('happy');
+    if (fn === 'panorama') for (const resident of reachOf(instance, value('reach'))) entry(resident.key).serves.push('lookout');
+    if (fn === 'repairshop') for (const other of modules.filter((item) => geo.touching(instance, item))) cut(other.id, value('cut'));
+    if (SIGNATURE_SOURCES.includes(fn)) fxOf(instance.id).spring += value('spring');
+    if (fn === 'selfcleaning') {
+      add('water', instance.id, value('water'));
+      fxOf(instance.id).clean = value('clean');
+    }
+    if (fn === 'tracker' && !modules.some((other) => other.id !== instance.id && other.z + other.h > instance.z && geo.gap(instance, other) <= value('cells'))) fxOf(instance.id).boost += value('boost');
+    if (fn === 'tallmast') fxOf(instance.id).floors += value('floors');
+    if (fn === 'warmlight') fxOf(instance.id).warm = true;
+    if (fn === 'searchlight') Object.assign(fxOf(instance.id), { light: value('light'), glare: value('glare') });
+    if (fn === 'solarlamp') fxOf(instance.id).sunlamp = true;
+    if (fn === 'booster') {
+      fxOf(instance.id).head += value('head');
+      add('power', instance.id, value('power'));
+    }
+    if (fn === 'longline') fxOf(instance.id).budget += value('reach');
+    if (fn === 'splitter') fxOf(instance.id).lines += value('lines');
+    if (fn === 'overdrive') {
+      fxOf(instance.id).power += value('power');
+      noise(fn, value('cells'));
+    }
   }
 
   // Boost shares before values: Library and Mentor shared, a preference on its own
