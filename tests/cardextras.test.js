@@ -291,29 +291,29 @@ test('condition text: the description alone, plus "The highlighted piece counts.
   assert.deepEqual(needs, [`${COPY.needWater}: ${COPY.traitDetails['need:water']}`]);
 });
 
-// Ken, Run T6C step 3: rarity under the name; half rent in the panel with its reason, never on the drawer card
-test('resident panel: a rarity tag, and half rent in the warning colour with why; the drawer card shows only the figure', async () => {
-  const { halfReason } = await import('../js/core/arcology.js');
+// Ken, Run T6C step 3, restated for Run M6: rarity under the name; rent below full in the warning colour with the happiness lines, never on the drawer card
+test('resident panel: a rarity tag, rent below full in the warning colour with the happiness lines; the drawer card shows only the figure', async () => {
+  const { happinessScore } = await import('../js/core/happyscore.js');
+  const { happyLines } = await import('../js/ui/happylines.js');
+  const ada = { ...record('o1', 'rare', 1001), wants: [{ id: 'roommate' }] };
+  const evaluation = { id: 'o1', home: 1001, needs: [{ id: 'water', met: true }], wants: [{ id: 'roommate', met: false }], hates: [], dream: null, happy: false, boost: 0.75, boosts: [{ source: 'storyteller', by: 'o20', value: 0.75 }] };
+  const graded = happinessScore(evaluation);
+  const lines = happyLines(graded, 85, { nameOf: (id) => (id === 'o20' ? 'Mia' : id) });
+  assert.deepEqual(lines, ['Wants a roommate: -1', 'Storyteller (Mia): +0.75', 'Happiness: 4.75', 'Rent: 96%', 'Paying 85% until the next filing']);
   const body = document.createElement('div');
-  renderResidentDetail(body, record('o1', 'rare', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+8 Bricks', half: COPY.halfRentWhy.dream, perks: [], supply: null } });
+  renderResidentDetail(body, ada, evaluation, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+10 Bricks', cut: true, happiness: { graded, paid: 85, lines }, perks: [], supply: null } });
   const tag = body.querySelector('.resident-title .rarity-tag');
   assert.equal(tag.dataset.rarity, 'rare');
   assert.equal(tag.textContent, COPY.rarityNames.rare);
-  assert.ok(body.querySelector('.resident-rent').classList.contains('is-half'));
-  assert.equal(body.querySelector('.resident-half-why').textContent, `Half rent: ${COPY.halfRentWhy.dream}`);
+  assert.ok(body.querySelector('.resident-rent').classList.contains('is-cut'));
+  assert.deepEqual(body.querySelectorAll('.happy-lines li').map((item) => item.textContent), lines);
+  assert.equal(body.querySelector('.meter').title, lines.join('\n'), 'the same lines on hover over the meter');
   const full = document.createElement('div');
-  renderResidentDetail(full, record('o2', 'common', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+4 Bricks', half: null, perks: [], supply: null } });
-  assert.ok(!full.querySelector('.resident-rent').classList.contains('is-half'));
-  assert.equal(full.querySelector('.resident-half-why'), null);
-  const card = cardsOf([record('o1', 'rare', 1001)], () => ({ rent: '+8 Bricks', half: COPY.halfRentWhy.dream, perks: [] }))[0];
-  assert.equal(card.querySelector('.card-rent').textContent, COPY.residentRent.replace('{rent}', '+8 Bricks'), 'no "half" on the card');
-  // The reason comes from the last filing's facts alone
-  assert.equal(halfReason({ asked: 5, met: 5, hates: 0, happy: false, wants: true, needs: true }), 'dream', 'Jonas Hall, Dec 14');
-  assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false, wants: true, needs: false }), 'need');
-  assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false, wants: false, needs: true }), 'want');
-  assert.equal(halfReason({ asked: 5, met: 5, hates: 1, happy: false, wants: true, needs: true }), 'hate');
-  assert.equal(halfReason({ asked: 5, met: 4, hates: 0, happy: false }), 'needwant', 'older filings');
-  assert.equal(halfReason({ asked: 5, met: 5, hates: 0, happy: true }), null);
+  renderResidentDetail(full, record('o2', 'common', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+8 Bricks', cut: false, happiness: null, perks: [], supply: null } });
+  assert.ok(!full.querySelector('.resident-rent').classList.contains('is-cut'));
+  assert.equal(full.querySelector('.happy-lines'), null);
+  const card = cardsOf([record('o1', 'rare', 1001)], () => ({ rent: '+10 Bricks', cut: true, perks: [] }))[0];
+  assert.equal(card.querySelector('.card-rent').textContent, COPY.residentRent.replace('{rent}', '+10 Bricks'), 'the actual rent, no percent on the card');
 });
 
 // Ken, Run T6C: an equipped resident keeps the clothing their card shows (the Rare finish, an Exotic's design)

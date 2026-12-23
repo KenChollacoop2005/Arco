@@ -1,4 +1,4 @@
-import { PIECE_ID_BASE, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES, SERVICE_CATEGORIES } from '../config.js';
+import { PIECE_ID_BASE, RENT_FULL_PERCENT, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES, SERVICE_CATEGORIES } from '../config.js';
 import { residentCapacity, FAMILIES } from '../core/catalog.js';
 import { unitsText } from '../core/residents.js';
 import { needsPorts } from '../core/portmigrate.js';
@@ -10,7 +10,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planServiceRent, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
-  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem, workingAmenities,
+  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem, workingAmenities, paidPercent,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
@@ -32,6 +32,8 @@ import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js
 import { isPlot } from '../core/plots.js';
 import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
+import { happinessScore } from '../core/happyscore.js';
+import { happyLines } from './happylines.js';
 import { unfiledKeys, homePiece } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
 import { cardFacts, amenityInfo, pieceLines as functionLines } from './functiontext.js';
@@ -139,8 +141,8 @@ export function setupArcology(app, hooks) {
   };
   // A dream met now that the last filing did not count; it takes effect at the next filing
   const dreamPending = (record) => dreamMet(record) && !!data && !(data.arcology.dreamsMet || []).includes(record.id);
-  // Rent terms: rarity, half while unhappy at the last filing, perk rent from the effects, the dream bonus
-  const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), half: !!data && (data.arcology.halfRent || []).includes(record.id), perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null, dream: dreamMet(record) });
+  // Rent terms: rarity, the last filing's score, perk rent from the effects, the dream bonus
+  const payerOf = (record, effects = null) => ({ rarity: rarityOf(record), score: data ? (data.arcology.scores || {})[record.id] ?? null : null, perk: (residentByKey(record.id) || {}).perk || null, mods: effects && effects.residents[record.id] ? effects.residents[record.id].rent : null, dream: dreamMet(record) });
   // Service rent of the plan on show, by plan id; supplied reads the live flows through the id maps
   function servicesFor(records = hooks.residents.list()) {
     const { plan, fromLayout, toLayout } = effectsFor(records);
@@ -164,18 +166,25 @@ export function setupArcology(app, hooks) {
     return perks > 0 ? { ...withRent, perks, total: withRent.total + perks } : withRent;
   };
   // The card shows the whole rent, dream bonus in; the breakdown lists the bonus on its own line
-  // marked: the breakdown says half after the figure; cards show it on the panel instead
+  // marked: the breakdown adds the percent after the figure when it is not full rent
   const rentText = (record, effects, { withDream = false, marked = true } = {}) => {
     if (!served(record)) return COPY.arcologyNoRentYet;
     const payer = payerOf(record, effects);
-    const text = `+${bricksText(withDream ? payerRent(payer) : rentOf(payer.rarity, payer))}`;
-    return payer.half && marked ? fill(COPY.arcologyHalfRent, { rent: text }) : text;
+    const text = `+${bricksText(withDream ? payerRent(payer) : rentOf(payer.rarity, { ...payer, dream: false }))}`;
+    const percent = Math.round(paidPercent(payer.score));
+    return marked && percent !== RENT_FULL_PERCENT ? fill(COPY.arcologyRentPercent, { rent: text, percent }) : text;
   };
-  // Why a resident is on half rent, from the last filing; null when they pay in full
-  const halfText = (record) => {
-    if (!served(record) || !payerOf(record).half) return null;
-    const why = (data.arcology.halfWhy || {})[record.id];
-    return COPY.halfRentWhy[why] || COPY.halfRentWhy.unknown;
+  // Happiness now with its lines, and the rent percent the last filing set
+  const happinessOf = (record) => {
+    const graded = record.home === null ? null : happinessScore(hooks.residents.evaluation(record.id));
+    if (!graded) return null;
+    const paid = paidPercent(payerOf(record).score);
+    const pieceName = (id) => {
+      const instance = modulesNow().find((item) => item.id === id);
+      return instance ? FAMILIES[instance.family].label : String(id);
+    };
+    const nameOf = (key) => (residentByKey(key) || { record: { name: key } }).record.name;
+    return { graded, paid, lines: happyLines(graded, paid, { nameOf, pieceName }) };
   };
   // Tray card and drawer extras: rent while housed here, perk ids; effects once per resident list
   let cardEffects = { list: null, effects: null, services: null };
@@ -205,7 +214,7 @@ export function setupArcology(app, hooks) {
       return shown ? { id: perk.id, values: shown.values, active: shown.active, reason: shown.reason, note: noteOf(shown) } : { id: perk.id, values: perk.values, active: false, reason: 'not-deployed' };
     });
     const extra = live.filter((perk) => !rolled.some((item) => item.id === perk.id)).map((perk) => ({ id: perk.id, values: perk.values, active: perk.active, reason: perk.reason, note: noteOf(perk) }));
-    return { servedBy: record.home !== null ? servedByOf(record) : [], rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, half: record.home !== null ? halfText(record) : null, perks: [...rolled, ...extra], supply: supplyOf(record), dreamPending: dreamPending(record) };
+    return { servedBy: record.home !== null ? servedByOf(record) : [], rent: record.home !== null ? rentText(record, cardEffects.effects, { withDream: true, marked: false }) : null, happiness: happinessOf(record), cut: record.home !== null && served(record) && paidPercent(payerOf(record).score) < RENT_FULL_PERCENT, perks: [...rolled, ...extra], supply: supplyOf(record), dreamPending: dreamPending(record) };
   }
   // Perks of a resident housed in the stored plan, judged as the Arcology judges them; null when not housed or not loaded
   let storedPerks = { text: null, effects: null };
@@ -534,7 +543,7 @@ export function setupArcology(app, hooks) {
     row(COPY.arcologyBase, bricksText(cap.base));
     for (const record of records) {
       row(fill(COPY.arcologyRentLine, { name: record.name }), rentText(record, effects));
-      if (payerOf(record).half) rows.lastChild.title = COPY.arcologyHalfRentNote;
+      rows.lastChild.title = COPY.arcologyRentNote;
       if (served(record) && dreamMet(record)) row(fill(COPY.arcologyDreamRentLine, { name: record.name }), `+${bricksText(dreamRentOf(rarityOf(record)))}`);
     }
     row(COPY.bricksServices, `+${bricksText(cap.services || 0)}`);

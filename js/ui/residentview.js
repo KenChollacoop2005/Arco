@@ -1,5 +1,5 @@
 import { COPY } from './copy.js';
-import { HAPPY_SEGMENTS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS, CABLE_CLUTTER_CELLS, SERVICE_CATEGORIES } from '../config.js';
+import { HAPPY_SEGMENTS, HAPPY_SCORE_START, HAPPY_BONUS_PIPS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS, CABLE_CLUTTER_CELLS, SERVICE_CATEGORIES } from '../config.js';
 import { COMMUNITY_NEIGHBOURS, unitsText } from '../core/residents.js';
 import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
@@ -170,15 +170,26 @@ export function renderPerkCards(list, rows, { onPress }) {
   if (rows.length === 0) list.append(node('li', 'hint', COPY.perksViewEmpty));
 }
 
-// Segmented happiness meter
-export function meter(evaluation) {
+const PIP_FULL = 100; // a pip's fill, in percent
+
+// Happiness meter; graded: score pips, part filled, gold past 5
+export function meter(evaluation, graded = null) {
   const state = happiness(evaluation);
-  const bar = node('span', `meter${state.placed ? '' : ' is-idle'}${state.happy ? ' is-happy' : ''}`);
+  const bonus = graded && graded.score > HAPPY_SCORE_START ? HAPPY_BONUS_PIPS : 0;
+  const bar = node('span', `meter${state.placed ? '' : ' is-idle'}${state.happy ? ' is-happy' : ''}${graded ? ' is-score' : ''}${bonus ? ' has-bonus' : ''}`);
   bar.setAttribute('role', 'meter');
   bar.setAttribute('aria-valuemin', '0');
-  bar.setAttribute('aria-valuemax', String(HAPPY_SEGMENTS));
-  bar.setAttribute('aria-valuenow', String(state.segments));
-  for (let index = 0; index < HAPPY_SEGMENTS; index++) bar.append(node('span', index < state.segments ? 'is-on' : ''));
+  bar.setAttribute('aria-valuemax', String(graded ? HAPPY_SCORE_START + bonus : HAPPY_SEGMENTS));
+  bar.setAttribute('aria-valuenow', String(graded ? graded.score : state.segments));
+  if (!graded) {
+    for (let index = 0; index < HAPPY_SEGMENTS; index++) bar.append(node('span', index < state.segments ? 'is-on' : ''));
+    return bar;
+  }
+  for (let index = 0; index < HAPPY_SCORE_START + bonus; index++) {
+    const pip = node('span', index < HAPPY_SCORE_START ? '' : 'is-bonus');
+    pip.style.setProperty('--fill', `${Math.max(0, Math.min(1, graded.score - index)) * PIP_FULL}%`);
+    bar.append(pip);
+  }
   return bar;
 }
 
@@ -339,10 +350,18 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   title.append(tag);
   const where = home ? `${FAMILIES[home.family].label}, ${COPY.residentLevel.toLowerCase()} ${home.z}` : COPY.residentNotPlaced;
   if (!stored) title.append(node('p', 'resident-where', where));
-  if (!stored) title.append(meter(placed ? evaluation : null));
-  // Half rent in the warning colour, with why on the line under it
-  if (extra && extra.rent) title.append(node('p', `resident-rent${extra.half ? ' is-half' : ''}`, fill(COPY.residentRent, { rent: extra.rent })));
-  if (extra && extra.rent && extra.half) title.append(node('p', 'resident-half-why', fill(COPY.halfRentLine, { why: extra.half })));
+  // Arcology: the score meter, its breakdown on hover and under the rent
+  const graded = placed && extra && extra.happiness ? extra.happiness : null;
+  const bar = meter(placed ? evaluation : null, graded ? graded.graded : null);
+  if (graded) bar.title = graded.lines.join('\n');
+  if (!stored) title.append(bar);
+  // Rent below full in the warning colour
+  if (extra && extra.rent) title.append(node('p', `resident-rent${extra.cut ? ' is-cut' : ''}`, fill(COPY.residentRent, { rent: extra.rent })));
+  if (graded) {
+    const lines = node('ul', 'happy-lines');
+    for (const line of graded.lines) lines.append(node('li', '', line));
+    title.append(lines);
+  }
   if (prefersOf(record)) title.append(preferenceLine(prefersOf(record)));
   head.append(image, title);
   body.append(head);

@@ -12,9 +12,11 @@ const show = (pop, id) => {
   return pop.body;
 };
 
-test('How the Arcology works: the perks card follows filing; plain half rent line; no price table on pieces', () => {
+test('How the Arcology works: the perks card follows filing; graded rent line; no price table on pieces', () => {
   assert.deepEqual(ARCOLOGY_HELP_CARDS, ['residents', 'bricks', 'pieces', 'supply', 'filing', 'perks', 'skins']);
-  assert.ok(COPY.arcologyHelpCards.residents.text.includes('Unhappy residents pay half rent until a filing finds them happy.'));
+  // Ken, Run M6: the graded rule replaces the half rent line
+  assert.ok(COPY.arcologyHelpCards.residents.text.includes('each point under 5 takes 15% off (never below half)'));
+  assert.ok(!COPY.arcologyHelpCards.residents.text.includes('half rent'));
   const pop = openArcologyHelp();
   assert.equal(show(pop, 'pieces').querySelector('.arcology-help-table'), null, 'no price table');
   assert.ok(COPY.arcologyHelpCards.pieces.text.includes('Every tray card shows its price.'));

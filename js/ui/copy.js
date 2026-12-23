@@ -737,7 +737,7 @@ export const COPY = {
   // Arcology (Run F3), all draft
   arcologyHelpKicker: 'How the Arcology works',
   arcologyHelpCards: {
-    residents: { title: 'Residents pay rent', text: 'Move residents from your Collection into homes. Each one housed pays rent in Bricks, more for rarer residents. Unhappy residents pay half rent until a filing finds them happy.' },
+    residents: { title: 'Residents pay rent', text: 'Move residents from your Collection into homes. Each one housed pays rent in Bricks, more for rarer residents. Rent follows happiness at the last filing: everyone starts at 5, each unmet want or hate takes 1 off and boosts add theirs. At 5 they pay full rent, each point under 5 takes 15% off (never below half), and points over 5 add up to 25% more.' }, // draft (Run M6)
     bricks: { title: 'Bricks', text: 'Bricks are space to build, not money. You start with {base}, rent adds more, and nothing piles up over time. Every piece uses Bricks while it stands, by its size in cells. Homes use 3 more for each resident they hold.' },
     pieces: { title: 'Owned and basic pieces', text: `Basic pieces are always there and always cost the same. Each one looks a little different where it stands, but never gains ports. Pieces from ${DELIVERIES} are yours, and the rarer they are, the more they cost. Every tray card shows its price.` },
     supply: { title: 'The Core and supply', text: 'The Core in the middle of your plinth is fixed, fed by the pump and solar panels at the east edge. Its water and power ports face them, and the space in front of them stays clear. It gives enough water and power for {coreSlots} residents. Each home needs 1 of each for every resident it holds, sent along the lines you draw. A home that gets less counts as having none. For more, place a water main or generator room ({sourceBricks} Bricks, enough for {sourceSlots} residents each), each with three outlets, and draw a line to it. A water main sits only on the plinth; its water needs a pump to climb. A scrappy solar panel or water catcher is cheap, gives 1 and has one outlet.' },
@@ -950,10 +950,16 @@ export const COPY = {
   },
   arcologyOwnedPrice: '{perCell} a cell',
   arcologyOwnedPriceBase: '{base} plus {perCell} a cell',
-  arcologyHalfRent: '{rent}, half',
-  halfRentLine: 'Half rent: {why}', // draft: under a halved rent in the resident panel
-  halfRentWhy: { need: 'water or power was short at the last filing', want: 'a want was not met at the last filing', needwant: 'a need or want was not met at the last filing', hate: 'something they hate was near at the last filing', dream: 'their dream was not met at the last filing', unknown: 'unhappy at the last filing' }, // draft: why rent is halved, from the last filing
-  arcologyHalfRentNote: 'Unhappy at the last filing, so half rent until a filing finds them happy',
+  arcologyRentPercent: '{rent}, {percent}%', // draft: a ledger rent line below or above full rent (Run M6)
+  arcologyRentNote: 'Rent follows happiness at the last filing. A score of 5 pays full rent, each point under 5 takes 15% off (never below half), and points over 5 add up to 25% more.', // draft (Run M6)
+  happyWant: 'Wants {trait}: {points}', // draft: happiness breakdown lines (Run M6)
+  happyHate: 'Hates {trait}: {points}', // draft
+  happyBoost: '{source} ({by}): {points}', // draft
+  happyBoostOwn: '{source}: {points}', // draft
+  happyLike: 'Grown {crop} nearby: {points}', // draft
+  happyScore: 'Happiness: {score}', // draft
+  happyRent: 'Rent: {percent}%', // draft
+  happyRentPaid: 'Paying {percent}% until the next filing', // draft
   arcologyNoBricks: 'Needs {cost}, {spare} spare',
   arcologyOwnedEmpty: `No owned pieces yet. Open a ${DELIVERY} in the Collection.`,
   arcologyOverdrawn: 'Bricks are below 0. Get back to 0 or more to file.', // draft

@@ -43,7 +43,7 @@ export const emptyTestPlan = () => ({ pieces: [], residents: {}, wires: emptyWir
 // The Arcology as the server would send it: every crop known, no residents, no filing
 export function testArcology(now = Date.now()) {
   return {
-    arcology: { seed: MODULE_TEST_SEED, draft: emptyTestPlan(), filed: null, filedAt: null, helpSeen: true, wantsMet: [], halfRent: [] },
+    arcology: { seed: MODULE_TEST_SEED, draft: emptyTestPlan(), filed: null, filedAt: null, helpSeen: true, wantsMet: [], scores: {} },
     pieces: testPieces(),
     residents: [],
     crops: { found: CROP_IDS.filter((crop) => !isStarter(crop)).map((crop) => ({ crop, at: now })), tries: {} },
