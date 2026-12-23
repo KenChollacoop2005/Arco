@@ -19,7 +19,7 @@ import { prewire, keepPassing } from './prewire.js';
 import { computeEffects, homeFits } from './perkeffects.js';
 import { attachFx, isScrappy, isMidSource, basicSourceId, isScrapLamp } from './fx.js';
 import { specialOf } from './specials.js';
-import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity, rollEntrance, rollModifier, rollExtraNeeds, isSignature, calmIds } from './modfunctions.js';
+import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCapacity, rollEntrance, rollModifier, rollExtraNeeds, isSignature, calmIds, lightIds } from './modfunctions.js';
 import { SV_WATER, SV_POWER, SV_RELAY, SV_SOURCE, variantMounts } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 import { cleanConditions } from './gardenbook.js';
@@ -212,7 +212,7 @@ export function planServiceRent(plan, groups, deployed, supplied = () => false) 
   const info = pieceInfo(plan, groups);
   const homes = deployed.filter((key) => byId.has(plan.residents[key])).map((key) => ({ key, at: byId.get(plan.residents[key]) }));
   const amenities = modules.filter((instance) => info(instance.id).owned && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: info(instance.id).rarity, fn: info(instance.id).fn || null, extra: info(instance.id).extra || [], mod: info(instance.id).mod || null }));
-  return assignServices({ amenities, homes, modules, supplied, calm: calmIds(modules, (id) => info(id).fn) });
+  return assignServices({ amenities, homes, modules, supplied, calm: calmIds(modules, (id) => info(id).fn), lights: lightIds(modules, (id) => info(id).fn) });
 }
 
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}

@@ -199,6 +199,9 @@ export function workingReason(instance, rarity, ctx, extra = [], mod = null, fn 
 // Any module of these families within cells
 const near = (instance, modules, families, cells) => modules.some((other) => other.id !== instance.id && families.includes(other.family) && cellDistance(instance, other) <= cells);
 
+// A light family, or a piece whose function or trait counts as a light (ctx.lights), within cells
+const lightNear = (instance, ctx, cells) => ctx.modules.some((other) => other.id !== instance.id && (LIGHT_FAMILIES.includes(other.family) || (!!ctx.lights && ctx.lights.has(other.id))) && cellDistance(instance, other) <= cells);
+
 // Every requirement an amenity misses, its family's first, then its extras
 export function missingNeeds(instance, rarity, ctx, extra = [], mod = null, fn = null) {
   return amenityNeeds(instance.family, extra).filter((need) => {
@@ -208,7 +211,7 @@ export function missingNeeds(instance, rarity, ctx, extra = [], mod = null, fn =
     if (need === 'open') return somethingAbove(instance, ctx.modules);
     if (need === 'quiet') return near(instance, ctx.modules.filter((other) => !(ctx.calm && ctx.calm.has(other.id))), INDUSTRY_FAMILIES, EXTRA_NEED_CELLS.quiet);
     if (need === 'farm') return !near(instance, ctx.modules, SERVICE_FARM_FAMILIES, EXTRA_NEED_CELLS.farm);
-    if (need === 'lit') return !near(instance, ctx.modules, LIGHT_FAMILIES, EXTRA_NEED_CELLS.lit);
+    if (need === 'lit') return !lightNear(instance, ctx, EXTRA_NEED_CELLS.lit);
     if (need === 'high') return instance.z + 1 < EXTRA_NEED_HIGH_FLOOR;
     if (need === 'walk') return instance.z !== 0 && !ctx.modules.some((other) => WALK_FAMILIES.includes(other.family) && touches(instance, other));
     if (need.startsWith(`${NEXT_TO}:`)) {
@@ -239,18 +242,18 @@ function somethingAbove(instance, modules) {
 }
 
 // Ids of amenities working on every requirement but nextto, the ones a nextto requirement counts
-export function workingIds({ amenities, homes, modules, supplied = () => false, calm = new Set() }) {
-  const ctx = { modules, homes, supplied, working: null, calm };
+export function workingIds({ amenities, homes, modules, supplied = () => false, calm = new Set(), lights = new Set() }) {
+  const ctx = { modules, homes, supplied, working: null, calm, lights };
   return new Set(amenities.filter(({ instance, rarity, extra = [], mod = null, fn = null }) => missingNeeds(instance, rarity, ctx, extra.filter((need) => !need.startsWith(`${NEXT_TO}:`)), mod, fn).length === 0).map(({ instance }) => instance.id));
 }
 
 // Who each working amenity serves: by category, oldest amenity first, nearest residents first
 // amenities: [{instance, rarity, fn, extra, mod}] in placement order; homes: [{key, at}]; supplied(id, need)
 // Returns {amenities: {id: {category, served, capacity, rent, reason}}, residents: {key: {category: id}}, rent}
-export function assignServices({ amenities, homes, modules, supplied = () => false, calm = new Set() }) {
+export function assignServices({ amenities, homes, modules, supplied = () => false, calm = new Set(), lights = new Set() }) {
   const out = { amenities: {}, residents: {}, rent: 0 };
   const taken = new Map(Object.keys(SERVICE_CATEGORIES).map((category) => [category, new Set()]));
-  const ctx = { modules, homes, supplied, calm, working: workingIds({ amenities, homes, modules, supplied, calm }) };
+  const ctx = { modules, homes, supplied, calm, lights, working: workingIds({ amenities, homes, modules, supplied, calm, lights }) };
   for (const { instance, rarity, fn, extra = [], mod = null } of amenities) {
     const category = serviceCategory(instance.family);
     if (!category) continue;
@@ -296,4 +299,7 @@ export function signatureCapacity(instance, fn, rarity, modules, amenities = [])
 }
 
 // Ids of pieces whose trait keeps them from counting as industry; fnOf(id) gives a piece's function
+// Functions and traits that give a light: the Lamp and every trait with a lit reach
+export const LIGHT_FUNCTIONS = Object.keys(MODULE_FUNCTIONS).filter((fn) => fn === 'lamp' || MODULE_FUNCTIONS[fn].lit !== undefined);
+export const lightIds = (modules, fnOf) => new Set(modules.filter((instance) => LIGHT_FUNCTIONS.includes(fnOf(instance.id))).map((instance) => instance.id));
 export const calmIds = (modules, fnOf) => new Set(modules.filter((instance) => SIGNATURE_CALM.includes(fnOf(instance.id))).map((instance) => instance.id));

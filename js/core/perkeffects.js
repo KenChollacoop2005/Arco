@@ -8,7 +8,7 @@ import { instanceCells } from './grid.js';
 import { boostedValues, luckTotal, wholeOf } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
-import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds } from './modfunctions.js';
+import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds, lightIds } from './modfunctions.js';
 import { cellDistance } from './residents.js';
 
 const PERCENT = 100; // perk shares are stored in percent
@@ -158,7 +158,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   const homesNow = deployed.map((resident) => ({ key: resident.key, at: resident.at }));
   const amenityList = modules.filter((instance) => (info(instance.id) || {}).fn !== undefined && serviceCategory(instance.family)).map((instance) => ({ instance, rarity: (info(instance.id) || {}).rarity, fn: out.functions[instance.id] || null, extra: (info(instance.id) || {}).extra || [], mod: (info(instance.id) || {}).mod || null }));
   const calm = arcology ? calmIds(modules, (id) => out.functions[id]) : new Set();
-  const servedNow = arcology && amenityList.length > 0 ? assignServices({ amenities: amenityList, homes: homesNow, modules, supplied: () => true, calm }) : null;
+  const servedNow = arcology && amenityList.length > 0 ? assignServices({ amenities: amenityList, homes: homesNow, modules, supplied: () => true, calm, lights: lightIds(modules, (id) => out.functions[id]) }) : null;
   const servedOf = (instance) => (servedNow && servedNow.amenities[instance.id] ? servedNow.amenities[instance.id].served : []);
   // Arcology: amenities working on geometry, with their category, range and supply needs, for named amenity wants
   out.standIns = servedNow ? Object.entries(servedNow.amenities).filter(([, entry]) => !entry.reason).map(([id, entry]) => ({ id: Number(id), category: entry.category, range: entry.range, supply: supplyNeeds(entry.family, entry.extra) })) : [];
