@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { unstable_dev } from 'wrangler';
 import { verifyRow, updateSql } from '../../tools/verify-scores.js';
 import { badgeSql } from '../../tools/grant-badge.js';
+import { signatureChoices } from '../../js/core/playersign.js';
 const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests start empty
 
 const SERVER = fileURLToPath(new URL('..', import.meta.url)); // wrangler project
@@ -152,6 +153,26 @@ test('a Daily result is filed only on the account that owns the session', async 
   assert.equal(otherBoard.body.mine.username, 'other_m3');
   assert.equal(otherBoard.body.mine.percent, percentOf(40));
   assert.equal((await submitPar('ranked', owner.token)).status, 201, 'the owner can still file their own');
+});
+
+test('a signature is picked once; every account but #000-002 is asked until it picks', async () => {
+  await startWorker('signing', {});
+  const first = (await signUp('signing', 'Sign_One')).body;
+  const keeper = (await signUp('signing', 'KenSign')).body;
+  assert.equal(keeper.user.playerId, '#000-002');
+  assert.equal(first.user.signPrompt, true, 'a new account picks right away');
+  assert.equal(keeper.user.signPrompt, false, '#000-002 keeps the first signature');
+  assert.equal((await call('signing', 'GET', '/me', { token: first.token })).body.user.signPrompt, true, 'asked again at the next sign in');
+  const [choice] = signatureChoices('Sign_One', 3);
+  assert.equal((await call('signing', 'POST', '/account/signature', { token: first.token, body: { signature: { ...choice, n: 'Someone Else' } } })).body.error, 'bad-signature');
+  assert.equal((await call('signing', 'POST', '/account/signature', { token: keeper.token, body: { signature: signatureChoices('KenSign', 1)[0] } })).body.error, 'signature-kept');
+  const saved = await call('signing', 'POST', '/account/signature', { token: first.token, body: { signature: choice } });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.user.signature, choice);
+  assert.equal(saved.body.user.signPrompt, false);
+  const again = await call('signing', 'POST', '/account/signature', { token: first.token, body: { signature: signatureChoices('Sign_One', 4)[1] } });
+  assert.equal(again.body.error, 'signature-kept', 'kept for good');
+  assert.deepEqual((await call('signing', 'GET', '/me', { token: first.token })).body.user.signature, choice);
 });
 
 test('the leaderboard ranks by percent, ties to the earlier result, and shows your own rank', async () => {

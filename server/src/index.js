@@ -23,6 +23,7 @@ import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, bad
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
 import { PUZZLE_BASE_HEADER } from '../../js/config.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
+import { cleanChoice, needsSignature } from '../../js/core/playersign.js';
 import { easternDate, dailyId, parsePuzzle, rankedDailyDate, easternMidnightAfter } from '../../js/core/daily.js';
 
 const DUMMY_SALT = '00000000000000000000000000000000'; // hashed for unknown names, keeps timing even
@@ -69,7 +70,7 @@ function pepperOf(env) {
 }
 
 // Public view of a user row
-const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen, settings: settingsOf(row.settings) });
+const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen, settings: settingsOf(row.settings), signature: row.signature ? JSON.parse(row.signature) : null, signPrompt: needsSignature(row) });
 
 // Ticket to make a first recovery code
 const recoveryOffer = async (row, pepper) => (row.recovery_hash ? {} : { recoveryTicket: await passwordTicket(row, Date.now() + PASSWORD_TICKET_MS, pepper) });
@@ -289,6 +290,18 @@ async function saveSettings(request, env) {
   const current = await env.DB.prepare('SELECT settings FROM users WHERE id = ?1').bind(user.id).first();
   const next = { ...settingsOf(current && current.settings), ...settings };
   const row = await env.DB.prepare('UPDATE users SET settings = ?1 WHERE id = ?2 RETURNING *').bind(JSON.stringify(next), user.id).first();
+  return { status: 200, body: { user: userView(row) } };
+}
+
+// The player's signature, picked once and kept for good
+async function saveSignature(request, env) {
+  const user = await needUser(request, env);
+  const { signature } = await readBody(request);
+  const choice = cleanChoice(signature, user.username);
+  if (!choice) return { status: 400, body: { error: 'bad-signature' } };
+  if (!needsSignature(user)) return { status: 409, body: { error: 'signature-kept' } };
+  const row = await env.DB.prepare('UPDATE users SET signature = ?1 WHERE id = ?2 AND signature IS NULL RETURNING *').bind(JSON.stringify(choice), user.id).first();
+  if (!row) return { status: 409, body: { error: 'signature-kept' } };
   return { status: 200, body: { user: userView(row) } };
 }
 
@@ -856,6 +869,7 @@ const ROUTES = {
   'POST /feedback': sendFeedback,
   'POST /account/tutorial': tutorialSeen,
   'POST /account/settings': saveSettings,
+  'POST /account/signature': saveSignature,
   'POST /account/showcase': setShowcase,
   'POST /account/avatar': setAvatar,
   'GET /sync': syncRead,

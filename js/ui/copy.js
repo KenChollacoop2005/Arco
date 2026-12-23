@@ -694,6 +694,16 @@ export const COPY = {
   boardsPlayer: 'Player',
   settingsDanger: 'Danger zone',
   settingsSignedOut: 'Sign in to change your name, password and account.',
+  // Player signature pick (draft for Ken)
+  signKicker: 'Signature',
+  signTitle: 'Pick your signature',
+  signText: 'You sign every form with it.',
+  signCardLabel: 'Use this signature',
+  signReroll: 'Reroll',
+  signConfirm: 'Confirm',
+  signBack: 'Back',
+  signWarning: "This signature is yours for good. You can't change it later.",
+  signFailed: 'Your signature did not save. Try again.',
   // Recovery codes (draft for Ken)
   recoveryKicker: 'Recovery code',
   recoveryTitle: 'Your recovery code',

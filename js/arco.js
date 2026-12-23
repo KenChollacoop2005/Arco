@@ -45,6 +45,7 @@ import { withLooks, savedLook } from './core/basiclooks.js';
 import { meshKey } from './core/amenityfit.js';
 import { setupSync } from './ui/sync.js';
 import { openApplication } from './ui/application.js';
+import { openSignaturePicker } from './ui/signpicker.js';
 import { avatarFigure } from './core/avatar.js';
 import { playMoveIn as playMoveInMoment } from './ui/movein.js';
 import { createMoveInView, MOVE_IN_MS, MOVE_IN_BUMP_MS } from './render/moveinview.js';
@@ -1500,7 +1501,7 @@ function openTenancy(reward, game = null, points = null, envelope = null) {
     hooks: {
       player: () => {
         const user = api.user();
-        return user ? { name: user.username, playerId: user.playerId } : null;
+        return user ? { name: user.username, playerId: user.playerId, signature: user.signature || null } : null;
       },
       portrait: (row) => residentPanel.portrait(puzzleRecord(row.id) || { looks: row.looks, name: row.name, rarity: row.rarity }),
       async accept(id) {
@@ -1757,6 +1758,16 @@ api.onChange((user) => {
   }
 });
 query('#wordmarkButton').addEventListener('click', () => goTo('title'));
+
+// A player without a picked signature picks one: right after sign up, or at the next sign in
+let signing = false;
+api.onChange((user) => {
+  if (!user || !user.signPrompt || signing) return;
+  signing = true;
+  openSignaturePicker({ username: user.username, save: (choice) => api.saveSignature(choice) }).finally(() => {
+    signing = false;
+  });
+});
 
 // One switch for every screen: the old one is unloaded first, then the target loads its own state
 function goTo(screen) {

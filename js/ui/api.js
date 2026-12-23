@@ -145,6 +145,12 @@ export function createApi(storage, base = apiBase(), puzzleBase = base === API_B
       if (result.ok && session) write({ ...session, user: result.data.user });
       return result;
     },
+    // The player's signature, picked once
+    async saveSignature(signature) {
+      const result = await request('POST', '/account/signature', { signature });
+      if (result.ok && session) write({ ...session, user: result.data.user });
+      return result;
+    },
     writeSync: (lists) => request('POST', '/sync', lists),
     // Owned items, rewards and Deliveries: the server rolls and stores; this only asks and shows
     owned: () => request('GET', '/owned'),

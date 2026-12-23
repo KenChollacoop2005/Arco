@@ -5,7 +5,7 @@ import { applicationRows, applicationTimeline, pickState, formNumber } from '../
 import { dailyNumber } from '../core/puzzleplay.js';
 import { formatPlayerId } from '../core/playerid.js';
 import { percentText, timesText } from './rewardsheet.js';
-import { playerSignature } from '../core/signature.js';
+import { playerMark } from '../core/playersign.js';
 import { later, pause } from './motionclock.js';
 import { openEnvelope, LEAD_MS } from './envelope.js';
 
@@ -90,7 +90,7 @@ function paperClip() {
 
 // The player's signature, written stroke by stroke unless still
 function signatureMark(player, written) {
-  const sign = playerSignature(player.name, player.playerId);
+  const sign = playerMark(player);
   const mark = svg('svg', { class: 'app-signature', viewBox: sign.box.join(' '), 'aria-hidden': 'true' });
   sign.strokes.forEach((d, index) => {
     const path = svg('path', { d, pathLength: 1 });
@@ -103,7 +103,7 @@ function signatureMark(player, written) {
 }
 
 // Tenancy Application pop-up: itemised lines, stamps, Sign here, the clipped Permit Delivery slip
-// hooks: player() {name, playerId}, portrait(row), accept(id), openDelivery(id, closeForm), moveIn(row) -> Promise, reducedMotion()
+// hooks: player() {name, playerId, signature}, portrait(row), accept(id), openDelivery(id, closeForm), moveIn(row) -> Promise, reducedMotion()
 // envelope: the flying rewards envelope from swoopEnvelope, opened into the form first
 export function openApplication(reward, { points = null, hooks, envelope = null }) {
   const rows = applicationRows(reward);

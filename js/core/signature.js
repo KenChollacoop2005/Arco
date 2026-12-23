@@ -68,7 +68,7 @@ const weighted = (rng, table) => {
 
 // One glyph: margins and strokes, baseline at 0, up negative
 const glyphCache = new Map();
-function glyph(font, char) {
+export function glyph(font, char) {
   const key = `${font}:${char}`;
   if (glyphCache.has(key)) return glyphCache.get(key);
   const code = char.charCodeAt(0);
@@ -186,7 +186,7 @@ export const scrawlSpan = (points) => Math.max(...points.map((point) => point[1]
 export { SCRAWL_MIN_SPAN };
 
 // Catmull-Rom points between the given ones
-function smooth(points) {
+export function smooth(points) {
   if (points.length < 3) return points;
   const out = [points[0]];
   for (let index = 0; index < points.length - 1; index++) {
@@ -202,7 +202,7 @@ function smooth(points) {
 }
 
 // Small loop drawn into a stroke's first point
-function loopInto(stroke, radius) {
+export function loopInto(stroke, radius) {
   const [x, y] = stroke[0];
   const loop = [];
   for (let step = 0; step < LOOP_STEPS; step++) {
