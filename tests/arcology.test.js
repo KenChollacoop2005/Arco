@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_STARTER_SPARE, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES, ARCOLOGY_UTILITY_PER_CELL,
   ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE,
@@ -259,6 +260,23 @@ test('verify tool: a stored filing re-scores to the claimed facts; an overstated
   assert.equal(bad.reason, 'facts-differ');
   assert.equal(verifyFiling({ ...row, facts: '{}' }, rows, []).verified, -1, 'missing claims');
   assert.equal(updateSql([{ userId: 5, verified: -1 }]), 'UPDATE arcologies SET verified = -1 WHERE user_id = 5;');
+});
+
+test('verify tool: a live filing with a piece past the Daily plinth scores on the Arcology plinth, and the plinth is put back', async () => {
+  const { verifyFiling, designsFrom, planReport } = await import('../tools/verify-arcology.js');
+  const { cellInPlinth } = await import('../js/core/grid.js');
+  const live = JSON.parse(readFileSync(new URL('./fixtures/arcology-player2.json', import.meta.url), 'utf8'));
+  const designs = designsFrom(live.designs);
+  // Studio 1012 stands at [-2, 5], off the Daily plinth
+  assert.equal(cellInPlinth(-2, 5), false);
+  const verdict = verifyFiling(live.arcology, live.residents, live.pieces, designs);
+  assert.equal(verdict.verified, 1, JSON.stringify(verdict.reason));
+  assert.equal(cellInPlinth(-2, 5), false, 'the Daily plinth is back');
+  const found = planReport({ seed: live.arcology.seed, planText: live.arcology.filed, factsText: live.arcology.facts, residentRows: live.residents, pieceRows: live.pieces, designs });
+  assert.equal(found.valid, true);
+  assert.equal(found.residents.length, 9);
+  assert.equal(found.used, 86);
+  assert.equal(found.capacity.services, 5);
 });
 
 test('starter fit: with shelter prices, ten players\' starters still leave at least 2 of the 20 Bricks spare', () => {

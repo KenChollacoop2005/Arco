@@ -10,7 +10,7 @@ import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js'
 import { makeThumb } from './collection.js';
 import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planServiceRent, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
-  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem,
+  planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem, workingAmenities,
 } from '../core/arcology.js';
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
@@ -35,7 +35,7 @@ import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys, homePiece } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
 import { cardFacts, amenityInfo, pieceLines as functionLines } from './functiontext.js';
-import { functionBricks, supplyNeeds, serviceCategory } from '../core/modfunctions.js';
+import { functionBricks, serviceCategory } from '../core/modfunctions.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
@@ -152,7 +152,7 @@ export function setupArcology(app, hooks) {
     };
     const services = planServiceRent(plan, groups, Object.keys(plan.residents), supplied);
     // Amenities with every supply need met, as the server takes them on File plans
-    const working = Object.entries(services.amenities).filter(([id, entry]) => supplyNeeds(entry.family, entry.extra).length > 0 && supplyNeeds(entry.family, entry.extra).every((need) => supplied(Number(id), need))).map(([id]) => Number(id));
+    const working = workingAmenities(services, supplied);
     return { services, working, fromLayout, toLayout };
   }
   const capacity = (records = hooks.residents.list()) => {

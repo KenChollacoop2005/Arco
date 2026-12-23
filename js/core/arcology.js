@@ -216,6 +216,9 @@ export function planServiceRent(plan, groups, deployed, supplied = () => false) 
   return assignServices({ amenities, homes, modules, supplied, calm: calmIds(modules, (id) => info(id).fn), lights: lightIds(modules, (id) => info(id).fn) });
 }
 
+// Amenity ids with every supply need met through their ports, as File plans sends them
+export const workingAmenities = (services, supplied) => Object.entries(services.amenities).filter(([id, entry]) => supplyNeeds(entry.family, entry.extra).length > 0 && supplyNeeds(entry.family, entry.extra).every((need) => supplied(Number(id), need))).map(([id]) => Number(id));
+
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
 export function planEffects(plan, groups, residents, previous = {}, { unlimited = false } = {}) {
   const modules = planModules(plan, groups);

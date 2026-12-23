@@ -1,7 +1,9 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec, coreCellOf, servedBy } from '../js/core/arcology.js';
+import { cleanPlan, arcologyPuzzle, planLayout, ownedGroups, residentKey, residentFacts, staysOn, effectsSpec, coreCellOf, servedBy, arcologyPlinth, planProblems, planServiceRent, workingAmenities, payerRent } from '../js/core/arcology.js';
+import { setPlinth, plinthSpec } from '../js/core/grid.js';
+import { livePlan, filingContext } from '../server/src/arcology.js';
 import { perksOfRow } from '../js/core/perks.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { happiness } from '../js/core/roster.js';
@@ -23,6 +25,17 @@ const parsed = (text) => {
     return null;
   }
 };
+
+// Work on the Arcology's wider plinth, as the game sets it, then put the plinth back
+export function onArcologyPlinth(work) {
+  const before = plinthSpec();
+  setPlinth(arcologyPlinth());
+  try {
+    return work();
+  } finally {
+    setPlinth(before);
+  }
+}
 
 // Saved designs by sync id, from collection rows
 export function designsFrom(rows) {
@@ -57,7 +70,7 @@ function scoreFiling(row, residentRows, pieceRows, designs, homes) {
   const owned = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, perks: perksOfRow(byKey.get(key)), notice: !!byKey.get(key).notice_at }]));
   const wantsMet = Object.entries(claims).filter(([, entry]) => entry && entry.wants === true).map(([key]) => key);
   const puzzle = arcologyPuzzle({ seed: row.seed, groups, residents, effects: effectsSpec(groups, owned, wantsMet), ...(coreCellOf(plan) ? { core: plan.core } : {}) });
-  const scored = scorePuzzleLayout(puzzle, planLayout(plan), { par: 0 });
+  const scored = onArcologyPlinth(() => scorePuzzleLayout(puzzle, planLayout(plan), { par: 0 }));
   if (!scored.valid) return { userId: row.user_id, verified: MISMATCH, reason: scored.problems[0], residents: [] };
   const report = scored.evaluations.map((evaluation) => {
     const scoredFacts = { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) };
@@ -70,6 +83,36 @@ function scoreFiling(row, residentRows, pieceRows, designs, homes) {
   });
   const wrong = report.find((entry) => !entry.same);
   return { userId: row.user_id, verified: wrong ? MISMATCH : MATCH, reason: wrong ? (wrong.owed ? 'notice-avoided' : 'facts-differ') : null, residents: report };
+}
+
+// One plan scored as the game scores it, with rent and capacity as the Worker counts them; read only
+// planText: a stored draft or filed plan; factsText: the last filing's facts; residentRows: live residents only
+export function planReport({ seed, planText, factsText = null, residentRows, pieceRows, designs = {} }) {
+  const live = new Set(residentRows.map((entry) => residentKey(entry.id)));
+  const plan = livePlan(planText, live);
+  if (!plan) return null;
+  const byKey = new Map(residentRows.map((entry) => [residentKey(entry.id), entry]));
+  const keys = Object.keys(plan.residents);
+  const residents = keys.map((key) => ({ ...parsed(byKey.get(key).data), id: key, homeFamily: puzzleHomeOf(byKey.get(key).home_family, byKey.get(key).seed) }));
+  const context = filingContext(plan, pieceRows, residentRows, designs, factsText);
+  const owned = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, perks: perksOfRow(byKey.get(key)), notice: !!byKey.get(key).notice_at }]));
+  const wantsMet = Object.entries(context.previous).filter(([, entry]) => entry && entry.wants === true).map(([key]) => key);
+  const puzzle = arcologyPuzzle({ seed, groups: context.groups, residents, effects: effectsSpec(context.groups, owned, wantsMet), ...(coreCellOf(plan) ? { core: plan.core } : {}) });
+  const cache = new Map();
+  const scored = onArcologyPlinth(() => scorePuzzleLayout(puzzle, planLayout(plan), { par: 0, cache }));
+  if (!scored.valid) return { valid: false, problems: scored.problems, residents: [] };
+  // Service flows from the scoring's own results, for the amenities File plans counts as working
+  const results = [...cache.values()].find((entry) => entry && entry.services && entry.analysis);
+  const supplied = (id, need) => !!results && ((results.services[need] || {}).consumers || {})[id]?.status === 'full';
+  const working = new Set(workingAmenities(planServiceRent(plan, context.groups, keys, supplied), supplied));
+  const served = new Set(scored.evaluations.filter(servedBy).map((evaluation) => evaluation.id));
+  const dreamed = new Set(scored.evaluations.filter((evaluation) => evaluation.dream && evaluation.dream.met).map((evaluation) => evaluation.id));
+  const checked = planProblems(plan, { ...context, served, dreamed, working });
+  const report = scored.evaluations.map((evaluation) => {
+    const payer = { ...context.residents[evaluation.id], mods: (checked.effects.residents[evaluation.id] || {}).rent || null, dream: dreamed.has(evaluation.id) };
+    return { key: evaluation.id, rarity: payer.rarity, home: evaluation.home, evaluation, meter: happiness(evaluation), payer, rent: served.has(evaluation.id) ? payerRent(payer) : 0 };
+  });
+  return { valid: true, problems: checked.problems, residents: report, capacity: checked.capacity, used: checked.used, working: [...working] };
 }
 
 // SQL that stores the verdicts
@@ -89,9 +132,32 @@ function d1(name, sql, where, persistTo, read = false) {
   return JSON.parse(start < 0 ? output : output.slice(start));
 }
 
+// Read only: every player's draft and filed plan, scored, with rent and capacity
+function report(where, persistTo) {
+  const select = `SELECT user_id, seed, draft, filed, facts FROM arcologies ORDER BY user_id;
+SELECT * FROM owned_residents WHERE status <> 'former';
+SELECT id, user_id, family, fp, rarity, seed FROM owned_pieces;
+SELECT user_id, item_id, data FROM sync_items WHERE kind = 'collection' AND deleted = 0;`;
+  const [rows, residents, pieces, designs] = d1('verify-arcology-report.sql', select, where, persistTo, true).map((part) => part.results);
+  const mine = (list, userId) => list.filter((entry) => entry.user_id === userId);
+  for (const row of rows) {
+    for (const which of ['filed', 'draft']) {
+      const found = planReport({ seed: row.seed, planText: row[which], factsText: row.facts, residentRows: mine(residents, row.user_id), pieceRows: mine(pieces, row.user_id), designs: designsFrom(mine(designs, row.user_id)) });
+      if (!found) continue;
+      if (!found.valid) {
+        console.log(`player ${row.user_id} ${which}: does not score (${found.problems.join(', ')})`);
+        continue;
+      }
+      console.log(`player ${row.user_id} ${which}: capacity ${found.capacity.total}, used ${found.used}${found.problems.length > 0 ? ', ' + found.problems.join(', ') : ''}`);
+      for (const entry of found.residents) console.log(`  ${entry.key} ${entry.rarity}: meter ${entry.meter.segments}, rent ${entry.rent}`);
+    }
+  }
+}
+
 function run() {
   const flags = new Set(process.argv.slice(2).filter((arg) => !arg.includes('=')));
   const where = flags.has('--local') ? '--local' : '--remote';
+  if (flags.has('--report')) return report(where, process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13));
   const filter = flags.has('--all') ? 'filed IS NOT NULL' : 'filed IS NOT NULL AND verified = 0';
   const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
   const select = `SELECT user_id, seed, filed, facts FROM arcologies WHERE ${filter} ORDER BY user_id;
