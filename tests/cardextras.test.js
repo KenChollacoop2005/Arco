@@ -20,6 +20,19 @@ const cardsOf = (records, extraOf) => {
   return list.children;
 };
 
+// Ken, Run M4: in the Arcology an unhoused resident's rent line reads Unhoused, muted
+test('Arcology cards show Unhoused in the rent line of a resident with no home', () => {
+  const list = document.createElement('ul');
+  const extraOf = (entry) => ({ rent: entry.home !== null ? '+8 Bricks' : null, perks: [] });
+  renderResidentCards(list, [record('o1', 'common', 1001), record('o2', 'common')], { evaluationOf: () => null, portrait: () => '', nameOf: (id) => id, onPress() {}, onDrag: null, extraOf, meterShown: false });
+  const [housed, unhoused] = list.children;
+  assert.equal(housed.querySelector('.card-rent').textContent, 'Rent +8 Bricks');
+  assert.ok(!housed.querySelector('.card-rent').className.includes('is-unhoused'));
+  assert.equal(unhoused.querySelector('.card-rent').textContent, COPY.residentUnhoused);
+  assert.ok(unhoused.querySelector('.card-rent').className.includes('is-unhoused'));
+  assert.match(css, /\.card-rent\.is-unhoused \{ opacity: 0\.7; \}/);
+});
+
 // Ken, Run F4E: no perk row on tray cards; a perk symbol ends the wants and hates icons, filled when active
 test('Arcology tray cards end their icon row with a perk symbol, filled when active, and show the rent of deployed residents only', () => {
   const extraOf = (entry) => ({ rent: entry.home !== null ? '+8 Bricks' : null, perks: [{ id: 'steady', values: { rent: 4 }, active: entry.home !== null, reason: entry.home !== null ? null : 'not-deployed' }] });

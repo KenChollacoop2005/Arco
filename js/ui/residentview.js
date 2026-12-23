@@ -209,8 +209,12 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     const perks = extra ? extra.perks : restingPerks(record);
     card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks));
     if (meterShown) card.append(meter(record.home === null ? null : evaluation));
-    // Fixed size: the rent line is always there, empty when there is none
-    if (rentShown && (!meterShown || (extra && extra.rent))) card.append(node('span', 'card-rent', extra && extra.rent ? fill(COPY.residentRent, { rent: extra.rent }) : ''));
+    // Fixed size: the rent line is always there; in the Arcology an unhoused resident's reads Unhoused, muted
+    if (rentShown && (!meterShown || (extra && extra.rent))) {
+      const rent = extra && extra.rent ? fill(COPY.residentRent, { rent: extra.rent }) : '';
+      const unhoused = !rent && !meterShown && record.home === null;
+      card.append(node('span', `card-rent${unhoused ? ' is-unhoused' : ''}`, unhoused ? COPY.residentUnhoused : rent));
+    }
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;

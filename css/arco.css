@@ -661,6 +661,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 .resident-card .trait-icons { flex-wrap: nowrap; min-width: 0; overflow: hidden; } /* one row of condition icons */
 .resident-card .trait-icon { flex: 0 1 14px; min-width: 8px; }
 .resident-card .card-rent { min-height: 1.3em; } /* fixed size: an empty rent line keeps its height */
+.resident-card .card-rent.is-unhoused { opacity: 0.7; } /* Unhoused in place of rent, muted */
 .trait-icons .trait-prefer { margin-left: auto; }
 .trait-icons .trait-perk ~ .trait-prefer { margin-left: 0; }
 .resident-name { overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }

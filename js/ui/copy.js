@@ -558,6 +558,7 @@ export const COPY = {
   applySkinBasic: '{name}: the selected one, or the first on your plinth', // draft: a basic piece choice; one piece wears it
   idPerks: 'Perks', // draft: label read out for the perk tags on the ID card front
   residentRent: 'Rent {rent}', // draft: a deployed Arcology resident's rent on their card
+  residentUnhoused: 'Unhoused', // draft: the rent line of an Arcology resident with no home
   arcologyNoRentYet: '0 until water and power are on', // draft: rent slot on a housed resident's card while a need is unmet
   puzzleSubmitBlocked: "Can't submit: {reason}", // draft: a locked Submit says which check fails
   puzzleScoring: 'Scoring.',
