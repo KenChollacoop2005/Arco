@@ -65,15 +65,15 @@ function alongSpots(length, wide) {
   return spots;
 }
 
-// Small sign flush on solid outward wall, story heads first, render only
-function wallSign(kit) {
+// Small sign flush on solid outward wall, story heads first, render only; skipSide: a face it may not use
+function wallSign(kit, skipSide = null) {
   const [wide, tall, out, into, below] = SIGN_MM;
   const tops = [];
   for (let story = 1; story <= kit.stories; story++) tops.push(story * STORY_MM - below);
   for (let story = 1; story <= kit.stories; story++) {
     for (let top = story * STORY_MM - below - SIGN_STEP_MM; top - tall >= (story - 1) * STORY_MM; top -= SIGN_STEP_MM) tops.push(top);
   }
-  for (const run of kit.facades) {
+  for (const run of kit.facades.filter((each) => each.side !== skipSide)) {
     for (const top of tops) {
       for (const middle of alongSpots(run.length, wide)) {
         if (!signSpot(kit, run, middle - wide / 2, middle + wide / 2, top - tall, top, into / 2, out / 2)) continue;
@@ -454,6 +454,8 @@ export function dressAmenity(kit) {
       if (KIND_DRESS[kind]) faceDress(kit, kind);
     }
     entranceAmenity(kit);
+    // A sign the entrance covered moves to another face; windows and portholes may stay dropped
+    if (kit.entrance && kit.entrance.signs > 0) wallSign(kit, kit.entrance.side);
   } finally {
     kit.add = add;
   }

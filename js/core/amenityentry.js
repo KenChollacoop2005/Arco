@@ -393,6 +393,10 @@ function onFace(run, bounds) {
 
 // Older face details the entrance overlaps are dropped, so nothing shows through a door; other faces keep theirs
 // Prints keep their body: outside a display build only drawn details go (Run M2)
+// Sign groups an entrance moves to another face instead of dropping; a toned group adds a step number
+const SIGN_GROUPS = ['signSocial'];
+const isSign = (group) => SIGN_GROUPS.some((sign) => group === sign || (String(group).startsWith(sign) && /^\d+$/.test(String(group).slice(sign.length))));
+
 export function clearEntrance(kit, run, before) {
   const entrance = kit.ops.slice(before).filter((op) => !op.cut).map((op) => shapeBounds(op.shape));
   if (entrance.length === 0) return 0;
@@ -406,9 +410,11 @@ export function clearEntrance(kit, run, before) {
     return !onFace(run, bounds) || !entrance.some((part) => overlaps(part, bounds, CLEAR_GAP_MM));
   });
   const dropped = older.length - kept.length;
+  const keptSet = new Set(kept);
+  const signs = older.filter((op, index) => !keptSet.has(op) && index < earlier && isSign(op.group)).length;
   if (dropped > 0) kit.ops.splice(0, before, ...kept);
   // Where the first entrance's parts start, and its face, for checks
-  kit.entrance = { from: earlier === Infinity ? kept.length : earlier - dropped, side: run.side, dropped: (kit.entrance ? kit.entrance.dropped : 0) + dropped };
+  kit.entrance = { from: earlier === Infinity ? kept.length : earlier - dropped, side: run.side, dropped: (kit.entrance ? kit.entrance.dropped : 0) + dropped, signs: (kit.entrance ? kit.entrance.signs || 0 : 0) + signs };
   return dropped;
 }
 

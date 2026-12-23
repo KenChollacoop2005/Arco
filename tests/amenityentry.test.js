@@ -99,3 +99,37 @@ test('every family: no older detail on the entrance face overlaps the entrance; 
   const { kit: before } = buildRecipe({ ...laundromat.variant, mask: 15 }, CONNECTOR_CLEARANCE_MM, { forms: true, ports: variantMounts(laundromat.variant), display: true });
   assert.ok(others(kit) >= others(before), 'the other faces keep theirs');
 });
+
+// Ken, Run M3: an entrance over a sign moves the sign to another face; prints never change
+test('a sign under an entrance moves to another face instead of going', async () => {
+  const { buildRecipe: build } = await import('../js/core/recipes.js');
+  const { FAMILIES: families, normalizeVariant: normal } = await import('../js/core/catalog.js');
+  const { AMENITY_KINDS } = await import('../js/core/amenities.js');
+  const { GROUPS: groups } = await import('../js/core/palette.js');
+  const { onEntranceFace, entryRun, shapeBounds } = await import('../js/core/amenityentry.js');
+  const isSign = (group) => /^signSocial\d*$/.test(group);
+  let moved = 0;
+  let checked = 0;
+  for (const kind of AMENITY_KINDS) {
+    const family = families[kind];
+    for (const fp of family.footprints) {
+      for (const mask of [15, 1, 8, 0]) {
+        for (const seed of [5, 11, 23]) {
+          const variant = normal({ family: kind, fp, h: family.maxStories, seed, mask, roof: false });
+          const dressed = build(variant, undefined, { dress: true });
+          const prints = (ops) => ops.filter((op) => groups[op.group] && groups[op.group][2] !== false);
+          assert.deepEqual(prints(dressed.ops), prints(build(variant).ops), `${kind} prints unchanged`);
+          const entrance = dressed.kit.entrance;
+          if (!entrance || !entrance.signs) continue;
+          checked++;
+          const run = entryRun(dressed.kit);
+          const signs = dressed.ops.filter((op) => isSign(op.group));
+          const elsewhere = signs.filter((op) => !onEntranceFace(run, shapeBounds(op.shape)));
+          if (elsewhere.length > 0) moved++;
+          else assert.ok(dressed.kit.facades.filter((each) => each.side !== run.side).length === 0, `${kind} ${fp} mask ${mask} seed ${seed}: a sign was dropped with other faces free`);
+        }
+      }
+    }
+  }
+  assert.ok(checked > 0 && moved > 0, `signs moved: ${moved} of ${checked}`);
+});
