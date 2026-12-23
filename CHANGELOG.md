@@ -2,6 +2,18 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.42 (Dec 23, 2026)
+
+- Each account on a shared device keeps its own Daily progress, results, saved designs, visitors and play settings. Things saved before this update go to the first account that signs in on that device.
+- Save skin saves the look the piece shows, so every basic piece can be saved, and a worn skin now shows on owned pieces that looked plain. The skin drawer says when a design can't fit or can't change a piece, and a deleted design comes off the pieces wearing it.
+- The Night clinic and other trait lights now count for amenities that need a light.
+- Trait symbols redrawn to read at card size. Build tray costs say "1 Brick" or "3 Bricks".
+- Each utility look has its own outline: twin poles, lamp clusters, wall brackets, risers, hoods, gantries, canopies, stacks, radiators, standpipes, frames, stepped roofs and hand pumps.
+- A sign covered by an amenity's entrance moves to another face.
+- Trait lines that were vague now give their number.
+- Four new traits for new pieces: Tea garden and Planter lip (a built-in planter box with 1 seed slot; the Planter lip's is always watered), Seed exchange (nearby planters and plots cost 1 Brick less) and Twin rotor (30% more power, noisy next door). Pieces you already own keep their traits.
+- Players pick a signature made from their username: 3 cards, Reroll as often as you like, and it is yours for good once confirmed.
+
 ## 0.4.41 (Dec 23, 2026)
 
 - Owned amenities and utilities can roll a signature trait for their family: 40% of Commons, 60% of Rares, 80% of Landmarks and every Exotic. Values grow with rarity. Every effect stays local, within a range or through ports.
