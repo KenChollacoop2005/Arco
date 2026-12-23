@@ -2,6 +2,16 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.41 (Dec 23, 2026)
+
+- Owned amenities and utilities can roll a signature trait for their family: 40% of Commons, 60% of Rares, 80% of Landmarks and every Exotic. Values grow with rarity. Every effect stays local, within a range or through ports.
+- Greywater, Condenser and Overflow pieces get a water source port of their own.
+- Floodlights, small pumps, power rooms, generator rooms, rain catchers and wells have three or four looks each, with no change to ports, size or stats. Some traits show on the piece.
+- Cards, the inspector and the Collection show the trait as a symbol with its words on hover.
+- The Community symbol's heads sit over their bodies, and two other symbols were re-centred.
+- Arcology tray cards for owned pieces now always show their picture and use the Collection card.
+- An amenity's entrance no longer sits on top of the windows, signs or portholes on its face; those make way and the other faces keep theirs.
+
 ## 0.4.40 (Dec 23, 2026)
 
 - The amenity inspector wraps long condition text instead of cutting it off. The Arcology's unfiled list only shows housed residents.
