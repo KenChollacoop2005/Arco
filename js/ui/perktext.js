@@ -1,6 +1,6 @@
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
-import { perkPosition, perkRange } from '../core/perks.js';
+import { perkPosition, perkRange, perkExtras } from '../core/perks.js';
 import { pickCounts } from './plural.js';
 
 const PERCENT = 100; // shares shown in percent
@@ -11,7 +11,7 @@ const numberText = (value) => String(Math.round(value * 100) / 100);
 export const perkName = (id) => COPY.perkNameOf[id] || id;
 
 // Upside line with its values filled in
-export const perkLine = (id, values) => fill(COPY.perkUp[id] || '', Object.fromEntries(Object.entries(values || {}).map(([stat, value]) => [stat, numberText(value)])));
+export const perkLine = (id, values, rarity) => fill(COPY.perkUp[id] || '', Object.fromEntries(Object.entries({ ...perkExtras(id, values || {}, rarity), ...(values || {}) }).map(([stat, value]) => [stat, numberText(value)])));
 
 export const perkDownside = (id) => COPY.perkDown[id] || '';
 

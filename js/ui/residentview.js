@@ -299,7 +299,7 @@ function traitLine(kind, trait, judged, nameOf, placed, index, pending = false) 
 }
 
 // Perk section: name, what it gives, what it needs or costs, and whether it is at work
-export function perkDetail(perks) {
+export function perkDetail(perks, rarity) {
   const section = node('section', 'perk-detail');
   section.append(node('h4', 'perk-detail-title', COPY.perkTitle));
   const list = node('ul', 'trait-list');
@@ -308,7 +308,7 @@ export function perkDetail(perks) {
     item.dataset.kind = 'perk';
     const name = perkName(perk.id);
     item.append(perkIcon(perk), node('span', 'trait-label', name), node('span', `chip ${perk.active ? 'chip-full' : 'chip-partial'}`, perk.active ? COPY.perkActive : COPY.perkOff));
-    const gives = perkLine(perk.id, perk.values);
+    const gives = perkLine(perk.id, perk.values, rarity);
     if (gives) item.append(node('p', 'perk-detail-gives', gives));
     const costs = perkDownside(perk.id);
     if (costs) item.append(node('p', 'perk-detail-costs', costs));
@@ -370,6 +370,6 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   if (record.dream) items.append(traitLine('dream', record.dream, placed ? evaluation.dream : {}, nameOf, placed, 0, !!extra && !!extra.dreamPending));
   body.append(items);
   const perks = extra ? extra.perks : restingPerks(record);
-  if (perks.length > 0) body.append(perkDetail(perks));
+  if (perks.length > 0) body.append(perkDetail(perks, rarityOf(record)));
   if (placed && evaluation.happy) body.append(node('p', 'resident-happy', COPY.residentHappy));
 }

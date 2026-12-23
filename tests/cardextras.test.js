@@ -64,7 +64,7 @@ test('the resident inspector shows rent and a Perk section: name, what it gives 
   const items = body.querySelectorAll('.perk-detail-item');
   assert.equal(items.length, 2);
   assert.equal(items[0].querySelector('.trait-label').textContent, perkName('steady'));
-  assert.equal(items[0].querySelector('.perk-detail-gives').textContent, '+4% rent.');
+  assert.equal(items[0].querySelector('.perk-detail-gives').textContent, '+4% rent, at least +1 Brick.', 'Steady line names its floor (Ken, Run M5)');
   assert.equal(items[0].querySelector('.chip').textContent, COPY.perkActive);
   assert.equal(items[0].querySelector('.perk-detail-reason'), null);
   assert.equal(items[1].querySelector('.perk-detail-gives').textContent, '+7% rent.');

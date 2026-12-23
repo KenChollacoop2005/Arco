@@ -112,10 +112,11 @@ export function rentShift(perk) {
 }
 
 // Rent by rarity, moved by a rent perk, halved while unhappy at the last filing
-// mods: perk rent from the effects, {pct, flat, share}: percent added, Bricks added, then a share kept
+// mods: perk rent from the effects, {pct, flat, share, least}: percent added, Bricks added, a share kept, least added
 export function rentOf(rarity, { half = false, perk = null, mods = null } = {}) {
   const pct = mods ? mods.pct / PERCENT : 0;
-  const full = Math.round((ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY]) * (1 + rentShift(perk) + pct)) + (mods ? mods.flat : 0);
+  const base = ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY];
+  const full = Math.max(Math.round(base * (1 + rentShift(perk) + pct)), base + (mods && mods.least ? mods.least : 0)) + (mods ? mods.flat : 0);
   const kept = mods && mods.share !== 1 ? Math.floor(full * mods.share) : full;
   return half ? Math.floor(kept * ARCOLOGY_HALF_RENT) : kept;
 }
@@ -454,6 +455,7 @@ export function planProblems(plan, { groups, residents, previous = {}, served = 
   // Module rent (Billboards) joins the Services line
   const moduleRent = services.rent + (effects.moduleRent || 0);
   if (moduleRent > 0) Object.assign(capacity, { services: moduleRent, total: capacity.total + moduleRent });
+  if (effects.capacity > 0) Object.assign(capacity, { perks: effects.capacity, total: capacity.total + effects.capacity });
   if (bricks.used > capacity.total) problems.push('over-bricks');
   return { problems: [...new Set(problems)], used: bricks.used, capacity, deployed, effects, bricks, services };
 }

@@ -15,6 +15,7 @@ import { playablePort, HIDDEN_PORT_TYPES, portSkin } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
 import { tierLines, arcologyHeightShare } from '../core/fx.js';
+import { isStructural } from '../core/perkeffects.js';
 import { archBridges } from '../core/archbridge.js';
 import { rolesOf } from '../core/water.js';
 import { powerRole } from '../core/power.js';
@@ -691,6 +692,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
     const tidy = !!state.arcology;
     const bridge = tidy ? bridgeLine(state.structure, variant) : null;
     if (bridge) top.append(bridge);
+    if (tidy && isStructural(variant)) top.append(node('p', 'output-note structural-note', COPY.countsStructural));
     // Arcology function, boost and service lines; an unmet requirement in red
     for (const line of (state.pieceLines || []).filter((item) => !item.amenity)) top.append(fnLine(line, state.serveHover));
     body.append(top);

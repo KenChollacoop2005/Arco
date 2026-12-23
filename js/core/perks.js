@@ -1,6 +1,6 @@
 import {
   PERKS, PERK_DRAW, PERK_SCALE, PERKS_PER_RESIDENT, PERK_CHANCE, PERK_LUCK_REPEAT, PERK_ROUND, PERK_CAPPED_STATS, MENTOR_LIMIT, PREFERENCE_CHANCE,
-  PREFERENCE_TYPES, DEFAULT_RESIDENT_RARITY, RESIDENT_RARITIES, EXOTICS,
+  PREFERENCE_TYPES, DEFAULT_RESIDENT_RARITY, RESIDENT_RARITIES, EXOTICS, STEADY_RENT_LEAST, BENEFACTOR_LIMIT, MASON_PIECES, MASON_STEPS,
 } from '../config.js';
 import { makeRng, mixSeed } from './rng.js';
 
@@ -133,3 +133,12 @@ export function luckTotal(entries) {
 
 // Whole number of a counted value (bends, lines, wards), never more than given
 export const wholeOf = (value) => Math.floor(value + 1e-9);
+
+// Derived perk numbers by holder rarity: Steady's least rent, Benefactor's total, Mason's step and most
+export function perkExtras(id, values = {}, rarity = DEFAULT_RESIDENT_RARITY) {
+  const scale = PERK_SCALE[rarity] ?? 1;
+  if (id === 'steady') return { least: wholeOf(STEADY_RENT_LEAST * scale) };
+  if (id === 'benefactor') return { limit: wholeOf(BENEFACTOR_LIMIT * scale) };
+  if (id === 'mason') return { pieces: MASON_PIECES, most: wholeOf(MASON_STEPS * (values.bricks || 0)) };
+  return {};
+}

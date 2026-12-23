@@ -1,11 +1,11 @@
 import {
   PERKS, PUMP_KINDS, POWER_RELAYS, SOURCE_FAMILIES, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, AMENITY_FUNCTIONS, PERK_AMENITY_GROUPS, PERK_QUIET_WANTS,
   DOG_TERRACE_FAMILIES, STRUCTURE_FAMILIES, FARM_FAMILIES, PERK_SAVE_RARITIES, PREFERENCE_FAMILIES, PREFERENCE_HAPPY, PREFERENCE_BOOST, DEFAULT_RESIDENT_RARITY,
-  SPECIAL_MODULES, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SIGNATURE_HUSHED, SIGNATURE_SOURCES,
+  SPECIAL_MODULES, ARCOLOGY_RENT, BENEFACTOR_LEAST, MASON_PIECES, MASON_STEPS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_POWER_SUPPLY, MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SIGNATURE_HUSHED, SIGNATURE_SOURCES,
 } from '../config.js';
 import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
-import { boostedValues, luckTotal, wholeOf } from './perks.js';
+import { boostedValues, luckTotal, wholeOf, perkExtras } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
 import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds, lightIds } from './modfunctions.js';
@@ -48,6 +48,8 @@ const isPump = (instance) => !!PUMP_KINDS[instance.family] && hasPump(instance);
 const isRelay = (instance) => !!POWER_RELAYS[instance.family];
 const isWaterSource = (instance) => !!SOURCE_FAMILIES[instance.family] || !!instance.hub || isBasicTank(instance);
 const isIndustry = (instance) => !!FAMILIES[instance.family] && FAMILIES[instance.family].categories.includes('industrial');
+// Structural: houses, serves and supplies nothing; the Core supplies, so never
+export const isStructural = (instance) => !!instance && !instance.hub && STRUCTURE_FAMILIES.includes(instance.family);
 const isFarm = (instance) => FARM_FAMILIES.includes(instance.family);
 
 // Why a perk is off, or null when its condition holds
@@ -82,10 +84,10 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     rules: arcology ? { budget: ARCOLOGY_WIRE_BUDGET, heads: { ...ARCOLOGY_PUMP_HEAD }, arc: unlimited ? { ...ARCOLOGY_RULES, unlimited: true } : ARCOLOGY_RULES } : { budget: null, heads: {} },
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, set: {}, half: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
-    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0, standIns: [], calm: [], hushed: [],
+    clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0, standIns: [], calm: [], hushed: [], capacity: 0,
   };
   const entry = (key) => {
-    if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
+    if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1, least: 0 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
     return out.residents[key];
   };
   const fxOf = (id) => {
@@ -275,8 +277,16 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
       case 'frugal': add('power', home.id, -values.power); break;
       case 'watersaver': add('water', home.id, -values.water); break;
       case 'tinkerer': for (const relay of touchingOf(resident, isRelay)) fxOf(relay.id).lines += wholeOf(values.lines); break;
-      case 'steady': case 'nightshift': case 'recluse': case 'earlyriser': case 'nightowl': case 'hermit': own.rent.pct += values.rent; break;
-      case 'mason': for (const piece of within(resident, reach, (other) => STRUCTURE_FAMILIES.includes(other.family) && !(info(other.id) || {}).owned)) cut(piece.id, wholeOf(values.bricks)); break;
+      case 'steady':
+        own.rent.pct += values.rent;
+        own.rent.least += perkExtras(id, values, resident.rarity).least;
+        break;
+      case 'nightshift': case 'recluse': case 'earlyriser': case 'nightowl': case 'hermit': own.rent.pct += values.rent; break;
+      case 'mason': {
+        const pieces = within(resident, reach, (other) => other.id !== home.id && isStructural(other)).length;
+        out.capacity += wholeOf(Math.min(MASON_STEPS, Math.floor(pieces / MASON_PIECES)) * values.bricks);
+        break;
+      }
       case 'gardener': for (const farm of within(resident, reach, isFarm)) cut(farm.id, wholeOf(values.bricks)); break;
       case 'scavenger': for (const piece of modules.filter((other) => (info(other.id) || {}).owned && ((info(other.id) || {}).rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) cut(piece.id, wholeOf(values.bricks)); break;
       case 'neighbour': for (const other of near(resident, reach)) entry(other.key).boost += values.happy; break;
@@ -308,7 +318,16 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
       case 'hydrologist': for (const source of touchingOf(resident, isWaterSource)) fxOf(source.id).lift = true; break;
       case 'retired': fxOf(home.id).nolimit = true; break;
       case 'patron': for (const other of near(resident, reach, true)) entry(other.key).reach += wholeOf(values.amenity); break;
-      case 'benefactor': for (const other of deployed) entry(other.key).rent.pct += values.rentAll; break;
+      case 'benefactor': {
+        let left = perkExtras(id, values, resident.rarity).limit;
+        for (const other of [...deployed].sort((first, second) => (first.key < second.key ? -1 : 1))) {
+          const rent = ARCOLOGY_RENT[other.rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY];
+          const gift = Math.min(left, Math.max(BENEFACTOR_LEAST, Math.round(rent * values.rentAll / PERCENT)));
+          entry(other.key).rent.flat += gift;
+          left -= gift;
+        }
+        break;
+      }
       case 'superintendent': out.saves += wholeOf(values.saves); break;
       case 'mentor': case 'cartographer': break;
       default: break;

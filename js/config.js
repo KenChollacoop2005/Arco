@@ -928,7 +928,7 @@ export const PERKS = {
   watersaver: { tier: 'general', kind: 'utility', up: { water: [0.5, 0.75, 0.25] } },
   tinkerer: { tier: 'general', kind: 'utility', up: { lines: [1, 1.5, 1] } },
   steady: { tier: 'general', kind: 'economy', up: { rent: [4, 6, 1] } },
-  mason: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] }, reach: 2 },
+  mason: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] }, reach: 2 }, // bricks: capacity per step (Run M5)
   gardener: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] }, reach: 3 },
   scavenger: { tier: 'general', kind: 'economy', up: { bricks: [1, 1, 1] } },
   neighbour: { tier: 'general', kind: 'social', up: { happy: [0.5, 0.75, 0.25] }, reach: 2 },
@@ -979,7 +979,15 @@ export const PERK_AMENITY_GROUPS = {
 }; // draft: amenity want types a perk or module function may stand in for
 export const PERK_QUIET_WANTS = ['calm']; // wants that make a Musician a hate
 export const DOG_TERRACE_FAMILIES = ['terrace']; // terraces a Dog Owner may use
-export const STRUCTURE_FAMILIES = ['core', 'deck', 'stair']; // basic structure pieces for the Mason
+export const STRUCTURE_FAMILIES = [
+  'core', 'deck', 'stair', 'steps', 'ramp', 'walkway', 'bridge', 'arch', 'archway', 'pilotis', 'pier', 'strut', 'transfer', 'support',
+  'buttress', 'podium', 'terrace', 'balcony', 'patio', 'fins', 'brise', 'panel',
+]; // structural families: house, serve and supply nothing (Mason counts them)
+export const STEADY_RENT_LEAST = 1; // draft: Steady adds at least this many Bricks of rent, times the rarity scale
+export const BENEFACTOR_LEAST = 1; // draft: Bricks of rent each tenant gets from a Benefactor at least
+export const BENEFACTOR_LIMIT = 2; // draft: most Bricks one Benefactor adds in total, times the rarity scale
+export const MASON_PIECES = 4; // structural pieces near home per step of Mason capacity
+export const MASON_STEPS = 2; // most steps of Mason capacity
 export const FARM_FAMILIES = ['farm']; // farms for the Gardener and farm perks
 
 // Farm want (0.4, Run F4b): drafts

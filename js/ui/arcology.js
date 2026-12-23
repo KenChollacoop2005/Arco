@@ -158,7 +158,9 @@ export function setupArcology(app, hooks) {
     const { effects } = effectsFor(records);
     const base = capacityOf(housed(records).filter(served).map((record) => payerOf(record, effects)));
     const rent = servicesFor(records).services.rent + (effectsFor(records).effects.moduleRent || 0);
-    return rent > 0 ? { ...base, services: rent, total: base.total + rent } : base;
+    const withRent = rent > 0 ? { ...base, services: rent, total: base.total + rent } : base;
+    const perks = effectsFor(records).effects.capacity || 0;
+    return perks > 0 ? { ...withRent, perks, total: withRent.total + perks } : withRent;
   };
   // The card shows the whole rent, dream bonus in; the breakdown lists the bonus on its own line
   // marked: the breakdown says half after the figure; cards show it on the panel instead
@@ -534,6 +536,7 @@ export function setupArcology(app, hooks) {
       if (served(record) && dreamMet(record)) row(fill(COPY.arcologyDreamRentLine, { name: record.name }), `+${bricksText(dreamRentOf(rarityOf(record)))}`);
     }
     row(COPY.bricksServices, `+${bricksText(cap.services || 0)}`);
+    if (cap.perks > 0) row(COPY.bricksPerks, `+${bricksText(cap.perks)}`);
     row(COPY.arcologyCapacity, bricksText(cap.total), true);
     // Perk discounts per piece, extra Bricks, then the Foreman's share off the basic total
     if (bricks.saved > 0) row(COPY.arcologyDiscounts, `-${bricksText(bricks.saved)}`);

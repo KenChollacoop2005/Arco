@@ -93,7 +93,7 @@ test('stacking: no caps, but repeat luck perks count half each; Mentor and Libra
   const twoLucky = computeEffects({ modules: LAYOUT, residents: [resident('a', 1, 'lucky'), resident('b', 2, 'lucky')], arcology: true });
   assert.equal(twoLucky.luck.offer, baseValues('lucky').offer * (1 + PERK_LUCK_REPEAT));
   const twoSteady = computeEffects({ modules: LAYOUT, residents: [resident('a', 1, 'benefactor'), resident('b', 2, 'benefactor')], arcology: true });
-  assert.equal(twoSteady.residents.a.rent.pct, 2 * baseValues('benefactor').rentAll, 'non-luck perks stack in full');
+  assert.equal(twoSteady.residents.a.rent.flat, 2, 'non-luck perks stack in full (Benefactor gives Bricks since Run M5)');
   assert.deepEqual(boostedValues({ id: 'steady', values: { rent: 4 } }, { shared: 0.25 }), { rent: 5 });
   assert.deepEqual(boostedValues({ id: 'steady', values: { rent: 4 } }, { shared: 0.6 }), { rent: Math.round(4 * (1 + MENTOR_LIMIT) * 10) / 10 }, 'held within the limit');
   assert.deepEqual(boostedValues({ id: 'lucky', values: { offer: 1 } }, { shared: 0.25 }), { offer: 1 }, 'luck is never boosted');
@@ -137,11 +137,14 @@ test('utility perks: head, wire reach, bends, demand and relay lines on the righ
 
 test('economy perks: rent shares, flat rent, Brick discounts and the Foreman', () => {
   for (const id of ['steady', 'nightshift', 'recluse', 'earlyriser', 'hermit']) assert.equal(effectsOf(id).residents.a.rent.pct, baseValues(id).rent, id);
+  // Steady adds at least 1 Brick at Common strength (Ken, Run M5)
   const mods = effectsOf('steady').residents.a.rent;
-  assert.equal(rentOf('common', { mods }), Math.round(ARCOLOGY_RENT.common * (1 + baseValues('steady').rent / 100)));
-  assert.equal(rentOf('common', { mods, half: true }), Math.floor(Math.round(ARCOLOGY_RENT.common * (1 + baseValues('steady').rent / 100)) * ARCOLOGY_HALF_RENT));
+  const steadyRent = Math.max(Math.round(ARCOLOGY_RENT.common * (1 + baseValues('steady').rent / 100)), ARCOLOGY_RENT.common + 1);
+  assert.equal(rentOf('common', { mods }), steadyRent);
+  assert.equal(rentOf('common', { mods, half: true }), Math.floor(steadyRent * ARCOLOGY_HALF_RENT));
+  // Benefactor: at least 1 Brick per tenant, at most 2 in all at Common strength (Ken, Run M5)
   const benefactor = effectsOf('benefactor', null, [resident('b', 2), resident('c', 3)]);
-  for (const key of ['a', 'b', 'c']) assert.equal(benefactor.residents[key].rent.pct, baseValues('benefactor').rentAll);
+  assert.deepEqual(['a', 'b', 'c'].map((key) => benefactor.residents[key].rent.flat), [1, 1, 0]);
   // Landlord needs every want met at the last filing
   assert.equal(perkOf(effectsOf('landlord', null, [resident('b', 2)]), 'a', 'landlord').reason, 'wants-unmet');
   const landlord = effectsOf('landlord', null, [resident('b', 2), resident('c', 3)], { previous: { a: { wants: true } } });
@@ -153,10 +156,11 @@ test('economy perks: rent shares, flat rent, Brick discounts and the Foreman', (
   assert.equal(rentOf('exotic', { mods: rat.residents.a.rent }), 0, 'the Rat King pays no rent');
   assert.equal(rat.residents.b.boost, PERKS.ratking.down.happy);
   assert.equal(rat.bricks.cut[BLOCK.id], 1, 'every basic piece');
-  // Mason: basic structure within 2 only; Gardener: farms within 3; Scavenger: owned Commons
+  // Gardener: farms within 3; Scavenger: owned Commons
   const owned = (id) => (id === BLOCK.id ? { owned: true, rarity: 'common', seed: 1 } : { owned: false });
-  assert.equal(effectsOf('mason').bricks.cut[BLOCK.id], 1);
-  assert.equal(effectsOf('mason', null, [], { info: owned }).bricks.cut[BLOCK.id], undefined, 'owned pieces are not basic');
+  // Mason gives capacity, no cut (Ken, Run M5); one structural piece near is under a step
+  assert.equal(effectsOf('mason').bricks.cut[BLOCK.id], undefined);
+  assert.equal(effectsOf('mason').capacity, 0);
   assert.equal(effectsOf('gardener').bricks.cut[FARM.id], 1);
   assert.equal(effectsOf('scavenger', null, [], { info: owned }).bricks.cut[BLOCK.id], 1);
   assert.equal(effectsOf('scavenger', null, [], { info: (id) => (id === BLOCK.id ? { owned: true, rarity: 'rare', seed: 1 } : { owned: false }) }).bricks.cut[BLOCK.id], undefined, 'Commons only');
@@ -407,7 +411,7 @@ test('plan checks on the server: wards make room, perk rent raises capacity, dis
   const guarded = planProblems(plan, { groups: [], residents: people('guardian') });
   assert.ok(!guarded.problems.includes('home-full'), 'the ward fits');
   const steady = planProblems({ ...plan, residents: { o1: PIECE_ID_BASE } }, { groups: [], residents: people('steady') });
-  assert.equal(steady.capacity.rent, Math.round(ARCOLOGY_RENT.common * (1 + baseValues('steady').rent / 100)));
+  assert.equal(steady.capacity.rent, Math.max(Math.round(ARCOLOGY_RENT.common * (1 + baseValues('steady').rent / 100)), ARCOLOGY_RENT.common + 1), 'Steady adds at least 1 (Run M5)');
   assert.equal(ownedGroups([], {}, {}).length, 0);
   assert.equal(residentKey(1), 'o1');
 });

@@ -373,7 +373,7 @@ function permitCard(record, origin, id, perks) {
     const icon = traitIcon('perk', true, perkName(perk.id));
     icon.dataset.tier = perkTier(perk);
     const text = node('div', 'permit-perk-text');
-    text.append(node('strong', 'permit-perk-name', perkName(perk.id)), node('p', 'permit-perk-up', perkLine(perk.id, perk.values)));
+    text.append(node('strong', 'permit-perk-name', perkName(perk.id)), node('p', 'permit-perk-up', perkLine(perk.id, perk.values, origin.rarity)));
     if (perkDownside(perk.id)) text.append(node('p', 'permit-perk-down', fill(COPY.permitRestriction, { text: perkDownside(perk.id) })));
     for (const roll of perkRolls(perk, origin.rarity)) text.append(rollMeter(roll));
     item.append(icon, text);
