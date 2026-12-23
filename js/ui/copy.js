@@ -549,6 +549,7 @@ export const COPY = {
   perksView: 'Perks', // draft: Collection button, a card per perk
   perksViewBack: 'Residents', // draft: back to the resident cards
   perksViewEmpty: 'No perks among these residents yet.', // draft
+  applySkinFixed: 'Skins do not change how your {family} looks.', // draft: Apply as skin, only pieces no design reshapes
   applySkin: 'Apply as skin', // draft: Collection button, a saved design onto an owned Arcology piece
   applySkinNone: 'No {family} piece of this size is in your Arcology yet.', // draft
   applySkinSignIn: 'Sign in to put skins on your Arcology pieces.', // draft
@@ -959,6 +960,8 @@ export const COPY = {
   arcologySkin: 'Skin',
   arcologySkinDefault: 'Default',
   arcologySkinNone: 'No saved designs of this kind and size yet.',
+  arcologySkinFixed: 'Skins do not change how this piece looks.', // draft: Skin drawer, a piece no design reshapes
+  arcologySkinRefused: { 'no-fit': 'That design is for another kind or size of piece.', fixed: 'Skins do not change how this piece looks.' }, // draft: a skin that can't go on the piece
   arcologySkinNote: 'Changes the look of this piece only; ports and use stay.', // draft
   arcologyFormerTitle: 'Former residents',
   tutorialPorts: {

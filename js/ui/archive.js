@@ -121,7 +121,7 @@ export function setupArchive(app, { collectionPanel, moduleView, showroom, expor
     if (!entry) return;
     if (!signedIn()) return showToast(COPY.applySkinSignIn);
     const targets = await skinTargets(entry.key);
-    if (targets.length === 0) return showToast(fill(COPY.applySkinNone, { family: FAMILIES[entry.variant.family].label }));
+    if (targets.length === 0) return showToast(fill(targets.fixed ? COPY.applySkinFixed : COPY.applySkinNone, { family: FAMILIES[entry.variant.family].label }));
     if (targets.length === 1) return applySkin(targets[0].base, entry.key);
     pick.replaceChildren(Object.assign(document.createElement('p'), { className: 'hint', textContent: COPY.applySkinPick }));
     for (const group of targets) {

@@ -15,12 +15,18 @@ export const stampLook = (instance, era = LOOK_ERA) => (basicByKey(variantKey(in
 // A stored look as its seed and look era; looks stored before eras are era 0
 export const lookParts = (look) => ({ lk: look % LOOK_SPAN, le: Math.floor(look / LOOK_SPAN) });
 
-// A piece wearing a skin shows that design (ws: its seed); basic pieces else their locked look, or one from their cell
+// A piece wearing a skin shows that design (ws: its seed, wm: its faces); basic pieces else their locked look, or one from their cell
 export function withLooks(modules) {
   return modules.map((instance) => {
     if (instance.lk !== undefined) return instance;
-    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0 };
+    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0, ...(Number.isInteger(instance.wm) ? { mask: instance.wm } : {}) };
     if (!basicByKey(variantKey(instance))) return instance;
     return Number.isInteger(instance.look) ? { ...instance, ...lookParts(instance.look) } : { ...instance, lk: lookSeed(instance) };
   });
+}
+
+// What Save skin keeps from a placed piece: the look it shows, as the design's seed
+export function savedLook(instance) {
+  const [shown] = withLooks([instance]);
+  return shown.lk !== undefined ? { ...instance, seed: shown.lk >>> 0, mask: shown.mask } : instance;
 }

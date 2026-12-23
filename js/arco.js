@@ -41,6 +41,8 @@ import { setupPhysics } from './ui/physics.js';
 import { setupToggles, bindToggle } from './ui/toggles.js';
 import { createCollection, parseCollection, serializeCollection, COLLECTION_KEY } from './core/collection.js';
 import { createTombstones, residentSyncId } from './core/sync.js';
+import { withLooks, savedLook } from './core/basiclooks.js';
+import { meshKey } from './core/amenityfit.js';
 import { setupSync } from './ui/sync.js';
 import { openApplication } from './ui/application.js';
 import { avatarFigure } from './core/avatar.js';
@@ -257,7 +259,13 @@ app.modeListeners.push(showCoreSite);
 const tombstones = createTombstones(browserStore);
 let syncer = null;
 const syncChanged = () => syncer && syncer.changed();
-const collection = createCollection(browserStore, { removed: (key) => tombstones.add('collection', key), changed: syncChanged });
+const collection = createCollection(browserStore, {
+  removed: (key) => {
+    tombstones.add('collection', key);
+    if (arcology) arcology.designRemoved(key);
+  },
+  changed: syncChanged,
+});
 const collectionPanel = setupCollection(collection);
 collectionPanel.useParts(modules);
 
@@ -277,9 +285,10 @@ const saveModule = async (instance) => {
     showToast(COPY.saveNeedsAccount);
     return;
   }
-  // Saved thumbnail shows the module alone, unfitted
-  await modules.prepare([instance]);
-  collectionPanel.save(instance, modules.partOf(variantKey(instance)));
+  // Saved thumbnail shows the module alone, unfitted; the design keeps the look the piece shows
+  const [shown] = withLooks([instance]);
+  await modules.prepare([shown]);
+  collectionPanel.save(savedLook(instance), modules.partOf(meshKey(shown)));
 };
 
 const selectedModule = () => {
@@ -1285,6 +1294,8 @@ ownedArchive = setupOwnedArchive(app, { api, archive, showroom, moduleView: modu
 // Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
 arcology = setupArcology(app, {
   flagLine,
+  designGone: (key) => !!tombstones.list('collection')[key],
+  syncNow: () => (syncer ? syncer.run() : Promise.resolve()),
   api,
   puzzleUi: puzzle,
   builder,

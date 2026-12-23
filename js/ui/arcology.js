@@ -4,7 +4,7 @@ import { unitsText } from '../core/residents.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
-import { showNote } from './toast.js';
+import { showNote, showToast } from './toast.js';
 import { bricksLeft, overdrawn, canPlace } from '../core/overdraft.js';
 import { openArcologyHelp, bricksText, ownedPriceText } from './arcologyhelp.js';
 import { makeThumb } from './collection.js';
@@ -24,6 +24,7 @@ import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
+import { skinShows, skinProblem, wornMask } from '../core/skinfit.js';
 import { stampPorts } from '../core/mounts.js';
 import { stampPortEras } from '../core/portera.js';
 import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js';
@@ -114,7 +115,9 @@ export function setupArcology(app, hooks) {
   }
   const liveResidents = () => (data ? data.residents : []);
   const residentByKey = (key) => liveResidents().find((entry) => residentKey(entry.id) === key) || null;
-  const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, designOf(entry.variant)]));
+  const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, { ...designOf(entry.variant), mask: entry.variant.mask | 0 }]));
+  // A design the player removed from the Collection; pieces wearing it go back to their own look
+  const designGone = (key) => !!key && !designs()[key] && (hooks.designGone ? hooks.designGone(key) : false);
   const modulesNow = () => (here() && app.structure ? app.structure.modules : []);
   const housed = (records = hooks.residents.list()) => records.filter((record) => record.home !== null);
   // Owned residents as the effects read them: rarity, perks, notice, wants
@@ -309,16 +312,17 @@ export function setupArcology(app, hooks) {
     const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance, 0) };
     if (piece.pid !== undefined) looked.pid = piece.pid;
     if (piece.pe !== undefined) looked.pe = piece.pe;
-    return piece.skin ? dressed(looked, piece.skin) : looked;
+    return piece.skin && !designGone(piece.skin) ? dressed(looked, piece.skin) : looked;
   });
 
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
-    const { skin, ws, ...plain } = instance;
+    const { skin, ws, wm, ...plain } = instance;
     if (!designKey) return plain;
     const design = designs()[designKey];
-    return { ...plain, skin: designKey, ...(design && Number.isInteger(design.seed) ? { ws: design.seed >>> 0 } : {}) };
+    const faces = wornMask(plain, design);
+    return { ...plain, skin: designKey, ...(design && Number.isInteger(design.seed) ? { ws: design.seed >>> 0 } : {}), ...(faces === null ? {} : { wm: faces }) };
   };
 
   // Puts a plan on the plinth as the Arcology world
@@ -718,6 +722,8 @@ export function setupArcology(app, hooks) {
     const facts = Object.fromEntries(report.evaluations.filter((evaluation) => plan.residents[evaluation.id] !== undefined).map((evaluation) => [evaluation.id, { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) }]));
     filing = true;
     render();
+    // Designs saved a moment ago reach the account before the plan that wears them
+    if (plan.pieces.some((piece) => piece.skin) && hooks.syncNow) await withinTime(hooks.syncNow().catch(() => null), FILE_SEND_MS);
     const result = (await withinTime(hooks.api.fileArcology(plan, facts, working).catch((error) => { console.error('Filing failed to reach the server', error); return null; }), FILE_SEND_MS)) || { ok: false, error: 'server' };
     filing = false;
     if (!result.ok) {
@@ -781,6 +787,11 @@ export function setupArcology(app, hooks) {
       });
       return item;
     };
+    // A piece whose look no design changes says so instead of offering cards that do nothing
+    if (!skinShows(selected)) {
+      list.replaceChildren(node('li', 'hint', COPY.arcologySkinFixed));
+      return;
+    }
     const plainPart = hooks.moduleView.partOf(variantKey(group.plain));
     // Only the selected piece changes; others of its kind keep their own look
     const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart, group.plain) : '', !selected.skin, () => wear(selected.id, null), plainPart ? '' : 'card-default')];
@@ -798,7 +809,11 @@ export function setupArcology(app, hooks) {
     if (!data) await load({ show: false });
     if (!data) return [];
     const plan = here() ? currentPlan() : cleanPlan(data.arcology.draft || data.arcology.filed);
-    return skinTargetsOf(designs()[designKey], ownedGroups(data.pieces, skins, designs()), plan ? plan.pieces.map((piece) => piece.key) : []);
+    const fitting = skinTargetsOf(designs()[designKey], ownedGroups(data.pieces, skins, designs()), plan ? plan.pieces.map((piece) => piece.key) : []);
+    const shows = fitting.filter((group) => skinShows(group.plain));
+    // Pieces of the right kind that a skin can't change: the Collection says so
+    if (shows.length === 0 && fitting.length > 0) shows.fixed = true;
+    return shows;
   }
 
   // Collection Apply as skin: the selected piece of that kind wears it, else the first one; the Arcology opens on it
@@ -822,8 +837,22 @@ export function setupArcology(app, hooks) {
 
   // Only this piece wears the design (or none); its key, price, ports and lines stay
   function wear(id, designKey) {
+    const target = modulesNow().find((instance) => instance.id === id);
+    const problem = designKey && target ? skinProblem(target, designs()[designKey]) : '';
+    if (problem) {
+      showToast(COPY.arcologySkinRefused[problem]);
+      return;
+    }
     hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? dressed(instance, designKey) : { ...instance })));
     hooks.select(id);
+    renderSkins();
+    queueSave();
+  }
+
+  // A design removed from the Collection comes off every piece wearing it, in one undo step
+  function designRemoved(key) {
+    if (!here() || !modulesNow().some((instance) => instance.skin === key)) return;
+    hooks.builder.swap(modulesNow().map((instance) => (instance.skin === key ? dressed(instance, null) : { ...instance })));
     renderSkins();
     queueSave();
   }
@@ -1045,7 +1074,7 @@ export function setupArcology(app, hooks) {
 
   return {
     testReset, testChanged,
-    clearResidents, traitsOf, load, ownedChanged, bricksOf, pieceLines, previewOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
+    clearResidents, traitsOf, load, ownedChanged, bricksOf, pieceLines, previewOf, buildEffects, fits, cardInfo, perksAt, skinTargets, skinFromCollection, designRemoved, housedKeys, farm, here, growTick, claim, withLikes, likesRipe, likedBy,
     gardenChanged: () => queueSave(),
     refreshSupply: () => {
       if (!here()) return;
