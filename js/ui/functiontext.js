@@ -17,6 +17,7 @@ export function functionEffect(fn, rarity) {
     lit: functionValue(fn, 'lit', rarity), cells: functionValue(fn, 'cells', rarity), upTo: functionValue(fn, 'upTo', rarity), spring: functionValue(fn, 'spring', rarity), range: functionValue(fn, 'range', rarity),
     clean: Math.round(functionValue(fn, 'clean', rarity) * PERCENT), floors: functionValue(fn, 'floors', rarity), light: functionValue(fn, 'light', rarity), glare: functionValue(fn, 'glare', rarity),
     head: functionValue(fn, 'head', rarity), lines: functionValue(fn, 'lines', rarity), power: functionValue(fn, 'power', rarity),
+    happy: Number(functionValue(fn, 'happy', rarity).toFixed(2)), radius: functionValue(fn, 'radius', rarity),
   };
   return fill(COPY.moduleFunctionLines[fn], values);
 }

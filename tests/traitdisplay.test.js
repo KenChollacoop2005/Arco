@@ -41,3 +41,21 @@ test('symbol circles are drawn round their own centre: no near-closed arc that s
   const heads = [...FUNCTION_SYMBOLS.community.matchAll(/M([\d.]+) ([\d.]+)a([\d.]+) /g)].map(([, x, , radius]) => Number(x) + Number(radius));
   assert.deepEqual(heads, [5, 11], 'each head sits over its body (bodies span 2 to 8 and 8 to 14)');
 });
+
+// Ken, Run M3: vague wording keeps a number after it
+test('every trait line that says how much has a number', async () => {
+  const { functionEffect } = await import('../js/ui/functiontext.js');
+  const { MODULE_FUNCTIONS: functions } = await import('../js/config.js');
+  const { COPY: copy } = await import('../js/ui/copy.js');
+  const NO_AMOUNT = ['service', 'relaycore', 'warmlight', 'solarlamp', 'quietpump', 'cleanburn']; // absolutes: never, no power, a port
+  for (const fn of Object.keys(copy.moduleFunctionLines)) {
+    if (!functions[fn] || functions[fn].skip) continue;
+    for (const rarity of ['common', 'rare', 'landmark', 'exotic']) {
+      const line = functionEffect(fn, rarity);
+      assert.ok(!/[{}]|undefined|NaN|\d\.\d{3,}/.test(line), `${fn} ${rarity}: ${line}`);
+      if (!NO_AMOUNT.includes(fn)) assert.match(line, /\d/, `${fn} ${rarity} has a number: ${line}`);
+    }
+  }
+  assert.equal(functionEffect('gossip', 'common'), 'Residents it serves are a little happier (+0.1 happiness).');
+  assert.match(functionEffect('lamp', 'exotic'), /within 2\.5 cells/);
+});

@@ -1498,15 +1498,15 @@ export const COPY = {
     service: 'Serves residents, with no extra effect.',
     community: 'Costs 0 Bricks to place. Serves 1 fewer resident.',
     flagship: 'Serves {capacity} more residents. Costs {bricks} more Bricks to place.',
-    bargain: 'Costs half the usual Bricks to place (rounded down).', // draft
+    bargain: 'Costs half the usual Bricks to place (50% off, rounded down).', // draft: Run M3 number added
     readingroom: 'Perks of residents it serves are {percent}% stronger.',
     shrineofcalm: 'Cancels one hate for residents within {reach} cells.',
     kitchengarden: 'Counts as a farm for the farm want of residents within {reach} cells.',
-    bathsteam: 'Residents it serves are a little happier. Needs {water} more water.',
+    bathsteam: 'Residents it serves are a little happier (+{happy} happiness). Needs {water} more water.', // draft: Run M3 number added
     nightmarket: 'Earns {rent} Bricks per resident served instead of 1. Residents within 1 cell hate the noise.',
     relaycore: 'Has a power relay port.',
     prefab: 'Pieces touching it cost {cut} Brick less (at least 1).',
-    lamp: 'Has a light that needs no power. Homes it reaches count as lit.',
+    lamp: 'Has a light that needs no power. Homes it reaches count as lit (within {radius} cells).', // draft: Run M3 number added
     billboard: 'Earns {rent} more Bricks of rent. Residents within {reach} cells who want an outward wall or a view hate it.',
     landmarkview: 'Counts as a lookout for residents within {reach} cells.',
     soupkitchen: 'Serves 1 more resident for each farm or planter within {cells} cells, up to {upTo} more.', // Run M2 signature traits: draft
@@ -1522,7 +1522,7 @@ export const COPY = {
     greywater: 'Has a water source port that gives {spring} water.',
     express: 'Reaches {range} cells further.',
     repairshop: 'Pieces touching it cost {cut} Brick less (at least 1).',
-    gossip: 'Residents it serves are a little happier.',
+    gossip: 'Residents it serves are a little happier (+{happy} happiness).', // draft: Run M3 number added
     condenser: 'Has a water source port that gives {spring} water.',
     growlights: 'Plots within {cells} cells count as open light.',
     selfcleaning: 'Takes {water} water through its inlet. Washed by water that needs no pump, it makes {clean}% more power.',
