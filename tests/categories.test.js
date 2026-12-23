@@ -13,6 +13,7 @@ import { variantOf } from '../js/core/collection.js';
 import { AMENITY_KINDS } from '../js/core/amenities.js';
 import { getSolids } from './helpers.js';
 import { inShape, groupAt } from '../js/core/mounts.js';
+import { onEntranceFace, entryRun, shapeBounds } from '../js/core/amenityentry.js';
 
 const LISTED = {
   social: ['market', 'shop', 'hall', ...AMENITY_KINDS],
@@ -166,8 +167,17 @@ test('amenity accents are render only, added after the printed recipe, and stay 
         const variant = normalizeVariant({ family: kind, fp, h: family.maxStories, seed: 5, mask, roof: false });
         const plain = buildRecipe(variant).ops;
         const dressed = buildRecipe(variant, undefined, { dress: true });
-        assert.deepEqual(dressed.ops.slice(0, plain.length), plain, `${kind} base ops unchanged`);
-        const extra = dressed.ops.slice(plain.length);
+        // Run M2 (Ken): drawn details under the entrance make way; prints never change
+        const prints = (ops) => ops.filter((op) => GROUPS[op.group][2] !== false);
+        const all = new Set(dressed.ops.map((op) => JSON.stringify(op)));
+        const kept = dressed.ops.slice(0, plain.filter((op) => all.has(JSON.stringify(op))).length);
+        assert.deepEqual(prints(kept), prints(plain), `${kind} printed base ops unchanged`);
+        const keys = new Set(kept.map((op) => JSON.stringify(op)));
+        for (const op of plain.filter((one) => !keys.has(JSON.stringify(one)))) {
+          assert.equal(GROUPS[op.group][2], false, `${kind} only drawn base parts make way`);
+          assert.ok(onEntranceFace(entryRun(dressed.kit), shapeBounds(op.shape)), `${kind} only parts on the entrance face make way`);
+        }
+        const extra = dressed.ops.slice(kept.length);
         if (mask !== 0 || !family.rails) assert.ok(extra.length > 0, `${kind} ${fp} mask ${mask} has accents`);
         for (const op of extra) {
           assert.equal(GROUPS[op.group][2], false, `${kind} accent ${op.group} never prints`);
