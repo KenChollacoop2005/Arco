@@ -20,7 +20,7 @@ import { rolesOf } from '../core/water.js';
 import { powerRole } from '../core/power.js';
 import { NO_SCALE, shownUnits, exactUnits } from '../core/units.js';
 import { wantedSupply } from '../core/residents.js';
-import { serveBar, amenityBlock } from './servebar.js';
+import { serveBar, amenityBlock, functionRow } from './servebar.js';
 
 const PASS_COPY = { [PT_POWER]: 'passPower', [PT_WATER]: 'passWater' }; // copy key per pass-through kind
 
@@ -391,7 +391,7 @@ function printLines(list, print) {
 export function createInspector(body, prefix = 'arco.inspector', { fresh = () => false } = {}) {
   const held = new Map();
   // One function line: text, an unmet requirement in red, or a serving bar
-  const fnLine = (line, hover, rangeHover) => (line.amenity ? amenityBlock(line.amenity, hover, rangeHover) : line.bar ? serveBar(line.bar, hover) : node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', typeof line === 'string' ? line : line.text));
+  const fnLine = (line, hover, rangeHover) => (line.amenity ? amenityBlock(line.amenity, hover, rangeHover) : line.fn ? functionRow(line.fn) : line.bar ? serveBar(line.bar, hover) : node('p', line.unmet ? 'inspector-fn is-unmet' : 'inspector-fn', typeof line === 'string' ? line : line.text));
   let heldFor = null;
   function drawer(name, title, fallback = 'closed', parent = body) {
     const section = node('details', 'drawer');

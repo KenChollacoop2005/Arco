@@ -32,7 +32,7 @@ import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { unfiledKeys, homePiece } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
-import { cardFacts, ownedLines, infoLines, amenityInfo } from './functiontext.js';
+import { cardFacts, amenityInfo, pieceLines as functionLines } from './functiontext.js';
 import { functionBricks, supplyNeeds, serviceCategory } from '../core/modfunctions.js';
 
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
@@ -905,7 +905,7 @@ export function setupArcology(app, hooks) {
     if (!group) return null;
     const { family, fp } = group.plain;
     const amenity = amenityInfo(group.fn, family, group.rarity, fp, null, { extra: group.extra || [], mod: group.mod || null });
-    const lines = amenity ? [{ amenity }] : infoLines(group.fn, family, group.rarity, group.special, fp);
+    const lines = amenity ? [{ amenity }] : functionLines(group.fn, family, group.rarity, group.special, fp);
     return { name: FAMILIES[family].label, rarity: group.rarity, rarityName: COPY.rarityNames[group.rarity] || group.rarity, cost: fill(COPY.previewCost, { bricks: bricksText(costOf(variant)) }), lines };
   }
   // Inspector lines of an owned piece: its function or boost; null outside the Arcology
@@ -926,7 +926,7 @@ export function setupArcology(app, hooks) {
       }
       return [{ amenity: amenityInfo(group.fn, family, group.rarity, fp, live, { extra: group.extra || [], mod: group.mod || null }) }];
     }
-    return ownedLines(group.fn, family, group.rarity, group.special, fp);
+    return functionLines(group.fn, family, group.rarity, group.special, fp);
   }
 
   // Effects keyed by the build's module ids, for the line tool and the flow display

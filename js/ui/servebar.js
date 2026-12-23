@@ -57,6 +57,16 @@ function section(title) {
 }
 
 // An amenity's Output, Service, Function (and Needs before placing) sections from amenityInfo
+// One function or trait row: symbol, name, then its effect (pieces that are not amenities, Run M2)
+export function functionRow(item) {
+  const row = node('div', 'amenity-fn-row');
+  const name = node('p', 'amenity-fn-name');
+  if (FUNCTION_SYMBOLS[item.id]) name.append(symbolIcon(FUNCTION_SYMBOLS[item.id], item.name, 'fn-symbol amenity-fn-symbol'));
+  name.append(node('span', '', item.name));
+  row.append(name, node('p', 'amenity-effect', item.effect));
+  return row;
+}
+
 // rangeHover(cells or null): shows the range shape in the world while Range is hovered
 export function amenityBlock(info, hover = () => {}, rangeHover = null) {
   const block = node('div', 'amenity-block');
