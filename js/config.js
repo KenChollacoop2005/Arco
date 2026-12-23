@@ -711,7 +711,6 @@ export const ARCOLOGY_DECOR_BRICKS = 1; // draft: Bricks of any Decor piece
 export const PLOT_TYPES = {
   planter: { slots: 2, rule: 'cap', roof: true, wet: false, bricks: 2, water: 0.5, power: 0, joins: true },
   farmplot: { slots: 3, rule: 'ground', roof: false, wet: false, bricks: 3, water: 1, power: 0, joins: true },
-  planterbox: { slots: 1, rule: 'owned', roof: false, wet: false, bricks: 0, water: 0, power: 0, joins: false, kind: 'planter' }, // built-in planter box trait; crops read it as a planter
   hydro: { slots: 2, rule: 'cap', roof: true, wet: true, bricks: 3, water: 0.5, power: 0.5, unlock: 5 },
   hydrofull: { slots: 3, rule: 'cap', roof: true, wet: true, bricks: 6, water: 1, power: 1, unlock: 15, joins: true, kind: 'hydro' },
 }; // draft: plot types (hydro is the Scrappy hydroponic); unlock: discoveries before the piece may be placed; joins: touching plots of the type draw as one bed; kind: the plot type recipes read it as
@@ -1143,6 +1142,8 @@ export const SIGNATURE_CALM = ['cleanburn']; // traits whose piece never counts 
 export const SIGNATURE_HUSHED = ['quietpump']; // traits whose piece never counts as noise
 export const SIGNATURE_SOURCES = ['greywater', 'condenser', 'overflow']; // traits that add a water source port
 export const SIGNATURE_PLANTERS = ['teagarden', 'planterlip']; // traits with a built-in planter box of seed slots (Run M3)
+export const PLANTER_BOX_SLOTS = 1; // seed slots across a built-in planter box
+export const PLANTER_BOX_READS = 'planter'; // plot type crops read a planter box as
 export const PLANTER_BOX_MM = [2.2, 0.4, 2.4, 0.5]; // built-in planter box half size, wall, height, soil below the rim
 export const PLANTER_BOX_AT = { teahouse: [9, 9, 1.6], raincatcher: [5, 5, 2] }; // box middle in the piece's first cell and its floor, mm
 export const SERVICE_RENT = 1; // draft: Bricks of rent per resident a working amenity serves
@@ -1185,7 +1186,7 @@ export const SERVICE_NEEDS = {
 
 // Release
 export const ARCH_TRIES = { unit: [0, 0, 0], block: [2, 3, 4], mega: [1, 1, 2] }; // draft: arches the generator adds across gaps, by scale and density
-export const VERSION = "0.4.41"; // shown on the title stamp and the profile menu
+export const VERSION = "0.4.42"; // shown on the title stamp and the profile menu
 export const PHONE_SHORT_SIDE_MAX = 760; // touch screens this short or shorter get the phone card
 
 // Amenity colours by category, life layer only (render, never printed)

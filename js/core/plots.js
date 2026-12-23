@@ -1,4 +1,4 @@
-import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM, LOOK_SPAN, SIGNATURE_PLANTERS, PLANTER_BOX_MM, PLANTER_BOX_AT } from '../config.js';
+import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM, LOOK_SPAN, SIGNATURE_PLANTERS, PLANTER_BOX_MM, PLANTER_BOX_AT, PLANTER_BOX_SLOTS, PLANTER_BOX_READS } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 
@@ -37,11 +37,11 @@ export function plotPortSpots(type) {
 export const isWetType = (type) => !!type && !!PLOT_TYPES[type] && PLOT_TYPES[type].wet;
 
 // Plot type a recipe reads: both hydroponic tiers read as the hydroponic
-export const recipeTypeOf = (type) => (type && PLOT_TYPES[type] && PLOT_TYPES[type].kind) || type;
+export const recipeTypeOf = (type) => (type === PLANTER_BOX ? PLANTER_BOX_READS : (type && PLOT_TYPES[type] && PLOT_TYPES[type].kind) || type);
 
 // Slots across one cell: the type's own, or an owned farm's by height
 export function slotsAcross(instance) {
-  if (plotTypeOf(instance) === PLANTER_BOX) return PLOT_TYPES[PLANTER_BOX].slots;
+  if (plotTypeOf(instance) === PLANTER_BOX) return PLANTER_BOX_SLOTS;
   if (basicPlotOf(instance)) return PLOT_TYPES[basicPlotOf(instance).plot].slots;
   return instance.z > 0 ? PLOT_OWNED_SLOTS.raised : PLOT_OWNED_SLOTS.ground;
 }
