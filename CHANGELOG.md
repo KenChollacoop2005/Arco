@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.43 (Dec 23, 2026)
+
+- In the Arcology, Save skin and Place another show only for basic pieces. Amenities, utilities and other owned pieces no longer offer them. Sandbox is unchanged.
+- Doors, signs and other details on an amenity stay on the flat part of its wall, so nothing hangs past a rounded corner. A door with no room on its face moves to another face.
+- Details on an amenity no longer overlap one another, inside or outside the wall. A detail with no room moves along the face or to another face.
+- Arcology resident cards with no home read "Unhoused" in the rent line.
+- Trait, perk and card lines with a number use the right word for 1 and for more, for example "1 seed slot" and "2 seed slots".
+
 ## 0.4.42 (Dec 23, 2026)
 
 - Each account on a shared device keeps its own Daily progress, results, saved designs, visitors and play settings. Things saved before this update go to the first account that signs in on that device.
