@@ -75,3 +75,41 @@ test('the flat wall stops where a clinic corner rounds and runs to the end at a 
     else assert.equal(to, run.length);
   }
 });
+
+// Ken, Run M5: printed shapes change to fix a real flaw; no two printed face details overlap either
+test('Sandbox amenities: no printed face detail overlaps another printed one, by number', () => {
+  let printedClashes = 0;
+  let checked = 0;
+  for (const kind of BUILDING_KINDS) {
+    for (const fp of FAMILIES[kind].footprints) {
+      for (const seed of [...LOOKS, 41, 59, 73]) {
+        for (const mask of [15, 1, 3, 5, 10, 12]) {
+          const variant = normalizeVariant({ family: kind, fp, h: FAMILIES[kind].minStories, seed, mask, roof: false });
+          const { kit } = buildRecipe(variant, CONNECTOR_CLEARANCE_MM, { forms: true, dress: true, ports: variantMounts(variant) });
+          printedClashes += faceClashes(kit).filter((clash) => clash.kind === 'overlap' && clash.printed.every(Boolean)).length;
+          checked++;
+        }
+      }
+    }
+  }
+  assert.equal(printedClashes, 0, `${printedClashes} printed overlaps in ${checked} builds`);
+  assert.ok(checked > 600, `${checked} builds`);
+});
+
+test('the kinds whose printed windows made way still print as one watertight piece', async () => {
+  const { getSolids } = await import('./helpers.js');
+  const { meshStats } = await import('../js/core/meshtools.js');
+  const { checkPrintability } = await import('../js/core/printability.js');
+  const solids = await getSolids();
+  for (const kind of ['arcade', 'canteen', 'courier', 'foodstall', 'gym', 'laundromat', 'library', 'pharmacy']) {
+    for (const fp of FAMILIES[kind].footprints) {
+      for (const seed of LOOKS) {
+        const variant = normalizeVariant({ family: kind, fp, h: FAMILIES[kind].minStories, seed, mask: 15, roof: false });
+        const built = solids.buildVariant(variant, { connectors: true });
+        assert.equal(built.parts, 1, `${kind} ${fp} ${seed} parts`);
+        assert.equal(meshStats({ positions: built.solid.positions, index: built.solid.index }).watertight, true, `${kind} ${fp} ${seed} watertight`);
+        assert.equal(checkPrintability(built.solid, { pieces: built.parts }).status, 'pass', `${kind} ${fp} ${seed} prints`);
+      }
+    }
+  }
+});

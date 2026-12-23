@@ -247,6 +247,7 @@ const rank = (detail) => {
   return at < 0 ? PHASE_ORDER.length : at;
 };
 const SPREAD_PHASES = ['facade']; // window rows lose only the windows in the way
+const FIXED_PHASES = ['body', 'forms']; // printed layers of a plain build that never move
 
 // Moves or drops face details so none overlap and none stand off the wall; prints keep their body
 // Returns how many details moved, the ops dropped, and the sides a sign was dropped from
@@ -263,7 +264,17 @@ export function settleFaces(kit) {
   return total;
 }
 
-function settleOnce(kit) {
+// Printed details only, dressed or not, so dressing never changes the print (Run M5)
+export function settlePrinted(kit) {
+  if (kit.display) return;
+  markPhase(kit, 'forms');
+  for (let pass = 0; pass < SETTLE_PASSES; pass++) {
+    const settled = settleOnce(kit, true);
+    if (settled.moved === 0 && settled.dropped === 0) break;
+  }
+}
+
+function settleOnce(kit, printedOnly = false) {
   const dropped = new Set();
   const signSides = new Set();
   const patches = [];
@@ -271,15 +282,18 @@ function settleOnce(kit) {
   for (const run of kit.walls) {
     const span = flatSpan(kit, run);
     const details = faceDetails(kit, run);
-    // Printed details of a plain build never move; the rest in settle order
-    const fixed = details.filter((detail) => detail.printed && !kit.display);
-    const order = details.filter((detail) => !fixed.includes(detail)).sort((first, second) => rank(first) - rank(second));
+    // A plain build's printed body and forms never move; its printed windows and recesses settle first, so drawn parts never change a print (Run M5)
+    const printedFirst = (detail) => (detail.printed && !kit.display ? 0 : 1);
+    const fixed = details.filter((detail) => detail.printed && !kit.display && FIXED_PHASES.includes(detail.phase));
+    const order = details.filter((detail) => !fixed.includes(detail) && (!printedOnly || (detail.printed && !kit.display))).sort((first, second) => printedFirst(first) - printedFirst(second) || rank(first) - rank(second));
     const kept = [...fixed];
     const clashesKept = (detail, gap) => kept.some((other) => partsClash(detail, other, gap));
     for (const detail of order) {
       const fits = ([along, up]) => {
         if (offWall(detail, span, along)) return false;
-        if (detail.v[0] + up < 0 || detail.v[1] + up > kit.H) return false;
+        // A printed opening may start below the floor where it stands; it only counts when moved
+        const inPlace = along === 0 && up === 0 && detail.printed && !kit.display;
+        if (!inPlace && (detail.v[0] + up < 0 || detail.v[1] + up > kit.H)) return false;
         if (clashesKept(movedParts(detail, [along, up]), KEEP_GAP_MM)) return false;
         return (along === 0 && up === 0) || clearOfPorts(kit, run, detail.u[0] + along, detail.u[1] + along, detail.v[0] + up, detail.v[1] + up);
       };
@@ -304,14 +318,15 @@ function settleOnce(kit) {
       // An entrance over a plain build's printed windows stays, on a drawn wall patch
       // Its own parts over printed parts standing out of the wall go
       if (shift === null && detail.phase === 'entrance' && !kit.display && !offWall(detail, span)) {
-        const standing = fixed.flatMap((other) => other.parts.filter((part) => !part.inset));
+        const printedKept = kept.filter((other) => other.printed);
+        const standing = printedKept.flatMap((other) => other.parts.filter((part) => !part.inset));
         const left = detail.parts.filter((part) => {
           if (!standing.some((other) => partClash(part, other, KEEP_GAP_MM))) return true;
           dropped.add(part.op);
           return false;
         });
         const rest = { ...detail, parts: left, u: null };
-        patchBehind(kit, run, rest, fixed, patches);
+        patchBehind(kit, run, rest, printedKept, patches);
         if (left.length > 0) kept.push(rest);
         continue;
       }

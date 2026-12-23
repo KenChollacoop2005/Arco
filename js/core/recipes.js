@@ -6,7 +6,8 @@ import { dressUtility } from './utilitylooks.js';
 import { addBalconies } from './balcony.js';
 import { addJetties } from './jetty.js';
 import { PIECE_RECIPES, turbineForm, solarForm } from './pieces.js';
-import { AMENITY_RECIPES, dressAmenity, dropFloatingProps } from './amenities.js';
+import { AMENITY_RECIPES, dressAmenity, dropFloatingProps, CAP_KINDS } from './amenities.js';
+import { settlePrinted } from './facefit.js';
 import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
 import { basicPlotOf } from './plots.js';
@@ -1511,7 +1512,11 @@ export function buildRecipe(worn, clearance, options = {}) {
   const body = SOURCE_BODIES[basicSourceId(worn)];
   if (!gardenDecor(kit)) (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body
-  if (options.forms && AMENITY_IDS.includes(variant.family)) formAmenity(kit, options.ports);
+  if (options.forms && AMENITY_IDS.includes(variant.family)) {
+    formAmenity(kit, options.ports);
+    // Printed windows and recesses make way for the printed forms (Run M5)
+    if (!CAP_KINDS.includes(variant.family)) settlePrinted(kit);
+  }
   // Railings on an arch that counts as a bridge, drawn only
   if (options.forms && variant.family === ARCH_FAMILY) bridgeRails(kit);
   addBalconies(kit);
