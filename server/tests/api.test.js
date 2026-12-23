@@ -141,6 +141,19 @@ test('submitting runs the light checks and stores an unverified ranked result', 
   assert.equal((await submitPar('ranked', token)).body.error, 'already-submitted', 'one ranked result per player per day');
 });
 
+test('a Daily result is filed only on the account that owns the session', async () => {
+  const owner = (await signUp('ranked', 'owner_m3')).body;
+  const other = (await signUp('ranked', 'other_m3')).body;
+  const sent = await call('ranked', 'POST', '/submit', { token: other.token, body: { puzzleId: puzzle.id, layout: puzzle.par.layout, points: 40, percent: percentOf(40), userId: owner.user.id, playerId: owner.user.playerId } });
+  assert.equal(sent.status, 201);
+  const ownerBoard = await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token: owner.token });
+  assert.equal(ownerBoard.body.mine, null, 'nothing was filed for the account named in the body');
+  const otherBoard = await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token: other.token });
+  assert.equal(otherBoard.body.mine.username, 'other_m3');
+  assert.equal(otherBoard.body.mine.percent, percentOf(40));
+  assert.equal((await submitPar('ranked', owner.token)).status, 201, 'the owner can still file their own');
+});
+
 test('the leaderboard ranks by percent, ties to the earlier result, and shows your own rank', async () => {
   const before = (await call('ranked', 'GET', `/leaderboard?puzzle=${puzzle.id}`)).body.total;
   const points = [40, 90, 60, 90, 20, 75, 10, 30, 50, 85, 5, 2];

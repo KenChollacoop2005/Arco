@@ -64,7 +64,7 @@ import { setupGrowTool } from './ui/growtool.js';
 import { createZone } from './render/zone.js';
 import { createShowroom } from './render/showroom.js';
 import { setupArchive } from './ui/archive.js';
-import { readSetting, writeSetting } from './ui/legend.js';
+import { readSetting, writeSetting, setSettingScope } from './ui/legend.js';
 import { openingOptions } from './core/generator.js';
 import { randomSeedText } from './core/rng.js';
 import { setupSlideovers } from './ui/slideover.js';
@@ -75,7 +75,7 @@ import { setupResidentPanel } from './ui/residentpanel.js';
 import { setupDrawerFit } from './ui/drawerfit.js';
 import { createRagdoll } from './ui/ragdoll.js';
 import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY } from './core/roster.js';
-import { GUEST_SCOPE, scopeOf, scopedKey, sessionPlayer, moveSharedKeys, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
+import { GUEST_SCOPE, UNCLAIMED_SCOPE, PLAYER_SETTINGS, scopeOf, scopedKey, sessionPlayer, playerNumberOf, moveSharedKeys, holdGuestItems, claimHeld, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
 import { setupResidentArchive, visitorsOf } from './ui/residentarchive.js';
 import { setupOwnedArchive } from './ui/ownedarchive.js';
 import { darkenScreen, REVEAL_DARK_MS } from './ui/revealview.js';
@@ -166,6 +166,21 @@ for (const element of document.querySelectorAll('[data-copy-title]')) {
 for (const element of document.querySelectorAll('[data-copy-placeholder]')) {
   element.placeholder = COPY[element.dataset.copyPlaceholder];
 }
+// Storage access can throw, so it stays lazy
+const deviceStore = moduleTestRoute ? pageStore : {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
+};
+// Saved items, deletions, results and play settings are kept per player, plus a guest store
+const drawerKeys = [...document.querySelectorAll('[data-drawer-key]')].map((element) => element.dataset.drawerKey);
+const heldSettingKeys = [...new Set([...drawerKeys, ...PLAYER_SETTINGS])];
+const firstScope = scopeOf(sessionPlayer(deviceStore));
+moveSharedKeys(deviceStore, firstScope);
+holdGuestItems(deviceStore, heldSettingKeys);
+const firstClaim = claimHeld(deviceStore, firstScope, heldSettingKeys);
+const browserStore = createScopedStorage(deviceStore, firstScope);
+setSettingScope(firstScope);
 setupDrawers();
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -238,16 +253,6 @@ const showCoreSite = () => {
 app.structureListeners.push(showCoreSite);
 app.modeListeners.push(showCoreSite);
 
-// Storage access can throw, so it stays lazy
-const deviceStore = moduleTestRoute ? pageStore : {
-  getItem: (key) => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: (key) => localStorage.removeItem(key),
-};
-// Saved items, deletions and results are kept per player, plus a guest store
-const firstScope = scopeOf(sessionPlayer(deviceStore));
-moveSharedKeys(deviceStore, firstScope);
-const browserStore = createScopedStorage(deviceStore, firstScope);
 // Deletions are kept so they reach the account; changes go up while signed in
 const tombstones = createTombstones(browserStore);
 let syncer = null;
@@ -1178,7 +1183,11 @@ if (debugRoute) for (const name of DEBUG_OFFLINE) api[name] = async () => ({ ok:
 if (moduleTestRoute) cutOffApi(api);
 // Another player or signing out swaps the device lists; runs before sync
 api.onChange((user) => {
-  if (!browserStore.use(scopeOf(user && user.playerId))) return;
+  const scope = scopeOf(playerNumberOf(user));
+  if (!browserStore.use(scope)) return;
+  setSettingScope(scope);
+  const claimed = claimHeld(deviceStore, scope, heldSettingKeys);
+  refreshDrawers();
   tombstones.load();
   collection.load();
   residentStore.load();
@@ -1186,8 +1195,45 @@ api.onChange((user) => {
   puzzle.switchPlayer();
   collectionPanel.render();
   residentArchive.refresh();
+  if (claimed) takeUnclaimed();
   if (user) offerGuestItems(user);
 });
+
+if (firstClaim) takeUnclaimed();
+
+// Drawers show the stored state of the player now in scope
+function refreshDrawers() {
+  for (const drawer of document.querySelectorAll('details[data-drawer-key]')) {
+    if (drawer.dataset.drawerSandbox === undefined || app.mode !== 'puzzle') setDrawer(drawer, storedOpen(drawer));
+  }
+}
+
+// Items moved aside in Run F2R, owner unknown, join the account that took the held items
+function takeUnclaimed() {
+  const read = (key) => {
+    try {
+      return deviceStore.getItem(scopedKey(key, UNCLAIMED_SCOPE)) || '';
+    } catch {
+      return '';
+    }
+  };
+  const designs = read(COLLECTION_KEY);
+  const people = read(RESIDENTS_KEY) ? parseResidents(read(RESIDENTS_KEY)).records : [];
+  if (designs) collection.merge(designs);
+  const known = new Set(residentStore.list().map(residentSyncId));
+  const room = Math.max(0, SYNC_CAPS.residents - residentStore.list().length);
+  const fresh = people.filter((record) => !known.has(residentSyncId(record))).slice(0, room);
+  if (fresh.length > 0) residentStore.replaceAll([...residentStore.list(), ...fresh]);
+  try {
+    if (designs) deviceStore.removeItem(scopedKey(COLLECTION_KEY, UNCLAIMED_SCOPE));
+    if (fresh.length === people.length) deviceStore.removeItem(scopedKey(RESIDENTS_KEY, UNCLAIMED_SCOPE));
+  } catch {
+    // storage blocked: the unclaimed copies stay
+  }
+  collectionPanel.render();
+  residentArchive.refresh();
+  syncChanged();
+}
 
 // Guest store text, or empty when unreadable
 function guestText(key) {

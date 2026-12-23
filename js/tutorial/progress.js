@@ -1,13 +1,9 @@
+import { readSetting, writeSetting } from '../ui/legend.js';
 export const BASICS_PROGRESS_KEY = 'arco.basics'; // finished chapters and lessons, started lessons, offered
 const EMPTY = { done: [], lessons: [], started: [], finished: false, offered: false }; // progress before anything is played
 
-const browserStore = () => {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-};
+// Per player through the settings scope
+const browserStore = () => ({ getItem: (key) => readSetting(key, null), setItem: (key, value) => writeSetting(key, value) });
 
 // Saved tutorial progress on this device
 export function readProgress(store = browserStore()) {

@@ -2,6 +2,7 @@ import { COPY } from './copy.js';
 import { FAMILIES } from '../core/catalog.js';
 import { PERKS } from '../config.js';
 import { perkName, perkValue } from './perktext.js';
+import { readSetting, writeSetting } from './legend.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -39,18 +40,8 @@ function perkLine({ name, source, value = '', note = '', tier = 'piece', onPick 
   return item;
 }
 
-const storedCollapsed = () => {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-};
-const storeCollapsed = (value) => {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
-  } catch {}
-};
+const storedCollapsed = () => readSetting(COLLAPSED_KEY, '0') === '1';
+const storeCollapsed = (value) => writeSetting(COLLAPSED_KEY, value ? '1' : '0');
 
 // Amenity function and special module lines, from the pieces placed
 function pieceLines(effects, moduleOf) {

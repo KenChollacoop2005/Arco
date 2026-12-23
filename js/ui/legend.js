@@ -1,8 +1,17 @@
+import { GUEST_SCOPE, isPlayerSetting, scopedKey } from '../core/devicescope.js';
+
 const STORAGE_KEY = 'arco.legend'; // remembered open state
+
+// Play settings are stored per player; device settings are shared
+let settingScope = GUEST_SCOPE;
+export const setSettingScope = (scope) => {
+  settingScope = scope;
+};
+export const settingKey = (key) => (isPlayerSetting(key) ? scopedKey(key, settingScope) : key);
 
 export function readSetting(key, fallback) {
   try {
-    const stored = localStorage.getItem(key);
+    const stored = localStorage.getItem(settingKey(key));
     return stored === null ? fallback : stored;
   } catch {
     return fallback;
@@ -11,7 +20,7 @@ export function readSetting(key, fallback) {
 
 export function writeSetting(key, value) {
   try {
-    localStorage.setItem(key, value);
+    localStorage.setItem(settingKey(key), value);
     return true;
   } catch {
     return false;

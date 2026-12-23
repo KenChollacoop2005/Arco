@@ -11,17 +11,71 @@ const LATE_SCOPED = [PROGRESS_KEY]; // kept apart since Run F4C: layouts in prog
 export const SCOPED_KEYS = [...FIRST_SCOPED, ...LATE_SCOPED]; // kept apart per player
 export const SCOPE_MOVED_KEY = 'arco.scope.moved'; // set once the old shared keys are moved
 export const LATE_MOVED_KEY = 'arco.scope.moved.progress'; // set once the later scoped keys are moved
+export const HELD_SCOPE = 'held'; // device items from before Run M3, kept for the next account
+export const HELD_MOVED_KEY = 'arco.scope.moved.held'; // set once those items are held
+export const HELD_OWNER_KEY = 'arco.scope.held.owner'; // scope that took the held items
+export const PLAYER_SETTING_PREFIX = 'arco.drawer.'; // every drawer of this kind is per player
+export const PLAYER_SETTINGS = ['arco.advanced', 'arco.buildWith', 'arco.show', 'arco.puzzleAdvanced', 'arco.puzzle.kind', 'arco.puzzle.week', 'arco.demolish.skip', 'arco.perks.collapsed', 'arco.basics']; // play settings kept per player
 
 // Scope name of a player id, or the guest scope
 export const scopeOf = (playerId) => (Number.isInteger(playerId) && playerId > 0 ? `p${playerId}` : GUEST_SCOPE);
 export const scopedKey = (key, scope) => `${key}@${scope}`;
+export const isPlayerSetting = (key) => typeof key === 'string' && (key.startsWith(PLAYER_SETTING_PREFIX) || PLAYER_SETTINGS.includes(key));
+
+// Player number of a user: the numeric id, else the #000-002 style id
+export function playerNumberOf(user) {
+  if (!user) return null;
+  if (Number.isInteger(user.id) && user.id > 0) return user.id;
+  const digits = String(user.playerId ?? '').replace(/[#-]/g, '');
+  return /^\d{1,6}$/.test(digits) && Number(digits) > 0 ? Number(digits) : null;
+}
 
 // Player id of the stored session, or null
 export function sessionPlayer(storage, now = Date.now()) {
   try {
     const stored = JSON.parse(storage.getItem(SESSION_STORE_KEY));
-    const ok = stored && typeof stored.token === 'string' && stored.expires > now && stored.user && Number.isInteger(stored.user.playerId);
-    return ok ? stored.user.playerId : null;
+    const ok = stored && typeof stored.token === 'string' && stored.expires > now && stored.user;
+    return ok ? playerNumberOf(stored.user) : null;
+  } catch {
+    return null;
+  }
+}
+
+// Items the guest scope held before Run M3 belonged to whoever played; held once for the next account
+export function holdGuestItems(storage, settingKeys = []) {
+  try {
+    if (storage.getItem(HELD_MOVED_KEY) === '1') return [];
+    const moved = [];
+    const hold = (from, key) => {
+      const text = storage.getItem(from);
+      if (text === null) return;
+      if (storage.getItem(scopedKey(key, HELD_SCOPE)) === null) storage.setItem(scopedKey(key, HELD_SCOPE), text);
+      storage.removeItem(from);
+      moved.push(key);
+    };
+    for (const key of SCOPED_KEYS) hold(scopedKey(key, GUEST_SCOPE), key);
+    for (const key of settingKeys.filter(isPlayerSetting)) hold(key, key);
+    storage.setItem(HELD_MOVED_KEY, '1');
+    return moved;
+  } catch {
+    return [];
+  }
+}
+
+// The first account in scope after the update takes the held items (its own win); null when not this one
+export function claimHeld(storage, scope, settingKeys = []) {
+  try {
+    if (scope === GUEST_SCOPE || storage.getItem(HELD_MOVED_KEY) !== '1' || storage.getItem(HELD_OWNER_KEY) !== null) return null;
+    const moved = [];
+    for (const key of [...SCOPED_KEYS, ...settingKeys.filter(isPlayerSetting)]) {
+      const text = storage.getItem(scopedKey(key, HELD_SCOPE));
+      if (text === null) continue;
+      if (storage.getItem(scopedKey(key, scope)) === null) storage.setItem(scopedKey(key, scope), text);
+      storage.removeItem(scopedKey(key, HELD_SCOPE));
+      moved.push(key);
+    }
+    storage.setItem(HELD_OWNER_KEY, scope);
+    return moved;
   } catch {
     return null;
   }
