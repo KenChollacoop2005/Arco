@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.44 (Dec 23, 2026)
+
+- Signing chances after a Daily now grow with your score past par: at 154% of par the chance is multiplied by 1.54, at 173% by 1.73, with no top. Below par nothing changed. The multiplier shows its real value, like x1.73.
+- Steady always adds at least 1 Brick of rent. Benefactor gives every tenant at least 1 Brick, up to 2 in all (more for rarer residents). Mason now adds 1 Brick of capacity for every 4 structural pieces near home, up to 2. Structural pieces say so in the inspector.
+- The cells kept clear in front of an amenity follow the door's real face, so a door that moved to another face keeps that face clear instead.
+- Saved skins go on a placed piece exactly as saved, balconies and insets included. A face with a balcony or inset stays clear like an entrance, and a skin can't go on while something is built against that face.
+- The Studio comes before the Home in the Arcology build tray, and the Home has a door with a canopy and bands round its walls, so it reads as the bigger of the two.
+- Printed windows that overlapped an amenity's printed forms are left out of the print, in 8 amenity kinds. Prints still come out as one watertight piece.
+
 ## 0.4.43 (Dec 23, 2026)
 
 - In the Arcology, Save skin and Place another show only for basic pieces. Amenities, utilities and other owned pieces no longer offer them. Sandbox is unchanged.
