@@ -92,7 +92,8 @@ test('the Arcology tray opens on Basic, and the Basic tab follows the set order'
   assert.ok(html.indexOf('value="basic" checked') > 0 && html.indexOf('value="basic"') < html.indexOf('value="owned"'));
   // Run G1F (Ken): home, studio, plots small to large, then supply small to large
   // Run H1 (Ken): the mid tier solar array and rain cistern sit between the Scrappy pieces and the pump
-  assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 14), ['home', 'studio', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water']);
+  // Run M5 (Ken): the basic version first, Studio then Home
+  assert.deepEqual(ARCOLOGY_TRAY_ORDER.slice(0, 14), ['studio', 'home', 'farm', 'plot', 'hydro', 'hydrofull', 'scrapsolar', 'scrapwater', 'solararray', 'cistern', 'pump', 'relay', 'power', 'water']);
   assert.deepEqual([...ARCOLOGY_TRAY_ORDER].sort(), ARCOLOGY_BASIC.map((entry) => entry.id).sort(), 'every basic piece once');
 });
 
@@ -183,4 +184,23 @@ test('appending a look never changes an existing look; cisterns placed before th
   assert.ok(look >= LOOK_SPAN);
   const plan = cleanPlan({ pieces: [{ key: entry.key, cell: [0, 0, 0], rot: 0, look }], residents: {}, wires: null });
   assert.equal(plan.pieces[0].look, look);
+});
+
+// Ken, Run M5: on every look the Home reads as the bigger Studio; drawn only, so prints, ports and price stay
+test('every Home look adds a floor line, a parapet cap and a door with a canopy, drawn only; the Studio stays plain', async () => {
+  const { GROUPS } = await import('../js/core/palette.js');
+  const home = basicPieces().find((entry) => entry.id === 'home');
+  const studio = basicPieces().find((entry) => entry.id === 'studio');
+  const drawnOnly = (ops) => ops.filter((op) => !op.cut && GROUPS[op.group] && !GROUPS[op.group][2]);
+  const printed = (ops) => JSON.stringify(ops.filter((op) => op.cut || (GROUPS[op.group] && GROUPS[op.group][2])));
+  for (const instance of withLooks(placed(home))) {
+    const looked = buildRecipe(instance).ops;
+    const plain = buildRecipe({ ...instance, lk: undefined, seed: instance.lk }).ops;
+    assert.equal(printed(looked), printed(plain), 'prints unchanged');
+    assert.equal(drawnOnly(looked).length - drawnOnly(plain).length, 4 * 2 + 2, 'two bands per face and the door with its canopy');
+  }
+  for (const instance of withLooks(placed(studio))) {
+    const looked = buildRecipe(instance).ops;
+    assert.equal(drawnOnly(looked).length, drawnOnly(buildRecipe({ ...instance, lk: undefined, seed: instance.lk }).ops).length, 'Studio unchanged');
+  }
 });

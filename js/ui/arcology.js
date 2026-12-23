@@ -116,7 +116,7 @@ export function setupArcology(app, hooks) {
   }
   const liveResidents = () => (data ? data.residents : []);
   const residentByKey = (key) => liveResidents().find((entry) => residentKey(entry.id) === key) || null;
-  const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, { ...designOf(entry.variant), mask: entry.variant.mask | 0 }]));
+  const designs = () => Object.fromEntries(hooks.collection.list().map((entry) => [entry.key, { ...designOf(entry.variant), mask: entry.variant.mask | 0, roof: !!entry.variant.roof, h: entry.variant.h }]));
   // A design the player removed from the Collection; pieces wearing it go back to their own look
   const designGone = (key) => !!key && !designs()[key] && (hooks.designGone ? hooks.designGone(key) : false);
   const modulesNow = () => (here() && app.structure ? app.structure.modules : []);

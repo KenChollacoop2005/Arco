@@ -47,6 +47,11 @@ const STAIR_SLITS = 3; // stair windows per bay
 const STAIR_STEP_MM = 5.5; // stair window spacing
 const STAIR_RISE_MM = 5; // stair window rise
 const STAIR_SLIT_MM = [3, 6.5, 2.4]; // stair window width, height, depth
+const HOME_LINE_MM = [12, 1.1, 0.6]; // basic Home floor line: height, band, proud
+const HOME_CAP_MM = [1.4, 0.6]; // basic Home parapet cap: band, proud
+const HOME_DOOR_MM = [2.6, 8, 3, 0.9, 1]; // basic Home door: half width, height, canopy reach, canopy thickness, canopy past the door
+const HOME_DOOR_PROUD_MM = 0.2; // basic Home door leaf out from the wall
+const HOME_DOOR_SIDE = 3; // basic Home door on the face without ports that the opening camera sees
 const STAIR_LOOKS = ['slits', 'slits', 'ribbon', 'bands', 'steps']; // window patterns a looked stair tower picks from
 const STAIR_RIBBON_MM = [3.4, 4]; // ribbon window width, gap left at top and bottom of a story
 const STAIR_BAND_MM = [4, 2.2]; // band window height, its sill share of the story in eighths
@@ -488,6 +493,22 @@ function roofGear(kit) {
 // Facades stop under a sunken roof
 const facadeTop = (kit) => (kit.roof ? kit.H - ROOF_DEPTH_MM : kit.H);
 
+// Basic Home extras, drawn only: a floor line, a parapet cap, and a door with a canopy
+function homeExtras(kit) {
+  const [lineAt, lineTall, lineOut] = HOME_LINE_MM;
+  const [capTall, capOut] = HOME_CAP_MM;
+  for (const run of kit.facades) {
+    kit.add('concreteStub', run.box(0, run.length, lineAt, lineAt + lineTall, -lineOut, SINK_MM));
+    kit.add('concreteStub', run.box(0, run.length, kit.H - capTall, kit.H, -capOut, SINK_MM));
+  }
+  const front = kit.facades.find((run) => run.side === HOME_DOOR_SIDE) || kit.facades[0];
+  if (!front) return;
+  const [doorHalf, doorTall, reach, thick, past] = HOME_DOOR_MM;
+  const middle = front.length / 2;
+  kit.add('darkStub', front.box(middle - doorHalf, middle + doorHalf, 0, doorTall, -HOME_DOOR_PROUD_MM, SINK_MM));
+  kit.add('concreteStub', front.box(middle - doorHalf - past, middle + doorHalf + past, doorTall, doorTall + thick, -reach, SINK_MM));
+}
+
 function styled(kit, types, low = 0, high = kit.H) {
   const style = makeStyle(kit.styleRng, types ? kit.styleRng.pick(types) : undefined);
   applyFacades(kit, style, low, high);
@@ -724,6 +745,8 @@ const RECIPES = {
     mass(kit);
     styled(kit, null, 0, facadeTop(kit));
     if (kit.roof) roofGear(kit);
+    // The Arcology's basic Home reads as the fuller Studio, drawn only (Run M5)
+    if (kit.basicLook) homeExtras(kit);
   },
 
   studio(kit) {
