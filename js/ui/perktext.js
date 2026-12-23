@@ -1,10 +1,11 @@
 import { COPY } from './copy.js';
 import { PERKS } from '../config.js';
 import { perkPosition, perkRange } from '../core/perks.js';
+import { pickCounts } from './plural.js';
 
 const PERCENT = 100; // shares shown in percent
 
-const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
+const fill = (template, values) => pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 const numberText = (value) => String(Math.round(value * 100) / 100);
 
 export const perkName = (id) => COPY.perkNameOf[id] || id;

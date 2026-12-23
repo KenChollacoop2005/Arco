@@ -7,6 +7,7 @@ import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
 import { perkName, perkLine, perkDownside, perkValue } from './perktext.js';
 import { PREFERENCE_PERK } from '../core/perkeffects.js';
+import { pickCounts } from './plural.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
@@ -59,11 +60,11 @@ const traitKey = (kind, trait) => `${kind}:${trait.id === 'amenity' && trait.cel
 // A trait template with its parameters, its Exotic rule numbers and fixed rule numbers filled in
 function fillTrait(template, trait, nameOf) {
   const rules = EXOTIC_DREAM_RULES[trait.id] || {};
-  return template.replace(/\{(\w+)\}/g, (match, field) => {
+  const valueOf = (field) => (trait[field] !== undefined ? trait[field] : rules[field] !== undefined ? rules[field] : RULE_VALUES[field]);
+  return pickCounts(template, valueOf).replace(/\{(\w+)\}/g, (match, field) => {
     if (field === 'resident') return nameOf(trait.resident);
     if (field === 'type') return typeText(trait.type);
-    if (trait[field] !== undefined) return String(trait[field]);
-    return String(rules[field] !== undefined ? rules[field] : RULE_VALUES[field]);
+    return String(valueOf(field));
   });
 }
 
