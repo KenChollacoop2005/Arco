@@ -245,6 +245,9 @@ export function basicSkinGroup(key, skins = {}) {
   return basic ? { base: key, key, plain: basic.variant, variant: basic.variant, skin: skins[key] || null, basic: true, id: basic.id } : null;
 }
 
+// A placed basic piece (not the Core, not owned)
+export const isBasicPiece = (instance) => !!instance && !instance.hub && !!basicByKey(variantKey(instance));
+
 // Skin role for a selected Arcology piece: 'owned' or 'basic' wear skins, null shows none
 export function skinRole(selected, groups) {
   if (!selected || selected.hub) return null;

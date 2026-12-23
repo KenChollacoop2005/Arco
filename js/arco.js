@@ -116,7 +116,7 @@ import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
 import { parseRoute, playerHash, boardsHash } from './core/route.js';
 import { createTutorialSession } from './tutorial/session.js';
 import { screenSteps, runListeners } from './core/screens.js';
-import { residentKey } from './core/arcology.js';
+import { residentKey, isBasicPiece } from './core/arcology.js';
 import { TUTOR_COPY } from './ui/tutorialcopy.js';
 import { BASICS_TUTORIAL, BASICS_LESSONS, lessonTutorial } from './tutorial/basics.js';
 import { flattenChapters, chapterStarts } from './tutorial/engine.js';
@@ -331,6 +331,10 @@ function showInspector() {
   const rangeHover = (cells) => traitHighlight.set(cells && selected ? rangeFocus(selected, cells) : null);
   inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, pieceLines: arcology ? arcology.pieceLines(selected) : null, serveHover, rangeHover, preview, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
   query('#saveModule').disabled = !selected || !!selected.hub;
+  // Arcology: Save skin and Place another are for basic pieces only
+  const ownedHere = app.mode === 'arcology' && !!selected && !selected.hub && !isBasicPiece(selected);
+  query('#saveModule').hidden = ownedHere;
+  query('#duplicateModule').hidden = ownedHere && !builder.duplicating();
   // Puzzle anchors can be looked at but not turned or returned
   // The Arcology's Core is locked like a puzzle anchor
   const anchored = !!selected && playing() && builder.isLocked(selected.id);

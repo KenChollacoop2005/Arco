@@ -4,7 +4,7 @@ import { normalizeVariant } from '../js/core/catalog.js';
 import { variantKey } from '../js/core/grid.js';
 import { instanceMounts } from '../js/core/mounts.js';
 import { designOf, pieceVariant } from '../js/core/owned.js';
-import { ownedGroups, skinVariant, skinRole, skinTargetsOf, basicPieces, skinsOk, pieceSkinsOk, liftBasicSkins, planSkinIds, cleanPlan } from '../js/core/arcology.js';
+import { ownedGroups, skinVariant, skinRole, isBasicPiece, skinTargetsOf, basicPieces, skinsOk, pieceSkinsOk, liftBasicSkins, planSkinIds, cleanPlan } from '../js/core/arcology.js';
 import { withLooks } from '../js/core/basiclooks.js';
 import { FAMILIES } from '../js/core/catalog.js';
 
@@ -41,6 +41,16 @@ test('Change skin: owned pieces open the drawer, basic pieces show why not, the 
   assert.equal(skinRole(placed(basicHome.variant), groups), 'basic');
   assert.equal(skinRole({ ...placed(basicHome.variant), hub: true }, groups), null);
   assert.equal(skinRole(null, groups), null);
+});
+
+// Ken, Run M4: Save skin and Place another only for basic pieces in the Arcology
+test('basic pieces are told apart from owned pieces and the Core', () => {
+  const groups = ownedGroups([{ id: 12, family: 'clinic', fp: '1x2', seed: 55, rarity: 'rare' }, { id: 2, family: 'floodlight', fp: '1x1', seed: 56, rarity: 'common' }]);
+  for (const group of groups) assert.equal(isBasicPiece(placed(group.variant)), false, group.key);
+  for (const entry of basicPieces()) assert.equal(isBasicPiece({ ...placed(entry.variant), look: 7 }), true, entry.id);
+  const basicHome = basicPieces().find((entry) => entry.id === 'home');
+  assert.equal(isBasicPiece({ ...placed(basicHome.variant), hub: true }), false);
+  assert.equal(isBasicPiece(null), false);
 });
 
 // Ken's Arcology: his housing unit is the basic one (he owns no pieces yet); an owned housing unit takes his design
