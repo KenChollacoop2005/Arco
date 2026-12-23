@@ -1,5 +1,5 @@
 import {
-  OFFER_BASE, OFFER_HAPPY_BONUS, OVER_PAR_MULTIPLIER, DELIVERY_CHANCE, PERK_TYPES, PERK_MAGNITUDE, TEMPERAMENTS, COMMON_TEMPERAMENT,
+  OFFER_BASE, OFFER_HAPPY_BONUS, OVER_PAR_MULTIPLIER, OFFER_PAR_FROM, DELIVERY_CHANCE, PERK_TYPES, PERK_MAGNITUDE, TEMPERAMENTS, COMMON_TEMPERAMENT,
   DELIVERY_RARITY_ODDS, DELIVERY_FAMILIES, HAPPY_SEGMENTS, DEFAULT_RESIDENT_RARITY, REWARD_SEED_MAX,
 } from '../config.js';
 import { makeRng } from './rng.js';
@@ -19,13 +19,16 @@ export function overParMultiplier(percent) {
   return multiplier;
 }
 
+// Offer multiplier: par itself from OFFER_PAR_FROM, the steps below it
+export const offerMultiplier = (percent) => (percent >= OFFER_PAR_FROM ? percent / PERCENT : overParMultiplier(percent));
+
 const segmentsOf = (value) => (Number.isInteger(value) ? Math.max(0, Math.min(HAPPY_SEGMENTS, value)) : 0);
 
 // Offer maths for one resident: base by rarity, happiness bonus, Arcology luck, multiplier, final chance
 export function offerChance(rarity, segments, percent, luck = 0) {
   const base = OFFER_BASE[rarity] ?? OFFER_BASE[DEFAULT_RESIDENT_RARITY];
   const bonus = OFFER_HAPPY_BONUS[segmentsOf(segments)] || 0;
-  const multiplier = overParMultiplier(percent);
+  const multiplier = offerMultiplier(percent);
   return { base, bonus, ...(luck > 0 ? { luck } : {}), multiplier, chance: Math.min(1, (base + bonus + luck) * multiplier) };
 }
 

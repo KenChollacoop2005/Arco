@@ -602,6 +602,7 @@ export const DEMANDING_DREAM_FLOORS = [6, 7]; // draft: an Exotic dreams of a bu
 export const OFFER_BASE = { common: 0.1, rare: 0.07, landmark: 0.05, exotic: 0.03 }; // draft: offer chance by rarity
 export const OFFER_HAPPY_BONUS = [0, 0, 0.02, 0.04, 0.07, 0.1]; // draft: added offer chance per happiness segment count, 0 to 5
 export const OVER_PAR_MULTIPLIER = [[0, 0.25], [50, 0.5], [75, 0.75], [100, 1], [110, 1.25], [125, 1.5]]; // draft: [lowest percent of par, multiplier]
+export const OFFER_PAR_FROM = 100; // draft: from this percent of par, offers multiply by par itself, no cap
 export const DELIVERY_CHANCE = 0.2; // draft: Delivery chance before the multiplier
 export const PERK_TYPES = ['rent', 'upkeep', 'morale']; // draft placeholders: perk kinds
 export const PERK_MAGNITUDE = { common: [1, 1], rare: [1, 2], landmark: [2, 3], exotic: [3, 4] }; // draft placeholders: perk size range by rarity
