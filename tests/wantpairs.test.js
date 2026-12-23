@@ -53,7 +53,7 @@ test('Weirdo: an old record with an impossible pair; the failing half is forgive
 
 test('a resident with no impossible pair gets the same facts as before', () => {
   const evaluation = { home: 'm1', needs: [], wants: [{ id: 'view', met: false }], hates: [{ id: 'glare', met: true, triggered: true }], dream: null, happy: false };
-  assert.deepEqual(residentFacts(evaluation, 2), { asked: 1, met: 0, hates: 1, happy: false, segments: 2 });
+  assert.deepEqual(residentFacts(evaluation, 2), { asked: 1, met: 0, hates: 1, happy: false, segments: 2, score: 3 });
 });
 
 test('cleanFacts keeps calm only as true', () => {
