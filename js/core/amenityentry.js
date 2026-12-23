@@ -1,6 +1,7 @@
 import { HUMAN_MM, HUMAN_SHARES } from '../config.js';
 import { box, cyl, octagon } from './kit.js';
 import { openFaces, clearOfPorts } from './amenityforms.js';
+import { GROUPS } from './palette.js';
 
 // Entrance layer: a door on the main face, an opening that suits the use, props out front; drawn only
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -31,6 +32,9 @@ const YARD_MM = [0.25, 4.6]; // school yard line width, reach
 const GATE_MM = [0.4, 6, 3.4]; // playground gate post half, height, half opening
 const SCREEN_MM = [4.2, 0.4, 1.6, 8.5, 3]; // teahouse screen depth in from the edge, thickness, bottom, top, end margin
 const LOOKOUT_POST_MM = 4; // lookout column half width, the step sits at its foot
+const DETAIL_OUT_MM = 7; // older face details reach this far out from the wall (Run M2)
+const DETAIL_IN_MM = 2.5; // and this far into it; the body goes deeper and is never dropped
+const CLEAR_GAP_MM = 0.3; // gap kept between the entrance and what stays
 
 // The entrance face: the stored one, else the longest open face
 function entryRun(kit) {
@@ -364,7 +368,51 @@ const ENTRY = {
   },
 };
 
-// Adds the entrance layer of a kind on its main face, drawn only
+// World bounds of a shape: box, cylinder or prism
+export function shapeBounds(shape) {
+  if (shape.kind === 'box') return { min: shape.min, max: shape.max };
+  if (shape.kind === 'cyl') {
+    const reach = Math.max(shape.radiusLow, shape.radiusHigh);
+    return { min: [shape.center[0] - reach, shape.center[1] - reach, shape.from], max: [shape.center[0] + reach, shape.center[1] + reach, shape.to] };
+  }
+  const [axisA, axisB, axisC] = shape.axes;
+  const points = shape.poly.flatMap(([a, b]) => [shape.from, shape.to].map((t) => [0, 1, 2].map((axis) => shape.origin[axis] + axisA[axis] * a + axisB[axis] * b + axisC[axis] * t)));
+  return { min: [0, 1, 2].map((axis) => Math.min(...points.map((point) => point[axis]))), max: [0, 1, 2].map((axis) => Math.max(...points.map((point) => point[axis]))) };
+}
+
+const overlaps = (first, second, gap = 0) => [0, 1, 2].every((axis) => first.min[axis] < second.max[axis] + gap && second.min[axis] < first.max[axis] + gap);
+
+// A detail sitting on the face: within the thin band at the wall, outside or just inside it
+function onFace(run, bounds) {
+  const axis = run.normal[0] !== 0 ? 0 : 1;
+  const plane = shapeBounds(run.box(0, 1, 0, 1, 0, 0)).min[axis];
+  const out = run.normal[axis];
+  const [near, far] = [bounds.min[axis], bounds.max[axis]].map((value) => (value - plane) * out);
+  return Math.min(near, far) >= -DETAIL_IN_MM && Math.max(near, far) <= DETAIL_OUT_MM;
+}
+
+// Older face details the entrance overlaps are dropped, so nothing shows through a door; other faces keep theirs
+// Prints keep their body: outside a display build only drawn details go (Run M2)
+export function clearEntrance(kit, run, before) {
+  const entrance = kit.ops.slice(before).filter((op) => !op.cut).map((op) => shapeBounds(op.shape));
+  if (entrance.length === 0) return 0;
+  const older = kit.ops.slice(0, before);
+  // An earlier entrance layer on the kit stays; only other details make way
+  const earlier = kit.entrance ? kit.entrance.from : Infinity;
+  const kept = older.filter((op, index) => {
+    if (index >= earlier) return true;
+    if (!kit.display && GROUPS[op.group] && GROUPS[op.group][2]) return true;
+    const bounds = shapeBounds(op.shape);
+    return !onFace(run, bounds) || !entrance.some((part) => overlaps(part, bounds, CLEAR_GAP_MM));
+  });
+  const dropped = older.length - kept.length;
+  if (dropped > 0) kit.ops.splice(0, before, ...kept);
+  // Where the first entrance's parts start, and its face, for checks
+  kit.entrance = { from: earlier === Infinity ? kept.length : earlier - dropped, side: run.side, dropped: (kit.entrance ? kit.entrance.dropped : 0) + dropped };
+  return dropped;
+}
+
+// Adds the entrance layer of a kind on its main face, drawn only; older details in its way are dropped
 export function entranceAmenity(kit) {
   const kind = kit.variant.family;
   if (!ENTRY[kind]) return;
@@ -372,12 +420,17 @@ export function entranceAmenity(kit) {
   if (!run || run.length < 2 * (DOOR_HALF_MM + END_MM)) return;
   const before = kit.ops.length;
   ENTRY[kind](kit, run);
-  if (kit.ops.length > before) return;
+  if (kit.ops.length > before) {
+    clearEntrance(kit, run, before);
+    return;
+  }
   // Ports fill the face: a single door where they leave room, so the open face still reads as the way in
   const at = spot(kit, run, DOOR_HALF_MM, 0, DOOR_TALL_MM + 1, DOOR_HALF_MM + END_MM);
   if (at === null) return;
   door(kit, run, at, DOOR_HALF_MM, { group: 'glass' });
   step(kit, run, at, DOOR_HALF_MM);
+  clearEntrance(kit, run, before);
 }
 
 export const ENTRY_KINDS = Object.keys(ENTRY);
+export { onFace as onEntranceFace, overlaps as boundsOverlap, entryRun };

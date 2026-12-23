@@ -35,3 +35,9 @@ test('a utility shows its trait and keeps its rarity boost; an amenity shows its
   assert.equal(info.rangeCells, 5, 'Express range shows');
   assert.equal(amenityInfo('nightclinic', 'clinic', 'common').bar.parts.bonus, 1);
 });
+
+test('symbol circles are drawn round their own centre: no near-closed arc that starts on the centre line (Ken, Run M2)', () => {
+  for (const [id, path] of Object.entries(FUNCTION_SYMBOLS)) assert.ok(!/ 0 \.01/.test(path), `${id} has an offset circle`);
+  const heads = [...FUNCTION_SYMBOLS.community.matchAll(/M([\d.]+) ([\d.]+)a([\d.]+) /g)].map(([, x, , radius]) => Number(x) + Number(radius));
+  assert.deepEqual(heads, [5, 11], 'each head sits over its body (bodies span 2 to 8 and 8 to 14)');
+});

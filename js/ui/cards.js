@@ -136,12 +136,17 @@ export function renderBuildCards(list, entries, { onPick, onDrag, onRefuse = nul
     const count = entry.count === undefined ? Infinity : entry.count;
     if (entry.key) card.dataset.key = entry.key;
     card.title = `${categoryLabel(family)}, ${family.group}`;
-    // Module cards show a count only for owned copies; cost and facts are already in their body
-    if (!entry.module || entry.rarity) card.append(node('span', 'card-count', entry.countLabel || countText(count)));
+    // Owned module cards are the Collection card; copies left go in the tooltip and label (Run M2)
+    if (!entry.module) card.append(node('span', 'card-count', entry.countLabel || countText(count)));
+    const copies = entry.module && entry.rarity ? fill(COPY.cardCopiesLeft, { count: entry.countLabel || countText(count) }) : '';
     if (entry.note && !entry.module) card.append(node('span', 'card-note', entry.note));
     const facts = entry.facts && !entry.module ? factsRow(entry.facts) : null;
     if (facts) card.append(facts);
     if (entry.facts && entry.facts.tip) card.title += `\n${entry.facts.tip}`;
+    if (copies) {
+      card.title += `\n${copies}`;
+      card.setAttribute('aria-label', `${pieceName(entry.variant)}, ${copies}`);
+    }
     // A piece the Field Journal has not opened yet: a padlock in the corner, when it opens in the tooltip
     if (entry.locked) {
       card.classList.add('is-locked');

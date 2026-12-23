@@ -1469,6 +1469,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   const look = worn.lk !== undefined ? worn.lk : worn.sk;
   const variant = look === undefined ? worn : { ...worn, seed: look };
   const kit = createKit(variant, clearance);
+  // The display build of an owned amenity is never printed, so any face detail may make way for its entrance
+  kit.display = !!options.display;
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;
   // Port spots of the plain body, for looks that dress them

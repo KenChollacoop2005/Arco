@@ -4,9 +4,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 // One path per symbol, drawn on a 16 by 16 grid, stroke only
 export const FUNCTION_SYMBOLS = {
   service: 'M2.5 12h11M8 4.2v1.3M3.5 12a4.5 4.5 0 0 1 9 0', // counter bell
-  community: 'M5 4.5a1.6 1.6 0 1 1 0 .01M11 4.5a1.6 1.6 0 1 1 0 .01M2 13v-2.5a3 3 0 0 1 6 0V13M8 13v-2.5a3 3 0 0 1 6 0V13', // two figures
+  community: 'M3.4 4.5a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M9.4 4.5a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M2 13v-2.5a3 3 0 0 1 6 0V13M8 13v-2.5a3 3 0 0 1 6 0V13', // two figures
   flagship: 'M4 14.5V2M4 2.5h8.5l-2 3 2 3H4', // flag
-  bargain: 'M2 8.6V3h5.6l6.4 6.4-5.6 5.6zM5.2 6.2a.6.6 0 1 1 0 .01', // price tag
+  bargain: 'M2 8.6V3h5.6l6.4 6.4-5.6 5.6zM4.2 5.8a.6.6 0 1 0 1.2 0 .6.6 0 1 0-1.2 0', // price tag
   readingroom: 'M8 4.5C6.5 3.3 4.2 3 2 3.3v9.4c2.2-.3 4.5 0 6 1.2 1.5-1.2 3.8-1.5 6-1.2V3.3c-2.2-.3-4.5 0-6 1.2zM8 4.5v9.4', // open book
   shrineofcalm: 'M2 6.5c2-1.6 4-1.6 6 0s4 1.6 6 0M2 10.5c2-1.6 4-1.6 6 0s4 1.6 6 0', // calm water
   kitchengarden: 'M8 14.5V7M8 9C8 5.5 5.5 3.5 2.5 3.8 2.5 7 5 9 8 9zM8 7.5c0-2.7 2-4.4 5-4.2 0 2.6-2 4.2-5 4.2', // sprout
@@ -33,7 +33,7 @@ export const FUNCTION_SYMBOLS = {
   express: 'M2 4l4 4-4 4M7 4l4 4-4 4M12.5 4v8', // fast chevrons
   repairshop: 'M10.5 2.5a3 3 0 0 0-2.9 3.9L2.5 11.5l2 2 5.1-5.1a3 3 0 0 0 3.9-2.9l-1.8 1.8-1.7-.4-.4-1.7z', // wrench
   gossip: 'M2 3h8v5H5l-2 2V8H2zM11 6h3v5h-1v2l-2-2H8V9', // two speech bubbles
-  condenser: 'M2.5 4.5h11M5 11a1 1 0 0 0 2 0c0-1-1-2-1-2s-1 1-1 2zM9.5 12.5a1 1 0 0 0 2 0c0-1-1-2-1-2s-1 1-1 2zM5 6.5v.5M10.5 6.5v1.5', // drops under a cold plate
+  condenser: 'M2.5 4.5h11M5 11a1 1 0 0 0 2 0c0-1-1-2-1-2s-1 1-1 2zM9.5 12.5a1 1 0 0 0 2 0c0-1-1-2-1-2s-1 1-1 2zM6 6.5v.5M10.5 6.5v1.5', // drops under a cold plate
   growlights: 'M5 2.5h6l-1 3H6zM8 14.5V10M8 11.5c-2 0-3-1.5-3-3 1.8 0 3 1.2 3 3zM8 11c0-1.8 1.2-3 3-3 0 1.6-1 3-3 3', // lamp over a sprout
   selfcleaning: 'M1.5 9l3-5h9l-3 5zM4 13h3M12.5 10.5c0 1.2-.7 2-1.5 2s-1.5-.8-1.5-2 1.5-2.5 1.5-2.5 1.5 1.3 1.5 2.5z', // panel and drop
   tracker: 'M8 6a2 2 0 1 0 0 4 2 2 0 1 0 0-4M2.5 12.5a7 7 0 0 1 11 0M12 10.5l1.5 2-2.3.6', // sun on an arc

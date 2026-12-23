@@ -18,6 +18,7 @@ const siteWiring = (puzzle) => parseWiring(puzzle.wires) || emptyWiring();
 import { streamFrom } from '../core/stream.js';
 import { randomSeedText } from '../core/rng.js';
 import { variantKey } from '../core/grid.js';
+import { meshKey } from '../core/amenityfit.js';
 
 const KINDS = ['daily', 'infinite']; // puzzle worlds beside the sandbox
 const KIND_SETTING = 'arco.puzzle.kind'; // remembered puzzle type
@@ -143,10 +144,10 @@ export function setupPuzzle(app, hooks) {
     hooks.builder.setTray(trayLeft(app.puzzle, modules).map((entry) => ({ ...entry, thumb: thumbOf(entry.variant) })));
   }
 
-  // Thumbnail by the variant's own key; a missing part is built, then the tray redraws
+  // Thumbnail by the variant's mesh key, as the module view stores parts; a missing part is built, then the tray redraws
   const asked = new Set();
   function thumbOf(variant) {
-    const key = variantKey(variant);
+    const key = meshKey(variant);
     if (thumbs.has(key)) return thumbs.get(key);
     const part = hooks.moduleView.partOf(key);
     if (part) {

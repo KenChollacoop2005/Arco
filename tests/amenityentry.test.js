@@ -66,3 +66,36 @@ test('an entrance face full of ports still gets a single door', () => {
   assert.ok(added.every((op) => op.shape.max[1] < 1.5), 'all on side 3');
   assert.deepEqual(printed(added), []);
 });
+
+// Ken, Run M2: the entrance never overlaps the face's older details (the laundromat door over its portholes)
+test('every family: no older detail on the entrance face overlaps the entrance; other faces keep theirs; prints unchanged', async () => {
+  const { shapeBounds, onEntranceFace, boundsOverlap, entryRun } = await import('../js/core/amenityentry.js');
+
+  for (const kind of AMENITY_KINDS) {
+    for (const seed of [3, 11, 27, 41]) {
+      for (const display of [true, false]) {
+        const variant = display ? variantOf(kind, { seed, mask: 15, ent: seed % 4 }) : variantOf(kind, { seed });
+        const ports = variantMounts(variant);
+        const { kit } = buildRecipe(variant, CONNECTOR_CLEARANCE_MM, { forms: true, dress: true, ports, display });
+        if (!kit.entrance) continue;
+        const run = entryRun(kit);
+        const entrance = kit.ops.slice(kit.entrance.from).filter((op) => !op.cut).map((op) => shapeBounds(op.shape));
+        for (const op of kit.ops.slice(0, kit.entrance.from)) {
+          if (!display && GROUPS[op.group][2]) continue;
+          const bounds = shapeBounds(op.shape);
+          assert.ok(!(onEntranceFace(run, bounds) && entrance.some((part) => boundsOverlap(part, bounds, 0.3))), `${kind} ${seed} ${display ? 'display' : 'print'}: ${op.group} under the entrance`);
+        }
+        if (!display) assert.deepEqual(printed(kit.ops), printed(buildRecipe(variant, CONNECTOR_CLEARANCE_MM, { forms: true, ports }).ops), `${kind} ${seed} print unchanged`);
+      }
+    }
+  }
+  // Ken's laundromat 1 (entrance on side 2): its older face details make way
+  const { ownedGroups } = await import('../js/core/arcology.js');
+  const [laundromat] = ownedGroups([{ id: 1, family: 'laundromat', fp: '1x1', rarity: 'common', seed: 1102446681 }]);
+  const { kit } = buildRecipe({ ...laundromat.variant, mask: 15 }, CONNECTOR_CLEARANCE_MM, { forms: true, dress: true, ports: variantMounts(laundromat.variant), display: true });
+  assert.equal(kit.entrance.side, 2);
+  assert.ok(kit.entrance.dropped > 0, 'details under the door were dropped');
+  const others = (built) => built.ops.filter((op) => !onEntranceFace(entryRun(built), shapeBounds(op.shape))).length;
+  const { kit: before } = buildRecipe({ ...laundromat.variant, mask: 15 }, CONNECTOR_CLEARANCE_MM, { forms: true, ports: variantMounts(laundromat.variant), display: true });
+  assert.ok(others(kit) >= others(before), 'the other faces keep theirs');
+});
