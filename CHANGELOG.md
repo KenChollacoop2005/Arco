@@ -2,6 +2,14 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.45 (Dec 23, 2026)
+
+- Arcology rent now follows a happiness score instead of half rent. Each resident starts at 5, loses 1 for each unmet want or hate and gains what boosts give, such as Storyteller, Gossip or a housing preference. At 5 they pay full rent, each point under 5 takes 15% off (never below half), and points over 5 add up to 25% more. Needs still decide whether a resident pays at all.
+- An unmet dream no longer lowers rent. A met dream still adds its bonus on top.
+- Rent is rounded once, at the end, and every paying resident pays at least 1 Brick.
+- The resident panel's meter shows the score, with gold pips past 5, and lists what raised or lowered it and the rent percent. Hover over the meter for the same list.
+- verify-arcology can re-score any filed Arcology again; it now uses the Arcology's wider plinth.
+
 ## 0.4.44 (Dec 23, 2026)
 
 - Signing chances after a Daily now grow with your score past par: at 154% of par the chance is multiplied by 1.54, at 173% by 1.73, with no top. Below par nothing changed. The multiplier shows its real value, like x1.73.
