@@ -7,6 +7,7 @@ import { evaluateResidents, floorOf, topFloorOf, floorsOf, migrateTrait } from '
 import { parseResident, residentRecord } from '../js/core/roster.js';
 import { COPY } from '../js/ui/copy.js';
 import { floorText } from '../js/ui/cards.js';
+import { pickCounts } from '../js/ui/plural.js';
 
 // Hand-built: a 2-story module on the plinth, a 1-story flat on it, a 1-story house beside
 const part = (id, family, fp, h, x, y, z) => ({ ...normalizeVariant({ family, fp, h, seed: 3, mask: 15, roof: false }), id, x, y, z, rot: 0 });
@@ -79,7 +80,8 @@ test('copy uses one term: Floor', () => {
     assert.ok(!/level|stor(y|ies)/i.test(text), key);
   }
   assert.equal(COPY.traits['want:high'].replace('{floor}', 3), 'Floor 3 or higher');
-  assert.equal(COPY.traits['dream:tall'].replace('{floors}', 6), 'A building with at least 6 floors');
+  // Run M4: count words fill as the game fills them
+  assert.equal(pickCounts(COPY.traits['dream:tall'], () => 6).replace('{floors}', 6), 'A building with at least 6 floors');
   assert.equal(floorText(FLAT), 'Floor 3');
   assert.equal(floorText(part(9, 'housing', '1x1', 2, 0, 0, 2)), 'Floors 3 to 4');
 });
