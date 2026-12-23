@@ -19,35 +19,35 @@ export const FUNCTION_SYMBOLS = {
   landmarkview: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 1 0 0-3.6', // eye
   pumpcore: 'M8 2C6 5 4.5 7 4.5 9.5a3.5 3.5 0 0 0 7 0C11.5 7 10 5 8 2z', // drop
   greenwall: 'M3 2v12M8 2v12M13 2v12M3 5l2-1M8 8l2-1M13 4l-2-1M3 10l2-1M8 12l-2-1', // vines
-  soupkitchen: 'M2.5 8.5h11a5.5 5.5 0 0 1-11 0zM6 6.5c-.8-.8.8-1.6 0-2.6M10 6.5c-.8-.8.8-1.6 0-2.6', // steaming bowl
-  latenight: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M8 5v3l2 1.5', // clock
-  nightclinic: 'M6.5 3h3v3.5H13v3H9.5V13h-3V9.5H3v-3h3.5z', // cross
-  dispensary: 'M4.5 11.5a2.5 2.5 0 0 1 0-3.5l3.5-3.5a2.5 2.5 0 0 1 3.5 3.5L8 11.5a2.5 2.5 0 0 1-3.5 0zM6.2 6.2l3.6 3.6', // capsule
-  hotspring: 'M2 12c2-1.5 4-1.5 6 0s4 1.5 6 0M5 9c-1-1.2 1-2.3 0-3.5M8 9c-1-1.2 1-2.3 0-3.5M11 9c-1-1.2 1-2.3 0-3.5', // steam over water
-  afterschool: 'M3 13l1-3.5 7-7 2.5 2.5-7 7zM9.5 4l2.5 2.5', // pencil
-  neon: 'M2 4.5h12v7H2zM4.5 9.5l2-3 2 3 2-3 1.5 2', // sign tube
-  rooftopcourt: 'M4 2.5h8v4H4zM6 6.5l.8 6h2.4l.8-6', // hoop and backboard
-  shaded: 'M8 14.5V9M8 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7M3 14.5h10', // tree
-  panorama: 'M1.5 13l4-6 3 4 2-2.5 4 4.5zM10.3 4.5a1.2 1.2 0 1 0 2.4 0 1.2 1.2 0 1 0-2.4 0', // hills and sun
-  greywater: 'M8 2C6 5 4.5 7 4.5 9.5a3.5 3.5 0 0 0 7 0C11.5 7 10 5 8 2zM6.5 10.5a1.5 1.5 0 0 0 3 0', // drop with a ripple
-  express: 'M2 4l4 4-4 4M7 4l4 4-4 4M12.5 4v8', // fast chevrons
-  repairshop: 'M10.5 2.5a3 3 0 0 0-2.9 3.9L2.5 11.5l2 2 5.1-5.1a3 3 0 0 0 3.9-2.9l-1.8 1.8-1.7-.4-.4-1.7z', // wrench
-  gossip: 'M2 3h8v5H5l-2 2V8H2zM11 6h3v5h-1v2l-2-2H8V9', // two speech bubbles
-  condenser: 'M2.5 4.5h11M5 11a1 1 0 0 0 2 0c0-1-1-2-1-2s-1 1-1 2zM9.5 12.5a1 1 0 0 0 2 0c0-1-1-2-1-2s-1 1-1 2zM6 6.5v.5M10.5 6.5v1.5', // drops under a cold plate
-  growlights: 'M5 2.5h6l-1 3H6zM8 14.5V10M8 11.5c-2 0-3-1.5-3-3 1.8 0 3 1.2 3 3zM8 11c0-1.8 1.2-3 3-3 0 1.6-1 3-3 3', // lamp over a sprout
-  selfcleaning: 'M1.5 9l3-5h9l-3 5zM4 13h3M12.5 10.5c0 1.2-.7 2-1.5 2s-1.5-.8-1.5-2 1.5-2.5 1.5-2.5 1.5 1.3 1.5 2.5z', // panel and drop
-  tracker: 'M8 6a2 2 0 1 0 0 4 2 2 0 1 0 0-4M2.5 12.5a7 7 0 0 1 11 0M12 10.5l1.5 2-2.3.6', // sun on an arc
-  tallmast: 'M8 14.5V4M5.5 6.5L8 4l2.5 2.5M4 14.5h8', // mast with an up arrow
-  overflow: 'M2 5h7v3h3M12 10v1.5M12 13v1', // spout and drips
-  warmlight: 'M8 2c2 2.5 3.5 4.3 3.5 7a3.5 3.5 0 0 1-7 0C4.5 7 6 5.5 6.5 4c.5 1.2 1 1.8 1.5 2z', // flame
-  searchlight: 'M2 9.5l3-1.5v-2l-3-1.5zM5 6.5l9-4M5 7.5l9 4', // beam
-  solarlamp: 'M3 2.5h10l-1 3H4zM8 5.5v9M6 14.5h4', // panel on a post
-  quietpump: 'M2 6h3l3-3v10l-3-3H2zM11 5.5l3 5M14 5.5l-3 5', // speaker crossed out
-  booster: 'M3 9l5-5 5 5M3 13l5-5 5 5', // double chevron up
-  longline: 'M1.5 8h13M12 5.5l2.5 2.5-2.5 2.5M4 6v4M7 6v4', // long line with an arrow
-  splitter: 'M2 8h5M7 8l6-4.5M7 8l6 4.5', // one line into two
-  cleanburn: 'M3 13C3 7 7 3 13 3c0 6-4 10-10 10zM3 13l6-6', // leaf
-  overdrive: 'M2.5 11a5.5 5.5 0 0 1 11 0M8 11l3-4', // gauge in the red
+  soupkitchen: 'M2 7.5h12a6 6 0 0 1-12 0zM8 5c-1.2-1 1.2-1.8 0-3', // steaming bowl
+  latenight: 'M8 2a6 6 0 1 0 0 12A6 6 0 1 0 8 2zM8 4.8V8l2.4 1.6', // clock
+  nightclinic: 'M8 2.5v11M2.5 8h11', // medical cross
+  dispensary: 'M3.5 12.5a2.8 2.8 0 0 1 0-4l5-5a2.8 2.8 0 0 1 4 4l-5 5a2.8 2.8 0 0 1-4 0zM6 6l4 4', // capsule
+  hotspring: 'M2 12.5c2-1.5 4-1.5 6 0s4 1.5 6 0M5.5 9c-1.2-1.2 1.2-2 0-3.5M10.5 9c-1.2-1.2 1.2-2 0-3.5', // steam over water
+  afterschool: 'M3 13l1-3.5L10.5 3 13 5.5 6.5 12z', // pencil
+  neon: 'M2 4h12v8H2zM4.5 9.5l2-3 2 3 2-3 1 1.5', // sign tube
+  rooftopcourt: 'M3 2.5h10v5H3zM5.5 9.5h5l-1 4h-3z', // backboard and hoop
+  shaded: 'M8 14V9.5M8 9.5a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 1 0 0 7.6M4 14h8', // tree
+  panorama: 'M1.5 13l4.5-6.5 3 4 2-2.5 3.5 5zM11.5 2.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3', // hills and sun
+  greywater: 'M8 2C6 5 4 7.2 4 9.8a4 4 0 0 0 8 0C12 7.2 10 5 8 2zM4.4 10.5h7.2', // half full drop
+  express: 'M3 4l4 4-4 4M8.5 4l4 4-4 4', // fast chevrons
+  repairshop: 'M10.8 2.2a3.2 3.2 0 0 0-3 4.4L2.5 11.9l1.6 1.6 5.3-5.3a3.2 3.2 0 0 0 4.4-3l-2 2-2-2z', // wrench
+  gossip: 'M1.5 2.5H10V8H5L3 10V8H1.5zM12 5.5h2.5V12H13v2l-2-2H6.5V10', // two speech bubbles
+  condenser: 'M2.5 3h11M8 5.5c-1.5 2-2.8 3.6-2.8 5.2a2.8 2.8 0 0 0 5.6 0c0-1.6-1.3-3.2-2.8-5.2z', // drop under a cold plate
+  growlights: 'M4.5 2.5h7L10 5.5H6zM8 14V9M8 11.5c-2.2 0-3.5-1.4-3.5-3.2 2 0 3.5 1.2 3.5 3.2', // lamp over a leaf
+  selfcleaning: 'M2 8l2.5-5.5H14L11.5 8zM8 10c-1 1.3-1.8 2.2-1.8 3a1.8 1.8 0 0 0 3.6 0c0-.8-.8-1.7-1.8-3z', // panel and drop
+  tracker: 'M2.5 13a5.5 5.5 0 0 1 11 0l-1.5-2.3M13.5 13l-2.6-.8M8 3.5a1.8 1.8 0 1 0 0 3.6A1.8 1.8 0 1 0 8 3.5z', // sun and a turning arc
+  tallmast: 'M8 14.5V2.5M5 5.5l3-3 3 3M5 14.5h6', // mast with an up arrow
+  overflow: 'M2.5 6.5h8V14h-8zM10.5 6.5c2 0 3 1.2 3 3v3', // tank spilling over
+  warmlight: 'M8 2c2.5 3 4 5 4 7.8a4 4 0 0 1-8 0c0-1.8.8-3 1.8-4.3.4 1.3 1 2 2.2 2.5C8.3 6.5 8 4.5 8 2z', // flame
+  searchlight: 'M2 6.5h3v3H2zM5 6.5l9-4M5 9.5l9 4', // lamp and beam
+  solarlamp: 'M3 2.5h10L11.5 6h-7zM8 6v8.5M5.5 14.5h5', // panel on a post
+  quietpump: 'M2 6h2.5L8 3v10L4.5 10H2zM11 6l3.5 4M14.5 6L11 10', // speaker crossed out
+  booster: 'M3.5 8.5L8 4l4.5 4.5M3.5 13L8 8.5l4.5 4.5', // double chevron up
+  longline: 'M1.5 8H14M11 5l3 3-3 3', // long arrow
+  splitter: 'M1.5 8H7l6.5-5M7 8l6.5 5', // one line into two
+  cleanburn: 'M3 13C3 7 7 3 13.5 2.5 13 9 9 13 3 13zM3 13l6.5-6.5', // leaf
+  overdrive: 'M2 12.5a6 6 0 0 1 12 0M8 12.5l3.5-4.5', // gauge in the red
 };
 
 // Range modifiers, shown beside the function symbol
@@ -58,7 +58,7 @@ export const MODIFIER_SYMBOLS = {
 };
 
 // Brick for card costs and output
-export const BRICK_SYMBOL = 'M1.5 4.5h13v7h-13zM1.5 8h13M6 4.5V8M10.5 8v3.5M4 8v3.5'; // brick courses
+export const BRICK_SYMBOL = 'M1.5 3h13v10h-13zM1.5 8h13M8 3v5M4.8 8v5M11.2 8v5'; // two brick courses, wide joints
 
 // A symbol as inline SVG with its words on hover; className styles it
 export function symbolIcon(path, label, className = 'fn-symbol') {

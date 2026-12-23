@@ -734,6 +734,8 @@ export const COPY = {
     perks: { title: 'New perks', text: 'Some residents come with a perk: Common ones sometimes, Rare ones usually, Landmark and Exotic always. A perk starts working once that resident is housed in plans you have filed, and shows as a tag on their card. The Active perks list shows each one at work and who it comes from.' },
     skins: { title: 'Skins', text: 'Pick an owned piece and press Change skin to wear one of your saved designs of the same kind and size, or press Apply as skin on a saved design in the Collection. A skin changes the look and which faces join, never the ports or what the piece does.' },
   },
+  brickWord: 'Brick', // draft: Build tray card cost after the number, one
+  bricksWord: 'Bricks', // draft: Build tray card cost after the number, more than one
   arcologyBrick: '{count} Brick',
   arcologyHelpSpend: '-{count} Bricks', // draft
   arcologyHelpExample: { name: 'Ada Vance', perk: 'lucky', value: 2, from: 'From Ada Vance' }, // draft: the perks card's example

@@ -38,3 +38,19 @@ test('an owned tray card is the Collection card: same parts in the same order, c
   const labels = (node) => [node.getAttribute ? node.getAttribute('aria-label') || '' : '', ...[...(node.children || [])].map(labels)].join(' ');
   assert.match(labels(tray), /Greywater/, 'the trait symbol and its words show');
 });
+
+// Ken, Run M3: the cost reads symbol, number, word
+test('a tray card cost reads the Brick symbol, the number, then Brick or Bricks', () => {
+  const [group] = ownedGroups(KEN.slice(0, 1));
+  const foot = (cost) => {
+    const list = document.createElement('ul');
+    renderBuildCards(list, [{ key: group.key, variant: group.variant, count: 1, module: true, rarity: 'common', cost, output: 0, thumb: '', facts: null }], { onPick() {} });
+    const item = list.children[0].querySelector('.card-cost');
+    return [...item.children].map((child) => `${child.tagName.toLowerCase()}:${child.textContent || ''}`.replace(/^svg:.*/, 'svg'));
+  };
+  assert.deepEqual(foot(1), ['svg', 'span:1', 'span:Brick']);
+  assert.deepEqual(foot(3), ['svg', 'span:3', 'span:Bricks']);
+  assert.deepEqual(foot(null), [], 'no cost, no words');
+  const collection = pieceCard(KEN[0], () => {}, '');
+  assert.equal(collection.querySelector('.card-unit'), null, 'Collection cards keep the number alone');
+});

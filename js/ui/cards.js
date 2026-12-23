@@ -67,18 +67,19 @@ export const pieceName = (variant) => COPY.arcologyBasicNames[basicSourceId(vari
 const CARD_NAME_LONG = 13; // characters before a module card name steps down a size
 const CARD_NAME_LONGER = 16; // characters before it steps down again
 
-// Bricks on a card foot: the brick symbol and the number, the words on hover
-function brickAmount(className, count, signed = false) {
+// Bricks on a card foot: the brick symbol and the number, the words on hover; withWord: the word after the number
+function brickAmount(className, count, signed = false, withWord = false) {
   const item = node('span', className);
   if (count === null || count === undefined || count === '' || (signed && !(count > 0))) return item;
   const words = fill(count === 1 ? COPY.arcologyBrick : COPY.arcologyBricks, { count });
   item.title = signed ? fill(COPY.cardOutputTip, { bricks: words }) : words;
   item.append(symbolIcon(BRICK_SYMBOL, item.title, 'fn-symbol card-brick'), node('span', 'card-amount', signed ? `+${count}` : String(count)));
+  if (withWord) item.append(node('span', 'card-unit', count === 1 ? COPY.brickWord : COPY.bricksWord));
   return item;
 }
 
 // cost and output: whole Bricks, output only for placed amenities
-export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = null, cost = null, output = 0 }) {
+export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = null, cost = null, output = 0, costWords = false }) {
   card.classList.add('module-card');
   if (rarity) {
     const tag = node('span', 'rarity-tag', COPY.rarityNames[rarity] || rarity);
@@ -95,7 +96,7 @@ export function moduleCardBody(card, { rarity = null, thumb = '', name, facts = 
   card.append(image, title);
   card.append((facts && factsRow(facts)) || node('span', 'card-facts'));
   const foot = node('span', 'card-foot');
-  foot.append(brickAmount('card-cost', cost), brickAmount('card-output', output, true));
+  foot.append(brickAmount('card-cost', cost, false, costWords), brickAmount('card-output', output, true));
   card.append(foot);
 }
 
@@ -103,7 +104,7 @@ function cardShell(entry) {
   if (entry.module) {
     const card = node('li', 'card');
     card.dataset.rarity = entry.rarity || 'common';
-    moduleCardBody(card, { rarity: entry.rarity || null, thumb: entry.thumb, name: pieceName(entry.variant), facts: entry.facts, cost: entry.cost, output: entry.output });
+    moduleCardBody(card, { rarity: entry.rarity || null, thumb: entry.thumb, name: pieceName(entry.variant), facts: entry.facts, cost: entry.cost, output: entry.output, costWords: true });
     return { card, family: FAMILIES[entry.variant.family] };
   }
   const family = FAMILIES[entry.variant.family];
