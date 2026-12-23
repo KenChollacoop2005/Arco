@@ -1467,7 +1467,9 @@ const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', wate
 export function buildRecipe(worn, clearance, options = {}) {
   // A piece's own look or skin seed shapes the body, then an older group skin; the piece's own seed stays for ports
   const look = worn.lk !== undefined ? worn.lk : worn.sk;
-  const variant = look === undefined ? worn : { ...worn, seed: look };
+  // A worn design is built exactly as the design itself is drawn: its faces, roof and side profiles (Run M5)
+  const design = Array.isArray(worn.wd) ? { mask: worn.wd[0], roof: !!worn.wd[1], prof: worn.wd[2] } : {};
+  const variant = look === undefined ? worn : { ...worn, seed: look, ...design };
   const kit = createKit(variant, clearance);
   // The display build of an owned amenity is never printed, so any face detail may make way for its entrance
   kit.display = !!options.display;
@@ -1475,14 +1477,14 @@ export function buildRecipe(worn, clearance, options = {}) {
   kit.forms = !!options.forms;
   // Port spots of the plain body, for looks that dress them
   kit.ports = options.ports || [];
-  kit.looked = look !== undefined;
+  kit.looked = look !== undefined && !worn.wd;
   // Look era: which entries of a growing look list this look may pick
   kit.lookEra = worn.lk !== undefined ? worn.le || 0 : 0;
   // Port era 0: a source keeps the body its old ports sit on
   kit.oldPorts = worn.pe === 0;
   kit.baseSeed = worn.seed;
   // Arcology basic looks only: an older group skin never draws a garden piece
-  kit.basicLook = worn.lk !== undefined;
+  kit.basicLook = worn.lk !== undefined && !worn.wd;
   const body = SOURCE_BODIES[basicSourceId(worn)];
   if (!gardenDecor(kit)) (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body

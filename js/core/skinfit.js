@@ -16,6 +16,9 @@ export const takesFaces = (variant) => (variant.mask | 0) === 0 && !AMENITY_IDS.
 // Facade mask a piece shows while wearing a design, or null to keep its own
 export const wornMask = (variant, design) => (takesFaces(variant) && design && Number.isInteger(design.mask) ? design.mask & FULL_MASK : null);
 
+// Shape a worn design brings, [mask, roof, prof]; an owned amenity keeps its display build, so null
+export const wornShape = (variant, design) => (!variant || !design || AMENITY_IDS.includes(variant.family) ? null : [(design.mask | 0) & FULL_MASK, design.roof ? 1 : 0, design.prof | 0]);
+
 // True when some design can change how this piece looks (mask: the faces it would wear)
 export function skinShows(variant, mask = takesFaces(variant) ? FULL_MASK : variant.mask | 0) {
   const shape = shapeOf(variant, mask);
@@ -39,7 +42,7 @@ export function skinShows(variant, mask = takesFaces(variant) ? FULL_MASK : vari
 // Why a design can't go on a piece: another kind or size, or a piece it doesn't change; '' when it can
 export function skinProblem(variant, design) {
   if (!variant || !design) return 'no-fit';
-  if (design.family !== variant.family || design.fp !== variant.fp) return 'no-fit';
+  if (design.family !== variant.family || design.fp !== variant.fp || (Number.isInteger(design.h) && design.h !== variant.h)) return 'no-fit';
   const mask = wornMask(variant, design);
   return skinShows(variant, mask === null ? variant.mask | 0 : mask) ? '' : 'fixed';
 }

@@ -3,7 +3,7 @@ import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
 import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, moduleAt, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
 import { checkPlacement, validateStructure, reopenSides } from './placement.js';
-import { frontageBlocked, FRONTAGE_REASON } from './frontage.js';
+import { frontageReason } from './frontage.js';
 import { ARCH_FAMILIES, archEnds } from './supports.js';
 import { markArch } from './stream.js';
 import { facingProblem, CLIMB_FAMILIES, LEAN_FAMILIES } from './climbs.js';
@@ -39,7 +39,8 @@ function allowed(world, instance, options) {
   const reason = facingProblem(world, instance);
   if (reason) return { ok: false, reason };
   // Arcology: an amenity's entrance face stays open
-  if (options.arcology && frontageBlocked([...world.modules.values()], instance)) return { ok: false, reason: FRONTAGE_REASON };
+  const front = options.arcology ? frontageReason([...world.modules.values()], instance) : '';
+  if (front) return { ok: false, reason: front };
   return result;
 }
 
@@ -422,7 +423,8 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       // Turning keeps the count, so the cap never refuses it
       const result = allowed(worldFromModules(rest), { ...turned, id: 0 }, { ignoreCap: true, stream: placeStream });
       if (!result.ok) return { ok: false, reason: result.reason };
-      if (rules.arcology && frontageBlocked(rest, turned)) return { ok: false, reason: FRONTAGE_REASON };
+      const front = rules.arcology ? frontageReason(rest, turned) : '';
+      if (front) return { ok: false, reason: front };
       const next = modules.map((instance) => (instance.id === id ? turned : instance));
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
       if (blocksFacing(next, id)) return { ok: false, reason: BLOCKS_REASON };

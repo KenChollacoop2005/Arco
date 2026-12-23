@@ -24,7 +24,8 @@ import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
-import { skinShows, skinProblem, wornMask } from '../core/skinfit.js';
+import { skinShows, skinProblem, wornMask, wornShape } from '../core/skinfit.js';
+import { skinBlockedFace } from '../core/frontage.js';
 import { stampPorts } from '../core/mounts.js';
 import { stampPortEras } from '../core/portera.js';
 import { emptyWiring, parseWiring, withoutCoveredLines } from '../core/wiring.js';
@@ -320,11 +321,12 @@ export function setupArcology(app, hooks) {
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
-    const { skin, ws, wm, ...plain } = instance;
+    const { skin, ws, wm, wd, ...plain } = instance;
     if (!designKey) return plain;
     const design = designs()[designKey];
     const faces = wornMask(plain, design);
-    return { ...plain, skin: designKey, ...(design && Number.isInteger(design.seed) ? { ws: design.seed >>> 0 } : {}), ...(faces === null ? {} : { wm: faces }) };
+    const shape = design && Number.isInteger(design.seed) ? wornShape(plain, design) : null;
+    return { ...plain, skin: designKey, ...(design && Number.isInteger(design.seed) ? { ws: design.seed >>> 0 } : {}), ...(faces === null ? {} : { wm: faces }), ...(shape ? { wd: shape } : {}) };
   };
 
   // Puts a plan on the plinth as the Arcology world
@@ -844,6 +846,12 @@ export function setupArcology(app, hooks) {
     const problem = designKey && target ? skinProblem(target, designs()[designKey]) : '';
     if (problem) {
       showToast(COPY.arcologySkinRefused[problem]);
+      return;
+    }
+    // A balcony or inset needs its face clear: refused while something stands against it
+    const blocked = designKey && target ? skinBlockedFace(modulesNow(), dressed(target, designKey)) : null;
+    if (blocked !== null) {
+      showToast(fill(COPY.arcologySkinBlocked, { face: COPY.faceNames[blocked] }));
       return;
     }
     hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? dressed(instance, designKey) : { ...instance })));

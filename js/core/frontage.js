@@ -2,9 +2,12 @@ import { CONNECTOR_CLEARANCE_MM } from '../config.js';
 import { instanceCells } from './grid.js';
 import { buildRecipe } from './recipes.js';
 import { variantMounts } from './mounts.js';
+import { profileKinds, FLUSH, WRAP } from './profiles.js';
 
 const SIDE_STEP = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // cell step out of each world side
 export const FRONTAGE_REASON = 'Keep the entrance clear'; // draft UI copy
+export const SKIN_FACE_REASON = 'Keep the balcony or inset on that face clear'; // draft UI copy
+const TOP = 4; // face id of a piece's roof
 
 const FULL_MASK = 15; // every face drawn, nothing built against
 const doorFaces = new Map(); // drawn door face by piece look
@@ -44,7 +47,50 @@ const fills = (instance, [x, y], z) => z >= instance.z && z < instance.z + insta
 // True when one module stands against the other's entrance
 const blocks = (amenity, other) => amenity.id !== other.id && frontCells(amenity).some((cell) => fills(other, cell, amenity.z));
 
-// True when an instance would block an entrance or have its own blocked
-export function frontageBlocked(modules, instance) {
-  return modules.some((other) => other.id !== instance.id && (blocks(other, instance) || blocks(instance, other)));
+// World faces a worn design's shape keeps clear: profiled sides (a wrap turns its corner), and a roof
+export function skinFaces(instance) {
+  if (!Array.isArray(instance.wd)) return [];
+  const local = new Set();
+  profileKinds(instance.wd[2]).forEach((kind, side) => {
+    if (kind === FLUSH) return;
+    local.add(side);
+    if (kind === WRAP) local.add((side + 1) & 3);
+  });
+  const sides = [...local].map((side) => (side + (instance.rot || 0)) & 3).sort();
+  return instance.wd[1] ? [...sides, TOP] : sides;
 }
+
+// Cells and stories in front of one kept face, every story of the piece; the roof is the story above
+function faceCells(instance, face) {
+  const cells = instanceCells(instance);
+  if (face === TOP) return cells.map(([x, y]) => [x, y, instance.z + instance.h]);
+  const own = new Set(cells.map(([x, y]) => `${x},${y}`));
+  const [stepX, stepY] = SIDE_STEP[face];
+  const front = cells.map(([x, y]) => [x + stepX, y + stepY]).filter(([x, y]) => !own.has(`${x},${y}`));
+  return front.flatMap(([x, y]) => Array.from({ length: instance.h }, (unused, story) => [x, y, instance.z + story]));
+}
+
+// First kept face of a worn piece that another module stands against, or null
+const skinBlocker = (worn, other) => (worn.id === other.id ? null : skinFaces(worn).find((face) => faceCells(worn, face).some(([x, y, z]) => fills(other, [x, y], z))) ?? null);
+
+// First face of a piece about to wear a design that something already stands against, or null
+export function skinBlockedFace(modules, worn) {
+  for (const other of modules) {
+    const face = skinBlocker(worn, other);
+    if (face !== null) return face;
+  }
+  return null;
+}
+
+// Why an instance may not stand here: it blocks an entrance or a worn design's face, or has its own blocked; '' when fine
+export function frontageReason(modules, instance) {
+  for (const other of modules) {
+    if (other.id === instance.id) continue;
+    if (blocks(other, instance) || blocks(instance, other)) return FRONTAGE_REASON;
+    if (skinBlocker(other, instance) !== null || skinBlocker(instance, other) !== null) return SKIN_FACE_REASON;
+  }
+  return '';
+}
+
+// True when an instance would block an entrance or a worn face, or have its own blocked
+export const frontageBlocked = (modules, instance) => frontageReason(modules, instance) !== '';

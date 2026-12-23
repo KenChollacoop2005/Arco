@@ -975,6 +975,8 @@ export const COPY = {
   arcologySkinNone: 'No saved designs of this kind and size yet.',
   arcologySkinFixed: 'Skins do not change how this piece looks.', // draft: Skin drawer, a piece no design reshapes
   arcologySkinRefused: { 'no-fit': 'That design is for another kind or size of piece.', fixed: 'Skins do not change how this piece looks.' }, // draft: a skin that can't go on the piece
+  arcologySkinBlocked: 'Something is built against its {face}, where this design has a balcony or inset.', // draft: a skin refused by a neighbour
+  faceNames: ['east face', 'north face', 'west face', 'south face', 'roof'], // draft: world faces by side, then the top
   arcologySkinNote: 'Changes the look of this piece only; ports and use stay.', // draft
   arcologyFormerTitle: 'Former residents',
   tutorialPorts: {
