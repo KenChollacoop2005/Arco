@@ -10,10 +10,10 @@ import { checkPrintability } from '../js/core/printability.js';
 import { generate, normalizeOptions, categoryList } from '../js/core/generator.js';
 import { createBuild } from '../js/core/build.js';
 import { variantOf } from '../js/core/collection.js';
-import { AMENITY_KINDS } from '../js/core/amenities.js';
+import { AMENITY_KINDS, CAP_KINDS } from '../js/core/amenities.js';
+import { faceClashes } from '../js/core/facefit.js';
 import { getSolids } from './helpers.js';
 import { inShape, groupAt } from '../js/core/mounts.js';
-import { onEntranceFace, entryRun, shapeBounds } from '../js/core/amenityentry.js';
 
 const LISTED = {
   social: ['market', 'shop', 'hall', ...AMENITY_KINDS],
@@ -175,8 +175,9 @@ test('amenity accents are render only, added after the printed recipe, and stay 
         const keys = new Set(kept.map((op) => JSON.stringify(op)));
         for (const op of plain.filter((one) => !keys.has(JSON.stringify(one)))) {
           assert.equal(GROUPS[op.group][2], false, `${kind} only drawn base parts make way`);
-          assert.ok(onEntranceFace(entryRun(dressed.kit), shapeBounds(op.shape)), `${kind} only parts on the entrance face make way`);
         }
+        // Run M4 (Ken): drawn parts may move or go on any face where they clash; what is left has no drawn clash
+        if (!CAP_KINDS.includes(kind)) assert.deepEqual(faceClashes(dressed.kit).filter((clash) => clash.kind === 'off' || !clash.printed.every(Boolean)), [], `${kind} ${fp} mask ${mask} no drawn clash`);
         const extra = dressed.ops.slice(kept.length);
         if (mask !== 0 || !family.rails) assert.ok(extra.length > 0, `${kind} ${fp} mask ${mask} has accents`);
         for (const op of extra) {

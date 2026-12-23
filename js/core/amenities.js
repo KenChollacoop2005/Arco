@@ -6,6 +6,7 @@ import { lifeAmenity, band, clearOfPorts } from './amenityforms.js';
 import { entranceAmenity } from './amenityentry.js';
 import { amenityStyle, toneGroup } from './amenitystyle.js';
 import { GROUPS } from './palette.js';
+import { markPhase, settleFaces } from './facefit.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
 const SHOP_SILL_MM = 3; // shopfront sill
@@ -65,15 +66,16 @@ function alongSpots(length, wide) {
   return spots;
 }
 
-// Small sign flush on solid outward wall, story heads first, render only; skipSide: a face it may not use
+// Small sign flush on solid outward wall, story heads first, render only; skipSide: a face, or faces, it may not use
 function wallSign(kit, skipSide = null) {
+  const skipped = Array.isArray(skipSide) ? skipSide : [skipSide];
   const [wide, tall, out, into, below] = SIGN_MM;
   const tops = [];
   for (let story = 1; story <= kit.stories; story++) tops.push(story * STORY_MM - below);
   for (let story = 1; story <= kit.stories; story++) {
     for (let top = story * STORY_MM - below - SIGN_STEP_MM; top - tall >= (story - 1) * STORY_MM; top -= SIGN_STEP_MM) tops.push(top);
   }
-  for (const run of kit.facades.filter((each) => each.side !== skipSide)) {
+  for (const run of kit.facades.filter((each) => !skipped.includes(each.side))) {
     for (const top of tops) {
       for (const middle of alongSpots(run.length, wide)) {
         if (!signSpot(kit, run, middle - wide / 2, middle + wide / 2, top - tall, top, into / 2, out / 2)) continue;
@@ -204,10 +206,14 @@ function rollerDoor(kit, run) {
 function building(kind) {
   return (kit) => {
     kit.slab('concrete', kit.inset, 0, kit.H);
+    markPhase(kit, 'body');
     front(kit, kind);
+    markPhase(kit, 'facade');
     const run = kit.facades[0];
     if (run) FACE_DETAILS[kind](kit, run, kit.H);
+    markPhase(kit, 'detail');
     wallSign(kit);
+    markPhase(kit, 'sign');
   };
 }
 
@@ -447,15 +453,32 @@ export function dressAmenity(kit) {
   const add = kit.add;
   kit.style = style;
   kit.add = (group, solid) => add(toneGroup(group, style.tone(group)), solid);
+  markPhase(kit, 'forms');
   try {
     if (CAP_DRESS[kind]) CAP_DRESS[kind](kit);
     else {
       lifeAmenity(kit);
       if (KIND_DRESS[kind]) faceDress(kit, kind);
     }
+    markPhase(kit, 'life');
     entranceAmenity(kit);
+    markPhase(kit, 'entrance');
     // A sign the entrance covered moves to another face; windows and portholes may stay dropped
     if (kit.entrance && kit.entrance.signs > 0) wallSign(kit, kit.entrance.side);
+    markPhase(kit, 'moved');
+    // Building faces: no two details overlap and none hang past the flat wall; a sign with no room moves face
+    if (!CAP_DRESS[kind]) {
+      const skipped = kit.entrance ? [kit.entrance.side] : [];
+      let settled = settleFaces(kit);
+      while (settled.signSides.length > 0 && skipped.length < 4) {
+        skipped.push(...settled.signSides.filter((side) => !skipped.includes(side)));
+        const before = kit.ops.length;
+        wallSign(kit, skipped);
+        if (kit.ops.length === before) break;
+        markPhase(kit, 'moved');
+        settled = settleFaces(kit);
+      }
+    }
   } finally {
     kit.add = add;
   }
@@ -486,4 +509,5 @@ export function dropFloatingProps(kit) {
 }
 
 export const AMENITY_KINDS = ['gym', 'clinic', 'school', 'shrine', 'bathhouse', 'foodstall', 'laundromat', 'library', 'arcade', 'playground', 'teahouse', 'barber', 'pharmacy', 'workshop', 'courier', 'canteen', 'lookout'];
+export const CAP_KINDS = Object.keys(CAP_DRESS); // open caps: no wall faces to settle
 export const AMENITY_RECIPES = Object.fromEntries(AMENITY_KINDS.map((kind) => [kind, CAPS[kind] || building(kind)]));

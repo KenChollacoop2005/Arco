@@ -56,14 +56,23 @@ test('the entrance faces the stored entrance side when there is one', () => {
 });
 
 // Ken's clinic 12 rolled its entrance onto its port face; the full door has no room there
-test('an entrance face full of ports still gets a single door', () => {
+// Ken, Run M4: its ports leave no door-wide gap on side 3's flat wall (a round corner), so the single door goes to the next open face, on flat wall
+test('an entrance face full of ports still gets a single door', async () => {
+  const { flatSpan } = await import('../js/core/facefit.js');
   const variant = { ...normalizeVariant({ family: 'clinic', fp: '1x1', h: 1, seed: 1461840610, mask: 15, roof: false, sv: 3 }), ent: 3 };
   const { kit } = buildRecipe(variant, CONNECTOR_CLEARANCE_MM, { forms: true, ports: variantMounts({ ...variant, mask: 0 }) });
   const before = kit.ops.length;
   entranceAmenity(kit);
   const added = kit.ops.slice(before).filter((op) => op.shape.kind === 'box');
   assert.ok(added.length > 0);
-  assert.ok(added.every((op) => op.shape.max[1] < 1.5), 'all on side 3');
+  assert.notEqual(kit.entrance.side, 3, 'side 3 has no room on its flat wall');
+  const run = kit.walls.find((each) => each.side === kit.entrance.side);
+  const [from, to] = flatSpan(kit, run);
+  const along = (point) => (point[0] - run.origin[0]) * run.tangent[0] + (point[1] - run.origin[1]) * run.tangent[1];
+  for (const op of added) {
+    const ends = [along(op.shape.min), along(op.shape.max)];
+    assert.ok(Math.min(...ends) >= from - 0.05 && Math.max(...ends) <= to + 0.05, `${op.group} on the flat wall`);
+  }
   assert.deepEqual(printed(added), []);
 });
 

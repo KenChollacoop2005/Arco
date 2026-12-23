@@ -2,6 +2,7 @@ import { HUMAN_MM, HUMAN_SHARES } from '../config.js';
 import { box, cyl, octagon } from './kit.js';
 import { openFaces, clearOfPorts } from './amenityforms.js';
 import { GROUPS } from './palette.js';
+import { flatSpan } from './facefit.js';
 
 // Entrance layer: a door on the main face, an opening that suits the use, props out front; drawn only
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -47,7 +48,9 @@ function entryRun(kit) {
 function spot(kit, run, half, low, high, prefer = run.length / 2) {
   const tries = [prefer];
   for (let shift = 1; shift < run.length; shift += 1) tries.push(prefer + shift, prefer - shift);
-  return tries.find((at) => at - half >= END_MM && at + half <= run.length - END_MM && clearOfPorts(kit, run, at - half, at + half, low, high)) ?? null;
+  // Shaped corners leave less flat wall than the run
+  const [from, to] = flatSpan(kit, run);
+  return tries.find((at) => at - half >= from + END_MM && at + half <= to - END_MM && clearOfPorts(kit, run, at - half, at + half, low, high)) ?? null;
 }
 
 // A drawn panel flat on the wall
@@ -418,24 +421,34 @@ export function clearEntrance(kit, run, before) {
   return dropped;
 }
 
-// Adds the entrance layer of a kind on its main face, drawn only; older details in its way are dropped
-export function entranceAmenity(kit) {
+// The entrance on one face: the kind's own, else a single door where the ports leave room; true when drawn
+function entranceOn(kit, run) {
   const kind = kit.variant.family;
-  if (!ENTRY[kind]) return;
-  const run = entryRun(kit);
-  if (!run || run.length < 2 * (DOOR_HALF_MM + END_MM)) return;
+  if (run.length < 2 * (DOOR_HALF_MM + END_MM)) return false;
   const before = kit.ops.length;
   ENTRY[kind](kit, run);
   if (kit.ops.length > before) {
     clearEntrance(kit, run, before);
-    return;
+    return true;
   }
   // Ports fill the face: a single door where they leave room, so the open face still reads as the way in
   const at = spot(kit, run, DOOR_HALF_MM, 0, DOOR_TALL_MM + 1, DOOR_HALF_MM + END_MM);
-  if (at === null) return;
+  if (at === null) return false;
   door(kit, run, at, DOOR_HALF_MM, { group: 'glass' });
   step(kit, run, at, DOOR_HALF_MM);
   clearEntrance(kit, run, before);
+  return true;
+}
+
+// Adds the entrance layer of a kind on its main face, drawn only; older details in its way are dropped
+// No room on the flat wall of that face: the next open face, neighbours first (Run M4)
+export function entranceAmenity(kit) {
+  if (!ENTRY[kit.variant.family]) return;
+  const run = entryRun(kit);
+  if (!run) return;
+  const turns = [1, 3, 2].map((turn) => (run.side + turn) % 4);
+  const others = turns.map((side) => openFaces(kit).filter((each) => each.side === side && each !== run).sort((a, b) => b.length - a.length)[0]).filter(Boolean);
+  for (const face of [run, ...others]) if (entranceOn(kit, face)) return;
 }
 
 export const ENTRY_KINDS = Object.keys(ENTRY);
