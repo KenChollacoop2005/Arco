@@ -26,7 +26,7 @@ const parsed = (text) => {
   }
 };
 
-// Work on the Arcology's wider plinth, as the game sets it, then put the plinth back
+// Runs work on the Arcology plinth, then restores the old one
 export function onArcologyPlinth(work) {
   const before = plinthSpec();
   setPlinth(arcologyPlinth());
@@ -75,7 +75,7 @@ function scoreFiling(row, residentRows, pieceRows, designs, homes) {
   const report = scored.evaluations.map((evaluation) => {
     const scoredFacts = { ...residentFacts(evaluation, happiness(evaluation).segments), needs: servedBy(evaluation) };
     const claimed = claims[evaluation.id] || null;
-    const fields = [...FACT_FIELDS, ...(claimed && claimed.boost !== undefined ? ['boost'] : []), ...(claimed && claimed.needs !== undefined ? ['needs'] : []), ...(claimed && claimed.dream !== undefined ? ['dream'] : [])];
+    const fields = [...FACT_FIELDS, ...(claimed && claimed.boost !== undefined ? ['boost'] : []), ...(claimed && claimed.needs !== undefined ? ['needs'] : []), ...(claimed && claimed.dream !== undefined ? ['dream'] : []), ...(claimed && claimed.score !== undefined ? ['score'] : [])];
     const same = !!claimed && fields.every((field) => claimed[field] === scoredFacts[field]);
     // Would the true facts have given a notice the claim avoided
     const owed = !staysOn(byKey.get(evaluation.id).temperament, scoredFacts) && !!claimed && staysOn(byKey.get(evaluation.id).temperament, claimed);
@@ -85,8 +85,8 @@ function scoreFiling(row, residentRows, pieceRows, designs, homes) {
   return { userId: row.user_id, verified: wrong ? MISMATCH : MATCH, reason: wrong ? (wrong.owed ? 'notice-avoided' : 'facts-differ') : null, residents: report };
 }
 
-// One plan scored as the game scores it, with rent and capacity as the Worker counts them; read only
-// planText: a stored draft or filed plan; factsText: the last filing's facts; residentRows: live residents only
+// One plan scored like the game, rent and capacity like the Worker
+// planText: draft or filed; factsText: last filing; live residents only
 export function planReport({ seed, planText, factsText = null, residentRows, pieceRows, designs = {} }) {
   const live = new Set(residentRows.map((entry) => residentKey(entry.id)));
   const plan = livePlan(planText, live);
@@ -101,7 +101,7 @@ export function planReport({ seed, planText, factsText = null, residentRows, pie
   const cache = new Map();
   const scored = onArcologyPlinth(() => scorePuzzleLayout(puzzle, planLayout(plan), { par: 0, cache }));
   if (!scored.valid) return { valid: false, problems: scored.problems, residents: [] };
-  // Service flows from the scoring's own results, for the amenities File plans counts as working
+  // Supply from the scoring's own results, for working amenities
   const results = [...cache.values()].find((entry) => entry && entry.services && entry.analysis);
   const supplied = (id, need) => !!results && ((results.services[need] || {}).consumers || {})[id]?.status === 'full';
   const working = new Set(workingAmenities(planServiceRent(plan, context.groups, keys, supplied), supplied));

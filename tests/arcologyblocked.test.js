@@ -39,10 +39,10 @@ function scorePlan(plan) {
   const puzzle = A.arcologyPuzzle({ seed: FIXTURE.seed, groups, residents, effects: A.effectsSpec(groups, owned, wantsMet), ...(A.coreCellOf(plan) ? { core: plan.core } : {}) });
   const layout = A.planLayout(plan);
   const report = playScore(puzzle, layout);
-  const half = new Set(Object.entries(FIXTURE.facts).filter(([key, entry]) => entry && !entry.happy && plan.residents[key] !== undefined).map(([key]) => key));
+  const scores = A.filedScores(FIXTURE.facts);
   const served = new Set(report.evaluations.filter(A.servedBy).map((evaluation) => evaluation.id));
   const dreamed = new Set(report.evaluations.filter((evaluation) => evaluation.dream && evaluation.dream.met).map((evaluation) => evaluation.id));
-  const people = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, half: half.has(key), perk: null, perks: perksOfRow(byKey.get(key)), wants: wantsOf(key) }]));
+  const people = Object.fromEntries(keys.map((key) => [key, { rarity: byKey.get(key).rarity, score: scores[key] ?? null, perk: null, perks: perksOfRow(byKey.get(key)), wants: wantsOf(key) }]));
   const checked = A.planProblems(plan, { groups, residents: people, previous: Object.fromEntries(wantsMet.map((key) => [key, { wants: true }])), served, dreamed });
   const rent = Object.fromEntries(report.evaluations.filter((evaluation) => evaluation.home !== null).map((evaluation) => {
     const payer = { ...people[evaluation.id], mods: (checked.effects.residents[evaluation.id] || {}).rent || null, dream: dreamed.has(evaluation.id) };
@@ -66,8 +66,9 @@ test('blocked pipe: Bricks and every rent match the plan without it', () => {
   assert.deepEqual(blocked.report.blocked.map((line) => [line.index, line.type]), [[BLOCKED_PIPE, 'water']]);
   assert.equal(clean.report.valid, true);
   assert.equal(blocked.checked.used, 84);
-  assert.equal(blocked.checked.capacity.total, 89);
-  assert.equal(clean.checked.capacity.total, 89);
+  // Ken, Run M6: o4 at score 3 pays 6 and o7 at score 4 pays 7; both paid 4 on half rent, so 89 became 94
+  assert.equal(blocked.checked.capacity.total, 94);
+  assert.equal(clean.checked.capacity.total, 94);
   assert.deepEqual(blocked.rent, clean.rent);
 });
 

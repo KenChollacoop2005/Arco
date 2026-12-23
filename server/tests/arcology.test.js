@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { createD1 } from './d1shim.js';
-import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf, halfReason, ownedGroups } from '../../js/core/arcology.js';
+import { basicById, starterSeed, residentKey, capacityOf, ownedBrickCost, rentOf, ownedGroups } from '../../js/core/arcology.js';
 import { functionBricks } from '../../js/core/modfunctions.js';
 import { easternMidnightAfter } from '../../js/core/daily.js';
 import { variantKey } from '../../js/core/grid.js';
@@ -43,7 +43,7 @@ const goodFacts = { asked: 2, met: 2, hates: 0, happy: true, segments: 5 };
 const badFacts = { asked: 2, met: 0, hates: 0, happy: false, segments: 0 };
 
 test('the Worker mirror reads the same Arcology draft numbers as the site', () => {
-  const names = ['ARCOLOGY_RENT', 'ARCOLOGY_HALF_RENT', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN', 'ARCOLOGY_WIRE_BUDGET', 'ARCOLOGY_PUMP_HEAD', 'PERKS', 'PERK_DRAW', 'PERK_SCALE', 'PERK_LUCK_REPEAT', 'AMENITY_FUNCTIONS', 'SPECIAL_MODULES', 'SPECIAL_CHANCE', 'ARCOLOGY_SLOT_DEMAND', 'ARCOLOGY_WATER_SUPPLY', 'ARCOLOGY_POWER_SUPPLY', 'ARCOLOGY_CORE', 'ARCOLOGY_CORE_SUPPLY', 'ARCOLOGY_SOURCE_BRICKS'];
+  const names = ['ARCOLOGY_RENT', 'RENT_FULL_PERCENT', 'RENT_DROP_PER_POINT', 'RENT_FLOOR_PERCENT', 'RENT_BONUS_PERCENT', 'RENT_LEAST', 'ARCOLOGY_RENT_PERK_STEP', 'ARCOLOGY_RENT_PERK_LIMIT', 'ARCOLOGY_BRICKS_PER_CELL', 'ARCOLOGY_UTILITY_FAMILIES', 'ARCOLOGY_UTILITY_PER_CELL', 'ARCOLOGY_OWNED_PRICE', 'ARCOLOGY_BASE_BRICKS', 'ARCOLOGY_BASIC', 'ARCOLOGY_HALF_SHARE', 'COMMON_DEPART_SHARE', 'COMMON_DEPART_MIN', 'ARCOLOGY_WIRE_BUDGET', 'ARCOLOGY_PUMP_HEAD', 'PERKS', 'PERK_DRAW', 'PERK_SCALE', 'PERK_LUCK_REPEAT', 'AMENITY_FUNCTIONS', 'SPECIAL_MODULES', 'SPECIAL_CHANCE', 'ARCOLOGY_SLOT_DEMAND', 'ARCOLOGY_WATER_SUPPLY', 'ARCOLOGY_POWER_SUPPLY', 'ARCOLOGY_CORE', 'ARCOLOGY_CORE_SUPPLY', 'ARCOLOGY_SOURCE_BRICKS'];
   for (const name of names) assert.deepEqual(WORKER_CONFIG[name], SITE_CONFIG[name], name);
 });
 
@@ -119,20 +119,22 @@ test('filing: copies owned, Bricks within capacity (owned pieces included), resi
   const stored = env.DB.db.prepare('SELECT filed, facts, verified FROM arcologies WHERE user_id = ?').get(user.id);
   assert.equal(stored.verified, 0, 'stored unverified');
   assert.deepEqual(JSON.parse(stored.facts), { [residentKey(resident)]: goodFacts });
-  // Unhappy at a filing: half rent from the next filing until one finds them happy
+  // Ken, Run M6 (restated from half rent): a filing's score sets rent from the next filing on
   const full = { pieces: [...home, at(owned, 9), ...roomy], residents: { [residentKey(resident)]: PIECE_ID_BASE } };
-  const meh = { ...goodFacts, happy: false };
+  const meh = { ...goodFacts, happy: false, score: 3 };
   assert.equal((await file(full, { [residentKey(resident)]: meh })).status, 200, 'rent was full at this filing');
   const view = (await call(env, 'GET', '/arcology', { token })).body.arcology;
-  assert.deepEqual(view.halfRent, [residentKey(resident)]);
-  // Run T6C: and why, from the same facts
-  assert.deepEqual(view.halfWhy, { [residentKey(resident)]: halfReason(meh) });
-  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).body.error, 'over-bricks', 'half rent now');
-  const cut = ARCOLOGY_RENT.common - rentOf('common', { half: true });
+  assert.deepEqual(view.scores, { [residentKey(resident)]: 3 });
+  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).body.error, 'over-bricks', '70% rent now');
+  const cut = ARCOLOGY_RENT.common - rentOf('common', { score: 3 });
+  assert.equal(cut, 2, '8 at 70% is 5.6, paid as 6');
   const smaller = { ...full, pieces: full.pieces.slice(0, full.pieces.length - cut) };
   assert.equal((await file(smaller, { [residentKey(resident)]: goodFacts })).status, 200);
-  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.halfRent, []);
-  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).status, 200, 'found happy, full rent again');
+  assert.deepEqual((await call(env, 'GET', '/arcology', { token })).body.arcology.scores, { [residentKey(resident)]: 5 }, 'an older filing without a score: worked out from its counts');
+  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).status, 200, 'score 5, full rent again');
+  // An unmet dream alone no longer lowers rent: happy is false, the score is still 5
+  assert.equal((await file(full, { [residentKey(resident)]: { ...goodFacts, happy: false, dream: false } })).status, 200);
+  assert.equal((await file(full, { [residentKey(resident)]: goodFacts })).status, 200, 'still full rent');
   // Taken out on the next filing, back in the Collection
   assert.equal((await file({ pieces: home })).status, 200);
   assert.equal(env.DB.db.prepare('SELECT status FROM owned_residents WHERE id = ?').get(resident).status, 'collection');

@@ -1,6 +1,6 @@
 import { forgivenOf } from './wantpairs.js';
 import {
-  ARCOLOGY_RENT, ARCOLOGY_DREAM_RENT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
+  ARCOLOGY_RENT, ARCOLOGY_DREAM_RENT, RENT_FULL_PERCENT, RENT_LEAST, HAPPY_SCORE_FILED_MAX, ARCOLOGY_RENT_PERK_STEP, ARCOLOGY_RENT_PERK_LIMIT, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES,
   ARCOLOGY_UTILITY_PER_CELL, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_OWNED_PRICE, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_BASIC, ARCOLOGY_BASIC_COUNT, ARCOLOGY_STARTER_MIX_SHARE,
   ARCOLOGY_STARTER_FILLERS, ARCOLOGY_STARTER_STAIR, ARCOLOGY_STARTER_TRIES, ARCOLOGY_HALF_SHARE, ARCOLOGY_PLAN_PIECES, COMMON_DEPART_SHARE,
   COMMON_DEPART_MIN, COMMON_TEMPERAMENT, DEFAULT_RESIDENT_RARITY, HAPPY_SEGMENTS, PIECE_ID_BASE, HAPPY_BOOST_MAX, PERK_SAVE_RARITIES,
@@ -23,6 +23,7 @@ import { groupFunction, supplyNeeds, serviceCategory, assignServices, serviceCap
 import { SV_WATER, SV_POWER, SV_RELAY, SV_SOURCE, variantMounts } from './mounts.js';
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 import { cleanConditions } from './gardenbook.js';
+import { happinessScore, rentPercent, filedScore } from './happyscore.js';
 
 const PERCENT = 100; // perk rent shares are in percent
 
@@ -111,36 +112,29 @@ export function rentShift(perk) {
   return Math.max(-ARCOLOGY_RENT_PERK_LIMIT, Math.min(ARCOLOGY_RENT_PERK_LIMIT, shift));
 }
 
-// Rent by rarity, moved by a rent perk, halved while unhappy at the last filing
-// mods: perk rent from the effects, {pct, flat, share, least}: percent added, Bricks added, a share kept, least added
-export function rentOf(rarity, { half = false, perk = null, mods = null } = {}) {
-  const pct = mods ? mods.pct / PERCENT : 0;
-  const base = ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY];
-  const full = Math.max(Math.round(base * (1 + rentShift(perk) + pct)), base + (mods && mods.least ? mods.least : 0)) + (mods ? mods.flat : 0);
-  const kept = mods && mods.share !== 1 ? Math.floor(full * mods.share) : full;
-  return half ? Math.floor(kept * ARCOLOGY_HALF_RENT) : kept;
-}
-
-// Residents a filing found unhappy, by plan key; they pay half rent until a later filing finds them happy
-export const unhappyKeys = (facts) => new Set(Object.entries(facts && typeof facts === 'object' ? facts : {}).filter(([, entry]) => entry && entry.happy === false).map(([key]) => key));
-
-// Why a filing found a resident unhappy, from its facts alone: a need, a want, a hate, else the dream
-export function halfReason(entry) {
-  if (!entry || entry.happy !== false) return null;
-  if (entry.needs === false) return 'need';
-  if (entry.wants === false) return 'want';
-  // Older filings count needs and wants together
-  if (entry.met < entry.asked) return entry.needs === true ? 'want' : 'needwant';
-  if (entry.hates > 0) return 'hate';
-  return 'dream';
-}
-
 // Extra rent while a resident's dream is met, by rarity
 export const dreamRentOf = (rarity) => ARCOLOGY_DREAM_RENT[rarity] ?? ARCOLOGY_DREAM_RENT[DEFAULT_RESIDENT_RARITY];
 
-// One payer's whole rent: rarity rent with its terms, plus the dream bonus while the dream is met
-export const payerRent = (payer) => (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer) + (payer.dream ? dreamRentOf(payer.rarity) : 0));
-// Capacity: base allowance plus rent from each deployed resident (a rarity, or {rarity, half, perk, dream})
+// Rent percent a last filing's score sets; full before any filing
+export const paidPercent = (score) => (score === null || score === undefined ? RENT_FULL_PERCENT : rentPercent(score));
+
+// Rent: base at the score's percent, perk rent, kept share, dream; rounded once
+// score: last filing's score or null; mods: perk rent {pct, flat, share, least}
+export function rentOf(rarity, { score = null, perk = null, mods = null, dream = false } = {}) {
+  const base = ARCOLOGY_RENT[rarity] ?? ARCOLOGY_RENT[DEFAULT_RESIDENT_RARITY];
+  const perkRent = Math.max(base * (rentShift(perk) + (mods ? mods.pct / PERCENT : 0)), mods && mods.least ? mods.least : 0) + (mods ? mods.flat : 0);
+  const share = mods ? mods.share : 1;
+  const rent = Math.round(((base * paidPercent(score)) / PERCENT + perkRent) * share + (dream ? dreamRentOf(rarity) : 0));
+  // At least 1, except a perk that keeps no share (Rat King)
+  return share > 0 ? Math.max(RENT_LEAST, rent) : rent;
+}
+
+// Last filing's score per plan key, for residents it scored
+export const filedScores = (facts) => Object.fromEntries(Object.entries(facts && typeof facts === 'object' ? facts : {}).map(([key, entry]) => [key, filedScore(entry)]).filter(([, score]) => score !== null));
+
+// One payer's whole rent, dream bonus in: a rarity, or {rarity, score, perk, mods, dream}
+export const payerRent = (payer) => (typeof payer === 'string' ? rentOf(payer) : rentOf(payer.rarity, payer));
+// Capacity: base allowance plus rent from each deployed resident (a rarity, or {rarity, score, perk, dream})
 export function capacityOf(payers) {
   const rent = payers.reduce((sum, payer) => sum + payerRent(payer), 0);
   return { base: ARCOLOGY_BASE_BRICKS, rent, total: ARCOLOGY_BASE_BRICKS + rent };
@@ -411,7 +405,7 @@ export function cleanPlan(raw) {
   };
 }
 
-// Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, half, perk, perks}, previous facts
+// Plan checks the server makes on every filing; ctx: groups, residents by key {rarity, status, score, perk, perks}, previous facts
 // Returns the problems, Bricks used and capacity, with the perk effects and the Bricks breakdown
 // served: keys whose water and power are met, the only ones paying rent; none given counts every resident
 // dreamed: keys whose dream is met, who pay the dream bonus too
@@ -469,7 +463,7 @@ export const planLayout = (plan) => ({ pieces: plan.pieces, residents: { ...plan
 // Water and power both met at home: only then does a resident pay rent (Ken)
 export const servedBy = (evaluation) => !!evaluation && evaluation.needs.every((need) => need.met);
 
-// What a filing claims per resident: needs and wants asked and met, hates triggered, perfectly happy, meter
+// What a filing claims per resident: needs and wants, hates, perfectly happy, meter, score
 export function residentFacts(evaluation, segments) {
   const asked = evaluation.needs.length + evaluation.wants.length;
   // The failing half of an impossible pair never counts toward a notice; happy and rent stay as they are
@@ -478,7 +472,8 @@ export function residentFacts(evaluation, segments) {
   const triggered = evaluation.hates.filter((hate) => hate.triggered).length;
   const met = evaluation.needs.filter((need) => need.met).length + evaluation.wants.filter((want) => want.met).length + spare.wants;
   const calm = !evaluation.happy && evaluation.home !== null && evaluation.home !== undefined && unmet === 0 && triggered - spare.hates === 0 && (!evaluation.dream || evaluation.dream.met || spare.dream);
-  const facts = { asked, met, hates: triggered - spare.hates, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)), ...(evaluation.dream ? { dream: !!evaluation.dream.met } : {}), ...(calm ? { calm: true } : {}) };
+  const graded = happinessScore(evaluation);
+  const facts = { asked, met, hates: triggered - spare.hates, happy: !!evaluation.happy, segments: Math.max(0, Math.min(HAPPY_SEGMENTS, segments | 0)), ...(evaluation.dream ? { dream: !!evaluation.dream.met } : {}), ...(calm ? { calm: true } : {}), ...(graded ? { score: Math.min(HAPPY_SCORE_FILED_MAX, graded.score) } : {}) };
   // With effects: the boost and whether every want was met (Landlord)
   if (evaluation.boost === undefined) return facts;
   return { ...facts, boost: Math.max(-HAPPY_BOOST_MAX, Math.min(HAPPY_BOOST_MAX, evaluation.boost)), wants: evaluation.wants.every((want) => want.met) };
@@ -498,6 +493,9 @@ export function cleanFacts(raw) {
   // calm: happy but for the impossible half of a pair (Weirdo); only ever true
   if (raw.calm !== undefined && raw.calm !== true) return null;
   if (raw.calm === true) needs.calm = true;
+  // score: the graded happiness score (Run M6); older filings leave it out
+  if (raw.score !== undefined && !(Number.isFinite(raw.score) && raw.score >= 0 && raw.score <= HAPPY_SCORE_FILED_MAX)) return null;
+  if (raw.score !== undefined) needs.score = raw.score;
   if (raw.boost === undefined && raw.wants === undefined) return { asked, met, hates, happy, segments, ...needs };
   const boost = raw.boost === undefined ? 0 : raw.boost;
   if (!Number.isFinite(boost) || Math.abs(boost) > HAPPY_BOOST_MAX) return null;

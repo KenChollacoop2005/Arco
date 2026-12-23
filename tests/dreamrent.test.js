@@ -16,7 +16,9 @@ test('dream rent: Common 2, Rare 3, Landmark 5, Exotic 7 on top of the rent', ()
     assert.equal(capacityOf([{ rarity, dream: false }]).rent, rentOf(rarity));
     assert.equal(capacityOf([rarity]).rent, rentOf(rarity), 'the rent table per rarity has no dream in it');
   }
-  assert.equal(capacityOf([{ rarity: 'rare', half: true, dream: true }]).rent, rentOf('rare', { half: true }) + 3, 'the bonus is not halved');
+  // Ken, Run M6: the bonus goes on top of the graded rent and is never cut; an unmet dream takes nothing off
+  assert.equal(capacityOf([{ rarity: 'rare', score: 4, dream: true }]).rent, Math.round(12 * 0.85 + 3), 'the bonus is not cut');
+  assert.equal(capacityOf([{ rarity: 'rare', score: 5, dream: false }]).rent, 12, 'an unmet dream costs nothing');
 });
 
 test('dream rent: filing facts carry the dream, the server check counts it only when claimed met', () => {

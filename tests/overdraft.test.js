@@ -6,7 +6,7 @@ import { bricksLeft, overdrawn, canPlace, canFile } from '../js/core/overdraft.j
 import { assignResident } from '../js/core/roster.js';
 import { createBuild } from '../js/core/build.js';
 
-const RARE = { rarity: 'rare', status: 'collection', half: true }; // a Rare on half rent, dream unmet
+const RARE = { rarity: 'rare', status: 'collection', score: 0 }; // a Rare at score 0, the 50% floor (Run M6)
 const OVER_BY = 2; // Bricks below 0 after the pick-up
 
 // A home and enough blocks that the build uses the base allowance plus 2
@@ -17,10 +17,10 @@ const pieces = [{ key: home.key, cell: [0, 1, 0], rot: 0 }, ...Array.from({ leng
 const used = () => bricksBreakdown(pieces).used;
 const totalWith = (payers) => capacityOf(payers).total;
 
-test('overdraft: taking a Rare on half rent out of their home always goes, and Bricks fall to -2', () => {
+test('overdraft: taking a Rare at the 50% rent floor out of their home always goes, and Bricks fall to -2', () => {
   assert.equal(used(), ARCOLOGY_BASE_BRICKS + OVER_BY);
   const before = bricksLeft(used(), totalWith([RARE]));
-  assert.equal(before, rentOf('rare', { half: true }) - OVER_BY);
+  assert.equal(before, rentOf('rare', { score: 0 }) - OVER_BY);
   assert.ok(before >= 0, 'not overdrawn while housed');
   const records = [{ id: 'o1', home: PIECE_ID_BASE }];
   const modules = planModules({ pieces });

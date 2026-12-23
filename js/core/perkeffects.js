@@ -87,8 +87,13 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0, standIns: [], calm: [], hushed: [], capacity: 0,
   };
   const entry = (key) => {
-    if (!out.residents[key]) out.residents[key] = { boost: 0, ignore: 0, rent: { pct: 0, flat: 0, share: 1, least: 0 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
+    if (!out.residents[key]) out.residents[key] = { boost: 0, boosts: [], ignore: 0, rent: { pct: 0, flat: 0, share: 1, least: 0 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };
     return out.residents[key];
+  };
+  // A happiness boost with its source and giver
+  const lift = (key, source, by, value) => {
+    entry(key).boost += value;
+    entry(key).boosts.push({ source, by, value });
   };
   const fxOf = (id) => {
     if (!out.fx[id]) out.fx[id] = { head: 0, budget: 0, bends: { power: 0, water: 0 }, nolimit: false, lines: 0, lift: false, supply: 0, power: 0, rain: 0, boost: 0, lamp: 0, light: 0, glare: 0, warm: false, sunlamp: false, floors: 0, clean: 0, spring: 0 };
@@ -172,7 +177,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     const rarity = (info(instance.id) || {}).rarity || DEFAULT_RESIDENT_RARITY;
     const reach = functionValue(fn, 'reach', rarity);
     if (fn === 'readingroom') for (const key of servedOf(instance)) entry(key).shared += functionValue(fn, 'boost', rarity);
-    if (fn === 'bathsteam') for (const key of servedOf(instance)) entry(key).boost += functionValue(fn, 'happy', rarity);
+    if (fn === 'bathsteam') for (const key of servedOf(instance)) lift(key, fn, instance.id, functionValue(fn, 'happy', rarity));
     if (fn === 'shrineofcalm') for (const resident of reachOf(instance, reach)) entry(resident.key).ignore += functionValue(fn, 'ignore', rarity);
     if (fn === 'kitchengarden') for (const resident of reachOf(instance, reach)) entry(resident.key).serves.push('food');
     if (fn === 'landmarkview') for (const resident of reachOf(instance, reach)) entry(resident.key).serves.push('lookout');
@@ -201,7 +206,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (fn === 'nightclinic') fxOf(instance.id).lamp = value('lit');
     if (fn === 'hotspring') add('water', instance.id, value('water'));
     if (fn === 'afterschool') for (const key of servedOf(instance)) entry(key).shared += value('boost');
-    if (fn === 'gossip') for (const key of servedOf(instance)) entry(key).boost += value('happy');
+    if (fn === 'gossip') for (const key of servedOf(instance)) lift(key, fn, instance.id, value('happy'));
     if (fn === 'panorama') for (const resident of reachOf(instance, value('reach'))) entry(resident.key).serves.push('lookout');
     if (fn === 'repairshop') for (const other of modules.filter((item) => geo.touching(instance, item))) cut(other.id, value('cut'));
     if (SIGNATURE_SOURCES.includes(fn)) fxOf(instance.id).spring += value('spring');
@@ -234,7 +239,9 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
 
   // Boost shares before values: Library and Mentor shared, a preference on its own
   for (const resident of deployed) {
-    if (preferred(resident, geo)) Object.assign(entry(resident.key), { preferred: true, own: PREFERENCE_BOOST, boost: entry(resident.key).boost + PREFERENCE_HAPPY });
+    if (!preferred(resident, geo)) continue;
+    Object.assign(entry(resident.key), { preferred: true, own: PREFERENCE_BOOST });
+    lift(resident.key, PREFERENCE_PERK, resident.key, PREFERENCE_HAPPY);
   }
   for (const { instance, fn, table, reach } of functions) {
     if (fn.kind === 'library') for (const resident of reachedBy(instance, reach)) entry(resident.key).shared += table.boost * fn.strength;
@@ -289,8 +296,8 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
       }
       case 'gardener': for (const farm of within(resident, reach, isFarm)) cut(farm.id, wholeOf(values.bricks)); break;
       case 'scavenger': for (const piece of modules.filter((other) => (info(other.id) || {}).owned && ((info(other.id) || {}).rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) cut(piece.id, wholeOf(values.bricks)); break;
-      case 'neighbour': for (const other of near(resident, reach)) entry(other.key).boost += values.happy; break;
-      case 'storyteller': for (const other of near(resident, reach).filter((item) => (item.rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) entry(other.key).boost += values.happy; break;
+      case 'neighbour': for (const other of near(resident, reach)) lift(other.key, id, resident.key, values.happy); break;
+      case 'storyteller': for (const other of near(resident, reach).filter((item) => (item.rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY)) lift(other.key, id, resident.key, values.happy); break;
       case 'host': {
         const nearest = near(resident, reach).sort((first, second) => geo.gap(home, first.at) - geo.gap(home, second.at) || (first.key < second.key ? -1 : 1)).slice(0, wholeOf(values.serves));
         for (const other of nearest) entry(other.key).serves.push('social');
@@ -333,14 +340,14 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
       default: break;
     }
     // Downsides and the rest of the trade-offs, kept apart from upsides
-    if (id === 'nightshift') for (const other of near(resident, reach)) entry(other.key).boost += down.happy;
+    if (id === 'nightshift') for (const other of near(resident, reach)) lift(other.key, id, resident.key, down.happy);
     if (id === 'recluse') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, reach).length > 0 });
     if (id === 'greenthumb' || id === 'siphon' || id === 'alchemist') doublers.push({ resident, reach, factor: values.farms });
     if (id === 'greenthumb') add('water', home.id, down.water);
     if (id === 'siphon') for (const piece of within(resident, reach, isIndustry)) out.bricks.add[piece.id] = (out.bricks.add[piece.id] || 0) + down.bricks;
     if (id === 'earlyriser') own.wants.push({ id: 'outward', perk: id, judge: true });
     if (id === 'chatterbox') {
-      for (const other of near(resident, reach)) entry(other.key).boost += values.happy;
+      for (const other of near(resident, reach)) lift(other.key, id, resident.key, values.happy);
       own.wants.push({ id: 'perk', perk: id, met: near(resident, CROWD_REACH).length >= COMPANY_WANT });
     }
     if (id === 'musician') {
@@ -353,7 +360,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (id === 'collector') own.rent.share *= down.rentShare;
     if (id === 'ratking') {
       own.rent.share *= down.rentShare;
-      for (const other of near(resident, reach)) entry(other.key).boost += down.happy;
+      for (const other of near(resident, reach)) lift(other.key, id, resident.key, down.happy);
       for (const piece of modules.filter((other) => !(info(other.id) || {}).owned)) cut(piece.id, wholeOf(values.bricks));
     }
     if (id === 'alchemist') {
@@ -361,7 +368,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
       for (const farm of within(resident, reach, isFarm)) add('power', farm.id, down.power);
     }
     if (id === 'nightmayor') {
-      for (const other of near(resident, reach)) out.lit.push({ key: other.key, amount: values.happy });
+      for (const other of near(resident, reach)) out.lit.push({ key: other.key, amount: values.happy, by: resident.key });
       add('power', home.id, down.power);
     }
   }
@@ -382,7 +389,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
       out.farms[instance.id] = Math.max(out.farms[instance.id] || 0, table.farms);
     }
     if (fn.kind === 'bathhouse') {
-      for (const resident of reached) entry(resident.key).boost += table.happy * fn.strength;
+      for (const resident of reached) lift(resident.key, fn.kind, instance.id, table.happy * fn.strength);
       add('water', instance.id, table.water);
     }
   }

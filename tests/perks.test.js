@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ARCOLOGY_SOURCE_LINES,
   PERKS, PERK_DRAW, PERK_SCALE, PERK_LUCK_REPEAT, MENTOR_LIMIT, ARCOLOGY_WIRE_BUDGET, ARCOLOGY_PUMP_HEAD, WIRE_BUDGET_CELLS, WIRE_BENDS, PIPE_BENDS,
-  ARCOLOGY_RENT, ARCOLOGY_HALF_RENT, AMENITY_FUNCTIONS, AMENITY_STRENGTH, AMENITY_FUNCTION_CHANCE, SPECIAL_MODULES, SPECIAL_CHANCE, PREFERENCE_HAPPY,
+  ARCOLOGY_RENT, AMENITY_FUNCTIONS, AMENITY_STRENGTH, AMENITY_FUNCTION_CHANCE, SPECIAL_MODULES, SPECIAL_CHANCE, PREFERENCE_HAPPY,
   PREFERENCE_BOOST, HOME_DEMAND_FLOOR, WATER_SOURCES, GRAVITY_HEAD, PIECE_ID_BASE, OFFER_BASE, DELIVERY_CHANCE, DELIVERY_RARITY_ODDS,
 } from '../js/config.js';
 import { rollPerks, cleanPerks, perkRange, perkPosition, boostedValues, luckTotal, UNIQUE_PERKS, PERK_IDS, perksOfRow, stepValues, rollValue } from '../js/core/perks.js';
@@ -141,7 +141,8 @@ test('economy perks: rent shares, flat rent, Brick discounts and the Foreman', (
   const mods = effectsOf('steady').residents.a.rent;
   const steadyRent = Math.max(Math.round(ARCOLOGY_RENT.common * (1 + baseValues('steady').rent / 100)), ARCOLOGY_RENT.common + 1);
   assert.equal(rentOf('common', { mods }), steadyRent);
-  assert.equal(rentOf('common', { mods, half: true }), Math.floor(steadyRent * ARCOLOGY_HALF_RENT));
+  // At score 4 the base pays 85% and Steady's least Brick comes on top, rounded once (Ken, Run M6)
+  assert.equal(rentOf('common', { mods, score: 4 }), Math.round(ARCOLOGY_RENT.common * 0.85 + Math.max(ARCOLOGY_RENT.common * baseValues('steady').rent / 100, 1)));
   // Benefactor: at least 1 Brick per tenant, at most 2 in all at Common strength (Ken, Run M5)
   const benefactor = effectsOf('benefactor', null, [resident('b', 2), resident('c', 3)]);
   assert.deepEqual(['a', 'b', 'c'].map((key) => benefactor.residents[key].rent.flat), [1, 1, 0]);
@@ -210,7 +211,7 @@ test('social perks: boosts by distance, served amenities, ignored hates, added w
   assert.deepEqual(quiet.residents.b.serves, ['leisure']);
   assert.equal(quiet.residents.b.hates[0].perk, 'musician');
   const mayor = effectsOf('nightmayor', null, others);
-  assert.deepEqual(mayor.lit, [{ key: 'b', amount: baseValues('nightmayor').happy }]);
+  assert.deepEqual(mayor.lit, [{ key: 'b', amount: baseValues('nightmayor').happy, by: 'a' }]);
   assert.equal(mayor.extra.power[HOME_A.id], 1);
 });
 

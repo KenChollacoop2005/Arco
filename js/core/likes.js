@@ -31,6 +31,6 @@ export function withLikeBoosts(evaluations, likeFor, modules, plants) {
     const crop = likeFor(entry.id);
     if (!crop || entry.home === null) return entry;
     const met = likeMet(byId.get(entry.home), crop, plants);
-    return { ...entry, like: { crop, met }, ...(met ? { boost: Math.round(((entry.boost || 0) + RESIDENT_LIKE_BOOST) * 100) / 100 } : {}) };
+    return { ...entry, like: { crop, met }, ...(met ? { boost: Math.round(((entry.boost || 0) + RESIDENT_LIKE_BOOST) * 100) / 100, boosts: [...(entry.boosts || []), { source: 'like', by: crop, value: RESIDENT_LIKE_BOOST }] } : {}) };
   });
 }

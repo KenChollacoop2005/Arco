@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_STARTER_LIMIT, ARCOLOGY_STARTER_SPARE, ARCOLOGY_BRICKS_PER_CELL, ARCOLOGY_UTILITY_FAMILIES, ARCOLOGY_UTILITY_PER_CELL,
-  ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_HALF_RENT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE,
+  ARCOLOGY_OWNED_PRICE, ARCOLOGY_SHELTER_PER_SLOT, ARCOLOGY_RENT_PERK_LIMIT, PIECE_ID_BASE, ARCOLOGY_SOURCE_BRICKS, ARCOLOGY_CORE,
   ARCOLOGY_POWER_SUPPLY, ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SCRAPPY_BRICKS, SCRAP_LAMP, ARCOLOGY_MID_BRICKS, ARCOLOGY_DECOR_BRICKS, PLOT_TYPES, ARCOLOGY_BASIC,
 } from '../js/config.js';
 import {
-  basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, unhappyKeys, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
+  basicPieces, basicById, brickCost, ownedBrickCost, cellsOf, rentOf, rentShift, filedScores, commonsNeed, capacityOf, bricksUsed, starterPlan, starterSeed, arcologyPuzzle, planLayout, planProblems, ownedGroups,
   cleanPlan, cleanFacts, residentFacts, staysOn, newNotices, skinVariant, residentKey, ownedIdOf, servedBy,
 } from '../js/core/arcology.js';
 import { scorePuzzleLayout, layoutModules } from '../js/core/puzzle.js';
@@ -98,23 +98,25 @@ test('rent: only residents with water and power met pay it; the filing fact says
   assert.equal(cleanFacts({ ...base, needs: 'yes' }), null);
 });
 
-test('rent: half while unhappy at the last filing; a perk moves it within its limit', () => {
+test('rent: graded by the last filing\'s score, full before any filing; a perk moves it within its limit', () => {
+  // Restated for Ken's graded rule (Run M6): the old test pinned half rent
   for (const rarity of Object.keys(ARCOLOGY_RENT)) {
     assert.equal(rentOf(rarity), ARCOLOGY_RENT[rarity]);
-    assert.equal(rentOf(rarity, { half: true }), Math.floor(ARCOLOGY_RENT[rarity] * ARCOLOGY_HALF_RENT), rarity);
+    assert.equal(rentOf(rarity, { score: 5 }), ARCOLOGY_RENT[rarity]);
+    assert.equal(rentOf(rarity, { score: 0 }), Math.round(ARCOLOGY_RENT[rarity] * 0.5), rarity);
   }
-  assert.deepEqual([...unhappyKeys({ o1: { happy: false }, o2: { happy: true }, o3: null })], ['o1']);
-  assert.equal(unhappyKeys('nope').size, 0);
-  const mixed = capacityOf([{ rarity: 'rare', half: true }, 'common']);
-  assert.equal(mixed.rent, rentOf('rare', { half: true }) + ARCOLOGY_RENT.common);
-  // Half rent counts in the filing check
+  assert.deepEqual(filedScores({ o1: { asked: 4, met: 3, hates: 0, happy: false, segments: 3 }, o2: { score: 6.5 }, o3: null }), { o1: 4, o2: 6.5 });
+  assert.deepEqual(filedScores('nope'), {});
+  const mixed = capacityOf([{ rarity: 'rare', score: 4 }, 'common']);
+  assert.equal(mixed.rent, Math.round(ARCOLOGY_RENT.rare * 0.85) + ARCOLOGY_RENT.common);
+  // The score counts in the filing check
   const block = basicById('block');
   const home = basicById('home');
   const fits = ARCOLOGY_BASE_BRICKS + ARCOLOGY_RENT.common - home.bricks;
   const pieces = [{ key: home.key, cell: [0, 0, 0], rot: 0 }, ...Array.from({ length: fits }, (unused, index) => ({ key: block.key, cell: [index, 1, 0], rot: 0 }))];
   const plan = { pieces, residents: { o1: PIECE_ID_BASE } };
   assert.deepEqual(planProblems(plan, { groups: [], residents: { o1: { rarity: 'common', status: 'collection' } } }).problems, []);
-  assert.deepEqual(planProblems(plan, { groups: [], residents: { o1: { rarity: 'common', status: 'collection', half: true } } }).problems, ['over-bricks']);
+  assert.deepEqual(planProblems(plan, { groups: [], residents: { o1: { rarity: 'common', status: 'collection', score: 4 } } }).problems, ['over-bricks']);
   // The perk hook: no rent perk, no change; any shift held within the limit
   assert.equal(rentShift(null), 0);
   assert.equal(rentShift({ type: 'morale', size: 3 }), 0);

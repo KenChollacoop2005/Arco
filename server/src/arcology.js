@@ -1,4 +1,4 @@
-import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, unhappyKeys, halfReason, planEffects, coreCellOf, planSkinIds } from '../../js/core/arcology.js';
+import { cleanPlan, ownedGroups, residentKey, ownedIdOf, starterSeed, filedScores, planEffects, coreCellOf, planSkinIds } from '../../js/core/arcology.js';
 import { perksOfRow } from '../../js/core/perks.js';
 import { luckShares } from '../../js/core/rewards.js';
 import { designOf } from '../../js/core/owned.js';
@@ -34,14 +34,13 @@ export function livePlan(text, liveKeys) {
 export function arcologyView(row, residentRows) {
   const live = new Set(residentRows.map((entry) => residentKey(entry.id)));
   const facts = parsed(row.facts) || {};
-  const halfRent = [...unhappyKeys(facts)].filter((key) => live.has(key));
-  // Why each is on half rent, read from the same facts
-  const halfWhy = Object.fromEntries(halfRent.map((key) => [key, halfReason(facts[key])]));
+  // Each live resident's happiness score at the last filing, which sets their rent
+  const scores = Object.fromEntries(Object.entries(filedScores(facts)).filter(([key]) => live.has(key)));
   // Residents whose last filing met every want, for the Landlord's condition
   const wantsMet = Object.entries(facts).filter(([key, entry]) => live.has(key) && entry && entry.wants === true).map(([key]) => key);
   // Dreams the last filing counted, so the browser can mark a newer one pending
   const dreamsMet = Object.entries(facts).filter(([key, entry]) => live.has(key) && entry && entry.dream === true).map(([key]) => key);
-  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, halfRent, halfWhy, wantsMet, dreamsMet, helpSeen: !!row.help_seen };
+  return { seed: row.seed, started: row.started, draft: livePlan(row.draft, live), filed: livePlan(row.filed, live), filedAt: row.filed_at ?? null, scores, wantsMet, dreamsMet, helpSeen: !!row.help_seen };
 }
 
 // Saved designs a plan's skins name, as {id: design}
@@ -54,13 +53,13 @@ export function designsOf(rows) {
   return designs;
 }
 
-// Owned groups with the plan's skins, and residents by plan key; half rent from the last filing's facts
+// Owned groups with the plan's skins, and residents by plan key; rent's score from the last filing
 export function filingContext(plan, pieceRows, residentRows, designs, factsText = null) {
   const groups = ownedGroups(pieceRows, plan.skins, designs);
   const previous = parsed(factsText) || {};
-  const unhappy = unhappyKeys(previous);
+  const scores = filedScores(previous);
   const residents = Object.fromEntries(residentRows.map((row) => [residentKey(row.id), {
-    rarity: row.rarity, status: row.status, temperament: row.temperament, notice: !!row.notice_at, half: unhappy.has(residentKey(row.id)), perk: parsed(row.perk),
+    rarity: row.rarity, status: row.status, temperament: row.temperament, notice: !!row.notice_at, score: scores[residentKey(row.id)] ?? null, perk: parsed(row.perk),
     perks: perksOfRow(row), graceUsed: !!row.grace_used, warned: !!row.warned,
   }]));
   return { groups, residents, previous };

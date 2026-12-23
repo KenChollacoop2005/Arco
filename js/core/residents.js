@@ -597,8 +597,11 @@ export function evaluateResidents(modules, results, residents, assignments, effe
     // Boosts: perks and amenities nearby; a Night Mayor's only reach powered homes
     if (own) {
       const powered = result.needs.some((need) => need.id === 'power' && need.met);
-      const lit = powered ? effects.lit.filter((entry) => entry.key === resident.id).reduce((sum, entry) => sum + entry.amount, 0) : 0;
+      const mayors = powered ? effects.lit.filter((entry) => entry.key === resident.id) : [];
+      const lit = mayors.reduce((sum, entry) => sum + entry.amount, 0);
       result.boost = Math.round((own.boost + lit) * 100) / 100;
+      // Each boost with its source, for the happiness breakdown
+      result.boosts = [...(own.boosts || []), ...mayors.map((entry) => ({ source: 'nightmayor', by: entry.by, value: entry.amount }))];
     }
     result.points = residentPoints(result);
     return result;

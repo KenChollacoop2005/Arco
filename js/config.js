@@ -434,6 +434,11 @@ export const RESIDENT_TAG_MAX = 40; // longest event, source or held item id
 export const HAPPY_SEGMENTS = 5; // happiness meter segments
 export const HAPPY_HATE_COST = 0.25; // meter share lost per triggered hate
 export const HAPPY_DREAM_GAIN = 0.2; // meter share gained by a met dream
+export const HAPPY_SCORE_START = 5; // Arcology happiness score with nothing missing (Run M6)
+export const HAPPY_SCORE_WANT = 1; // points each unmet want takes off
+export const HAPPY_SCORE_HATE = 1; // points each triggered hate takes off, once per hate
+export const HAPPY_SCORE_FILED_MAX = 10; // largest score a filing may claim; rent stops rising at 8
+export const HAPPY_BONUS_PIPS = 3; // gold meter pips above the starting score
 
 // Resident figures: architectural scale people
 export const FIGURE_HEIGHT_M = [1.55, 1.9]; // seeded standing height range
@@ -647,7 +652,11 @@ export const REWARD_SEED_MAX = 4294967295; // reward seeds are 32 bit
 // Arcology (0.4, Run F3): every value below is a draft for Ken to tune
 export const ARCOLOGY_RENT = { common: 8, rare: 12, landmark: 18, exotic: 28 }; // draft: Bricks of capacity a deployed resident adds
 export const ARCOLOGY_DREAM_RENT = { common: 2, rare: 3, landmark: 5, exotic: 7 }; // draft: extra Bricks of rent while a housed resident's dream is met (Arcology only)
-export const ARCOLOGY_HALF_RENT = 0.5; // draft: share of rent paid while unhappy at the last filing
+export const RENT_FULL_PERCENT = 100; // rent percent at the starting score, and before a first filing
+export const RENT_DROP_PER_POINT = 15; // rent percent lost per point below the starting score
+export const RENT_FLOOR_PERCENT = 50; // least rent percent, however low the score
+export const RENT_BONUS_PERCENT = [110, 118, 125]; // rent percent at 1, 2 and 3 points over the start; the last is the ceiling
+export const RENT_LEAST = 1; // least rent a housed resident who pays rent pays
 export const ARCOLOGY_RENT_PERK_STEP = 0; // draft: rent share moved per rent perk size; 0 until perks are tuned
 export const ARCOLOGY_RENT_PERK_LIMIT = 0.25; // most a perk moves rent, either way
 export const ARCOLOGY_BRICKS_PER_CELL = 1; // draft: Bricks a basic piece uses per cell of volume
