@@ -23,8 +23,11 @@ import { assignmentsOf, happiness } from '../core/roster.js';
 import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
-import { stampLook } from '../core/basiclooks.js';
-import { trayLook } from '../core/homelooks.js';
+import { stampLook, withLooks } from '../core/basiclooks.js';
+import { meshKey } from '../core/amenityfit.js';
+import { trayLook, HOME_LOOK_FAMILIES, MAKEOVER_ERA, LEGACY_STYLES, legacyIndexOf } from '../core/homelooks.js';
+import { legacyCards, toggleMark } from './skincards.js';
+import { showBadgeEarned } from './badgepopup.js';
 import { skinShows, skinProblem, wornMask, wornShape } from '../core/skinfit.js';
 import { skinBlockedFace } from '../core/frontage.js';
 import { stampPorts } from '../core/mounts.js';
@@ -90,6 +93,7 @@ export function setupArcology(app, hooks) {
   let loading = false;
   let installing = false;
   let skins = {};
+  let legacyOpen = false; // Skin drawer: the Legacy card group shown open
   let groups = [];
   let puzzle = null;
   let saveTimer = 0;
@@ -325,9 +329,18 @@ export function setupArcology(app, hooks) {
     const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance, 0) };
     if (piece.pid !== undefined) looked.pid = piece.pid;
     if (piece.pe !== undefined) looked.pe = piece.pe;
+    // Legacy looks only with the Home Makeover badge (Run M7)
+    if (HOME_LOOK_FAMILIES.includes(instance.family)) {
+      if (!legacyHeld()) looked.lg = 0;
+      else if (Number.isInteger(piece.lg)) looked.lg = piece.lg;
+    }
     return piece.skin && !designGone(piece.skin) ? dressed(looked, piece.skin) : looked;
   });
+  const legacyHeld = () => !!(data && data.legacy);
 
+
+  // Default on a basic Studio or Home is its made-over look; a design leaves the look pick as it was
+  const withDefaultLook = (instance, designKey) => (!designKey && HOME_LOOK_FAMILIES.includes(instance.family) && skinRole(instance, groups) === 'basic' ? { ...instance, lg: 0 } : instance);
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
@@ -389,6 +402,7 @@ export function setupArcology(app, hooks) {
       if (!toLayout.has(instance.id)) continue;
       const piece = pieces[toLayout.get(instance.id) - PIECE_ID_BASE];
       if (Number.isInteger(instance.look)) piece.look = instance.look;
+      if (Number.isInteger(instance.lg)) piece.lg = instance.lg;
       if (instance.skin) piece.skin = instance.skin;
       // Plots carry their id, slots and pause
       Object.assign(piece, farm.pieceFields(instance));
@@ -409,8 +423,19 @@ export function setupArcology(app, hooks) {
       if (result.ok) {
         lastSaved = text;
         farm.applyTimes(plan, result.data.times, result.data.now);
+        badgeFrom(result.data);
       }
     }, DRAFT_SAVE_MS);
+  }
+
+  // Home Makeover earned by this plan: the pop-up, and legacy looks from now on
+  function badgeFrom(answer) {
+    if (!answer || !data) return;
+    if (answer.legacy === true) data.legacy = true;
+    if (answer.badge) {
+      showBadgeEarned(answer.badge);
+      renderSkins();
+    }
   }
 
   // Server copy; the first visit lays out the starter and shows how it works
@@ -747,6 +772,7 @@ export function setupArcology(app, hooks) {
       return;
     }
     lastSaved = JSON.stringify(plan);
+    badgeFrom(result.data);
     await load({ show: false });
     // New notices and last-filing facts feed the effects, so every resident is scored again
     if (here()) takeOwned();
@@ -808,11 +834,62 @@ export function setupArcology(app, hooks) {
       return;
     }
     const plainPart = hooks.moduleView.partOf(variantKey(group.plain));
+    // A basic Studio or Home: Default is its own made-over look; badge holders get the legacy looks too (Run M7)
+    const homeLook = HOME_LOOK_FAMILIES.includes(selected.family) && skinRole(selected, groups) === 'basic';
+    const [shown] = withLooks([{ ...selected, skin: undefined, ws: undefined, wm: undefined, wd: undefined }]);
+    const lookOf = (lg) => ({ ...group.plain, lk: shown.lk, le: MAKEOVER_ERA, lg });
+    const worn = !selected.skin && homeLook ? legacyIndexOf(shown) : 0;
+    const defaultThumb = homeLook ? lookThumb(lookOf(0)) : plainPart ? makeThumb(plainPart, group.plain) : '';
     // Only the selected piece changes; others of its kind keep their own look
-    const items = [card(COPY.arcologySkinDefault, plainPart ? makeThumb(plainPart, group.plain) : '', !selected.skin, () => wear(selected.id, null), plainPart ? '' : 'card-default')];
+    const items = [card(COPY.arcologySkinDefault, defaultThumb, !selected.skin && worn === 0, () => wear(selected.id, null), defaultThumb ? '' : 'card-default')];
     choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, selected.skin === entry.key, () => wear(selected.id, entry.key))));
+    const legacy = homeLook && legacyHeld() ? legacyCards({ count: LEGACY_STYLES[selected.family].length, open: legacyOpen, chosen: worn }) : [];
+    for (const entry of legacy) {
+      const item = card('', lookThumb(lookOf(entry.index)), entry.chosen, () => wearLegacy(selected.id, entry.index), 'card-legacy');
+      const label = item.querySelector('.card-size');
+      label.append(node('b', 'legacy-mark', COPY.arcologySkinLegacy));
+      if (entry.number) label.append(` ${entry.number}`);
+      const toggle = node('button', 'plain card-toggle', toggleMark(entry.toggle));
+      toggle.type = 'button';
+      toggle.setAttribute('aria-label', entry.toggle === 'open' ? COPY.arcologySkinLegacyOpen : COPY.arcologySkinLegacyClose);
+      toggle.setAttribute('aria-expanded', String(entry.toggle === 'close'));
+      toggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        legacyOpen = entry.toggle === 'open';
+        renderSkins();
+      });
+      toggle.addEventListener('keydown', (event) => event.stopPropagation());
+      item.append(toggle);
+      items.push(item);
+    }
     list.replaceChildren(...items);
     if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
+  }
+
+  // A card picture of a look, built once; the drawer draws again when it arrives
+  const lookThumbs = new Map();
+  function lookThumb(variant) {
+    const key = meshKey(variant);
+    if (lookThumbs.has(key)) return lookThumbs.get(key);
+    const part = hooks.moduleView.partOf(key);
+    if (part) {
+      lookThumbs.set(key, makeThumb(part, variant));
+      return lookThumbs.get(key);
+    }
+    lookThumbs.set(key, '');
+    hooks.moduleView.prepare([variant]).then(() => {
+      lookThumbs.delete(key);
+      if (here()) renderSkins();
+    }, () => {});
+    return '';
+  }
+
+  // Only this Studio or Home takes a legacy look; a worn design comes off
+  function wearLegacy(id, index) {
+    hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? { ...dressed(instance, null), lg: index } : { ...instance })));
+    hooks.select(id);
+    renderSkins();
+    queueSave();
   }
 
   // Skin group of a selected piece: its owned group, or the basic piece it is
@@ -864,7 +941,7 @@ export function setupArcology(app, hooks) {
       showToast(fill(COPY.arcologySkinBlocked, { face: COPY.faceNames[blocked] }));
       return;
     }
-    hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? dressed(instance, designKey) : { ...instance })));
+    hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? withDefaultLook(dressed(instance, designKey), designKey) : { ...instance })));
     hooks.select(id);
     renderSkins();
     queueSave();
@@ -1024,6 +1101,7 @@ export function setupArcology(app, hooks) {
     }
     lastSaved = '';
     farm.applyTimes(plan, result.data.times, result.data.now);
+    badgeFrom(result.data);
     farm.setSlot(instance.pid, index, result.data.slot);
     farm.setCrops(result.data.crops, result.data.now);
     stateLine.textContent = fill(result.data.found ? COPY.claimFound : COPY.claimMissed, { name: (COPY.crops[result.data.crop] || {}).name || result.data.crop });

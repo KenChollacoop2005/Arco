@@ -646,3 +646,26 @@ body.has-movein > :not(.movein-page):not(.toast):not(.debug-page) { filter: blur
 body.is-module-test[data-mode='arcology'] .legend { right: calc(24px + 180px); } /* Controls beside the test box, not under it */
 .module-test .debug-button[aria-pressed='true'] { background: var(--ink); color: var(--sheet-paper, #fbfaf6); }
 body.is-module-test #arcologyStatusWrap, body.is-module-test #arcologyFile, body.is-module-test #arcologyRevert, body.is-module-test .arcology-notices, body.is-module-test #arcologyHow { display: none; }
+
+/* Earned badge pop-up: a small paper card over the game (Run M7) */
+.badge-earned {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 46;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(300px, calc(100vw - 2 * var(--gap)));
+  padding: 18px 18px 16px;
+  transform: translate(-50%, -50%);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 4px var(--paper), 0 0 0 5px var(--hairline), 0 18px 40px rgba(29, 30, 32, 0.22);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  text-align: center;
+}
+.badge-earned-title { margin: 0; font-weight: 600; font-size: 15px; }
+.badge-earned-line { margin: 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.4; }
+.badge-earned button { margin-top: 4px; }

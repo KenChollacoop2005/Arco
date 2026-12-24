@@ -223,7 +223,7 @@ export function fitAmenity(world, instance, bridges = null) {
     return fitted;
   }
   // A basic Home or Studio shows its roof feature only with nothing on top (Run M7)
-  if (HOME_LOOK_FAMILIES.includes(instance.family) && (instance.lk !== undefined || Number.isInteger(instance.look))) {
+  if (HOME_LOOK_FAMILIES.includes(instance.family) && (instance.lk !== undefined || Number.isInteger(instance.look) || instance.mo)) {
     const crown = instanceCells(instance).some(([x, y]) => otherAt(world, x, y, instance.z + instance.h, instance.id)) ? 0 : 1;
     return crown === (instance.crown ?? 1) ? instance : { ...instance, crown };
   }

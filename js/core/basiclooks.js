@@ -2,6 +2,7 @@ import { basicByKey } from './arcology.js';
 import { variantKey } from './grid.js';
 import { mixSeed, hashString } from './rng.js';
 import { LOOK_ERA, LOOK_SPAN } from '../config.js';
+import { MAKEOVER_ERA, madeOverKey, madeOverShown } from './homelooks.js';
 
 const LOOK_SALT = 0x6c6f6f6b; // basic piece look seeds, apart from every other roll
 
@@ -19,7 +20,7 @@ export const lookParts = (look) => ({ lk: look % LOOK_SPAN, le: Math.floor(look 
 export function withLooks(modules) {
   return modules.map((instance) => {
     if (instance.lk !== undefined) return instance;
-    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0, ...(Number.isInteger(instance.wm) ? { mask: instance.wm } : {}) };
+    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0, ...(Number.isInteger(instance.wm) ? { mask: instance.wm } : {}), ...(madeOverKey(instance.skin) ? { le: MAKEOVER_ERA, lg: 0 } : {}) };
     if (!basicByKey(variantKey(instance))) return instance;
     return Number.isInteger(instance.look) ? { ...instance, ...lookParts(instance.look) } : { ...instance, lk: lookSeed(instance) };
   });
@@ -28,5 +29,5 @@ export function withLooks(modules) {
 // What Save skin keeps from a placed piece: the look it shows, as the design's seed
 export function savedLook(instance) {
   const [shown] = withLooks([instance]);
-  return shown.lk !== undefined ? { ...instance, seed: shown.lk >>> 0, mask: shown.mask } : instance;
+  return shown.lk !== undefined ? { ...instance, seed: shown.lk >>> 0, mask: shown.mask, ...(madeOverShown(shown) ? { mo: 1 } : {}) } : instance;
 }

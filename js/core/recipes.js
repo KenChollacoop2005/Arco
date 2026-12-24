@@ -726,14 +726,14 @@ const RECIPES = {
 
   housing(kit) {
     // The Arcology's basic Home: made over from its era on, older looks kept as legacy (Run M7)
-    if (kit.basicLook && !kit.legacyStyle) return newHome(kit);
+    if ((kit.basicLook && !kit.legacyStyle) || kit.variant.mo) return newHome(kit);
     mass(kit);
     styled(kit, null, 0, facadeTop(kit), kit.legacyStyle);
     if (kit.roof) roofGear(kit);
   },
 
   studio(kit) {
-    if (kit.basicLook && !kit.legacyStyle) return newStudio(kit);
+    if ((kit.basicLook && !kit.legacyStyle) || kit.variant.mo) return newStudio(kit);
     mass(kit);
     const picked = kit.styleRng.pick(['strip', 'loggia', 'grid', 'oct']);
     const style = makeStyle(kit.styleRng, kit.legacyStyle || picked);
@@ -1476,7 +1476,7 @@ export function buildRecipe(worn, clearance, options = {}) {
   // A piece's own look or skin seed shapes the body, then an older group skin; the piece's own seed stays for ports
   const look = worn.lk !== undefined ? worn.lk : worn.sk;
   // A worn design is built exactly as the design itself is drawn: its faces, roof and side profiles (Run M5)
-  const design = Array.isArray(worn.wd) ? { mask: worn.wd[0], roof: !!worn.wd[1], prof: worn.wd[2] } : {};
+  const design = Array.isArray(worn.wd) ? { mask: worn.wd[0], roof: !!worn.wd[1], prof: worn.wd[2], ...(worn.wd[3] ? { mo: 1 } : {}) } : {};
   const variant = look === undefined ? worn : { ...worn, seed: look, ...design };
   const kit = createKit(variant, clearance);
   // The display build of an owned amenity is never printed, so any face detail may make way for its entrance

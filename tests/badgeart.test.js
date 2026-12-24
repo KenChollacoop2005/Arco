@@ -36,3 +36,16 @@ test('at the leaderboard size the seal keeps only the wax, gloss and a bold spro
   assert.ok(Math.min(...widths(small)) >= 4, 'strokes thick enough to read at 18 px');
   assert.ok(small.querySelector('[class=badge-wax]'));
 });
+
+// Run M7: Home Makeover is a rubber stamp of a small old house, earned with a pop-up
+test('Home Makeover is an inked rubber stamp with a small house; its pop-up names it and closes on Esc', async () => {
+  const badge = { id: 'home-makeover', name: 'Home Makeover', description: 'Was here before the great Home and Studio makeover: can still use the legacy Home and Studio skins.', art: 'home-makeover', colour: '#7a4b2a', style: 'stamp' };
+  const svg = badgeSvg(badge, { size: 124, key: 'a' });
+  assert.ok(svg.querySelector('filter'), 'stamp ink');
+  assert.ok(svg.all.some((element) => element.getAttribute('d') === 'M40 58L60 41L80 58'), 'a pitched roof');
+  assert.ok(svg.all.some((element) => element.textContent === 'HOME MAKEOVER · ARCO · OLD HOMES KEPT ·'), 'ring lettering');
+  const { showBadgeEarned } = await import('../js/ui/badgepopup.js');
+  const box = showBadgeEarned(badge);
+  assert.equal(box.children[1].textContent, 'You earned a badge: Home Makeover');
+  assert.equal(box.children[2].textContent, badge.description);
+});

@@ -125,3 +125,71 @@ test('made-over looks print as one watertight piece that passes the print checks
     }
   }
 });
+
+// Ken's live plan (read Dec 24, 2026): his placed Studios and Homes keep their exact look as the matching legacy look
+const KEN_PIECES = [
+  ...JSON.parse((await import('./fixtures/arcology-player2.json', { with: { type: 'json' } })).default.arcology.filed).pieces,
+  { key: 'housing:1x1:1:4101:15:0:s3', cell: [-4, 5, 1], rot: 3, look: 5169298678, skin: 'housing:1x1:1:1021749643:12:1:384:j:x1' },
+].filter((piece) => /^(housing|studio):/.test(piece.key));
+
+test('Ken\'s placed Studios and Homes keep their exact look; the two wearing his designs never change', async () => {
+  const { basicByKey } = await import('../js/core/arcology.js');
+  const { lookParts } = await import('../js/core/basiclooks.js');
+  assert.equal(KEN_PIECES.length, 8);
+  for (const piece of KEN_PIECES) {
+    const instance = { ...basicByKey(piece.key).variant, id: 1001, x: piece.cell[0], y: piece.cell[1], z: piece.cell[2], rot: piece.rot, ...lookParts(piece.look) };
+    assert.ok(instance.le < MAKEOVER_ERA, `${piece.key} ${piece.look}: placed before the makeover`);
+    if (piece.skin) {
+      // A worn design is built from the design, whatever the look era or legacy pick
+      const [, , , seed, mask, roof] = piece.skin.split(':');
+      const worn = { ...instance, lk: Number(seed), wd: [Number(mask), Number(roof), 0] };
+      const design = JSON.stringify(opsOf(worn));
+      for (const extra of [{ le: MAKEOVER_ERA }, { lg: 0 }, { lg: 2 }]) assert.equal(JSON.stringify(opsOf({ ...worn, ...extra })), design, `${piece.skin}: design unchanged`);
+      continue;
+    }
+    assert.equal(JSON.stringify(opsOf(instance)), JSON.stringify(opsOf({ ...instance, lk: undefined, seed: instance.lk })), `${piece.key} ${piece.look}: the look it had`);
+    assert.ok(legacyIndexOf(instance) >= 1, 'worn as its matching legacy look');
+  }
+});
+
+test('plans keep a legacy pick; without the badge picks become the new look; the badge is earned only by a new-era Studio or Home', async () => {
+  const { cleanPlan, makeoverPlaced, withoutLegacy, newLooksKept, basicById } = await import('../js/core/arcology.js');
+  const at = (id, x, extra) => ({ key: basicById(id).key, cell: [x, 0, 0], rot: 0, ...extra });
+  const plan = cleanPlan({ pieces: [at('home', 0, { lg: 3 }), at('studio', 1, { lg: 9 }), at('studio', 2, { lg: -1 }), at('home', 3, { lg: 1.5 })], residents: {}, wires: null });
+  assert.deepEqual(plan.pieces.map((piece) => piece.lg), [3, undefined, undefined, undefined], 'only whole picks up to the longest legacy list');
+  assert.deepEqual(withoutLegacy({ pieces: [at('home', 0, { lg: 3 }), at('studio', 1), at('block', 2, { lg: 2 })] }).pieces.map((piece) => piece.lg), [0, undefined, 2]);
+  const old = 1 * LOOK_SPAN + 9;
+  const fresh = MAKEOVER_ERA * LOOK_SPAN + 9;
+  assert.deepEqual(newLooksKept({ pieces: [at('home', 0, { look: old }), at('studio', 1), at('home', 2, { look: fresh }), at('home', 3, { look: old, lg: 2 })] }).pieces.map((piece) => piece.lg), [0, 0, undefined, 2]);
+  assert.equal(makeoverPlaced({ pieces: [at('home', 0, { look: old }), at('studio', 1)] }), false, 'starter and older pieces');
+  assert.equal(makeoverPlaced({ pieces: [at('block', 0, { look: fresh })] }), false, 'not a Studio or Home');
+  assert.equal(makeoverPlaced({ pieces: [at('studio', 0, { look: fresh })] }), true);
+});
+
+// Save skin keeps the shown look: a made-over look saves as a made-over design; older designs keep their keys
+test('a made-over look saves as a design marked :m that wears and places as the same shape; legacy looks save as plain designs', async () => {
+  const { savedLook, stampLook, withLooks: looks } = await import('../js/core/basiclooks.js');
+  const { variantOf } = await import('../js/core/collection.js');
+  const { variantKey, } = await import('../js/core/grid.js');
+  const { designOf } = await import('../js/core/owned.js');
+  const { wornShape } = await import('../js/core/skinfit.js');
+  const { normalizeVariant } = await import('../js/core/catalog.js');
+  for (const entry of [HOME, STUDIO]) {
+    const placed = { ...entry.variant, id: 1001, x: 2, y: 1, z: 0, rot: 0 };
+    const fresh = { ...placed, ...stampLook(placed) };
+    const design = variantOf(savedLook(fresh));
+    assert.ok(variantKey(design).endsWith(':m'), `${entry.id}: marked`);
+    const shown = JSON.stringify(opsOf(looks([fresh])[0]));
+    // Worn as the Arcology wears it: the design's seed and shape
+    const target = { ...placed, x: 5, id: 1002, look: undefined };
+    const worn = { ...target, skin: variantKey(design), ws: design.seed, wd: wornShape(target, designOf(design)) };
+    assert.equal(JSON.stringify(opsOf(looks([worn])[0])), shown, `${entry.id}: worn shows the saved look`);
+    // Placed in the Sandbox, the design is that shape too
+    assert.equal(JSON.stringify(opsOf({ ...design, id: 7, x: 0, y: 0, z: 0, rot: 0 })), shown, `${entry.id}: the Sandbox design`);
+    // A legacy look saves as a plain design, as before
+    const old = { ...placed, ...stampLook(placed, 1) };
+    assert.equal(variantKey(variantOf(savedLook(old))).endsWith(':m'), false, `${entry.id}: legacy saves plain`);
+  }
+  assert.equal(normalizeVariant({ family: 'housing', fp: '1x2', h: 1, seed: 3, mask: 15, mo: 1 }).mo, undefined, 'only the 1x1 one-story shape');
+  assert.equal(normalizeVariant({ family: 'hall', fp: '1x1', h: 1, seed: 3, mask: 15, mo: 1 }).mo, undefined, 'only Homes and Studios');
+});

@@ -674,6 +674,7 @@ export const ARCOLOGY_STARTER_SPARE = 2; // fewest Bricks the starter leaves spa
 export const ARCOLOGY_STARTER_LIMIT = ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SPARE; // most Bricks the starter may use
 export const LOOK_ERA = 2; // look lists as they stand now; raise when one grows (2: made-over Home and Studio)
 export const LOOK_SPAN = 2 ** 32; // a stored look is era * span + its seed
+export const HOME_LOOK_FAMILIES = ['housing', 'studio']; // basic pieces with made-over looks (Run M7); a design of one may carry that shape (mo)
 export const PORT_ERA = 1; // source port layout new pieces get; 0 is before Run T9
 export const ARCOLOGY_BASIC = [
   { id: 'home', family: 'housing', fp: '1x1', h: 1, seed: 4101, ports: 3 },

@@ -24,6 +24,7 @@ import { SV_WATER, SV_POWER, SV_RELAY, SV_SOURCE, variantMounts } from './mounts
 import { cleanPlotFields, plotIdsUnique } from './garden.js';
 import { cleanConditions } from './gardenbook.js';
 import { happinessScore, rentPercent, filedScore } from './happyscore.js';
+import { MAKEOVER_ERA, HOME_LOOK_FAMILIES, LEGACY_STYLES } from './homelooks.js';
 
 const PERCENT = 100; // perk rent shares are in percent
 
@@ -379,6 +380,26 @@ const lookOk = (look) => Number.isInteger(look) && look >= 0 && look < (LOOK_ERA
 // A piece's port era stamp, when it has one
 export const eraOf = (piece) => (Number.isInteger(piece.pe) && piece.pe >= 0 && piece.pe <= PORT_ERA ? { pe: piece.pe } : {});
 
+// A legacy look pick: 0 asks for the new look, 1 and up a legacy style
+const LEGACY_MOST = Math.max(...Object.values(LEGACY_STYLES).map((styles) => styles.length));
+const legacyOk = (lg) => Number.isInteger(lg) && lg >= 0 && lg <= LEGACY_MOST;
+
+// A plan piece that is a basic Home or Studio
+const homeLookPiece = (piece) => {
+  const basic = basicByKey(piece.key);
+  return !!basic && HOME_LOOK_FAMILIES.includes(basic.variant.family);
+};
+
+// True when a plan holds a Studio or Home the player placed since the makeover (its look from the new era)
+export const makeoverPlaced = (plan) => plan.pieces.some((piece) => homeLookPiece(piece) && Number.isInteger(piece.look) && Math.floor(piece.look / LOOK_SPAN) >= MAKEOVER_ERA);
+
+// Without the Home Makeover badge no Studio or Home keeps a legacy pick (lg 1 and up becomes 0)
+export const withoutLegacy = (plan) => ({ ...plan, pieces: plan.pieces.map((piece) => (homeLookPiece(piece) && piece.lg > 0 ? { ...piece, lg: 0 } : piece)) });
+
+// When the badge is earned, Studios and Homes it never showed as legacy keep the new look (lg 0)
+const olderLook = (piece) => !Number.isInteger(piece.look) || Math.floor(piece.look / LOOK_SPAN) < MAKEOVER_ERA;
+export const newLooksKept = (plan) => ({ ...plan, pieces: plan.pieces.map((piece) => (homeLookPiece(piece) && piece.lg === undefined && olderLook(piece) ? { ...piece, lg: 0 } : piece)) });
+
 export function cleanPlan(raw) {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pieces) || raw.pieces.length > ARCOLOGY_PLAN_PIECES || !raw.pieces.every(cellOk)) return null;
   const residents = raw.residents && typeof raw.residents === 'object' ? raw.residents : {};
@@ -394,7 +415,7 @@ export function cleanPlan(raw) {
   const gardens = raw.pieces.map(cleanPlotFields);
   if (gardens.includes(null) || !plotIdsUnique(raw.pieces)) return null;
   return {
-    pieces: raw.pieces.map((piece, index) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}), ...eraOf(piece), ...gardens[index] })),
+    pieces: raw.pieces.map((piece, index) => ({ key: piece.key, cell: [...piece.cell], rot: piece.rot & 3, ...(lookOk(piece.look) ? { look: piece.look } : {}), ...(typeof piece.skin === 'string' && piece.skin.length > 0 ? { skin: piece.skin } : {}), ...(legacyOk(piece.lg) ? { lg: piece.lg } : {}), ...eraOf(piece), ...gardens[index] })),
     residents: Object.fromEntries(Object.entries(residents).filter(([, home]) => home !== null)),
     wires,
     skins: { ...skins },

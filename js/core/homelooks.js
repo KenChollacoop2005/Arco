@@ -1,11 +1,11 @@
-import { CELL_MM, HUMAN_MM, HUMAN_SHARES, CAMERA_AZIMUTH_DEG } from '../config.js';
+import { CELL_MM, HUMAN_MM, HUMAN_SHARES, CAMERA_AZIMUTH_DEG, HOME_LOOK_FAMILIES } from '../config.js';
 import { box, STYLE_SALT } from './kit.js';
 import { recess, glassPane, makeStyle } from './facade.js';
 import { makeRng, mixSeed } from './rng.js';
 
 // Basic Home and Studio looks (Run M7): shapes by look era, older eras kept as legacy looks
 export const MAKEOVER_ERA = 2; // first look era with the made-over Home and Studio
-export const HOME_LOOK_FAMILIES = ['housing', 'studio']; // basic pieces with made-over looks
+export { HOME_LOOK_FAMILIES };
 export const LEGACY_STYLES = { housing: ['grid', 'strip', 'slit', 'egg', 'fins', 'loggia', 'oct', 'blank'], studio: ['strip', 'loggia', 'grid', 'oct'] }; // legacy looks per family, in the order the old roll used
 export const DOOR_SIDE = { housing: 1, studio: 0 }; // face the door looks out of, toward the opening camera
 
@@ -69,6 +69,12 @@ export const legacyIndexOf = (worn) => {
   const style = legacyStyleOf(worn);
   return style ? LEGACY_STYLES[worn.family].indexOf(style) + 1 : 0;
 };
+
+// A design key saved from a made-over look ends in its mark
+export const madeOverKey = (key) => typeof key === 'string' && key.endsWith(':m');
+
+// True when a shown piece wears the made-over shape: its own new look, or a made-over design
+export const madeOverShown = (shown) => HOME_LOOK_FAMILIES.includes(shown.family) && (Array.isArray(shown.wd) ? !!shown.wd[3] : shown.lk !== undefined && legacyStyleOf(shown) === null);
 
 // The tray and card picture of a basic Home or Studio: its own seed as a new look
 export const trayLook = (variant) => (HOME_LOOK_FAMILIES.includes(variant.family) ? { ...variant, lk: variant.seed >>> 0, le: MAKEOVER_ERA } : variant);

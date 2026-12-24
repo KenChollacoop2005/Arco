@@ -50,6 +50,8 @@ export const BADGE_NAMES = { [STICKER_BAG]: 'High Ground' }; // shown names set 
 export const EXCLUSIVE_BADGES = { creator: [2], 'player-one': [1], [STICKER_BAG]: [1, 2, 3, 4] }; // badge id to the player ids that may hold it; the bag: every account on Dec 16 2026
 export const RELEASE_BADGE = 'groundbreaker'; // granted at sign up while the release window is open
 export const RELEASE_BADGE_UNTIL = ''; // last Eastern date of the window, YYYY-MM-DD; empty means open
+export const MAKEOVER_BADGE = 'home-makeover'; // earned by placing a made-over Studio or Home before the public beta
+export const MAKEOVER_CLOSED = 'closed'; // value of the MAKEOVER_BADGE Worker secret that ends new grants; unset means open
 
 // Collection and Arcology (0.4): the Worker's mirror of the site's draft numbers, one source
 export {

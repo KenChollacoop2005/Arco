@@ -3,7 +3,7 @@ import { makeRng, mixSeed } from './rng.js';
 import { amenityCapped } from './amenitystyle.js';
 import {
   EXTRA_PORT_SHARES, EXTRA_POWER_SHARE, PASS_THROUGH_SHARE, PASS_POWER_SHARE, POWER_SUPPLY, POWER_RELAYS, POWER_DEMAND, LIGHT_DEMAND,
-  SOURCE_FAMILIES, STORE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, SIGNATURE_POOLS,
+  SOURCE_FAMILIES, STORE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, SIGNATURE_POOLS, HOME_LOOK_FAMILIES,
 } from '../config.js';
 
 const ANY = ['1x1', '1x2', '2x2', '2x3', 'L3', 'L4'];
@@ -328,6 +328,8 @@ export function normalizeVariant(variant) {
   if (Number.isInteger(variant.ent) && variant.ent >= 0 && variant.ent < 4 && AMENITY_IDS.includes(variant.family)) record.ent = variant.ent;
   // An owned piece's signature trait (Run M2), for its look and local rules; never part of the key
   if (typeof variant.tr === 'string' && (SIGNATURE_POOLS[variant.family] || []).includes(variant.tr)) record.tr = variant.tr;
+  // A design saved from a made-over Studio or Home keeps that shape (Run M7)
+  if (variant.mo && HOME_LOOK_FAMILIES.includes(variant.family) && variant.fp === '1x1' && variant.h === 1) record.mo = 1;
   return record;
 }
 

@@ -17,7 +17,7 @@ export const takesFaces = (variant) => (variant.mask | 0) === 0 && !AMENITY_IDS.
 export const wornMask = (variant, design) => (takesFaces(variant) && design && Number.isInteger(design.mask) ? design.mask & FULL_MASK : null);
 
 // Shape a worn design brings, [mask, roof, prof]; an owned amenity keeps its display build, so null
-export const wornShape = (variant, design) => (!variant || !design || AMENITY_IDS.includes(variant.family) ? null : [(design.mask | 0) & FULL_MASK, design.roof ? 1 : 0, design.prof | 0]);
+export const wornShape = (variant, design) => (!variant || !design || AMENITY_IDS.includes(variant.family) ? null : [(design.mask | 0) & FULL_MASK, design.roof ? 1 : 0, design.prof | 0, ...(design.mo ? [1] : [])]);
 
 // True when some design can change how this piece looks (mask: the faces it would wear)
 export function skinShows(variant, mask = takesFaces(variant) ? FULL_MASK : variant.mask | 0) {

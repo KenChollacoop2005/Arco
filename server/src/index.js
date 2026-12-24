@@ -2,7 +2,7 @@ import {
   SITE_ORIGIN, LOCAL_ORIGIN, MAX_BODY_BYTES, MAX_LAYOUT_BYTES, PASSWORD_MIN, PASSWORD_MAX,
   SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX, FRAMED_RARITIES,
-  FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, RECOVER_TICKET_MS,
+  FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, MAKEOVER_BADGE, MAKEOVER_CLOSED, RECOVER_TICKET_MS,
   FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES, ARCOLOGY_OWNED_PRICE,
 } from './config.js';
 import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
@@ -10,7 +10,7 @@ import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNT
 import { layoutHomeFamily } from '../../js/core/puzzlehome.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
-import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds, ownedGroups } from '../../js/core/arcology.js';
+import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds, ownedGroups, makeoverPlaced, withoutLegacy, newLooksKept } from '../../js/core/arcology.js';
 import { oldPorts } from '../../js/core/portmigrate.js';
 import { ARCOLOGY_SQL, NEW_ARCOLOGY_SQL, LEAVING_SQL, LIVE_RESIDENTS_SQL, DESIGNS_SQL, newArcology, arcologyView, designsOf, filingContext, idsOf, arcologyLuck, skinIdsOf, coreKept } from './arcology.js';
 import { blockedName } from './blocklist.js';
@@ -709,16 +709,31 @@ const arcologyRules = () => ({ base: capacityOf([]).base, rent: Object.fromEntri
 async function readArcology(request, env) {
   const user = await needUser(request, env);
   const now = nowOf(env);
-  const [, , found, residents, pieces, crops] = await env.DB.batch([
+  const [, , found, residents, pieces, crops, held] = await env.DB.batch([
     env.DB.prepare(LEAVING_SQL).bind(user.id, now.getTime()),
     env.DB.prepare(NEW_ARCOLOGY_SQL).bind(...newArcology(user.id, today(env), now.getTime())),
     env.DB.prepare(ARCOLOGY_SQL).bind(user.id),
     env.DB.prepare(LIVE_RESIDENTS_SQL).bind(user.id),
     env.DB.prepare(OWNED_PIECES_SQL).bind(user.id),
     env.DB.prepare(DISCOVERIES_SQL).bind(user.id),
+    env.DB.prepare(MAKEOVER_HELD_SQL).bind(user.id, MAKEOVER_BADGE),
   ]);
-  return { status: 200, body: { arcology: arcologyView(found.results[0], residents.results), residents: residents.results.map(ownedResidentView), pieces: pieces.results.map(pieceView), rules: arcologyRules(), crops: cropsView(crops.results), now: now.getTime() } };
+  return { status: 200, body: { arcology: arcologyView(found.results[0], residents.results), residents: residents.results.map(ownedResidentView), pieces: pieces.results.map(pieceView), rules: arcologyRules(), crops: cropsView(crops.results), now: now.getTime(), legacy: held.results.length > 0 } };
 }
+
+// Home Makeover (Run M7): held, or earned now by a placed made-over Studio or Home while grants are open
+const MAKEOVER_HELD_SQL = 'SELECT 1 AS held FROM user_badges WHERE user_id = ?1 AND badge_id = ?2';
+const BADGE_ROW_SQL = 'SELECT id, name, description, art, colour, style FROM badges WHERE id = ?1';
+export const makeoverOpen = (env) => String(env.MAKEOVER_BADGE ?? '').trim().toLowerCase() !== MAKEOVER_CLOSED;
+async function makeoverFor(env, userId, plan, now) {
+  const held = await env.DB.prepare(MAKEOVER_HELD_SQL).bind(userId, MAKEOVER_BADGE).first();
+  if (held) return { legacy: true, earned: null };
+  if (!makeoverOpen(env) || !makeoverPlaced(plan)) return { legacy: false, earned: null };
+  const [, row] = await env.DB.batch([env.DB.prepare(GRANT_BADGE_SQL).bind(userId, now, MAKEOVER_BADGE), env.DB.prepare(BADGE_ROW_SQL).bind(MAKEOVER_BADGE)]);
+  return { legacy: true, earned: row.results[0] || null };
+}
+// Legacy looks only for badge holders; everyone else's Studios and Homes wear the new look
+const legacyKept = (plan, makeover) => (makeover.earned ? newLooksKept(plan) : makeover.legacy ? plan : withoutLegacy(plan));
 
 // A plan from a body, or a refusal
 function planOf(body) {
@@ -755,9 +770,10 @@ async function saveDraft(request, env) {
   const garden = gardenCheck(plan, cropRows.results);
   if (garden.length > 0) throw new Refusal(400, garden[0]);
   const { plan: stamped, times } = seedlingsLocked(plan, stored, cropRows, pieceRows, designRows, now);
-  const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(stamped), now, user.id).first();
+  const makeover = await makeoverFor(env, user.id, stamped, now);
+  const row = await env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3 RETURNING user_id').bind(JSON.stringify(legacyKept(stamped, makeover)), now, user.id).first();
   if (!row) throw new Refusal(404, 'no-arcology');
-  return { status: 200, body: { ok: true, now, times } };
+  return { status: 200, body: { ok: true, now, times, legacy: makeover.legacy, ...(makeover.earned ? { badge: makeover.earned } : {}) } };
 }
 
 // A grown "?" seedling recorded: the draft is saved and stamped first, then the claim is checked against it
@@ -783,11 +799,12 @@ async function claimCrop(request, env) {
   const { plan: stamped, times } = seedlingsLocked(plan, stored, cropRows, pieceRows, designRows, now);
   const outcome = claimOutcome({ plan: stamped, rows: cropRows.results, pid, index, playerId: user.id, now });
   if (outcome.refused) throw new Refusal(400, outcome.refused);
-  const statements = [env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3').bind(JSON.stringify(outcome.plan), now, user.id)];
+  const makeover = await makeoverFor(env, user.id, outcome.plan, now);
+  const statements = [env.DB.prepare('UPDATE arcologies SET draft = ?1, draft_saved = ?2 WHERE user_id = ?3').bind(JSON.stringify(legacyKept(outcome.plan, makeover)), now, user.id)];
   if (!outcome.already) statements.push(outcome.found ? env.DB.prepare(FOUND_SQL).bind(user.id, outcome.crop, now, outcome.key) : env.DB.prepare(MISSED_SQL).bind(user.id, outcome.crop, outcome.key));
   statements.push(env.DB.prepare(DISCOVERIES_SQL).bind(user.id));
   const results = await env.DB.batch(statements);
-  return { status: 200, body: { ok: true, now, times, crop: outcome.crop, found: outcome.found, slot: outcome.slot, crops: cropsView(results.at(-1).results) } };
+  return { status: 200, body: { ok: true, now, times, crop: outcome.crop, found: outcome.found, slot: outcome.slot, crops: cropsView(results.at(-1).results), legacy: makeover.legacy, ...(makeover.earned ? { badge: makeover.earned } : {}) } };
 }
 
 // Filing: copies, Bricks and residents checked here; happiness is the browser's claim, stored unverified
@@ -810,7 +827,8 @@ async function filePlans(request, env) {
   if (oldPorts(sent)) throw new Refusal(400, 'old-ports');
   const garden = gardenCheck(sent, cropRows.results);
   if (garden.length > 0) throw new Refusal(400, garden[0]);
-  const plan = seedlingsLocked(sent, found.results[0], cropRows, pieceRows, designRows, now).plan;
+  const makeover = await makeoverFor(env, user.id, sent, now);
+  const plan = legacyKept(seedlingsLocked(sent, found.results[0], cropRows, pieceRows, designRows, now).plan, makeover);
   const designs = designsOf(designRows.results);
   const context = filingContext(plan, pieceRows.results, residentRows.results, designs, found.results[0].facts);
   if (!skinsOk(plan.skins, context.groups, designs) || !pieceSkinsOk(plan.pieces, context.groups, designs)) throw new Refusal(400, 'bad-skin');
@@ -845,7 +863,7 @@ async function filePlans(request, env) {
   }
   if (noticed.length > 0) statements.push(env.DB.prepare(`UPDATE owned_residents SET notice_at = ?2, leaves_at = ?3 WHERE user_id = ?1 AND notice_at IS NULL AND id IN (${idsOf(noticed).join(',')})`).bind(user.id, now, leaves));
   await env.DB.batch(statements);
-  return { status: 200, body: { filedAt: now, used: checked.used, capacity: checked.capacity, bricks: checked.bricks, notices: noticed.map((key) => ({ key, leaves })), graced: outcome.graced, warned: outcome.warned } };
+  return { status: 200, body: { filedAt: now, used: checked.used, capacity: checked.capacity, bricks: checked.bricks, notices: noticed.map((key) => ({ key, leaves })), graced: outcome.graced, warned: outcome.warned, legacy: makeover.legacy, ...(makeover.earned ? { badge: makeover.earned } : {}) } };
 }
 
 // How the Arcology works was shown on this account

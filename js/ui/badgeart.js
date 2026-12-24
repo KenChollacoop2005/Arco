@@ -294,7 +294,27 @@ function plainPin(group, defs, badge, small) {
 
 const PIN_ART = { 'player-one': playerOneArt }; // pin art id to its drawing
 
-const ART = { creator: creatorArt, groundbreaker: groundbreakerArt }; // badge art id to its drawing
+// Home Makeover stamp: ringed lettering round a small old house with a chimney (draft art, Run M7)
+function homeMakeoverArt(group, defs, small) {
+  group.append(
+    svgNode('circle', { cx: CENTRE, cy: CENTRE, r: 56, fill: 'none', 'stroke-width': 3.2 }),
+    svgNode('circle', { cx: CENTRE, cy: CENTRE, r: 36, fill: 'none', 'stroke-width': 1.1 }),
+  );
+  if (!small) ringText(group, 45, 'HOME MAKEOVER · ARCO · OLD HOMES KEPT ·', 9, defs);
+  const house = svgNode('g', { 'stroke-width': small ? 3 : 2, 'stroke-linejoin': 'round', fill: 'none' });
+  house.append(
+    svgNode('path', { d: 'M68 48L68 35L74 35L74 53' }),
+    svgNode('path', { d: 'M40 58L60 41L80 58' }),
+    svgNode('path', { d: 'M44 55L44 76L76 76L76 55' }),
+    svgNode('rect', { x: 47.5, y: 61, width: 6, height: 6 }),
+    svgNode('rect', { x: 66.5, y: 61, width: 6, height: 6 }),
+    svgNode('path', { d: 'M36 76L84 76', 'stroke-width': small ? 3 : 2.4 }),
+  );
+  // The door takes the ink from the stamp's own fill
+  group.append(house, svgNode('rect', { x: 56, y: 63, width: 8, height: 13, stroke: 'none' }));
+}
+
+const ART = { creator: creatorArt, groundbreaker: groundbreakerArt, 'home-makeover': homeMakeoverArt }; // badge art id to its drawing
 
 // Badge as stamp, sticker, wax seal, pin or bag
 export function badgeSvg(badge, { size = 96, key = badge.id } = {}) {

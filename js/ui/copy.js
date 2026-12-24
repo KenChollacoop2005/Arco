@@ -979,6 +979,11 @@ export const COPY = {
   arcologySkin: 'Skin',
   arcologySkinDefault: 'Default',
   arcologySkinNone: 'No saved designs of this kind and size yet.',
+  arcologySkinLegacy: 'Legacy', // draft: a legacy Studio or Home look card (Run M7)
+  arcologySkinLegacyOpen: 'Show the legacy looks', // draft
+  arcologySkinLegacyClose: 'Hide the legacy looks', // draft
+  badgeEarned: 'You earned a badge: {name}', // draft
+  badgeEarnedClose: 'Close', // draft
   arcologySkinFixed: 'Skins do not change how this piece looks.', // draft: Skin drawer, a piece no design reshapes
   arcologySkinRefused: { 'no-fit': 'That design is for another kind or size of piece.', fixed: 'Skins do not change how this piece looks.' }, // draft: a skin that can't go on the piece
   arcologySkinBlocked: 'Something is built against its {face}, where this design has a balcony or inset.', // draft: a skin refused by a neighbour
