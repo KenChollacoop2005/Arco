@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.50 (Dec 25, 2026)
+
+- Hydroponics stand straight on the ground or deck, with no slab, paving or port boxes. Their ports are the ends of a pipe and a wire with a small fitting.
+- On bridges and arches, water and power sit together in the middle of one side, or water on one side and power on the other.
+- Hydroponics linked side by side show one water inlet and one power feed, at one end of the group. A line already on another of their ports keeps working.
+- Plants sit in the middle of each PVC hole and each container, a little raised. A spare container gets algae, a lily pad, a buoy or a floater.
+- The Permit Delivery chance now grows with your score past par the same way resident offers do: at 173% of par it is multiplied by 1.73, never above 100%.
+- The Tenancy Application shows each luck perk on its own line, for example Lucky or Courier's Friend, only when you have it.
+
 ## 0.4.49 (Dec 24, 2026)
 
 - Some accounts keep the old floor rule (a home judged by its lowest floor) for a few days. From the Dec 28 Daily, every account uses the new rule.
