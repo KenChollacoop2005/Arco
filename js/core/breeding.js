@@ -1,7 +1,7 @@
 import { CELL_MM, LIGHT_ENCLOSED_SIDES, CROP_PITY_TRIES, MODULE_FUNCTIONS } from '../config.js';
 import { FOOTPRINTS, SIDES, instanceCells, instancePose, poseApply, moduleAt, worldFromModules, worldHeight } from './grid.js';
 import { plotTypeOf, slotsAcross, slotCells, heightOf, recipeTypeOf } from './plots.js';
-import { CROPS, CROP_IDS, cropById, chanceOf } from './crops.js';
+import { CROPS, CROP_IDS, cropById, chanceOf, growsIn } from './crops.js';
 import { hashString, mixSeed } from './rng.js';
 
 // Breeding: plot light, slot neighbours across touching plots, recipe matches and the seeded chance; pure, shared with the Worker
@@ -99,19 +99,23 @@ for (const id of CROP_IDS) {
   if (!RECIPES.has(key)) RECIPES.set(key, []);
   RECIPES.get(key).push(id);
 }
+// A water cross is tried before its soil twin with the same neighbours (Run M8)
+for (const ids of RECIPES.values()) ids.sort((first, second) => Number(!CROPS[first].recipe.plot) - Number(!CROPS[second].recipe.plot));
+// True when another recipe with these neighbours is a hydroponic cross
+export const hasWaterTwin = (id) => recipesFor(nearKey(CROPS[id].recipe.near)).some((other) => other !== id && CROPS[other].recipe.plot === 'hydro');
 // Crops whose recipe has these exact neighbours, before conditions
 export const recipesFor = (key) => RECIPES.get(key) || [];
 
 // True when a recipe's conditions hold for a plot
 export const conditionsHold = (recipe, plot) => (!recipe.light || recipe.light === plot.light) && (!recipe.height || recipe.height === plot.height) && (!recipe.plot || recipe.plot === recipeTypeOf(plot.type));
 
-// The crop an empty slot would sprout from its grown neighbours, with the parents, or null
+// The crop an empty slot would sprout from its grown neighbours, with the parents, or null; only a crop that grows there
 // slotAt(pid, index): the plant there; grownBy(slot, pid): true when that plant counts as grown
 export function matchAt(facts, plot, index, slotAt, grownBy) {
   const parents = neighboursOf(facts, plot, index).map((spot) => ({ ...spot, slot: slotAt(spot.pid, spot.index) })).filter((spot) => spot.slot && spot.slot.q !== 1 && grownBy(spot.slot, spot.pid));
   const near = {};
   for (const parent of parents) near[parent.slot.c] = (near[parent.slot.c] || 0) + 1;
-  const crop = recipesFor(nearKey(near)).find((id) => conditionsHold(CROPS[id].recipe, plot)) || null;
+  const crop = recipesFor(nearKey(near)).find((id) => conditionsHold(CROPS[id].recipe, plot) && growsIn(id, plot.type)) || null;
   return crop ? { crop, parents } : null;
 }
 

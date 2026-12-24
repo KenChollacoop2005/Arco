@@ -117,7 +117,7 @@ export function createFarm(hooks = {}) {
     return mended;
   }
 
-  // Plants a known crop in an empty slot; wet crops only in a tray. Returns a reason, or '' when planted
+  // Plants a known crop in an empty slot where it grows: water crops in a tray, soil crops outside one. Returns a reason, or '' when planted
   function plant(instance, index, cropId) {
     const garden = gardenOf(instance);
     const crop = cropById(cropId);
@@ -125,6 +125,7 @@ export function createFarm(hooks = {}) {
     if (garden.plot[index]) return 'taken';
     if (!knownSet().has(cropId)) return 'unknown';
     if (crop.wet && !isWetType(plotTypeOf(instance))) return 'wet';
+    if (crop.grows === 'soil' && isWetType(plotTypeOf(instance))) return 'soil';
     garden.plot[index] = { c: cropId, t: plantedAt() };
     recent.splice(0, recent.length, cropId, ...recent.filter((id) => id !== cropId).slice(0, RECENT_MAX - 1));
     changed();

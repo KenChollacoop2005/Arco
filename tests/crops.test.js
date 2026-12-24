@@ -43,14 +43,19 @@ test('recipes: parents exist and come from lower tiers, fit around one slot, and
   }
 });
 
-test('no conflicts: no two recipes share the same neighbours, so one slot can only ever sprout one crop', () => {
+// Ken, Run M8: a cross may give one crop in a hydroponic and another in soil; one slot still sprouts one crop
+test('no conflicts: recipes share neighbours only as a hydroponic cross and its soil twin, so one slot sprouts one crop', () => {
   const seen = new Map();
   for (const id of CROP_IDS) {
     const recipe = CROPS[id].recipe;
     if (!recipe) continue;
     const key = nearKey(recipe.near);
-    assert.ok(!seen.has(key), `${id} and ${seen.get(key)} share ${key}`);
-    seen.set(key, id);
+    seen.set(key, [...(seen.get(key) || []), id]);
+  }
+  for (const [key, ids] of seen) {
+    if (ids.length === 1) continue;
+    assert.equal(ids.length, 2, `${ids.join(' and ')} share ${key}`);
+    assert.deepEqual(ids.map((id) => CROPS[id].recipe.plot || null).sort(), ['hydro', null], `${ids.join(' and ')} share ${key}`);
   }
 });
 

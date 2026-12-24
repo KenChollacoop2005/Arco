@@ -1,8 +1,11 @@
 import { CELL_MM } from '../config.js';
-import { cropById } from './crops.js';
+import { cropById, growsIn } from './crops.js';
 import { isPlot, plotBeds, recipeTypeOf, slotLayout } from './plots.js';
 
 // Garden mode book and seed tin logic: conditions, seed filters, bed shapes; pure
+
+// Seeds that grow in a plot type; every seed when no plot is chosen (Run M8)
+export const seedsFor = (known, type) => (type ? known.filter((id) => growsIn(id, type)) : [...known]);
 export const CONDITIONS = [
   { id: 'open', kind: 'light' },
   { id: 'partial', kind: 'light' },

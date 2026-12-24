@@ -40,9 +40,9 @@ test('journal pieces draw their own looked bodies inside one cell; their plain b
 test('journal body: discovered crops only, tall cards by tier with the tier colour, empty tiers hidden', () => {
   installFakeDom();
   const crops = { found: [{ crop: 'barley', at: Date.UTC(2026, 11, 8) }, { crop: 'saffron', at: Date.UTC(2026, 11, 9) }], tries: { lotus: { tries: 2, last: 'k' } } };
-  assert.deepEqual(journalCount(crops), { found: 2, total: 40 });
+  assert.deepEqual(journalCount(crops), { found: 2, total: 53 });
   const body = journalBody(crops);
-  assert.ok(body.textContent.includes('2 of 40 crops found'));
+  assert.ok(body.textContent.includes('2 of 53 crops found'));
   const cards = body.querySelectorAll('.journal-crop');
   assert.deepEqual(cards.map((card) => card.dataset.tier), ['1', '4']);
   assert.deepEqual(body.querySelectorAll('.journal-tier').map((head) => head.textContent), ['Tier 1 · Field crops', 'Tier 4 · Specialty']);

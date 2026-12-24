@@ -1,5 +1,6 @@
 import { CROPS, CROP_IDS, isStarter } from '../core/crops.js';
 import { COPY } from './copy.js';
+import { hasWaterTwin } from '../core/breeding.js';
 import { cropIcon, cropName, timeText } from './garden.js';
 import { milestones, journalCount } from './journal.js';
 import { notebookSvg } from './farmcorner.js';
@@ -46,6 +47,7 @@ export function recipeText(id) {
   if (recipe.light) terms.push(COPY.journalLight[recipe.light]);
   if (recipe.height) terms.push(COPY.journalHeight[recipe.height]);
   if (recipe.plot) terms.push(COPY.journalPlot[recipe.plot]);
+  else if (hasWaterTwin(id)) terms.push(COPY.journalPlot.soil);
   return terms.join(', ');
 }
 
@@ -117,7 +119,9 @@ function cropEntry(entry, likedBy) {
   const sketch = node('div', 'book-sketch');
   sketch.append(cropIcon(entry.id, SKETCH_PX));
   const text = node('div', 'book-crop-text');
-  text.append(node('h4', 'book-crop-name', cropName(entry.id)), node('p', 'book-crop-tier', tierLine(crop.tier)));
+  text.append(node('h4', 'book-crop-name', cropName(entry.id)), node('p', 'book-crop-tier', tierLine(crop.tier)), node('p', 'book-crop-grows', COPY.cropGrows[crop.grows]));
+  const about = (COPY.crops[entry.id] || {}).about;
+  if (about) text.append(node('p', 'book-crop-about', about));
   const facts = node('p', 'book-crop-facts');
   facts.append(node('span', '', fill(COPY.journalGrows, { time: timeText(crop.growMs) })), node('span', '', fill(COPY.journalFoundOn, { date: new Date(entry.at).toLocaleDateString('en-US', DATE_STYLE) })));
   text.append(facts, node('p', 'book-crop-recipe', recipeText(entry.id)));

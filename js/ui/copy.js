@@ -820,7 +820,7 @@ export const COPY = {
   gardenMinutes: '{count} min',
   gardenHours: '{hours} h',
   gardenHoursMinutes: '{hours} h {minutes} min',
-  gardenRefused: { taken: 'That slot is already planted.', unknown: 'That seed is not in the Field Journal yet.', wet: 'That crop grows only in a hydroponic.', none: '' },
+  gardenRefused: { taken: 'That slot is already planted.', unknown: 'That seed is not in the Field Journal yet.', wet: 'That crop grows only in a hydroponic.', soil: 'That crop grows only in soil.', none: '' },
   // draft: Garden mode seed tin and Field Journal book (Run T10 UI)
   gardenTinTitle: 'Seed tin',
   gardenTinHelp: 'Click a packet, then a slot. Right-click clears. Arrows or Tab change plot, Esc leaves.',
@@ -894,7 +894,8 @@ export const COPY = {
   journalAnd: 'and',
   journalLight: { open: 'in open light', partial: 'in partial shade', shade: 'in shade' },
   journalHeight: { ground: 'on the ground', low: 'low up', high: 'high up' },
-  journalPlot: { planter: 'in a planter', farmplot: 'in a farm plot', hydro: 'in a hydroponic' },
+  journalPlot: { planter: 'in a planter', farmplot: 'in a farm plot', hydro: 'in a hydroponic', soil: 'in a planter or farm plot' }, // soil: draft, a cross whose twin grows in a hydroponic (Run M8)
+  cropGrows: { soil: 'Soil only', water: 'Water only', both: 'Water or soil' }, // draft: where a crop grows, in the Field Journal (Run M8)
   journalTierLine: 'Tier {tier} · {name}',
   journalTierHeading: 'Tier {tier} · {name}', // draft: tier heading in the book
   tierNames: { 1: 'Field crops', 2: 'Kitchen garden', 3: 'Market garden', 4: 'Specialty', 5: 'Heirloom' }, // draft: one name per crop tier
@@ -907,6 +908,8 @@ export const COPY = {
     wheat: { name: 'Wheat' },
     bean: { name: 'Runner bean' },
     mint: { name: 'Mint' },
+    duckweed: { name: 'Duckweed', about: 'Tiny round leaves that float in a mat and double in days.' }, // draft (Run M8)
+    waterspinach: { name: 'Water spinach', about: 'Hollow stems and soft leaves that trail across still water.' }, // draft
     barley: { name: 'Barley' },
     pea: { name: 'Pea' },
     basil: { name: 'Basil' },
@@ -915,6 +918,8 @@ export const COPY = {
     chive: { name: 'Chive' },
     rye: { name: 'Rye' },
     clover: { name: 'Clover' },
+    watermint: { name: 'Water mint', about: 'Mint grown with its roots in water. Sharper, with purple stems.' }, // draft
+    azolla: { name: 'Azolla', about: 'A floating fern that turns rust red in bright light.' }, // draft
     corn: { name: 'Corn' },
     squash: { name: 'Squash' },
     tomato: { name: 'Tomato' },
@@ -925,6 +930,10 @@ export const COPY = {
     onion: { name: 'Onion' },
     strawberry: { name: 'Strawberry' },
     potato: { name: 'Potato' },
+    pakchoi: { name: 'Pak choi', about: 'Thick white stalks and dark leaves, quick in a tray or a bed.' }, // draft
+    arrowhead: { name: 'Arrowhead', about: 'Leaves shaped like arrowheads over a small edible corm.' }, // draft
+    waterchestnut: { name: 'Water chestnut', about: 'Tall hollow reeds with crisp corms at the roots.' }, // draft
+    watercelery: { name: 'Water celery', about: 'Feathery leaves with a celery smell, grown in running water.' }, // draft
     pepper: { name: 'Pepper' },
     sage: { name: 'Sage' },
     ginger: { name: 'Ginger' },
@@ -936,6 +945,10 @@ export const COPY = {
     watercress: { name: 'Watercress' },
     sorghum: { name: 'Sorghum' },
     tea: { name: 'Tea' },
+    mizuna: { name: 'Mizuna', about: 'Saw-edged leaves with a mild mustard bite.' }, // draft
+    lemongrass: { name: 'Lemongrass', about: 'Tall lemon-scented stalks that grow in clumps.' }, // draft
+    taro: { name: 'Taro', about: 'Big heart-shaped leaves on purple stems over a starchy root.' }, // draft
+    cattail: { name: 'Cattail', about: 'Tall reeds topped with brown seed heads.' }, // draft
     saffron: { name: 'Saffron' },
     wasabi: { name: 'Wasabi' },
     truffle: { name: 'Truffle' },
@@ -943,10 +956,13 @@ export const COPY = {
     cacao: { name: 'Cacao' },
     lotus: { name: 'Lotus' },
     apple: { name: 'Apple' },
+    wildrice: { name: 'Wild rice', about: 'A tall water grass with long dark grains.' }, // draft
+    waterlily: { name: 'Water lily', about: 'Flat round pads and white flowers that close at night.' }, // draft
     moonflower: { name: 'Moonflower' },
     goldrice: { name: 'Golden rice' },
     dragonfruit: { name: 'Dragon fruit' },
     starfruit: { name: 'Star fruit' },
+    giantlily: { name: 'Giant water lily', about: 'Pads with turned-up rims, wide enough to rest a bucket on.' }, // draft
   },
   arcologyOwnedPrice: '{perCell} a cell',
   arcologyOwnedPriceBase: '{base} plus {perCell} a cell',

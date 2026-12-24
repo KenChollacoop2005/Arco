@@ -47,7 +47,7 @@ export function crossesFor(id, found) {
 // One line about a plant: how it is grown, or that it is a starter
 export const plantNote = (id) => (isStarter(id) ? COPY.gardenStarterNote : recipeText(id));
 
-// hooks: crops(), known(), conditions(), plot() view or null, likedBy(id), held(), pickSlot(module, index), clearSlot(module, index), reducedMotion()
+// hooks: crops(), known() plantable here, found() every known seed, conditions(), plot() view or null, likedBy(id), held(), pickSlot(module, index), clearSlot(module, index), reducedMotion()
 export function createFieldBook(hooks) {
   let section = 'plot';
   let plantPage = 0;
@@ -147,7 +147,7 @@ export function createFieldBook(hooks) {
       body.append(node('p', 'fb-line', plantNote(id)));
       const fans = hooks.likedBy(id);
       if (fans.length > 0) body.append(node('p', 'fb-line', fill(COPY.journalLikedBy, { names: fans.join(', ') })));
-      const crosses = crossesFor(id, hooks.known());
+      const crosses = crossesFor(id, (hooks.found || hooks.known)());
       if (crosses.length > 0) {
         const list = node('ul', 'fb-crosses');
         for (const line of crosses) list.append(node('li', '', line));
@@ -241,7 +241,7 @@ export function createFieldBook(hooks) {
     head.append(cropIcon(id, 22), node('span', 'fb-mark-name', cropName(id)));
     const more = node('span', 'fb-mark-more');
     more.append(node('span', 'fb-mark-note', plantNote(id)));
-    for (const line of crossesFor(id, hooks.known())) more.append(node('span', 'fb-mark-cross', line));
+    for (const line of crossesFor(id, (hooks.found || hooks.known)())) more.append(node('span', 'fb-mark-cross', line));
     mark.append(head, more);
     mark.addEventListener('click', () => openPlant(id));
     return mark;

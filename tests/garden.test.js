@@ -46,7 +46,7 @@ test('planting: starters plant, unknown and wet crops and taken slots are refuse
   assert.ok(farm.clear(first, 0));
   assert.equal(farm.slotAt(first.pid, 0), null);
   assert.deepEqual(farm.recent().slice(0, 2), ['mint', 'wheat']);
-  assert.deepEqual(farm.known().slice(0, 3), CROP_STARTERS);
+  assert.deepEqual(farm.known().slice(0, CROP_STARTERS.length), CROP_STARTERS);
 });
 
 test('growth runs on server time: the browser clock offset and the stamped times are the server\'s', () => {

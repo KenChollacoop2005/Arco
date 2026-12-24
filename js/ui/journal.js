@@ -46,7 +46,7 @@ export function journalBody(crops) {
       const picture = node('div', 'journal-picture');
       picture.append(cropIcon(id, CARD_PICTURE_PX));
       const words = node('div', 'journal-words');
-      words.append(node('span', 'journal-name', cropName(id)), node('span', 'journal-tier-name', COPY.tierNames[tier] || ''), node('span', 'journal-meta', fill(COPY.journalGrowTime, { time: timeText(CROPS[id].growMs) })));
+      words.append(node('span', 'journal-name', cropName(id)), node('span', 'journal-tier-name', COPY.tierNames[tier] || ''), node('span', 'journal-meta', fill(COPY.journalGrowTime, { time: timeText(CROPS[id].growMs) })), node('span', 'journal-grows', COPY.cropGrows[CROPS[id].grows]));
       card.append(picture, words);
       list.append(card);
     }

@@ -6,7 +6,7 @@ import { bridgeFitted } from '../core/archbridge.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
 import { confettiPuff, cssColor } from './confetti.js';
 import { plotFacts } from '../core/breeding.js';
-import { bedWith, bedShape, plotConditions } from '../core/gardenbook.js';
+import { bedWith, bedShape, plotConditions, seedsFor } from '../core/gardenbook.js';
 import { createSeedTin } from './seedtin.js';
 import { createFieldBook, PLOT_BOX } from './fieldbook.js';
 import { pickCounts } from './plural.js';
@@ -92,9 +92,11 @@ export function setupGarden(app, hooks) {
   // The focused plot and every plot joined to it
   const bed = () => (focused() ? bedWith(modules(), focused()) : []);
   const inBed = (id) => bed().some((instance) => instance.id === id);
+  // Seeds to list: only those that grow in the focused plot (Run M8)
+  const plantable = () => seedsFor(farm().known(), focused() ? plotTypeOf(focused()) : null);
 
   const tin = createSeedTin({
-    known: () => farm().known(),
+    known: plantable,
     conditions: () => farm().conditions(),
     held: () => seed,
     pick: (id) => hold(seed === id ? null : id),
@@ -103,7 +105,8 @@ export function setupGarden(app, hooks) {
   });
   const book = createFieldBook({
     crops: () => farm().crops(),
-    known: () => farm().known(),
+    known: plantable,
+    found: () => farm().known(),
     conditions: () => farm().conditions(),
     plot: plotView,
     likedBy: (id) => (hooks.likedBy ? hooks.likedBy(id) : []),
@@ -163,6 +166,7 @@ export function setupGarden(app, hooks) {
     if (box) hooks.rig.frame(box);
     hooks.dim(true, box, null, box ? Math.hypot(box.max.x - box.min.x, box.max.y - box.min.y) / 2 : 0);
     showRing();
+    renderTin();
     if (turn && book.section() === 'plot') book.turnTo('plot', undefined, true);
     else book.turnTo('plot');
   }
@@ -339,7 +343,7 @@ export function setupGarden(app, hooks) {
 
   // The tin redraws only when the seeds or conditions it lists change
   function renderTin(force = false) {
-    const key = `${farm().known().join(',')}|${farm().conditions().join(',')}`;
+    const key = `${plantable().join(',')}|${farm().conditions().join(',')}`;
     if (!force && key === shownSeeds) return;
     shownSeeds = key;
     tin.render();

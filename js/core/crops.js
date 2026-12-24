@@ -1,12 +1,19 @@
-import { CROP_ROWS, CROP_STARTERS, CROP_STAGES, CROP_CHANCE } from '../config.js';
+import { CROP_ROWS, CROP_STARTERS, CROP_STAGES, CROP_CHANCE, PLOT_TYPES } from '../config.js';
 
 // The crop tree and growth from planted-at times; pure, shared with the Worker
 const MINUTE_MS = 60000;
 
-export const CROPS = Object.fromEntries(CROP_ROWS.map(([id, tier, minutes, form, leaf, accent, height, recipe, wet]) => [id, { id, tier, growMs: minutes * MINUTE_MS, form, leaf, accent, height, recipe, wet: !!wet }]));
+export const CROP_GROWS = ['soil', 'water', 'both']; // where a crop grows: soil only, water only, or either (Run M8)
+export const CROPS = Object.fromEntries(CROP_ROWS.map(([id, tier, minutes, form, leaf, accent, height, recipe, grows = 'soil']) => [id, { id, tier, growMs: minutes * MINUTE_MS, form, leaf, accent, height, recipe, grows, wet: grows === 'water' }]));
 export const CROP_IDS = Object.keys(CROPS);
 export const cropById = (id) => CROPS[id] || null;
 export const isStarter = (id) => CROP_STARTERS.includes(id);
+// True when a crop grows in this plot type: water in a hydroponic, soil anywhere else
+export function growsIn(id, type) {
+  const crop = cropById(id);
+  if (!crop) return false;
+  return (PLOT_TYPES[type] || {}).wet ? crop.grows !== 'soil' : crop.grows !== 'water';
+}
 // Chance a try at this crop succeeds; most are certain
 export const chanceOf = (id) => CROP_CHANCE[(cropById(id) || {}).tier] ?? 1;
 
