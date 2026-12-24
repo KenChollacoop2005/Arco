@@ -9,14 +9,14 @@ export { HOME_LOOK_FAMILIES };
 export const LEGACY_STYLES = { housing: ['grid', 'strip', 'slit', 'egg', 'fins', 'loggia', 'oct', 'blank'], studio: ['strip', 'loggia', 'grid', 'oct'] }; // legacy looks per family, in the order the old roll used
 export const DOOR_SIDE = { housing: 1, studio: 0 }; // face the door looks out of, toward the opening camera
 
-const SINK_MM = 0.25; // parts sunk into what holds them
-const CUT_PAST_MM = 1; // cuts start outside the face
-const PROUD_MM = 0.2; // drawn door leaf off its wall
-const DOOR_TALL_MM = HUMAN_MM * HUMAN_SHARES.door; // door height, one human scale
-const DOOR_HALF_MM = (HUMAN_MM * HUMAN_SHARES.doorWide) / 2; // door half width
-const FRAME_MM = 0.5; // drawn door frame bar
+export const SINK_MM = 0.25; // parts sunk into what holds them
+export const CUT_PAST_MM = 1; // cuts start outside the face
+export const PROUD_MM = 0.2; // drawn door leaf off its wall
+export const DOOR_TALL_MM = HUMAN_MM * HUMAN_SHARES.door; // door height, one human scale
+export const DOOR_HALF_MM = (HUMAN_MM * HUMAN_SHARES.doorWide) / 2; // door half width
+export const FRAME_MM = 0.5; // drawn door frame bar
 const NICHE_HALF_MM = 1.6; // line hook niche half size
-const WINDOW_DEPTH_MM = [1.4, 2.2]; // window recess depth range
+export const WINDOW_DEPTH_MM = [1.4, 2.2]; // window recess depth range
 const MULLION_MM = 1.2; // mullion width between grouped panes
 const MULLION_BACK_MM = 0.4; // mullion set back from the face
 
@@ -71,7 +71,10 @@ export const legacyIndexOf = (worn) => {
 };
 
 // A design key saved from a made-over look ends in its mark
-export const madeOverKey = (key) => typeof key === 'string' && key.endsWith(':m');
+export const madeOverKey = (key) => madeOverMark(key) > 0;
+
+// Made-over mark of a design key: 1 for the Run M7 look (:m), 2 for the varied look (:m2), else 0
+export const madeOverMark = (key) => (typeof key !== 'string' ? 0 : key.endsWith(':m') ? 1 : key.endsWith(':m2') ? 2 : 0);
 
 // True when a shown piece wears the made-over shape: its own new look, or a made-over design
 export const madeOverShown = (shown) => HOME_LOOK_FAMILIES.includes(shown.family) && (Array.isArray(shown.wd) ? !!shown.wd[3] : shown.lk !== undefined && legacyStyleOf(shown) === null);
@@ -83,15 +86,15 @@ export const trayLook = (variant) => (HOME_LOOK_FAMILIES.includes(variant.family
 export const doorView = (variant) => (variant && HOME_LOOK_FAMILIES.includes(variant.family) && variant.lk !== undefined && !variant.wd && !legacyStyleOf(variant) ? CAMERA_AZIMUTH_DEG : null);
 
 // Face range in a run's own along measure, from world mm along the face
-function alongRange(run, [from, to]) {
+export function alongRange(run, [from, to]) {
   const axis = run.tangent[0] !== 0 ? 0 : 1;
   const ends = [from, to].map((value) => (value - run.origin[axis]) * run.tangent[axis]);
   return [Math.min(...ends), Math.max(...ends)];
 }
-const runOf = (kit, side) => kit.walls.find((run) => run.side === side);
+export const runOf = (kit, side) => kit.walls.find((run) => run.side === side);
 
 // A recessed window of panes with mullions between, printed
-function groupedWindow(kit, run, [u0, u1], [v0, v1], panes, depth) {
+export function groupedWindow(kit, run, [u0, u1], [v0, v1], panes, depth) {
   kit.cut(recess(run, u0, u1, v0, v1, depth));
   glassPane(kit, run, u0, u1, v0, v1, depth);
   const width = (u1 - u0) / panes;
@@ -102,7 +105,7 @@ function groupedWindow(kit, run, [u0, u1], [v0, v1], panes, depth) {
 }
 
 // A line hook keeps a small niche, so a drawn line meets the wall where it always did
-function hookNiche(kit, [side, along, height, depth]) {
+export function hookNiche(kit, [side, along, height, depth]) {
   const run = runOf(kit, side);
   if (!run) return;
   const half = NICHE_HALF_MM;
@@ -111,7 +114,7 @@ function hookNiche(kit, [side, along, height, depth]) {
 }
 
 // Door leaf and frame, drawn only, standing on a wall run
-function doorLeaf(kit, run, middle, base = 0) {
+export function doorLeaf(kit, run, middle, base = 0) {
   kit.add('darkStub', run.box(middle - DOOR_HALF_MM, middle + DOOR_HALF_MM, base, base + DOOR_TALL_MM, -PROUD_MM, SINK_MM));
   kit.add('steelStub', run.box(middle - DOOR_HALF_MM - FRAME_MM, middle + DOOR_HALF_MM + FRAME_MM, base + DOOR_TALL_MM, base + DOOR_TALL_MM + FRAME_MM, -PROUD_MM * 2, SINK_MM));
 }
@@ -168,7 +171,7 @@ export function newHome(kit) {
 }
 
 // Stair hut in a back corner and a rail round the roof edge, drawn only
-function homeRoof(kit) {
+export function homeRoof(kit) {
   const { rng, H, inset } = kit;
   const far = CELL_MM - inset;
   const [least, most, tall, eave] = HOME_HUT_MM;

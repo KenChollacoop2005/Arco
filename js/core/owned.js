@@ -13,7 +13,7 @@ export function acceptingFaces(variant) {
 
 // Saved design (a skin) from a saved module: family, footprint, look seed, accepting faces; never a quirk
 export function designOf(variant) {
-  return { family: variant.family, fp: variant.fp, seed: variant.seed >>> 0, faces: acceptingFaces(variant), ...(variant.prof ? { prof: variant.prof } : {}), ...(variant.mo ? { mo: 1 } : {}) };
+  return { family: variant.family, fp: variant.fp, seed: variant.seed >>> 0, faces: acceptingFaces(variant), ...(variant.prof ? { prof: variant.prof } : {}), ...(variant.mo ? { mo: variant.mo === 2 ? 2 : 1 } : {}) };
 }
 
 // Plain variant an owned piece shows as: its family at the lowest height, its own look seed

@@ -14,6 +14,7 @@ import { basicPlotOf } from './plots.js';
 import { plotBed, bridgeBed } from './plotbeds.js';
 import { gardenDecor } from './gardendecor.js';
 import { newHome, newStudio, legacyStyleOf } from './homelooks.js';
+import { variedHome, variedStudio, VARIED_SHAPE } from './homevariety.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
@@ -726,14 +727,16 @@ const RECIPES = {
 
   housing(kit) {
     // The Arcology's basic Home: made over from its era on, older looks kept as legacy (Run M7)
-    if ((kit.basicLook && !kit.legacyStyle) || kit.variant.mo) return newHome(kit);
+    const shape = madeOverShape(kit);
+    if (shape) return shape === VARIED_SHAPE ? variedHome(kit) : newHome(kit);
     mass(kit);
     styled(kit, null, 0, facadeTop(kit), kit.legacyStyle);
     if (kit.roof) roofGear(kit);
   },
 
   studio(kit) {
-    if ((kit.basicLook && !kit.legacyStyle) || kit.variant.mo) return newStudio(kit);
+    const shape = madeOverShape(kit);
+    if (shape) return shape === VARIED_SHAPE ? variedStudio(kit) : newStudio(kit);
     mass(kit);
     const picked = kit.styleRng.pick(['strip', 'loggia', 'grid', 'oct']);
     const style = makeStyle(kit.styleRng, kit.legacyStyle || picked);
@@ -1469,6 +1472,9 @@ Object.assign(RECIPES, PIECE_RECIPES, AMENITY_RECIPES, LAMP_RECIPES);
 
 export const RECIPE_IDS = Object.keys(RECIPES);
 
+// Made-over shape of a basic Home or Studio: a design or worn skin mark (ms), else the varied look; 0 for older looks
+const madeOverShape = (kit) => kit.variant.mo || kit.variant.ms || (kit.basicLook && !kit.legacyStyle ? VARIED_SHAPE : 0);
+
 const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', water: 'waterworks', solararray: 'solararray', cistern: 'cistern', scraplamp: 'scraplamp' }; // Arcology sources and the Scrappy lamp, with their own body
 
 // Options: dress adds render-only accents
@@ -1476,7 +1482,7 @@ export function buildRecipe(worn, clearance, options = {}) {
   // A piece's own look or skin seed shapes the body, then an older group skin; the piece's own seed stays for ports
   const look = worn.lk !== undefined ? worn.lk : worn.sk;
   // A worn design is built exactly as the design itself is drawn: its faces, roof and side profiles (Run M5)
-  const design = Array.isArray(worn.wd) ? { mask: worn.wd[0], roof: !!worn.wd[1], prof: worn.wd[2], ...(worn.wd[3] ? { mo: 1 } : {}) } : {};
+  const design = Array.isArray(worn.wd) ? { mask: worn.wd[0], roof: !!worn.wd[1], prof: worn.wd[2], ...(worn.wd[3] ? { mo: worn.wd[3] } : {}) } : {};
   const variant = look === undefined ? worn : { ...worn, seed: look, ...design };
   const kit = createKit(variant, clearance);
   // The display build of an owned amenity is never printed, so any face detail may make way for its entrance

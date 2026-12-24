@@ -2,7 +2,8 @@ import { basicByKey } from './arcology.js';
 import { variantKey } from './grid.js';
 import { mixSeed, hashString } from './rng.js';
 import { LOOK_ERA, LOOK_SPAN } from '../config.js';
-import { MAKEOVER_ERA, madeOverKey, madeOverShown } from './homelooks.js';
+import { MAKEOVER_ERA, madeOverMark, madeOverShown } from './homelooks.js';
+import { VARIED_SHAPE } from './homevariety.js';
 
 const LOOK_SALT = 0x6c6f6f6b; // basic piece look seeds, apart from every other roll
 
@@ -20,7 +21,7 @@ export const lookParts = (look) => ({ lk: look % LOOK_SPAN, le: Math.floor(look 
 export function withLooks(modules) {
   return modules.map((instance) => {
     if (instance.lk !== undefined) return instance;
-    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0, ...(Number.isInteger(instance.wm) ? { mask: instance.wm } : {}), ...(madeOverKey(instance.skin) ? { le: MAKEOVER_ERA, lg: 0 } : {}) };
+    if (Number.isInteger(instance.ws)) return { ...instance, lk: instance.ws >>> 0, ...(Number.isInteger(instance.wm) ? { mask: instance.wm } : {}), ...(madeOverMark(instance.skin) ? { le: MAKEOVER_ERA, lg: 0, ms: madeOverMark(instance.skin) } : {}) };
     if (!basicByKey(variantKey(instance))) return instance;
     return Number.isInteger(instance.look) ? { ...instance, ...lookParts(instance.look) } : { ...instance, lk: lookSeed(instance) };
   });
@@ -29,5 +30,11 @@ export function withLooks(modules) {
 // What Save skin keeps from a placed piece: the look it shows, as the design's seed
 export function savedLook(instance) {
   const [shown] = withLooks([instance]);
-  return shown.lk !== undefined ? { ...instance, seed: shown.lk >>> 0, mask: shown.mask, ...(madeOverShown(shown) ? { mo: 1 } : {}) } : instance;
+  return shown.lk !== undefined ? { ...instance, seed: shown.lk >>> 0, mask: shown.mask, ...(madeOverShown(shown) ? { mo: shownShape(shown) } : {}) } : instance;
+}
+
+// The made-over shape a shown piece wears: a worn design's own, else the varied look
+function shownShape(shown) {
+  if (Array.isArray(shown.wd) && shown.wd[3]) return shown.wd[3];
+  return shown.ms || VARIED_SHAPE;
 }

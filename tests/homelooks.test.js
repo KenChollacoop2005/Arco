@@ -53,11 +53,11 @@ test('the line hook niches sit where the plain pieces put their line hooks', () 
   }
 });
 
-test('every look is told apart by family: the Home has its corner entrance and wide grouped windows, the Studio neither', () => {
+// Ken, Run M8: the corner recess is one entrance among several (rule in tests/homevariety.test.js); the Studio corner stays solid
+test('every look is told apart by family: the Home has wide grouped windows, the Studio neither nor a corner entrance', () => {
   for (const seed of SEEDS) {
     const home = opsOf(newLook(HOME, seed));
     const studio = opsOf(newLook(STUDIO, seed));
-    assert.equal(groupAt(home, NOTCH_POINT), null, `home ${seed}: corner entrance open`);
     assert.equal(groupAt(studio, NOTCH_POINT), 'concrete', `studio ${seed}: corner solid`);
     assert.ok(glassWidest(home) >= 8, `home ${seed}: grouped windows`);
     assert.ok(glassWidest(studio) <= 7.5, `studio ${seed}: modest windows`);
@@ -66,13 +66,18 @@ test('every look is told apart by family: the Home has its corner entrance and w
   }
 });
 
-test('the Home roof hut and rail show only with nothing on top; the Studio keeps a flat roof', () => {
+// Ken, Run M8: not every Home has a roof feature, and a Studio may have a small one; neither shows one with a piece on top
+test('roof features show only with nothing on top; some Homes and Studios have none', () => {
   const above = (ops, H) => ops.filter((op) => !op.cut && op.shape.kind === 'box' && op.shape.max[2] > H + 0.5).length;
-  for (const seed of SEEDS.slice(0, 10)) {
-    assert.ok(above(opsOf(newLook(HOME, seed)), 25) > 0, 'hut when crowned');
+  const counts = { home: 0, studio: 0 };
+  for (const seed of SEEDS) {
+    counts.home += above(opsOf(newLook(HOME, seed)), 25) > 0 ? 1 : 0;
+    counts.studio += above(opsOf(newLook(STUDIO, seed)), 25) > 0 ? 1 : 0;
     assert.equal(above(opsOf(newLook(HOME, seed, { crown: 0 })), 25), 0, 'nothing above with a piece on top');
-    assert.equal(above(opsOf(newLook(STUDIO, seed)), 25), 0, 'Studio flat');
+    assert.equal(above(opsOf(newLook(STUDIO, seed, { crown: 0 })), 25), 0, 'nothing above a Studio with a piece on top');
   }
+  assert.ok(counts.home > 0 && counts.home < SEEDS.length, `Homes with a roof feature: ${counts.home}`);
+  assert.ok(counts.studio < SEEDS.length, `Studios with a roof detail: ${counts.studio}`);
 });
 
 test('looks still vary: no two of thirty Home or Studio looks are the same', () => {
@@ -167,7 +172,8 @@ test('plans keep a legacy pick; without the badge picks become the new look; the
 });
 
 // Save skin keeps the shown look: a made-over look saves as a made-over design; older designs keep their keys
-test('a made-over look saves as a design marked :m that wears and places as the same shape; legacy looks save as plain designs', async () => {
+// Ken, Run M8: saved designs never change, so the varied look saves marked :m2 and :m keeps the Run M7 shape
+test('a made-over look saves as a design marked :m2 that wears and places as the same shape; legacy looks save as plain designs', async () => {
   const { savedLook, stampLook, withLooks: looks } = await import('../js/core/basiclooks.js');
   const { variantOf } = await import('../js/core/collection.js');
   const { variantKey, } = await import('../js/core/grid.js');
@@ -178,7 +184,7 @@ test('a made-over look saves as a design marked :m that wears and places as the 
     const placed = { ...entry.variant, id: 1001, x: 2, y: 1, z: 0, rot: 0 };
     const fresh = { ...placed, ...stampLook(placed) };
     const design = variantOf(savedLook(fresh));
-    assert.ok(variantKey(design).endsWith(':m'), `${entry.id}: marked`);
+    assert.ok(variantKey(design).endsWith(':m2'), `${entry.id}: marked`);
     const shown = JSON.stringify(opsOf(looks([fresh])[0]));
     // Worn as the Arcology wears it: the design's seed and shape
     const target = { ...placed, x: 5, id: 1002, look: undefined };

@@ -329,7 +329,7 @@ export function normalizeVariant(variant) {
   // An owned piece's signature trait (Run M2), for its look and local rules; never part of the key
   if (typeof variant.tr === 'string' && (SIGNATURE_POOLS[variant.family] || []).includes(variant.tr)) record.tr = variant.tr;
   // A design saved from a made-over Studio or Home keeps that shape (Run M7)
-  if (variant.mo && HOME_LOOK_FAMILIES.includes(variant.family) && variant.fp === '1x1' && variant.h === 1) record.mo = 1;
+  if (variant.mo && HOME_LOOK_FAMILIES.includes(variant.family) && variant.fp === '1x1' && variant.h === 1) record.mo = variant.mo === 2 ? 2 : 1;
   return record;
 }
 
