@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.49 (Dec 24, 2026)
+
+- Some accounts keep the old floor rule (a home judged by its lowest floor) for a few days. From the Dec 28 Daily, every account uses the new rule.
+- Those accounts see the old wording for floor wants, hates and dreams.
+
 ## 0.4.48 (Dec 24, 2026)
 
 - A home that spans several floors now counts as every floor it covers. A floor want is met if any of its floors meets it, and a floor hate counts only if all of its floors would. A 3 floor home on the plinth meets both "Floor 3 or higher" and "Floor 2 or lower".

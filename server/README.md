@@ -205,6 +205,14 @@ If `verify-scores.js` later marks a result as a mismatch, it rebuilds that playe
 
 `node tools/grant-badge.js --player 000-002 --badge creator [--note "text"]` grants a badge on the live database (a second grant only updates the note); add `--remove` to take it away, `--local` for the local dev database. New badges are added with a migration. There is no admin page or endpoint.
 
+## Old floor rule accounts (Run M9A)
+
+Worker secret `OLD_FLOOR_ACCOUNTS`: player ids kept on the floor rule from before Run M9 (a home judged by its lowest floor), comma separated, for example `#000-003,#000-007`. From the Dec 28 Daily (`OLD_FLOOR_UNTIL` in js/config.js) every account uses the new rule whatever the list says. Changing or deleting the secret takes effect at once, no deploy needed.
+
+- Set or change the list: `cd server; "#000-003" | npx.cmd wrangler secret put OLD_FLOOR_ACCOUNTS; cd ..`
+- Clear it (everyone moves to the new rule at once): `cd server; npx.cmd wrangler secret delete OLD_FLOOR_ACCOUNTS; cd ..`
+- `node tools/verify-scores.js --old-floor=#000-003` re-scores those accounts' Dailies before Dec 28 with the old rule.
+
 ## Checking scores
 
 From the repo root:
