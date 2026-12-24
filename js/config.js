@@ -731,9 +731,9 @@ export const PLOT_TYPES = {
 export const PLOT_FITTING = {
   planter: { z: 3.9 },
   farmplot: { z: 1.5 },
-  hydro: { z: 5.0 },
+  hydro: { z: 2.7 },
   hydrofull: { z: 5.0 },
-}; // draft: plot ports sit flush on the bed's side wall at this centre height, mm (no fitting or backing)
+}; // draft: plot ports sit flush on the bed's side wall at this centre height, mm (no fitting or backing); hydroponic ports sit on pipe and wire end fittings (Run M9B)
 export const PLOT_FITTING_HALF = [1.7, 1.6]; // frame stays straight this half width round a port spot, and its half height, mm
 export const PLOT_PORT_MAX = 4; // most ports of one kind a bed shows
 export const PLOT_PORT_ALONG = { 'water-in': 0.28, power: 0.5, 'water-out': 0.72 }; // where each port type sits along a plot side, share

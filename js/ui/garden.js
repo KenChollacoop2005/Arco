@@ -1,7 +1,7 @@
 import { CROP_STAGES, RESIDENT_LIKE_CELLS } from '../config.js';
 import { COPY } from './copy.js';
 import { letterOf } from './keys.js';
-import { isPlot, slotLayout as plainSlots, plotTypeOf } from '../core/plots.js';
+import { isPlot, slotLayout as plainSlots, plotTypeOf, plotJoins } from '../core/plots.js';
 import { bridgeFitted } from '../core/archbridge.js';
 import { cropById, growthOf, timeLeft, stageOf } from '../core/crops.js';
 import { confettiPuff, cssColor } from './confetti.js';
@@ -88,7 +88,8 @@ export function setupGarden(app, hooks) {
   const farm = () => hooks.farm();
   const reducedMotion = hooks.reducedMotion || (() => false);
   // Slots where they are drawn: a bridge planter's sit in its two beds
-  const slotLayout = (plot) => plainSlots(bridgeFitted(modules(), plot));
+  // bm: a joined full hydroponic draws as a tank, not PVC tables
+  const slotLayout = (plot) => plainSlots({ ...bridgeFitted(modules(), plot), bm: plotJoins(modules()).get(plot.id) || 0 });
   // The focused plot and every plot joined to it
   const bed = () => (focused() ? bedWith(modules(), focused()) : []);
   const inBed = (id) => bed().some((instance) => instance.id === id);

@@ -8,11 +8,13 @@ import { bridgeBeds } from '../js/core/archbridge.js';
 import { structureMounts, variantMounts, stemClear } from '../js/core/mounts.js';
 import { scrappyLinks, scrappyGroups, serviceBeds, plotBeds, withLinks, slotLayout, bridgeBedSpan } from '../js/core/plots.js';
 import { boundsOf } from '../js/core/facefit.js';
+import { box } from '../js/core/kit.js';
 import { GROUPS } from '../js/core/palette.js';
 import { isPvcLook, PVC_LOOK_ERA, bridgeHydroPlan, bridgeHydroPorts, BRIDGE_HYDRO_LOOKS, hydroLight, LIGHT_KINDS, SCRAPPY_LOOKS } from '../js/core/hydrolooks.js';
 import { floatingParts, clippingParts } from './lookchecks.js';
 
 const SEEDS = Array.from({ length: 200 }, (_, index) => (index + 1) * 15485863 % 4294967291);
+const SURFACE = { group: 'concrete', cut: false, shape: box(-CELL_MM, -CELL_MM, -1, 2 * CELL_MM, 2 * CELL_MM, 0) }; // what a piece stands on
 const RAIL = { top: 5.9, face: CELL_MM / 2 - 1.7 }; // nothing on a bridge rises past this or reaches the railing face
 const piece = (id, x, y, n, extra = {}) => ({ ...basicById(id).variant, id: PIECE_ID_BASE + n, x, y, z: 0, rot: 0, pid: n, lk: n * 7919, le: 2, ...extra });
 const hash = (variant) => createHash('sha1').update(JSON.stringify(buildRecipe({ id: 7, x: 0, y: 0, z: 0, rot: 0, ...variant }, 0.1).ops)).digest('hex').slice(0, 16);
@@ -89,10 +91,12 @@ test('on a bridge arch a Scrappy hydroponic splits in two: slots across both sid
       assert.ok(bounds.max[2] <= RAIL.top + 1e-6, `${plan.look} ${seed}: ${op.group} under the railing top`);
       assert.ok(Math.max(Math.abs(bounds.max[acrossAxis] - CELL_MM / 2), Math.abs(bounds.min[acrossAxis] - CELL_MM / 2)) <= RAIL.face + 1e-6, `${plan.look} ${seed}: ${op.group} inside the railings`);
     }
-    // Ports together on one side, seated and open
+    // Ken, Run M9B: both ends at one end of the walkway, side by side mid-walkway or one on each side's containers; seated and open
     const spots = bridgeHydroPorts(seed, bw, bp - 1);
     assert.deepEqual(spots.water.normal, spots.power.normal);
-    assert.equal(Math.sign(spots.water.position[acrossAxis] - CELL_MM / 2), Math.sign(spots.power.position[acrossAxis] - CELL_MM / 2), 'the same side');
+    const [waterAcross, powerAcross] = [spots.water.position[acrossAxis] - CELL_MM / 2, spots.power.position[acrossAxis] - CELL_MM / 2];
+    assert.ok(Math.sign(waterAcross) === -Math.sign(powerAcross), `${plan.look} ${seed}: one each side of the walkway's middle`);
+    if (plan.ports === 'together') assert.ok(Math.abs(waterAcross + powerAcross) < 1e-6, `${plan.look} ${seed}: centred together`);
     for (const spot of [spots.water, spots.power]) assert.ok(stemClear(ops, spot.position, spot.normal), `${plan.look} ${seed}: port open`);
     // A pipe along the deck between the two containers
     const deck = ops.filter((op) => op.group === 'linePipe' && boundsOf(op.shape).min[2] < 0.1);
@@ -103,7 +107,7 @@ test('on a bridge arch a Scrappy hydroponic splits in two: slots across both sid
   assert.deepEqual([...seen].sort(), [...BRIDGE_HYDRO_LOOKS].sort(), 'every look shows up');
 });
 
-test('on the arch the two ports move onto the feed box and stay open; the other two are spare', () => {
+test('on the arch the two ports move onto the pipe and wire ends and stay open; the other two are spare', () => {
   let checked = 0;
   for (let lk = 1; lk <= 24; lk++) {
     const scene = [...TOWERS, ARCH, scrappyOnArch(lk * 7919), CORE];
@@ -118,12 +122,13 @@ test('on the arch the two ports move onto the feed box and stay open; the other 
 });
 
 // Ken, Run M8: the PVC setup, home-made on the Scrappy hydroponic and neat on the full one; only new pieces roll it
-test('PVC tables: only new pieces roll it, one table or two with one turned, holes under the slots, ports on posts', () => {
+test('PVC tables: only new pieces roll it, one table or two with one turned, holes under the slots, ports on pipe and wire ends', () => {
   assert.equal(LOOK_ERA, PVC_LOOK_ERA);
   assert.ok(SEEDS.every((seed) => !isPvcLook(seed, 2)), 'older looks never change');
   // Older looks build exactly as before
-  assert.equal(hash({ ...basicById('hydro').variant, lk: 7919, le: 2 }), '9fbaa0fba48ef1ec');
-  assert.equal(hash({ ...basicById('hydrofull').variant, lk: 7919, le: 2 }), '44b8a712deba0b7b');
+  // Restated in Run M9B: Ken took the paving and port posts off every hydroponic look
+  assert.equal(hash({ ...basicById('hydro').variant, lk: 7919, le: 2 }), '8de4dcca390cc1d9');
+  assert.equal(hash({ ...basicById('hydrofull').variant, lk: 7919, le: 2 }), 'ac853b131543766d');
   assert.equal(hash({ ...basicById('plot').variant, lk: 7919, le: 2, bp: 1, bw: 37, bj: 0, bq: 0 }), '26f9b89b7c5665b1');
   for (const id of ['hydro', 'hydrofull']) {
     const seeds = SEEDS.filter((seed) => isPvcLook(seed, LOOK_ERA));
@@ -150,7 +155,7 @@ test('PVC tables: only new pieces roll it, one table or two with one turned, hol
 });
 
 // Ken, Run M8: a powered hydroponic shows a light that suits its look, visual only
-test('lights: one kind per look, drawn only, standing on the piece; nothing floats or clips', () => {
+test('lights: one kind per look, drawn only, standing on the piece or the surface; nothing floats or clips', () => {
   const kinds = new Set();
   const cases = [
     ...SEEDS.slice(0, 40).map((seed) => ({ ...basicById('hydro').variant, lk: seed, le: 2 })),
@@ -166,7 +171,8 @@ test('lights: one kind per look, drawn only, standing on the piece; nothing floa
     assert.ok(light.ops.some((op) => ['lamp', 'growLamp'].includes(op.group)), 'something lit');
     const { ops } = buildRecipe(instance, 0.1);
     const both = [...ops, ...light.ops];
-    assert.deepEqual(floatingParts(both), [], `${light.kind} ${variant.lk}: floating`);
+    // Restated in Run M9B: with no paving, a post on the surface stands on what the piece stands on
+    assert.deepEqual(floatingParts([...both, SURFACE]), [], `${light.kind} ${variant.lk}: floating`);
     assert.deepEqual(clippingParts(both), clippingParts(ops), `${light.kind} ${variant.lk}: clipping`);
   }
   assert.deepEqual([...kinds].sort(), ['bar', 'bulb', 'desk', 'string']);

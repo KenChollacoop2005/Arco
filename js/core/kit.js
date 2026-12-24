@@ -252,8 +252,11 @@ export function createKit(variant, clearance = CONNECTOR_CLEARANCE_MM) {
     rng: makeRng(mixSeed(variant.seed >>> 0, hashString(variant.family))),
     // Style choices shared across sizes of one seed
     styleRng: makeRng(mixSeed(variant.seed >>> 0, STYLE_SALT)),
+    // role: what a part is, stamped while set (hydroponic looks, Run M9B)
+    role: null,
     add(group, shape, extra = null) {
-      ops.push(extra ? { group, cut: false, shape, ...extra } : { group, cut: false, shape });
+      const tagged = kit.role ? { ...extra, role: kit.role } : extra;
+      ops.push(tagged ? { group, cut: false, shape, ...tagged } : { group, cut: false, shape });
     },
     cut(shape, group = 'concrete') {
       ops.push({ group, cut: true, shape });

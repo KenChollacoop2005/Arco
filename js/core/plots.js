@@ -1,6 +1,7 @@
 import { ARCOLOGY_BASIC, PLOT_TYPES, PLOT_OWNED_SLOTS, PLOT_LOOK, PLOT_BOARD_TURN_DEG, PLOT_WEAR_MAX, PLOT_TONES, CELL_MM, STORY_MM, FARM_FAMILIES, PLOT_PORT_SPOTS, PLOT_PORT_KINDS, PLOT_PORT_ALONG, PLOT_PORT_MAX, BRIDGE_BED_RAIL_MM, BRIDGE_BED_WALL_MM, LOOK_SPAN, SIGNATURE_PLANTERS, PLANTER_BOX_MM, PLANTER_BOX_AT, PLANTER_BOX_SLOTS, PLANTER_BOX_READS } from '../config.js';
 import { FOOTPRINTS, instancePose, poseApply, instanceCells } from './grid.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
+import { isPvcLook, PVC_PIPE_MM, PVC_PLANT_LIFT_MM, PVC_FACE_MM, bridgeHydroPlanOf, bridgeHydroSlots, pvcLayout } from './hydroplan.js';
 
 // Farming plots: plot type by piece, slot layout, the seeded bed look; pure, shared with the Worker
 const BASIC_PLOTS = ARCOLOGY_BASIC.filter((entry) => entry.plot); // basic pieces that are plots
@@ -126,6 +127,26 @@ export function bridgeSoilTop(seed, sideIndex) {
 }
 export const bridgeBedMiddle = (share) => (bridgeSoilSpan(share)[0] + bridgeSoilSpan(share)[1]) / 2;
 
+// Hydroponic slots: PVC holes raise their plants and hold them still; a two-sided one centres them in its containers (Run M9B)
+// Returns null for any other plot, and for a full hydroponic joined to another (it draws as a tank)
+function hydroSlots(instance, soil) {
+  const basic = basicPlotOf(instance);
+  if (!basic || (basic.plot !== 'hydro' && basic.plot !== 'hydrofull')) return null;
+  const seed = lookOf(instance) ?? instance.seed;
+  if (instance.bp) {
+    if (basic.plot !== 'hydro') return null;
+    const plan = bridgeHydroPlanOf(seed, bridgeBedSpan(instance.bw));
+    const [radius, under] = PVC_PIPE_MM.bridge;
+    const onTable = (sign) => plan.look === 'pvc' && sign === plan.tableSide;
+    const bySide = (value) => new Map([-1, 1].map((sign) => [sign, value(sign)]));
+    return { middle: (plan.span[0] + plan.span[1]) / 2, along: bridgeHydroSlots(plan), height: bySide((sign) => (onTable(sign) ? soil - under + radius + PVC_PLANT_LIFT_MM : soil)), snug: bySide(onTable) };
+  }
+  if (!isPvcLook(seed, instance.le) || (basic.plot === 'hydrofull' && instance.bm)) return null;
+  const look = plotLook(basic.plot, seed);
+  const layout = pvcLayout(basic.plot, look, makeRng(look.wearSeed), PVC_FACE_MM[basic.plot]);
+  return { height: layout.pipeZ + layout.radius + PVC_PLANT_LIFT_MM, snug: true, holes: layout.holes };
+}
+
 // Slots of a placed plot in world mm, index order fixed in the piece's own frame so a turned plot keeps its plants
 // Each: index, x, y, z (soil top), cell [x, y], pitch (mm between slot centres)
 export function slotLayout(instance) {
@@ -136,18 +157,32 @@ export function slotLayout(instance) {
   const pose = instancePose(instance);
   const slots = [];
   const box = plotTypeOf(instance) === PLANTER_BOX ? planterBoxOf(instance) : null;
+  const hydro = hydroSlots(instance, soil);
   for (const [cellX, cellY] of slotCells(instance)) {
     const middle = box ? [cellX * CELL_MM + box.x, cellY * CELL_MM + box.y] : [(cellX + 0.5) * CELL_MM, (cellY + 0.5) * CELL_MM];
     for (let row = 0; row < across; row++) {
       for (let column = 0; column < across; column++) {
         const local = [middle[0] - inner + (column + 0.5) * pitch, middle[1] - inner + (row + 0.5) * pitch];
         // On a bridge arch each row of slots sits in the bed on its side of the walkway
+        let height = soil;
+        let sign = 0;
         if (instance.bp) {
           const across = 2 - instance.bp;
-          local[across] = middle[across] + Math.sign(local[across] - middle[across]) * bridgeBedMiddle(instance.bw);
+          sign = Math.sign(local[across] - middle[across]);
+          // A two-sided hydroponic's slots sit centred in its containers (Run M9B)
+          local[across] = middle[across] + sign * (hydro ? hydro.middle : bridgeBedMiddle(instance.bw));
+          if (hydro && hydro.along.get(sign)) local[1 - across] = middle[1 - across] + hydro.along.get(sign)[across === 1 ? column : row];
+          if (hydro) height = hydro.height.get(sign);
+        } else if (hydro) {
+          height = hydro.height;
+          // A PVC hole's centre, on a turned table too
+          const hole = hydro.holes.find((entry) => entry.row === row && entry.column === column);
+          if (hole) [local[0], local[1]] = [middle[0] + hole.at[0], middle[1] + hole.at[1]];
         }
-        const [x, y, z] = poseApply(pose, local[0], local[1], soil);
-        slots.push({ index: slots.length, x, y, z, cell: [Math.floor(x / CELL_MM), Math.floor(y / CELL_MM)], pitch });
+        const [x, y, z] = poseApply(pose, local[0], local[1], height);
+        const slot = { index: slots.length, x, y, z, cell: [Math.floor(x / CELL_MM), Math.floor(y / CELL_MM)], pitch };
+        if (hydro && (instance.bp ? hydro.snug.get(sign) : hydro.snug)) slot.snug = true;
+        slots.push(slot);
       }
     }
   }

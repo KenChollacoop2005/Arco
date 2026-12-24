@@ -1,8 +1,9 @@
-import { CELL_MM, PIPE_RADIUS_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE_RIM_MM, BRIDGE_RIM_STEPS, BRIDGE_BED_WALL_MM, BRIDGE_SPLIT, SLOT_RING_REACH, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
+import { CELL_MM, PIPE_RADIUS_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE_RIM_MM, BRIDGE_RIM_STEPS, BRIDGE_BED_WALL_MM, BRIDGE_SPLIT, SLOT_RING_REACH, PLOT_FITTING, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
 import { box, prismX, prismY, prismZ, prism } from './kit.js';
 import { plotLook, plotPortSpots, bridgeBedSpan, bridgeSoilSpan, bridgeSides, bridgeSoilTop } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
-import { isPvcLook, pvcSetup, linkStubs, portSpotsOf } from './hydrolooks.js';
+import { PVC_FACE_MM } from './hydroplan.js';
+import { asRole, isPvcLook, pvcSetup, linkStubs, portSpotsOf, portEnds, vesselEntry, SCRAPPY_PORT_FACE_MM } from './hydrolooks.js';
 
 // Basic plot bodies: one bed shape across a joined group, drawn cell by cell; the Scrappy hydroponic is a seeded vessel
 const PAVE_MM = 2.5; // paving under planters and tanks
@@ -58,6 +59,7 @@ const TUB_BEND_MM = 3.2; // a bathtub's outer corner radius
 const WRAP_GAP_MM = 2.8; // rope and hoops leave this half gap at each side's middle, for a port
 const HOOP_MM = 0.25; // barrel hoop half thickness and stand-off
 const HOOP_POINTS = 6; // points along each quarter of a hoop
+const GROUND_MM = 0; // hydroponic vessels stand on the surface, no paving (Run M9B)
 const VESSEL_LIFT_MM = 0.7; // pool pallet and bathtub feet height over the paving
 
 // Board along one side, turned about its own middle
@@ -148,8 +150,8 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
   const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   const tilt = () => (rng.next() * 2 - 1) * 12;
   if (kind === 'crate') {
-    const floor = PAVE_MM + BRICK_MM[2];
-    for (const [signX, signY] of corners) brick(kit, centerX + signX * (SCRAPPY_FACE_MM - BRICK_MM[0] / 2), centerY + signY * (SCRAPPY_FACE_MM - BRICK_MM[1]), PAVE_MM, tilt());
+    const floor = GROUND_MM + BRICK_MM[2];
+    asRole(kit, 'support', () => { for (const [signX, signY] of corners) brick(kit, centerX + signX * (SCRAPPY_FACE_MM - BRICK_MM[0] / 2), centerY + signY * (SCRAPPY_FACE_MM - BRICK_MM[1]), GROUND_MM, tilt()); });
     kit.add(look.tone, box(centerX - SCRAPPY_FACE_MM, centerY - SCRAPPY_FACE_MM, floor, centerX + SCRAPPY_FACE_MM, centerY + SCRAPPY_FACE_MM, top));
     kit.cut(box(centerX - half + wall, centerY - half + wall, floor + wall, centerX + half - wall, centerY + half - wall, top + 1), look.tone);
     const tarp = TARPS[rng.int(0, TARPS.length - 1)];
@@ -173,13 +175,16 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
     return;
   }
   if (kind === 'pool') {
-    const pallet = PAVE_MM + VESSEL_LIFT_MM;
-    const runner = PAVE_MM + VESSEL_LIFT_MM / 2;
-    for (const offset of [-0.66, 0, 0.66]) kit.add('woodDark', box(centerX - SCRAPPY_FACE_MM, centerY + offset * SCRAPPY_FACE_MM - 0.6, PAVE_MM, centerX + SCRAPPY_FACE_MM, centerY + offset * SCRAPPY_FACE_MM + 0.6, runner));
+    const pallet = GROUND_MM + VESSEL_LIFT_MM;
+    const runner = GROUND_MM + VESSEL_LIFT_MM / 2;
+    const was = kit.role;
+    kit.role = 'support';
+    for (const offset of [-0.66, 0, 0.66]) kit.add('woodDark', box(centerX - SCRAPPY_FACE_MM, centerY + offset * SCRAPPY_FACE_MM - 0.6, GROUND_MM, centerX + SCRAPPY_FACE_MM, centerY + offset * SCRAPPY_FACE_MM + 0.6, runner));
     for (let slat = 0; slat < 5; slat++) {
       const x = centerX - SCRAPPY_FACE_MM + ((slat + 0.5) * (SCRAPPY_FACE_MM * 2)) / 5;
       kit.add('woodPale', box(x - SCRAPPY_FACE_MM / 6, centerY - SCRAPPY_FACE_MM, runner, x + SCRAPPY_FACE_MM / 6, centerY + SCRAPPY_FACE_MM, pallet));
     }
+    kit.role = was;
     const colours = rng.chance(0.5) ? ['paintTeal', 'tinBlue'] : ['tinBlue', 'paintRose'];
     const tube = (top - pallet) / 3;
     kit.add(colours[1], prismZ(round(centerX, centerY, SCRAPPY_FACE_MM - 0.2, SCRAPPY_FACE_MM - 0.2), pallet, pallet + 0.4));
@@ -189,20 +194,18 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
     }
     for (const colour of colours) kit.cut(prismZ(round(centerX, centerY, half - wall - 0.4, half - wall - 0.4), pallet + 0.4, top + 1), colour);
     kit.add('water', prismZ(round(centerX, centerY, half - wall - 0.4, half - wall - 0.4), pallet + 0.4, soil));
-    const [signX, signY] = corners[rng.int(0, 3)];
-    brick(kit, centerX + signX * (SCRAPPY_FACE_MM - 1.2), centerY + signY * (SCRAPPY_FACE_MM - 1.2), pallet, 45 + tilt());
     return;
   }
   if (kind === 'twin') {
     // Two bathtubs side by side, one per column of slots, joined by two small pipes
     const enamel = TUBS[rng.int(0, TUBS.length - 1)];
-    const feet = PAVE_MM + VESSEL_LIFT_MM;
+    const feet = GROUND_MM + VESSEL_LIFT_MM;
     const column = (half - wall) / 2;
     for (const sign of [-1, 1]) {
       const [near, far] = [centerX + sign * TWIN_GAP_MM, centerX + sign * SCRAPPY_FACE_MM];
       const [lowX, highX] = [Math.min(near, far), Math.max(near, far)];
       const middleX = (lowX + highX) / 2;
-      for (const [x, signY] of [[lowX + 0.9, 1], [lowX + 0.9, -1], [highX - 0.9, 1], [highX - 0.9, -1]]) kit.add('steel', box(x - 0.4, centerY + signY * (SCRAPPY_FACE_MM - 1.4) - 0.4, PAVE_MM, x + 0.4, centerY + signY * (SCRAPPY_FACE_MM - 1.4) + 0.4, feet + 0.3));
+      for (const [x, signY] of [[lowX + 0.9, 1], [lowX + 0.9, -1], [highX - 0.9, 1], [highX - 0.9, -1]]) asRole(kit, 'support', () => kit.add('steel', box(x - 0.4, centerY + signY * (SCRAPPY_FACE_MM - 1.4) - 0.4, GROUND_MM, x + 0.4, centerY + signY * (SCRAPPY_FACE_MM - 1.4) + 0.4, feet + 0.3)));
       kit.add(enamel, prismZ(rounded(middleX, centerY, (highX - lowX) / 2, SCRAPPY_FACE_MM, TWIN_BEND_MM), feet, top));
       const well = rounded(centerX + sign * column, centerY, column - TWIN_GAP_MM - wall, Math.min(half - wall, SCRAPPY_FACE_MM - TWIN_END_MM), TWIN_BEND_MM);
       kit.cut(prismZ(well, feet + wall, top + 1), enamel);
@@ -223,23 +226,22 @@ function scrappyBed(kit, look, centerX, centerY, rng) {
   if (kind === 'tub') {
     const enamel = TUBS[rng.int(0, TUBS.length - 1)];
     const [halfX, halfY] = [half, half * TUB_NARROW];
-    const feet = PAVE_MM + VESSEL_LIFT_MM;
-    for (const [signX, signY] of corners) kit.add('steel', box(centerX + signX * (SCRAPPY_FACE_MM - 2) - 0.5, centerY + signY * (SCRAPPY_FACE_MM - 1.6) - 0.5, PAVE_MM, centerX + signX * (SCRAPPY_FACE_MM - 2) + 0.5, centerY + signY * (SCRAPPY_FACE_MM - 1.6) + 0.5, feet + 0.3));
+    const feet = GROUND_MM + VESSEL_LIFT_MM;
+    for (const [signX, signY] of corners) asRole(kit, 'support', () => kit.add('steel', box(centerX + signX * (SCRAPPY_FACE_MM - 2) - 0.5, centerY + signY * (SCRAPPY_FACE_MM - 1.6) - 0.5, GROUND_MM, centerX + signX * (SCRAPPY_FACE_MM - 2) + 0.5, centerY + signY * (SCRAPPY_FACE_MM - 1.6) + 0.5, feet + 0.3)));
     kit.add(enamel, prismZ(rounded(centerX, centerY, SCRAPPY_FACE_MM, SCRAPPY_FACE_MM, TUB_BEND_MM), feet, top));
     kit.cut(prismZ(rounded(centerX, centerY, halfX - wall, halfY - wall, 1.8), feet + wall, top + 1), enamel);
     kit.add('water', prismZ(rounded(centerX, centerY, halfX - wall, halfY - wall, 1.8), feet + wall, soil));
-    // An old tap at one end, and a brick under a short foot
+    // An old tap at one end
     const end = rng.chance(0.5) ? 1 : -1;
     const tap = (halfX - wall + SCRAPPY_FACE_MM) / 2;
     kit.add('steel', box(centerX + end * tap - 0.35, centerY - 0.35, top - 0.2, centerX + end * tap + 0.35, centerY + 0.35, top + 1.4));
     kit.add('steel', box(centerX + end * (tap - 1.0) - 0.25, centerY - 0.25, top + 1.0, centerX + end * (tap + 0.2) + 0.25, centerY + 0.25, top + 1.4));
-    if (rng.chance(0.6)) brick(kit, centerX - end * (SCRAPPY_FACE_MM - 2), centerY + (SCRAPPY_FACE_MM + 0.6), PAVE_MM, tilt());
     return;
   }
   const paint = BARRELS[rng.int(0, BARRELS.length - 1)];
   const radius = half * 0.96;
-  const floor = PAVE_MM + BRICK_MM[2];
-  for (const offset of [-0.5, 0, 0.5]) brick(kit, centerX + offset * SCRAPPY_FACE_MM, centerY, PAVE_MM, 90 + tilt());
+  const floor = GROUND_MM + BRICK_MM[2];
+  asRole(kit, 'support', () => { for (const offset of [-0.5, 0, 0.5]) brick(kit, centerX + offset * SCRAPPY_FACE_MM, centerY, GROUND_MM, 90 + tilt()); });
   kit.add(paint, prismZ(round(centerX, centerY, SCRAPPY_FACE_MM, SCRAPPY_FACE_MM), floor, top));
   kit.cut(prismZ(round(centerX, centerY, radius - wall, radius - wall), floor + wall, top + 1), paint);
   for (const share of [0.3, 0.8]) {
@@ -688,11 +690,10 @@ function tankCell(kit, cell, look, top) {
   const floor = top - TANK_MM[0];
   const legTop = floor - TANK_MM[1];
   const plans = cornerPlans(cell, frame);
-  pave(kit, cell, frame, plans);
   for (let corner = 0; corner < 4; corner++) {
     const reach = frame.far - LEG_MM[1] - (plans[corner] ? plans[corner].size / 2 : 0);
     const [x, y] = pair(cell, corner, reach, corner + 1, reach);
-    kit.add('steel', box(x - LEG_MM[0], y - LEG_MM[0], PAVE_MM, x + LEG_MM[0], y + LEG_MM[0], legTop + 0.2));
+    asRole(kit, 'support', () => kit.add('steel', box(x - LEG_MM[0], y - LEG_MM[0], GROUND_MM, x + LEG_MM[0], y + LEG_MM[0], legTop + 0.2)));
   }
   const inside = ring(cell, frame.near, plans, frame);
   kit.add('steel', prismZ(ring(cell, frame.far, plans, frame), legTop, frame.top));
@@ -1174,21 +1175,31 @@ export function plotBed(kit, type, seed, bed = {}) {
   const own = plotLook(type, seed);
   if (type === 'hydro') {
     const rng = makeRng(own.wearSeed);
-    kit.slab('concrete', kit.clear, 0, PAVE_MM);
     const pvc = isPvcLook(seed, kit.lookEra);
-    for (const [centerX, centerY] of kit.cellCenters()) {
-      if (pvc) pvcSetup(kit, type, own, [centerX, centerY], rng, SCRAPPY_FACE_MM, portSpotsOf(type));
-      else scrappyBed(kit, own, centerX, centerY, rng);
-      // Linked neighbours: a pipe and a wire into the base (Run M8)
-      if (kit.variant.hl) linkStubs(kit, kit.variant.hl, [centerX, centerY], !pvc && SCRAPPY_KINDS[makeRng(own.wearSeed).int(0, SCRAPPY_KINDS.length - 1)] === 'twin');
+    const ports = { face: SCRAPPY_PORT_FACE_MM, z: PLOT_FITTING.hydro.z };
+    for (const center of kit.cellCenters()) {
+      const twin = !pvc && SCRAPPY_KINDS[makeRng(own.wearSeed).int(0, SCRAPPY_KINDS.length - 1)] === 'twin';
+      let entry;
+      if (pvc) entry = pvcSetup(kit, type, own, center, rng, PVC_FACE_MM.hydro, ports);
+      else {
+        asRole(kit, 'container', () => scrappyBed(kit, own, center[0], center[1], rng));
+        entry = vesselEntry(kit, center, twin);
+      }
+      // Ports on pipe and wire ends (Run M9B); linked neighbours get a pipe and a wire into the base instead (Run M8)
+      const linked = kit.variant.hl || 0;
+      portEnds(kit, center, portSpotsOf(type), { ...ports, entry, skip: linked });
+      if (linked) linkStubs(kit, linked, center, entry);
     }
     return;
   }
-  // A lone full hydroponic may be the neat PVC table setup (Run M8)
-  if (type === 'hydrofull' && !bed.mask && bed.cell === undefined && isPvcLook(seed, kit.lookEra)) {
-    kit.slab('concrete', kit.clear, 0, PAVE_MM);
+  // A lone full hydroponic may be the neat PVC table setup (Run M8); a lone bed has no joined neighbours
+  if (type === 'hydrofull' && !bed.mask && isPvcLook(seed, kit.lookEra)) {
     const rng = makeRng(own.wearSeed);
-    for (const [centerX, centerY] of kit.cellCenters()) pvcSetup(kit, type, own, [centerX, centerY], rng, frameOf(type).far, portSpotsOf(type));
+    const ports = { face: frameOf(type).far, z: PLOT_FITTING.hydrofull.z };
+    for (const center of kit.cellCenters()) {
+      const entry = pvcSetup(kit, type, own, center, rng, PVC_FACE_MM.hydrofull, ports);
+      portEnds(kit, center, portSpotsOf(type), { ...ports, entry });
+    }
     return;
   }
   const mask = bed.mask || 0;
@@ -1198,7 +1209,7 @@ export function plotBed(kit, type, seed, bed = {}) {
   const top = (Number.isFinite(bed.soil) ? Math.min(bed.soil, own.soil) : own.soil) - PLOT_SOIL_GAP_MM;
   for (const [x, y] of kit.cellCenters()) {
     const cell = { x, y, mask, type, seed: mixSeed((bed.cell ?? seed) >>> 0, SALT.cell) >>> 0, shaped: bed.cell !== undefined };
-    if (type === 'hydrofull') tankCell(kit, cell, look, top);
+    if (type === 'hydrofull') asRole(kit, 'container', () => tankCell(kit, cell, look, top));
     else boxCell(kit, cell, look, own, top);
   }
 }

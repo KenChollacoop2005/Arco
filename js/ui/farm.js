@@ -1,5 +1,5 @@
 import { CROP_STARTERS, MODULE_TEST_INSTANT_MS } from '../config.js';
-import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType } from '../core/plots.js';
+import { isPlot, plotTypeOf, slotCount, slotLayout, isWetType, plotJoins } from '../core/plots.js';
 import { bridgeBeds, withBridgeFields } from '../core/archbridge.js';
 import { nextPlotId, pauseGarden, resumeGarden, settleSeedlings } from '../core/garden.js';
 import { cropById, growthOf, stageOf, timeLeft, knownCrops, isStarter } from '../core/crops.js';
@@ -236,10 +236,11 @@ export function createFarm(hooks = {}) {
     const time = now();
     const list = [];
     const beds = bridgeBeds(modules);
+    const joins = plotJoins(modules);
     for (const instance of modules) {
       const garden = isPlot(instance) ? gardenOf(instance) : null;
       if (!garden) continue;
-      const slots = slotLayout(withBridgeFields(instance, beds.get(instance.id)));
+      const slots = slotLayout({ ...withBridgeFields(instance, beds.get(instance.id)), bm: joins.get(instance.id) || 0 });
       garden.plot.forEach((slot, index) => {
         if (!slot || !slots[index]) return;
         list.push({ ...slots[index], pid: instance.pid, module: instance.id, crop: slot.c, share: growthOf(slot, time, garden.pa), sprout: slot.q === 1, seed: instance.pid * 97 + index * 13 + 7 });

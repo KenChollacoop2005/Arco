@@ -446,7 +446,7 @@ export function createPlants(view, light = false) {
 
   return {
     group,
-    // plants: [{x, y, z, pitch, crop, share, sprout, seed}]
+    // plants: [{x, y, z, pitch, crop, share, sprout, seed}]; snug: held in a pipe hole, no jitter
     set(plants) {
       clearGroup(group);
       const buckets = new Map();
@@ -467,7 +467,7 @@ export function createPlants(view, light = false) {
           const rng = makeRng(plant.seed >>> 0);
           const scale = SCALE_RANGE[0] + (SCALE_RANGE[1] - SCALE_RANGE[0]) * rng.next();
           const tall = HEIGHT_RANGE[0] + (HEIGHT_RANGE[1] - HEIGHT_RANGE[0]) * rng.next();
-          const jitter = plant.pitch * JITTER_SHARE;
+          const jitter = plant.snug ? 0 : plant.pitch * JITTER_SHARE;
           // Middle plants grow on toward grown, so a bed is never all one size
           const growing = bucket.stage === 'middle' ? 0.8 + 0.2 * ((plant.share - CROP_STAGES[0]) / (CROP_STAGES[1] - CROP_STAGES[0])) : 1;
           const lean = ((rng.next() * 2 - 1) * LEAN_DEG * Math.PI) / 180;
