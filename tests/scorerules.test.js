@@ -58,9 +58,9 @@ test('the floor rule deploy day accepts either floor rule, other days only their
   if (wrong.points !== right.points) assert.equal(verifyRow(wrong).verified, -1, 'a past day is held to its own floor rule');
 });
 
-test('a result whose rules need older code is skipped, never flagged or written', () => {
+test('a result whose rules need older code is skipped when that code is not at hand, never flagged or written', () => {
   const row = { id: 4, user_id: 2, puzzle_id: 'arco-2026-12-03', puzzle_date: '2026-12-03', points: 116, percent: 166, layout: '{}' };
-  const verdict = verifyRow(row);
+  const verdict = verifyRow(row, undefined, new Set(), new Map());
   assert.equal(verdict.verified, 0);
   assert.equal(verdict.reason, 'old-rules');
   assert.equal(updateSql([verdict], [row]), '');

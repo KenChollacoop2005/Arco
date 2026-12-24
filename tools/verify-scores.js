@@ -26,18 +26,18 @@ export function puzzleFor(row, readText = (path) => readFileSync(ROOT + path, 'u
   }
 }
 
-// Re-scores one stored result under the rules live on its date: {id, verified, points, percent, reason, rules}
+// Re-scores one stored result under the rules live on its date: {id, verified, points, percent, reason}
 // oldFloor: user ids kept on the old floor rule (--old-floor=#000-003,#000-007)
-// oldCode: commit to {puzzleFor, score} for rule rows only older code can score
-export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set(), oldCode = new Map()) {
+// oldCode: commit to {puzzleFor, score} for rule rows only older code can score; null scores every day with this code
+export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set(), oldCode = null) {
   const rules = scoreRulesOn(row.puzzle_date, oldFloor.has(row.user_id));
-  const scorer = rules.code ? oldCode.get(rules.code) : { puzzleFor: loadPuzzle, score: scorePuzzleLayout };
-  if (!scorer) return { id: row.id, verified: UNCHECKED, points: null, percent: null, reason: 'old-rules', rules: rules.name };
+  const scorer = rules.code && oldCode ? oldCode.get(rules.code) : { puzzleFor: loadPuzzle, score: scorePuzzleLayout };
+  if (!scorer) return { id: row.id, verified: UNCHECKED, points: null, percent: null, reason: 'old-rules' };
   const verdict = scoreUnder(row, scorer, rules.floorRule);
-  if (verdict.verified === MATCH || !rules.alsoFloor) return { ...verdict, rules: rules.name };
+  if (verdict.verified === MATCH || !rules.alsoFloor) return verdict;
   // Deploy day: a result sent before the deploy used the earlier floor rule
   const before = scoreUnder(row, scorer, rules.alsoFloor);
-  return before.verified === MATCH ? { ...before, rules: rules.name + ':' + rules.alsoFloor } : { ...verdict, rules: rules.name };
+  return before.verified === MATCH ? before : verdict;
 }
 
 // Scores one row with one scorer and floor rule
@@ -126,7 +126,7 @@ async function run() {
   for (const [index, verdict] of verdicts.entries()) {
     const row = rows[index];
     const mark = verdict.verified === MATCH ? 'ok      ' : verdict.verified === UNCHECKED ? 'skipped ' : 'MISMATCH';
-    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''} [${verdict.rules}]${siteNote(row)}`);
+    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''} [${scoreRulesOn(row.puzzle_date, oldFloor.has(row.user_id)).name}]${siteNote(row)}`);
   }
   const bad = verdicts.filter((verdict) => verdict.verified === MISMATCH).length;
   const skipped = verdicts.filter((verdict) => verdict.verified === UNCHECKED).length;
