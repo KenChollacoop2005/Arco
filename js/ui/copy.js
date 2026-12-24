@@ -987,7 +987,8 @@ export const COPY = {
   perksAll: 'All active perks', // draft: the ? in the Active perks header (Run M7)
   perksSheetClose: 'Close', // draft
   badgeEarnedClose: 'Close', // draft
-  arcologySkinFixed: 'Skins do not change how this piece looks.', // draft: Skin drawer, a piece no design reshapes
+  arcologySkinNoneHere: 'There are currently no skins for this piece.', // draft: Skin drawer, a piece with no skins at all (Run M8)
+  arcologySlabSkins: { solid: 'Solid', panelled: 'Panelled' }, // draft: the basic slab's built-in skins (Run M8)
   arcologySkinRefused: { 'no-fit': 'That design is for another kind or size of piece.', fixed: 'Skins do not change how this piece looks.' }, // draft: a skin that can't go on the piece
   arcologySkinBlocked: 'Something is built against its {face}, where this design has a balcony or inset.', // draft: a skin refused by a neighbour
   faceNames: ['east face', 'north face', 'west face', 'south face', 'roof'], // draft: world faces by side, then the top
@@ -1071,6 +1072,8 @@ export const COPY = {
   profileAvatarSearch: 'Search by name', // draft
   profilePeg: 'Grey peg',
   profileShowcaseHint: 'Pick up to 3. None picked shows your newest 3.',
+  profileShowcaseBack: 'Earlier badges', // draft: showcase picker page arrow (Run M8)
+  profileShowcaseNext: 'More badges', // draft: showcase picker page arrow (Run M8)
   profileSave: 'Save',
   profileSaved: 'Saved.',
   profileAvatarAlt: 'Avatar of {name}',

@@ -9,3 +9,6 @@ export function legacyCards({ count, open, chosen }) {
 
 // Toggle mark on a Legacy card: plus opens the group, minus closes it
 export const toggleMark = (toggle) => (toggle === 'open' ? '+' : '\u2212');
+
+// What the skin drawer offers a piece (Run M8): saved designs, the slab's built-in skins, or nothing
+export const drawerOffer = ({ designsFit, slab }) => (designsFit ? 'designs' : slab ? 'slab' : 'none');

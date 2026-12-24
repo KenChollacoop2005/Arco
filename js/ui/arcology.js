@@ -26,7 +26,8 @@ import { variantKey } from '../core/grid.js';
 import { stampLook, withLooks } from '../core/basiclooks.js';
 import { meshKey } from '../core/amenityfit.js';
 import { trayLook, HOME_LOOK_FAMILIES, MAKEOVER_ERA, LEGACY_STYLES, legacyIndexOf } from '../core/homelooks.js';
-import { legacyCards, toggleMark } from './skincards.js';
+import { legacyCards, toggleMark, drawerOffer } from './skincards.js';
+import { SLAB_SKINS } from '../core/slabskins.js';
 import { showBadgeEarned } from './badgepopup.js';
 import { skinShows, skinProblem, wornMask, wornShape } from '../core/skinfit.js';
 import { skinBlockedFace } from '../core/frontage.js';
@@ -334,13 +335,18 @@ export function setupArcology(app, hooks) {
       if (!legacyHeld()) looked.lg = 0;
       else if (Number.isInteger(piece.lg)) looked.lg = piece.lg;
     }
+    // The basic slab's built-in skin (Run M8)
+    if (slabBasic(instance) && Number.isInteger(piece.lg)) looked.lg = piece.lg;
     return piece.skin && !designGone(piece.skin) ? dressed(looked, piece.skin) : looked;
   });
   const legacyHeld = () => !!(data && data.legacy);
 
 
   // Default on a basic Studio or Home is its made-over look; a design leaves the look pick as it was
-  const withDefaultLook = (instance, designKey) => (!designKey && HOME_LOOK_FAMILIES.includes(instance.family) && skinRole(instance, groups) === 'basic' ? { ...instance, lg: 0 } : instance);
+  const withDefaultLook = (instance, designKey) => (!designKey && (HOME_LOOK_FAMILIES.includes(instance.family) || slabBasic(instance)) && skinRole(instance, groups) === 'basic' ? { ...instance, lg: 0 } : instance);
+
+  // The Arcology's basic slab, the piece with built-in skins
+  const slabBasic = (instance) => skinRole(instance, groups) === 'basic' && (basicByKey(variantKey(instance)) || {}).id === 'slab';
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
@@ -828,9 +834,13 @@ export function setupArcology(app, hooks) {
       });
       return item;
     };
-    // A piece whose look no design changes says so instead of offering cards that do nothing
-    if (!skinShows(selected)) {
-      list.replaceChildren(node('li', 'hint', COPY.arcologySkinFixed));
+    // A piece with no skins says only that (Run M8); the slab has its built-in skins
+    const slabLook = slabBasic(selected);
+    const designsFit = skinShows(selected);
+    const offer = drawerOffer({ designsFit, slab: slabLook });
+    query('#skinNote').hidden = offer === 'none';
+    if (offer === 'none') {
+      list.replaceChildren(node('li', 'hint', COPY.arcologySkinNoneHere));
       return;
     }
     const plainPart = hooks.moduleView.partOf(variantKey(group.plain));
@@ -838,11 +848,15 @@ export function setupArcology(app, hooks) {
     const homeLook = HOME_LOOK_FAMILIES.includes(selected.family) && skinRole(selected, groups) === 'basic';
     const [shown] = withLooks([{ ...selected, skin: undefined, ws: undefined, wm: undefined, wd: undefined }]);
     const lookOf = (lg) => ({ ...group.plain, lk: shown.lk, le: MAKEOVER_ERA, lg });
-    const worn = !selected.skin && homeLook ? legacyIndexOf(shown) : 0;
+    const slabPick = slabLook && Number.isInteger(selected.lg) && selected.lg >= 1 && selected.lg <= SLAB_SKINS.length ? selected.lg : 0;
+    const worn = !selected.skin && homeLook ? legacyIndexOf(shown) : slabPick;
     const defaultThumb = homeLook ? lookThumb(lookOf(0)) : plainPart ? makeThumb(plainPart, group.plain) : '';
     // Only the selected piece changes; others of its kind keep their own look
     const items = [card(COPY.arcologySkinDefault, defaultThumb, !selected.skin && worn === 0, () => wear(selected.id, null), defaultThumb ? '' : 'card-default')];
-    choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, selected.skin === entry.key, () => wear(selected.id, entry.key))));
+    SLAB_SKINS.forEach((name, index) => {
+      if (slabLook) items.push(card(COPY.arcologySlabSkins[name], lookThumb({ ...group.plain, lk: shown.lk, le: shown.le, lg: index + 1 }), slabPick === index + 1, () => wearLegacy(selected.id, index + 1)));
+    });
+    if (designsFit) choices.forEach((entry, index) => items.push(card(fill(COPY.arcologySkinDesign, { number: index + 1 }), entry.thumb, selected.skin === entry.key, () => wear(selected.id, entry.key))));
     const legacy = homeLook && legacyHeld() ? legacyCards({ count: LEGACY_STYLES[selected.family].length, open: legacyOpen, chosen: worn }) : [];
     for (const entry of legacy) {
       const item = card('', lookThumb(lookOf(entry.index)), entry.chosen, () => wearLegacy(selected.id, entry.index), 'card-legacy');
@@ -863,7 +877,7 @@ export function setupArcology(app, hooks) {
       items.push(item);
     }
     list.replaceChildren(...items);
-    if (choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
+    if (designsFit && choices.length === 0) list.append(node('li', 'hint', COPY.arcologySkinNone));
   }
 
   // A card picture of a look, built once; the drawer draws again when it arrives
@@ -884,7 +898,7 @@ export function setupArcology(app, hooks) {
     return '';
   }
 
-  // Only this Studio or Home takes a legacy look; a worn design comes off
+  // Only this Studio or Home takes a legacy look, or this slab a built-in skin; a worn design comes off
   function wearLegacy(id, index) {
     hooks.builder.swap(modulesNow().map((instance) => (instance.id === id ? { ...dressed(instance, null), lg: index } : { ...instance })));
     hooks.select(id);

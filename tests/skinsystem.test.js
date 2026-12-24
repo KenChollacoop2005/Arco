@@ -84,7 +84,9 @@ test('a design that does not fit says so: another kind, or a piece it does not c
   assert.equal(skinProblem(placedBasic('home', 3, 1001), studio), 'no-fit');
   const walkway = { ...pieceVariant({ family: 'walkway', fp: '1x2', seed: 3 }), id: 1009, x: 0, y: 0, z: 0, rot: 0 };
   assert.equal(skinProblem(walkway, { ...designOf({ ...walkway, seed: 99 }), mask: 0 }), 'fixed');
-  assert.ok(COPY.arcologySkinRefused['no-fit'] && COPY.arcologySkinRefused.fixed && COPY.arcologySkinFixed && COPY.applySkinFixed);
+  assert.ok(COPY.arcologySkinRefused['no-fit'] && COPY.arcologySkinRefused.fixed && COPY.arcologySkinNoneHere && COPY.applySkinFixed);
+  // Ken, Run M8: the drawer for a piece with no skins says only that, so its old line is gone
+  assert.equal(COPY.arcologySkinFixed, undefined);
 });
 
 test("Ken's canteen and owned homes change when they wear a design", () => {

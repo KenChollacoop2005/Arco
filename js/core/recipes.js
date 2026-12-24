@@ -15,6 +15,7 @@ import { plotBed, bridgeBed } from './plotbeds.js';
 import { gardenDecor } from './gardendecor.js';
 import { newHome, newStudio, legacyStyleOf } from './homelooks.js';
 import { variedHome, variedStudio, VARIED_SHAPE } from './homevariety.js';
+import { slabSkinOf, slabBlock } from './slabskins.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
@@ -890,6 +891,9 @@ const RECIPES = {
   },
 
   deck(kit) {
+    // The basic slab's built-in skins (Run M8)
+    const slabSkin = kit.basicLook ? slabSkinOf(kit.variant) : null;
+    if (slabSkin) return slabBlock(kit, slabSkin);
     mass(kit);
     for (const run of kit.facades) {
       for (let story = 0; story < kit.stories; story++) {
