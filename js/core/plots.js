@@ -124,7 +124,7 @@ const BRIDGE_SOIL_MM = [3.3, 4.6]; // a bridge bed side's soil top range, held u
 export function bridgeSoilTop(seed, sideIndex) {
   return makeRng(mixSeed(seed >>> 0, BRIDGE_SOIL_SALT + sideIndex)).range(...BRIDGE_SOIL_MM);
 }
-const bridgeBedMiddle = (share) => (bridgeSoilSpan(share)[0] + bridgeSoilSpan(share)[1]) / 2;
+export const bridgeBedMiddle = (share) => (bridgeSoilSpan(share)[0] + bridgeSoilSpan(share)[1]) / 2;
 
 // Slots of a placed plot in world mm, index order fixed in the piece's own frame so a turned plot keeps its plants
 // Each: index, x, y, z (soil top), cell [x, y], pitch (mm between slot centres)
@@ -265,3 +265,65 @@ export function withBeds(modules) {
 
 // Ports of one kind a bed shows: the rounded-up root of its cells, capped
 export const bedPortCount = (cells) => Math.min(PLOT_PORT_MAX, Math.ceil(Math.sqrt(Math.max(1, cells))));
+
+// Scrappy hydroponics side by side at one level link through their facing ports (Run M8)
+export const isScrappy = (instance) => instance.lk !== undefined && (basicPlotOf(instance) || {}).plot === 'hydro';
+// World sides of each looked Scrappy hydroponic that touch another, by id
+export function scrappyLinks(modules) {
+  const byCell = new Map();
+  for (const instance of modules) if (isScrappy(instance)) for (const [cellX, cellY] of instanceCells(instance)) byCell.set(`${cellX},${cellY},${instance.z}`, instance);
+  const links = new Map();
+  for (const instance of byCell.values()) {
+    let mask = 0;
+    const [[cellX, cellY]] = instanceCells(instance);
+    SIDE_STEPS.forEach(([stepX, stepY], side) => {
+      const other = byCell.get(`${cellX + stepX},${cellY + stepY},${instance.z}`);
+      if (other && other.id !== instance.id) mask |= 1 << side;
+    });
+    if (mask) links.set(instance.id, mask);
+  }
+  return links;
+}
+// Linked Scrappy hydroponics as groups that share water and power, each in id order
+export function scrappyGroups(modules) {
+  const links = scrappyLinks(modules);
+  const byCell = new Map();
+  for (const instance of modules) if (links.has(instance.id)) byCell.set(`${instanceCells(instance)[0].join(',')},${instance.z}`, instance);
+  const seen = new Set();
+  const groups = [];
+  for (const start of modules) {
+    if (!links.has(start.id) || seen.has(start.id)) continue;
+    const group = [];
+    const queue = [start];
+    seen.add(start.id);
+    while (queue.length > 0) {
+      const instance = queue.shift();
+      group.push(instance);
+      const [[cellX, cellY]] = instanceCells(instance);
+      SIDE_STEPS.forEach(([stepX, stepY], side) => {
+        if (!(links.get(instance.id) & (1 << side))) return;
+        const other = byCell.get(`${cellX + stepX},${cellY + stepY},${instance.z}`);
+        if (other && !seen.has(other.id)) {
+          seen.add(other.id);
+          queue.push(other);
+        }
+      });
+    }
+    groups.push(group.sort((first, second) => first.id - second.id));
+  }
+  return groups;
+}
+// Beds that share water and power: joined beds and linked Scrappy hydroponics
+export const serviceBeds = (modules) => [...plotBeds(modules), ...scrappyGroups(modules)];
+// Linked sides in each Scrappy hydroponic's own frame (hl), render only
+export function withLinks(modules) {
+  const links = scrappyLinks(modules);
+  if (links.size === 0) return modules;
+  return modules.map((instance) => {
+    const mask = links.get(instance.id);
+    if (!mask || instance.bp) return instance;
+    let local = 0;
+    for (let side = 0; side < 4; side++) if (mask & (1 << side)) local |= 1 << ((side - (instance.rot & 3) + 4) & 3);
+    return { ...instance, hl: local };
+  });
+}

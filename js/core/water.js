@@ -6,7 +6,7 @@ import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt, plinthReac
 import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
-import { plotBeds } from './plots.js';
+import { serviceBeds } from './plots.js';
 import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, boostedUnits, sourceUnits, slotDemand, plotDemand, coreUnits, gravityHead, sourceLines } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
@@ -368,7 +368,7 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
   const consumerAt = new Map();
   // Joined plots share water: one consumer per bed, each plot's own use reported after
   const bedOf = new Map();
-  for (const bed of plotBeds(modules)) if (bed.length > 1) for (const instance of bed) bedOf.set(instance.id, bed);
+  for (const bed of serviceBeds(modules)) if (bed.length > 1) for (const instance of bed) bedOf.set(instance.id, bed);
   const ownDemand = (instance) => (rolesOf(instance, powered, extra).find((role) => role.kind === 'consumer') || { demand: 0 }).demand;
   for (const instance of modules) {
     if (mainOf.has(instance.id) && mainOf.get(instance.id) !== instance.id) continue;

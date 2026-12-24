@@ -136,6 +136,7 @@ function localCode(instance, index, layout, bp, axis) {
   }));
 }
 
+const BRIDGE_BED_PLOTS = ['planter', 'hydro']; // plots that split into two sides on a bridge arch; the Scrappy hydroponic from Run M8
 // Basic planters on bridge arch decks, alone or in a straight row of up to BRIDGE_RUN_MAX along the walkway
 // id to {arch, bp (walkway axis), bj (joined end bits), bw (bed width, hundredths of the arch), bq (bed code), run (ids in row order)}
 export function bridgeBeds(modules, bridges = archBridges(modules)) {
@@ -144,7 +145,7 @@ export function bridgeBeds(modules, bridges = archBridges(modules)) {
   const onArch = new Map();
   for (const [archId, status] of bridges) {
     if (!status.bridge) continue;
-    for (const id of status.tops) if ((basicPlotOf(byId.get(id)) || {}).plot === 'planter') onArch.set(id, byId.get(archId));
+    for (const id of status.tops) if (BRIDGE_BED_PLOTS.includes((basicPlotOf(byId.get(id)) || {}).plot)) onArch.set(id, byId.get(archId));
   }
   const seen = new Set();
   for (const [id, arch] of onArch) {

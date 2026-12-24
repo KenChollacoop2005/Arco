@@ -25,6 +25,9 @@ export const GROUPS = {
   rust: [0x9c4b2a, KIND_DETAIL, true],
   steelStub: [0x7b8087, KIND_DETAIL, false],
   linePipe: [0x737d82, KIND_DETAIL, true], // a bed's own pipes, the plain water line colour
+  linePipeStub: [0x737d82, KIND_DETAIL, false], // a link pipe between hydroponics, drawn only (Run M8)
+  pvc: [0xe4e1d8, KIND_DETAIL, true], // white plastic pipe and fittings (Run M8)
+  growLamp: [0xe9c4e6, KIND_DETAIL, false], // a grow light's lit face, drawn only (Run M8)
   rustStub: [0x9c4b2a, KIND_DETAIL, false],
   holeStub: [0x2b2a27, KIND_DETAIL, false], // dark back of a pipe's open end, drawn only
   printConcrete: [0xb7b3aa, KIND_CONCRETE, true, true], // the water wheel's printed body, never drawn

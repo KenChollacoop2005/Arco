@@ -2,6 +2,7 @@ import { CELL_MM, PIPE_RADIUS_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE
 import { box, prismX, prismY, prismZ, prism } from './kit.js';
 import { plotLook, plotPortSpots, bridgeBedSpan, bridgeSoilSpan, bridgeSides, bridgeSoilTop } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
+import { isPvcLook, pvcSetup, linkStubs, portSpotsOf } from './hydrolooks.js';
 
 // Basic plot bodies: one bed shape across a joined group, drawn cell by cell; the Scrappy hydroponic is a seeded vessel
 const PAVE_MM = 2.5; // paving under planters and tanks
@@ -1174,7 +1175,20 @@ export function plotBed(kit, type, seed, bed = {}) {
   if (type === 'hydro') {
     const rng = makeRng(own.wearSeed);
     kit.slab('concrete', kit.clear, 0, PAVE_MM);
-    for (const [centerX, centerY] of kit.cellCenters()) scrappyBed(kit, own, centerX, centerY, rng);
+    const pvc = isPvcLook(seed, kit.lookEra);
+    for (const [centerX, centerY] of kit.cellCenters()) {
+      if (pvc) pvcSetup(kit, type, own, [centerX, centerY], rng, SCRAPPY_FACE_MM, portSpotsOf(type));
+      else scrappyBed(kit, own, centerX, centerY, rng);
+      // Linked neighbours: a pipe and a wire into the base (Run M8)
+      if (kit.variant.hl) linkStubs(kit, kit.variant.hl, [centerX, centerY], !pvc && SCRAPPY_KINDS[makeRng(own.wearSeed).int(0, SCRAPPY_KINDS.length - 1)] === 'twin');
+    }
+    return;
+  }
+  // A lone full hydroponic may be the neat PVC table setup (Run M8)
+  if (type === 'hydrofull' && !bed.mask && bed.cell === undefined && isPvcLook(seed, kit.lookEra)) {
+    kit.slab('concrete', kit.clear, 0, PAVE_MM);
+    const rng = makeRng(own.wearSeed);
+    for (const [centerX, centerY] of kit.cellCenters()) pvcSetup(kit, type, own, [centerX, centerY], rng, frameOf(type).far, portSpotsOf(type));
     return;
   }
   const mask = bed.mask || 0;

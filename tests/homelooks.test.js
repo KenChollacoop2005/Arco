@@ -101,8 +101,9 @@ test('older look eras build the old look exactly, and each legacy card reads its
   }
 });
 
+// Ken, Run M8: the look era rose to 3 for the PVC hydroponics; new pieces still lock a made-over era
 test('new pieces lock the made-over era; tray pictures show the new look from the door side', () => {
-  assert.equal(LOOK_ERA, MAKEOVER_ERA);
+  assert.ok(LOOK_ERA >= MAKEOVER_ERA);
   for (const entry of [HOME, STUDIO]) {
     const tray = trayLook(entry.variant);
     assert.equal(legacyStyleOf(tray), null, `${entry.id}: tray shows the new look`);
@@ -112,7 +113,7 @@ test('new pieces lock the made-over era; tray pictures show the new look from th
     assert.ok(toward[0] * normal[0] + toward[1] * normal[1] > 0.3, `${entry.id}: door face toward the thumbnail camera`);
   }
   assert.equal(doorView({ ...newLook(HOME, 5), le: 1 }), null, 'legacy looks keep the usual pick');
-  assert.equal(Math.floor((LOOK_ERA * LOOK_SPAN + 5) / LOOK_SPAN), MAKEOVER_ERA);
+  assert.ok(Math.floor((LOOK_ERA * LOOK_SPAN + 5) / LOOK_SPAN) >= MAKEOVER_ERA);
 });
 
 test('made-over looks print as one watertight piece that passes the print checks', async () => {

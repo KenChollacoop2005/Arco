@@ -23,7 +23,9 @@ import { setupTagTips } from './ui/tagtips.js';
 import { createDailyClock } from './ui/dailyclock.js';
 import { createPlants } from './render/plants.js';
 import { createBedClutter } from './render/bedclutter.js';
-import { isPlot } from './core/plots.js';
+import { createHydroLights } from './render/hydrolights.js';
+import { bridgeBeds, withBridgeFields } from './core/archbridge.js';
+import { isPlot, basicPlotOf } from './core/plots.js';
 import * as THREE from '../vendor/three/three.module.min.js';
 import { setupLines } from './ui/lines.js';
 import { withCut, cutLine } from './core/wiring.js';
@@ -1332,6 +1334,16 @@ app.analysisListeners.push(() => arcology.refreshSupply());
 const plants = createPlants(view, toggles.light);
 // Props round the plot beds; the light preset draws fewer
 const bedClutter = createBedClutter(view, toggles.light);
+const hydroLights = createHydroLights(view);
+const HYDRO_PLOTS = ['hydro', 'hydrofull']; // plots that show a light when powered (Run M8)
+// Hydroponics with power, fitted as drawn; a light is visual only
+function poweredHydros(modules) {
+  const power = app.analysis && app.analysis.flows && app.analysis.flows.services ? app.analysis.flows.services.power : null;
+  if (!power || !Array.isArray(power.powered)) return [];
+  const on = new Set(power.powered);
+  const beds = bridgeBeds(modules);
+  return withLooks(modules).filter((instance) => HYDRO_PLOTS.includes((basicPlotOf(instance) || {}).plot) && on.has(instance.id)).map((instance) => withBridgeFields(instance, beds.get(instance.id)));
+}
 view.onFrame(() => plants.swaying());
 // Farming corner: the notebook opens the Field Journal, the trowel Garden mode
 const farmCorner = setupFarmCorner({ host: document.body });
@@ -1400,6 +1412,8 @@ function refreshPlants() {
   plants.setShown(!!here && app.mode !== 'drawing');
   bedClutter.set(here ? app.structure.modules : []);
   bedClutter.setShown(!!here && app.mode !== 'drawing');
+  hydroLights.set(here ? poweredHydros(app.structure.modules) : []);
+  hydroLights.setShown(!!here && app.mode !== 'drawing');
   farmCorner.setEmpty(!here || !app.structure.modules.some(isPlot));
   garden.refresh();
   view.requestRender();
@@ -1409,6 +1423,7 @@ arcology.farm.onChange(() => {
   if (!garden.active()) showInspector();
 });
 app.structureListeners.push(() => refreshPlants());
+app.analysisListeners.push(() => refreshPlants());
 // Growth moves the plants on between saves; a liked crop coming ripe scores residents again
 let ripeLikes = '';
 setInterval(() => {

@@ -12,6 +12,7 @@ import { formAmenity } from './amenityforms.js';
 import { coreLook } from './corelook.js';
 import { basicPlotOf } from './plots.js';
 import { plotBed, bridgeBed } from './plotbeds.js';
+import { bridgeHydro } from './hydrolooks.js';
 import { gardenDecor } from './gardendecor.js';
 import { newHome, newStudio, legacyStyleOf } from './homelooks.js';
 import { variedHome, variedStudio, VARIED_SHAPE } from './homevariety.js';
@@ -1273,6 +1274,11 @@ const RECIPES = {
       // On a bridge arch: two narrow beds against its railings, a walkway between
       if (kit.variant.bp && plot.plot === 'planter') {
         bridgeBed(kit, plot.plot, kit.variant.seed, kit.variant.bp - 1, kit.variant.bj || 0, kit.variant.bw, kit.variant.bq);
+        return;
+      }
+      // A Scrappy hydroponic on a bridge arch splits into two sides (Run M8)
+      if (kit.variant.bp && plot.plot === 'hydro') {
+        bridgeHydro(kit, kit.variant.seed, kit.variant.bp - 1, kit.variant.bw);
         return;
       }
       const { bm, jn, bs, bg, bz } = kit.variant;

@@ -7,10 +7,11 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, isScrappy, scrappyGroups } from './plots.js';
 import { bridgeBeds } from './archbridge.js';
 import { arraySideOf, ARRAY_SECOND_SIDES } from './salvage.js';
 import { hiddenSpots, bridgeInletSpot } from './plotbeds.js';
+import { bridgeHydroPorts } from './hydrolooks.js';
 
 export { inShape, groupAt };
 
@@ -718,7 +719,9 @@ const overlaps = (first, second) => [0, 1, 2].every((axis) => first.min[axis] <=
 
 // A plot's port on a side another plot joins: the bed runs on through it
 function joinedOver(port, instance, other) {
-  if (!joinsWith(instance, other)) return false;
+  // Scrappy hydroponics side by side link through these ports (Run M8)
+  const linked = isScrappy(instance) && isScrappy(other) && instance.z === other.z && instance.id !== other.id;
+  if (!linked && !joinsWith(instance, other)) return false;
   const [stepX, stepY] = SIDES[port.side];
   const ahead = [Math.floor(port.position[0] / CELL_MM) + stepX, Math.floor(port.position[1] / CELL_MM) + stepY];
   return instanceCells(other).some(([cellX, cellY]) => cellX === ahead[0] && cellY === ahead[1]);
@@ -780,6 +783,24 @@ function bridgeEnd(port, instance, arch) {
   return port.type === 'water-in' && (port.side & 1) === (arch.rot & 1) && offset >= BRIDGE_WALK_HALF_MM + PLOT_FITTING_HALF[0] - 1e-6;
 }
 
+// A two-sided Scrappy hydroponic's ports: its first water inlet and power feed move onto its feed box (Run M8)
+// Returns a map of port index to the port in world terms, or null for any other piece
+function bridgeHydroMoves(instance, entry) {
+  if (!entry || (basicPlotOf(instance) || {}).plot !== 'hydro') return null;
+  const spots = bridgeHydroPorts(lookOf(instance) ?? instance.seed, entry.bw, entry.bp - 1);
+  const pose = instancePose(instance);
+  const turn = { turns: pose.turns, x: 0, y: 0, z: 0 };
+  const moved = new Map();
+  for (const port of instanceMounts(instance)) {
+    const kind = port.type === 'water-in' ? 'water' : port.type === 'power' ? 'power' : null;
+    if (!kind || [...moved.values()].some((entry) => entry.type === port.type)) continue;
+    const normal = poseApply(turn, ...spots[kind].normal).map((part) => Math.round(part));
+    const side = SIDES.findIndex(([stepX, stepY]) => stepX === normal[0] && stepY === normal[1]);
+    moved.set(port.index, { ...port, position: poseApply(pose, ...spots[kind].position), normal, side });
+  }
+  return moved;
+}
+
 // Covered reasons of every plot port, and the open ones each bed shows (the Arcology's rule)
 // A bridge planter shows only an inlet on an end of its walkway, or its usual ports when every such inlet is covered
 // A row of bridge planters shares one inlet: the first open one on the row's outer ends
@@ -816,7 +837,9 @@ function plotCover(modules, boxes, byId) {
     if (ports.some((port) => bridgeEnd(port, instance, entry.arch) && !coverOf(port, instance, boxes, byId, true))) return (port) => !bridgeEnd(port, instance, entry.arch);
     return () => false;
   };
-  const beds = [...plotBeds(modules), ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance)).map((instance) => [instance])];
+  const groups = scrappyGroups(modules);
+  const grouped = new Set(groups.flat().map((instance) => instance.id));
+  const beds = [...plotBeds(modules), ...groups, ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance) && !grouped.has(instance.id)).map((instance) => [instance])];
   // Spots a shaped bed's corners leave without straight frame, as the render draws it
   const shaped = new Map(withBeds(modules).filter((instance) => instance.bs !== undefined).map((instance) => [instance.id, instance]));
   for (const bed of beds) {
@@ -826,7 +849,13 @@ function plotCover(modules, boxes, byId) {
       // A bridge planter's square end walls hide no spot
       const gone = shape && !bridges.has(instance.id) ? hiddenSpots(basicPlotOf(instance).plot, { mask: shape.bm, cell: shape.bs, group: shape.bg }) : new Set();
       const spare = unused(instance);
-      for (const port of instanceMounts(instance)) {
+      const moves = bridgeHydroMoves(instance, rows.get(instance.id));
+      for (const plain of instanceMounts(instance)) {
+        const port = moves ? moves.get(plain.index) || plain : plain;
+        if (moves && !moves.has(plain.index)) {
+          reasons.set(`${instance.id}:${port.index}`, 'spare');
+          continue;
+        }
         const reason = coverOf(port, instance, boxes, byId, true) || (gone.has(port.index) ? 'shape' : null) || (spare(port) ? 'spare' : null);
         reasons.set(`${instance.id}:${port.index}`, reason);
         if (!reason) open.push({ instance, port });
@@ -876,7 +905,9 @@ export function structureMounts(modules, boxes = worldColliders(modules), { stri
   for (const instance of modules) {
     const moved = rows.has(instance.id) ? bridgeInlets(instance, rows.get(instance.id)) : null;
     const pose = moved && moved.size > 0 ? instancePose(instance) : null;
-    for (const port of instanceMounts(instance)) {
+    const hydro = bridgeHydroMoves(instance, rows.get(instance.id));
+    for (const plain of instanceMounts(instance)) {
+      const port = (hydro && hydro.get(plain.index)) || plain;
       const reason = strict ? strictReason(port, instance, boxes, byId, plots) : coverOf(port, instance, boxes, byId, false);
       const local = pose && moved.get(port.index);
       ports.push({ ...port, ...(local ? { position: poseApply(pose, ...local) } : {}), active: !reason, reason });

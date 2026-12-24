@@ -7,7 +7,7 @@ import { lightDemand } from './lights.js';
 import { hasPump, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { splitWater, topoOrder } from './water.js';
-import { plotBeds } from './plots.js';
+import { serviceBeds } from './plots.js';
 import { makeString } from './strings.js';
 import { createHeap } from './pipes.js';
 import { wireGraph, wireSearch, wirePath, drapeRoute, layCable, cablePoints, bundleCables, cableBlocked, conduitClear, rehang } from './wires.js';
@@ -238,7 +238,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
   const nodes = [];
   // Joined plots take power as one bed: one consumer with every plot's ports and their summed demand
   const bedOf = new Map();
-  for (const bed of plotBeds(modules)) if (bed.length > 1) for (const instance of bed) bedOf.set(instance.id, bed);
+  for (const bed of serviceBeds(modules)) if (bed.length > 1) for (const instance of bed) bedOf.set(instance.id, bed);
   const ownDemand = (instance) => ((powerRole(instance, wheels, extra) || {}).kind === 'consumer' ? powerRole(instance, wheels, extra).demand : 0);
   for (const instance of modules) {
     const own = live.filter((port) => port.module === instance.id);
