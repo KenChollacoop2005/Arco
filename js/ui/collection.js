@@ -1,6 +1,7 @@
 import { rasterThumb, detailAzimuth } from '../core/thumb.js';
 import { variantKey } from '../core/grid.js';
 import { basicSourceId } from '../core/fx.js';
+import { doorView } from '../core/homelooks.js';
 import { COPY } from './copy.js';
 import { showToast } from './toast.js';
 import { download } from './exportpanel.js';
@@ -17,7 +18,7 @@ export function makeThumb(part, variant = null) {
   try {
     const { position, color } = part.geometry.attributes;
     const index = part.geometry.index.array;
-    const view = { azimuth: detailAzimuth(position.array, index, color.array) + (THUMB_TURNS_DEG[basicSourceId(variant)] || 0) };
+    const view = { azimuth: doorView(variant) ?? detailAzimuth(position.array, index, color.array) + (THUMB_TURNS_DEG[basicSourceId(variant)] || 0) };
     const pixels = rasterThumb(position.array, index, color.array, THUMB_PX, { view });
     const canvas = document.createElement('canvas');
     canvas.width = THUMB_PX;

@@ -24,6 +24,7 @@ import { rarityOf } from '../core/rarity.js';
 import { designOf } from '../core/owned.js';
 import { variantKey } from '../core/grid.js';
 import { stampLook } from '../core/basiclooks.js';
+import { trayLook } from '../core/homelooks.js';
 import { skinShows, skinProblem, wornMask, wornShape } from '../core/skinfit.js';
 import { skinBlockedFace } from '../core/frontage.js';
 import { stampPorts } from '../core/mounts.js';
@@ -303,7 +304,7 @@ export function setupArcology(app, hooks) {
     }, 0);
     return trayLeft(puzzle, modules).map((entry) => {
       const basic = basicByKey(entry.key);
-      const thumb = hooks.puzzleUi.thumbOf(entry.variant);
+      const thumb = hooks.puzzleUi.thumbOf(trayLook(entry.variant));
       const cost = costOf(entry.variant);
       const unlock = basic ? lockedUntil(basic.id) : 0;
       const refused = test ? '' : unlock > 0 ? lockText(unlock) : !canPlace(cost, spare) ? fill(COPY.arcologyNoBricks, { cost: bricksText(cost), spare: bricksText(Math.max(0, spare)) }) : '';
@@ -366,7 +367,7 @@ export function setupArcology(app, hooks) {
     } finally {
       installing = false;
     }
-    hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
+    hooks.moduleView.prepare(puzzle.tray.flatMap((entry) => [entry.variant, trayLook(entry.variant)])).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
     const stamped = eras.stamped.length > 0;
     lastSaved = pickedAt >= 0 || newPlots || checked.removed > 0 || stamped ? '' : JSON.stringify(kept);
     if ((newPlots || checked.removed > 0 || stamped) && pickedAt < 0) queueSave();
@@ -1077,7 +1078,7 @@ export function setupArcology(app, hooks) {
     const fresh = liveResidents().filter((entry) => !known.has(residentKey(entry.id))).map((entry) => ({ ...entry.record, rarity: entry.rarity, id: residentKey(entry.id), start: null, home: null }));
     const merged = [...records, ...fresh];
     hooks.puzzleUi.setWorldPuzzle(WORLD, makePuzzle(merged));
-    hooks.moduleView.prepare(puzzle.tray.map((entry) => entry.variant)).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
+    hooks.moduleView.prepare(puzzle.tray.flatMap((entry) => [entry.variant, trayLook(entry.variant)])).then(() => here() && hooks.puzzleUi.refreshTray(), () => {});
     // Scored again under the new puzzle's effects, never left on the old ones
     hooks.residents.setRecords(merged, modulesNow());
     hooks.puzzleUi.refreshTray();

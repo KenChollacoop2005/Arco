@@ -186,21 +186,4 @@ test('appending a look never changes an existing look; cisterns placed before th
   assert.equal(plan.pieces[0].look, look);
 });
 
-// Ken, Run M5: on every look the Home reads as the bigger Studio; drawn only, so prints, ports and price stay
-test('every Home look adds a floor line, a parapet cap and a door with a canopy, drawn only; the Studio stays plain', async () => {
-  const { GROUPS } = await import('../js/core/palette.js');
-  const home = basicPieces().find((entry) => entry.id === 'home');
-  const studio = basicPieces().find((entry) => entry.id === 'studio');
-  const drawnOnly = (ops) => ops.filter((op) => !op.cut && GROUPS[op.group] && !GROUPS[op.group][2]);
-  const printed = (ops) => JSON.stringify(ops.filter((op) => op.cut || (GROUPS[op.group] && GROUPS[op.group][2])));
-  for (const instance of withLooks(placed(home))) {
-    const looked = buildRecipe(instance).ops;
-    const plain = buildRecipe({ ...instance, lk: undefined, seed: instance.lk }).ops;
-    assert.equal(printed(looked), printed(plain), 'prints unchanged');
-    assert.equal(drawnOnly(looked).length - drawnOnly(plain).length, 4 * 2 + 2, 'two bands per face and the door with its canopy');
-  }
-  for (const instance of withLooks(placed(studio))) {
-    const looked = buildRecipe(instance).ops;
-    assert.equal(drawnOnly(looked).length, drawnOnly(buildRecipe({ ...instance, lk: undefined, seed: instance.lk }).ops).length, 'Studio unchanged');
-  }
-});
+// Run M7 (Ken): the M5 band and door are gone; tests/homelooks.test.js checks the made-over and legacy looks

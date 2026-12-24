@@ -10,6 +10,7 @@ const JOIN_MM = 0.25; // overlap between joined cells
 const ROUND_SIDES = 16; // default cylinder facets
 const ZONE_EDGE_MM = 1.6; // openings kept off the piers of an inset
 const MIN_LOBE_MM = 1.2; // narrowest outline step worth keeping
+export const STYLE_SALT = 0x51f15e; // seeds style choices shared across sizes
 
 // Footprints as one or two rectangles, in cells
 const RECTS = {
@@ -250,7 +251,7 @@ export function createKit(variant, clearance = CONNECTOR_CLEARANCE_MM) {
     anchors: { smoke: [], steam: [], lamps: [], outlet: [], spin: null },
     rng: makeRng(mixSeed(variant.seed >>> 0, hashString(variant.family))),
     // Style choices shared across sizes of one seed
-    styleRng: makeRng(mixSeed(variant.seed >>> 0, 0x51f15e)),
+    styleRng: makeRng(mixSeed(variant.seed >>> 0, STYLE_SALT)),
     add(group, shape, extra = null) {
       ops.push(extra ? { group, cut: false, shape, ...extra } : { group, cut: false, shape });
     },

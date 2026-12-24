@@ -13,6 +13,7 @@ import { coreLook } from './corelook.js';
 import { basicPlotOf } from './plots.js';
 import { plotBed, bridgeBed } from './plotbeds.js';
 import { gardenDecor } from './gardendecor.js';
+import { newHome, newStudio, legacyStyleOf } from './homelooks.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
@@ -48,11 +49,6 @@ const STAIR_SLITS = 3; // stair windows per bay
 const STAIR_STEP_MM = 5.5; // stair window spacing
 const STAIR_RISE_MM = 5; // stair window rise
 const STAIR_SLIT_MM = [3, 6.5, 2.4]; // stair window width, height, depth
-const HOME_LINE_MM = [12, 1.1, 0.6]; // basic Home floor line: height, band, proud
-const HOME_CAP_MM = [1.4, 0.6]; // basic Home parapet cap: band, proud
-const HOME_DOOR_MM = [2.6, 8, 3, 0.9, 1]; // basic Home door: half width, height, canopy reach, canopy thickness, canopy past the door
-const HOME_DOOR_PROUD_MM = 0.2; // basic Home door leaf out from the wall
-const HOME_DOOR_SIDE = 3; // basic Home door on the face without ports that the opening camera sees
 const STAIR_LOOKS = ['slits', 'slits', 'ribbon', 'bands', 'steps']; // window patterns a looked stair tower picks from
 const STAIR_RIBBON_MM = [3.4, 4]; // ribbon window width, gap left at top and bottom of a story
 const STAIR_BAND_MM = [4, 2.2]; // band window height, its sill share of the story in eighths
@@ -494,24 +490,10 @@ function roofGear(kit) {
 // Facades stop under a sunken roof
 const facadeTop = (kit) => (kit.roof ? kit.H - ROOF_DEPTH_MM : kit.H);
 
-// Basic Home extras, drawn only: a floor line, a parapet cap, and a door with a canopy
-function homeExtras(kit) {
-  const [lineAt, lineTall, lineOut] = HOME_LINE_MM;
-  const [capTall, capOut] = HOME_CAP_MM;
-  for (const run of kit.facades) {
-    kit.add('concreteStub', run.box(0, run.length, lineAt, lineAt + lineTall, -lineOut, SINK_MM));
-    kit.add('concreteStub', run.box(0, run.length, kit.H - capTall, kit.H, -capOut, SINK_MM));
-  }
-  const front = kit.facades.find((run) => run.side === HOME_DOOR_SIDE) || kit.facades[0];
-  if (!front) return;
-  const [doorHalf, doorTall, reach, thick, past] = HOME_DOOR_MM;
-  const middle = front.length / 2;
-  kit.add('darkStub', front.box(middle - doorHalf, middle + doorHalf, 0, doorTall, -HOME_DOOR_PROUD_MM, SINK_MM));
-  kit.add('concreteStub', front.box(middle - doorHalf - past, middle + doorHalf + past, doorTall, doorTall + thick, -reach, SINK_MM));
-}
-
-function styled(kit, types, low = 0, high = kit.H) {
+// forced: a legacy look's style, rolled over the usual draw so the rest of the look stays
+function styled(kit, types, low = 0, high = kit.H, forced = null) {
   const style = makeStyle(kit.styleRng, types ? kit.styleRng.pick(types) : undefined);
+  if (forced) style.type = forced;
   applyFacades(kit, style, low, high);
   return style;
 }
@@ -743,16 +725,18 @@ const RECIPES = {
   },
 
   housing(kit) {
+    // The Arcology's basic Home: made over from its era on, older looks kept as legacy (Run M7)
+    if (kit.basicLook && !kit.legacyStyle) return newHome(kit);
     mass(kit);
-    styled(kit, null, 0, facadeTop(kit));
+    styled(kit, null, 0, facadeTop(kit), kit.legacyStyle);
     if (kit.roof) roofGear(kit);
-    // The Arcology's basic Home reads as the fuller Studio, drawn only (Run M5)
-    if (kit.basicLook) homeExtras(kit);
   },
 
   studio(kit) {
+    if (kit.basicLook && !kit.legacyStyle) return newStudio(kit);
     mass(kit);
-    const style = makeStyle(kit.styleRng, kit.styleRng.pick(['strip', 'loggia', 'grid', 'oct']));
+    const picked = kit.styleRng.pick(['strip', 'loggia', 'grid', 'oct']);
+    const style = makeStyle(kit.styleRng, kit.legacyStyle || picked);
     if (kit.stories === 2) style.group = 2;
     applyFacades(kit, style, 0, kit.roof ? kit.H - SAW_DROP_MM - THIN_MM : kit.H);
     if (!kit.roof) return;
@@ -1509,6 +1493,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   kit.baseSeed = worn.seed;
   // Arcology basic looks only: an older group skin never draws a garden piece
   kit.basicLook = worn.lk !== undefined && !worn.wd;
+  // Basic Home and Studio: the legacy style an older look wears, null for the made-over shape
+  kit.legacyStyle = kit.basicLook ? legacyStyleOf(worn) : null;
   const body = SOURCE_BODIES[basicSourceId(worn)];
   if (!gardenDecor(kit)) (body ? SALVAGE_RECIPES[body] : RECIPES[variant.family])(kit);
   // Amenity forms only in meshes; ports read the plain body
