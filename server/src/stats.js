@@ -91,12 +91,13 @@ export function statsView(row, yesterday) {
   };
 }
 
-// Badges with the showcase first: pinned ids in order, else the newest three
+// Showcase first: picks in pick order; newest three only when none picked (Run M8)
 export function orderBadges(badges, pinned) {
   const owned = new Map(badges.map((badge) => [badge.id, badge]));
-  const pins = Array.isArray(pinned) ? pinned.filter((id) => owned.has(id)).slice(0, SHOWCASE_MAX) : [];
-  const showcase = pins.length > 0 ? pins : badges.slice(0, SHOWCASE_MAX).map((badge) => badge.id);
-  const first = showcase.map((id) => ({ ...owned.get(id), showcase: true }));
+  const picked = Array.isArray(pinned) && pinned.length > 0;
+  const pins = picked ? pinned.filter((id) => owned.has(id)).slice(0, SHOWCASE_MAX) : [];
+  const showcase = picked ? pins : badges.slice(0, SHOWCASE_MAX).map((badge) => badge.id);
+  const first = showcase.map((id, index) => ({ ...owned.get(id), showcase: true, ...(picked ? { pick: index + 1 } : {}) }));
   const rest = badges.filter((badge) => !showcase.includes(badge.id)).map((badge) => ({ ...badge, showcase: false }));
   return [...first, ...rest];
 }

@@ -8,6 +8,7 @@ import { badgeSvg, emptySlotSvg } from './badgeart.js';
 import { ruledBox, ruledRule, tickSvg, portraitFrame } from './paper.js';
 import { showToast } from './toast.js';
 import { setupBadgeViewer } from './badgeviewer.js';
+import { initialPicks, togglePick, slotOf, pickerColumns, pickerPages, PICKER_COLUMN_PX } from './showcasepick.js';
 
 const SHOWCASE_SLOTS = 3; // stamps in the sheet header
 const SHOWCASE_SIZE = 124; // header stamp size, px
@@ -240,27 +241,67 @@ export function setupProfilePage(api, { page, close }) {
     return wrap;
   }
 
-  // Showcase picker: up to three owned badges in order of ticking
+  // Showcase picker: up to three owned badges in pick order, five a column, paged when wide (Run M8)
   function showcaseTool(profile, status) {
     const wrap = node('form', 'sheet-tool showcase-tool');
     wrap.append(node('p', 'sheet-pencil', COPY.profileShowcaseHint));
-    const chosen = profile.badges.filter((badge) => badge.showcase).map((badge) => badge.id);
+    let chosen = initialPicks(profile.badges);
     const boxes = [];
-    for (const badge of profile.badges) {
-      const label = node('label', 'showcase-choice');
-      const box = node('input');
-      Object.assign(box, { type: 'checkbox', value: badge.id, checked: chosen.includes(badge.id) });
-      box.addEventListener('change', () => {
-        const index = chosen.indexOf(badge.id);
-        if (box.checked && index < 0) chosen.push(badge.id);
-        if (!box.checked && index >= 0) chosen.splice(index, 1);
-        for (const other of boxes) other.disabled = !other.checked && chosen.length >= SHOWCASE_SLOTS;
-      });
-      boxes.push(box);
-      label.append(box, badgeSvg(badge, { size: 28, key: 'pick' }), node('span', '', badge.name));
-      wrap.append(label);
-    }
-    for (const other of boxes) other.disabled = !other.checked && chosen.length >= SHOWCASE_SLOTS;
+    const marks = new Map();
+    // Each picked box shows its slot number; full slots lock the rest
+    const refresh = () => {
+      for (const box of boxes) {
+        const slot = slotOf(chosen, box.value);
+        box.checked = slot > 0;
+        box.disabled = slot === 0 && chosen.length >= SHOWCASE_SLOTS;
+        marks.get(box.value).textContent = slot > 0 ? String(slot) : '';
+      }
+    };
+    const columns = pickerColumns(profile.badges).map((group) => {
+      const column = node('div', 'showcase-column');
+      for (const badge of group) {
+        const label = node('label', 'showcase-choice');
+        const box = node('input');
+        Object.assign(box, { type: 'checkbox', value: badge.id });
+        box.addEventListener('change', () => {
+          chosen = togglePick(chosen, badge.id, SHOWCASE_SLOTS);
+          refresh();
+        });
+        boxes.push(box);
+        const mark = node('span', 'pick-box');
+        mark.setAttribute('aria-hidden', 'true');
+        marks.set(badge.id, mark);
+        label.append(box, mark, badgeSvg(badge, { size: 28, key: 'pick' }), node('span', '', badge.name));
+        column.append(label);
+      }
+      return column;
+    });
+    const track = node('div', 'showcase-columns');
+    track.append(...columns);
+    const back = makeButton('plain showcase-page', '\u2039');
+    const next = makeButton('plain showcase-page', '\u203a');
+    back.setAttribute('aria-label', COPY.profileShowcaseBack);
+    next.setAttribute('aria-label', COPY.profileShowcaseNext);
+    const pager = node('div', 'showcase-pager');
+    pager.append(back, track, next);
+    let page = 0;
+    // Pages of whole columns; arrows only when the columns do not fit
+    const layout = () => {
+      const width = track.clientWidth || 0;
+      const column = (columns[0] && columns[0].offsetWidth) || PICKER_COLUMN_PX;
+      const pages = pickerPages(columns.length, width > 0 ? Math.floor(width / column) : columns.length);
+      page = Math.min(page, pages.length - 1);
+      columns.forEach((each, index) => { each.hidden = !pages[page].includes(index); });
+      back.hidden = next.hidden = pages.length < 2;
+      back.disabled = page === 0;
+      next.disabled = page >= pages.length - 1;
+    };
+    back.addEventListener('click', () => { page -= 1; layout(); });
+    next.addEventListener('click', () => { page += 1; layout(); });
+    wrap.append(pager);
+    refresh();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(layout);
+    layout();
     if (profile.badges.length === 0) wrap.append(node('p', 'sheet-pencil', COPY.profileBadgesEmpty));
     const save = node('button', 'primary', COPY.profileSave);
     save.type = 'submit';
