@@ -2,6 +2,12 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.48 (Dec 24, 2026)
+
+- A home that spans several floors now counts as every floor it covers. A floor want is met if any of its floors meets it, and a floor hate counts only if all of its floors would. A 3 floor home on the plinth meets both "Floor 3 or higher" and "Floor 2 or lower".
+- The Hermit tower and Cartographer's summit dreams and the Hermit Saint perk use the same rule.
+- Upcoming Dailies have new pars under this rule. Past results keep their scores.
+
 ## 0.4.47 (Dec 24, 2026)
 
 - Homes and Studios placed from now on vary: different entrances, one or two floors, window styles and roofs. Saved designs keep their shape.
