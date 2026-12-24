@@ -1,4 +1,5 @@
 import { COPY } from './copy.js';
+import { happyHelp } from './happyhelp.js';
 import { HAPPY_SEGMENTS, HAPPY_SCORE_START, HAPPY_BONUS_PIPS, PERKS, EXOTIC_DREAM_RULES, OUTWARD_REACH_CELLS, AMENITY_NEAR_CELLS, LIGHT_RADIUS_CELLS, CABLE_CLUTTER_CELLS, SERVICE_CATEGORIES } from '../config.js';
 import { COMMUNITY_NEIGHBOURS, unitsText } from '../core/residents.js';
 import { happiness } from '../core/roster.js';
@@ -172,12 +173,23 @@ export function renderPerkCards(list, rows, { onPress }) {
 
 const PIP_FULL = 100; // a pip's fill, in percent
 
+// A rent line with the "?" for its happiness breakdown at its right
+function rentRow(rent, lines) {
+  const row = node('div', 'rent-row');
+  row.append(rent, happyHelp(lines));
+  return row;
+}
+
+// Gold pips past 5, only as many as the score reaches (Run M7)
+export const bonusPips = (score) => (score > HAPPY_SCORE_START ? Math.min(HAPPY_BONUS_PIPS, Math.ceil(score - HAPPY_SCORE_START)) : 0);
+
 // Happiness meter; graded: score pips, part filled, gold past 5
 export function meter(evaluation, graded = null) {
   const state = happiness(evaluation);
-  const bonus = graded && graded.score > HAPPY_SCORE_START ? HAPPY_BONUS_PIPS : 0;
+  const bonus = graded ? bonusPips(graded.score) : 0;
   const bar = node('span', `meter${state.placed ? '' : ' is-idle'}${state.happy ? ' is-happy' : ''}${graded ? ' is-score' : ''}${bonus ? ' has-bonus' : ''}`);
   bar.setAttribute('role', 'meter');
+  if (bonus) bar.style.setProperty('--pips', String(HAPPY_SCORE_START + bonus));
   bar.setAttribute('aria-valuemin', '0');
   bar.setAttribute('aria-valuemax', String(graded ? HAPPY_SCORE_START + bonus : HAPPY_SEGMENTS));
   bar.setAttribute('aria-valuenow', String(graded ? graded.score : state.segments));
@@ -225,7 +237,9 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     if (rentShown && (!meterShown || (extra && extra.rent))) {
       const rent = extra && extra.rent ? fill(COPY.residentRent, { rent: extra.rent }) : '';
       const unhoused = !rent && !meterShown && record.home === null;
-      card.append(node('span', `card-rent${unhoused ? ' is-unhoused' : ''}`, unhoused ? COPY.residentUnhoused : rent));
+      const row = node('span', `card-rent${unhoused ? ' is-unhoused' : ''}`, unhoused ? COPY.residentUnhoused : rent);
+      // The happiness breakdown behind a small "?" on the rent line
+      card.append(rent && extra.happiness ? rentRow(row, extra.happiness.lines) : row);
     }
     card.addEventListener('click', () => onPress(record));
     card.addEventListener('keydown', (event) => {
@@ -350,17 +364,14 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
   title.append(tag);
   const where = home ? `${FAMILIES[home.family].label}, ${COPY.residentLevel.toLowerCase()} ${home.z}` : COPY.residentNotPlaced;
   if (!stored) title.append(node('p', 'resident-where', where));
-  // Arcology: the score meter, its breakdown on hover and under the rent
+  // Arcology: the score meter; its breakdown behind the "?" on the rent line
   const graded = placed && extra && extra.happiness ? extra.happiness : null;
   const bar = meter(placed ? evaluation : null, graded ? graded.graded : null);
-  if (graded) bar.title = graded.lines.join('\n');
   if (!stored) title.append(bar);
   // Rent below full in the warning colour
-  if (extra && extra.rent) title.append(node('p', `resident-rent${extra.cut ? ' is-cut' : ''}`, fill(COPY.residentRent, { rent: extra.rent })));
-  if (graded) {
-    const lines = node('ul', 'happy-lines');
-    for (const line of graded.lines) lines.append(node('li', '', line));
-    title.append(lines);
+  if (extra && extra.rent) {
+    const rent = node('p', `resident-rent${extra.cut ? ' is-cut' : ''}`, fill(COPY.residentRent, { rent: extra.rent }));
+    title.append(graded ? rentRow(rent, graded.lines) : rent);
   }
   if (prefersOf(record)) title.append(preferenceLine(prefersOf(record)));
   head.append(image, title);

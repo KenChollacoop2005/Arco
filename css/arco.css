@@ -689,7 +689,7 @@ body[data-mode='arcology'] .column-right > *, body[data-mode='arcology'] .column
 /* Arcology score: pips fill by fraction, gold pips past 5 */
 .meter.is-score > span { background: linear-gradient(to right, var(--pip, var(--ink)) var(--fill), transparent var(--fill)); }
 .meter.is-score.is-happy > span:not(.is-bonus) { --pip: var(--pass); border-color: var(--pass); }
-.meter.has-bonus { grid-template-columns: repeat(8, 1fr); max-width: 180px; }
+.meter.has-bonus { grid-template-columns: repeat(var(--pips), 1fr); max-width: calc(var(--pips) * 22px + 3px); } /* only the gold pips the score reaches */
 .meter > .is-bonus { --pip: var(--rarity-legendary); border-color: var(--rarity-legendary); }
 .meter > .is-bonus:nth-child(6) { margin-left: 3px; }
 
@@ -1322,7 +1322,12 @@ body[data-mode='arcology'] :is(#buildReturn, #duplicateModule, #saveModule) { di
 .card-rent, .resident-rent { margin: 0; color: var(--ink-soft); font: 500 10px/1.3 var(--font-mono); }
 .resident-rent { font-size: 12px; }
 .resident-rent.is-cut { color: var(--warn); }
-.happy-lines { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink-soft); font: 500 11px/1.35 var(--font-mono); }
+.rent-row { display: flex; align-items: center; min-width: 0; }
+.resident-card .happy-help { width: 12px; height: 12px; margin-left: 3px; } /* inside the card's fixed rent line height */
+.resident-card .rent-row .card-rent { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* one line, so the card keeps its size */
+.happy-help { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; min-height: 0; margin-left: 5px; padding: 0; border: 1px solid var(--ink-soft); border-radius: 50%; color: var(--ink-soft); font: 600 9px/1 var(--font-mono); cursor: help; }
+.happy-help:hover, .happy-help[aria-expanded='true'] { border-color: var(--ink); color: var(--ink); }
+.happy-pop { position: fixed; z-index: 60; max-width: 280px; margin: 0; padding: 8px 10px; list-style: none; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: 500 11px/1.4 var(--font-mono); box-shadow: 2px 2px 0 var(--hairline); pointer-events: none; }
 .resident-rarity { justify-self: start; margin: 2px 0 4px; }
 .rid-perks { margin: 4px 0 0; }
 .skin-pick { display: grid; gap: 6px; margin-top: 8px; }

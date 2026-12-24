@@ -141,6 +141,9 @@ export class FakeElement {
   focus() {
     this.ownerDocument.activeElement = this;
   }
+  getBoundingClientRect() {
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
   scrollIntoView(options) {
     this.scrolledInto = options || true;
   }
@@ -206,6 +209,8 @@ export function installFakeDom({ hash = '' } = {}) {
     addEventListener: (type, handler) => (windowListeners[type] ||= []).push(handler),
     removeEventListener: (type, handler) => { windowListeners[type] = (windowListeners[type] || []).filter((entry) => entry !== handler); },
     listeners: windowListeners,
+    innerWidth: 1280,
+    innerHeight: 800,
   };
   const history = { replaceState: (state, title, url) => { location.hash = url.includes('#') ? url.slice(url.indexOf('#')) : ''; } };
   if (!globalThis.ImageData) globalThis.ImageData = class { constructor(data, width, height) { Object.assign(this, { data, width, height }); } };

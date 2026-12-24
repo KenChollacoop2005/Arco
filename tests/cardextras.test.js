@@ -291,8 +291,8 @@ test('condition text: the description alone, plus "The highlighted piece counts.
   assert.deepEqual(needs, [`${COPY.needWater}: ${COPY.traitDetails['need:water']}`]);
 });
 
-// Ken, Run T6C step 3, restated for Run M6: rarity under the name; rent below full in the warning colour with the happiness lines, never on the drawer card
-test('resident panel: a rarity tag, rent below full in the warning colour with the happiness lines; the drawer card shows only the figure', async () => {
+// Ken, Run T6C step 3, restated for Run M6 and Run M7: rarity under the name; rent below full in the warning colour; the happiness lines behind a "?" right of the rent line, on the panel and the drawer card
+test('resident panel: a rarity tag, rent below full in the warning colour, the happiness lines behind a ? beside the rent; the drawer card shows only the figure', async () => {
   const { happinessScore } = await import('../js/core/happyscore.js');
   const { happyLines } = await import('../js/ui/happylines.js');
   const ada = { ...record('o1', 'rare', 1001), wants: [{ id: 'roommate' }] };
@@ -306,14 +306,44 @@ test('resident panel: a rarity tag, rent below full in the warning colour with t
   assert.equal(tag.dataset.rarity, 'rare');
   assert.equal(tag.textContent, COPY.rarityNames.rare);
   assert.ok(body.querySelector('.resident-rent').classList.contains('is-cut'));
-  assert.deepEqual(body.querySelectorAll('.happy-lines li').map((item) => item.textContent), lines);
-  assert.equal(body.querySelector('.meter').title, lines.join('\n'), 'the same lines on hover over the meter');
+  assert.equal(body.querySelector('.happy-lines'), null, 'no list under the rent');
+  const help = body.querySelector('.rent-row .happy-help');
+  assert.ok(help, 'a ? right of the rent line');
+  assert.equal(help.parentNode.children[0], body.querySelector('.resident-rent'));
+  assert.equal(help.textContent, '?');
+  assert.equal(help.getAttribute('aria-label'), COPY.happyHelp);
+  // Hover shows the lines; leaving hides them; a tap pins them, a second tap closes
+  const popLines = () => (document.body.querySelector('.happy-pop') ? document.body.querySelector('.happy-pop').querySelectorAll('li').map((item) => item.textContent) : null);
+  help.dispatch('mouseenter');
+  assert.deepEqual(popLines(), lines);
+  help.dispatch('mouseleave');
+  assert.equal(popLines(), null);
+  help.click();
+  assert.deepEqual(popLines(), lines, 'a tap opens it');
+  help.dispatch('mouseleave');
+  assert.deepEqual(popLines(), lines, 'pinned by the tap');
+  help.click();
+  assert.equal(popLines(), null, 'a second tap closes it');
+  help.click();
+  for (const handler of document.listeners.keydown) handler({ key: 'Escape' });
+  assert.equal(popLines(), null, 'Esc closes it');
+  assert.ok(!body.querySelector('.meter').title, 'no second copy on the meter');
   const full = document.createElement('div');
   renderResidentDetail(full, record('o2', 'common', 1001), null, { portrait: () => '', nameOf: (id) => id, extra: { rent: '+8 Bricks', cut: false, happiness: null, perks: [], supply: null } });
   assert.ok(!full.querySelector('.resident-rent').classList.contains('is-cut'));
-  assert.equal(full.querySelector('.happy-lines'), null);
+  assert.equal(full.querySelector('.happy-help'), null, 'no ? without a score');
   const card = cardsOf([record('o1', 'rare', 1001)], () => ({ rent: '+10 Bricks', cut: true, perks: [] }))[0];
   assert.equal(card.querySelector('.card-rent').textContent, COPY.residentRent.replace('{rent}', '+10 Bricks'), 'the actual rent, no percent on the card');
+  const scored = cardsOf([record('o1', 'rare', 1001)], () => ({ rent: '+10 Bricks', cut: true, perks: [], happiness: { graded, paid: 85, lines } }))[0];
+  assert.equal(scored.querySelector('.card-rent').textContent, COPY.residentRent.replace('{rent}', '+10 Bricks'));
+  const cardHelp = scored.querySelector('.rent-row .happy-help');
+  assert.ok(cardHelp, 'the card has the ? too');
+  let pressed = 0;
+  scored.addEventListener('click', () => pressed++);
+  cardHelp.click();
+  assert.deepEqual(popLines(), lines);
+  assert.equal(pressed, 0, 'the ? never presses the card');
+  cardHelp.click();
 });
 
 // Ken, Run T6C: an equipped resident keeps the clothing their card shows (the Rare finish, an Exotic's design)
@@ -349,4 +379,21 @@ test('a met dream waiting for filing: Done in the game yellow, "Plan file pendin
   assert.equal(filed.querySelector('.line-pending'), null);
   assert.match(css, /\.line-pending\s*\{\s*color:\s*var\(--power\)/);
   assert.match(css, /\.chip-pending\s*\{\s*border-color:\s*var\(--power\);\s*color:\s*var\(--power\)/);
+});
+
+// Ken, Run M7: gold pips only as the score needs them, never empty extras
+test('the score meter shows gold pips only as far as the score reaches', async () => {
+  const { meter, bonusPips } = await import('../js/ui/residentview.js');
+  assert.deepEqual([4, 5, 5.5, 6, 7, 7.25, 8, 9.5].map(bonusPips), [0, 0, 1, 1, 2, 3, 3, 3]);
+  const pips = (score) => meter({ id: 'o1', home: 1001, needs: [], wants: [], hates: [], dream: null, happy: true }, { score }).children;
+  const half = pips(5.5);
+  assert.equal(half.length, 6, '5.5: one gold pip');
+  assert.ok(half[5].className.includes('is-bonus'));
+  assert.equal(half[5].style.getPropertyValue ? half[5].style.getPropertyValue('--fill') : half[5].style['--fill'], '50%', 'half filled');
+  assert.equal(pips(7).length, 7, '7: two gold pips');
+  assert.equal(pips(8).length, 8, '8: three');
+  assert.equal(pips(9.5).length, 8, 'never more than three');
+  assert.equal(pips(4.5).length, 5);
+  assert.match(css, /\.meter\.has-bonus \{ grid-template-columns: repeat\(var\(--pips\), 1fr\);/);
+  assert.match(css, /\.resident-card \.rent-row \.card-rent \{ min-width: 0; overflow: hidden; white-space: nowrap;/, 'the ? never wraps the rent line');
 });
