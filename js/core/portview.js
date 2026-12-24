@@ -5,8 +5,8 @@ import { isBasicTank } from './fx.js';
 
 export const HIDDEN_PORT_TYPES = ['line']; // decoration hooks: never shown, hovered or pressed
 
-// A port the player sees and may draw from
-export const playablePort = (port) => port.active !== false && !!stringTypeOf(port.type) && !HIDDEN_PORT_TYPES.includes(port.type);
+// A port the player sees and may draw from; a linked group's extra port only keeps an old line
+export const playablePort = (port) => port.active !== false && !port.grouped && !!stringTypeOf(port.type) && !HIDDEN_PORT_TYPES.includes(port.type);
 
 // Which port glyphs show, and in what state; ports out of view rest idle
 export function portStates(ports, view) {

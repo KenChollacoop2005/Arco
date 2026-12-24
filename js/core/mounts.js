@@ -7,7 +7,8 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, isScrappy, scrappyGroups } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, isScrappy, scrappyGroups, scrappyLinks } from './plots.js';
+import { isPvcLook } from './hydroplan.js';
 import { bridgeBeds } from './archbridge.js';
 import { arraySideOf, ARRAY_SECOND_SIDES } from './salvage.js';
 import { hiddenSpots, bridgeInletSpot } from './plotbeds.js';
@@ -801,6 +802,28 @@ function bridgeHydroMoves(instance, entry) {
   return moved;
 }
 
+export const GROUPED = 'grouped'; // a linked Scrappy group's extra port: hidden, but an old line on it still feeds the group
+
+// A lone full hydroponic of the PVC look: its tables leave every port spot in place
+const lonePvc = (instance, shape) => !shape.bm && (basicPlotOf(instance) || {}).plot === 'hydrofull' && isPvcLook(lookOf(instance) ?? instance.seed, instance.le);
+
+// A linked group's one water inlet and one power feed: from its end unit (one link, lowest id), else the next that has one
+function groupPicks(group, open, links) {
+  const degree = (instance) => [0, 1, 2, 3].filter((side) => (links.get(instance.id) || 0) & (1 << side)).length;
+  const order = [...group].sort((first, second) => (degree(first) === 1 ? 0 : 1) - (degree(second) === 1 ? 0 : 1) || first.id - second.id);
+  const picked = new Set();
+  for (const kinds of [['water-in'], ['power']]) {
+    for (const instance of order) {
+      const found = open.find((entry) => entry.instance.id === instance.id && kinds.includes(entry.port.type));
+      if (found) {
+        picked.add(`${instance.id}:${found.port.index}`);
+        break;
+      }
+    }
+  }
+  return picked;
+}
+
 // Covered reasons of every plot port, and the open ones each bed shows (the Arcology's rule)
 // A bridge planter shows only an inlet on an end of its walkway, or its usual ports when every such inlet is covered
 // A row of bridge planters shares one inlet: the first open one on the row's outer ends
@@ -838,6 +861,7 @@ function plotCover(modules, boxes, byId) {
     return () => false;
   };
   const groups = scrappyGroups(modules);
+  const linkedSet = new Set(groups);
   const grouped = new Set(groups.flat().map((instance) => instance.id));
   const beds = [...plotBeds(modules), ...groups, ...modules.filter((instance) => basicPlotOf(instance) && !joinTypeOf(instance) && !grouped.has(instance.id)).map((instance) => [instance])];
   // Spots a shaped bed's corners leave without straight frame, as the render draws it
@@ -847,7 +871,7 @@ function plotCover(modules, boxes, byId) {
     for (const instance of bed) {
       const shape = shaped.get(instance.id);
       // A bridge planter's square end walls hide no spot
-      const gone = shape && !bridges.has(instance.id) ? hiddenSpots(basicPlotOf(instance).plot, { mask: shape.bm, cell: shape.bs, group: shape.bg }) : new Set();
+      const gone = shape && !bridges.has(instance.id) && !lonePvc(instance, shape) ? hiddenSpots(basicPlotOf(instance).plot, { mask: shape.bm, cell: shape.bs, group: shape.bg }) : new Set();
       const spare = unused(instance);
       const moves = bridgeHydroMoves(instance, rows.get(instance.id));
       for (const plain of instanceMounts(instance)) {
@@ -861,7 +885,18 @@ function plotCover(modules, boxes, byId) {
         if (!reason) open.push({ instance, port });
       }
     }
-    if (open.length > 0) for (const key of bedPicks(bed, open)) shown.add(key);
+    if (open.length === 0) continue;
+    if (!linkedSet.has(bed)) {
+      for (const key of bedPicks(bed, open)) shown.add(key);
+      continue;
+    }
+    // A linked Scrappy group: one water inlet and one power feed at its end; the rest keep only old lines (Run M9B)
+    const picked = groupPicks(bed, open, scrappyLinks(bed));
+    for (const { instance, port } of open) {
+      const key = `${instance.id}:${port.index}`;
+      if (picked.has(key)) shown.add(key);
+      else reasons.set(key, GROUPED);
+    }
   }
   return { reasons, shown };
 }
@@ -910,7 +945,8 @@ export function structureMounts(modules, boxes = worldColliders(modules), { stri
       const port = (hydro && hydro.get(plain.index)) || plain;
       const reason = strict ? strictReason(port, instance, boxes, byId, plots) : coverOf(port, instance, boxes, byId, false);
       const local = pose && moved.get(port.index);
-      ports.push({ ...port, ...(local ? { position: poseApply(pose, ...local) } : {}), active: !reason, reason });
+      const grouped = reason === GROUPED;
+      ports.push({ ...port, ...(local ? { position: poseApply(pose, ...local) } : {}), active: !reason || grouped, reason, ...(grouped ? { grouped: true } : {}) });
     }
   }
   return ports;
@@ -925,7 +961,10 @@ export function coveredEnds(modules, ids) {
   const boxes = worldColliders(modules);
   const plots = plotCover(modules, boxes, byId);
   for (const instance of listed) {
-    for (const port of instanceMounts(instance)) if (strictReason(port, instance, boxes, byId, plots)) covered.add(`${instance.id}:${port.index}`);
+    for (const port of instanceMounts(instance)) {
+      const reason = strictReason(port, instance, boxes, byId, plots);
+      if (reason && reason !== GROUPED) covered.add(`${instance.id}:${port.index}`);
+    }
   }
   return covered;
 }
