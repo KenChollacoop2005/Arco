@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.46 (Dec 24, 2026)
+
+- The basic Studio and Home have new shapes in the same footprint. The Studio is a compact block with one window per face, a thin parapet and a small recessed door. The Home has a deep corner entrance with the door in its shadow, a slab lip with a shadow line on every face, wider grouped windows and a small roof hut when nothing stands on top. Ports, costs and rules are unchanged, and saved designs keep their shape.
+- Tray cards show the door side of both pieces.
+- New badge, Home Makeover. Every account that exists now gets it. New accounts get it for placing a Studio or Home while the badge is still open. Holders' pieces keep their old look and can switch between the new look and the legacy looks at any time.
+- The skin drawer shows three cards a row. Badge holders get a Legacy card that opens into Legacy 1, Legacy 2 and so on.
+- A resident's happiness breakdown now sits behind a small ? beside their rent, on drawer cards and in the resident panel. Gold pips show only as far as the score reaches.
+- Active perks has ?, + and minus buttons. The ? opens every active perk in one list, with How the Arcology works inside. Housing preference no longer shows there; it stays in the happiness breakdown.
+
 ## 0.4.45 (Dec 23, 2026)
 
 - Arcology rent now follows a happiness score instead of half rent. Each resident starts at 5, loses 1 for each unmet want or hate and gains what boosts give, such as Storyteller, Gossip or a housing preference. At 5 they pay full rent, each point under 5 takes 15% off (never below half), and points over 5 add up to 25% more. Needs still decide whether a resident pays at all.
