@@ -6,7 +6,7 @@ import { happiness } from '../core/roster.js';
 import { FAMILIES } from '../core/catalog.js';
 import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
-import { perkName, perkLine, perkDownside, perkValue } from './perktext.js';
+import { perkName, perkLine, perkDownside, perkValue, floorWords } from './perktext.js';
 import { PREFERENCE_PERK } from '../core/perkeffects.js';
 import { pickCounts } from './plural.js';
 
@@ -32,7 +32,7 @@ const ICON_PATHS = {
 
 // Perks of a record away from the Arcology: rolled, never at work
 const restingPerks = (record) => (record.perks && Array.isArray(record.perks.perks) ? record.perks.perks.map((perk) => ({ id: perk.id, values: perk.values, active: false, reason: 'outside' })) : []);
-export const perkReason = (perk) => COPY.perkReasons[perk.reason] || perk.reason || '';
+export const perkReason = (perk) => floorWords('perkReasons')[perk.reason] || perk.reason || '';
 // Short label of a perk symbol: name and whether it is at work
 // Tier of a perk, for its symbol's colour
 export const perkTier = (perk) => (PERKS[perk.id] && PERKS[perk.id].tier) || 'general';
@@ -79,7 +79,7 @@ export function traitText(kind, trait, nameOf = (id) => id) {
 // Longer description of a need, want, hate or dream, with no status: what counts and how it is measured
 export function traitDetail(kind, trait, nameOf = (id) => id) {
   if (trait.perk) return '';
-  const template = COPY.traitDetails[traitKey(kind, trait)];
+  const template = floorWords('traitDetails')[traitKey(kind, trait)];
   return template ? fillTrait(template, trait, nameOf) : '';
 }
 

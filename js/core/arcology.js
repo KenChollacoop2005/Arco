@@ -215,10 +215,10 @@ export function planServiceRent(plan, groups, deployed, supplied = () => false) 
 export const workingAmenities = (services, supplied) => Object.entries(services.amenities).filter(([id, entry]) => supplyNeeds(entry.family, entry.extra).length > 0 && supplyNeeds(entry.family, entry.extra).every((need) => supplied(Number(id), need))).map(([id]) => Number(id));
 
 // Effects of a plan from its deployed residents: by key {rarity, perks, notice, wants}
-export function planEffects(plan, groups, residents, previous = {}, { unlimited = false } = {}) {
+export function planEffects(plan, groups, residents, previous = {}, { unlimited = false, floorRule } = {}) {
   const modules = planModules(plan, groups);
   const list = Object.entries(plan.residents).filter(([key]) => residents[key] && residents[key].status !== 'former').map(([key, home]) => ({ key, home, rarity: residents[key].rarity, perks: residents[key].perks || null, notice: !!residents[key].notice, wants: residents[key].wants || [], hates: residents[key].hates || [] }));
-  return computeEffects({ modules, residents: list, info: pieceInfo(plan, groups), previous, arcology: true, unlimited });
+  return computeEffects({ modules, residents: list, info: pieceInfo(plan, groups), previous, arcology: true, unlimited, floorRule });
 }
 
 // A worn design: the piece keeps its seed, so ports and function stay; sk is the look, the mask the accepting faces
@@ -344,8 +344,9 @@ export function effectsSpec(groups, owned = {}, wantsMet = []) {
 
 // Scoring stand-in for the shared puzzle rules: no site, the owned and basic pieces as the tray, drawn lines only
 // core: the Core's cell; it is the one site piece, an anchor the player cannot move
-export function arcologyPuzzle({ seed, groups, residents, effects = null, core = ARCOLOGY_CORE.cell }) {
+export function arcologyPuzzle({ seed, groups, residents, effects = null, core = ARCOLOGY_CORE.cell, floorRule = null }) {
   return {
+    ...(floorRule ? { floorRule } : {}),
     ...(effects ? { effects } : {}),
     id: 'arcology',
     seed: arcologySeedText(seed),
@@ -431,7 +432,7 @@ export function cleanPlan(raw) {
 // served: keys whose water and power are met, the only ones paying rent; none given counts every resident
 // dreamed: keys whose dream is met, who pay the dream bonus too
 // working: piece ids whose water and power came in through their ports, for service rent
-export function planProblems(plan, { groups, residents, previous = {}, served = null, dreamed = null, working = null }) {
+export function planProblems(plan, { groups, residents, previous = {}, served = null, dreamed = null, working = null, floorRule }) {
   const problems = [];
   const left = new Map(groups.map((group) => [group.key, group.copies]));
   const variants = new Map([...groups.map((group) => [group.key, group.variant]), ...basicPieces().map((entry) => [entry.key, entry.variant])]);
@@ -463,7 +464,7 @@ export function planProblems(plan, { groups, residents, previous = {}, served = 
     room.get(home).rarities.push(owned.rarity);
     deployed.push(key);
   }
-  const effects = planEffects({ ...plan, residents: Object.fromEntries(deployed.map((key) => [key, plan.residents[key]])) }, groups, residents, previous);
+  const effects = planEffects({ ...plan, residents: Object.fromEntries(deployed.map((key) => [key, plan.residents[key]])) }, groups, residents, previous, { floorRule });
   // Wards and packed rooms add room; wards take Commons only
   for (const [home, { variant, rarities }] of room) if (!homeFits({ ...variant, id: home }, rarities, effects.homes)) problems.push('home-full');
   const bricks = bricksBreakdown(plan.pieces, groups, effects);

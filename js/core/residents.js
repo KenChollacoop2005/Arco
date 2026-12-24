@@ -5,7 +5,7 @@ import {
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS, SERVICE_CATEGORIES,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
-  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN,
+  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN, OLD_FLOOR_UNTIL,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -65,9 +65,14 @@ export const topFloorOf = (instance) => instance.z + instance.h - 1 + FIRST_FLOO
 export const floorsOf = (members) => Math.max(...members.map(topFloorOf));
 // Every floor a home covers, lowest first
 export const floorsCovered = (instance) => Array.from({ length: Math.max(1, instance.h || 1) }, (unused, index) => floorOf(instance) + index);
-// Floor rule: a want passes on any covered floor, a hate needs every one
-export const floorRule = (instance, test, every = false) => (every ? floorsCovered(instance).every(test) : floorsCovered(instance).some(test));
-export const coversFloor = (instance, floor) => floorRule(instance, (covered) => covered === floor);
+// Floor rules: every covered floor (Run M9), or the lowest floor only (before)
+export const FLOOR_RULES = { covered: 'covered', lowest: 'lowest' };
+// Rule for a day: an old-rule account keeps the lowest floor before OLD_FLOOR_UNTIL
+export const floorRuleOn = (oldFloor, day) => (oldFloor && typeof day === 'string' && day < OLD_FLOOR_UNTIL ? FLOOR_RULES.lowest : FLOOR_RULES.covered);
+const judgedFloors = (instance, mode) => (mode === FLOOR_RULES.lowest ? [floorOf(instance)] : floorsCovered(instance));
+// Floor rule: a want passes on any judged floor, a hate needs every one
+export const floorRule = (instance, test, every = false, mode = FLOOR_RULES.covered) => (every ? judgedFloors(instance, mode).every(test) : judgedFloors(instance, mode).some(test));
+export const coversFloor = (instance, floor, mode = FLOOR_RULES.covered) => floorRule(instance, (covered) => covered === floor, false, mode);
 
 // Old trait records: 0-based story and mass stories, now floors
 export function migrateTrait(trait) {
@@ -187,8 +192,8 @@ const byKind = (resident) => (resident.start === null || resident.start === unde
 
 // Trait table: roll(rng, setup) gives parameters, test(ctx, home, resident, trait) gives met and a reason code
 export const WANTS = {
-  high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor >= trait.floor), 'high-enough', 'too-low') },
-  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor <= trait.floor), 'low-enough', 'too-high') },
+  high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor >= trait.floor, false, ctx.floorMode), 'high-enough', 'too-low') },
+  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor <= trait.floor, false, ctx.floorMode), 'low-enough', 'too-high') },
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
   calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!industryWithin(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
   amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, (steps) => (steps === Infinity ? 'amenity-unreachable' : 'amenity-far')) },
@@ -211,8 +216,8 @@ export const HATES = {
   industry: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(industryWithin(ctx, home, [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])], trait.cells), 'industry-or-smoke-near', 'clear-air') },
   noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => !(ctx.hushed && ctx.hushed.has(id)) && isNoisy(ctx.byId.get(id))), 'noisy-room-adjacent', 'quiet') },
   disposal: { roll: (rng) => ({ cells: rng.int(...DISPOSAL_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, ['disposal'], trait.cells), 'disposal-near', 'no-disposal-near') },
-  heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor > trait.floor, true), 'too-high', 'low-enough') },
-  ground: { test: (ctx, home) => verdict(floorRule(home, (floor) => floor === FIRST_FLOOR, true), 'ground-floor', 'off-the-ground') },
+  heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor > trait.floor, true, ctx.floorMode), 'too-high', 'low-enough') },
+  ground: { test: (ctx, home) => verdict(floorRule(home, (floor) => floor === FIRST_FLOOR, true, ctx.floorMode), 'ground-floor', 'off-the-ground') },
   stairs: { test: (ctx, home) => verdict(!walkOf(ctx, home).stepFree, 'stairs-only', 'step-free') },
   walk: { roll: (rng) => ({ steps: rng.int(...LONG_WALK_STEPS) }), test: (ctx, home, resident, trait) => verdict(walkOf(ctx, home).plinthSteps > trait.steps, 'long-walk', 'short-walk') },
   dark: { test: (ctx, home) => verdict(!litHome(ctx, home), 'dark-outside', 'lit-outside') },
@@ -261,7 +266,7 @@ export const EXOTIC_DREAMS = {
   mentorschool: (ctx, home) => familyNear(ctx, home, ['school'], rule('mentorschool').school).length > 0 && familyNear(ctx, home, ['lookout'], rule('mentorschool').lookout).length > 0,
   collectorrarities: (ctx, home) => new Set(ctx.modules.filter((other) => other.id !== home.id && ctx.specialRarity.has(other.id) && cellDistance(home, other) <= rule('collectorrarities').cells).map((other) => ctx.specialRarity.get(other.id))).size >= rule('collectorrarities').rarities,
   collectorfamilies: (ctx, home) => amenityFamiliesNear(ctx, home, rule('collectorfamilies').cells).size >= rule('collectorfamilies').families,
-  hermittower: (ctx, home, resident) => floorRule(home, (floor) => floor >= rule('hermittower').floor && aloneOnFloor(ctx, resident, floor)) && familyNear(ctx, home, ['shrine'], rule('hermittower').shrine).length > 0,
+  hermittower: (ctx, home, resident) => floorRule(home, (floor) => floor >= rule('hermittower').floor && aloneOnFloor(ctx, resident, floor), false, ctx.floorMode) && familyNear(ctx, home, ['shrine'], rule('hermittower').shrine).length > 0,
   hermitretreat: (ctx, home, resident) => penthouse(ctx, home) && foodNear(ctx, home, rule('hermitretreat').farm) >= FARM_WANT_FOOD - 1e-9 && residentsNear(ctx, home, resident, rule('hermitretreat').alone) === 0,
   alchemistsprings: (ctx, home) => new Set(familyNear(ctx, home, DREAM_WATER_FAMILIES, rule('alchemistsprings').cells).map((other) => other.family)).size >= rule('alchemistsprings').sources && foodNear(ctx, home, rule('alchemistsprings').cells) >= FARM_WANT_FOOD - 1e-9,
   alchemistbaths: (ctx, home) => familyNear(ctx, home, ['bathhouse'], rule('alchemistbaths').bathhouse).length > 0 && familyNear(ctx, home, ['well'], rule('alchemistbaths').well).length > 0,
@@ -270,11 +275,11 @@ export const EXOTIC_DREAMS = {
   ratundercroft: (ctx, home) => {
     const entry = ctx.analysis.modules[home.id];
     const shacksBy = !!entry && [...entry.side, ...entry.above].some((id) => (ctx.byId.get(id) || {}).family === 'shacks');
-    return coversFloor(home, FIRST_FLOOR) && shacksBy && !ctx.modules.some((other) => other.id !== home.id && FAMILIES[other.family].amenity && cellDistance(home, other) <= rule('ratundercroft').amenity);
+    return coversFloor(home, FIRST_FLOOR, ctx.floorMode) && shacksBy && !ctx.modules.some((other) => other.id !== home.id && FAMILIES[other.family].amenity && cellDistance(home, other) <= rule('ratundercroft').amenity);
   },
   ratshanties: (ctx, home) => ctx.modules.filter((other) => other.family === 'shacks' && (other.id === home.id || cellDistance(home, other) <= rule('ratshanties').cells)).length >= rule('ratshanties').shacks,
   cartovista: (ctx, home) => familyNear(ctx, home, ['lookout'], rule('cartovista').lookout).length > 0 && outwardFor(ctx, home, rule('cartovista').reach),
-  cartosummit: (ctx, home) => penthouse(ctx, home) && floorRule(home, (floor) => floor >= rule('cartosummit').floor),
+  cartosummit: (ctx, home) => penthouse(ctx, home) && floorRule(home, (floor) => floor >= rule('cartosummit').floor, false, ctx.floorMode),
 };
 for (const [id, test] of Object.entries(EXOTIC_DREAMS)) DREAMS[id] = { exotic: true, test: (ctx, home, resident) => dreamVerdict(test(ctx, home, resident)) };
 
@@ -558,8 +563,9 @@ function ignoreHates(hates, count) {
 // results: {services, analysis, walking, lights} for the structure; assignments: {residentId: homeId or null}
 // effects: perks and amenity functions (Arcology and Infinite), or null for the Daily
 // needShare: basic needs leave extra wants out (the Arcology, Infinite and newer Dailies)
-export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects, glareSight = true, cableClutter = true } = {}) {
+export function evaluateResidents(modules, results, residents, assignments, effects = null, { needShare = !!effects, glareSight = true, cableClutter = true, floorRule: floorMode = FLOOR_RULES.covered } = {}) {
   const ctx = evaluationContext(modules, results, assignments);
+  ctx.floorMode = floorMode;
   ctx.glareSight = glareSight;
   ctx.cableClutter = cableClutter;
   ctx.sunlit = new Set(effects ? effects.sunlit : []);

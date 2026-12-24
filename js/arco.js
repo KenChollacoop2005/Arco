@@ -92,7 +92,8 @@ import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
 import { oldPowerFor } from './core/puzzle.js';
 import { unitScaleFor, NO_SCALE } from './core/units.js';
-import { residentExtras } from './core/residents.js';
+import { residentExtras, floorRuleOn, FLOOR_RULES } from './core/residents.js';
+import { useOldFloorWords } from './ui/perktext.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
 import { createApi } from './ui/api.js';
@@ -754,7 +755,18 @@ app.structureListeners.push(() => refreshParticles());
 // Residents: pins and scores from their own worker
 const residentMarks = createResidentMarks(view, reducedMotion);
 const traitHighlight = createHighlight(view);
-const scorer = createWorkerClient(new URL('./workers/analysis.worker.js', import.meta.url));
+const scoreWorker = createWorkerClient(new URL('./workers/analysis.worker.js', import.meta.url));
+// Floor rule of the signed-in account for a day; old-rule wording follows it
+let floorUser = null;
+const floorRuleFor = (day) => floorRuleOn(!!(floorUser && floorUser.oldFloor), typeof day === 'string' ? day : easternDate());
+const floorRuled = (message) => {
+  const rule = message.puzzle ? message.puzzle.floorRule || floorRuleFor(message.puzzle.date) : floorRuleFor(null);
+  useOldFloorWords(rule === FLOOR_RULES.lowest);
+  if (rule !== FLOOR_RULES.lowest) return message;
+  return message.puzzle ? { ...message, puzzle: { ...message.puzzle, floorRule: rule } } : { ...message, floorRule: rule };
+};
+// Every score request carries the account's floor rule
+const scorer = { ...scoreWorker, call: (message, onPart) => scoreWorker.call(floorRuled(message), onPart) };
 // In a puzzle the shared puzzle rules score the layout, ids mapped both ways
 async function scoreResidents(payload) {
   const puzzle = app.puzzle;
@@ -1191,6 +1203,12 @@ function puzzleStats(game) {
 
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
+floorUser = api.user();
+useOldFloorWords(floorRuleFor(null) === FLOOR_RULES.lowest);
+api.onChange((user) => {
+  floorUser = user;
+  useOldFloorWords(floorRuleFor(null) === FLOOR_RULES.lowest);
+});
 const controlsSetting = createControlsSetting(api);
 setupScreenControls(app, rig, controlsSetting);
 // Animation replays: fake data only, so the reward and ownership endpoints are cut off here

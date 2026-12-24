@@ -1,6 +1,7 @@
 import { PIECE_ID_BASE, RENT_FULL_PERCENT, RESIDENT_RARITIES, ARCOLOGY_CORE, ARCOLOGY_PLAN_PORTS, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_TRAY_ORDER, PLOT_TYPES, ARCOLOGY_BASIC, GARDEN_TICK_MS, ARCOLOGY_BASIC_COUNT, DELIVERY_FAMILIES, SERVICE_CATEGORIES } from '../config.js';
 import { residentCapacity, FAMILIES } from '../core/catalog.js';
-import { unitsText } from '../core/residents.js';
+import { unitsText, floorRuleOn } from '../core/residents.js';
+import { easternDate } from '../core/daily.js';
 import { needsPorts } from '../core/portmigrate.js';
 import { COPY } from './copy.js';
 import { confirmAt } from './confirm.js';
@@ -132,11 +133,13 @@ export function setupArcology(app, hooks) {
   // Owned residents as the effects read them: rarity, perks, notice, wants
   const ownedSpec = () => Object.fromEntries(liveResidents().map((entry) => [residentKey(entry.id), { rarity: entry.rarity, perks: entry.perks || null, notice: !!entry.notice, status: entry.status, wants: entry.record.wants || [], hates: entry.record.hates || [] }]));
   const previousFacts = () => Object.fromEntries(((data && data.arcology.wantsMet) || []).map((key) => [key, { wants: true }]));
+  // The account's floor rule today, as the Worker's filing check uses it
+  const floorNow = () => floorRuleOn(!!(hooks.api.user() && hooks.api.user().oldFloor), easternDate());
   // Perk effects of the plan on show (or with records moved), keyed by plan ids, with the id maps
   function effectsFor(records = hooks.residents.list()) {
     const { layout, toLayout, fromLayout } = layoutOf(modulesNow(), assignmentsOf(records), [], null);
     const plan = { pieces: layout.pieces, residents: Object.fromEntries(Object.entries(layout.residents).filter(([, home]) => home !== null)), core: coreCell };
-    return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts(), { unlimited: !!test && test.unlimited }) };
+    return { plan, toLayout, fromLayout, effects: planEffects(plan, groups, ownedSpec(), previousFacts(), { unlimited: !!test && test.unlimited, floorRule: floorNow() }) };
   }
   // Only residents with water and power met at home pay rent, filed or not
   const served = (record) => servedBy(hooks.residents.evaluation(record.id));
@@ -229,8 +232,8 @@ export function setupArcology(app, hooks) {
     const plan = cleanPlan(data.arcology.draft || data.arcology.filed);
     const entry = residentByKey(key);
     if (!plan || !entry || plan.residents[key] === undefined || plan.residents[key] === null) return null;
-    const text = JSON.stringify(plan);
-    if (storedPerks.text !== text) storedPerks = { text, effects: planEffects(plan, ownedGroups(data.pieces, plan.skins || {}, designs()), ownedSpec(), previousFacts()) };
+    const text = JSON.stringify(plan) + floorNow();
+    if (storedPerks.text !== text) storedPerks = { text, effects: planEffects(plan, ownedGroups(data.pieces, plan.skins || {}, designs()), ownedSpec(), previousFacts(), { floorRule: floorNow() }) };
     const live = storedPerks.effects.perks.filter((perk) => perk.key === key);
     const perks = ((entry.perks && entry.perks.perks) || []).map((perk) => {
       const shown = live.find((item) => item.id === perk.id);
@@ -276,7 +279,7 @@ export function setupArcology(app, hooks) {
     // The test page offers every owned piece without limit
     if (test) groups = groups.map((group) => ({ ...group, copies: ARCOLOGY_BASIC_COUNT }));
     const effects = { ...effectsSpec(groups, ownedSpec(), data.arcology.wantsMet || []), ...(test && test.unlimited ? { unlimited: true } : {}) };
-    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects, core: coreCell });
+    puzzle = arcologyPuzzle({ seed: data.arcology.seed, groups, residents: records.map((record) => ({ ...record, home: undefined })), effects, core: coreCell, floorRule: floorNow() });
     return puzzle;
   }
 
@@ -761,7 +764,7 @@ export function setupArcology(app, hooks) {
     }));
     const dreamed = new Set(report.evaluations.filter((evaluation) => evaluation.dream && evaluation.dream.met).map((evaluation) => evaluation.id));
     const { working } = servicesFor();
-    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)), dreamed, working: new Set(working) });
+    const local = planProblems(plan, { groups, residents: people, previous: previousFacts(), served: new Set(report.evaluations.filter(servedBy).map((evaluation) => evaluation.id)), dreamed, working: new Set(working), floorRule: floorNow() });
     if (local.problems.length > 0) {
       say(COPY.arcologyErrors[local.problems[0]] || local.problems[0]);
       return;

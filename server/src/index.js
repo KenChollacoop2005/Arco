@@ -21,7 +21,8 @@ import { lightProblems } from './checks.js';
 import { planSync, itemView, SYNCED_ROW_SQL } from './sync.js';
 import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, showcaseBadges, avatarOf, badgeStyle, boardView, releaseOpen, GRANT_BADGE_SQL, badgeAllowed } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
-import { PUZZLE_BASE_HEADER } from '../../js/config.js';
+import { PUZZLE_BASE_HEADER, OLD_FLOOR_SETTING } from '../../js/config.js';
+import { floorRuleOn } from '../../js/core/residents.js';
 import { usernameProblem, usernameKey } from '../../js/core/username.js';
 import { cleanChoice, needsSignature } from '../../js/core/playersign.js';
 import { easternDate, dailyId, parsePuzzle, rankedDailyDate, easternMidnightAfter } from '../../js/core/daily.js';
@@ -70,7 +71,13 @@ function pepperOf(env) {
 }
 
 // Public view of a user row
-const userView = (row) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen, settings: settingsOf(row.settings), signature: row.signature ? JSON.parse(row.signature) : null, signPrompt: needsSignature(row) });
+// Accounts on the old floor rule: Worker setting of player ids; floorRuleOn ends it at OLD_FLOOR_UNTIL
+export const oldFloorIds = (env) => new Set(String(env[OLD_FLOOR_SETTING] ?? '').split(/[\s,]+/).map(parsePlayerId).filter(Number.isInteger));
+export const oldFloorListed = (env, userId) => oldFloorIds(env).has(userId);
+// Floor rule for an account's Arcology today
+export const arcologyFloorRule = (env, userId) => floorRuleOn(oldFloorListed(env, userId), today(env));
+
+const userView = (row, env = {}) => ({ id: row.id, playerId: formatPlayerId(row.id), username: row.username, avatar: row.avatar ? JSON.parse(row.avatar) : null, created: row.created, renameAfter: row.username_changed ? row.username_changed + RENAME_WAIT_MS : 0, hasRecovery: !!row.recovery_hash, tutorialSeen: !!row.tutorial_seen, settings: settingsOf(row.settings), signature: row.signature ? JSON.parse(row.signature) : null, signPrompt: needsSignature(row), oldFloor: oldFloorListed(env, row.id) });
 
 // Ticket to make a first recovery code
 const recoveryOffer = async (row, pepper) => (row.recovery_hash ? {} : { recoveryTicket: await passwordTicket(row, Date.now() + PASSWORD_TICKET_MS, pepper) });
@@ -143,7 +150,7 @@ async function signUp(request, env) {
   // Players who join in the release window get the Groundbreaker badge
   if (releaseOpen(env.TEST_RELEASE_UNTIL ?? RELEASE_BADGE_UNTIL, today(env)) && badgeAllowed(RELEASE_BADGE, row.id)) await env.DB.prepare(GRANT_BADGE_SQL).bind(row.id, nowOf(env).getTime(), RELEASE_BADGE).run();
   await pruneLimits(env.DB);
-  return { status: 201, body: { ...(await startSession(env, row.id)), user: userView(row), ...(await recoveryOffer(row, pepper)) } };
+  return { status: 201, body: { ...(await startSession(env, row.id)), user: userView(row, env), ...(await recoveryOffer(row, pepper)) } };
 }
 
 async function signIn(request, env) {
@@ -154,7 +161,7 @@ async function signIn(request, env) {
   const row = usernameProblem(username) ? null : await env.DB.prepare('SELECT * FROM users WHERE username_key = ?1').bind(usernameKey(username)).first();
   const ok = await checkPassword(password.slice(0, PASSWORD_MAX), row ? row.salt : DUMMY_SALT, row ? row.password_hash : DUMMY_HASH, pepper);
   if (!row || !ok) throw new Refusal(401, 'wrong-login');
-  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(row), ...(await recoveryOffer(row, pepper)) } };
+  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(row, env), ...(await recoveryOffer(row, pepper)) } };
 }
 
 // New recovery code for a password ticket, stored hashed
@@ -200,7 +207,7 @@ async function recoverAccount(request, env) {
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(row.id),
   ]);
   const fresh = { ...row, salt, password_hash: hash, recovery_salt: null, recovery_hash: null };
-  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(fresh), ...(await recoveryOffer(fresh, pepper)) } };
+  return { status: 200, body: { ...(await startSession(env, row.id)), user: userView(fresh, env), ...(await recoveryOffer(fresh, pepper)) } };
 }
 
 async function signOut(request, env) {
@@ -224,7 +231,7 @@ async function changeUsername(request, env) {
   } catch {
     throw new Refusal(409, 'username-taken');
   }
-  return { status: 200, body: { user: userView(row) } };
+  return { status: 200, body: { user: userView(row, env) } };
 }
 
 // Password change step one: buys a ticket
@@ -290,7 +297,7 @@ async function saveSettings(request, env) {
   const current = await env.DB.prepare('SELECT settings FROM users WHERE id = ?1').bind(user.id).first();
   const next = { ...settingsOf(current && current.settings), ...settings };
   const row = await env.DB.prepare('UPDATE users SET settings = ?1 WHERE id = ?2 RETURNING *').bind(JSON.stringify(next), user.id).first();
-  return { status: 200, body: { user: userView(row) } };
+  return { status: 200, body: { user: userView(row, env) } };
 }
 
 // The player's signature, picked once and kept for good
@@ -302,13 +309,13 @@ async function saveSignature(request, env) {
   if (!needsSignature(user)) return { status: 409, body: { error: 'signature-kept' } };
   const row = await env.DB.prepare('UPDATE users SET signature = ?1 WHERE id = ?2 AND signature IS NULL RETURNING *').bind(JSON.stringify(choice), user.id).first();
   if (!row) return { status: 409, body: { error: 'signature-kept' } };
-  return { status: 200, body: { user: userView(row) } };
+  return { status: 200, body: { user: userView(row, env) } };
 }
 
 async function tutorialSeen(request, env) {
   const user = await needUser(request, env);
   const row = await env.DB.prepare('UPDATE users SET tutorial_seen = 1 WHERE id = ?1 RETURNING *').bind(user.id).first();
-  return { status: 200, body: { user: userView(row) } };
+  return { status: 200, body: { user: userView(row, env) } };
 }
 
 // A bug report, idea or error report; signed in or not, rate limited per address
@@ -373,7 +380,7 @@ async function submit(request, env) {
   ]);
   const skinIds = skinIdsOf(arcologyRow.results[0]);
   const designRows = skinIds.length > 0 ? (await env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(skinIds)).all()).results : [];
-  const luck = arcologyLuck(arcologyRow.results[0], arcologyResidents.results, arcologyPieces.results, designsOf(designRows), now.getTime());
+  const luck = arcologyLuck(arcologyRow.results[0], arcologyResidents.results, arcologyPieces.results, designsOf(designRows), now.getTime(), arcologyFloorRule(env, user.id));
   const rolls = rollRewards({ residents: puzzle.residents, happiness: cleanHappy, percent, seed, luck });
   const expires = easternMidnightAfter(now);
   // Result, stats row and reward in one batch, so all land or none
@@ -839,7 +846,7 @@ async function filePlans(request, env) {
   const dreamed = new Set(Object.entries(claims).filter(([, fact]) => fact && fact.dream === true).map(([key]) => key));
   // Service rent only from amenities the browser found supplied through their ports; the rest is checked here
   const working = new Set((Array.isArray(body.working) ? body.working : []).filter(Number.isInteger));
-  const checked = planProblems(plan, { ...context, served, dreamed, working });
+  const checked = planProblems(plan, { ...context, served, dreamed, working, floorRule: arcologyFloorRule(env, user.id) });
   if (checked.problems.length > 0) throw new Refusal(400, checked.problems[0]);
   const facts = Object.fromEntries(checked.deployed.map((key) => [key, cleanFacts(claims[key])]));
   if (Object.values(facts).some((entry) => !entry)) throw new Refusal(400, 'bad-facts');
@@ -906,7 +913,7 @@ const ROUTES = {
   'GET /friends': friendsList,
   'POST /friends/add': addFriend,
   'POST /friends/remove': removeFriend,
-  'GET /me': async (request, env) => ({ status: 200, body: { user: userView(await needUser(request, env)) } }),
+  'GET /me': async (request, env) => ({ status: 200, body: { user: userView(await needUser(request, env), env) } }),
   'POST /submit': submit,
   'GET /leaderboard': leaderboard,
   'GET /health': async () => ({ status: 200, body: { ok: true } }),

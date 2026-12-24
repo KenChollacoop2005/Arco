@@ -13,7 +13,11 @@ export const perkName = (id) => COPY.perkNameOf[id] || id;
 // Upside line with its values filled in
 export const perkLine = (id, values, rarity) => fill(COPY.perkUp[id] || '', Object.fromEntries(Object.entries({ ...perkExtras(id, values || {}, rarity), ...(values || {}) }).map(([stat, value]) => [stat, numberText(value)])));
 
-export const perkDownside = (id) => COPY.perkDown[id] || '';
+// Wording for the old floor rule while the signed-in account is on it
+let oldFloorWords = false;
+export const useOldFloorWords = (on) => { oldFloorWords = !!on; };
+export const floorWords = (section) => (oldFloorWords ? { ...COPY[section], ...COPY.floorOld[section] } : COPY[section]);
+export const perkDownside = (id) => floorWords('perkDown')[id] || '';
 
 // Short value of a perk for one line, from its first upside with a label, or empty
 export function perkValue(id, values) {

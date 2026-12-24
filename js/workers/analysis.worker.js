@@ -7,6 +7,7 @@ import { particleEmitters } from '../core/emitters.js';
 import { residentExtras, structureResults, evaluateResidents } from '../core/residents.js';
 import { scoreLayout } from '../core/scoring.js';
 import { playScore, submissionOf } from '../core/puzzleplay.js';
+import { floorRuleOf } from '../core/puzzle.js';
 import { attachFx } from '../core/fx.js';
 import { mergeExtra } from '../core/perkeffects.js';
 import { serviceBase } from '../core/wiring.js';
@@ -25,7 +26,8 @@ let playCache = { id: null, entries: new Map() };
 
 // Puzzle play scores share one cache per puzzle
 function puzzleReport({ puzzle, layout, preview }) {
-  if (playCache.id !== puzzle.id || playCache.entries.size > PLAY_CACHE_MAX) playCache = { id: puzzle.id, entries: new Map() };
+  const cacheId = `${puzzle.id}:${floorRuleOf(puzzle)}`;
+  if (playCache.id !== cacheId || playCache.entries.size > PLAY_CACHE_MAX) playCache = { id: cacheId, entries: new Map() };
   return playScore(puzzle, layout, { preview, cache: playCache.entries });
 }
 
@@ -33,11 +35,11 @@ function puzzleReport({ puzzle, layout, preview }) {
 const portView = (port) => ({ module: port.module, index: port.index, type: port.type, capacity: port.capacity, position: port.position, normal: port.normal, ...(port.relay ? { relay: true } : {}), ...(port.pass ? { pass: true } : {}), ...(port.roof ? { roof: true } : {}), ...(port.extra ? { extra: true } : {}) });
 
 // Residents scored on a structure; previews give raw points per candidate home for one resident
-function residentReport({ modules, seed, residents, assignments, preview, wiring = null }) {
+function residentReport({ modules, seed, residents, assignments, preview, wiring = null, floorRule }) {
   const structure = baseOf(modules);
   const score = (given, cached) => {
     const results = cached || structureResults(modules, seed, residentExtras(residents, given), { wiring, base: structure });
-    const evaluations = evaluateResidents(modules, results, residents, given);
+    const evaluations = evaluateResidents(modules, results, residents, given, null, { floorRule });
     const layout = scoreLayout(evaluations, { unused: 0 });
     return { evaluations, points: layout.points, raw: layout.raw, results };
   };

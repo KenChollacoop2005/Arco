@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { scorePuzzleLayout, movedSiteCount, demolishedCount } from '../js/core/puzzle.js';
 import { parsePuzzle, dailyPath, dailyId } from '../js/core/daily.js';
 import { rebuildStatsSql } from '../server/src/stats.js';
+import { floorRuleOn } from '../js/core/residents.js';
+import { parsePlayerId } from '../js/core/playerid.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // repo root
 const SERVER = fileURLToPath(new URL('../server/', import.meta.url)); // wrangler project
@@ -24,8 +26,10 @@ export function puzzleFor(row, readText = (path) => readFileSync(ROOT + path, 'u
 }
 
 // Re-scores one stored result: {id, verified, points, percent, reason}
-export function verifyRow(row, loadPuzzle = puzzleFor) {
-  const puzzle = loadPuzzle(row);
+// oldFloor: user ids kept on the old floor rule (--old-floor=#000-003,#000-007)
+export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set()) {
+  const loaded = loadPuzzle(row);
+  const puzzle = loaded ? { ...loaded, floorRule: floorRuleOn(oldFloor.has(row.user_id), row.puzzle_date) } : null;
   if (!puzzle) return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: 'no-puzzle' };
   let layout = null;
   try {
@@ -77,7 +81,8 @@ function run() {
   const filter = flags.has('--all') ? '' : ' WHERE verified = 0';
   const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
   const rows = d1('verify-select.sql', `SELECT id, user_id, puzzle_id, puzzle_date, points, percent, layout FROM results${filter} ORDER BY id;`, where, persistTo)[0].results;
-  const verdicts = rows.map((row) => verifyRow(row));
+  const oldFloor = new Set((process.argv.find((arg) => arg.startsWith('--old-floor='))?.slice(12) || '').split(',').map(parsePlayerId).filter(Number.isInteger));
+  const verdicts = rows.map((row) => verifyRow(row, puzzleFor, oldFloor));
   for (const [index, verdict] of verdicts.entries()) {
     const row = rows[index];
     const mark = verdict.verified === MATCH ? 'ok      ' : 'MISMATCH';

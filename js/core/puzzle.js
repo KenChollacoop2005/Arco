@@ -18,7 +18,7 @@ import { restLevel } from './build.js';
 import { powerRole } from './power.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { residentRarity } from './rarity.js';
-import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome, EXOTIC_DREAM_FAMILIES } from './residents.js';
+import { rollResident, evaluateResidents, structureResults, residentExtras, traitsOf, isHome, EXOTIC_DREAM_FAMILIES, FLOOR_RULES } from './residents.js';
 import { impossiblePairs } from './wantpairs.js';
 import { scoreLayout } from './scoring.js';
 import { parseWiring, wiringEmpty, wiringProblems, serviceBase, baseFrom, emptyWiring, mapWiring } from './wiring.js';
@@ -232,7 +232,7 @@ export function layoutEffects(puzzle, layout, modules) {
     const home = layout.residents[resident.id];
     return { key: resident.id, home: home === undefined ? null : home, rarity: extra.rarity || resident.rarity, perks: extra.perks || null, notice: !!extra.notice, wants: resident.wants, hates: resident.hates || [] };
   });
-  return computeEffects({ modules, residents, info, previous: spec.previous || {}, arcology: !!spec.arcology, unlimited: !!spec.unlimited });
+  return computeEffects({ modules, residents, info, previous: spec.previous || {}, arcology: !!spec.arcology, unlimited: !!spec.unlimited, floorRule: floorRuleOf(puzzle) });
 }
 
 // Assignments with every resident listed, unplaced as null
@@ -259,6 +259,8 @@ export const sharesNeeds = (puzzle) => !!puzzle.effects || (typeof puzzle.date =
 export const oldPowerOn = (date) => typeof date === 'string' && date <= DAILY_POWER_FIX_AFTER;
 // Glare needs a clear line from the floodlight: the Arcology and Dailies after the rule change
 export const glareSightOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !== 'string' || puzzle.date > DAILY_GLARE_SIGHT_AFTER;
+// Floor rule a puzzle is scored with: the browser stamps an old-rule account's puzzles
+export const floorRuleOf = (puzzle) => (puzzle.floorRule === FLOOR_RULES.lowest ? FLOOR_RULES.lowest : FLOOR_RULES.covered);
 export const cableClutterOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !== 'string' || puzzle.date > DAILY_CABLE_CLUTTER_AFTER;
 export const oldPowerFor = (puzzle) => !puzzle.effects && oldPowerOn(puzzle.date);
 
@@ -303,7 +305,7 @@ function scoreChecked(puzzle, layout, effects, { cache, par }) {
     results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false, oldPower: oldPowerFor(puzzle) });
     if (cache) cache.set(key, results);
   }
-  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle), glareSight: glareSightOn(puzzle), cableClutter: cableClutterOn(puzzle) });
+  const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle), glareSight: glareSightOn(puzzle), cableClutter: cableClutterOn(puzzle), floorRule: floorRuleOf(puzzle) });
   const score = scoreLayout(evaluations, { unused: unusedTrayPieces(puzzle, layout), par, demolished: demolishedCount(puzzle, layout), moved: movedSiteCount(puzzle, layout) });
   return { score, evaluations };
 }

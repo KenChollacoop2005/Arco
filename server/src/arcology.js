@@ -66,11 +66,11 @@ export function filingContext(plan, pieceRows, residentRows, designs, factsText 
 }
 
 // Arcology luck for the Daily offers: deployed residents under the filed plans, not yet gone
-export function arcologyLuck(row, residentRows, pieceRows, designs, now) {
+export function arcologyLuck(row, residentRows, pieceRows, designs, now, floorRule) {
   const plan = row ? livePlan(row.filed, new Set(residentRows.filter((entry) => entry.status === 'arcology' && (!entry.leaves_at || entry.leaves_at > now)).map((entry) => residentKey(entry.id)))) : null;
   if (!plan || Object.keys(plan.residents).length === 0) return null;
   const context = filingContext(plan, pieceRows, residentRows, designs, row.facts);
-  const luck = planEffects(plan, context.groups, context.residents, context.previous).luck;
+  const luck = planEffects(plan, context.groups, context.residents, context.previous, { floorRule }).luck;
   return luck.offer + luck.school + luck.delivery + luck.odds > 0 ? luckShares(luck) : null;
 }
 

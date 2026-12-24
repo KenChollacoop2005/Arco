@@ -504,6 +504,9 @@ export const PUZZLE_FORMAT_VERSION = 1; // puzzle file format
 export const DAILY_NEED_SHARE_AFTER = '2026-12-15'; // Dailies dated after this judge basic needs without extra wants
 export const DAILY_POWER_FIX_AFTER = '2026-12-16'; // Dailies up to this date keep power passing along chains
 export const DAILY_CABLE_CLUTTER_AFTER = '2026-12-22'; // Dailies dated after this judge Cable clutter by wires nearby, not a wire on the home
+// Old floor rule (lowest floor) for the accounts in Worker setting OLD_FLOOR_ACCOUNTS
+export const OLD_FLOOR_SETTING = 'OLD_FLOOR_ACCOUNTS'; // Worker setting: player ids, comma separated
+export const OLD_FLOOR_UNTIL = '2026-12-28'; // from this Daily on, every account uses the new floor rule
 export const CABLE_CLUTTER_CELLS = 2; // draft: Cable clutter counts wires within this many cells of the home
 export const CABLE_CLUTTER_MIN = 2; // Cable clutter triggers at this many wires nearby
 export const DAILY_GLARE_SIGHT_AFTER = '2026-12-20'; // Dailies dated after this let a solid piece screen a floodlight's glare
