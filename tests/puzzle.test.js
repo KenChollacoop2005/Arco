@@ -18,6 +18,8 @@ const readPuzzle = (name) => parsePuzzle(readFileSync(new URL(name, PUZZLES), 'u
 const FAST_DAY = '2026-12-31'; // a daily that needed no reroll
 // First daily under the water source rule (Run F4L); earlier pars may draw water from gutters, tanks or pumps, so their scores are exempt
 const WATER_RULE_FROM = '2026-12-05';
+// First daily under the floor rule (Run M9); today's and past pars were set under the lowest floor rule, which only ever scored lower
+const FLOOR_RULE_FROM = '2026-12-25';
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 // Evaluated resident by hand
@@ -68,8 +70,9 @@ test('every daily file loads, its par layout is valid and scores its stated par'
     assert.ok(puzzle.residents.length >= PUZZLE_RESIDENTS[0] && puzzle.residents.length <= PUZZLE_RESIDENTS[1], name);
     const scored = scorePuzzleLayout(puzzle, puzzle.par.layout);
     if (name >= WATER_RULE_FROM) assert.deepEqual(scored.problems, [], name);
-    if (name >= WATER_RULE_FROM) assert.equal(scored.score.points, puzzle.par.points, `${name} par points`);
-    if (name >= WATER_RULE_FROM) assert.equal(scored.score.percent, 100, name);
+    if (name >= FLOOR_RULE_FROM) assert.equal(scored.score.points, puzzle.par.points, `${name} par points`);
+    if (name >= FLOOR_RULE_FROM) assert.equal(scored.score.percent, 100, name);
+    if (name >= WATER_RULE_FROM && name < FLOOR_RULE_FROM) assert.ok(scored.score.points >= puzzle.par.points, `${name} par ${puzzle.par.points} scores ${scored.score.points}`);
     assert.ok(puzzle.start.points <= puzzle.par.points * PAR_START_SHARE, `${name} start ${puzzle.start.points} par ${puzzle.par.points}`);
   }
 });

@@ -9,7 +9,7 @@ import { scorePuzzleLayout } from '../js/core/puzzle.js';
 
 // Farming stays in the Arcology: Sandbox output and Daily scores are pinned to before Run G1 (commit e09b0b6)
 const SEEDS = ['arco', 'habitat', 'nakagin', 'k7m2qp', 'barbican', 'trellick', 'x9', 'blacksburg'];
-const PAST_DAILY = '2026-12-05'; // a past Daily, never changed again
+const PAST_DAILY = '2026-12-18'; // a past Daily, never changed again, with no home spanning floors (Run M9)
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 const pinned = (result) => [result.hash, digest(result.modules), digest(result.modules.map((instance) => buildRecipe(instance, 0.2).ops))];
 // Structure hash, modules and recipe ops per run, taken at e09b0b6; runs with arches re-measured in Run H1, drawn ops again in Run H3 (round pipes, arch looks, approved)

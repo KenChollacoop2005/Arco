@@ -18,6 +18,7 @@ const { setupResidents } = await import('../js/ui/residents.js');
 const { setupResidentPanel } = await import('../js/ui/residentpanel.js');
 
 const DAILY = '2026-12-05'; // the first Daily under the water source rule; earlier pars are exempt (Run F4L)
+const PAR_DAILY = '2026-12-25'; // the first Daily under the floor rule (Run M9), so its par is exact
 const INFINITE_SEED = 'count-1'; // a generated Infinite puzzle
 const ARCOLOGY_SEED = starterSeed(1, '2026-12-03'); // a starter Arcology draft
 const IDS = ['residentsDrawer', 'residentCards', 'residentsCount', 'residentPanel', 'residentDetail', 'residentNav', 'residentPage', 'residentMove', 'residentBack', 'residentStatus', 'residentTools', 'residentsStatus', 'newResident', 'residentSave', 'residentPrev', 'residentNext', 'physicsToggle', 'residentsClear', 'residentFilters'];
@@ -86,7 +87,7 @@ async function housesEveryone(label, setup, homes) {
 }
 
 test('today\'s Daily: residents carried to their par homes move in, and the score reaches par exactly', async () => {
-  const puzzle = parsePuzzle(readFileSync(new URL(`../puzzles/${DAILY}.json`, import.meta.url), 'utf8'));
+  const puzzle = parsePuzzle(readFileSync(new URL(`../puzzles/${PAR_DAILY}.json`, import.meta.url), 'utf8'));
   const records = puzzle.residents.map((resident) => residentRecord(resident, null));
   const residents = await housesEveryone('Daily', { puzzle, modules: layoutModules(puzzle, puzzle.par.layout), records, wires: puzzle.par.layout.wires }, puzzle.par.layout.residents);
   assert.equal(residents.points(), puzzle.par.points);

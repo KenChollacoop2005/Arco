@@ -14,7 +14,7 @@ import { scorePuzzleLayout } from '../js/core/puzzle.js';
 const BEFORE = [[33, 33, 20, 7, 17], [26, 37, 22, 5, 22], [24, 23, 22, 37, 12], [30, 30, 22, 9, 27], [39, 39, 31, 8, 23], [38, 52, 34, 12, 32], [59, 74, 61, 31, 35], [19, 14, 8, 5, 7]];
 const TODAY = '2026-12-04'; // today when this test was written (Run F4C)
 const TODAY_HASH = 'f0b37f3da4e2e7c4'; // SHA-256 of today's file, LF line ends, first 16 hex digits
-const RULE_DAY = '2026-12-05'; // first Daily under the water source rule (Run F4L)
+const RULE_DAY = '2026-12-25'; // first Daily under the floor rule (Run M9); earlier pars are exempt
 const RARITIES = ['common', 'rare', 'landmark', 'exotic'];
 
 const listOf = (variant) => variantMounts(variant).map((port) => `${port.type}/${port.capacity}${port.roof ? 'r' : ''}`).join(',');
@@ -52,7 +52,7 @@ test('an owned piece of a special family has the same ports at every rarity and 
 test('today\'s Daily is byte for byte as written and scores its par exactly', () => {
   const text = readFileSync(new URL(`../puzzles/${TODAY}.json`, import.meta.url), 'utf8');
   assert.equal(createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex').slice(0, 16), TODAY_HASH);
-  // Par is scored on the first Daily under the water source rule; earlier pars are exempt (Run F4L)
+  // Par is scored on the first Daily under the floor rule; earlier pars are exempt (Runs F4L and M9)
   const puzzle = parsePuzzle(readFileSync(new URL(`../puzzles/${RULE_DAY}.json`, import.meta.url), 'utf8'));
   const scored = scorePuzzleLayout(puzzle, puzzle.par.layout);
   assert.equal(scored.valid, true);

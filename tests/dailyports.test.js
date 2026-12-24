@@ -10,6 +10,8 @@ const PUZZLES = new URL('../puzzles/', import.meta.url); // daily files
 const WATER_ENDS = ['water-in', 'water-out']; // a water line joins one outlet to one inlet
 // First daily under the water source rule (Run F4K); earlier pars may draw water from roof gutters, tanks or pumps, so they are exempt
 const WATER_RULE_FROM = '2026-12-05';
+// First daily under the floor rule (Run M9); today's and past pars were set under the lowest floor rule, which only ever scored lower
+const FLOOR_RULE_FROM = '2026-12-25';
 
 test('every daily from the water source rule on: par lines join shown ports of the right kind, and par scores exactly', () => {
   const files = readdirSync(PUZZLES).filter((file) => file.endsWith('.json') && file.slice(0, 10) >= WATER_RULE_FROM).sort();
@@ -32,6 +34,7 @@ test('every daily from the water source rule on: par lines join shown ports of t
     }
     const scored = scorePuzzleLayout(puzzle, layout);
     assert.equal(scored.valid, true, `${file} par is valid`);
-    assert.equal(scored.score.points, puzzle.par.points, `${file} par scores exactly`);
+    if (file >= FLOOR_RULE_FROM) assert.equal(scored.score.points, puzzle.par.points, `${file} par scores exactly`);
+    else assert.ok(scored.score.points >= puzzle.par.points, `${file} par scores at least par`);
   }
 });
