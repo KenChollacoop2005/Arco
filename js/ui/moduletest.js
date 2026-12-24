@@ -47,6 +47,7 @@ export function testArcology(now = Date.now()) {
     pieces: testPieces(),
     residents: [],
     crops: { found: CROP_IDS.filter((crop) => !isStarter(crop)).map((crop) => ({ crop, at: now })), tries: {} },
+    legacy: true, // the page shows the legacy Studio and Home looks
     now,
   };
 }
@@ -83,11 +84,13 @@ function toggle(text, on, onChange) {
   return press;
 }
 
-// Test page options and the Sandbox tray tab; hooks: options {unlimited, instant}, reset(plan), changed()
+// Test page options and the Sandbox tray tab; hooks: options {unlimited, instant}, reset(plan), changed(), select(id)
 export function openModuleTest(hooks) {
   document.body.classList.add('is-module-test');
   // A plan laid out from the console, for checking shapes
   window.moduleTestLoad = (plan) => hooks.reset({ ...emptyTestPlan(), ...plan });
+  // A placed piece picked from the console
+  window.moduleTestSelect = (id) => hooks.select(id);
   const tabs = document.querySelector('input[name="arcologyTray"]');
   if (tabs && !document.querySelector(`input[name="arcologyTray"][value="${SANDBOX_TAB}"]`)) {
     const label = node('label');
