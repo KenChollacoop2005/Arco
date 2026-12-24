@@ -5,7 +5,7 @@ import {
 } from '../config.js';
 import { FAMILIES, hasPump, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
-import { boostedValues, luckTotal, wholeOf, perkExtras } from './perks.js';
+import { boostedValues, luckTotal, luckParts, wholeOf, perkExtras } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
 import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds, lightIds } from './modfunctions.js';
@@ -405,6 +405,8 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   out.luck.delivery = luckTotal(deliveries);
   out.luck.odds = luckTotal(odds);
   out.luck.school = Math.round(out.luck.school * PERCENT) / PERCENT;
+  // Each luck source on its own line of the chance maths
+  out.luck.parts = { offer: [...luckParts(offers), ...(out.luck.school > 0 ? [{ id: 'school', value: out.luck.school }] : [])], delivery: luckParts(deliveries) };
   return out;
 }
 

@@ -239,7 +239,7 @@ test('conditions: Night Owl, Headliner, Hermit Saint and Celebrity are off with 
   assert.equal(celeb.residents.a.hates[0].triggered, true, 'more than 4 residents within 2 cells');
 });
 
-test('luck perks: offers, Deliveries and rarity odds; the Delivery stays one plain percentage', () => {
+test('luck perks: offers, Deliveries and rarity odds; each perk is its own line (Run M9B)', () => {
   assert.equal(effectsOf('lucky').luck.offer, baseValues('lucky').offer);
   assert.equal(effectsOf('courier').luck.delivery, baseValues('courier').delivery);
   assert.equal(effectsOf('appraiser').luck.odds, baseValues('appraiser').odds);
@@ -249,7 +249,11 @@ test('luck perks: offers, Deliveries and rarity odds; the Delivery stays one pla
   const lucky = offerChance('common', 0, 100, 0.03);
   assert.equal(plain.luck, undefined);
   assert.ok(Math.abs(lucky.chance - (OFFER_BASE.common + 0.03)) < 1e-9);
-  assert.ok(Math.abs(deliveryChance(100, 0.01).base - (DELIVERY_CHANCE + 0.01)) < 1e-9);
+  assert.equal(deliveryChance(100, 0.01).base, DELIVERY_CHANCE);
+  assert.ok(Math.abs(deliveryChance(100, 0.01).chance - (DELIVERY_CHANCE + 0.01)) < 1e-9);
+  assert.deepEqual(effectsOf('courier').luck.parts.delivery, [{ id: 'courier', value: baseValues('courier').delivery }]);
+  assert.deepEqual(effectsOf('lucky').luck.parts.offer, [{ id: 'lucky', value: baseValues('lucky').offer }]);
+  assert.deepEqual(effectsOf('appraiser').luck.parts, { offer: [], delivery: [] }, 'rarity odds are not a chance line');
   assert.ok(Math.abs(betterOdds(0.1).rare - DELIVERY_RARITY_ODDS.rare * 1.1) < 1e-9);
   // Without luck the rolls replay exactly as before; luck only moves chances
   const residents = [{ id: 'r1', name: 'A', looks: 1 }, { id: 'r2', name: 'B', looks: 2 }];

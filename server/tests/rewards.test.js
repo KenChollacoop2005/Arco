@@ -237,7 +237,9 @@ test('a Lucky resident under filed plans raises the offer chances; the score and
   assert.equal(after.ranked, true);
   const rolls = (env) => JSON.parse(env.DB.db.prepare('SELECT rolls FROM daily_rewards').get().rolls);
   assert.equal(rolls(plain).luck, undefined);
-  assert.deepEqual(rolls(lucky).luck, { offer: values.offer / 100, delivery: 0, odds: 0 });
+  // Run M9B: each luck perk is stored as its own line of the maths
+  assert.deepEqual(rolls(lucky).luck, { offer: values.offer / 100, delivery: 0, odds: 0, parts: { offer: [{ id: 'lucky', share: values.offer / 100 }], delivery: [] } });
+  assert.ok(rolls(lucky).residents.every((row) => row.perks.length === 1 && row.perks[0].id === 'lucky'));
   assert.deepEqual(rolls(lucky).residents.map((row) => row.roll), rolls(plain).residents.map((row) => row.roll));
   assert.ok(rolls(lucky).residents.every((row, index) => row.chance > rolls(plain).residents[index].chance));
   assert.equal(before.ranked, true);

@@ -44,6 +44,7 @@ const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) 
 export function termText(term) {
   if (term.kind === 'base') return fill(COPY.applicationBase, { value: percentText(term.value) });
   if (term.kind === 'happy') return fill(COPY.applicationHappy, { value: percentText(term.value) });
+  if (term.kind === 'perk' && term.id) return fill(COPY.applicationPerkNamed, { name: COPY.perkNameOf[term.id] || COPY.amenityFunctionNames[term.id] || term.id, value: percentText(term.value) });
   if (term.kind === 'perk') return fill(COPY.applicationPerk, { value: percentText(term.value) });
   if (term.kind === 'times') return timesText(term.value);
   return `= ${percentText(term.value)}`;

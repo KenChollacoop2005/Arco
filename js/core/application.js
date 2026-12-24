@@ -13,15 +13,19 @@ export function residentTerms(row) {
   return [
     { kind: 'base', value: row.base },
     { kind: 'happy', value: row.bonus },
-    ...(row.luck > 0 ? [{ kind: 'perk', value: row.luck }] : []),
+    ...perkTerms(row),
     { kind: 'times', value: row.multiplier },
     { kind: 'equals', value: row.chance },
   ];
 }
 
-// Permit Delivery: perk luck is already part of its base
+// Perk luck: one term per perk; older rewards stored one total
+const perkTerms = (row) => (row.perks && row.perks.length > 0 ? row.perks.map((part) => ({ kind: 'perk', id: part.id, value: part.share })) : row.luck > 0 ? [{ kind: 'perk', value: row.luck }] : []);
+
+// Permit Delivery: base, any perk luck (older rewards folded it into the base), multiplier
 export const deliveryTerms = (delivery) => [
   { kind: 'base', value: delivery.base },
+  ...perkTerms(delivery),
   { kind: 'times', value: delivery.multiplier },
   { kind: 'equals', value: delivery.chance },
 ];

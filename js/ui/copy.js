@@ -1663,6 +1663,7 @@ export const COPY = {
   applicationBase: 'Base {value}', // draft
   applicationHappy: '+ happiness {value}', // draft
   applicationPerk: '+ perks {value}', // draft
+  applicationPerkNamed: '+ {name} {value}', // draft: one perk's luck on the form
   applicationApproved: 'Approved', // draft
   applicationAccept: 'Accept', // draft
   applicationMovedIn: 'Moved in', // draft

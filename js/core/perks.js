@@ -131,6 +131,18 @@ export function luckTotal(entries) {
   return tidy(total);
 }
 
+// Luck by perk id, repeats counted as in luckTotal, for the chance lines
+export function luckParts(entries) {
+  const seen = new Map();
+  const parts = new Map();
+  for (const { id, value } of entries) {
+    const count = seen.get(id) || 0;
+    parts.set(id, (parts.get(id) || 0) + (count === 0 ? value : value * PERK_LUCK_REPEAT));
+    seen.set(id, count + 1);
+  }
+  return [...parts].map(([id, value]) => ({ id, value: tidy(value) }));
+}
+
 // Whole number of a counted value (bends, lines, wards), never more than given
 export const wholeOf = (value) => Math.floor(value + 1e-9);
 
