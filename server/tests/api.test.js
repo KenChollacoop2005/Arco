@@ -14,7 +14,7 @@ const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests star
 
 const SERVER = fileURLToPath(new URL('..', import.meta.url)); // wrangler project
 const PUZZLES = fileURLToPath(new URL('../../puzzles/', import.meta.url)); // committed daily files
-const TEST_DATE = '2026-12-05'; // pinned Eastern date with a committed file, the first under the water source rule (Run F4L)
+const TEST_DATE = '2026-12-25'; // pinned Eastern date with a committed file, the first under the floor rule (Run M9); earlier pars are exempt
 const PEPPER = 'local test pepper'; // never the production secret
 const PASSWORD = 'concrete slab 9'; // shared test password
 
