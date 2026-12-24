@@ -557,7 +557,8 @@ export function setupArcology(app, hooks) {
     const nameOfKey = (key) => (residentByKey(key) || { record: { name: key } }).record.name;
     const moduleOf = (id) => modulesNow().find((instance) => instance.id === (fromLayout.get(id) ?? id)) || null;
     const pickResident = (key) => hooks.pressResident && hooks.pressResident(key);
-    renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident, onHelp: () => openArcologyHelp() });
+    const rarityOfKey = (key) => (residentByKey(key) || {}).rarity || 'common';
+    renderActivePerks(panel, effects, { nameOfKey, rarityOfKey, moduleOf, filed, pickResident, onHelp: () => openArcologyHelp() });
   }
 
   // Breakdown: base allowance, rent per housed resident, used, and the basic piece prices

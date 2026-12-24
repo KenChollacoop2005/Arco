@@ -1511,6 +1511,11 @@ export const COPY = {
   activePerksTitle: 'Active perks',
   perksHide: 'Hide active perks', // draft: minus button on the Active perks panel
   perksShow: 'Show active perks', // draft: plus button on the closed panel
+  perkGroupLine: '{perk}: {names}', // draft: a grouped perk row, the residents after its name (Run M8)
+  perksGroupShow: 'Show each resident', // draft: + on a grouped perk row (Run M8)
+  perksGroupHide: 'Hide each resident', // draft: minus on an opened grouped perk row (Run M8)
+  perksSearch: 'Search perks or residents', // draft: search box in the All active perks panel (Run M8)
+  perksNoMatch: 'No perks match.', // draft: the search finds nothing (Run M8)
   perkPreference: { shacks: 'stacked shacks', studios: 'a studio', penthouse: 'a penthouse' },
   perkPreferenceLine: 'Prefers {type}',
   perkPreferenceActive: '{line}: active', // draft

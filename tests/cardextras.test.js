@@ -129,7 +129,8 @@ test('a board row of a Rare and up avatar carries its frame and colour; a Common
   assert.match(css, /\.board-row:not\(\[data-frame='common'\]\):not\(\[data-frame='none'\]\) \.board-avatar \{ box-shadow: 0 0 0 2px var\(--row-accent\); \}/);
 });
 
-test('the Active perks panel is one tidy line per active perk: "<Perk> from <Resident>", plus its value', async () => {
+// Ken, Run M8: rows read "<Perk>: <Residents>, <effect>" so a grouped row and a single row match
+test('the Active perks panel is one tidy line per active perk: "<Perk>: <Resident>", plus its value', async () => {
   const { renderActivePerks } = await import('../js/ui/perkpanel.js');
   const panel = document.createElement('div');
   const effects = {
@@ -144,13 +145,13 @@ test('the Active perks panel is one tidy line per active perk: "<Perk> from <Res
   const names = { o1: 'Kate Harris', o2: 'Jonas Hall', o3: 'Ada Vance' };
   renderActivePerks(panel, effects, { nameOfKey: (key) => names[key], moduleOf: () => null, filed: new Set(['o1', 'o2', 'o3']) });
   const lines = panel.querySelectorAll('.perk-line-text').map((line) => line.textContent);
-  assert.deepEqual(lines, [`${perkName('pipefitter')} from Kate Harris, +1 bend`, `${perkName('host')} from Ada Vance`]);
+  assert.deepEqual(lines, [`${perkName('pipefitter')}: Kate Harris, +1 bend`, `${perkName('host')}: Ada Vance`]);
   assert.equal(panel.querySelector('.perk-kind'), null, 'no kind headings');
   assert.equal(panel.querySelector('.perk-row-down'), null, 'details live in the inspector');
 });
 
-// Ken, Dec 8, restated for Run M7: the Active perks panel opens by default, a minus button closes it, a plus opens it, and each perk stands apart
-test('Active perks: open by default with plus and minus buttons; each line has its perk name in bold and its tier for the rule colour', async () => {
+// Ken, Dec 8, restated for Run M8: the Active perks panel opens by default; one toggle shows minus while open and plus while closed
+test('Active perks: open by default with one minus and plus toggle; each line has its perk name in bold and its tier for the rule colour', async () => {
   const { renderActivePerks } = await import('../js/ui/perkpanel.js');
   const store = new Map();
   const saved = globalThis.localStorage;
@@ -159,16 +160,18 @@ test('Active perks: open by default with plus and minus buttons; each line has i
   const effects = { perks: [{ key: 'o1', id: 'siphon', values: { farms: 2 }, active: true, notice: false }, { key: 'o2', id: 'hermit', values: {}, active: true, notice: false }], amenities: {}, specials: {} };
   const draw = () => renderActivePerks(panel, effects, { nameOfKey: (key) => ({ o1: 'Finn Brown', o2: 'Petra Berg' })[key], moduleOf: () => null, filed: new Set(['o1', 'o2']) });
   draw();
-  const minus = panel.querySelector('.perk-panel-close');
+  const minus = panel.querySelector('.perk-panel-toggle');
+  assert.equal(minus.textContent, '\u2212');
   assert.equal(minus.getAttribute('aria-expanded'), 'true');
   assert.deepEqual(panel.querySelectorAll('.perk-line-name').map((name) => name.textContent), [perkName('siphon'), perkName('hermit')]);
   assert.ok(panel.querySelectorAll('.perk-line').every((line) => line.dataset.tier));
   minus.click();
   assert.equal(panel.querySelector('.perk-lines'), null, 'closed');
-  assert.equal(panel.querySelector('.perk-panel-open').getAttribute('aria-expanded'), 'false');
+  assert.equal(panel.querySelector('.perk-panel-toggle').getAttribute('aria-expanded'), 'false');
+  assert.equal(panel.querySelector('.perk-panel-toggle').textContent, '+');
   draw();
   assert.equal(panel.querySelector('.perk-lines'), null, 'stays closed');
-  panel.querySelector('.perk-panel-open').click();
+  panel.querySelector('.perk-panel-toggle').click();
   assert.ok(panel.querySelector('.perk-lines'));
   assert.ok(css.includes('.perk-line + .perk-line { border-top: 1px solid var(--hairline); }'));
   globalThis.localStorage = saved;
@@ -398,7 +401,7 @@ test('the score meter shows gold pips only as far as the score reaches', async (
   assert.match(css, /\.resident-card \.rent-row \.card-rent \{ min-width: 0; overflow: hidden; white-space: nowrap;/, 'the ? never wraps the rent line');
 });
 
-// Ken, Run M7: three header buttons in one style, ?, + and minus; ? opens every active perk in one scrolling list
+// Ken, Run M7 restated for Run M8: two header buttons in one style, ? and the toggle; ? opens every active perk in one scrolling list
 test('Active perks: ? opens a larger panel with every active perk in one scrolling list, closed by its button or Esc', async () => {
   const { renderActivePerks } = await import('../js/ui/perkpanel.js');
   const panel = document.createElement('div');
@@ -408,7 +411,7 @@ test('Active perks: ? opens a larger panel with every active perk in one scrolli
   let helped = 0;
   renderActivePerks(panel, effects, { nameOfKey: (key) => key, moduleOf: () => null, filed: new Set(), pickResident: (key) => picked.push(key), onHelp: () => helped++ });
   const buttons = panel.querySelector('.perk-panel-head').querySelectorAll('button');
-  assert.deepEqual(buttons.map((item) => item.textContent), ['?', '+', '\u2212']);
+  assert.deepEqual(buttons.map((item) => item.textContent), ['?', '\u2212']);
   assert.ok(buttons.every((item) => item.className.includes('perk-panel-button')), 'one style');
   assert.equal(buttons[0].getAttribute('aria-label'), COPY.perksAll);
   buttons[0].click();
