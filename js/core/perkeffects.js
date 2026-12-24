@@ -9,7 +9,7 @@ import { boostedValues, luckTotal, wholeOf, perkExtras } from './perks.js';
 import { specialOf, specialValue, amenityFunction } from './specials.js';
 import { isBasicTank } from './fx.js';
 import { utilityBoost, supplyNeeds, functionValue, serviceDemand, assignServices, serviceCategory, calmIds, lightIds } from './modfunctions.js';
-import { cellDistance } from './residents.js';
+import { cellDistance, floorRule, coversFloor, FIRST_FLOOR } from './residents.js';
 import { isPlot, plotTypeOf, PLANTER_BOX } from './plots.js';
 
 const PERCENT = 100; // perk shares are stored in percent
@@ -56,11 +56,11 @@ const isFarm = (instance) => FARM_FAMILIES.includes(instance.family);
 function conditionOf(id, resident, ctx) {
   const home = resident.at;
   if (id === 'nightowl' && !ctx.geo.nothingAbove(home)) return 'something-above';
-  if (id === 'dogowner' && home.z !== 0 && !ctx.modules.some((other) => DOG_TERRACE_FAMILIES.includes(other.family) && ctx.geo.gap(home, other) <= PERKS.dogowner.reach)) return 'no-ground-or-terrace';
+  if (id === 'dogowner' && !coversFloor(home, FIRST_FLOOR) && !ctx.modules.some((other) => DOG_TERRACE_FAMILIES.includes(other.family) && ctx.geo.gap(home, other) <= PERKS.dogowner.reach)) return 'no-ground-or-terrace';
   if (id === 'landlord' && !(ctx.previous[resident.key] && ctx.previous[resident.key].wants === true)) return 'wants-unmet';
   if (id === 'celebrity' && !ctx.modules.some((other) => PERK_AMENITY_GROUPS.leisure.includes(other.family) && ctx.geo.touching(home, other))) return 'no-leisure';
   if (id === 'headliner' && !ctx.geo.penthouse(home)) return 'not-penthouse';
-  if (id === 'hermit' && ctx.deployed.some((other) => other.key !== resident.key && other.at.z === home.z)) return 'floor-shared';
+  if (id === 'hermit' && floorRule(home, (floor) => ctx.deployed.some((other) => other.key !== resident.key && coversFloor(other.at, floor)), true)) return 'floor-shared';
   return null;
 }
 

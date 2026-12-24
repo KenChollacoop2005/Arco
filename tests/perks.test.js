@@ -226,6 +226,11 @@ test('conditions: Night Owl, Headliner, Hermit Saint and Celebrity are off with 
   assert.equal(effectsOf('headliner', null, [], { modules: stacked }).luck.offer, baseValues('headliner').offerAll);
   assert.equal(perkOf(effectsOf('hermit', null, [resident('c', 3)]), 'a', 'hermit').reason, 'floor-shared');
   assert.equal(perkOf(effectsOf('hermit', null, [resident('c', 3)], { modules: stacked }), 'a', 'hermit').active, true);
+  // Run M9: a 2-story home on the plinth keeps Floor 2 to itself unless the other home covers it too
+  const tall = [at(1, 'housing', 0, 0, 0, { h: 2 }), ...LAYOUT.slice(1)];
+  assert.equal(perkOf(effectsOf('hermit', null, [resident('c', 3)], { modules: tall }), 'a', 'hermit').active, true);
+  const both = [at(1, 'housing', 0, 0, 0, { h: 2 }), ...LAYOUT.slice(1).filter((item) => item.id !== HOME_C.id), at(3, 'housing', 8, 0, 0, { h: 2 })];
+  assert.equal(perkOf(effectsOf('hermit', null, [resident('c', 3)], { modules: both }), 'a', 'hermit').reason, 'floor-shared');
   assert.equal(perkOf(effectsOf('celebrity'), 'a', 'celebrity').reason, 'no-leisure');
   const lively = [...LAYOUT, at(42, 'arcade', -1, 1)];
   const busy = [1, 1, 2, 2, 2].map((home, index) => resident(`n${index}`, home));
@@ -418,8 +423,8 @@ test('plan checks on the server: wards make room, perk rent raises capacity, dis
 });
 
 test('the Daily is unchanged: no effects, the stored par scores the same', () => {
-  // The first Daily under the water source rule; earlier pars are exempt (Run F4L)
-  const puzzle = parsePuzzle(readFileSync(new URL('../puzzles/2026-12-05.json', import.meta.url), 'utf8'));
+  // The first Daily under the floor rule (Run M9); earlier pars are exempt (Runs F4L and M9)
+  const puzzle = parsePuzzle(readFileSync(new URL('../puzzles/2026-12-25.json', import.meta.url), 'utf8'));
   assert.equal(puzzle.effects, undefined);
   const scored = scorePuzzleLayout(puzzle, puzzle.par.layout);
   assert.equal(scored.effects, undefined);

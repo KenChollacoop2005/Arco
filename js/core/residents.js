@@ -63,6 +63,11 @@ export { FIRST_FLOOR };
 export const floorOf = (instance) => instance.z + FIRST_FLOOR;
 export const topFloorOf = (instance) => instance.z + instance.h - 1 + FIRST_FLOOR;
 export const floorsOf = (members) => Math.max(...members.map(topFloorOf));
+// Every floor a home covers, lowest first
+export const floorsCovered = (instance) => Array.from({ length: Math.max(1, instance.h || 1) }, (unused, index) => floorOf(instance) + index);
+// Floor rule: a want passes on any covered floor, a hate needs every one
+export const floorRule = (instance, test, every = false) => (every ? floorsCovered(instance).every(test) : floorsCovered(instance).some(test));
+export const coversFloor = (instance, floor) => floorRule(instance, (covered) => covered === floor);
 
 // Old trait records: 0-based story and mass stories, now floors
 export function migrateTrait(trait) {
@@ -182,8 +187,8 @@ const byKind = (resident) => (resident.start === null || resident.start === unde
 
 // Trait table: roll(rng, setup) gives parameters, test(ctx, home, resident, trait) gives met and a reason code
 export const WANTS = {
-  high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) >= trait.floor, 'high-enough', 'too-low') },
-  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) <= trait.floor, 'low-enough', 'too-high') },
+  high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor >= trait.floor), 'high-enough', 'too-low') },
+  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor <= trait.floor), 'low-enough', 'too-high') },
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
   calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!industryWithin(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
   amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, (steps) => (steps === Infinity ? 'amenity-unreachable' : 'amenity-far')) },
@@ -206,8 +211,8 @@ export const HATES = {
   industry: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(industryWithin(ctx, home, [...new Set([...INDUSTRY_FAMILIES, ...EMITTER_FAMILIES])], trait.cells), 'industry-or-smoke-near', 'clear-air') },
   noise: { test: (ctx, home) => verdict(ctx.adjacent(home.id).some((id) => !(ctx.hushed && ctx.hushed.has(id)) && isNoisy(ctx.byId.get(id))), 'noisy-room-adjacent', 'quiet') },
   disposal: { roll: (rng) => ({ cells: rng.int(...DISPOSAL_CELLS) }), test: (ctx, home, resident, trait) => verdict(within(ctx, home, ['disposal'], trait.cells), 'disposal-near', 'no-disposal-near') },
-  heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorOf(home) > trait.floor, 'too-high', 'low-enough') },
-  ground: { test: (ctx, home) => verdict(floorOf(home) === FIRST_FLOOR, 'ground-floor', 'off-the-ground') },
+  heights: { roll: (rng) => ({ floor: rng.int(...HEIGHTS_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor > trait.floor, true), 'too-high', 'low-enough') },
+  ground: { test: (ctx, home) => verdict(floorRule(home, (floor) => floor === FIRST_FLOOR, true), 'ground-floor', 'off-the-ground') },
   stairs: { test: (ctx, home) => verdict(!walkOf(ctx, home).stepFree, 'stairs-only', 'step-free') },
   walk: { roll: (rng) => ({ steps: rng.int(...LONG_WALK_STEPS) }), test: (ctx, home, resident, trait) => verdict(walkOf(ctx, home).plinthSteps > trait.steps, 'long-walk', 'short-walk') },
   dark: { test: (ctx, home) => verdict(!litHome(ctx, home), 'dark-outside', 'lit-outside') },
@@ -241,12 +246,10 @@ const penthouse = (ctx, home) => {
   const entry = ctx.analysis.modules[home.id];
   return !!entry && home.z > 0 && entry.above.length === 0 && entry.below.length > 0;
 };
-const floorRange = (instance) => [floorOf(instance), topFloorOf(instance)];
-const aloneOnFloor = (ctx, home, resident) => ctx.residents.every((other) => {
+// No other resident's home covers this floor
+const aloneOnFloor = (ctx, resident, floor) => ctx.residents.every((other) => {
   const there = other === resident.id ? null : homeOfResident(ctx, other);
-  if (!there) return true;
-  const [low, high] = floorRange(there);
-  return floorOf(home) < low || floorOf(home) > high;
+  return !there || !coversFloor(there, floor);
 });
 const outwardFor = (ctx, home, cells) => ctx.analysis.faces.some((face) => face.module === home.id && face.dir < SIDE_DIRS && face.reach >= cells);
 const dreamVerdict = (met) => verdict(met, 'dream-come-true', 'dream-not-yet');
@@ -258,7 +261,7 @@ export const EXOTIC_DREAMS = {
   mentorschool: (ctx, home) => familyNear(ctx, home, ['school'], rule('mentorschool').school).length > 0 && familyNear(ctx, home, ['lookout'], rule('mentorschool').lookout).length > 0,
   collectorrarities: (ctx, home) => new Set(ctx.modules.filter((other) => other.id !== home.id && ctx.specialRarity.has(other.id) && cellDistance(home, other) <= rule('collectorrarities').cells).map((other) => ctx.specialRarity.get(other.id))).size >= rule('collectorrarities').rarities,
   collectorfamilies: (ctx, home) => amenityFamiliesNear(ctx, home, rule('collectorfamilies').cells).size >= rule('collectorfamilies').families,
-  hermittower: (ctx, home, resident) => floorOf(home) >= rule('hermittower').floor && aloneOnFloor(ctx, home, resident) && familyNear(ctx, home, ['shrine'], rule('hermittower').shrine).length > 0,
+  hermittower: (ctx, home, resident) => floorRule(home, (floor) => floor >= rule('hermittower').floor && aloneOnFloor(ctx, resident, floor)) && familyNear(ctx, home, ['shrine'], rule('hermittower').shrine).length > 0,
   hermitretreat: (ctx, home, resident) => penthouse(ctx, home) && foodNear(ctx, home, rule('hermitretreat').farm) >= FARM_WANT_FOOD - 1e-9 && residentsNear(ctx, home, resident, rule('hermitretreat').alone) === 0,
   alchemistsprings: (ctx, home) => new Set(familyNear(ctx, home, DREAM_WATER_FAMILIES, rule('alchemistsprings').cells).map((other) => other.family)).size >= rule('alchemistsprings').sources && foodNear(ctx, home, rule('alchemistsprings').cells) >= FARM_WANT_FOOD - 1e-9,
   alchemistbaths: (ctx, home) => familyNear(ctx, home, ['bathhouse'], rule('alchemistbaths').bathhouse).length > 0 && familyNear(ctx, home, ['well'], rule('alchemistbaths').well).length > 0,
@@ -267,11 +270,11 @@ export const EXOTIC_DREAMS = {
   ratundercroft: (ctx, home) => {
     const entry = ctx.analysis.modules[home.id];
     const shacksBy = !!entry && [...entry.side, ...entry.above].some((id) => (ctx.byId.get(id) || {}).family === 'shacks');
-    return floorOf(home) === FIRST_FLOOR && shacksBy && !ctx.modules.some((other) => other.id !== home.id && FAMILIES[other.family].amenity && cellDistance(home, other) <= rule('ratundercroft').amenity);
+    return coversFloor(home, FIRST_FLOOR) && shacksBy && !ctx.modules.some((other) => other.id !== home.id && FAMILIES[other.family].amenity && cellDistance(home, other) <= rule('ratundercroft').amenity);
   },
   ratshanties: (ctx, home) => ctx.modules.filter((other) => other.family === 'shacks' && (other.id === home.id || cellDistance(home, other) <= rule('ratshanties').cells)).length >= rule('ratshanties').shacks,
   cartovista: (ctx, home) => familyNear(ctx, home, ['lookout'], rule('cartovista').lookout).length > 0 && outwardFor(ctx, home, rule('cartovista').reach),
-  cartosummit: (ctx, home) => penthouse(ctx, home) && floorOf(home) >= rule('cartosummit').floor,
+  cartosummit: (ctx, home) => penthouse(ctx, home) && floorRule(home, (floor) => floor >= rule('cartosummit').floor),
 };
 for (const [id, test] of Object.entries(EXOTIC_DREAMS)) DREAMS[id] = { exotic: true, test: (ctx, home, resident) => dreamVerdict(test(ctx, home, resident)) };
 

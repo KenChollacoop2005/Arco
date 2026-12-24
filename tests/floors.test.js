@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { analyze } from '../js/core/analysis.js';
 import { walkingNetwork } from '../js/core/walking.js';
-import { evaluateResidents, floorOf, topFloorOf, floorsOf, migrateTrait } from '../js/core/residents.js';
+import { evaluateResidents, floorOf, topFloorOf, floorsOf, migrateTrait, floorsCovered, floorRule } from '../js/core/residents.js';
+import { EXOTIC_DREAM_RULES } from '../js/config.js';
 import { parseResident, residentRecord } from '../js/core/roster.js';
 import { COPY } from '../js/ui/copy.js';
 import { floorText } from '../js/ui/cards.js';
@@ -33,10 +34,12 @@ test('a module on the plinth is Floor 1 and its floor is its lowest story', () =
   assert.equal(floorsOf(TOWER), 3, 'tallest stack is 2 stories plus 1');
 });
 
-test('Floor N or higher counts the lowest story of the home', () => {
+// Run M9: a home counts as every floor it covers, in the resident's favour
+test('Floor N or higher is met on any floor the home covers', () => {
   assert.equal(want(TOWER, { id: 'high', floor: 3 }, 2), true, 'flat on Floor 3');
   assert.equal(want(TOWER, { id: 'high', floor: 4 }, 2), false);
-  assert.equal(want(TOWER, { id: 'high', floor: 2 }, 1), false, 'a 2-story module on the plinth is on Floor 1, not 2');
+  assert.equal(want(TOWER, { id: 'high', floor: 2 }, 1), true, 'a 2-story module on the plinth covers Floor 2');
+  assert.equal(want(TOWER, { id: 'high', floor: 3 }, 1), false);
   assert.equal(want(TOWER, { id: 'high', floor: 1 }, 1), true);
 });
 
@@ -52,8 +55,8 @@ test('Hates being above floor N', () => {
   assert.equal(hate(TOWER, { id: 'heights', floor: 1 }, 1), false, 'top story on 2 does not count');
 });
 
-test('Ground floor', () => {
-  assert.equal(hate(TOWER, { id: 'ground' }, 1), true, '2-story module on the plinth');
+test('Ground floor triggers only when every floor of the home is Floor 1', () => {
+  assert.equal(hate(TOWER, { id: 'ground' }, 1), false, 'a 2-story module on the plinth also covers Floor 2');
   assert.equal(hate(TOWER, { id: 'ground' }, 3), true);
   assert.equal(hate(TOWER, { id: 'ground' }, 2), false);
 });
@@ -84,4 +87,75 @@ test('copy uses one term: Floor', () => {
   assert.equal(pickCounts(COPY.traits['dream:tall'], () => 6).replace('{floors}', 6), 'A building with at least 6 floors');
   assert.equal(floorText(FLAT), 'Floor 3');
   assert.equal(floorText(part(9, 'housing', '1x1', 2, 0, 0, 2)), 'Floors 3 to 4');
+});
+
+// Run M9 layouts: a 3-story home on the plinth, and raised on a stack (Floors 2 to 4, 3 to 5)
+const SPAN = (z) => [part(1, 'housing', '1x1', 3, 0, 0, z), ...(z > 0 ? [part(2, 'housing', '1x1', z, 0, 0, 0)] : [])];
+const ON_PLINTH = SPAN(0);
+const RAISED_2 = SPAN(1);
+const RAISED_3 = SPAN(2);
+const LOWEST_ONLY = { high: (home, floor) => floorOf(home) >= floor, low: (home, floor) => floorOf(home) <= floor, heights: (home, floor) => floorOf(home) > floor };
+
+test('single-floor homes are judged as before', () => {
+  for (const home of [SIDE, FLAT]) {
+    for (let floor = 1; floor <= 6; floor++) {
+      assert.equal(want(TOWER, { id: 'high', floor }, home.id), LOWEST_ONLY.high(home, floor), `high ${floor} on ${home.id}`);
+      assert.equal(want(TOWER, { id: 'low', floor }, home.id), LOWEST_ONLY.low(home, floor), `low ${floor} on ${home.id}`);
+      assert.equal(hate(TOWER, { id: 'heights', floor }, home.id), LOWEST_ONLY.heights(home, floor), `heights ${floor} on ${home.id}`);
+    }
+  }
+  assert.equal(hate(TOWER, { id: 'ground' }, SIDE.id), true, 'a 1-story home on the plinth');
+  assert.deepEqual(floorsCovered(SIDE), [1]);
+});
+
+test('a home on Floors 1 to 3 meets Floor 3 or higher for one resident and Floor 2 or lower for another', () => {
+  assert.deepEqual(floorsCovered(ON_PLINTH[0]), [1, 2, 3]);
+  const people = [
+    { id: 'up', name: 'Up', looks: 1, needs: [], wants: [{ id: 'high', floor: 3 }], hates: [], dream: null, start: null },
+    { id: 'down', name: 'Down', looks: 2, needs: [], wants: [{ id: 'low', floor: 2 }], hates: [], dream: null, start: null },
+  ];
+  const results = { services: {}, analysis: analyze(ON_PLINTH), walking: walkingNetwork(ON_PLINTH), lights: { sources: [], cells: [] } };
+  const [up, down] = evaluateResidents(ON_PLINTH, results, people, { up: 1, down: 1 });
+  assert.deepEqual([up.wants[0].met, up.wants[0].reason], [true, 'high-enough']);
+  assert.deepEqual([down.wants[0].met, down.wants[0].reason], [true, 'low-enough']);
+  assert.equal(want(ON_PLINTH, { id: 'high', floor: 4 }, 1), false, 'Floor 3 is the top');
+});
+
+test('a floor hate triggers only when every floor the home covers would trigger it', () => {
+  assert.equal(hate(ON_PLINTH, { id: 'heights', floor: 1 }, 1), false, 'Floor 1 is not above floor 1');
+  assert.equal(hate(ON_PLINTH, { id: 'ground' }, 1), false);
+  assert.equal(hate(RAISED_2, { id: 'heights', floor: 1 }, 1), true, 'Floors 2 to 4 are all above floor 1');
+  assert.equal(hate(RAISED_2, { id: 'heights', floor: 2 }, 1), false, 'Floor 2 is not above floor 2');
+  assert.equal(hate(RAISED_3, { id: 'heights', floor: 2 }, 1), true);
+  assert.equal(hate(RAISED_3, { id: 'heights', floor: 3 }, 1), false);
+  assert.equal(floorRule(RAISED_3[0], (floor) => floor > 2, true), true);
+  assert.equal(floorRule(RAISED_3[0], (floor) => floor > 3, true), false);
+});
+
+test('a home raised on a stack: Floors 2 to 4 and 3 to 5', () => {
+  assert.deepEqual(floorsCovered(RAISED_2[0]), [2, 3, 4]);
+  assert.deepEqual(floorsCovered(RAISED_3[0]), [3, 4, 5]);
+  assert.deepEqual([2, 4, 5].map((floor) => want(RAISED_2, { id: 'high', floor }, 1)), [true, true, false]);
+  assert.deepEqual([1, 2, 4].map((floor) => want(RAISED_2, { id: 'low', floor }, 1)), [false, true, true]);
+  assert.deepEqual([3, 5, 6].map((floor) => want(RAISED_3, { id: 'high', floor }, 1)), [true, true, false]);
+  assert.deepEqual([2, 3].map((floor) => want(RAISED_3, { id: 'low', floor }, 1)), [false, true]);
+  assert.equal(EXOTIC_DREAM_RULES.cartosummit.floor, 5);
+  assert.equal(dream(RAISED_3, { id: 'cartosummit' }, 1), true, 'a penthouse on Floors 3 to 5 reaches floor 5');
+  assert.equal(dream(RAISED_2, { id: 'cartosummit' }, 1), false, 'Floors 2 to 4 stop short of floor 5');
+});
+
+test('Hermit tower: a floor at 6 or higher the home covers, with no other resident on it', () => {
+  // A home on Floors 4 to 6, a shrine beside it on Floor 4, a second home on Floor 6 or on the plinth
+  const base = [part(1, 'housing', '1x1', 3, 0, 0, 3), part(2, 'housing', '1x1', 3, 0, 0, 0), part(3, 'housing', '1x1', 3, 1, 0, 0), part(4, 'shrine', '1x1', 1, 1, 0, 3)];
+  const layout = (z) => [...base, part(5, 'housing', '1x1', 1, -1, 0, z), ...(z > 0 ? [part(6, 'housing', '1x1', z, -1, 0, 0)] : [])];
+  const judge = (modules) => {
+    const people = [
+      { id: 'h', name: 'Hermit', looks: 1, needs: [], wants: [], hates: [], dream: { id: 'hermittower' }, start: null },
+      { id: 'n', name: 'Next', looks: 2, needs: [], wants: [], hates: [], dream: null, start: null },
+    ];
+    const results = { services: {}, analysis: analyze(modules), walking: walkingNetwork(modules), lights: { sources: [], cells: [] } };
+    return evaluateResidents(modules, results, people, { h: 1, n: 5 })[0].dream.met;
+  };
+  assert.equal(judge(layout(0)), true, 'Floor 6 is the hermit\'s alone');
+  assert.equal(judge(layout(5)), false, 'the neighbour lives on Floor 6');
 });

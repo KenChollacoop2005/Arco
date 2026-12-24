@@ -29,7 +29,8 @@ const WALLED = [part(1, 'housing', '1x1', 1, 0, 0, 0), part(2, 'core', '1x1', 1,
 const LONE = [part(1, 'housing', '1x1', 1, 0, 0, 0), part(2, 'clinic', '1x1', 1, 3, 0, 0), part(3, 'disposal', '1x1', 1, -4, -4, 0)];
 
 test('wants high up, low down and outward wall, met and not', () => {
-  assert.deepEqual([want(STACK, { id: 'high', floor: 3 }, { home: 2 }).met, want(STACK, { id: 'high', floor: 3 }, { home: 1 }).reason], [true, 'too-low']);
+  // Run M9: the 3-story home on the plinth covers Floor 3, so only Floor 4 is too high a want
+  assert.deepEqual([want(STACK, { id: 'high', floor: 3 }, { home: 2 }).met, want(STACK, { id: 'high', floor: 3 }, { home: 1 }).met, want(STACK, { id: 'high', floor: 4 }, { home: 1 }).reason], [true, true, 'too-low']);
   assert.deepEqual([want(STACK, { id: 'low', floor: 2 }, { home: 1 }).met, want(STACK, { id: 'low', floor: 2 }, { home: 2 }).reason], [true, 'too-high']);
   assert.equal(want(LONE, { id: 'outward' }, { home: 1 }).met, true);
   assert.deepEqual(want(WALLED, { id: 'outward' }, { home: 1 }), { id: 'outward', met: false, reason: 'no-outward-wall' });
@@ -123,7 +124,8 @@ test('hates of the surroundings: industry or smoke, noise, disposal, the dark, f
 test('hates of the home: heights, ground floor, stairs only, long walk, crowding, no view, an amenity, a rival', () => {
   assert.equal(hate(STACK, { id: 'heights', floor: 3 }, { home: 2 }).triggered, true);
   assert.equal(hate(STACK, { id: 'heights', floor: 4 }, { home: 2 }).triggered, false);
-  assert.equal(hate(STACK, { id: 'ground' }, { home: 1 }).triggered, true);
+  assert.equal(hate(STACK, { id: 'ground' }, { home: 1 }).triggered, false, 'Run M9: the 3-story home also covers Floors 2 and 3');
+  assert.equal(hate(LONE, { id: 'ground' }, { home: 1 }).triggered, true);
   assert.equal(hate(STACK, { id: 'ground' }, { home: 2 }).triggered, false);
   assert.equal(hate(STACK, { id: 'stairs' }, { home: 2 }).triggered, true);
   assert.equal(hate(STACK, { id: 'stairs' }, { home: 3 }).triggered, false);
