@@ -1,10 +1,10 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scorePuzzleLayout, movedSiteCount, demolishedCount } from '../js/core/puzzle.js';
 import { parsePuzzle, dailyPath, dailyId } from '../js/core/daily.js';
 import { rebuildStatsSql } from '../server/src/stats.js';
-import { floorRuleOn } from '../js/core/residents.js';
+import { scoreRulesOn, SCORE_RULES } from '../js/core/scorerules.js';
 import { parsePlayerId } from '../js/core/playerid.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url)); // repo root
@@ -13,23 +13,37 @@ const DATABASE = 'arco'; // D1 database name
 const SQL_DIR = fileURLToPath(new URL('../server/.wrangler/', import.meta.url)); // scratch SQL files, git ignored
 const MATCH = 1; // verified: client score matches
 const MISMATCH = -1; // verified: client score is wrong
+const UNCHECKED = 0; // left unverified: its rules' code is not at hand
 
 // Puzzle a stored result was played on, or null
-export function puzzleFor(row, readText = (path) => readFileSync(ROOT + path, 'utf8')) {
-  if (row.puzzle_id !== dailyId(row.puzzle_date)) return null;
+export function puzzleFor(row, readText = (path) => readFileSync(ROOT + path, 'utf8'), daily = { parsePuzzle, dailyPath, dailyId }) {
+  if (row.puzzle_id !== daily.dailyId(row.puzzle_date)) return null;
   try {
-    const puzzle = parsePuzzle(readText(dailyPath(row.puzzle_date)));
+    const puzzle = daily.parsePuzzle(readText(daily.dailyPath(row.puzzle_date)));
     return puzzle && puzzle.id === row.puzzle_id ? puzzle : null;
   } catch {
     return null;
   }
 }
 
-// Re-scores one stored result: {id, verified, points, percent, reason}
+// Re-scores one stored result under the rules live on its date: {id, verified, points, percent, reason, rules}
 // oldFloor: user ids kept on the old floor rule (--old-floor=#000-003,#000-007)
-export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set()) {
-  const loaded = loadPuzzle(row);
-  const puzzle = loaded ? { ...loaded, floorRule: floorRuleOn(oldFloor.has(row.user_id), row.puzzle_date) } : null;
+// oldCode: commit to {puzzleFor, score} for rule rows only older code can score
+export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set(), oldCode = new Map()) {
+  const rules = scoreRulesOn(row.puzzle_date, oldFloor.has(row.user_id));
+  const scorer = rules.code ? oldCode.get(rules.code) : { puzzleFor: loadPuzzle, score: scorePuzzleLayout };
+  if (!scorer) return { id: row.id, verified: UNCHECKED, points: null, percent: null, reason: 'old-rules', rules: rules.name };
+  const verdict = scoreUnder(row, scorer, rules.floorRule);
+  if (verdict.verified === MATCH || !rules.alsoFloor) return { ...verdict, rules: rules.name };
+  // Deploy day: a result sent before the deploy used the earlier floor rule
+  const before = scoreUnder(row, scorer, rules.alsoFloor);
+  return before.verified === MATCH ? { ...before, rules: rules.name + ':' + rules.alsoFloor } : { ...verdict, rules: rules.name };
+}
+
+// Scores one row with one scorer and floor rule
+function scoreUnder(row, scorer, floorRule) {
+  const loaded = scorer.puzzleFor(row);
+  const puzzle = loaded ? { ...loaded, floorRule } : null;
   if (!puzzle) return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: 'no-puzzle' };
   let layout = null;
   try {
@@ -37,7 +51,7 @@ export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set()) {
   } catch {
     return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: 'bad-layout' };
   }
-  const result = scorePuzzleLayout(puzzle, layout);
+  const result = scorer.score(puzzle, layout);
   if (!result.valid) return { id: row.id, verified: MISMATCH, points: null, percent: null, reason: result.problems[0] };
   const same = result.score.points === row.points && result.score.percent === row.percent;
   return { id: row.id, verified: same ? MATCH : MISMATCH, points: result.score.points, percent: result.score.percent, reason: same ? null : 'score-differs' };
@@ -59,40 +73,67 @@ export function siteNote(row, loadPuzzle = puzzleFor) {
 
 // SQL that stores the verdicts, then rebuilds the stats of players who lost a result
 export function updateSql(verdicts, rows = []) {
-  const flags = verdicts.map((verdict) => `UPDATE results SET verified = ${verdict.verified} WHERE id = ${Number(verdict.id)};`).join('\n');
+  const flags = verdicts.filter((verdict) => verdict.verified !== UNCHECKED).map((verdict) => `UPDATE results SET verified = ${verdict.verified} WHERE id = ${Number(verdict.id)};`).join('\n');
   const owners = new Map(rows.map((row) => [row.id, row.user_id]));
   const lost = [...new Set(verdicts.filter((verdict) => verdict.verified === MISMATCH).map((verdict) => owners.get(verdict.id)).filter(Number.isInteger))];
   return lost.length > 0 ? `${flags}\n${rebuildStatsSql(lost)}` : flags;
 }
 
-// Runs a SQL file through wrangler, local or remote
-function d1(name, sql, where, persistTo) {
+// Runs SQL through wrangler, local or remote; a read goes as a command, since a remote file runs as an import and returns no rows
+function d1(name, sql, where, persistTo, read = false) {
   mkdirSync(SQL_DIR, { recursive: true });
   const file = SQL_DIR + name;
   writeFileSync(file, sql);
   const command = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', '--file', file, ...(persistTo ? ['--persist-to', persistTo] : [])];
-  return JSON.parse(execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 }));
+  const source = read ? ['--command', process.platform === 'win32' ? `"${sql}"` : sql] : ['--file', file];
+  const args = ['wrangler', 'd1', 'execute', DATABASE, where, '--json', ...source, ...(persistTo ? ['--persist-to', persistTo] : [])];
+  const text = execFileSync(command, args, { cwd: SERVER, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+  // Remote runs print upload progress before the JSON
+  return JSON.parse(text.slice(text.search(/^\[/m)));
 }
 
-function run() {
+// Code of an older commit, read from git into a scratch folder; null when git cannot give it
+export async function loadOldCode(commit) {
+  const dir = SQL_DIR + 'rules-' + commit + '/';
+  try {
+    if (!existsSync(dir + 'js/core/puzzle.js')) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(dir + 'code.tar', execFileSync('git', ['archive', '--format=tar', commit, 'js', 'puzzles'], { cwd: ROOT, maxBuffer: 256 * 1024 * 1024 }));
+      execFileSync('tar', ['-xf', 'code.tar'], { cwd: dir });
+    }
+    const puzzle = await import(pathToFileURL(dir + 'js/core/puzzle.js').href);
+    const daily = await import(pathToFileURL(dir + 'js/core/daily.js').href);
+    const read = (path) => readFileSync(dir + path, 'utf8');
+    return { puzzleFor: (row) => puzzleFor(row, read, daily), score: puzzle.scorePuzzleLayout };
+  } catch {
+    return null;
+  }
+}
+
+async function run() {
   const flags = new Set(process.argv.slice(2).filter((arg) => !arg.includes('=')));
   const where = flags.has('--local') ? '--local' : '--remote';
   const filter = flags.has('--all') ? '' : ' WHERE verified = 0';
   const persistTo = process.argv.find((arg) => arg.startsWith('--persist-to='))?.slice(13);
-  const rows = d1('verify-select.sql', `SELECT id, user_id, puzzle_id, puzzle_date, points, percent, layout FROM results${filter} ORDER BY id;`, where, persistTo)[0].results;
+  const rows = d1('verify-select.sql', `SELECT id, user_id, puzzle_id, puzzle_date, points, percent, layout FROM results${filter} ORDER BY id;`, where, persistTo, true)[0].results;
   const oldFloor = new Set((process.argv.find((arg) => arg.startsWith('--old-floor='))?.slice(12) || '').split(',').map(parsePlayerId).filter(Number.isInteger));
-  const verdicts = rows.map((row) => verifyRow(row, puzzleFor, oldFloor));
+  const oldCode = new Map();
+  for (const commit of new Set(SCORE_RULES.map((rules) => rules.code).filter(Boolean))) {
+    const code = await loadOldCode(commit);
+    if (code) oldCode.set(commit, code);
+  }
+  const verdicts = rows.map((row) => verifyRow(row, puzzleFor, oldFloor, oldCode));
   for (const [index, verdict] of verdicts.entries()) {
     const row = rows[index];
-    const mark = verdict.verified === MATCH ? 'ok      ' : 'MISMATCH';
-    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''}${siteNote(row)}`);
+    const mark = verdict.verified === MATCH ? 'ok      ' : verdict.verified === UNCHECKED ? 'skipped ' : 'MISMATCH';
+    console.log(`${mark} result ${row.id} player ${row.user_id} ${row.puzzle_id}: sent ${row.points} (${row.percent}%), scored ${verdict.points ?? '-'}${verdict.reason ? ' ' + verdict.reason : ''} [${verdict.rules}]${siteNote(row)}`);
   }
   const bad = verdicts.filter((verdict) => verdict.verified === MISMATCH).length;
-  console.log(`${rows.length} checked, ${rows.length - bad} match, ${bad} mismatch`);
+  const skipped = verdicts.filter((verdict) => verdict.verified === UNCHECKED).length;
+  console.log(`${rows.length} checked, ${rows.length - bad - skipped} match, ${bad} mismatch, ${skipped} skipped`);
   if (verdicts.length === 0 || flags.has('--dry')) return;
   d1('verify-update.sql', updateSql(verdicts, rows), where, persistTo);
   console.log('Verified flags written.');
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) run();
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await run();
