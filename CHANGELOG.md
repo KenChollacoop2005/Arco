@@ -2,6 +2,16 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.47 (Dec 24, 2026)
+
+- Homes and Studios placed from now on vary: different entrances, one or two floors, window styles and roofs. Saved designs keep their shape.
+- The basic slab has two skins, Solid and Panelled. A piece with no skins says so in one line.
+- Showcase badges stay in the order you picked them. The picker shows five badges a column and pages to the right.
+- Identical active perks share one row with every resident's name and the combined effect. Open a row to see each resident, or search by name.
+- Every crop now grows in soil, in water, or in either. 15 new crops, mostly water plants, and two new starters: Duckweed and Water spinach.
+- Scrappy hydroponics placed side by side connect with a pipe and a wire. On a bridge or arch one splits into two sides, in nine seeded looks.
+- New PVC table look for hydroponics, and powered hydroponics show a light.
+
 ## 0.4.46 (Dec 24, 2026)
 
 - The basic Studio and Home have new shapes in the same footprint. The Studio is a compact block with one window per face, a thin parapet and a small recessed door. The Home has a deep corner entrance with the door in its shadow, a slab lip with a shadow line on every face, wider grouped windows and a small roof hut when nothing stands on top. Ports, costs and rules are unchanged, and saved designs keep their shape.
