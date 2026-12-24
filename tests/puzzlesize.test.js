@@ -4,7 +4,7 @@ import { PUZZLE_WEEK, PUZZLE_CAPS } from '../js/config.js';
 import { overCaps, capLimit, weekIndex, capKinds } from '../js/core/puzzlecaps.js';
 import { checkPuzzles, FIRST_DAY } from './puzzlesizecheck.js';
 
-const PUZZLES = 14; // generated puzzles checked, one per day, two weeks
+const PUZZLES = 7; // generated puzzles checked here, the first week; tests/puzzlesizeweek2.test.js checks the second
 
 test('the weekly ramp: Monday 2 residents, no hates or dream; Sunday 4, more hates and a dream', () => {
   assert.equal(PUZZLE_WEEK.length, 7);
@@ -30,7 +30,7 @@ test('cap kinds and limits by hand', () => {
   assert.equal(PUZZLE_CAPS.amenity.max, 2);
 });
 
-// Ken, Run E1: two weeks here; the 200 puzzle run is npm run test:slow
-test(`${PUZZLES} generated puzzles, every weekday twice, keep every cap, size and the ramp, and par meets every need`, () => {
+// Ken, Run E1: two weeks, split over two files so they run side by side (Run M9B); the 200 puzzle run is npm run test:slow
+test(`${PUZZLES} generated puzzles, every weekday once (week 1 of 2), keep every cap, size and the ramp, and par meets every need`, () => {
   checkPuzzles(PUZZLES, FIRST_DAY);
 });

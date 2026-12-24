@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-reporter=dot tests/*.test.js",
+    "test": "node --test --test-concurrency=4 --test-reporter=dot tests/*.test.js",
     "serve": "node tools/serve.js",
-    "test:slow": "node --test --test-reporter=dot tests/slow/*.test.js"
+    "test:slow": "node --test --test-reporter=dot tests/slow/*.test.js",
+    "test:quick": "node tools/test-touched.js"
   }
 }
