@@ -1842,7 +1842,7 @@ if (debugRoute) import('./ui/debugpage.js').then(({ openDebugPage }) => openDebu
   reducedMotion: () => reducedMotion,
 }));
 else if (moduleTestRoute) import('./ui/moduletest.js').then(({ openModuleTest }) => {
-  openModuleTest({ options: moduleTestOptions, reset: (plan) => arcology.testReset(plan), changed: () => arcology.testChanged(), select: (id) => select(id, false) });
+  openModuleTest({ options: moduleTestOptions, reset: (plan) => arcology.testReset(plan), changed: () => arcology.testChanged(), select: (id) => select(id, false), frame: (id) => { const box = modules.boxOf(id); if (box) rig.frame(box); return !!box; } });
   setMode('arcology');
 });
 else if (!parseRoute(location.hash)) titleScreen.show({ animate: true });

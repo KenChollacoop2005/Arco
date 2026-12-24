@@ -84,13 +84,15 @@ function toggle(text, on, onChange) {
   return press;
 }
 
-// Test page options and the Sandbox tray tab; hooks: options {unlimited, instant}, reset(plan), changed(), select(id)
+// Test page options and the Sandbox tray tab; hooks: options {unlimited, instant}, reset(plan), changed(), select(id), frame(id)
 export function openModuleTest(hooks) {
   document.body.classList.add('is-module-test');
   // A plan laid out from the console, for checking shapes
   window.moduleTestLoad = (plan) => hooks.reset({ ...emptyTestPlan(), ...plan });
   // A placed piece picked from the console
   window.moduleTestSelect = (id) => hooks.select(id);
+  // The camera framed on a placed piece, from the console
+  window.moduleTestFrame = (id) => hooks.frame(id);
   const tabs = document.querySelector('input[name="arcologyTray"]');
   if (tabs && !document.querySelector(`input[name="arcologyTray"][value="${SANDBOX_TAB}"]`)) {
     const label = node('label');

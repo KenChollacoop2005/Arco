@@ -49,7 +49,7 @@ function run() {
   console.log(`${files.length} test files${list ? ':' : ''}`);
   if (list) for (const file of files) console.log(`  ${file}`);
   if (list || files.length === 0) return;
-  // Client and Worker files run in their own folder, in parallel within each
+  // Client and Worker files run in their own folder, 4 files at once (8 GB machine)
   let failed = 0;
   for (const suite of SUITES) {
     const prefix = relative(ROOT, suite.root).replace(/\\/g, '/');
