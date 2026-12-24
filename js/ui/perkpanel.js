@@ -3,6 +3,7 @@ import { FAMILIES } from '../core/catalog.js';
 import { PERKS } from '../config.js';
 import { perkName, perkValue } from './perktext.js';
 import { readSetting, writeSetting } from './legend.js';
+import { PREFERENCE_PERK } from '../core/perkeffects.js';
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -76,35 +77,43 @@ export function capLines(list) {
 // Every perk at work in the Arcology, one line each; details live in the resident inspector. filed: plan keys under the filed plans
 // pickResident(key): a click on a resident's line, as on their drawer card
 export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident = null, onHelp = null }) {
-  const lines = effects.perks.filter((perk) => perk.active).map((perk) => perkLine({
+  // Housing preference stays in the happiness breakdown only (Run M7)
+  const linesOf = (pick) => [...effects.perks.filter((perk) => perk.active && perk.id !== PREFERENCE_PERK).map((perk) => perkLine({
     name: perkName(perk.id),
     source: nameOfKey(perk.key),
     tier: (PERKS[perk.id] && PERKS[perk.id].tier) || 'general',
     value: perkValue(perk.id, perk.values),
     note: !filed.has(perk.key) ? COPY.perkNextFilingShort : perk.notice ? COPY.perkUntilMidnightShort : '',
-    onPick: pickResident ? () => pickResident(perk.key) : null,
-  }));
-  lines.push(...pieceLines(effects, moduleOf));
-  // Open by default; the minus button closes it and the choice is kept
+    onPick: pick ? () => pick(perk.key) : null,
+  })), ...pieceLines(effects, moduleOf)];
+  const lines = linesOf(pickResident);
+  // Open by default; minus closes it, plus opens it, and the choice is kept
   const collapsed = storedCollapsed();
   const head = node('div', 'perk-panel-head');
-  const toggle = node('button', 'plain perk-panel-toggle');
-  toggle.type = 'button';
-  toggle.setAttribute('aria-expanded', String(!collapsed));
-  toggle.setAttribute('aria-label', collapsed ? COPY.perksShow : COPY.perksHide);
-  toggle.title = collapsed ? COPY.perksShow : COPY.perksHide;
-  toggle.addEventListener('click', () => {
-    storeCollapsed(!collapsed);
+  const button = (className, mark, label) => {
+    const item = node('button', `plain perk-panel-button ${className}`, mark);
+    item.type = 'button';
+    item.title = label;
+    item.setAttribute('aria-label', label);
+    return item;
+  };
+  const redraw = (value) => {
+    storeCollapsed(value);
     renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, pickResident, onHelp });
-  });
-  // How the Arcology works: a small ? in the header row
-  const help = node('button', 'plain perk-panel-help', '?');
-  help.type = 'button';
-  help.id = 'arcologyHow';
-  help.title = COPY.arcologyHow;
-  help.setAttribute('aria-label', COPY.arcologyHow);
-  if (onHelp) help.addEventListener('click', onHelp);
-  head.append(node('h3', 'perk-panel-title', COPY.activePerksTitle), help, toggle);
+  };
+  // The whole list in a larger panel, How the Arcology works inside it
+  const all = button('perk-panel-all', '?', COPY.perksAll);
+  all.setAttribute('aria-haspopup', 'dialog');
+  all.addEventListener('click', () => openPerkSheet(linesOf, { pickResident, onHelp, opener: all }));
+  const open = button('perk-panel-open', '+', COPY.perksShow);
+  const close = button('perk-panel-close', '\u2212', COPY.perksHide);
+  open.setAttribute('aria-expanded', String(!collapsed));
+  close.setAttribute('aria-expanded', String(!collapsed));
+  open.disabled = !collapsed;
+  close.disabled = collapsed;
+  open.addEventListener('click', () => redraw(false));
+  close.addEventListener('click', () => redraw(true));
+  head.append(node('h3', 'perk-panel-title', COPY.activePerksTitle), all, open, close);
   const parts = [head];
   panel.classList.toggle('is-collapsed', collapsed);
   if (collapsed) {
@@ -121,4 +130,56 @@ export function renderActivePerks(panel, effects, { nameOfKey, moduleOf, filed, 
   }
   parts.push(node('p', 'hint', COPY.perksNone));
   panel.replaceChildren(...parts);
+}
+
+// Larger panel: every active perk in one scrolling list; the close button or Esc closes it
+export function openPerkSheet(linesOf, { pickResident = null, onHelp = null, opener = null } = {}) {
+  document.querySelector('.perk-sheet')?.remove();
+  const sheet = node('div', 'perk-sheet');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', COPY.activePerksTitle);
+  const box = node('div', 'perk-sheet-box');
+  const done = () => {
+    sheet.remove();
+    document.removeEventListener('keydown', onKey, true);
+    if (opener && opener.focus) opener.focus();
+  };
+  const onKey = (event) => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    done();
+  };
+  const closer = node('button', 'plain perk-sheet-close', COPY.perksSheetClose);
+  closer.type = 'button';
+  closer.addEventListener('click', done);
+  const head = node('div', 'perk-sheet-head');
+  head.append(node('h2', 'perk-sheet-title', COPY.activePerksTitle), closer);
+  // A resident line picks them, as in the drawer, and closes the panel
+  const lines = linesOf(pickResident ? (key) => {
+    done();
+    pickResident(key);
+  } : null);
+  const body = lines.length > 0 ? node('ul', 'perk-lines perk-sheet-lines') : node('p', 'hint', COPY.perksNone);
+  if (lines.length > 0) body.append(...lines);
+  box.append(head, body);
+  if (onHelp) {
+    const how = node('button', 'plain perk-sheet-how', COPY.arcologyHow);
+    how.type = 'button';
+    how.id = 'arcologyHow';
+    how.addEventListener('click', () => {
+      done();
+      onHelp();
+    });
+    box.append(how);
+  }
+  sheet.append(box);
+  // A click on the shade outside the box closes it too
+  sheet.addEventListener('click', (event) => {
+    if (event.target === sheet) done();
+  });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(sheet);
+  closer.focus();
+  return sheet;
 }

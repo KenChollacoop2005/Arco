@@ -984,6 +984,8 @@ export const COPY = {
   arcologySkinLegacyClose: 'Hide the legacy looks', // draft
   badgeEarned: 'You earned a badge: {name}', // draft
   happyHelp: 'Happiness breakdown', // draft: the ? beside a resident's rent (Run M7)
+  perksAll: 'All active perks', // draft: the ? in the Active perks header (Run M7)
+  perksSheetClose: 'Close', // draft
   badgeEarnedClose: 'Close', // draft
   arcologySkinFixed: 'Skins do not change how this piece looks.', // draft: Skin drawer, a piece no design reshapes
   arcologySkinRefused: { 'no-fit': 'That design is for another kind or size of piece.', fixed: 'Skins do not change how this piece looks.' }, // draft: a skin that can't go on the piece

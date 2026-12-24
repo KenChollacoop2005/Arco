@@ -1520,11 +1520,17 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .perk-panel-title { margin: 0; font: 600 11px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
 .perk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .perk-panel-title { flex: 1; }
-.perk-panel-help { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; font: 600 11px/1 var(--font-mono); } /* How the Arcology works */
-.perk-panel-toggle { position: relative; width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; }
-.perk-panel-toggle::before, .perk-panel-toggle::after { content: ''; position: absolute; left: 5px; right: 5px; top: 9px; height: 2px; background: currentColor; }
-.perk-panel-toggle::after { display: none; transform: rotate(90deg); }
-.arcology-perks.is-collapsed .perk-panel-toggle::after { display: block; }
+.perk-panel-head .perk-panel-button + .perk-panel-button { margin-left: -4px; } /* the three buttons sit side by side */
+.perk-panel-button { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; font: 600 12px/1 var(--font-mono); } /* ?, + and minus, one style */
+.perk-panel-button:disabled { opacity: 0.4; cursor: default; }
+/* All active perks: a larger panel over the page */
+.perk-sheet { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px; background: rgba(28, 27, 24, 0.18); }
+.perk-sheet-box { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(520px, 100%); max-height: min(640px, 100%); padding: 16px 18px; border: 1px solid var(--ink); background: var(--paper); box-shadow: 3px 3px 0 var(--hairline); }
+.perk-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.perk-sheet-title { margin: 0; font: 600 12px/1.2 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; }
+.perk-sheet-close { min-height: 0; padding: 4px 10px; }
+.perk-sheet-lines { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.perk-sheet-how { justify-self: start; min-height: 0; padding: 4px 10px; }
 .perk-lines { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.35; }
 .perk-lines.is-capped { overflow-y: auto; overscroll-behavior: contain; }
 .perk-lines.is-squeezed { overflow-y: auto; overscroll-behavior: contain; } /* short windows: the left column takes room back */
