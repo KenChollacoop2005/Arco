@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../src/index.js';
-import { createD1, applyMigration } from './d1shim.js';
+import { createD1, applyMigration, MIGRATION_FILES } from './d1shim.js';
 import { rebuildStatsSql } from '../src/stats.js';
 import { updateSql } from '../../tools/verify-scores.js';
 const RELEASE_SHUT = '2026-01-01'; // release window closed, so badge tests start empty
@@ -104,6 +104,7 @@ test('user_stats: the migration backfills every player from counted results only
     { user_id: 1, played: 5, wins: 3, percent_sum: 490, average: 98, best: 120, streak: 2, best_streak: 3, last_date: '2026-11-06' },
     { user_id: 3, played: 1, wins: 1, percent_sum: 100, average: 100, best: 100, streak: 1, best_streak: 1, last_date: '2026-11-20' },
   ], 'a player with only refused results gets no row');
+  for (const file of MIGRATION_FILES.filter((name) => name > '0004_user_stats.sql')) applyMigration(db, file);
   db.exec(rebuildStatsSql());
   assert.deepEqual(all(), backfilled, 'migration and rebuild agree');
 });

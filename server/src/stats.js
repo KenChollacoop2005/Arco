@@ -1,8 +1,13 @@
-import { WIN_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOARD_TOP, BADGE_STYLES, EXCLUSIVE_BADGES, BADGE_NAMES } from './config.js';
+import { WIN_PERCENT, PAR_PERCENT, AVERAGE_BOARD_MIN, RECENT_DAILIES, SHOWCASE_MAX, LEADERBOARD_TOP, BADGE_STYLES, EXCLUSIVE_BADGES, BADGE_NAMES } from './config.js';
 import { formatPlayerId } from '../../js/core/playerid.js';
 
-const COUNTED = 'ranked = 1 AND verified >= 0'; // results that count toward stats
+const OVERRIDDEN = 'id IN (SELECT result_id FROM stats_overrides)'; // results counted as par in stats
+const COUNTED = `ranked = 1 AND (verified >= 0 OR ${OVERRIDDEN})`; // results that count toward stats
 const STATS_COLUMNS = 'user_id, played, wins, percent_sum, average, best, streak, best_streak, last_date'; // user_stats columns
+const idList = (ids) => ids.map((id) => Number(id)).join(', ');
+
+// A result's percent as stats count it; extra: result ids treated as overridden (dry runs)
+const statsPercent = (extra = []) => `CASE WHEN ${OVERRIDDEN}${extra.length > 0 ? ` OR id IN (${idList(extra)})` : ''} THEN ${PAR_PERCENT} ELSE percent END`;
 
 // One result folded into a player's row
 export const ADD_RESULT_SQL = `
@@ -17,12 +22,11 @@ ON CONFLICT (user_id) DO UPDATE SET
   best_streak = MAX(best_streak, CASE WHEN last_date = ?4 THEN streak + 1 ELSE 1 END),
   last_date = excluded.last_date`;
 
-// Rows rebuilt from results, for every player or a list of ids (backfill and verify)
-export function rebuildStatsSql(userIds = null) {
-  const only = userIds === null ? '' : ` AND user_id IN (${userIds.map((id) => Number(id)).join(', ')})`;
-  return `DELETE FROM user_stats WHERE true${only};
-WITH mine AS (
-  SELECT user_id, puzzle_date, percent FROM results WHERE ${COUNTED}${only}
+// Stats rows built from results, as a query ending in its SELECT
+function statsQuery(userIds, extra = [], insert = '') {
+  const only = userIds === null ? '' : ` AND user_id IN (${idList(userIds)})`;
+  return `WITH mine AS (
+  SELECT user_id, puzzle_date, ${statsPercent(extra)} AS percent FROM results WHERE (${COUNTED}${extra.length > 0 ? ` OR id IN (${idList(extra)})` : ''})${only}
 ), days AS (
   SELECT user_id, puzzle_date, julianday(puzzle_date) - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY puzzle_date) AS run FROM mine
 ), runs AS (
@@ -30,17 +34,26 @@ WITH mine AS (
 ), totals AS (
   SELECT user_id, COUNT(*) AS played, SUM(percent >= ${WIN_PERCENT}) AS wins, SUM(percent) AS percent_sum, MAX(percent) AS best, MAX(puzzle_date) AS last_date FROM mine GROUP BY user_id
 )
-INSERT INTO user_stats (${STATS_COLUMNS})
-SELECT totals.user_id, played, wins, percent_sum, CAST(percent_sum AS REAL) / played, best,
-  (SELECT length FROM runs WHERE runs.user_id = totals.user_id AND runs.last = totals.last_date),
-  (SELECT MAX(length) FROM runs WHERE runs.user_id = totals.user_id),
+${insert}SELECT totals.user_id, played, wins, percent_sum, CAST(percent_sum AS REAL) / played AS average, best,
+  (SELECT length FROM runs WHERE runs.user_id = totals.user_id AND runs.last = totals.last_date) AS streak,
+  (SELECT MAX(length) FROM runs WHERE runs.user_id = totals.user_id) AS best_streak,
   last_date
-FROM totals;`;
+FROM totals`;
 }
+
+// Rows rebuilt from results, for every player or a list of ids (backfill and verify)
+export function rebuildStatsSql(userIds = null) {
+  const only = userIds === null ? '' : ` AND user_id IN (${idList(userIds)})`;
+  return `DELETE FROM user_stats WHERE true${only};
+${statsQuery(userIds, [], `INSERT INTO user_stats (${STATS_COLUMNS})\n`)};`;
+}
+
+// One player's stats as a rebuild would make them, with extra result ids counted as par (override dry run)
+export const statsPreviewSql = (userId, extra = []) => `${statsQuery([userId], extra)};`;
 
 export const STATS_SQL = `SELECT ${STATS_COLUMNS} FROM user_stats WHERE user_id = ?1`;
 
-export const RECENT_SQL = `SELECT puzzle_id, puzzle_date, points, percent FROM results WHERE user_id = ?1 AND ${COUNTED} ORDER BY puzzle_date DESC LIMIT ${RECENT_DAILIES}`;
+export const RECENT_SQL = `SELECT puzzle_id, puzzle_date, points, ${statsPercent()} AS percent FROM results WHERE user_id = ?1 AND ${COUNTED} ORDER BY puzzle_date DESC LIMIT ${RECENT_DAILIES}`;
 
 // True when a player may hold a badge: an exclusive badge belongs to one player only
 export const badgeAllowed = (badgeId, userId) => !Object.hasOwn(EXCLUSIVE_BADGES, badgeId) || EXCLUSIVE_BADGES[badgeId].includes(userId);

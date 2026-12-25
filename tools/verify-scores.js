@@ -80,7 +80,7 @@ export function updateSql(verdicts, rows = []) {
 }
 
 // Runs SQL through wrangler, local or remote; a read goes as a command, since a remote file runs as an import and returns no rows
-function d1(name, sql, where, persistTo, read = false) {
+export function d1(name, sql, where, persistTo, read = false) {
   mkdirSync(SQL_DIR, { recursive: true });
   const file = SQL_DIR + name;
   writeFileSync(file, sql);
