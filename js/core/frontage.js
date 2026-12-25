@@ -7,7 +7,6 @@ import { profileKinds, FLUSH, WRAP } from './profiles.js';
 const SIDE_STEP = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // cell step out of each world side
 export const FRONTAGE_REASON = 'Keep the entrance clear'; // draft UI copy
 export const SKIN_FACE_REASON = 'Keep the balcony or inset on that face clear'; // draft UI copy
-const TOP = 4; // face id of a piece's roof
 
 const FULL_MASK = 15; // every face drawn, nothing built against
 const doorFaces = new Map(); // drawn door face by piece look
@@ -47,7 +46,7 @@ const fills = (instance, [x, y], z) => z >= instance.z && z < instance.z + insta
 // True when one module stands against the other's entrance
 const blocks = (amenity, other) => amenity.id !== other.id && frontCells(amenity).some((cell) => fills(other, cell, amenity.z));
 
-// World faces a worn design's shape keeps clear: profiled sides (a wrap turns its corner), and a roof
+// World faces a worn design's shape keeps clear: profiled sides (a wrap turns its corner); a roof is never kept (Run M13)
 export function skinFaces(instance) {
   if (!Array.isArray(instance.wd)) return [];
   const local = new Set();
@@ -56,14 +55,19 @@ export function skinFaces(instance) {
     local.add(side);
     if (kind === WRAP) local.add((side + 1) & 3);
   });
-  const sides = [...local].map((side) => (side + (instance.rot || 0)) & 3).sort();
-  return instance.wd[1] ? [...sides, TOP] : sides;
+  return [...local].map((side) => (side + (instance.rot || 0)) & 3).sort();
+}
+
+// A worn design's recessed roof fills flat, level with its edge, while something stands on it; drawn only (Run M13)
+export function withFilledRoofs(modules) {
+  const tops = new Set();
+  for (const instance of modules) for (const [x, y] of instanceCells(instance)) tops.add(`${x},${y},${instance.z}`);
+  return modules.map((instance) => (Array.isArray(instance.wd) && instance.wd[1] && instanceCells(instance).some(([x, y]) => tops.has(`${x},${y},${instance.z + instance.h}`)) ? { ...instance, wd: [instance.wd[0], 0, ...instance.wd.slice(2)] } : instance));
 }
 
 // Cells and stories in front of one kept face, every story of the piece; the roof is the story above
 function faceCells(instance, face) {
   const cells = instanceCells(instance);
-  if (face === TOP) return cells.map(([x, y]) => [x, y, instance.z + instance.h]);
   const own = new Set(cells.map(([x, y]) => `${x},${y}`));
   const [stepX, stepY] = SIDE_STEP[face];
   const front = cells.map(([x, y]) => [x + stepX, y + stepY]).filter(([x, y]) => !own.has(`${x},${y}`));
