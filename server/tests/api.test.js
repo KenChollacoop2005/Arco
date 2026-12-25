@@ -260,14 +260,14 @@ ${badgeSql({ player: id, badge: 'tester', note: 'test' })}`);
 // Run M10 (Ken): the Worker scores a Daily submission itself under the rules of its date
 const myRow = async (name, token) => (await call(name, 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token })).body.mine;
 
-test('the Worker re-scores a Daily: an old-floor account is scored with the lowest floor until Dec 28', async () => {
+test('the Worker re-scores a Daily: an old-floor account is scored with the old floor rule until Dec 28', async () => {
   await startWorker('rescore', { OLD_FLOOR_ACCOUNTS: OLD_FLOOR_PLAYER });
   const old = (await signUp('rescore', 'rescore_old')).body;
   assert.equal(old.user.playerId, OLD_FLOOR_PLAYER);
   const sent = await submitPar('rescore', old.token);
   assert.equal(sent.status, 201);
-  assert.deepEqual({ points: sent.body.points, percent: sent.body.percent, verified: sent.body.verified }, { points: 90, percent: 92, verified: true }, 'the 12-25 par scores 90 on the lowest floor rule');
-  assert.deepEqual(await myRow('rescore', old.token).then((row) => [row.points, row.percent]), [90, 92]);
+  assert.deepEqual({ points: sent.body.points, percent: sent.body.percent, verified: sent.body.verified }, { points: 78, percent: 80, verified: true }, 'the 12-25 par scores 78 on the old rule with a strict Floor N or lower (Run M10A)');
+  assert.deepEqual(await myRow('rescore', old.token).then((row) => [row.points, row.percent]), [78, 80]);
 });
 
 test('the Worker re-scores a Daily: a tampered score is corrected', async () => {

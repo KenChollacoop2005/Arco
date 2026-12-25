@@ -5,7 +5,7 @@ import {
   AMENITY_STEPS, LONG_WALK_STEPS, CROWDING_HOMES, TALL_FLOORS, EXTRA_SUPPLY, OUTWARD_REACH_CELLS, BRIDGE_FAMILIES,
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS, SERVICE_CATEGORIES,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
-  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN, OLD_FLOOR_UNTIL,
+  EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN, OLD_FLOOR_UNTIL, OLD_LOW_ALL_FROM,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -65,14 +65,21 @@ export const topFloorOf = (instance) => instance.z + instance.h - 1 + FIRST_FLOO
 export const floorsOf = (members) => Math.max(...members.map(topFloorOf));
 // Every floor a home covers, lowest first
 export const floorsCovered = (instance) => Array.from({ length: Math.max(1, instance.h || 1) }, (unused, index) => floorOf(instance) + index);
-// Floor rules: every covered floor (Run M9), or the lowest floor only (before)
-export const FLOOR_RULES = { covered: 'covered', lowest: 'lowest' };
-// Rule for a day: an old-rule account keeps the lowest floor before OLD_FLOOR_UNTIL
-export const floorRuleOn = (oldFloor, day) => (oldFloor && typeof day === 'string' && day < OLD_FLOOR_UNTIL ? FLOOR_RULES.lowest : FLOOR_RULES.covered);
-const judgedFloors = (instance, mode) => (mode === FLOOR_RULES.lowest ? [floorOf(instance)] : floorsCovered(instance));
+// Floor rules: every covered floor (Run M9), the lowest floor only (before), or lowest with a strict Floor N or lower (Run M10A)
+export const FLOOR_RULES = { covered: 'covered', lowest: 'lowest', lowestAll: 'lowest-all' };
+// Rule for a day: an old-rule account keeps the lowest floor before OLD_FLOOR_UNTIL, strict low from OLD_LOW_ALL_FROM
+export const floorRuleOn = (oldFloor, day) => {
+  if (!oldFloor || typeof day !== 'string' || day >= OLD_FLOOR_UNTIL) return FLOOR_RULES.covered;
+  return day >= OLD_LOW_ALL_FROM ? FLOOR_RULES.lowestAll : FLOOR_RULES.lowest;
+};
+// True for either old rule
+export const isOldFloorRule = (mode) => mode === FLOOR_RULES.lowest || mode === FLOOR_RULES.lowestAll;
+const judgedFloors = (instance, mode) => (isOldFloorRule(mode) ? [floorOf(instance)] : floorsCovered(instance));
 // Floor rule: a want passes on any judged floor, a hate needs every one
 export const floorRule = (instance, test, every = false, mode = FLOOR_RULES.covered) => (every ? judgedFloors(instance, mode).every(test) : judgedFloors(instance, mode).some(test));
 export const coversFloor = (instance, floor, mode = FLOOR_RULES.covered) => floorRule(instance, (covered) => covered === floor, false, mode);
+// Floor N or lower: under the strict old rule every covered floor must be N or lower
+export const lowEnough = (instance, floor, mode = FLOOR_RULES.covered) => (mode === FLOOR_RULES.lowestAll ? floorsCovered(instance).every((covered) => covered <= floor) : floorRule(instance, (covered) => covered <= floor, false, mode));
 
 // Old trait records: 0-based story and mass stories, now floors
 export function migrateTrait(trait) {
@@ -193,7 +200,7 @@ const byKind = (resident) => (resident.start === null || resident.start === unde
 // Trait table: roll(rng, setup) gives parameters, test(ctx, home, resident, trait) gives met and a reason code
 export const WANTS = {
   high: { roll: (rng) => ({ floor: rng.int(...HIGH_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor >= trait.floor, false, ctx.floorMode), 'high-enough', 'too-low') },
-  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(floorRule(home, (floor) => floor <= trait.floor, false, ctx.floorMode), 'low-enough', 'too-high') },
+  low: { roll: (rng) => ({ floor: rng.int(...LOW_FLOOR) }), test: (ctx, home, resident, trait) => verdict(lowEnough(home, trait.floor, ctx.floorMode), 'low-enough', 'too-high') },
   outward: { test: (ctx, home) => verdict(outward(ctx, home), 'has-outward-wall', 'no-outward-wall') },
   calm: { roll: (rng) => ({ cells: rng.int(...INDUSTRY_CELLS) }), test: (ctx, home, resident, trait) => verdict(!industryWithin(ctx, home, INDUSTRY_FAMILIES, trait.cells), 'no-industry-near', 'industry-near') },
   amenity: { needs: 'amenities', roll: rollAmenity, test: (ctx, home, resident, trait) => amenityNear(ctx, home, trait, (steps) => (steps === Infinity ? 'amenity-unreachable' : 'amenity-far')) },

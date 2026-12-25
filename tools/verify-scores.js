@@ -34,10 +34,13 @@ export function verifyRow(row, loadPuzzle = puzzleFor, oldFloor = new Set(), old
   const scorer = rules.code && oldCode ? oldCode.get(rules.code) : { puzzleFor: loadPuzzle, score: scorePuzzleLayout };
   if (!scorer) return { id: row.id, verified: UNCHECKED, points: null, percent: null, reason: 'old-rules' };
   const verdict = scoreUnder(row, scorer, rules.floorRule);
-  if (verdict.verified === MATCH || !rules.alsoFloor) return verdict;
-  // Deploy day: a result sent before the deploy used the earlier floor rule
-  const before = scoreUnder(row, scorer, rules.alsoFloor);
-  return before.verified === MATCH ? before : verdict;
+  // Deploy days: a result sent before the deploy used the earlier floor rule
+  for (const earlier of [rules.alsoFloor, rules.storedFloor]) {
+    if (verdict.verified === MATCH || !earlier) continue;
+    const before = scoreUnder(row, scorer, earlier);
+    if (before.verified === MATCH) return before;
+  }
+  return verdict;
 }
 
 // Scores one row with one scorer and floor rule

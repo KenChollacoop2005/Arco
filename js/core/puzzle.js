@@ -260,7 +260,7 @@ export const oldPowerOn = (date) => typeof date === 'string' && date <= DAILY_PO
 // Glare needs a clear line from the floodlight: the Arcology and Dailies after the rule change
 export const glareSightOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !== 'string' || puzzle.date > DAILY_GLARE_SIGHT_AFTER;
 // Floor rule a puzzle is scored with: the browser stamps an old-rule account's puzzles
-export const floorRuleOf = (puzzle) => (puzzle.floorRule === FLOOR_RULES.lowest ? FLOOR_RULES.lowest : FLOOR_RULES.covered);
+export const floorRuleOf = (puzzle) => (Object.values(FLOOR_RULES).includes(puzzle.floorRule) ? puzzle.floorRule : FLOOR_RULES.covered);
 export const cableClutterOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !== 'string' || puzzle.date > DAILY_CABLE_CLUTTER_AFTER;
 export const oldPowerFor = (puzzle) => !puzzle.effects && oldPowerOn(puzzle.date);
 

@@ -16,7 +16,7 @@ export const SCORE_RULES = [
   { from: dayAfter(DAILY_POWER_FIX_AFTER), name: 'power-fix', floorRule: FLOOR_RULES.lowest, note: 'power no longer passes along relay chains (dated in the scorer)' },
   { from: dayAfter(DAILY_GLARE_SIGHT_AFTER), name: 'glare-sight', floorRule: FLOOR_RULES.lowest, note: 'a solid piece screens a floodlight (dated in the scorer)' },
   { from: dayAfter(DAILY_CABLE_CLUTTER_AFTER), name: 'cable-clutter', floorRule: FLOOR_RULES.lowest, note: 'Cable clutter judged by nearby wires (dated in the scorer)' },
-  { from: FLOOR_LIVE_FROM, name: 'floor-rule', floorRule: FLOOR_RULES.covered, deployDay: true, note: 'Run M9: a home counts as every floor it covers; Run M9A keeps listed accounts on the lowest floor until OLD_FLOOR_UNTIL' },
+  { from: FLOOR_LIVE_FROM, name: 'floor-rule', floorRule: FLOOR_RULES.covered, deployDay: true, note: 'Run M9: a home counts as every floor it covers; Run M9A keeps listed accounts on the lowest floor until OLD_FLOOR_UNTIL, Run M10A makes their Floor N or lower strict from OLD_LOW_ALL_FROM' },
 ];
 
 // Rule version a Daily of this date was scored under
@@ -25,5 +25,7 @@ export function scoreRulesOn(day, oldFloor = false) {
   const floorRule = row.floorRule === FLOOR_RULES.covered ? floorRuleOn(oldFloor, day) : row.floorRule;
   // Deploy day: a result may predate the deploy, so either floor rule
   const alsoFloor = row.deployDay && day === row.from ? (floorRule === FLOOR_RULES.covered ? FLOOR_RULES.lowest : FLOOR_RULES.covered) : null;
-  return { ...row, floorRule, alsoFloor, oldFloorUntil: OLD_FLOOR_UNTIL };
+  // Strict low days: a stored result was sent under the live covered rule before Run M10A was deployed (verify only)
+  const storedFloor = floorRule === FLOOR_RULES.lowestAll ? FLOOR_RULES.covered : null;
+  return { ...row, floorRule, alsoFloor, storedFloor, oldFloorUntil: OLD_FLOOR_UNTIL };
 }

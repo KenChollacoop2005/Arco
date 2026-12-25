@@ -34,7 +34,7 @@ test('a listed account is told it is on the old rule and its Arcology checks use
   assert.equal(second.body.user.oldFloor, true);
   assert.equal(first.body.user.oldFloor, false);
   assert.equal((await call(env, 'GET', '/me', undefined, { token: second.body.token })).body.user.oldFloor, true);
-  assert.equal(arcologyFloorRule(env, 2), FLOOR_RULES.lowest);
+  assert.equal(arcologyFloorRule(env, 2), FLOOR_RULES.lowestAll);
   assert.equal(arcologyFloorRule(env, 1), FLOOR_RULES.covered);
   // Clearing the list moves everyone at once
   delete env[OLD_FLOOR_SETTING];
@@ -44,7 +44,8 @@ test('a listed account is told it is on the old rule and its Arcology checks use
 
 test('from the Dec 28 Daily every account uses the new rule, even if still listed', () => {
   const listed = (date) => arcologyFloorRule({ TEST_DATE: date, [OLD_FLOOR_SETTING]: '#000-003' }, 3);
-  assert.equal(listed('2026-12-27'), FLOOR_RULES.lowest);
+  assert.equal(listed('2026-12-24'), FLOOR_RULES.lowest);
+  assert.equal(listed('2026-12-27'), FLOOR_RULES.lowestAll);
   assert.equal(listed('2026-12-28'), FLOOR_RULES.covered);
   assert.equal(listed('2027-01-10'), FLOOR_RULES.covered);
 });

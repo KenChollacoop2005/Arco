@@ -1258,7 +1258,7 @@ export const COPY = {
   floorOld: {
     traitDetails: {
       'want:high': 'The home\'s lowest floor is floor {floor} or higher. Floor 1 is the level on the plinth.',
-      'want:low': 'The home\'s lowest floor is floor {floor} or lower. Floor 1 is the level on the plinth.',
+      'want:low': 'Every floor of the home is floor {floor} or lower. Floor 1 is the level on the plinth.',
       'hate:heights': 'The home\'s lowest floor is above floor {floor}. Floor 1 is the level on the plinth.',
       'hate:ground': 'The home sits on floor 1, the level on the plinth.',
       'dream:hermittower': 'The home\'s lowest floor is {floor} or higher, no other resident lives on that floor, and a shrine is within {shrine} {shrine|cell|cells} in a straight line.',

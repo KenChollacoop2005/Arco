@@ -761,8 +761,8 @@ let floorUser = null;
 const floorRuleFor = (day) => floorRuleOn(!!(floorUser && floorUser.oldFloor), typeof day === 'string' ? day : easternDate());
 const floorRuled = (message) => {
   const rule = message.puzzle ? message.puzzle.floorRule || floorRuleFor(message.puzzle.date) : floorRuleFor(null);
-  useOldFloorWords(rule === FLOOR_RULES.lowest);
-  if (rule !== FLOOR_RULES.lowest) return message;
+  useOldFloorWords(rule !== FLOOR_RULES.covered);
+  if (rule === FLOOR_RULES.covered) return message;
   return message.puzzle ? { ...message, puzzle: { ...message.puzzle, floorRule: rule } } : { ...message, floorRule: rule };
 };
 // Every score request carries the account's floor rule
@@ -1204,10 +1204,10 @@ function puzzleStats(game) {
 // Accounts: optional; the board needs one, nothing else does
 const api = createApi(browserStore);
 floorUser = api.user();
-useOldFloorWords(floorRuleFor(null) === FLOOR_RULES.lowest);
+useOldFloorWords(floorRuleFor(null) !== FLOOR_RULES.covered);
 api.onChange((user) => {
   floorUser = user;
-  useOldFloorWords(floorRuleFor(null) === FLOOR_RULES.lowest);
+  useOldFloorWords(floorRuleFor(null) !== FLOOR_RULES.covered);
 });
 const controlsSetting = createControlsSetting(api);
 setupScreenControls(app, rig, controlsSetting);

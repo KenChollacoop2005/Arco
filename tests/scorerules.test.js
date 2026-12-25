@@ -30,7 +30,9 @@ test('rule versions are dated, in order and start at the first Daily', () => {
   assert.equal(scoreRulesOn('2026-12-05').name, 'water-sources');
   assert.equal(scoreRulesOn('2026-12-23').floorRule, FLOOR_RULES.lowest);
   assert.equal(scoreRulesOn('2026-12-25').floorRule, FLOOR_RULES.covered);
-  assert.equal(scoreRulesOn('2026-12-25', true).floorRule, FLOOR_RULES.lowest, 'an old-floor account keeps the lowest floor');
+  assert.equal(scoreRulesOn('2026-12-24', true).floorRule, FLOOR_RULES.lowest, 'an old-floor account keeps the lowest floor');
+  assert.equal(scoreRulesOn('2026-12-25', true).floorRule, FLOOR_RULES.lowestAll, 'from Dec 25 with a strict Floor N or lower (Run M10A)');
+  assert.equal(scoreRulesOn('2026-12-25', true).storedFloor, FLOOR_RULES.covered, 'results sent before the deploy used the live covered rule');
   assert.equal(scoreRulesOn('2026-12-28', true).floorRule, FLOOR_RULES.covered);
 });
 
@@ -64,4 +66,13 @@ test('a result whose rules need older code is skipped when that code is not at h
   assert.equal(verdict.verified, 0);
   assert.equal(verdict.reason, 'old-rules');
   assert.equal(updateSql([verdict], [row]), '');
+});
+
+test('a listed account on Dec 25 to 27: a stored result is left alone, whether sent under the live rule or the strict one', () => {
+  for (const date of ['2026-12-25', '2026-12-26', '2026-12-27']) {
+    for (const rule of [FLOOR_RULES.covered, FLOOR_RULES.lowestAll]) {
+      const row = sentRow(date, rule);
+      assert.equal(verifyRow(row, undefined, new Set([row.user_id])).verified, 1, `${date} sent under ${rule}`);
+    }
+  }
 });

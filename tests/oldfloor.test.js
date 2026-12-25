@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parsePuzzle } from '../js/core/daily.js';
 import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { playScore, submissionOf } from '../js/core/puzzleplay.js';
-import { floorRuleOn, FLOOR_RULES } from '../js/core/residents.js';
+import { floorRuleOn, FLOOR_RULES, WANTS, HATES } from '../js/core/residents.js';
 import { computeEffects } from '../js/core/perkeffects.js';
 import { normalizeVariant } from '../js/core/catalog.js';
 import { OLD_FLOOR_UNTIL } from '../js/config.js';
@@ -27,7 +27,8 @@ const hermitOf = (floorRule) => {
 test('a listed account keeps the old rule until the Dec 28 Daily, everyone else has the new one', () => {
   assert.equal(OLD_FLOOR_UNTIL, '2026-12-28');
   assert.equal(floorRuleOn(true, '2026-12-24'), FLOOR_RULES.lowest);
-  assert.equal(floorRuleOn(true, '2026-12-27'), FLOOR_RULES.lowest);
+  assert.equal(floorRuleOn(true, '2026-12-25'), FLOOR_RULES.lowestAll, 'strict Floor N or lower from Dec 25 (Run M10A)');
+  assert.equal(floorRuleOn(true, '2026-12-27'), FLOOR_RULES.lowestAll);
   assert.equal(floorRuleOn(true, '2026-12-28'), FLOOR_RULES.covered, 'from the Dec 28 Daily on, even if still listed');
   assert.equal(floorRuleOn(true, '2027-01-05'), FLOOR_RULES.covered);
   assert.equal(floorRuleOn(false, '2026-12-25'), FLOOR_RULES.covered, 'off the list');
@@ -70,4 +71,28 @@ test('old-rule accounts see the old wording, everyone else the new', () => {
   } finally {
     useOldFloorWords(false);
   }
+});
+
+test('listed from Dec 25: Floor 1 or lower needs every floor of the home; Floor N or higher and the Ground floor hate keep the old rule', () => {
+  const home = (h, z = 0) => part(9, '1x1', h, 0, 0, z);
+  const judge = (table, id, instance, trait, listed, day = '2026-12-25') => table[id].test({ floorMode: floorRuleOn(listed, day) }, instance, {}, { kind: table === WANTS ? 'want' : 'hate', id, ...trait }).met;
+  const low = (instance, listed, day) => judge(WANTS, 'low', instance, { floor: 1 }, listed, day);
+  assert.equal(low(home(1), true), true, 'one-storey home on the plinth meets Floor 1 or lower');
+  assert.equal(low(home(3), true), false, 'three-storey home on the plinth does not');
+  assert.equal(low(home(3), true, '2026-12-27'), false);
+  assert.equal(low(home(3), true, '2026-12-24'), true, 'Dec 24: the lowest floor decides, as before');
+  assert.equal(low(home(3), true, '2026-12-28'), true, 'Dec 28: the new rule for everyone');
+  assert.equal(low(home(1), false), true, 'unlisted: unchanged');
+  assert.equal(low(home(3), false), true, 'unlisted: any covered floor, unchanged');
+  // Floor N or higher stays by the lowest floor; the Ground floor hate stays as it was
+  assert.equal(judge(WANTS, 'high', home(3), { floor: 3 }, true), false, 'old rule: the lowest floor is 1');
+  assert.equal(judge(WANTS, 'high', home(3), { floor: 3 }, false), true);
+  assert.equal(judge(HATES, 'ground', home(3), {}, true), judge(HATES, 'ground', home(3), {}, true, '2026-12-24'));
+  assert.equal(judge(HATES, 'ground', home(1), {}, true), judge(HATES, 'ground', home(1), {}, true, '2026-12-24'));
+});
+
+test('the old-rule Floor N or lower line says every floor and is no longer than before', () => {
+  const line = COPY.floorOld.traitDetails['want:low'];
+  assert.equal(line, 'Every floor of the home is floor {floor} or lower. Floor 1 is the level on the plinth.');
+  assert.ok(line.length <= 'The home\'s lowest floor is floor {floor} or lower. Floor 1 is the level on the plinth.'.length);
 });
