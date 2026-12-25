@@ -82,3 +82,12 @@ test('restore: back in the Collection, unhoused, notice cleared, rolls and histo
   assert.deepEqual(JSON.parse(arc.draft).residents, { o1: 1009, o9: 1016 });
   assert.deepEqual(Object.keys(JSON.parse(arc.facts)), ['o1']);
 });
+
+test('row state: a missing need is red, perfectly happy is green, anything between is yellow', async () => {
+  const { residentMood } = await import('../js/core/unfiled.js');
+  const met = { met: true };
+  assert.equal(residentMood({ home: 3, needs: [met, { met: false }], happy: false }), 'need');
+  assert.equal(residentMood({ home: 3, needs: [met], happy: true }), 'happy');
+  assert.equal(residentMood({ home: 3, needs: [met], happy: false, hates: [{ id: 'perk', triggered: true }] }), 'mixed');
+  assert.equal(residentMood({ home: null, needs: [], happy: false }), null);
+});

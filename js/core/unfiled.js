@@ -32,5 +32,12 @@ export function unfiledKeys(keys, current, filed) {
   });
 }
 
+// A row's state: a need missing, perfectly happy, or in between
+export function residentMood(evaluation) {
+  if (!evaluation || evaluation.home === null || evaluation.home === undefined) return null;
+  if ((evaluation.needs || []).some((need) => !need.met)) return 'need';
+  return evaluation.happy ? 'happy' : 'mixed';
+}
+
 // An evaluation only while it belongs to the resident's home now; a moved resident waits for the next score
 export const currentEvaluation = (evaluation, record) => (evaluation && record && evaluation.home === record.home ? evaluation : null);

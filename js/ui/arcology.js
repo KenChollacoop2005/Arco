@@ -41,7 +41,7 @@ import { createFarm } from './farm.js';
 import { likeOf, withLikeBoosts } from '../core/likes.js';
 import { happinessScore } from '../core/happyscore.js';
 import { happyLines } from './happylines.js';
-import { unfiledKeys, homePiece } from '../core/unfiled.js';
+import { unfiledKeys, homePiece, residentMood } from '../core/unfiled.js';
 import { sharedLoad } from '../core/screens.js';
 import { cardFacts, amenityInfo, pieceLines as functionLines } from './functiontext.js';
 import { functionBricks, serviceCategory } from '../core/modfunctions.js';
@@ -692,6 +692,7 @@ export function setupArcology(app, hooks) {
 
   // Unfiled residents beside File plans: new, moved or any result changed since the last filing
   let unfiled = [];
+  let unfiledMoods = new Map();
   function renderUnfiled() {
     const box = query('#arcologyUnfiled');
     if (!box) return;
@@ -704,15 +705,25 @@ export function setupArcology(app, hooks) {
     const fresh = !!report && report.puzzle === app.puzzle && layoutDiff(report.layout, plan) === null;
     const baseline = filedBaseline();
     // Kept as it was until both scores belong to the plans on show
+    if (fresh) unfiledMoods = new Map((report.evaluations || []).map((entry) => [entry.id, residentMood(entry)]));
     if (fresh && baseline) unfiled = unfiledKeys(liveResidents().map((entry) => residentKey(entry.id)), { plan, evaluations: report.evaluations }, baseline.plan ? baseline : null);
     // Listed and counted: only residents housed in the Arcology now
     unfiled = unfiled.filter((key) => homePiece(plan, key) !== null);
     box.hidden = unfiled.length === 0;
     query('#arcologyUnfiledCount').textContent = fill(unfiled.length === 1 ? COPY.arcologyUnfiledOne : COPY.arcologyUnfiled, { count: unfiled.length });
     const items = unfiled.map((key) => {
-      const item = node('li');
+      const mood = unfiledMoods.get(key) || null;
+      const item = node('li', mood ? `mood-${mood}` : '');
       const button = node('button', 'plain arcology-unfiled-name', (residentByKey(key) || { record: { name: key } }).record.name);
       button.type = 'button';
+      // State icon and its words, matching the row's colour
+      if (mood) {
+        const icon = node('span', 'arcology-unfiled-mood', COPY.unfiledMoodIcons[mood]);
+        icon.setAttribute('aria-hidden', 'true');
+        button.prepend(icon);
+        button.title = COPY.unfiledMoods[mood];
+        button.setAttribute('aria-label', `${button.textContent.slice(icon.textContent.length)}: ${COPY.unfiledMoods[mood]}`);
+      }
       button.addEventListener('click', () => hooks.pressResident && hooks.pressResident(key));
       item.append(button);
       return item;

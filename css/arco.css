@@ -39,6 +39,7 @@
   --fail: #cc2a2a;
   --water: #12b0e0;
   --power: #d9a400;
+  --power-ink: #9a7400; /* power yellow dark enough for small text */
   --walk: #2f9e78;
   --grow: #cdeed6;
   --field-bg: #fbfaf7;
@@ -1511,6 +1512,13 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .arcology-unfiled:hover .arcology-unfiled-list, .arcology-unfiled:focus-within .arcology-unfiled-list { display: grid; }
 .arcology-unfiled-name { width: 100%; min-height: 0; padding: 4px 6px; border: 0; background: none; font-size: 12px; text-align: left; }
 .arcology-unfiled-name:hover, .arcology-unfiled-name:focus-visible { background: var(--hairline); }
+.arcology-unfiled-list .mood-need { background: color-mix(in srgb, var(--fail) 12%, transparent); }
+.arcology-unfiled-list .mood-happy { background: color-mix(in srgb, var(--pass) 12%, transparent); }
+.arcology-unfiled-list .mood-mixed { background: color-mix(in srgb, var(--power) 16%, transparent); }
+.arcology-unfiled-mood { display: inline-block; width: 1.4em; font: 700 11px var(--font-mono); text-align: center; }
+.mood-need .arcology-unfiled-mood { color: var(--fail); }
+.mood-happy .arcology-unfiled-mood { color: var(--pass); }
+.mood-mixed .arcology-unfiled-mood { color: var(--power-ink); }
 .arcology-notices { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); }
 .arcology-notices .sheet-kicker { margin: 0; }
 .arcology-notice-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
