@@ -1,4 +1,4 @@
-import { COMMUNITY_PEOPLE_FROM, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, DAILY_GLARE_SIGHT_AFTER, DAILY_CABLE_CLUTTER_AFTER, OLD_FLOOR_UNTIL } from '../config.js';
+import { COMMUNITY_PEOPLE_FROM, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, DAILY_GLARE_SIGHT_AFTER, DAILY_CABLE_CLUTTER_AFTER, DAILY_POWER_SUM_AFTER, OLD_FLOOR_UNTIL } from '../config.js';
 import { FLOOR_RULES, floorRuleOn } from './residents.js';
 
 export const FLOOR_LIVE_FROM = '2026-12-24'; // floor rule went live mid Daily (push 11:12 Eastern)
@@ -17,6 +17,7 @@ export const SCORE_RULES = [
   { from: dayAfter(DAILY_GLARE_SIGHT_AFTER), name: 'glare-sight', floorRule: FLOOR_RULES.lowest, note: 'a solid piece screens a floodlight (dated in the scorer)' },
   { from: dayAfter(DAILY_CABLE_CLUTTER_AFTER), name: 'cable-clutter', floorRule: FLOOR_RULES.lowest, note: 'Cable clutter judged by nearby wires (dated in the scorer)' },
   { from: FLOOR_LIVE_FROM, name: 'floor-rule', floorRule: FLOOR_RULES.covered, deployDay: true, note: 'Run M9: a home counts as every floor it covers; Run M9A keeps listed accounts on the lowest floor until OLD_FLOOR_UNTIL, Run M10A makes their Floor N or lower strict from OLD_LOW_ALL_FROM' },
+  { from: dayAfter(DAILY_POWER_SUM_AFTER), name: 'power-sum', floorRule: FLOOR_RULES.covered, note: 'Run M11B: every drawn wire into a powered piece adds its supply (dated in the scorer)' },
 ];
 
 // Rule version a Daily of this date was scored under

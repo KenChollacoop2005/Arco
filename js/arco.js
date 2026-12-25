@@ -90,7 +90,7 @@ import { setupResults } from './ui/results.js';
 import { createPuzzleStore } from './core/puzzlestore.js';
 import { easternDate } from './core/daily.js';
 import { layoutOf } from './core/puzzleplay.js';
-import { oldPowerFor } from './core/puzzle.js';
+import { oldPowerFor, oneFeedFor } from './core/puzzle.js';
 import { unitScaleFor, NO_SCALE } from './core/units.js';
 import { residentExtras, floorRuleOn, FLOOR_RULES } from './core/residents.js';
 import { createFirstDaily } from './ui/firstdaily.js';
@@ -404,7 +404,7 @@ app.structureListeners.push(async (result, phase) => {
   drawing.setServices(null);
   for (const listener of app.analysisListeners) listener(null, result);
   const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
-  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects, want: shownWant() }).catch(() => null);
+  const analysis = await analyst.call({ modules: result.modules, seed: result.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), oneFeed: oneFeedNow(), effects, want: shownWant() }).catch(() => null);
   if (app.structure !== result || !analysis) return;
   app.analysis = freezeDeep(analysis);
   const flows = app.analysis.flows;
@@ -656,6 +656,7 @@ function linesShown() {
 const autoLines = () => !playing();
 // Today's and past Dailies keep their old power rule on screen too
 const oldPowerNow = () => app.mode === 'puzzle' && !!app.puzzle && oldPowerFor(app.puzzle);
+const oneFeedNow = () => app.mode === 'puzzle' && !!app.puzzle && oneFeedFor(app.puzzle);
 // Shown water and power units: whole units in newer puzzles
 const unitsNow = () => (app.mode === 'puzzle' && app.puzzle ? unitScaleFor(app.puzzle) : NO_SCALE);
 
@@ -932,7 +933,7 @@ async function rewire() {
   const started = performance.now();
   const effects = arcology && app.mode === 'arcology' ? arcology.buildEffects() : null;
   const want = shownWant();
-  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), effects, want }).catch(() => null);
+  const report = await analyst.call({ kind: 'flows', modules: structure.modules, seed: structure.seed, wiring: builder.wiring(), auto: autoLines(), decor: !playing(), oldPower: oldPowerNow(), oneFeed: oneFeedNow(), effects, want }).catch(() => null);
   if (token !== rewireToken || app.structure !== structure || !report || !app.analysis) return;
   app.rewireWorkerMs = Math.round(performance.now() - started);
   app.rewireSolve = { ms: report.solveMs, reused: report.reused };

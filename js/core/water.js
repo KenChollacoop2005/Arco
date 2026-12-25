@@ -163,12 +163,17 @@ export function solveWater({ nodes: given, links }) {
     available -= taken;
     // Branches that can run on this head share the rest
     const runs = [];
+    // Parallel pipes to one piece share its want, so none over-sends
+    const asked = new Map();
     for (const link of outOf.get(node.id)) {
       const pull = byId.get(link.to).kind === 'pump' ? byId.get(link.to).head : 0;
       const after = flowHead(head, gravity, link, lift, pull);
       const runnable = available > 0 && after.left >= 0;
       linkState.set(link.id, { units: 0, headLeft: after.left, short: after.short, runs: runnable, lift: after.lift, charge: after.charge });
-      if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length || 0, port: link.port || 0, order: link.order });
+      if (!runnable) continue;
+      const room = Math.max(0, want.get(link.to) - received.get(link.to) - (asked.get(link.to) || 0));
+      asked.set(link.to, (asked.get(link.to) || 0) + room);
+      runs.push({ link, want: room, length: link.length || 0, port: link.port || 0, order: link.order });
     }
     const given = splitWater(available, runs);
     runs.forEach((run, index) => {

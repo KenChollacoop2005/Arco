@@ -181,8 +181,8 @@ function candidates(services, context, positionOf) {
 }
 
 // Extra lines for consumers still short: square routes from any port with room, water or power
-function fill(base, wiring, seedText, type, oldPower = false) {
-  const services = planServices(base.modules, seedText, { base, wiring, auto: false, oldPower });
+function fill(base, wiring, seedText, type, oldPower = false, oneFeed = false) {
+  const services = planServices(base.modules, seedText, { base, wiring, auto: false, oldPower, oneFeed });
   const reports = (type === 'water' ? services.water.consumers : services.power.consumers) || {};
   const short = new Set(Object.entries(reports).filter(([, report]) => report.status !== 'full').map(([id]) => Number(id)));
   if (short.size === 0) return wiring;
@@ -234,7 +234,7 @@ export function keepPassing(base, wiring) {
 }
 
 // Automatic lines that pass every drawing rule
-export function prewire(base, services, seedText = '', { oldPower = false } = {}) {
+export function prewire(base, services, seedText = '', { oldPower = false, oneFeed = false } = {}) {
   const positionOf = (end) => {
     const port = base.mounts.find((entry) => entry.module === end.module && entry.index === end.index);
     return port ? port.position : null;
@@ -255,6 +255,6 @@ export function prewire(base, services, seedText = '', { oldPower = false } = {}
     }).filter(Boolean);
   }
   chosen = keepPassing(base, { connections: chosen, cuts: [] }).connections;
-  const filled = fill(base, fill(base, { connections: chosen, cuts: [] }, seedText, 'power', oldPower), seedText, 'water', oldPower);
+  const filled = fill(base, fill(base, { connections: chosen, cuts: [] }, seedText, 'power', oldPower, oneFeed), seedText, 'water', oldPower, oneFeed);
   return filled.connections.length === 0 ? emptyWiring() : filled;
 }

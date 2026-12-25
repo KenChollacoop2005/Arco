@@ -1,7 +1,7 @@
 import {
   PUZZLE_FORMAT_VERSION, PUZZLE_GENERATOR_VERSION, PUZZLE_MAX_PIECES, PUZZLE_ANSWER, PUZZLE_PRESET_RESIDENTS, PUZZLE_REMOVED,
   PUZZLE_SPLIT_TRIES, PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_DECOY_TRIES, PUZZLE_AMENITY_TYPES, PUZZLE_CAPS, PUZZLE_WEEK, PUZZLE_TRAIT_SHARE, PUZZLE_TRAIT_TRIES, PUZZLE_REROLLS, PAR_STEPS, PAR_MAX_BUILDS, PAR_PIECE_SHARE, PAR_PLACE_TRIES, PAR_CLIMB_BUILDS, PAR_RESIDENT_ROUNDS, PAR_PRUNE_ROUNDS, PAR_REPLANS, PAR_NEAR_ROUNDS, PAR_NEAR_BUILDS,
-  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, DAILY_GLARE_SIGHT_AFTER, DAILY_CABLE_CLUTTER_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
+  PAR_POINTS, PAR_START_SHARE, PAR_SHARE, PAR_HATE_EASE, PAR_SHARE_FLOOR, RARITY_EXTRAS, COMMUNITY_PEOPLE_FROM, PIECE_ID_BASE, WATER_SOURCE_FAMILIES, DAILY_NEED_SHARE_AFTER, DAILY_POWER_FIX_AFTER, DAILY_POWER_SUM_AFTER, DAILY_GLARE_SIGHT_AFTER, DAILY_CABLE_CLUTTER_AFTER, BRIDGE_FAMILIES, FARM_FAMILIES, EXOTICS,
 } from '../config.js';
 import { FAMILIES, FAMILY_IDS, hasPump, normalizeVariant, rollExtraPorts, rollPassThrough, residentCapacity, categoryOn, CATEGORIES, ARCH_FAMILY } from './catalog.js';
 import { archEnds } from './supports.js';
@@ -263,6 +263,9 @@ export const glareSightOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !
 export const floorRuleOf = (puzzle) => (Object.values(FLOOR_RULES).includes(puzzle.floorRule) ? puzzle.floorRule : FLOOR_RULES.covered);
 export const cableClutterOn = (puzzle) => !!puzzle.effects || typeof puzzle.date !== 'string' || puzzle.date > DAILY_CABLE_CLUTTER_AFTER;
 export const oldPowerFor = (puzzle) => !puzzle.effects && oldPowerOn(puzzle.date);
+// Today's and past Dailies link one drawn wire per powered piece, so their scores never move
+export const oneFeedOn = (date) => typeof date === 'string' && date <= DAILY_POWER_SUM_AFTER;
+export const oneFeedFor = (puzzle) => !puzzle.effects && oneFeedOn(puzzle.date);
 
 // Scores a layout; cache maps a structure and extras key to its results
 export function scorePuzzleLayout(puzzle, layout, { cache = null, par = puzzle.par ? puzzle.par.points : 0 } = {}) {
@@ -302,7 +305,7 @@ function scoreChecked(puzzle, layout, effects, { cache, par }) {
   const key = layoutKey(layout, extra) + effectsKey(effects);
   let results = cache && cache.get(key);
   if (!results) {
-    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false, oldPower: oldPowerFor(puzzle) });
+    results = structureResults(modules, puzzle.seed, extra, { wiring: layout.wires || null, base, auto: autoFor(puzzle), decor: false, oldPower: oldPowerFor(puzzle), oneFeed: oneFeedFor(puzzle) });
     if (cache) cache.set(key, results);
   }
   const evaluations = evaluateResidents(modules, results, scoringResidents(puzzle), assignments, effects, { needShare: sharesNeeds(puzzle), glareSight: glareSightOn(puzzle), cableClutter: cableClutterOn(puzzle), floorRule: floorRuleOf(puzzle) });
@@ -574,7 +577,8 @@ function plannedLines(puzzle, layout) {
   const base = serviceBase(modules);
   const extra = residentExtras(puzzle.residents, assignmentsOf(puzzle, layout));
   const oldPower = oldPowerFor(puzzle);
-  const wires = prewire(base, structureResults(modules, puzzle.seed, extra, { base, oldPower }).services, puzzle.seed, { oldPower });
+  const oneFeed = oneFeedFor(puzzle);
+  const wires = prewire(base, structureResults(modules, puzzle.seed, extra, { base, oldPower, oneFeed }).services, puzzle.seed, { oldPower, oneFeed });
   const next = { ...layout };
   if (wiringEmpty(wires)) delete next.wires;
   else next.wires = wires;
@@ -825,9 +829,10 @@ function tryPuzzle(seed, week, rarityWeek = null, date = null) {
   // The answer's automatic lines become drawn lines a player could draw
   const answerBase = serviceBase(answerModules);
   const oldPower = oldPowerOn(date);
-  const wires = prewire(answerBase, structureResults(answerModules, seed, {}, { base: answerBase, oldPower }).services, seed, { oldPower });
+  const oneFeed = oneFeedOn(date);
+  const wires = prewire(answerBase, structureResults(answerModules, seed, {}, { base: answerBase, oldPower, oneFeed }).services, seed, { oldPower, oneFeed });
   const wired = wiringEmpty(wires) ? plain : { ...plain, wires };
-  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false, decor: false, oldPower });
+  const served = structureResults(answerModules, seed, {}, { wiring: wired.wires || null, base: answerBase, auto: false, decor: false, oldPower, oneFeed });
   cache.set(layoutKey(wired, residentExtras([], {})), served);
   const fullyServed = (id) => ['water', 'power'].every((need) => ((served.services[need] && served.services[need].consumers) || {})[layoutId(id)]?.status === 'full');
   const servedIds = new Set(answer.modules.filter((instance) => fullyServed(instance.id)).map((instance) => instance.id));

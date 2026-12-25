@@ -82,7 +82,36 @@ export function powerRole(instance, wheels = {}, extra = {}) {
 }
 
 // Power flow; reach resets at relays
+// Power flows: first lines first, then extra lines into fed pieces add what is left, so they never take from another piece
 export function solvePower({ nodes, links }) {
+  if (!links.some((link) => link.extra)) return solveOnce(nodes, links);
+  const first = solveOnce(nodes, links.filter((link) => !link.extra));
+  const passed = (id) => links.filter((link) => link.from === id && !link.extra).reduce((sum, link) => sum + first.links[link.id].units, 0);
+  const rest = nodes.map((node) => {
+    const was = first.nodes[node.id];
+    if (node.kind === 'source') return { ...node, supply: Math.max(0, node.supply - passed(node.id)) };
+    if (node.kind === 'relay') return { ...node, throughput: Math.max(0, (node.throughput || 0) - passed(node.id)) };
+    if (node.kind === 'consumer') return { ...node, demand: Math.max(0, node.demand - was.taken) };
+    return node;
+  });
+  const second = solveOnce(rest, links);
+  const result = { nodes: {}, links: {}, totals: {} };
+  for (const node of nodes) {
+    const [one, two] = [first.nodes[node.id], second.nodes[node.id]];
+    const unused = node.kind === 'source' ? two.unused : one.unused + two.unused;
+    result.nodes[node.id] = { received: one.received + two.received, taken: one.taken + two.taken, demand: one.demand, reach: one.received > 0 || node.kind === 'source' ? one.reach : two.reach, capped: one.capped || two.capped, unused };
+  }
+  for (const link of links) {
+    const [one, two] = [first.links[link.id], second.links[link.id]];
+    result.links[link.id] = one ? { ...one, units: one.units + two.units, runs: one.runs || two.runs } : two;
+  }
+  const delivered = Object.values(result.nodes).reduce((sum, entry) => sum + entry.taken, 0);
+  result.totals = { supplied: first.totals.supplied, delivered, unused: Math.max(0, first.totals.supplied - delivered) };
+  return result;
+}
+
+// One pass of the power flow over the given links
+function solveOnce(nodes, links) {
   const order = topoOrder(nodes, links);
   const outOf = new Map(nodes.map((node) => [node.id, links.filter((link) => link.from === node.id)]));
   const want = new Map();
@@ -118,11 +147,16 @@ export function solvePower({ nodes, links }) {
     const taken = node.kind === 'consumer' ? Math.min(available, toQuarters(node.demand)) : 0;
     available -= taken;
     const runs = [];
+    // Parallel wires to one piece share its want, so none over-sends
+    const asked = new Map();
     for (const link of outOf.get(node.id)) {
       const left = roundReach(reach - link.length);
       const runnable = available > 0 && left >= 0;
       linkState.set(link.id, { units: 0, reachLeft: left, short: Math.max(0, roundReach(link.length - reach)), runs: runnable });
-      if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length, port: link.port || 0, order: link.order });
+      if (!runnable) continue;
+      const room = Math.max(0, want.get(link.to) - received.get(link.to) - (asked.get(link.to) || 0));
+      asked.set(link.to, (asked.get(link.to) || 0) + room);
+      runs.push({ link, want: room, length: link.length, port: link.port || 0, order: link.order });
     }
     const given = splitWater(available, runs);
     runs.forEach((run, index) => {
@@ -225,7 +259,7 @@ export function wireBetween(graph, context, from, to, limitMm = MANUAL_REACH * C
 }
 
 // pinned wires, cut pairs, auto flag
-export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true, oldPower = false }) {
+export function planPower(modules, seedText, { ports, context, wheels = {}, pairCap = MAX_WIRES_PER_PAIR, shared = {}, extra = {}, pinned = [], cuts = new Set(), auto = true, oldPower = false, oneFeed = false }) {
   // Fixed rule: power ports take power in only, relays send it out only
   const fixed = !oldPower;
   const seed = mixSeed(hashString(String(seedText)), POWER_SEED);
@@ -373,7 +407,7 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
       found.fromPort.left--;
       found.toPort.left--;
     }
-    const link = { id: links.length, from: from.id, to: to.id, length: roundReach(found.cells), port: found.toPort.module * 1000 + found.toPort.index, fromPort: found.fromPort, toPort: found.toPort, route: found.route, ...(found.pin ? { manual: true, order: found.pin.order } : {}), ...(found.internal ? { internal: true } : {}) };
+    const link = { id: links.length, from: from.id, to: to.id, length: roundReach(found.cells), port: found.toPort.module * 1000 + found.toPort.index, fromPort: found.fromPort, toPort: found.toPort, route: found.route, ...(found.pin ? { manual: true, order: found.pin.order } : {}), ...(found.internal ? { internal: true } : {}), ...(to.connected ? { extra: true } : {}) };
     if (found.pin) found.pin.linked = true;
     links.push(link);
     from.out.push(link);
@@ -431,7 +465,8 @@ export function planPower(modules, seedText, { ports, context, wheels = {}, pair
       if (side < 0) continue;
       const other = pin.ends[1 - side];
       if (fixed && !feedsInto(node, other)) continue;
-      if (other.kind === 'source' || other.connected || (!pin.drawn && pin.cells > node.reachLeft + 1e-9) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
+      // Drawn wires into a fed piece add up; the old rule linked only the first
+      if (other.kind === 'source' || (other.connected && (!fixed || oneFeed)) || (!pin.drawn && pin.cells > node.reachLeft + 1e-9) || !pools.get(node.id).every((pool) => pool.spare > 0)) continue;
       connect(node, other, { fromPort: pin.ports[side], toPort: pin.ports[1 - side], route: pin.route, cells: pin.cells, pin });
     }
   }
