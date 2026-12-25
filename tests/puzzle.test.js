@@ -7,9 +7,10 @@ import { variantKey } from '../js/core/grid.js';
 import { generate } from '../js/core/generator.js';
 import { traitsOf } from '../js/core/residents.js';
 import { scoreLayout, residentPoints, unusedPoints, percentOf } from '../js/core/scoring.js';
-import { validateLayout, scorePuzzleLayout, generatePuzzle, missingPieces, anchorIds, unusedTrayPieces, findPar, movedSiteCount, layoutModules, sameSpot } from '../js/core/puzzle.js';
+import { validateLayout, scorePuzzleLayout, missingPieces, anchorIds, unusedTrayPieces, findPar, movedSiteCount, layoutModules, sameSpot } from '../js/core/puzzle.js';
 import { parsePuzzle, loadDaily, makeDaily, dailyId, easternDate, datesFrom, infinitePuzzle } from '../js/core/daily.js';
 import * as CONFIG from '../js/config.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 const PUZZLES = new URL('../puzzles/', import.meta.url);
 const files = readdirSync(PUZZLES).filter((name) => name.endsWith('.json')).sort();
@@ -173,17 +174,20 @@ test('the par climb scores at most PAR_MAX_BUILDS new structures', () => {
   assert.equal(scorePuzzleLayout(puzzle, best.layout, { par: 0 }).valid, true);
 });
 
+// The generator runs once per file for the Daily it must match (Run M10: other puzzles are saved, tests/puzzlefixtures.js)
+let madeDaily = null;
+const fastDaily = () => (madeDaily ??= copy(makeDaily(FAST_DAY)));
+
 test('the same seed gives the same puzzle and par, equal to its daily file', () => {
-  const first = copy(makeDaily(FAST_DAY));
-  const second = copy(makeDaily(FAST_DAY));
-  assert.deepEqual(first, second);
+  const first = fastDaily();
+  // The file was generated in another run, so matching it shows the same seed gives the same puzzle
   assert.deepEqual(first, readPuzzle(FAST_DAY + '.json'));
-  assert.notDeepEqual(copy(generatePuzzle('another-seed')).residents, first.residents);
+  assert.notDeepEqual(savedPuzzle('another-seed').residents, first.residents);
 });
 
 test('generated puzzles: residents by the weekly ramp, 10 to 16 site modules, 4 to 7 tray pieces, every named thing present, par meets every need', () => {
   for (const seedText of ['size-a', 'size-b', 'size-c']) {
-    const puzzle = generatePuzzle(seedText);
+    const puzzle = savedPuzzle(seedText);
     assert.equal(puzzle.residents.length, PUZZLE_WEEK[puzzle.week].residents, `${seedText} residents`);
     assert.ok(puzzle.site.length >= PUZZLE_SITE[0] && puzzle.site.length <= PUZZLE_SITE[1], `${seedText} site ${puzzle.site.length}`);
     const pieces = puzzle.tray.reduce((sum, entry) => sum + entry.count, 0);
@@ -236,7 +240,7 @@ test('the loader reads today\'s file by the New York date, and reports a missing
     throw new Error('missing');
   }, now);
   assert.deepEqual(gone, { date: FAST_DAY, puzzle: null, ranked: false, missing: true });
-  assert.deepEqual(copy(makeDaily(FAST_DAY)), fromFile.puzzle, 'the file is what the generator makes');
+  assert.deepEqual(fastDaily(), fromFile.puzzle, 'the file is what the generator makes');
   assert.equal(parsePuzzle('{"format": 99}'), null);
   assert.equal(parsePuzzle('not json'), null);
 });

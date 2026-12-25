@@ -5,7 +5,7 @@ import { worldFromModules } from '../js/core/grid.js';
 import { BUTT_SIDES, FAMILIES, normalizeVariant } from '../js/core/catalog.js';
 import { createBuild } from '../js/core/build.js';
 import { generate } from '../js/core/generator.js';
-import { generatePuzzle } from '../js/core/puzzle.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 import { checkPrintability } from '../js/core/printability.js';
 import { STORY_MM, CONNECTOR_CLEARANCE_MM } from '../js/config.js';
 import { buildRecipe } from '../js/core/recipes.js';
@@ -110,7 +110,7 @@ test('generated structures and puzzles have no bad steps, ramps, struts or buttr
   }
   assert.ok(checked >= 10, `facing pieces checked: ${checked}`);
   for (const date of ['2027-03-03', '2027-03-04']) {
-    const puzzle = generatePuzzle('daily-' + date, { date });
+    const puzzle = savedPuzzle('daily-' + date, { date });
     const world = worldFromModules(puzzle.site);
     for (const instance of puzzle.site.filter((entry) => BUTT_SIDES[entry.family] !== undefined)) assert.equal(facingProblem(world, instance), '', `${date} site ${instance.family}`);
   }

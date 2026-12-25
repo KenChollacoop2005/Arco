@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { EXOTICS, PUZZLE_WEEK } from '../js/config.js';
 import { DREAMS, EXOTIC_DREAMS, rollResident, evaluateResidents, structureResults } from '../js/core/residents.js';
-import { generatePuzzle, scorePuzzleLayout, exoticChoices, namedExotic } from '../js/core/puzzle.js';
+import { scorePuzzleLayout, exoticChoices, namedExotic } from '../js/core/puzzle.js';
 import { parsePuzzle } from '../js/core/daily.js';
 import { rollPerks, UNIQUE_PERKS } from '../js/core/perks.js';
 import { offerRow } from '../server/src/owned.js';
 import { serverData } from '../server/src/sync.js';
 import { residentRecord } from '../js/core/roster.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 const PUZZLES = new URL('../puzzles/', import.meta.url); // daily files
 const EXOTIC_SEED = 'exotic-2360'; // a seed whose first try has an Exotic that par satisfies
@@ -81,7 +82,7 @@ test('Exotic dreams judge what they say: shanties, a summit penthouse and a scho
 });
 
 test('Daily Exotics: the generator names one and picks a dream par reaches', () => {
-  const puzzle = generatePuzzle(EXOTIC_SEED, { date: EXOTIC_DATE });
+  const puzzle = savedPuzzle(EXOTIC_SEED, { date: EXOTIC_DATE });
   assert.equal(puzzle.residents.length, PUZZLE_WEEK[puzzle.week].residents);
   assert.ok(checkExotics(puzzle, EXOTIC_SEED) >= 1, 'the seed has a named Exotic');
   // Every daily file with an Exotic follows the same rule

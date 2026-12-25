@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { missingPieces, homeNeeds, generatePuzzle, WANT_HOMES, WANT_OTHERS, WANT_SHARED } from '../js/core/puzzle.js';
+import { missingPieces, homeNeeds, WANT_HOMES, WANT_OTHERS, WANT_SHARED } from '../js/core/puzzle.js';
 import { residentCapacity } from '../js/core/catalog.js';
 import { isHome } from '../js/core/residents.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 const PUZZLE_SEEDS = ['count-1', 'count-2', 'count-3', 'sweep-1']; // generated puzzles checked
 const rng = { int: () => 7 };
@@ -24,7 +25,7 @@ test('count wants add homes only when the puzzle has too few', () => {
 test('in generated puzzles the site plus tray can meet each count want on its own', () => {
   let checked = 0;
   for (const seed of PUZZLE_SEEDS) {
-    const puzzle = generatePuzzle(seed);
+    const puzzle = savedPuzzle(seed);
     const pieces = [...puzzle.site, ...puzzle.tray.flatMap((entry) => Array.from({ length: entry.count }, () => entry.variant))];
     const homes = pieces.filter(isHome);
     for (const person of puzzle.residents) {

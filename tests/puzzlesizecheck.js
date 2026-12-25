@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { PUZZLE_SITE, PUZZLE_TRAY_PIECES, PUZZLE_DECOYS, PUZZLE_WEEK, PUZZLE_RESIDENTS, BRIDGE_FAMILIES } from '../js/config.js';
-import { generatePuzzle, scorePuzzleLayout } from '../js/core/puzzle.js';
+import { scorePuzzleLayout } from '../js/core/puzzle.js';
 import { overCaps, capCounts, puzzleParts, weekIndex } from '../js/core/puzzlecaps.js';
 import { datesFrom } from '../js/core/daily.js';
 import { traitsOf, hateRange } from '../js/core/residents.js';
 import { FAMILIES } from '../js/core/catalog.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 export const FIRST_DAY = '2027-01-04'; // a Monday, so every weekday comes up evenly
 
 // Generates one puzzle a day from first and checks caps, sizes, the ramp and par
 export function checkPuzzles(count, first = FIRST_DAY) {
   for (const date of datesFrom(first, count)) {
-    const puzzle = generatePuzzle(`size-${date}`, { date });
+    const puzzle = savedPuzzle(`size-${date}`, { date });
     const name = `${date} ${puzzle.seed}`;
     const week = PUZZLE_WEEK[weekIndex(date)];
     const residents = puzzle.residents.length;

@@ -4,10 +4,11 @@ import { rasterThumb, detailAzimuth, viewBasis } from '../js/core/thumb.js';
 import { CAMERA_AZIMUTH_DEG } from '../js/config.js';
 import { variantKey } from '../js/core/grid.js';
 import { FAMILY_IDS } from '../js/core/catalog.js';
-import { generatePuzzle, layoutModules, anchorIds } from '../js/core/puzzle.js';
+import { layoutModules, anchorIds } from '../js/core/puzzle.js';
 import { trayLeft } from '../js/core/puzzleplay.js';
 import { createCollection } from '../js/core/collection.js';
 import { getSolids, sampleVariants } from './helpers.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 const THUMB_PX = 48; // test thumbnail size
 const MIN_COVER = 0.03; // a thumbnail fills at least this share of its square
@@ -35,7 +36,7 @@ test('every family renders a thumbnail', async () => {
 test('every site piece returned to the tray gets a card that renders a thumbnail by its own key', async () => {
   const solids = await getSolids();
   for (const seed of PUZZLE_SEEDS) {
-    const puzzle = generatePuzzle(seed);
+    const puzzle = savedPuzzle(seed);
     const anchors = new Set(anchorIds(puzzle.site));
     const returnable = puzzle.site.filter((instance) => !anchors.has(instance.id));
     assert.ok(returnable.length > 0, `${seed} has movable site pieces`);

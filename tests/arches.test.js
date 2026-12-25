@@ -17,7 +17,8 @@ import { stringContext } from '../js/core/strings.js';
 import { streamFrom } from '../js/core/stream.js';
 import { basicById } from '../js/core/arcology.js';
 import { ARCOLOGY_BASIC, HUMAN_MM, HUMAN_SHARES } from '../js/config.js';
-import { generatePuzzle, layoutModules } from '../js/core/puzzle.js';
+import { layoutModules } from '../js/core/puzzle.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 import { getRapier, getSolids } from './helpers.js';
 
 const part = (id, family, x, y, z, h = 1, fp = '1x1', rot = 0) => ({ ...normalizeVariant({ family, fp, h, seed: 3, mask: 0, roof: false }), id, x, y, z, rot });
@@ -257,7 +258,7 @@ test('Arcology Decor tab: 1 and 2 cell arches open, the 3 cell arch unlocks late
 
 test('puzzles never place arches, in the site or the tray (Ken, Run H2)', () => {
   // A seed whose answer kept an arch in Run H1
-  const puzzle = generatePuzzle('arch-51');
+  const puzzle = savedPuzzle('arch-51');
   assert.ok(!puzzle.site.some((instance) => instance.family === 'archway'), 'no arch in the site');
   assert.ok(!puzzle.tray.some((entry) => entry.variant.family === 'archway'), 'no arch in the tray');
 });

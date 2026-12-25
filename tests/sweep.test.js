@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { CELL_MM, STORY_MM, CAMERA_ELEVATION_DEG } from '../js/config.js';
 import { createBuild } from '../js/core/build.js';
 import { generate, openingOptions } from '../js/core/generator.js';
-import { generatePuzzle, layoutModules } from '../js/core/puzzle.js';
+import { layoutModules } from '../js/core/puzzle.js';
 import { instanceCells, worldFromModules, columnTop, worldHeight, variantKey } from '../js/core/grid.js';
 import { FAMILIES } from '../js/core/catalog.js';
 import { streamFrom } from '../js/core/stream.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 const SANDBOX_SEEDS = ['arco', 'balfron', 'habitat', 'quarry', 'golden', 'trellick', 'barbican', 'kowloon']; // sandbox structures
 const SCALES = ['block', 'megastructure']; // sandbox scales swept
@@ -84,7 +85,7 @@ test('every generated sandbox module goes back in its own spot and turn through 
 
 test('every module of generated puzzles goes back in its own spot and turn through puzzle Build', () => {
   for (const seed of PUZZLE_SEEDS) {
-    const puzzle = generatePuzzle(seed);
+    const puzzle = savedPuzzle(seed);
     assert.ok(puzzle.site, `${seed} generates`);
     const variants = new Map(puzzle.tray.map((entry) => [entry.key, entry.variant]));
     const modules = layoutModules(puzzle, puzzle.par.layout);

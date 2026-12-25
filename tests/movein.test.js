@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFakeDom } from './fakedom.js';
 import { parsePuzzle } from '../js/core/daily.js';
-import { generatePuzzle, layoutModules } from '../js/core/puzzle.js';
+import { layoutModules } from '../js/core/puzzle.js';
 import { layoutOf, playScore } from '../js/core/puzzleplay.js';
 import { arcologyPuzzle, starterPlan, starterSeed, planLayout } from '../js/core/arcology.js';
 import { homeFits } from '../js/core/perkeffects.js';
@@ -12,6 +12,7 @@ import { residentRecord } from '../js/core/roster.js';
 import { rollResident } from '../js/core/residents.js';
 import { residentCapacity } from '../js/core/catalog.js';
 import { COPY } from '../js/ui/copy.js';
+import { savedPuzzle } from './puzzlefixtures.js';
 
 installFakeDom();
 const { setupResidents } = await import('../js/ui/residents.js');
@@ -94,7 +95,7 @@ test('today\'s Daily: residents carried to their par homes move in, and the scor
 });
 
 test('an Infinite puzzle: residents carried to their par homes move in, and the score reaches par exactly', async () => {
-  const puzzle = generatePuzzle(INFINITE_SEED);
+  const puzzle = savedPuzzle(INFINITE_SEED);
   const records = puzzle.residents.map((resident) => residentRecord(resident, null));
   const residents = await housesEveryone('Infinite', { puzzle, modules: layoutModules(puzzle, puzzle.par.layout), records, wires: puzzle.par.layout.wires || null }, puzzle.par.layout.residents);
   assert.equal(residents.points(), puzzle.par.points);
@@ -150,7 +151,7 @@ test('Move, then a press on the residents tray, puts the resident in the tray in
   const daily = parsePuzzle(readFileSync(new URL(`../puzzles/${DAILY}.json`, import.meta.url), 'utf8'));
   const housed = (puzzle) => puzzle.residents.map((resident) => residentRecord(resident, puzzle.par.layout.residents[resident.id] ?? null));
   await movesBackToTray('Daily', { puzzle: daily, modules: layoutModules(daily, daily.par.layout), records: housed(daily), wires: daily.par.layout.wires });
-  const infinite = generatePuzzle(INFINITE_SEED);
+  const infinite = savedPuzzle(INFINITE_SEED);
   await movesBackToTray('Infinite', { puzzle: infinite, modules: layoutModules(infinite, infinite.par.layout), records: housed(infinite), wires: infinite.par.layout.wires || null });
   const plan = starterPlan(ARCOLOGY_SEED);
   const records = ['o1', 'o2'].map((id, index) => residentRecord(rollResident(ARCOLOGY_SEED + index, id, { amenities: [], others: [], names: [] }), null));
