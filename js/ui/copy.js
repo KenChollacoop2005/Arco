@@ -992,6 +992,7 @@ export const COPY = {
   happyHate: 'Hates {trait}: {points}', // draft
   happyBoost: '{source} ({by}): {points}', // draft
   happyBoostOwn: '{source}: {points}', // draft
+  happyFavourite: 'Their favourite: {points}', // draft: the named amenity itself meets a want (Arcology)
   happyLike: 'Grown {crop} nearby: {points}', // draft
   happyScore: 'Happiness: {score}', // draft
   happyRent: 'Rent: {percent}%', // draft
@@ -1661,7 +1662,8 @@ export const COPY = {
     quiet: 'no industry within {cells} {cells|cell|cells}', farm: 'a farm or planter within {cells} {cells|cell|cells}', lit: 'a light within {cells} {cells|cell|cells}', high: 'floor {floor} or higher',
     walk: 'a way down to the plinth', nextto: 'a working {category} amenity within {cells} {cells|cell|cells}',
   }, // draft: Needs line (Run F4 extras)
-  standInType: '{type} (any {category} amenity counts here)', // draft: Arcology amenity wants and hates
+  standInType: '(any {category} amenity counts)', // draft: Arcology amenity wants and hates, after the line
+  standInDetail: 'Any {category} amenity counts.', // draft: the same, after the longer description
   rangeModifierNames: { wide: 'Wide reach', long: 'Long reach', close: 'Close-knit' }, // draft: amenity range modifiers
   rangeModifierEffects: { wide: 'Range 1 cell longer', long: 'Range 2 cells longer; needs power', close: 'Range 1 cell shorter; serves 1 more resident' }, // draft
   previewCost: '{bricks} to place',

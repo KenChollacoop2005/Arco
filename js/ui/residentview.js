@@ -8,7 +8,7 @@ import { frameFor } from '../core/frames.js';
 import { rarityOf } from '../core/rarity.js';
 import { perkName, perkLine, perkDownside, perkValue, floorWords } from './perktext.js';
 import { PREFERENCE_PERK } from '../core/perkeffects.js';
-import { pickCounts } from './plural.js';
+import { pickCounts, withArticles } from './plural.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined ? match : String(values[name])));
 
@@ -50,23 +50,26 @@ let categoryStandIn = false;
 export const setCategoryStandIn = (on) => {
   categoryStandIn = !!on;
 };
-const typeText = (type) => {
-  const text = String(type).replace(/_/g, ' ');
-  const category = categoryStandIn ? Object.keys(SERVICE_CATEGORIES).find((key) => SERVICE_CATEGORIES[key].includes(type)) : null;
-  return category ? fill(COPY.standInType, { type: text, category: COPY.serviceCategoryNames[category] }) : text;
+const typeText = (type) => String(type).replace(/_/g, ' ');
+// The stand-in note for a named amenity, after the line
+const standInNote = (trait, template) => {
+  const category = categoryStandIn && trait.id === 'amenity' ? Object.keys(SERVICE_CATEGORIES).find((key) => SERVICE_CATEGORIES[key].includes(trait.type)) : null;
+  return category ? fill(template, { category: COPY.serviceCategoryNames[category].toLowerCase() }) : '';
 };
 
 const RULE_VALUES = { outward: OUTWARD_REACH_CELLS, community: COMMUNITY_NEIGHBOURS, near: AMENITY_NEAR_CELLS, floodCells: LIGHT_RADIUS_CELLS.floodlight, cableCells: CABLE_CLUTTER_CELLS }; // fixed numbers a description names
 const traitKey = (kind, trait) => `${kind}:${trait.id === 'amenity' && trait.cells !== undefined ? 'amenityCells' : trait.id}`;
 // A trait template with its parameters, its Exotic rule numbers and fixed rule numbers filled in
-function fillTrait(template, trait, nameOf) {
+function fillTrait(template, trait, nameOf, note = COPY.standInType) {
   const rules = EXOTIC_DREAM_RULES[trait.id] || {};
   const valueOf = (field) => (trait[field] !== undefined ? trait[field] : rules[field] !== undefined ? rules[field] : RULE_VALUES[field]);
-  return pickCounts(template, valueOf).replace(/\{(\w+)\}/g, (match, field) => {
+  const text = pickCounts(template, valueOf).replace(/\{(\w+)\}/g, (match, field) => {
     if (field === 'resident') return nameOf(trait.resident);
     if (field === 'type') return typeText(trait.type);
     return String(valueOf(field));
   });
+  const extra = standInNote(trait, note);
+  return withArticles(extra ? `${text} ${extra}` : text);
 }
 
 // Trait label with its parameters filled in
@@ -80,7 +83,7 @@ export function traitText(kind, trait, nameOf = (id) => id) {
 export function traitDetail(kind, trait, nameOf = (id) => id) {
   if (trait.perk) return '';
   const template = floorWords('traitDetails')[traitKey(kind, trait)];
-  return template ? fillTrait(template, trait, nameOf) : '';
+  return template ? fillTrait(template, trait, nameOf, COPY.standInDetail) : '';
 }
 
 export const reasonText = (code) => COPY.reasons[code] || code;

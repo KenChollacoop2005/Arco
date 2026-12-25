@@ -4,7 +4,7 @@ import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SOURCE_BRICKS,
   ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SOURCE_LINES, ARCOLOGY_MAIN_LIFT } from '../config.js';
 import { rarityTag } from './residentcard.js';
-import { pickCounts } from './plural.js';
+import { pickCounts, withArticles } from './plural.js';
 
 export const ARCOLOGY_HELP_CARDS = ['residents', 'bricks', 'pieces', 'supply', 'filing', 'perks', 'skins']; // card order
 const SVG = 'http://www.w3.org/2000/svg';
@@ -31,7 +31,7 @@ function node(tag, className, text) {
   return element;
 }
 
-const fill = (template, values) => pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+const fill = (template, values) => withArticles(pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => String(values[name])));
 
 // 1 Brick, 4 Bricks
 export const bricksText = (count) => fill(count === 1 ? COPY.arcologyBrick : COPY.arcologyBricks, { count });

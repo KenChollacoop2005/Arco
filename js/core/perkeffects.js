@@ -115,6 +115,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     perks: [], residents: {}, homes: {}, fx: {}, extra: { water: {}, power: {} },
     bricks: { cut: {}, add: {}, set: {}, half: {}, share: 0 }, luck: { offer: 0, delivery: 0, odds: 0, school: 0 },
     clinic: [], saves: 0, lit: [], sunlit: [], farms: {}, specials: {}, rarities: {}, amenities: {}, functions: {}, moduleRent: 0, standIns: [], calm: [], hushed: [], capacity: 0,
+    arcology,
   };
   const entry = (key) => {
     if (!out.residents[key]) out.residents[key] = { boost: 0, boosts: [], ignore: 0, rent: { pct: 0, flat: 0, share: 1, least: 0 }, wants: [], hates: [], reach: 0, serves: [], shared: 0, own: 0, preferred: false };

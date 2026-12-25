@@ -174,7 +174,46 @@ test('stand-in: Arcology trait text names the whole category', async () => {
   const { traitText, setCategoryStandIn } = await import('../js/ui/residentview.js');
   const want = { id: 'amenity', type: 'gym', cells: 3 };
   setCategoryStandIn(true);
-  assert.ok(traitText('want', want).includes('gym (any Leisure amenity counts here)'));
+  assert.equal(traitText('want', want), 'A gym within 3 cells (any leisure amenity counts)');
   setCategoryStandIn(false);
-  assert.equal(traitText('want', want).includes('counts here'), false);
+  assert.equal(traitText('want', want).includes('counts'), false);
+});
+
+test('favourite: the named amenity itself adds its boost in the Arcology only, a stand-in does not', async () => {
+  const { evaluateResidents, structureResults, FAVOURITE_SOURCE } = await import('../js/core/residents.js');
+  const { computeEffects } = await import('../js/core/perkeffects.js');
+  const { FAVOURITE_AMENITY_BOOST } = await import('../js/config.js');
+  const { happyLines } = await import('../js/ui/happylines.js');
+  const { happinessScore } = await import('../js/core/happyscore.js');
+  const place = (id, family, x, y) => ({ id, family, fp: '1x1', h: 1, x, y, z: 0, rot: 0, seed: id, mask: 15, roof: false });
+  const person = { id: 'a', needs: [], wants: [{ id: 'amenity', type: 'playground', cells: 1 }], hates: [], dream: null };
+  const owner = { key: 'a', home: 1, rarity: 'common', perks: null, notice: false, wants: [] };
+  const owned = (id) => (id === 50 ? { owned: true, rarity: 'rare', seed: id, fn: null } : { owned: false });
+  const judge = (modules, arcology) => {
+    const effects = computeEffects({ modules, residents: [owner], info: owned, arcology });
+    return evaluateResidents(modules, structureResults(modules, 'favourite', {}, { decor: false }), [person], { a: 1 }, effects)[0];
+  };
+  const named = judge([place(1, 'housing', 0, 0), place(50, 'playground', 1, 0)], true);
+  assert.equal(named.wants[0].met, true);
+  assert.deepEqual(named.boosts.filter((boost) => boost.source === FAVOURITE_SOURCE), [{ source: FAVOURITE_SOURCE, value: FAVOURITE_AMENITY_BOOST }]);
+  assert.equal(named.boost, FAVOURITE_AMENITY_BOOST);
+  assert.ok(happyLines(happinessScore(named), 0).includes('Their favourite: +0.5'));
+  const elsewhere = judge([place(1, 'housing', 0, 0), place(50, 'playground', 1, 0)], false);
+  assert.equal(elsewhere.boosts.some((boost) => boost.source === FAVOURITE_SOURCE), false, 'not outside the Arcology');
+  const standIn = { ...person, wants: [{ id: 'amenity', type: 'gym', cells: 1 }] };
+  const effects = computeEffects({ modules: [place(1, 'housing', 0, 0), place(50, 'playground', 1, 0)], residents: [owner], info: owned, arcology: true });
+  const modules = [place(1, 'housing', 0, 0), place(50, 'playground', 1, 0)];
+  const stood = evaluateResidents(modules, structureResults(modules, 'favourite', {}, { decor: false }), [standIn], { a: 1 }, effects)[0];
+  assert.equal(stood.wants[0].reason, 'category-near');
+  assert.equal(stood.boosts.some((boost) => boost.source === FAVOURITE_SOURCE), false, 'a stand-in is not the favourite');
+});
+
+test('articles: filled-in lines pick a or an by the next word', async () => {
+  const { withArticles } = await import('../js/ui/plural.js');
+  const { traitText } = await import('../js/ui/residentview.js');
+  assert.equal(withArticles('A arcade within 4 cells'), 'An arcade within 4 cells');
+  assert.equal(withArticles('Wants a elder. An gym, an hour, a unit.'), 'Wants an elder. A gym, an hour, a unit.');
+  assert.equal(withArticles('Plot A or B'), 'Plot A or B');
+  assert.equal(traitText('want', { id: 'amenity', type: 'arcade', cells: 4 }), 'An arcade within 4 cells');
+  assert.equal(traitText('hate', { id: 'amenity', type: 'gym', cells: 2 }), 'A gym within 2 cells');
 });

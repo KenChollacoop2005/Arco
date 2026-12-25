@@ -1075,6 +1075,7 @@ export const PREFERENCE_BOOST = 0.1; // draft: added to perk upsides when housed
 
 // Happiness as a number: boosts count as wants met, in wants
 export const HAPPY_BOOST_MAX = 3; // largest boost a filing may claim
+export const FAVOURITE_AMENITY_BOOST = 0.5; // draft: Arcology happiness when the named amenity itself meets a want
 
 // Amenity functions (0.4, Run F4a): drafts; Commons only sometimes, rarer ones stronger
 export const AMENITY_FUNCTION_CHANCE = 0.15; // draft: share of Common amenities with a weak function

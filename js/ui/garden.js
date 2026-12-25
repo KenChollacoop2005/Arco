@@ -9,7 +9,7 @@ import { plotFacts } from '../core/breeding.js';
 import { bedWith, bedShape, plotConditions, seedsFor } from '../core/gardenbook.js';
 import { createSeedTin } from './seedtin.js';
 import { createFieldBook, PLOT_BOX } from './fieldbook.js';
-import { pickCounts } from './plural.js';
+import { pickCounts, withArticles } from './plural.js';
 
 // Garden mode: the seed tin on the left, the Field Journal on the right, the farm between; a seed stays held like a brush
 const SLOT_HIT_SHARE = 0.6; // slot picked within this share of its pitch
@@ -21,7 +21,7 @@ const typing = (target) => TYPING_TAGS.includes(target.tagName) && !(target.tagN
 const MINUTE_MS = 60000;
 const HOUR_MIN = 60;
 
-const fill = (template, values) => pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+const fill = (template, values) => withArticles(pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => String(values[name])));
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;

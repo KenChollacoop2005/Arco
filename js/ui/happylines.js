@@ -3,6 +3,7 @@ import { HAPPY_SCORE_WANT, HAPPY_SCORE_HATE } from '../config.js';
 import { traitText } from './residentview.js';
 import { perkName } from './perktext.js';
 import { PREFERENCE_PERK } from '../core/perkeffects.js';
+import { FAVOURITE_SOURCE } from '../core/residents.js';
 
 // Happiness breakdown lines for the inspector and the meter's hover (Run M6)
 const PLACES = 100; // scores and boosts show at most two decimals
@@ -15,6 +16,7 @@ const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 // A boost's source and giver: a resident's perk, a piece's function, a liked crop
 function boostLine(boost, { nameOf, pieceName }) {
   const points = pointsText(boost.value);
+  if (boost.source === FAVOURITE_SOURCE) return fill(COPY.happyFavourite, { points });
   if (boost.source === 'like') return fill(COPY.happyLike, { crop: ((COPY.crops || {})[boost.by] || {}).name || boost.by, points });
   const pieceSource = COPY.moduleFunctionNames[boost.source] || COPY.amenityFunctionNames[boost.source];
   if (pieceSource) return fill(COPY.happyBoost, { source: pieceSource, by: pieceName(boost.by), points });

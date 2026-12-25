@@ -2,10 +2,10 @@ import { MODULE_FUNCTIONS, MODULE_PREMIUM_BRICKS, SERVICE_STAFF, SERVICE_RENT, E
 import { functionValue, utilityBoost, serviceCategory, serviceRange, serviceCapacity, capacityParts, amenityNeeds, isSignature } from '../core/modfunctions.js';
 import { FOOTPRINTS } from '../core/grid.js';
 import { COPY } from './copy.js';
-import { pickCounts } from './plural.js';
+import { pickCounts, withArticles } from './plural.js';
 
 const PERCENT = 100; // shares shown as percents
-const fill = (template, values) => pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+const fill = (template, values) => withArticles(pickCounts(template, (name) => values[name]).replace(/\{(\w+)\}/g, (match, name) => String(values[name])));
 // Main stat a utility's rarity boost raises, by family
 const BOOST_STATS = { lamppost: 'light', floodlight: 'light', powerroom: 'reach', smallpump: 'head', pumproom: 'head', pumptank: 'head', turbine: 'power', solar: 'power', generator: 'power', well: 'water', raincatcher: 'water' };
 

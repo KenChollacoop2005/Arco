@@ -6,6 +6,7 @@ import {
   DEMAND_PER_CELL, DEMAND_PER_MODULE, CELL_MM, STORY_MM, WALKING_ENABLED, AMENITY_NEAR_CELLS, SERVICE_CATEGORIES,
   RARITY_EXTRAS, DEMANDING_DREAM_FLOORS, DEFAULT_RESIDENT_RARITY, PERK_AMENITY_GROUPS, FARM_FAMILIES, FARM_WANT_FOOD, FARM_WANT_WEIGHT,
   EXOTIC_DREAM_RULES, DREAM_WATER_FAMILIES, POWER_RELAYS, CABLE_CLUTTER_CELLS, CABLE_CLUTTER_MIN, OLD_FLOOR_UNTIL, OLD_LOW_ALL_FROM,
+  FAVOURITE_AMENITY_BOOST,
 } from '../config.js';
 import { FAMILIES, residentCapacity } from './catalog.js';
 import { instanceCells } from './grid.js';
@@ -24,6 +25,7 @@ import { bridgeArchIds } from './archbridge.js';
 const LOOKS_SALT = 0x10c5; // keeps the looks seed apart from the trait rolls
 const RARITY_TRAIT_SALT = 0x7a3f; // keeps rarity trait rolls apart from the base roll
 const SIDE_DIRS = 4; // analysis face dirs below this are walls
+export const FAVOURITE_SOURCE = 'favourite'; // boost source: the named amenity itself meets a want
 export const COMMUNITY_NEIGHBOURS = 2; // people next door the community want needs
 const SUPPLY_SLACK = 1e-6; // float slack when comparing supply units
 const SUPPLY_PLACES = 100; // supply figures shown to two decimals
@@ -577,6 +579,7 @@ export function evaluateResidents(modules, results, residents, assignments, effe
   ctx.cableClutter = cableClutter;
   ctx.sunlit = new Set(effects ? effects.sunlit : []);
   ctx.standIns = (effects && effects.standIns) || [];
+  ctx.arcology = !!(effects && effects.arcology);
   ctx.calm = new Set((effects && effects.calm) || []);
   ctx.hushed = new Set((effects && effects.hushed) || []);
   ctx.wantExtra = needShare ? residentExtras(residents, assignments) : null;
@@ -594,7 +597,10 @@ export function evaluateResidents(modules, results, residents, assignments, effe
       // A Patron lets nearby residents reach amenities from further away
       const shown = own && own.reach > 0 && kind === 'want' && (trait.id === 'amenity' || trait.id === 'farm') ? { ...trait, cells: (trait.cells === undefined ? AMENITY_NEAR_CELLS : trait.cells) + own.reach } : trait;
       const judged = { ...trait, ...TABLES[kind][trait.id].test(ctx, home, resident, shown) };
-      return kind === 'dream' ? judged : standIn(ctx, home, judged);
+      if (kind === 'dream') return judged;
+      // Arcology: the named amenity itself, not a stand-in, is their favourite
+      if (ctx.arcology && kind === 'want' && judged.id === 'amenity' && judged.met) return { ...judged, favourite: true };
+      return standIn(ctx, home, judged);
     };
     const perkWants = own ? own.wants.map((trait) => (trait.judge ? { ...judge('want', { id: trait.id }), perk: trait.perk } : { id: 'perk', perk: trait.perk, met: !!trait.met, reason: trait.met ? 'perk-met' : 'perk-unmet' })) : [];
     // Each effect hate keeps its source pieces, residents and the own traits it turns, for the card
@@ -616,9 +622,10 @@ export function evaluateResidents(modules, results, residents, assignments, effe
       const powered = result.needs.some((need) => need.id === 'power' && need.met);
       const mayors = powered ? effects.lit.filter((entry) => entry.key === resident.id) : [];
       const lit = mayors.reduce((sum, entry) => sum + entry.amount, 0);
-      result.boost = Math.round((own.boost + lit) * 100) / 100;
+      const favourites = result.wants.filter((want) => want.favourite).map(() => ({ source: FAVOURITE_SOURCE, value: FAVOURITE_AMENITY_BOOST }));
+      result.boost = Math.round((own.boost + lit + favourites.length * FAVOURITE_AMENITY_BOOST) * 100) / 100;
       // Each boost with its source, for the happiness breakdown
-      result.boosts = [...(own.boosts || []), ...mayors.map((entry) => ({ source: 'nightmayor', by: entry.by, value: entry.amount }))];
+      result.boosts = [...(own.boosts || []), ...mayors.map((entry) => ({ source: 'nightmayor', by: entry.by, value: entry.amount })), ...favourites];
     }
     result.points = residentPoints(result);
     return result;
