@@ -502,6 +502,12 @@ export function setupBuild(app, canvas, moduleView, collectionPanel, hooks) {
       if (entry) pick(entry, true);
       return !!entry;
     },
+    // Places a module as a press would, for the module test page timings
+    placeAt(instance) {
+      const result = build.place(instance);
+      if (result.ok) apply(new Set([result.id]));
+      return result;
+    },
     // Most modules Build may place, from the budget
     setCap(cap) {
       build.setCap(cap);

@@ -1842,7 +1842,9 @@ if (debugRoute) import('./ui/debugpage.js').then(({ openDebugPage }) => openDebu
   reducedMotion: () => reducedMotion,
 }));
 else if (moduleTestRoute) import('./ui/moduletest.js').then(({ openModuleTest }) => {
-  openModuleTest({ options: moduleTestOptions, reset: (plan) => arcology.testReset(plan), changed: () => arcology.testChanged(), select: (id) => select(id, false), frame: (id) => { const box = modules.boxOf(id); if (box) rig.frame(box); return !!box; } });
+  // The last time the scene finished showing a structure, for timings
+  app.structureListeners.push((result, phase) => { if (phase === 'ready') window.moduleTestReady = { at: performance.now(), modules: result.modules.length }; });
+  openModuleTest({ options: moduleTestOptions, reset: (plan) => arcology.testReset(plan), changed: () => arcology.testChanged(), select: (id) => select(id, false), place: (instance) => builder.placeAt(instance), frame: (id) => { const box = modules.boxOf(id); if (box) rig.frame(box); return !!box; } });
   setMode('arcology');
 });
 else if (!parseRoute(location.hash)) titleScreen.show({ animate: true });

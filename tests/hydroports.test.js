@@ -124,6 +124,28 @@ test('a lone PVC unit draws a carrier at its shown water inlet and power feed on
   assert.equal(shown.hq, open.reduce((bits, port) => bits | (1 << port.index), 0));
 });
 
+// Run M10: carriers are judged against the PVC unit's neighbours only, with the same result as the whole build
+test('PVC carriers in a crowded build show the same ports as the whole build gives', () => {
+  const pvc = SEEDS.filter((each) => isPvcLook(each, LOOK_ERA));
+  const modules = [coreInstance([0, 0])];
+  let id = PIECE_ID_BASE;
+  for (let x = -3; x <= 3; x++) {
+    for (let y = -3; y <= 3; y++) {
+      if (x === 0 && y === 0) continue;
+      const kind = (x + y + 6) % 3 === 0 ? 'hydro' : (x * y) % 2 === 0 ? 'home' : 'hydrofull';
+      modules.push({ ...basicById(kind).variant, id: ++id, x, y, z: 0, rot: (x + y + 6) % 4, ...(kind === 'home' ? {} : { pid: id, lk: pvc[id % pvc.length], le: LOOK_ERA }) });
+      if (kind === 'home') modules.push({ ...basicById('home').variant, id: ++id, x, y, z: 1, rot: 0 });
+    }
+  }
+  const shown = withPortCarriers(modules).filter((instance) => instance.hq !== undefined);
+  assert.ok(shown.length >= 10, `${shown.length} PVC units`);
+  const whole = structureMounts(modules);
+  for (const instance of shown) {
+    const bits = whole.filter((port) => port.module === instance.id && port.active && !port.reason).reduce((sum, port) => sum | (1 << port.index), 0);
+    assert.equal(instance.hq, bits, `unit ${instance.id}`);
+  }
+});
+
 // Ken, Run M9B: one water inlet and one power feed for a linked group, like a joined planter
 const unit = (x, y, n) => ({ ...basicById('hydro').variant, id: PIECE_ID_BASE + n, x, y, z: 0, rot: 0, pid: n, lk: n * 7919, le: LOOK_ERA });
 test('a linked group shows one water inlet and one power feed at its end unit, like a lone unit', () => {

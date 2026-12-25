@@ -52,13 +52,20 @@ export function testArcology(now = Date.now()) {
   };
 }
 
+// A local Arcology for timing, put on the page by the test driver as window.moduleTestFixture
+function withFixture(data) {
+  const saved = globalThis.moduleTestFixture;
+  if (!saved || typeof saved !== 'object' || !saved.arcology) return data;
+  return { ...data, arcology: { ...data.arcology, ...saved.arcology }, residents: Array.isArray(saved.residents) ? saved.residents : data.residents };
+}
+
 // Every server call answers offline here; the Arcology gets the test plinth and saves go nowhere
 export function cutOffApi(api) {
   for (const name of Object.keys(api)) {
     if (typeof api[name] === 'function' && !KEEP_CALLS.includes(name)) api[name] = async () => ({ ok: false, status: 0, data: {}, error: 'offline' });
   }
   api.user = () => TEST_PLAYER;
-  api.arcology = async () => ({ ok: true, status: 200, data: testArcology(), error: null });
+  api.arcology = async () => ({ ok: true, status: 200, data: withFixture(testArcology()), error: null });
   api.saveArcologyDraft = async () => ({ ok: true, status: 200, data: { times: {}, now: Date.now() }, error: null });
   api.arcologySeen = async () => ({ ok: true, status: 200, data: {}, error: null });
   return api;
@@ -84,7 +91,7 @@ function toggle(text, on, onChange) {
   return press;
 }
 
-// Test page options and the Sandbox tray tab; hooks: options {unlimited, instant}, reset(plan), changed(), select(id), frame(id)
+// Test page options and the Sandbox tray tab; hooks: options {unlimited, instant}, reset(plan), changed(), select(id), place(instance), frame(id)
 export function openModuleTest(hooks) {
   document.body.classList.add('is-module-test');
   // A plan laid out from the console, for checking shapes
@@ -93,6 +100,8 @@ export function openModuleTest(hooks) {
   window.moduleTestSelect = (id) => hooks.select(id);
   // The camera framed on a placed piece, from the console
   window.moduleTestFrame = (id) => hooks.frame(id);
+  // A module placed as a press would, from the console
+  window.moduleTestPlace = (instance) => hooks.place(instance);
   const tabs = document.querySelector('input[name="arcologyTray"]');
   if (tabs && !document.querySelector(`input[name="arcologyTray"][value="${SANDBOX_TAB}"]`)) {
     const label = node('label');

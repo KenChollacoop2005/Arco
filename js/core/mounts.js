@@ -1013,12 +1013,14 @@ function bridgeInlets(instance, entry) {
 // Every string port of a structure, with active false when a neighbour covers it; spots never move
 // except a bridge planter's inlets, which sit on their bed's end wall
 // strict: the Arcology's rule, on wherever its Core stands, so the Daily and the Sandbox keep theirs
-export function structureMounts(modules, boxes = worldColliders(modules), { strict = modules.some((instance) => instance.hub) } = {}) {
+// only: ids whose ports to list, judged against every module
+export function structureMounts(modules, boxes = worldColliders(modules), { strict = modules.some((instance) => instance.hub), only = null } = {}) {
   const byId = new Map(modules.map((instance) => [instance.id, instance]));
   const plots = strict ? plotCover(modules, boxes, byId) : null;
   const rows = modules.some((instance) => instance.family === ARCH_FAMILY) ? bridgeBeds(modules) : new Map();
   const ports = [];
   for (const instance of modules) {
+    if (only && !only.has(instance.id)) continue;
     const moved = rows.has(instance.id) ? bridgeInlets(instance, rows.get(instance.id)) : null;
     const pose = moved && moved.size > 0 ? instancePose(instance) : null;
     const hydro = bridgeHydroMoves(instance, rows.get(instance.id));
@@ -1035,12 +1037,26 @@ export function structureMounts(modules, boxes = worldColliders(modules), { stri
 
 // A PVC hydroponic off the bridges, which draws a small tank or box at each port it shows
 const carrierLook = (instance) => instance.bp === undefined && ['hydro', 'hydrofull'].includes((basicPlotOf(instance) || {}).plot) && lookOf(instance) !== null && isPvcLook(lookOf(instance), lookEraOf(instance));
+// Every story cell of a module, as x,y,z
+const storyCells = (instance) => instanceCells(instance).flatMap(([cellX, cellY]) => Array.from({ length: Math.max(1, instance.h | 0) }, (unused, story) => [cellX, cellY, instance.z + story]));
+// Modules within a cell of the named ones, and the Core: all a port's cover depends on
+function carrierNeighbours(modules, ids) {
+  const spots = new Set();
+  for (const instance of modules) {
+    if (!ids.has(instance.id)) continue;
+    for (const [cellX, cellY, cellZ] of storyCells(instance)) {
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) spots.add(`${cellX + dx},${cellY + dy},${cellZ + dz}`);
+    }
+  }
+  return modules.filter((instance) => ids.has(instance.id) || instance.hub || storyCells(instance).some((cell) => spots.has(cell.join(','))));
+}
 // Port spots each PVC hydroponic shows, as bits by spot (hq), render only (Run M10); placed: the game's modules the ports come from
 export function withPortCarriers(modules, placed = modules) {
   const ids = new Set(modules.filter(carrierLook).map((instance) => instance.id));
   if (ids.size === 0) return modules;
   const shown = new Map();
-  for (const port of structureMounts(placed)) {
+  const near = carrierNeighbours(placed, ids);
+  for (const port of structureMounts(near, undefined, { strict: placed.some((instance) => instance.hub), only: ids })) {
     if (ids.has(port.module) && port.active && !port.reason) shown.set(port.module, (shown.get(port.module) || 0) | (1 << port.index));
   }
   return modules.map((instance) => (ids.has(instance.id) ? { ...instance, hq: shown.get(instance.id) || 0 } : instance));

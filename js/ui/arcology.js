@@ -49,7 +49,7 @@ import { functionBricks, serviceCategory } from '../core/modfunctions.js';
 const WORLD = 'arcology'; // world name beside the sandbox and puzzles
 const DRAFT_SAVE_MS = 1500; // quiet time before the draft goes to the server
 const DATE_STYLE = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; // filed time
-const FILE_SCORE_MS = 8000; // longest wait for a fresh score when filing
+const FILE_SCORE_MS = 30000; // longest wait for a fresh score when filing (a full plinth takes 10 s or more)
 const FILE_SEND_MS = 15000; // longest wait for the server to file
 const BRICKS_COUNT_MS = 300; // the Bricks counter counts to a new value
 const BRICKS_HOLD_MS = 4000; // longest a recalculation holds the old value

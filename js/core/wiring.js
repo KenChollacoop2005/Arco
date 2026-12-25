@@ -67,7 +67,8 @@ export function withoutCoveredLines(wiring, modules) {
 export function withoutBrokenLines(wiring, modules, before = null, { covers = true } = {}) {
   const covered = covers ? withoutCoveredLines(wiring, modules) : { wiring, removed: 0 };
   if (!before || !covered.wiring || !covered.wiring.connections.some(isDrawn)) return covered;
-  const [baseBefore, baseAfter] = [serviceBase(before), serviceBase(modules)];
+  const ends = covered.wiring.connections.every(isDrawn) ? new Set(covered.wiring.connections.flatMap((connection) => [connection.a.module, connection.b.module])) : null;
+  const [baseBefore, baseAfter] = [lineBase(before, ends), lineBase(modules, ends)];
   const connections = covered.wiring.connections.filter((connection) => !isDrawn(connection) || drawnRoute(baseAfter, connection, covered.wiring).ok || !drawnRoute(baseBefore, connection, covered.wiring).ok);
   const removed = covered.wiring.connections.length - connections.length;
   return removed > 0 ? { wiring: { ...covered.wiring, connections }, removed: covered.removed + removed } : covered;
@@ -153,8 +154,20 @@ export function keepWiring(wiring, before, after, strict = false) {
 }
 
 // Ports, string context and route graphs of one structure, reused while only the wiring changes
-export function serviceBase(modules) {
-  return { modules, mounts: structureMounts(modules), context: stringContext(modules), water: {}, power: {}, inletSearches: new Map() };
+// only: ids whose ports to list, for checks that read no other port
+export function serviceBase(modules, { only = null } = {}) {
+  return { modules, mounts: structureMounts(modules, undefined, { only }), context: stringContext(modules), water: {}, power: {}, inletSearches: new Map() };
+}
+
+// Base for checking drawn lines: ports of the line ends only (ends null: every port); kept per structure
+const lineBases = new WeakMap();
+export function lineBase(modules, ends = null) {
+  const key = ends ? [...ends].sort((first, second) => first - second).join(',') : '*';
+  const kept = lineBases.get(modules);
+  if (kept && kept.key === key) return kept.base;
+  const base = serviceBase(modules, { only: ends });
+  lineBases.set(modules, { key, base });
+  return base;
 }
 
 const BASES_KEPT = 4; // structure bases a cache keeps
