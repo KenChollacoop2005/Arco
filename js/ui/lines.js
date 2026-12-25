@@ -1,6 +1,7 @@
 import { COPY } from './copy.js';
 import { letterOf, historyOf } from './keys.js';
-import { PIVOT_OFF_MM, WIRE_PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from '../config.js';
+import { PIVOT_OFF_MM, WIRE_PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP, PIPE_RADIUS_MM } from '../config.js';
+import { lineInFront } from '../core/pointer.js';
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd, samePart } from '../core/wiring.js';
 import { attachFx } from '../core/fx.js';
@@ -12,6 +13,7 @@ import { portCard } from '../core/portcard.js';
 const PORT_HIT_PX = 12; // press and hover reach around a port
 const STRING_HIT_PX = 16; // click reach around a line, wide for trackpads
 const DEPTH_SLACK_MM = 2.5; // a port this close behind the surface still counts as seen
+const LINE_RADIUS_MM = PIPE_RADIUS_MM; // thickest line; its centre may sit this far behind a drawn surface and still show
 const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT']; // keys go to these instead
 const STRING_TYPES = { pipes: 'water', wires: 'power', lines: 'line', lights: 'line' }; // service lists a player can cut, by string type
 const PEEK_OFFSET_PX = [16, 18]; // readout offset from the cursor
@@ -87,8 +89,20 @@ export function setupLines(app, hooks) {
     return toPoint <= toSurface + DEPTH_SLACK_MM;
   }
 
-  // A port the camera can see: nothing nearer sits on the ray to it
-  const seen = (port, event) => inView(tipOf(port), event);
+  // Eye distance to a point
+  const fromEye = (point) => Math.hypot(...point.map((value, axis) => value - hooks.eye()[axis]));
+  // First drawn surface along the ray through a point's screen spot, decor included (Run M13)
+  const drawnHit = (point) => {
+    const [clientX, clientY] = screen(point);
+    return hooks.picker.surfaceAt({ clientX, clientY });
+  };
+
+  // A port the camera can see: nothing nearer sits on the ray to it, and no other module's drawn surface covers it
+  const seen = (port, event) => {
+    if (!inView(tipOf(port), event)) return false;
+    const hit = drawnHit(tipOf(port));
+    return !hit || hit.module === null || hit.module === port.module || fromEye(tipOf(port)) <= fromEye(hit.point) + DEPTH_SLACK_MM;
+  };
 
   function nearestPort(event, list) {
     let best = null;
@@ -427,10 +441,11 @@ export function setupLines(app, hooks) {
     return out;
   }
 
-  // Nearest line on screen that is not hidden behind solid geometry
+  // Nearest line on screen that nothing drawn hides: a module in front, or the line inside one, takes the click (Run M13)
   function nearestString(event) {
     let best = null;
-    const surface = wallSurface(event);
+    const under = hooks.picker.surfaceAt(event);
+    const underDepth = under ? fromEye(under.point) : null;
     const cursor = [event.clientX, event.clientY];
     for (const entry of stringsNow()) {
       const points = entry.string.points;
@@ -440,7 +455,8 @@ export function setupLines(app, hooks) {
         if (gap > STRING_HIT_PX || (best && gap >= best.gap)) continue;
         const share = segmentShare(cursor, spots[index - 1], spots[index]);
         const point = points[index - 1].map((value, axis) => value + (points[index][axis] - value) * share);
-        if (inView(point, event, surface)) best = { entry, gap };
+        const own = drawnHit(point);
+        if (lineInFront(fromEye(point), LINE_RADIUS_MM, underDepth, own ? fromEye(own.point) : null)) best = { entry, gap };
       }
     }
     return best ? best.entry : null;
