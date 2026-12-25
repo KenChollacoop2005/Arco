@@ -2,6 +2,17 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.51 (Dec 25, 2026)
+
+- The water main has a built-in pump: its water can climb 2 floors for free. A pump's inlet may now climb too, paid from the pump's head at 2 a floor.
+- The water main and the basic pump stand on the surface with no slab. Ones placed before keep their slab, so lines drawn on it stay.
+- "Next to" wants now name one of your own residents.
+- Hydroponic ports sit on a tank or table. PVC units get a small tank or box only where a port is in use. Wires run beside the pipe on the same side.
+- Hydroponics on bridges and arches link to their neighbours with no posts. Hydroponics never merge into one bed.
+- Text across the site is at least 12px, with fewer sizes and weights, and labels share one letter spacing.
+- Big Arcologies redraw faster after a change.
+- The server now scores each Daily result itself and keeps its own score.
+
 ## 0.4.50 (Dec 25, 2026)
 
 - Hydroponics stand straight on the ground or deck, with no slab, paving or port boxes. Their ports are the ends of a pipe and a wire with a small fitting.
