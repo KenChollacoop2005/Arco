@@ -206,6 +206,7 @@ const PUMP_MOTOR_MM = [2.6, 3, 6]; // pump motor half length, half width, height
 const PUMP_OUTLET_SPOT_MM = [13.3, 2.6]; // basic pump outlet on the north face, x and height, where its port has always been
 const PUMP_FEED_SPOT_MM = [9.7]; // basic pump power feed on the east face, y, where its port has always been
 const PUMP_FITTING_MM = [1.2, 2.5, 1.4]; // basic pump fitting pipe radius, plate half width, plate depth; plates rise to the old curb top
+const PUMP_PORT_FITTING_MM = [1.7, 1]; // drawn outlet fitting apothem and depth, ending on the port spot
 const TANK_PUMP_MM = [1.9, 2, 7, 1]; // tank pump radius, corner offset, height, cap
 const PLANT_PUMP_MM = [2.3, 2.8, 5.5, 1]; // plant room pump radius, corner offset, height, cap
 const MAIN_MM = [7, 1.6, 1.2, 2.5]; // water main radius, collar flare, collar band, base plate
@@ -1492,13 +1493,21 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 // Made-over shape of a basic Home or Studio: a design or worn skin mark (ms), else the varied look; 0 for older looks
 const madeOverShape = (kit) => kit.variant.mo || kit.variant.ms || (kit.basicLook && !kit.legacyStyle ? VARIED_SHAPE : 0);
 
-// Basic pump fittings: a flanged outlet pipe north and a feed box east, on the spots its ports sit
+// Basic pump fittings: an outlet pipe north and a feed box east, on the spots its ports sit
+// The outlet plate stays only in the plain body; drawn, the pipe runs to the port and ends in a fitting
 function pumpFittings(kit, centerX, centerY, radius, motorEnd) {
   const [pipe, plate, depth] = PUMP_FITTING_MM;
+  const [fitting, fitDepth] = PUMP_PORT_FITTING_MM;
   const [outletX, outletZ] = PUMP_OUTLET_SPOT_MM;
   const north = kit.D - kit.clear;
-  kit.add('steel', prismY(octagon(outletX, outletZ, pipe), centerY + Math.sqrt(radius * radius - (outletX - centerX) ** 2) - SINK_MM, north - depth + SINK_MM));
-  kit.add('rust', box(outletX - plate, north - depth, 0, outletX + plate, north, CURB_MM));
+  const from = centerY + Math.sqrt(radius * radius - (outletX - centerX) ** 2) - SINK_MM;
+  if (kit.dress) {
+    kit.add('steel', prismY(octagon(outletX, outletZ, pipe), from, north - fitDepth + SINK_MM));
+    kit.add('soot', prismY(octagon(outletX, outletZ, fitting), north - fitDepth, north));
+  } else {
+    kit.add('steel', prismY(octagon(outletX, outletZ, pipe), from, north - depth + SINK_MM));
+    kit.add('rust', box(outletX - plate, north - depth, 0, outletX + plate, north, CURB_MM));
+  }
   const [feedY] = PUMP_FEED_SPOT_MM;
   const east = kit.W - kit.clear;
   kit.add('soot', box(motorEnd - SINK_MM, feedY - plate, 0, east, feedY + plate, CURB_MM));
@@ -1518,6 +1527,8 @@ export function buildRecipe(worn, clearance, options = {}) {
   kit.display = !!options.display;
   // Mesh builds only: climb railings; routing reads the plain body
   kit.forms = !!options.forms;
+  // Drawn builds only: port plates give way to fittings; ports and prints read the plain body
+  kit.dress = !!options.dress;
   // Port spots of the plain body, for looks that dress them
   kit.ports = options.ports || [];
   kit.looked = look !== undefined && !worn.wd;

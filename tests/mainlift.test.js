@@ -142,11 +142,10 @@ test('water main and basic pump: no slab from the surface era, they stand on the
     assert.ok(meshStats(built.solid).watertight, `${id}: watertight`);
     for (const [rule, entry] of Object.entries(result.rules)) assert.ok(entry.status === 'pass' || KEPT_FAILS[id].includes(rule), `${id}: ${rule} ${JSON.stringify(entry)}`);
   }
-  // An older look keeps its slab, so lines drawn on it stay
-  for (const id of ['water', 'pump']) {
-    const old = buildRecipe({ ...basicById(id).variant, lk: basicById(id).variant.seed, le: SURFACE_ERA - 1 }).ops;
-    assert.ok(old.some((op) => op.group === 'concrete'), `${id}: an older look keeps its slab`);
-  }
+  // An older pump keeps its slab, so lines drawn on it stay; the water main has none at any era (Run M10A)
+  const oldOps = (id) => buildRecipe({ ...basicById(id).variant, lk: basicById(id).variant.seed, le: SURFACE_ERA - 1 }).ops;
+  assert.ok(oldOps('pump').some((op) => op.group === 'concrete'), 'pump: an older look keeps its slab');
+  assert.ok(oldOps('water').every((op) => op.group !== 'concrete'), 'water: an older look has no slab');
   // A pump outside the Arcology keeps its slab
   const plain = buildRecipe({ ...basicById('pump').variant, seed: 4108 }).ops;
   assert.ok(plain.some((op) => op.group === 'concrete'), 'other pumps keep their slab');

@@ -1,5 +1,4 @@
 import { box, prismX, prismY, cyl, octagon } from './kit.js';
-import { SURFACE_ERA } from '../config.js';
 import { pickGrown, makeRng, mixSeed } from './rng.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -28,13 +27,12 @@ const FRAME_GROUPS = ['tinGrey', 'steel', 'rust']; // mismatched panel frames
 const PALLET_GROUPS = ['wood', 'wood', 'rust', 'tinGrey']; // boards, some swapped for scrap sheet
 const DRUM_GROUPS = ['tinBlue', 'rust', 'paintTeal', 'steel']; // drum paint
 const TARP_GROUPS = ['tarpTeal', 'tarpTerracotta', 'tarpMustard']; // tarp colours
-const MAIN_PAD_MM = 2; // water main concrete pad, looks before the surface era
 const MAIN_COLLAR_TOP_MM = 3.2; // collar top over the surface, where the main line goes into the ground
 const MAIN_TANK_MM = [5.8, 17, 3]; // tank radius, top of its wall, dome rise
 const MAIN_PIPE_MM = [1.4, 2.8, 1, 5.5]; // outlet pipe radius, flange plate half size, flange depth, pipe height
+const MAIN_FITTING_MM = [2.2, 1]; // drawn outlet fitting apothem and depth, ending on the port spot
 const MAIN_DROP_MM = [1.7, 11, 2.4]; // main line radius, its height off the tank, out from the tank wall
 const MAIN_COLLAR_MM = [2.6]; // collar radius where the main line goes into the ground
-const MAIN_COLLAR_HIGH_MM = 1.2; // collar height over an older look's pad
 const MAIN_VALVE_MM = [1.8, 0.35, 1.6]; // valve wheel radius, rim, stem height
 const MAIN_BANDS = [0.35, 0.7]; // painted bands, shares of the tank wall
 const MAIN_BAND_MM = 0.9; // band height
@@ -243,36 +241,42 @@ function scrapwater(kit) {
   if (kit.rng.chance(JUNK_CHANCE.barrel)) kit.add(kit.rng.pick(DRUM_GROUPS), cyl(kit.clear + 3, kit.D - kit.clear - 3, PALLET_TOP_MM - SINK_MM, PALLET_TOP_MM + BARREL_MM[1], BARREL_MM[0], BARREL_MM[0], 10));
 }
 
-// Water main: a banded tank, flanged outlets on three sides, the main line bending into the ground on the fourth
-// From the surface era it stands on the surface; older looks keep their pad, where lines may rest
+// Water main: a banded tank, outlets on three sides, the main line bending into the ground on the fourth
+// It stands on the surface at every look era (Run M10A); flange plates stay only in the plain body ports and prints read
 function waterworks(kit) {
   const [centerX, centerY] = [kit.W / 2, kit.D / 2];
-  const pad = kit.lookEra >= SURFACE_ERA ? 0 : MAIN_PAD_MM;
-  if (pad > 0) kit.slab('concrete', kit.clear, 0, pad);
   const [radius, wall, dome] = MAIN_TANK_MM;
   const paint = kit.rng.pick(MAIN_GROUPS);
-  kit.add(paint, cyl(centerX, centerY, pad > 0 ? pad - SINK_MM : 0, wall, radius, radius, MAIN_SIDES));
+  kit.add(paint, cyl(centerX, centerY, 0, wall, radius, radius, MAIN_SIDES));
   kit.add(paint, cyl(centerX, centerY, wall - SINK_MM, wall + dome, radius, radius * 0.45, MAIN_SIDES));
   kit.add('soot', cyl(centerX, centerY, wall + dome - SINK_MM, wall + dome + 0.8, radius * 0.3, radius * 0.3, 8));
   for (const share of MAIN_BANDS) {
-    const level = pad + (wall - pad) * share;
+    const level = wall * share;
     kit.add('hazard', cyl(centerX, centerY, level, level + MAIN_BAND_MM, radius + 0.3, radius + 0.3, MAIN_SIDES));
   }
-  // Outlets east, north and west, each a pipe to a flange near the cell edge
+  // Outlets east, north and west: a pipe to the port spot, ending in a fitting where drawn
   const [pipe, flange, flangeDepth, pipeZ] = MAIN_PIPE_MM;
+  const [fitting, fitDepth] = MAIN_FITTING_MM;
   const edge = kit.clear;
-  kit.add('steel', prismX(octagon(centerY, pipeZ, pipe), centerX, kit.W - edge - flangeDepth + SINK_MM));
-  kit.add('rust', box(kit.W - edge - flangeDepth, centerY - flange, pipeZ - flange, kit.W - edge, centerY + flange, pipeZ + flange));
-  kit.add('steel', prismY(octagon(centerX, pipeZ, pipe), centerY, kit.D - edge - flangeDepth + SINK_MM));
-  kit.add('rust', box(centerX - flange, kit.D - edge - flangeDepth, pipeZ - flange, centerX + flange, kit.D - edge, pipeZ + flange));
-  kit.add('steel', prismX(octagon(centerY, pipeZ, pipe), edge + flangeDepth - SINK_MM, centerX));
-  kit.add('rust', box(edge, centerY - flange, pipeZ - flange, edge + flangeDepth, centerY + flange, pipeZ + flange));
+  const stop = kit.dress ? 0 : flangeDepth - SINK_MM;
+  kit.add('steel', prismX(octagon(centerY, pipeZ, pipe), centerX, kit.W - edge - stop));
+  kit.add('steel', prismY(octagon(centerX, pipeZ, pipe), centerY, kit.D - edge - stop));
+  kit.add('steel', prismX(octagon(centerY, pipeZ, pipe), edge + stop, centerX));
+  if (kit.dress) {
+    kit.add('soot', prismX(octagon(centerY, pipeZ, fitting), kit.W - edge - fitDepth, kit.W - edge));
+    kit.add('soot', prismY(octagon(centerX, pipeZ, fitting), kit.D - edge - fitDepth, kit.D - edge));
+    kit.add('soot', prismX(octagon(centerY, pipeZ, fitting), edge, edge + fitDepth));
+  } else {
+    kit.add('rust', box(kit.W - edge - flangeDepth, centerY - flange, pipeZ - flange, kit.W - edge, centerY + flange, pipeZ + flange));
+    kit.add('rust', box(centerX - flange, kit.D - edge - flangeDepth, pipeZ - flange, centerX + flange, kit.D - edge, pipeZ + flange));
+    kit.add('rust', box(edge, centerY - flange, pipeZ - flange, edge + flangeDepth, centerY + flange, pipeZ + flange));
+  }
   // Main line: out of the tank's south wall, over, and down into the ground through a collar
   const [main, mainZ, out] = MAIN_DROP_MM;
   const downY = centerY - radius - out;
   kit.add('steel', prismY(octagon(centerX, mainZ, main), downY - main, centerY - radius + SINK_MM));
   kit.add('steel', cyl(centerX, downY, 0, mainZ + main, main, main, 10));
-  kit.add('soot', cyl(centerX, downY, 0, pad > 0 ? MAIN_COLLAR_HIGH_MM + pad : MAIN_COLLAR_TOP_MM, MAIN_COLLAR_MM[0], MAIN_COLLAR_MM[0], 10));
+  kit.add('soot', cyl(centerX, downY, 0, MAIN_COLLAR_TOP_MM, MAIN_COLLAR_MM[0], MAIN_COLLAR_MM[0], 10));
   // Valve wheel on the main line
   const [wheel, rim, stem] = MAIN_VALVE_MM;
   const valveY = (downY + centerY - radius) / 2;
@@ -280,7 +284,7 @@ function waterworks(kit) {
   kit.add('hazard', cyl(centerX, valveY, mainZ + main + stem, mainZ + main + stem + rim * 2, wheel, wheel, 10));
   // Gauge and ladder
   kit.add('soot', box(centerX + radius * 0.5, centerY - radius - 0.5, wall - 4, centerX + radius * 0.5 + 1.4, centerY - radius + SINK_MM, wall - 2.6));
-  kit.add('rust', box(centerX - radius * 0.7 - 0.4, centerY + radius * 0.55, pad > 0 ? pad - SINK_MM : 0, centerX - radius * 0.7 + 0.4, centerY + radius * 0.55 + 1.2, wall + 0.6));
+  kit.add('rust', box(centerX - radius * 0.7 - 0.4, centerY + radius * 0.55, 0, centerX - radius * 0.7 + 0.4, centerY + radius * 0.55 + 1.2, wall + 0.6));
 }
 
 // Side of a solar array's second port block, from its look seed (each array its own), else its seed
