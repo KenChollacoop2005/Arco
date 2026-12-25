@@ -105,3 +105,15 @@ test('ports never move, the water main has no slab at any era, and prints stay w
     }
   }
 });
+
+test('the surface era pump has one dark box, and its power port sits on it, drawn and printed', () => {
+  for (const variant of looksOf('pump').filter((look) => look.le >= SURFACE_ERA)) {
+    for (const [name, options] of BUILDS) {
+      const ops = buildRecipe(variant, undefined, options).ops;
+      const boxes = ops.filter((op) => !op.cut && op.group === 'soot');
+      assert.equal(boxes.length, 1, `pump era ${variant.le} ${name}: one dark box`);
+      const power = variantMounts(variant).find((port) => port.type === 'power');
+      assert.deepEqual(seatsOf(ops, power).map((op) => op.group), ['soot'], `pump era ${variant.le} ${name}: power port on the dark box`);
+    }
+  }
+});

@@ -205,7 +205,9 @@ const SMALL_PUMP_MM = [4.5, 11, 1, 2]; // small pump body radius, height, cap, s
 const PUMP_MOTOR_MM = [2.6, 3, 6]; // pump motor half length, half width, height
 const PUMP_OUTLET_SPOT_MM = [13.291595947230233, 2.576532870531082]; // basic pump outlet port on the north face, x and height, where it has always been
 const PUMP_FEED_SPOT_MM = [9.7]; // basic pump power feed on the east face, y, where its port has always been
-const PUMP_FITTING_MM = [1.2, 2.5]; // basic pump outlet pipe radius, feed box half width; the box rises to the old curb top
+const PUMP_FITTING_MM = [1.2, 2.5]; // basic pump outlet pipe radius, housing reach past the power port
+const PUMP_HOUSING_MM = [0.3, 0.6, 1.2, 0.35, 1, 1]; // pump housing lid overhang, lid band height, lid drop from the top, vent slat height, slat spacing, vent inset (drawn only)
+const PUMP_VENT_SLATS = 3; // vent slats on the pump housing
 const TANK_PUMP_MM = [1.9, 2, 7, 1]; // tank pump radius, corner offset, height, cap
 const PLANT_PUMP_MM = [2.3, 2.8, 5.5, 1]; // plant room pump radius, corner offset, height, cap
 const MAIN_MM = [7, 1.6, 1.2, 2.5]; // water main radius, collar flare, collar band, base plate
@@ -1376,10 +1378,10 @@ const RECIPES = {
     const top = CURB_MM + height;
     kit.add('steel', cyl(centerX, centerY, foot, top, radius, radius, 14));
     kit.add('hazard', cyl(centerX, centerY, top, top + cap, radius, radius * 0.7, 14));
-    // Motor block against the pump body
+    // Motor block against the pump body; from the surface era it reaches the east face and carries the power port
     const motorX = centerX + radius + halfLength - 1;
-    kit.add('soot', box(motorX - halfLength, centerY - halfWidth, foot, motorX + halfLength, centerY + halfWidth, CURB_MM + motor));
-    if (!slab) pumpFittings(kit, centerX, centerY, radius, motorX + halfLength);
+    if (slab) kit.add('soot', box(motorX - halfLength, centerY - halfWidth, foot, motorX + halfLength, centerY + halfWidth, CURB_MM + motor));
+    else pumpFittings(kit, centerX, centerY, radius, motorX - halfLength);
   },
 
   pumptank(kit) {
@@ -1492,17 +1494,29 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 // Made-over shape of a basic Home or Studio: a design or worn skin mark (ms), else the varied look; 0 for older looks
 const madeOverShape = (kit) => kit.variant.mo || kit.variant.ms || (kit.basicLook && !kit.legacyStyle ? VARIED_SHAPE : 0);
 
-// Basic pump fittings: an outlet pipe north ending on its port spot, and a feed box east under its port
+// Basic pump fittings: an outlet pipe north ending on its port spot, and one housing east that carries the power port
 // No plate or fitting on the outlet, drawn or printed (Run M11)
-function pumpFittings(kit, centerX, centerY, radius, motorEnd) {
+function pumpFittings(kit, centerX, centerY, radius, housingStart) {
   const [pipe, plate] = PUMP_FITTING_MM;
   const [outletX, outletZ] = PUMP_OUTLET_SPOT_MM;
   const north = kit.D - kit.clear;
   const from = centerY + Math.sqrt(radius * radius - (outletX - centerX) ** 2) - SINK_MM;
   kit.add('steel', prismY(octagon(outletX, outletZ, pipe), from, north));
   const [feedY] = PUMP_FEED_SPOT_MM;
-  const east = kit.W - kit.clear;
-  kit.add('soot', box(motorEnd - SINK_MM, feedY - plate, 0, east, feedY + plate, CURB_MM));
+  const [, halfWidth, motor] = PUMP_MOTOR_MM;
+  pumpHousing(kit, [housingStart, feedY - plate, 0], [kit.W - kit.clear, centerY + halfWidth, CURB_MM + motor]);
+}
+
+// Pump housing: a dark box, with a lid line and a vent on drawn builds only
+function pumpHousing(kit, low, high) {
+  kit.add('soot', box(...low, ...high));
+  if (!kit.forms) return;
+  const [lidOver, lidTall, lidDrop, ventTall, ventGap, ventInset] = PUMP_HOUSING_MM;
+  kit.add('darkStub', box(low[0] + ventInset, low[1] - lidOver, high[2] - lidDrop - lidTall, high[0] + lidOver, high[1] + lidOver, high[2] - lidDrop));
+  for (let slat = 0; slat < PUMP_VENT_SLATS; slat++) {
+    const top = high[2] - lidDrop - lidTall - ventGap * (slat + 1);
+    kit.add('steelStub', box(low[0] + ventInset, high[1] - SINK_MM, top - ventTall, high[0] - ventInset, high[1] + lidOver, top));
+  }
 }
 
 const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', water: 'waterworks', solararray: 'solararray', cistern: 'cistern', scraplamp: 'scraplamp' }; // Arcology sources and the Scrappy lamp, with their own body
