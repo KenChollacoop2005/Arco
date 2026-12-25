@@ -26,6 +26,8 @@ export const FEEDBACK_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/; // site version s
 
 export const LEADERBOARD_TOP = 10; // rows shown above your own rank
 export const VERIFIED = { unchecked: 0, match: 1, mismatch: -1 }; // results verified flag values
+export const RESCORE_SETTING = 'RESCORE_SUBMITS'; // Worker setting: store (default), log (keep the sent score) or off
+export const RESCORE_MODES = { store: 'store', log: 'log', off: 'off' }; // what a Daily submit does with its own score
 export const PUZZLE_CACHE_S = 3600; // edge cache for fetched daily files
 
 export const SYNC_KINDS = { collection: { cap: 200, itemBytes: 2048 }, residents: { cap: 100, itemBytes: 4096 } }; // synced lists: live items and bytes per item

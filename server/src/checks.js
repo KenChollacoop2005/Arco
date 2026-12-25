@@ -1,4 +1,5 @@
-import { anchorIds, sameSpot } from '../../js/core/puzzle.js';
+import { anchorIds, sameSpot, scorePuzzleLayout } from '../../js/core/puzzle.js';
+import { scoreRulesOn } from '../../js/core/scorerules.js';
 import { variantKey } from '../../js/core/grid.js';
 import { percentOf } from '../../js/core/scoring.js';
 import { parseWiring } from '../../js/core/wiring.js';
@@ -42,4 +43,28 @@ export function lightProblems(puzzle, layout, { points, percent }) {
     if (!known.has(resident) || (home !== null && !Number.isInteger(home))) problems.push('unknown-resident');
   }
   return [...new Set(problems)];
+}
+
+// The Worker's own score of a Daily layout under the rules live on its date
+// oldFloor: the account is on the old floor rule; claimed: the browser's {points, percent}
+export function rescoreDaily(puzzle, layout, date, oldFloor, claimed, score = scorePuzzleLayout) {
+  const rules = scoreRulesOn(date, oldFloor);
+  if (rules.code) return { scored: false, reason: 'old-rules' };
+  const under = (floorRule) => {
+    try {
+      return score({ ...puzzle, floorRule }, layout);
+    } catch {
+      return { valid: false, problems: ['bad-layout'] };
+    }
+  };
+  const same = (result) => result.valid && result.score.points === claimed.points && result.score.percent === claimed.percent;
+  let floorRule = rules.floorRule;
+  let result = under(floorRule);
+  // Deploy day of a floor rule: a layout played before the deploy keeps the earlier rule
+  if (rules.alsoFloor && !same(result)) {
+    const before = under(rules.alsoFloor);
+    if (same(before)) [result, floorRule] = [before, rules.alsoFloor];
+  }
+  if (!result.valid) return { scored: true, valid: false, reason: result.problems[0] || 'bad-layout', floorRule };
+  return { scored: true, valid: true, points: result.score.points, percent: result.score.percent, differs: !same(result), floorRule };
 }

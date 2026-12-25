@@ -11,7 +11,7 @@ const PEPPER = 'local test pepper'; // never the production secret
 const PASSWORD = 'concrete slab 9'; // shared test password
 const PUZZLE_DIR = new URL('../../puzzles/', import.meta.url); // committed daily files
 
-const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: '2026-11-29', TEST_RELEASE_UNTIL: RELEASE_SHUT, PUZZLE_BASE: 'http://puzzles/' });
+const makeEnv = () => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: '2026-11-29', TEST_RELEASE_UNTIL: RELEASE_SHUT, PUZZLE_BASE: 'http://puzzles/', RESCORE_SUBMITS: 'off' });
 
 let addressCount = 0;
 async function call(env, method, path, { body, token } = {}) {

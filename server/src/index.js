@@ -1,6 +1,6 @@
 import {
   SITE_ORIGIN, LOCAL_ORIGIN, MAX_BODY_BYTES, MAX_LAYOUT_BYTES, PASSWORD_MIN, PASSWORD_MAX,
-  SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, PUZZLE_CACHE_S, RENAME_WAIT_MS,
+  SESSION_DAYS, DAY_MS, LEADERBOARD_TOP, VERIFIED, RESCORE_SETTING, RESCORE_MODES, PUZZLE_CACHE_S, RENAME_WAIT_MS,
   SYNC_KINDS, SYNC_BODY_BYTES, SYNC_TOMBSTONE_DAYS, SHOWCASE_MAX, ALL_TIME_BOARDS, PASSWORD_TICKET_MS, AVATAR_NAME_MAX, AVATAR_LOOKS_MAX, FRAMED_RARITIES,
   FRIENDS_MAX, BOARD_OFFSET_MAX, RELEASE_BADGE, RELEASE_BADGE_UNTIL, MAKEOVER_BADGE, MAKEOVER_CLOSED, RECOVER_TICKET_MS,
   FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES, ARCOLOGY_OWNED_PRICE,
@@ -18,7 +18,7 @@ import { blockedName } from './blocklist.js';
 import { DISCOVERIES_SQL, FOUND_SQL, MISSED_SQL, cropsView, gardenCheck, storedPlan, claimOutcome, lockSeedlings } from './farming.js';
 import { stampGardens } from '../../js/core/garden.js';
 import { allowAttempt, pruneLimits } from './ratelimit.js';
-import { lightProblems } from './checks.js';
+import { lightProblems, rescoreDaily } from './checks.js';
 import { planSync, itemView, SYNCED_ROW_SQL } from './sync.js';
 import { ADD_RESULT_SQL, rebuildStatsSql, STATS_SQL, RECENT_SQL, BADGES_SQL, badgesJsonSql, boardStatements, BOARD_TOP, statsView, orderBadges, firstBadge, showcaseBadges, avatarOf, badgeStyle, boardView, releaseOpen, GRANT_BADGE_SQL, badgeAllowed } from './stats.js';
 import { formatPlayerId, parsePlayerId } from '../../js/core/playerid.js';
@@ -355,6 +355,19 @@ async function loadPuzzle(env, date, request) {
   return parsePuzzle(await response.text());
 }
 
+// The score a Daily submit stores: the Worker's own unless RESCORE_SUBMITS says log or off; a difference is logged
+function rescoredSubmit(env, user, puzzle, layout, date, claimed) {
+  const mode = Object.values(RESCORE_MODES).includes(env[RESCORE_SETTING]) ? env[RESCORE_SETTING] : RESCORE_MODES.store;
+  const sent = { ...claimed, verified: VERIFIED.unchecked, claimed: false };
+  if (mode === RESCORE_MODES.off) return sent;
+  const own = rescoreDaily(puzzle, layout, date, oldFloorListed(env, user.id), claimed);
+  if (!own.scored) return sent;
+  if (!own.valid || own.differs) console.log(JSON.stringify({ event: 'daily-rescore', user: user.id, puzzle: puzzle.id, claimed, own: own.valid ? { points: own.points, percent: own.percent } : null, reason: own.valid ? 'score-differs' : own.reason, floorRule: own.floorRule, mode }));
+  if (mode === RESCORE_MODES.log) return sent;
+  if (!own.valid) throw new Refusal(400, own.reason);
+  return { points: own.points, percent: own.percent, verified: VERIFIED.match, claimed: true };
+}
+
 async function submit(request, env) {
   const user = await needUser(request, env);
   const body = await readBody(request);
@@ -369,6 +382,7 @@ async function submit(request, env) {
   if (!puzzle || puzzle.id !== puzzleId) throw new Refusal(404, 'no-puzzle');
   const problems = lightProblems(puzzle, layout, { points, percent });
   if (problems.length > 0) throw new Refusal(400, problems[0]);
+  const kept = rescoredSubmit(env, user, puzzle, layout, date, { points, percent });
   // Rewards roll here, once, from a stored seed; the browser only reports happiness
   const now = nowOf(env);
   const seed = env.TEST_REWARD_SEED ? Number(env.TEST_REWARD_SEED) : crypto.getRandomValues(new Uint32Array(1))[0];
@@ -382,20 +396,20 @@ async function submit(request, env) {
   const skinIds = skinIdsOf(arcologyRow.results[0]);
   const designRows = skinIds.length > 0 ? (await env.DB.prepare(DESIGNS_SQL).bind(user.id, JSON.stringify(skinIds)).all()).results : [];
   const luck = arcologyLuck(arcologyRow.results[0], arcologyResidents.results, arcologyPieces.results, designsOf(designRows), now.getTime(), arcologyFloorRule(env, user.id));
-  const rolls = rollRewards({ residents: puzzle.residents, happiness: cleanHappy, percent, seed, luck });
+  const rolls = rollRewards({ residents: puzzle.residents, happiness: cleanHappy, percent: kept.percent, seed, luck });
   const expires = easternMidnightAfter(now);
   // Result, stats row and reward in one batch, so all land or none
   try {
     const [stored] = await env.DB.batch([
-      env.DB.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) RETURNING id')
-        .bind(user.id, puzzleId, date, points, percent, layoutText, Date.now(), VERIFIED.unchecked),
+      env.DB.prepare('INSERT INTO results (user_id, puzzle_id, puzzle_date, points, percent, layout, submitted, verified, ranked, claimed_points, claimed_percent) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, ?9, ?10) RETURNING id')
+        .bind(user.id, puzzleId, date, kept.points, kept.percent, layoutText, Date.now(), kept.verified, kept.claimed ? points : null, kept.claimed ? percent : null),
       // A late result for yesterday rebuilds the row, so the streak stays in date order
-      ...(date === today(env) ? [env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, percent, dayBefore(date))] : rebuildStatsSql([user.id]).split(';\n').map((sql) => env.DB.prepare(sql))),
+      ...(date === today(env) ? [env.DB.prepare(ADD_RESULT_SQL).bind(user.id, date, kept.percent, dayBefore(date))] : rebuildStatsSql([user.id]).split(';\n').map((sql) => env.DB.prepare(sql))),
       env.DB.prepare('INSERT INTO daily_rewards (user_id, puzzle_date, puzzle_id, seed, percent, happiness, rolls, offers, granted, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)')
-        .bind(user.id, date, puzzleId, seed, percent, JSON.stringify(cleanHappy), JSON.stringify(rolls), JSON.stringify(offerRecords(puzzle, rolls, layout)), now.getTime(), expires),
+        .bind(user.id, date, puzzleId, seed, kept.percent, JSON.stringify(cleanHappy), JSON.stringify(rolls), JSON.stringify(offerRecords(puzzle, rolls, layout)), now.getTime(), expires),
     ]);
     const granted = await grantDelivery(env, user.id, date, rolls, now.getTime());
-    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: false, reward: rewardView(rolls, { date, expires, now: now.getTime(), granted }) } };
+    return { status: 201, body: { id: stored.results[0].id, ranked: true, verified: kept.verified === VERIFIED.match, points: kept.points, percent: kept.percent, reward: rewardView(rolls, { date, expires, now: now.getTime(), granted }) } };
   } catch {
     throw new Refusal(409, 'already-submitted');
   }

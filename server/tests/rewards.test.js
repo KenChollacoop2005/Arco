@@ -18,7 +18,7 @@ const PASSWORD = 'concrete slab 9'; // shared test password
 const puzzle = parsePuzzle(readFileSync(new URL(`${DATE}.json`, PUZZLE_DIR), 'utf8'));
 const FULL_HAPPY = 5; // every meter segment
 
-const makeEnv = (extra = {}) => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: DATE, TEST_RELEASE_UNTIL: '2026-01-01', PUZZLE_BASE: 'http://127.0.0.1:1/', ...extra });
+const makeEnv = (extra = {}) => ({ DB: createD1(), PASSWORD_PEPPER: PEPPER, TEST_DATE: DATE, TEST_RELEASE_UNTIL: '2026-01-01', PUZZLE_BASE: 'http://127.0.0.1:1/', RESCORE_SUBMITS: 'off', ...extra });
 
 let addressCount = 0;
 async function call(env, method, path, { body, token } = {}) {

@@ -17,6 +17,7 @@ const PUZZLES = fileURLToPath(new URL('../../puzzles/', import.meta.url)); // co
 const TEST_DATE = '2026-12-25'; // pinned Eastern date with a committed file, the first under the floor rule (Run M9); earlier pars are exempt
 const PEPPER = 'local test pepper'; // never the production secret
 const PASSWORD = 'concrete slab 9'; // shared test password
+const OLD_FLOOR_PLAYER = '#000-001'; // first account on the re-scoring Worker, kept on the old floor rule
 
 let puzzleServer;
 let persistDir;
@@ -49,7 +50,7 @@ before(async () => {
   await new Promise((resolve) => puzzleServer.listen(0, '127.0.0.1', resolve));
   persistDir = await mkdtemp(join(tmpdir(), 'arco-api-'));
   puzzle = JSON.parse(await readFile(join(PUZZLES, `${TEST_DATE}.json`), 'utf8'));
-  await startWorker('ranked', {});
+  await startWorker('ranked', { RESCORE_SUBMITS: 'off' });
 });
 
 after(async () => {
@@ -156,7 +157,7 @@ test('a Daily result is filed only on the account that owns the session', async 
 });
 
 test('a signature is picked once; every account but #000-002 is asked until it picks', async () => {
-  await startWorker('signing', {});
+  await startWorker('signing', { RESCORE_SUBMITS: 'off' });
   const first = (await signUp('signing', 'Sign_One')).body;
   const keeper = (await signUp('signing', 'KenSign')).body;
   assert.equal(keeper.user.playerId, '#000-002');
@@ -254,4 +255,33 @@ ${badgeSql({ player: id, badge: 'tester', note: 'test' })}`);
   execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['wrangler', 'd1', 'execute', 'arco', '--local', '--persist-to', join(persistDir, 'ranked'), '--file', grant], { cwd: SERVER, shell: process.platform === 'win32', stdio: 'ignore', env: { ...process.env, CI: '1' } });
   const badges = (await call('ranked', 'GET', `/profile?id=${id}`)).body.badges;
   assert.deepEqual(badges.map((badge) => [badge.id, badge.showcase]), [['tester', true]]);
+});
+
+// Run M10 (Ken): the Worker scores a Daily submission itself under the rules of its date
+const myRow = async (name, token) => (await call(name, 'GET', `/leaderboard?puzzle=${puzzle.id}`, { token })).body.mine;
+
+test('the Worker re-scores a Daily: an old-floor account is scored with the lowest floor until Dec 28', async () => {
+  await startWorker('rescore', { OLD_FLOOR_ACCOUNTS: OLD_FLOOR_PLAYER });
+  const old = (await signUp('rescore', 'rescore_old')).body;
+  assert.equal(old.user.playerId, OLD_FLOOR_PLAYER);
+  const sent = await submitPar('rescore', old.token);
+  assert.equal(sent.status, 201);
+  assert.deepEqual({ points: sent.body.points, percent: sent.body.percent, verified: sent.body.verified }, { points: 90, percent: 92, verified: true }, 'the 12-25 par scores 90 on the lowest floor rule');
+  assert.deepEqual(await myRow('rescore', old.token).then((row) => [row.points, row.percent]), [90, 92]);
+});
+
+test('the Worker re-scores a Daily: a tampered score is corrected', async () => {
+  const player = (await signUp('rescore', 'rescore_tamper')).body;
+  const sent = await submitPar('rescore', player.token, puzzle.par.points + 30);
+  assert.equal(sent.status, 201);
+  assert.deepEqual({ points: sent.body.points, percent: sent.body.percent, verified: sent.body.verified }, { points: puzzle.par.points, percent: 100, verified: true });
+  assert.deepEqual(await myRow('rescore', player.token).then((row) => [row.points, row.percent]), [puzzle.par.points, 100], 'the board shows the Worker score');
+});
+
+test('the Worker re-scores a Daily: a true score is stored unchanged', async () => {
+  const player = (await signUp('rescore', 'rescore_true')).body;
+  const sent = await submitPar('rescore', player.token);
+  assert.equal(sent.status, 201);
+  assert.deepEqual({ points: sent.body.points, percent: sent.body.percent, verified: sent.body.verified }, { points: puzzle.par.points, percent: 100, verified: true });
+  assert.deepEqual(await myRow('rescore', player.token).then((row) => [row.points, row.percent]), [puzzle.par.points, 100]);
 });
