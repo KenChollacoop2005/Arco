@@ -2,6 +2,20 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.56 (Dec 26, 2026)
+
+- New Help book, from Help on the main menu or the ? on the Arcology and Collection screens: pages on the Daily, residents, building, the Arcology, the Collection, farming, the Sandbox and printing, plus a FAQ, with search and links between pages. The first Daily note links to it.
+- A pump placed straight against a Water main outlet now joins it: the main pipes into the pump and water rises up to the main's lift plus the pump's own. Moving either piece undoes the join.
+- The pump has one dark box, with its power port on it.
+- The basic relay has two skins, Relay and Relay with tower.
+- A skin with a recessed roof never stops you building on top, and the recess fills in while something sits on it.
+- Clicks go to the nearest thing under the cursor, never to a line behind a piece.
+- Hovering a perk shows its reach on the plinth, the pieces it touches and the residents it helps.
+- The Mason counts every Decor tab piece, and the perk now says "decor pieces".
+- A want for a named amenity reads "An arcade within 4 cells (any leisure amenity counts)", and the named amenity itself adds +0.5 happiness as their favourite. Lines pick "a" or "an" correctly.
+- Unfiled residents show red, green or yellow by how they are doing.
+- Clearer wording and empty lines across screens, and hover explanations for the check names.
+
 ## 0.4.55 (Dec 25, 2026)
 
 - A resident's card now shows every hate a nearby piece or neighbour gives them, as soon as it happens. A want that a Billboard turns into a hate reads HATE instead of Done, and hovering it names the piece and lights it on the plinth. Noisy pieces, a Musician next door, and a Recluse's or Celebrity's neighbours show the same way.
