@@ -2,6 +2,10 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.53 (Dec 25, 2026)
+
+- The water main and the basic pump lose the dark fitting at their outlets. Each port now sits straight on the end of its grey pipe, in the game and in prints. Ports stay exactly where they were, so lines and saved layouts are unchanged.
+
 ## 0.4.52 (Dec 25, 2026)
 
 - One Daily result can be set to count as exactly par in its player's stats, without changing the result itself.
