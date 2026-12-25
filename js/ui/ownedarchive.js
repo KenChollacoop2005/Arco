@@ -27,6 +27,17 @@ function node(tag, className, text) {
 }
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
+// A helpful line under an empty Collection section, kept right after its list
+export function emptyNote(list, text, empty) {
+  if (!list) return;
+  let note = list.nextElementSibling;
+  if (!note || !note.classList.contains('section-empty')) {
+    note = node('p', 'hint section-empty');
+    list.after(note);
+  }
+  note.textContent = text;
+  note.hidden = !empty;
+}
 const countText = (count, cap) => (cap ? fill(COPY.sectionCount, { count, cap }) : '');
 export const pieceName = (piece) => (FAMILIES[piece.family] ? FAMILIES[piece.family].label : piece.family);
 
@@ -201,11 +212,13 @@ export function setupOwnedArchive(app, { api, archive, showroom, moduleView = nu
     query('#formerCount').textContent = countText(state.former.length, caps && caps.former);
     query('#deliveryList').replaceChildren(...state.deliveries.map(deliveryCard));
     query('#deliveryNext').hidden = state.deliveries.length < 2;
+    emptyNote(query('#deliveryList'), COPY.emptyDeliveries, !!api.user() && state.deliveries.length === 0);
     query('#pieceList').replaceChildren(...state.pieces.map((piece) => {
       const card = pieceCard(piece, showPiece, thumbOf(piece));
       card.classList.toggle('is-shown', piece.id === shownPiece);
       return card;
     }));
+    emptyNote(query('#pieceList'), COPY.emptyPieces, !!api.user() && state.pieces.length === 0);
     renderOffers();
     fillThumbs();
   }

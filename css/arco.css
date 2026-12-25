@@ -1852,7 +1852,7 @@ body[data-mode='puzzle'] .build-filters { display: none; }
   --book-drawer-width: 340px; /* right drawer: residents slot and the book */
   --fb-width: 300px; /* the open Field Journal */
   --fb-height: min(430px, calc(100vh - var(--bar-height) - 2 * var(--gap) - var(--residents-slot) - 60px)); /* book height, fits 1280x720 */
-  --residents-slot: 120px; /* resident assignment placeholder */
+  --residents-slot: 0px; /* resident assignment slot, empty until it is built */
   --packet-lift: 8px; /* held packet stands this far out of the tin */
   --mark-width: 70px; /* seed bookmark */
   --mark-peek: 34px; /* bookmark showing over the book's top edge */

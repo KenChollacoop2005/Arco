@@ -185,7 +185,11 @@ function node(tag, className, text) {
 
 function rows(pairs) {
   const list = node('dl', 'rows');
-  for (const [label, value] of pairs) list.append(node('dt', '', label), node('dd', '', value));
+  for (const [label, value] of pairs) {
+    const term = node('dt', '', label);
+    if (COPY.termHelp[label]) term.title = COPY.termHelp[label];
+    list.append(term, node('dd', '', value));
+  }
   return list;
 }
 
@@ -200,7 +204,7 @@ export function showCounts(list, { housed, pending }) {
 
 // Arcology rows: modules, housed residents and on notice
 function arcologyCounts(moduleCount, counts) {
-  const list = rows([[COPY.modules, String(moduleCount)], [COPY.arcologyHoused, ''], [COPY.arcologyPending, '']]);
+  const list = rows([[COPY.arcologyPieces, String(moduleCount)], [COPY.arcologyHoused, ''], [COPY.arcologyPending, '']]);
   list.classList.add('inspector-counts');
   const [, housedLabel, pendingLabel] = list.querySelectorAll('dt');
   const [, housedValue, pendingValue] = list.querySelectorAll('dd');
@@ -361,7 +365,10 @@ function asksForSupply(variant) {
 
 function checkLine(label, status, value, detail) {
   const line = node('li', status || '');
-  line.append(node('span', '', label), node('em', '', value));
+  const name = node('span', '', label);
+  // A short explanation on hover for check names that are jargon
+  if (COPY.termHelp[label]) name.title = COPY.termHelp[label];
+  line.append(name, node('em', '', value));
   if (detail) line.append(node('small', '', detail));
   return line;
 }
@@ -616,7 +623,7 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
   function playStructureView(state) {
     const { structure, checks, printOf, flows } = state;
     const top = node('div', 'inspector-head');
-    top.append(node('p', 'inspector-name', state.arcology ? COPY.inspectorArcology : COPY.structure), node('p', 'inspector-sub', COPY.inspectorNone));
+    top.append(node('p', 'inspector-name', state.arcology ? COPY.inspectorArcology : COPY.structure), node('p', 'inspector-sub', state.arcology ? COPY.inspectorNoneArcology : COPY.inspectorNone));
     top.append(state.arcology && state.counts ? arcologyCounts(structure.modules.length, state.counts) : rows([[COPY.modules, String(structure.modules.length)]]));
     body.append(top);
     supplySection(flows, state.arcology ? state.isPlot || (() => false) : null);

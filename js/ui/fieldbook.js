@@ -56,8 +56,6 @@ export function createFieldBook(hooks) {
   let revealing = null;
   const element = node('section', 'garden-drawer garden-book-drawer');
   element.setAttribute('aria-label', COPY.journalTitle);
-  const residents = node('div', 'garden-residents');
-  residents.append(node('p', 'garden-residents-text', COPY.gardenResidentsSoon));
   const book = node('div', 'field-book');
   const marks = node('div', 'fb-marks');
   const back = node('div', 'fb-back');
@@ -74,7 +72,7 @@ export function createFieldBook(hooks) {
     ribbons.append(ribbon);
   }
   book.append(marks, back, page, ribbons);
-  element.append(residents, book);
+  element.append(book);
 
   const plantIds = () => plantOrder(hooks.known());
   const plantCount = () => plantIds().length + 1;

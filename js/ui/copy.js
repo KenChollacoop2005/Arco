@@ -318,6 +318,17 @@ export const COPY = {
   exportEverything: 'Export everything (plates)',
   inspectorNone: 'Click a module to inspect it.',
   inspectorArcology: 'Your Arcology', // draft: right panel heading in the Arcology with nothing selected
+  inspectorNoneArcology: 'Click a piece to inspect it.', // draft: the Arcology says piece, like its tray
+  arcologyPieces: 'Pieces', // draft: Arcology piece count
+  // draft: hover explanations for check and stat names
+  termHelp: {
+    Stability: 'Whether the structure stands on its own, checked by weight and balance.',
+    Printability: 'Whether each part can print on a home 3D printer without supports.',
+    'Connector fit': 'How the pegs and sockets between printed parts fit together.',
+    'Tipping margin': 'How far the weight can shift before the piece tips over. Bigger is safer.',
+    'Critical joint': 'The joint closest to failing.',
+    Height: 'From the plinth to the top of the tallest piece.',
+  },
   supplyTitle: 'Supply', // draft
   supplyNeeded: 'Needed', // draft
   supplySupplied: 'Supplied', // draft
@@ -436,6 +447,7 @@ export const COPY = {
   exportAll: 'Whole structure',
   exportCoupon: 'Fit test coupon',
   clearance: 'Clearance (mm)',
+  clearanceTitle: 'Gap left between pegs and sockets so printed parts fit. Raise it if parts are too tight.', // draft: hover on Clearance
   exportNote: 'Parts are packed on 180 mm plates with their pegs.',
   exportNothing: 'Select a module first.',
   exportOversize: 'too large for the bed',
@@ -1469,6 +1481,11 @@ export const COPY = {
   sectionFormer: 'Former residents',
   sectionCount: '{count} of {cap}',
   sectionEmpty: 'None yet.',
+  emptyResidents: 'No residents yet. Finish a Daily and sign one from the application.', // draft
+  emptyResidentsFiltered: 'No residents match these filters.', // draft
+  emptyDeliveries: `No ${DELIVERIES} waiting. A scored Daily can bring one.`, // draft
+  emptyPieces: `No owned pieces yet. Open a ${DELIVERY} to get one.`, // draft
+  emptyFormer: 'No former residents. Residents who leave are listed here.', // draft
   ownedSignIn: 'Sign in to see what you own.',
   ownedLoading: 'Loading...',
   deliveryCard: DELIVERY,
@@ -1571,7 +1588,7 @@ export const COPY = {
   },
   perkNextFiling: 'Counts from your next filing.',
   perkUntilMidnight: 'Until midnight (notice).',
-  perksNone: 'No perks at work yet.',
+  perksNone: 'No perks at work yet. A perk starts once its resident is housed and the plans are filed.', // draft: second sentence added
   activePerksTitle: 'Active perks',
   perksHide: 'Hide active perks', // draft: minus button on the Active perks panel
   perksShow: 'Show active perks', // draft: plus button on the closed panel

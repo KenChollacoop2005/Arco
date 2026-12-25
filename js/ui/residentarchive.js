@@ -7,6 +7,7 @@ import { collectionFilterBar, filterOwned, withPlaces } from './collectionfilter
 import { figureMesh } from '../render/figure.js';
 import { COPY } from './copy.js';
 import { temperamentLines } from './perktext.js';
+import { emptyNote } from './ownedarchive.js';
 import { SYNC_CAPS, DEFAULT_RESIDENT_SOURCE } from '../config.js';
 import { residentOrigin } from '../core/roster.js';
 import { residentKey, ownedIdOf } from '../core/arcology.js';
@@ -110,6 +111,8 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
     renderResidentCards(ownedList, mine, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'owned'), pressedId: pressed('owned'), shownId: pressed('owned'), extraOf: (entry) => perksAt(entry.id), meterShown: false, rentShown: false });
     renderResidentCards(list, records, { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'visitor'), pressedId: pressed('visitor'), shownId: pressed('visitor'), meterShown: false, rentShown: false });
     renderResidentCards(query('#formerList'), formerRecords(), { evaluationOf: () => null, portrait: cardPortrait, nameOf, onPress: (entry) => choose(entry, 'former'), pressedId: pressed('former'), shownId: pressed('former'), meterShown: false, rentShown: false });
+    emptyNote(ownedList, placedResidents().length === 0 ? COPY.emptyResidents : COPY.emptyResidentsFiltered, !!owned().caps && !perkView && mine.length === 0);
+    emptyNote(query('#formerList'), COPY.emptyFormer, !!owned().caps && formerRecords().length === 0);
     // Each card gets a remove button, like module cards
     [...list.children].forEach((card, index) => {
       const entry = records[index];
