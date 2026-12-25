@@ -4,6 +4,7 @@ import { rangeFocus } from './core/focus.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
 import { COPY } from './ui/copy.js';
+import { FAMILIES } from './core/catalog.js';
 import { setupLegend } from './ui/legend.js';
 import { setupGenerate } from './ui/generate.js';
 import { createScene } from './render/scene.js';
@@ -113,7 +114,7 @@ import { createControlsSetting, setupScreenControls } from './ui/screencontrols.
 import { setupFriendsPage } from './ui/friendspage.js';
 import { setupTitleScreen, lockIcon } from './ui/titlescreen.js';
 import { showToast } from './ui/toast.js';
-import { setCategoryStandIn } from './ui/residentview.js';
+import { setCategoryStandIn, effectHates, triggerText } from './ui/residentview.js';
 import { setupTimePopover } from './ui/timepop.js';
 import { setupArcology } from './ui/arcology.js';
 import { memoryStore, cutOffApi, testStream } from './ui/moduletest.js';
@@ -326,6 +327,19 @@ const shownWant = () => {
 };
 
 let previewEntry = null; // tray card held now, previewed while nothing is selected
+// A piece by its family's name, for hate trigger lines
+const pieceNameOf = (id) => {
+  const instance = app.structure ? app.structure.modules.find((item) => item.id === id) : null;
+  return instance && FAMILIES[instance.family] ? FAMILIES[instance.family].label : String(id);
+};
+const residentNameOf = (id) => (residents.list().find((record) => record.id === id) || { name: id }).name;
+// Residents of a home; one an effect hates shows HATE with what triggers it
+const occupantsOf = (id) => residents.list().filter((record) => record.home === id).map((record) => {
+  const hated = effectHates(residents.evaluation(record.id)).filter((group) => group.triggered);
+  return hated.length === 0 ? record.name : `${record.name}: ${COPY.traitHate}. ${hated.map((group) => triggerText(group, { nameOf: residentNameOf, pieceName: pieceNameOf })).join('. ')}`;
+});
+// Residents a piece makes hate a line, by name
+const hatedBy = (id) => residents.list().filter((record) => record.home !== null && effectHates(residents.evaluation(record.id)).some((group) => group.triggered && group.modules.includes(id))).map((record) => record.name);
 function showInspector() {
   const selected = selectedModule();
   const preview = !selected && previewEntry && arcology && app.mode === 'arcology' ? arcology.previewOf(previewEntry.variant) : null;
@@ -333,7 +347,7 @@ function showInspector() {
   const serveHover = (id) => { for (const instance of app.structure ? app.structure.modules : []) modules.setState(instance.id, instance.id === id ? STATE_HIGHLIGHT : app.selection.includes(instance.id) ? STATE_SELECTED : STATE_NORMAL); };
   // Range N cells while hovered: the range shape round the selected amenity, like a resident's ranges
   const rangeHover = (cells) => traitHighlight.set(cells && selected ? rangeFocus(selected, cells) : null);
-  inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, pieceLines: arcology ? arcology.pieceLines(selected) : null, serveHover, rangeHover, preview, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf: (id) => residents.list().filter((record) => record.home === id).map((record) => record.name), counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
+  inspector.render({ units: unitsNow(), wanted: wantedNow(), anchored: !!selected && app.mode === 'puzzle' && builder.isLocked(selected.id), site: !!selected && app.mode === 'puzzle' && !!app.puzzle && app.puzzle.site.some((instance) => instance.id === selected.id), structure: app.structure, checks: app.checks, flows: app.analysis && app.analysis.flows, walking: app.analysis && app.analysis.walking, lights: app.analysis && app.analysis.lights, printOf, socketsOf, fit: app.fit, wire: app.mode === 'generate' || app.mode === 'puzzle' ? wireHooks : null, bricks: arcology ? arcology.bricksOf(selected) : null, pieceLines: arcology ? arcology.pieceLines(selected) : null, serveHover, rangeHover, preview, plotBlock: garden && arcology && arcology.here() ? garden.block : null, play: playing(), arcology: app.mode === 'arcology', isPlot: (id) => !!app.structure && app.structure.modules.some((instance) => instance.id === id && isPlot(instance)), occupantsOf, hatedBy, counts: arcology && app.mode === 'arcology' ? arcology.counts() : null, printDrawer: query('#printDrawer') }, selected);
   query('#saveModule').disabled = !selected || !!selected.hub;
   // Arcology: Save skin and Place another are for basic pieces only
   const ownedHere = app.mode === 'arcology' && !!selected && !selected.hub && !isBasicPiece(selected);
@@ -778,7 +792,9 @@ async function scoreResidents(payload) {
   const report = await scorer.call({ kind: 'puzzle', puzzle, layout, preview });
   const back = (home) => (home === null ? null : fromLayout.get(home) || home);
   const previews = Object.fromEntries(Object.entries(report.previews).map(([home, value]) => [back(Number(home)), value]));
-  const evaluations = report.evaluations.map((entry) => ({ ...entry, home: back(entry.home) }));
+  // An effect hate's source pieces map back too, for the card's trigger line
+  const hatesBack = (hates) => hates.map((hate) => (hate.modules ? { ...hate, modules: hate.modules.map(back) } : hate));
+  const evaluations = report.evaluations.map((entry) => ({ ...entry, home: back(entry.home), hates: entry.hates ? hatesBack(entry.hates) : entry.hates }));
   const details = Object.fromEntries(Object.entries(report.details || {}).map(([problem, detail]) => [problem, detail.module !== undefined ? { ...detail, module: back(detail.module) } : detail]));
   return { ...report, details, puzzle, layout, evaluations, previews, points: report.score ? report.score.points : 0, raw: report.score ? report.score.raw : 0 };
 }
@@ -794,6 +810,8 @@ app.residents = residents;
 // A resident with an extra want moving in or out changes the shown flows
 residents.onChange(() => {
   if (app.analysis && JSON.stringify(wantedNow()) !== shownWanted) rewire();
+  // New scores may change a home's or a trigger piece's hate lines
+  if (app.mode === 'arcology') showInspector();
 });
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {

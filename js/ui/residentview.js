@@ -85,6 +85,40 @@ export function traitDetail(kind, trait, nameOf = (id) => id) {
 
 export const reasonText = (code) => COPY.reasons[code] || code;
 
+// Effect hates (traits, signatures, perks) grouped by kind; triggered if any copy is, sources joined
+export function effectHates(evaluation) {
+  const groups = new Map();
+  for (const hate of (evaluation && evaluation.hates) || []) {
+    if (hate.id !== 'perk') continue;
+    const group = groups.get(hate.perk) || { id: 'perk', perk: hate.perk, triggered: false, ignored: false, modules: [], residents: [], on: [] };
+    if (hate.triggered) {
+      group.triggered = true;
+      for (const id of hate.modules || []) if (!group.modules.includes(id)) group.modules.push(id);
+      for (const key of hate.residents || []) if (!group.residents.includes(key)) group.residents.push(key);
+    }
+    if (hate.ignored) group.ignored = true;
+    for (const trait of hate.on || []) if (!group.on.some((item) => item.kind === trait.kind && item.id === trait.id)) group.on.push(trait);
+    groups.set(hate.perk, group);
+  }
+  return [...groups.values()];
+}
+
+// The triggered effect hate that turns one own want or hate, or null
+export const hateOn = (groups, kind, trait) => groups.find((group) => group.triggered && group.on.some((item) => item.kind === kind && item.id === trait.id)) || null;
+
+// "Triggered by Laundromat's Billboard": source pieces by name and trait, source residents by name
+export function triggerText(group, { nameOf = (id) => id, pieceName = (id) => String(id) } = {}) {
+  const pieces = group.modules.map((id) => fill(COPY.hateSourcePiece, { piece: pieceName(id), fn: COPY.moduleFunctionNames[group.perk] || perkName(group.perk) }));
+  const people = group.residents.map((key) => nameOf(key));
+  return fill(COPY.hateTriggeredBy, { source: [...pieces, ...people].join(', ') });
+}
+
+// A line's trigger sources as data, for the hover highlight
+function markSources(line, group) {
+  line.dataset.byModules = group.modules.join(',');
+  line.dataset.byResidents = group.residents.join(',');
+}
+
 // One icon: solid as a preview or when met, outline otherwise
 export function traitIcon(kind, solid, label) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -133,22 +167,35 @@ function perkIcon(perk) {
 }
 
 // Wants, hates, the dream, then a symbol per perk, packed tight
-function iconRow(record, evaluation, nameOf, perks = []) {
+function iconRow(record, evaluation, nameOf, perks = [], pieceName = undefined) {
   const row = node('span', 'trait-icons');
   const placed = !!evaluation && evaluation.home !== null;
+  const effects = placed ? effectHates(evaluation) : [];
+  // A want an effect turns into a hate shows as a solid hate, with what triggers it
+  const turned = (kind, trait, label) => {
+    const group = hateOn(effects, kind, trait);
+    return group ? traitIcon('hate', true, `${label}: ${COPY.traitHate}. ${triggerText(group, { nameOf, pieceName })}`) : null;
+  };
   record.wants.forEach((trait, index) => {
     const met = placed && evaluation.wants[index] && evaluation.wants[index].met;
-    row.append(traitIcon('want', !placed || met, traitText('want', trait, nameOf)));
+    const label = traitText('want', trait, nameOf);
+    row.append(turned('want', trait, label) || traitIcon('want', !placed || met, label));
   });
   record.hates.forEach((trait, index) => {
     const triggered = placed && evaluation.hates[index] && evaluation.hates[index].triggered;
-    row.append(traitIcon('hate', !placed || triggered, traitText('hate', trait, nameOf)));
+    const label = traitText('hate', trait, nameOf);
+    row.append(turned('hate', trait, label) || traitIcon('hate', !placed || triggered, label));
   });
+  // Effect hates on no own line: solid while triggered
+  for (const group of effects.filter((item) => item.triggered && !shownOn(item, record))) row.append(traitIcon('hate', true, `${traitText('hate', group, nameOf)}: ${COPY.traitHate}. ${triggerText(group, { nameOf, pieceName })}`));
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
   for (const perk of perks.filter((item) => item.id !== PREFERENCE_PERK)) row.append(perkIcon(perk));
   if (prefersOf(record)) row.append(preferenceIcon(prefersOf(record), perks.some((item) => item.id === PREFERENCE_PERK && item.active)));
   return row;
 }
+
+// True when an effect hate has an own want or hate line to show on
+const shownOn = (group, record) => group.on.some((item) => (item.kind === 'want' ? record.wants : record.hates).some((trait) => trait.id === item.id));
 
 // Perks view: a card per perk with its value and who has it; rows: [{perk, record}]
 export function renderPerkCards(list, rows, { onPress }) {
@@ -206,7 +253,7 @@ export function meter(evaluation, graded = null) {
 }
 
 // Residents box cards, shaped like module cards: never consumed, a checklist of who is placed
-export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null, meterShown = true, rentShown = true }) {
+export function renderResidentCards(list, records, { evaluationOf, portrait, nameOf, onPress, onDrag, pressedId = null, shownId = null, accentOf = null, extraOf = null, meterShown = true, rentShown = true, pieceName = undefined }) {
   list.replaceChildren();
   for (const record of records) {
     const evaluation = evaluationOf(record.id);
@@ -231,7 +278,7 @@ export function renderResidentCards(list, records, { evaluationOf, portrait, nam
     if (record.deployed) card.append(traitIcon('home', true, COPY.residentInArcology));
     const extra = extraOf ? extraOf(record) : null;
     const perks = extra ? extra.perks : restingPerks(record);
-    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks));
+    card.append(iconRow(record, record.home === null ? null : evaluation, nameOf, perks, pieceName));
     if (meterShown) card.append(meter(record.home === null ? null : evaluation));
     // Fixed size: the rent line is always there; in the Arcology an unhoused resident's reads Unhoused, muted
     if (rentShown && (!meterShown || (extra && extra.rent))) {
@@ -305,7 +352,8 @@ function needChips(record, evaluation, placed, supply = null) {
 }
 
 // One trait line: icon, short label, status chip; the reason on hover or tap
-function traitLine(kind, trait, judged, nameOf, placed, index, pending = false) {
+function traitLine(kind, trait, judged, nameOf, placed, index, pending = false, hated = null) {
+  if (placed && hated) return hatedLine(kind, trait, nameOf, index, hated);
   const solid = kind === 'hate' ? !placed || judged.triggered : !placed || judged.met;
   const line = node('li', 'trait-line');
   line.dataset.kind = kind;
@@ -321,6 +369,41 @@ function traitLine(kind, trait, judged, nameOf, placed, index, pending = false) 
   // The description alone; a perk's added trait has none, so its reason stays
   const holds = kind === 'hate' ? judged.triggered : judged.met;
   return withReason(line, detail || reasonText(judged.reason), holds, waiting);
+}
+
+// A line an effect turns into a hate: HATE in the hate style, its trigger on hover; hated: {group, text}
+function hatedLine(kind, trait, nameOf, index, hated) {
+  const line = node('li', 'trait-line is-hated');
+  line.dataset.kind = kind;
+  line.dataset.index = String(index);
+  line.tabIndex = 0;
+  const label = traitText(kind, trait, nameOf);
+  const chip = node('span', 'chip chip-dry chip-hate', COPY.traitHate);
+  chip.title = hated.text;
+  line.append(traitIcon('hate', true, label), node('span', 'trait-label', label), chip);
+  markSources(line, hated.group);
+  return withReason(line, hated.text, true);
+}
+
+// An effect hate with no own line: its label, HATE or Clear, the trigger on hover
+function effectLine(group, nameOf, pieceName) {
+  const label = traitText('hate', group, nameOf);
+  if (group.triggered) return hatedLine('effect', group, nameOf, 0, { group, text: triggerText(group, { nameOf, pieceName }) });
+  const line = node('li', 'trait-line');
+  line.dataset.kind = 'effect';
+  line.tabIndex = 0;
+  line.append(traitIcon('hate', false, label), node('span', 'trait-label', label), node('span', 'chip chip-full', COPY.traitClear));
+  return withReason(line, group.ignored ? COPY.hateIgnored : '');
+}
+
+// A want a perk adds (Early riser, Chatterbox): its label and Done or Not done
+function perkWantLine(judged, nameOf) {
+  const label = traitText('want', judged, nameOf);
+  const line = node('li', 'trait-line');
+  line.dataset.kind = 'effect';
+  line.tabIndex = 0;
+  line.append(traitIcon('want', !!judged.met, label), node('span', 'trait-label', label), node('span', `chip ${judged.met ? 'chip-full' : 'chip-partial'}`, judged.met ? COPY.traitMet : COPY.traitNotMet));
+  return line;
 }
 
 // Perk section: name, what it gives, what it needs or costs, and whether it is at work
@@ -347,7 +430,7 @@ export function perkDetail(perks, rarity) {
 
 // Full detail of one resident, compact; evaluation may be null when unplaced or still scoring
 // stored: a saved resident away from structures
-export function renderResidentDetail(body, record, evaluation, { portrait, nameOf, home = null, stored = false, actions = null, extra = null }) {
+export function renderResidentDetail(body, record, evaluation, { portrait, nameOf, home = null, stored = false, actions = null, extra = null, pieceName = undefined }) {
   body.replaceChildren();
   const placed = record.home !== null && !!evaluation && evaluation.home !== null;
   const head = node('div', 'resident-head');
@@ -395,8 +478,16 @@ export function renderResidentDetail(body, record, evaluation, { portrait, nameO
     body.append(served);
   }
   const items = node('ul', 'trait-list');
-  record.wants.forEach((trait, index) => items.append(traitLine('want', trait, placed ? evaluation.wants[index] : {}, nameOf, placed, index)));
-  record.hates.forEach((trait, index) => items.append(traitLine('hate', trait, placed ? evaluation.hates[index] : {}, nameOf, placed, index)));
+  // Effect hates show on the own line they turn, or on a line of their own (Run M12)
+  const effects = placed ? effectHates(evaluation) : [];
+  const hatedOf = (kind, trait) => {
+    const group = hateOn(effects, kind, trait);
+    return group ? { group, text: triggerText(group, { nameOf, pieceName }) } : null;
+  };
+  record.wants.forEach((trait, index) => items.append(traitLine('want', trait, placed ? evaluation.wants[index] : {}, nameOf, placed, index, false, hatedOf('want', trait))));
+  if (placed) for (const judged of evaluation.wants.slice(record.wants.length)) items.append(perkWantLine(judged, nameOf));
+  record.hates.forEach((trait, index) => items.append(traitLine('hate', trait, placed ? evaluation.hates[index] : {}, nameOf, placed, index, false, hatedOf('hate', trait))));
+  for (const group of effects.filter((item) => !(item.triggered && shownOn(item, record)))) items.append(effectLine(group, nameOf, pieceName));
   if (record.dream) items.append(traitLine('dream', record.dream, placed ? evaluation.dream : {}, nameOf, placed, 0, !!extra && !!extra.dreamPending));
   body.append(items);
   const perks = extra ? extra.perks : restingPerks(record);

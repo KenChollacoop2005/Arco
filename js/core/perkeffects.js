@@ -172,6 +172,8 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   out.standIns = servedNow ? Object.entries(servedNow.amenities).filter(([, entry]) => !entry.reason).map(([id, entry]) => ({ id: Number(id), category: entry.category, range: entry.range, supply: supplyNeeds(entry.family, entry.extra) })) : [];
   const reachOf = (instance, cells) => deployed.filter((resident) => cellDistance(instance, resident.at) <= cells);
   const wantsView = (resident) => (resident.wants || []).some((want) => want.id === 'outward') || (resident.hates || []).some((hate) => hate.id === 'view');
+  // The own traits a Billboard turns into a hate, for the card
+  const viewTraits = (resident) => [...((resident.wants || []).some((want) => want.id === 'outward') ? [{ kind: 'want', id: 'outward' }] : []), ...((resident.hates || []).some((hate) => hate.id === 'view') ? [{ kind: 'hate', id: 'view' }] : [])];
   for (const instance of placed) {
     const fn = out.functions[instance.id];
     const rarity = (info(instance.id) || {}).rarity || DEFAULT_RESIDENT_RARITY;
@@ -181,10 +183,10 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (fn === 'shrineofcalm') for (const resident of reachOf(instance, reach)) entry(resident.key).ignore += functionValue(fn, 'ignore', rarity);
     if (fn === 'kitchengarden') for (const resident of reachOf(instance, reach)) entry(resident.key).serves.push('food');
     if (fn === 'landmarkview') for (const resident of reachOf(instance, reach)) entry(resident.key).serves.push('lookout');
-    if (fn === 'nightmarket') for (const resident of reachOf(instance, functionValue(fn, 'noise', rarity))) entry(resident.key).hates.push({ id: 'perk', perk: 'nightmarket', triggered: true });
+    if (fn === 'nightmarket') for (const resident of reachOf(instance, functionValue(fn, 'noise', rarity))) entry(resident.key).hates.push({ id: 'perk', perk: 'nightmarket', triggered: true, modules: [instance.id] });
     if (fn === 'billboard') {
       out.moduleRent += functionValue(fn, 'rent', rarity);
-      for (const resident of reachOf(instance, reach).filter(wantsView)) entry(resident.key).hates.push({ id: 'perk', perk: 'billboard', triggered: true });
+      for (const resident of reachOf(instance, reach).filter(wantsView)) entry(resident.key).hates.push({ id: 'perk', perk: 'billboard', triggered: true, modules: [instance.id], on: viewTraits(resident) });
     }
     if (fn === 'prefab') for (const other of modules.filter((item) => geo.touching(instance, item))) cut(other.id, functionValue(fn, 'cut', rarity));
     if (fn === 'lamp') fxOf(instance.id).lamp = functionValue(fn, 'radius', rarity);
@@ -197,7 +199,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
   function signatureEffect(instance, fn, rarity) {
     const value = (stat) => functionValue(fn, stat, rarity);
     const noise = (perk, cells) => {
-      for (const resident of reachOf(instance, cells)) entry(resident.key).hates.push({ id: 'perk', perk, triggered: true });
+      for (const resident of reachOf(instance, cells)) entry(resident.key).hates.push({ id: 'perk', perk, triggered: true, modules: [instance.id] });
     };
     if (fn === 'latenight' || fn === 'neon') {
       fxOf(instance.id).lamp = value('lit');
@@ -341,7 +343,7 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     }
     // Downsides and the rest of the trade-offs, kept apart from upsides
     if (id === 'nightshift') for (const other of near(resident, reach)) lift(other.key, id, resident.key, down.happy);
-    if (id === 'recluse') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, reach).length > 0 });
+    if (id === 'recluse') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, reach).length > 0, residents: near(resident, reach).map((other) => other.key) });
     if (id === 'greenthumb' || id === 'siphon' || id === 'alchemist') doublers.push({ resident, reach, factor: values.farms });
     if (id === 'greenthumb') add('water', home.id, down.water);
     if (id === 'siphon') for (const piece of within(resident, reach, isIndustry)) out.bricks.add[piece.id] = (out.bricks.add[piece.id] || 0) + down.bricks;
@@ -353,10 +355,11 @@ export function computeEffects({ modules, residents = [], info = () => ({}), pre
     if (id === 'musician') {
       for (const other of near(resident, reach)) {
         entry(other.key).serves.push('leisure');
-        if ((other.wants || []).some((want) => PERK_QUIET_WANTS.includes(want.id))) entry(other.key).hates.push({ id: 'perk', perk: id, triggered: true });
+        const quiet = (other.wants || []).filter((want) => PERK_QUIET_WANTS.includes(want.id));
+        if (quiet.length > 0) entry(other.key).hates.push({ id: 'perk', perk: id, triggered: true, residents: [resident.key], on: [...new Set(quiet.map((want) => want.id))].map((want) => ({ kind: 'want', id: want })) });
       }
     }
-    if (id === 'celebrity') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, CROWD_REACH).length > down.crowd });
+    if (id === 'celebrity') own.hates.push({ id: 'perk', perk: id, triggered: near(resident, CROWD_REACH).length > down.crowd, residents: near(resident, CROWD_REACH).map((other) => other.key) });
     if (id === 'collector') own.rent.share *= down.rentShare;
     if (id === 'ratking') {
       own.rent.share *= down.rentShare;

@@ -597,7 +597,8 @@ export function evaluateResidents(modules, results, residents, assignments, effe
       return kind === 'dream' ? judged : standIn(ctx, home, judged);
     };
     const perkWants = own ? own.wants.map((trait) => (trait.judge ? { ...judge('want', { id: trait.id }), perk: trait.perk } : { id: 'perk', perk: trait.perk, met: !!trait.met, reason: trait.met ? 'perk-met' : 'perk-unmet' })) : [];
-    const perkHates = own ? own.hates.map((trait) => ({ id: 'perk', perk: trait.perk, met: !!trait.triggered, triggered: !!trait.triggered, reason: trait.triggered ? 'perk-triggered' : 'perk-clear' })) : [];
+    // Each effect hate keeps its source pieces, residents and the own traits it turns, for the card
+    const perkHates = own ? own.hates.map((trait) => ({ id: 'perk', perk: trait.perk, met: !!trait.triggered, triggered: !!trait.triggered, reason: trait.triggered ? 'perk-triggered' : 'perk-clear', ...(trait.modules ? { modules: trait.modules } : {}), ...(trait.residents ? { residents: trait.residents } : {}), ...(trait.on ? { on: trait.on } : {}) })) : [];
     const result = {
       id: resident.id,
       home: home ? home.id : null,

@@ -6,6 +6,7 @@ import { isHome } from '../core/residents.js';
 import { traitFocus } from '../core/focus.js';
 import { STATE_NORMAL, STATE_SELECTED, STATE_ROOM, STATE_FULL } from '../render/materials.js';
 import { COPY } from './copy.js';
+import { FAMILIES } from '../core/catalog.js';
 import { confirmAt } from './confirm.js';
 import { setupResidentFilters } from './residentfilters.js';
 import { keepScroll } from './drawerfit.js';
@@ -41,6 +42,11 @@ export function setupResidentPanel(app, residents, hooks) {
   });
   const records = () => residents.list();
   const recordOf = (id) => records().find((entry) => entry.id === id) || null;
+  // A piece by its family's name, for a hate's trigger line
+  const pieceName = (id) => {
+    const instance = (app.structure ? app.structure.modules : []).find((item) => item.id === id);
+    return instance && FAMILIES[instance.family] ? FAMILIES[instance.family].label : String(id);
+  };
   const nameOf = (id) => {
     const record = recordOf(id);
     return record ? record.name : id;
@@ -79,7 +85,7 @@ export function setupResidentPanel(app, residents, hooks) {
     box.hidden = records().length === 0;
     const shown = shownRecords();
     count.textContent = records().length === 0 ? '' : arcology() && filters.filtering() ? `${shown.length} / ${records().length}` : String(records().length);
-    renderResidentCards(list, shown, { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected(), extraOf: hooks.extraOf || null, meterShown: !arcology() });
+    renderResidentCards(list, shown, { evaluationOf: residents.evaluation, portrait: cardPortrait, accentOf, nameOf, onPress: press, onDrag: drag, pressedId: pressed, shownId: residents.selected(), extraOf: hooks.extraOf || null, meterShown: !arcology(), pieceName });
   }
 
   function renderDrawer() {
@@ -92,7 +98,7 @@ export function setupResidentPanel(app, residents, hooks) {
     page.textContent = `${index + 1} ${COPY.residentOf} ${mates.length}`;
     const extra = hooks.extraOf ? hooks.extraOf(record) : null;
     if (amenitiesButton) amenitiesButton.setAttribute('aria-pressed', String(amenitiesShown));
-    renderResidentDetail(detail, record, residents.evaluation(record.id), { portrait, nameOf, home: residents.homeOf(record.id), actions: tools, extra: extra ? { ...extra, servedShown: amenitiesShown } : null });
+    renderResidentDetail(detail, record, residents.evaluation(record.id), { portrait, nameOf, home: residents.homeOf(record.id), actions: tools, extra: extra ? { ...extra, servedShown: amenitiesShown } : null, pieceName });
     moveButton.disabled = record.home === null || !!placing;
     backButton.disabled = record.home === null || !!placing;
     // Daily residents join the Collection only through the server's offers
@@ -364,13 +370,21 @@ export function setupResidentPanel(app, residents, hooks) {
     if (line === focused) return;
     focused = line;
     const kind = line.dataset.need ? 'need' : line.dataset.kind;
-    const trait = kind === 'need' ? { id: line.dataset.need } : kind === 'dream' ? record.dream : record[kind === 'want' ? 'wants' : 'hates'][Number(line.dataset.index)];
     const home = residents.homeOf(record.id);
     const homeOf = (id) => {
       const other = recordOf(id);
       return other ? other.home : null;
     };
-    const focus = traitFocus(kind, trait, { modules: modulesNow(), home, homeOf, analysis: app.analysis || {}, start: record.start });
+    // A hated line lights what triggers it: source pieces and source residents' homes
+    const hated = line.dataset.byModules !== undefined;
+    const trait = kind === 'effect' ? null : kind === 'need' ? { id: line.dataset.need } : kind === 'dream' ? record.dream : record[kind === 'want' ? 'wants' : 'hates'][Number(line.dataset.index)];
+    const focus = trait && !hated ? traitFocus(kind, trait, { modules: modulesNow(), home, homeOf, analysis: app.analysis || {}, start: record.start }) : { modules: [], residents: [], level: null, rings: [], lines: [], shapes: [], tone: 'hate' };
+    if (hated) {
+      const ids = (text) => (text ? text.split(',') : []);
+      const people = ids(line.dataset.byResidents);
+      focus.residents.push(...people);
+      focus.modules.push(...ids(line.dataset.byModules).map(Number), ...people.map(homeOf).filter((id) => id !== null && id !== undefined));
+    }
     hooks.focus(focus);
     for (const card of list.children) card.classList.toggle('is-focus', focus.residents.includes(card.dataset.id));
   }

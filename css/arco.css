@@ -443,6 +443,7 @@ body.grow-here #scene { cursor: crosshair; }
 .chip-partial { border-color: var(--warn); color: var(--warn); }
 .chip-pending { border-color: var(--power); color: var(--power); } /* met, waiting for the next filing */
 .chip-dry { border-color: var(--fail); color: var(--fail); }
+.chip-hate { font-weight: 600; letter-spacing: 0.04em; } /* an effect turns the line into a hate */
 .inspector-service { margin: 0 0 6px; font-size: 12px; color: var(--ink-soft); }
 .checks { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 0 0; border-top: 1px solid var(--hairline); list-style: none; }
 .checks li { display: grid; grid-template-columns: 10px 1fr auto; align-items: baseline; gap: 8px; }

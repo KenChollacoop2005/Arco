@@ -739,6 +739,14 @@ export function createInspector(body, prefix = 'arco.inspector', { fresh = () =>
       for (const occupant of occupants) list.append(node('li', '', occupant));
       living.append(list);
     }
+    // Arcology: residents this piece makes hate a line (Run M12)
+    const haters = state.hatedBy ? state.hatedBy(variant.id) : [];
+    if (haters.length > 0) {
+      const hated = section(COPY.hatedByTitle);
+      const list = node('ul', 'inspector-occupants is-hated');
+      for (const name of haters) list.append(node('li', '', name));
+      hated.append(list);
+    }
     // Advanced: the rest, with Connections and Print inside
     const advanced = drawer('advanced', COPY.advanced);
     advanced.append(rows([[COPY.family, family.id], [COPY.category, categoryLabel(family)], [COPY.role, family.group], [COPY.placement, placementOf(variant)], [COPY.footprint, footprintText(variant)], ...(PASS_COPY[variant.pt] ? [[COPY.passLabel, COPY[PASS_COPY[variant.pt]]]] : [])]));

@@ -533,6 +533,11 @@ export const COPY = {
   traitNotMet: 'Not done',
   traitTriggered: 'Triggered',
   traitClear: 'Clear',
+  traitHate: 'HATE', // draft (Run M12): a want or hate an effect turns into a hate
+  hateTriggeredBy: 'Triggered by {source}', // draft (Run M12): what makes the line a hate
+  hateSourcePiece: "{piece}'s {fn}", // draft (Run M12): a piece and its trait, such as Laundromat's Billboard
+  hateIgnored: 'Ignored for now', // draft (Run M12): a Shrine or Mediator lets them ignore it
+  hatedByTitle: 'Hated by', // draft (Run M12): inspector section, residents this piece makes hate a line
   residentsCollection: 'Residents',
   residentsCollectionEmpty: 'Save a resident from the Resident drawer to keep them here.',
   residentRemove: 'Remove resident',

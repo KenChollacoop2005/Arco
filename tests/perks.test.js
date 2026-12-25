@@ -201,8 +201,9 @@ test('social perks: boosts by distance, served amenities, ignored hates, added w
   assert.equal(effectsOf('mediator', null, others).residents.b.ignore, 1);
   assert.equal(effectsOf('patron', null, others).residents.b.reach, baseValues('patron').amenity);
   assert.equal(effectsOf('nightshift', null, others).residents.b.boost, PERKS.nightshift.down.happy);
-  assert.deepEqual(effectsOf('recluse', null, others).residents.a.hates, [{ id: 'perk', perk: 'recluse', triggered: true }]);
-  assert.deepEqual(effectsOf('recluse').residents.a.hates, [{ id: 'perk', perk: 'recluse', triggered: false }]);
+  // Run M12: the hate names the residents who trigger it
+  assert.deepEqual(effectsOf('recluse', null, others).residents.a.hates, [{ id: 'perk', perk: 'recluse', triggered: true, residents: ['b'] }]);
+  assert.deepEqual(effectsOf('recluse').residents.a.hates, [{ id: 'perk', perk: 'recluse', triggered: false, residents: [] }]);
   assert.deepEqual(effectsOf('earlyriser').residents.a.wants, [{ id: 'outward', perk: 'earlyriser', judge: true }]);
   assert.equal(effectsOf('chatterbox', null, others).residents.a.wants[0].met, false, 'only one resident within 2 cells');
   const crowd = [resident('b', 2), resident('d', 1)];
