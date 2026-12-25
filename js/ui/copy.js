@@ -16,6 +16,11 @@ export const COPY = {
   aboutFeedback: 'Send feedback', // draft
   aboutFeedbackSoon: 'Feedback form coming soon', // draft
   noteClose: 'Close', // draft
+  firstDailyTitle: 'Your first Daily', // draft
+  firstDailyLine1: 'Each Daily gives you one chance to sign a resident. Open the application on your results to see who applied.', // draft
+  firstDailyLine2: 'Only one resident can be signed per Daily, even when several apply.', // draft
+  firstDailyLine3: 'A resident you sign joins your Collection, and you can give them a home in your Arcology.', // draft
+  firstDailyClose: 'Got it', // draft
   titleDaily: 'Daily Puzzle',
   titleArcology: 'Arcology',
   titleCollection: 'Collection',

@@ -95,3 +95,11 @@ test('the account keeps game settings, known names and true or false only', asyn
   const off = await call(env, 'POST', '/account/settings', { settings: { onscreenControls: false } }, { token: made.body.token });
   assert.deepEqual(off.body.user.settings, { onscreenControls: false });
 });
+
+test('the account keeps that the first Daily explainer was shown', async () => {
+  const env = freshEnv();
+  const made = await call(env, 'POST', '/signup', { username: 'set_first', password: PASSWORD });
+  const saved = await call(env, 'POST', '/account/settings', { settings: { firstDailySeen: true } }, { token: made.body.token });
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await call(env, 'GET', '/me', undefined, { token: made.body.token })).body.user.settings, { firstDailySeen: true });
+});

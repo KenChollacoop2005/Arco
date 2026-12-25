@@ -93,6 +93,7 @@ import { layoutOf } from './core/puzzleplay.js';
 import { oldPowerFor } from './core/puzzle.js';
 import { unitScaleFor, NO_SCALE } from './core/units.js';
 import { residentExtras, floorRuleOn, FLOOR_RULES } from './core/residents.js';
+import { createFirstDaily } from './ui/firstdaily.js';
 import { useOldFloorWords } from './ui/perktext.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
@@ -1314,7 +1315,12 @@ setupRecoveryCodes(api);
 const feedbackTab = () => (titleScreen.isOpen() ? 'title' : app.mode);
 const reportFeedback = () => openFeedback(api, { tab: feedbackTab() });
 const account = setupAccount(api, { button: query('#profileButton'), panel: query('#accountPanel'), feedback: reportFeedback });
-const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => results.showReward(reward, game), submission: (puzzle, layout) => scorer.call({ kind: 'submission', puzzle, layout }) });
+// First Daily result: a once-per-account note on signing residents
+const firstDaily = createFirstDaily(api, deviceStore, () => (accountDailies ? accountDailies.stats.played : null));
+const board = setupBoard(api, { section: query('#resultsBoard'), openProfile: (tab) => account.open(tab), onPosted: () => loadAccountDailies(), onReward: (reward, game) => {
+  results.showReward(reward, game);
+  firstDaily.maybeShow();
+}, submission: (puzzle, layout) => scorer.call({ kind: 'submission', puzzle, layout }) });
 ownedArchive = setupOwnedArchive(app, { api, archive, showroom, moduleView: modules, hooks: { leaveResident: () => residentArchive.leave(), changed: () => residentArchive.refresh(), openApplication: (reward) => openTenancy(reward), reducedMotion: () => reducedMotion, goArcology: () => setMode('arcology'), received: () => arcology.ownedChanged() } });
 // Arcology tab: its own world in the puzzle machinery; the starter is laid out in the puzzle worker
 arcology = setupArcology(app, {

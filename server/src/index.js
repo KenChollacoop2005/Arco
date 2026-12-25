@@ -283,7 +283,7 @@ async function deleteAccount(request, env) {
 
 // How to play seen on the account
 // Game settings on the account: known names only, each true or false
-const ACCOUNT_SETTINGS = ['onscreenControls']; // settings the account keeps
+const ACCOUNT_SETTINGS = ['onscreenControls', 'firstDailySeen']; // settings the account keeps
 function settingsOf(text) {
   try {
     const stored = text ? JSON.parse(text) : {};
