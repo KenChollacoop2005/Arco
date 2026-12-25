@@ -10,7 +10,7 @@ import { basicSourceId } from './fx.js';
 import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, lookEraOf, isScrappy, scrappyGroups, scrappyLinks } from './plots.js';
 import { isPvcLook } from './hydroplan.js';
 import { bridgeBeds } from './archbridge.js';
-import { arraySideOf, ARRAY_SECOND_SIDES } from './salvage.js';
+import { arraySideOf, ARRAY_SECOND_SIDES, MAIN_PORT_SPOTS_MM } from './salvage.js';
 import { hiddenSpots, bridgeInletSpot } from './plotbeds.js';
 import { bridgeHydroPlan } from './hydrolooks.js';
 
@@ -519,7 +519,7 @@ const LEVEL_SLACK_MM = 1e-6; // a level outlet sits at exactly the first one's h
 const arrayRule = (side) => ({ type: 'power', sides: 'any', each: 'side', only: [side], zMm: [ARRAY_PORT_LOW_MM, ARRAY_PORT_HIGH_MM], along: ARRAY_PORT_ALONG, capacity: 4 });
 export const SOURCE_PORTS = {
   power: [{ type: 'power', sides: 'any', each: 'side', only: THREE_SIDES, z: [0.2, 0.5], along: [0.3, 0.7], capacity: 4 }],
-  water: [{ type: 'water-out', sides: 'any', each: 'side', only: THREE_SIDES, zMm: [5, 6], along: [0.46, 0.54] }],
+  water: [{ type: 'water-out', sides: 'any', each: 'side', only: THREE_SIDES, zMm: [5, 6], along: [0.46, 0.54], spots: MAIN_PORT_SPOTS_MM }],
   scrapsolar: [{ type: 'power', sides: 'any', each: 'side', only: [0], zMm: [SCRAP_SOLAR_LOW_MM, 4.5], along: [0.4, 0.6], capacity: 4 }],
   scrapwater: [{ type: 'water-out', sides: 'any', each: 'side', only: [0], zMm: [6, 9], along: [0.42, 0.58] }],
   solararray: [arrayRule(0), { ...arrayRule(ARRAY_SECOND_SIDES[0]), block: true, looked: true }],
@@ -589,6 +589,11 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
     const add = (rule, port) => ports.push({ index: ports.length, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: !!rule.roof, ...(rule.relay ? { relay: true } : {}), ...(rule.pass ? { pass: true } : {}), ...(rule.extra ? { extra: true } : {}), ...port });
     const used = rules.filter(applies);
     for (const rule of used) {
+      // Fixed spots on pipe ends: the water main's outlets stay where its old plates put them (Run M11)
+      if (rule.spots) {
+        for (const [side, position] of rule.spots) add(rule, { side, position: [...position], normal: [SIDES[side][0], SIDES[side][1], 0], surface: 'steel', stemMm: PORT_PAST_MM });
+        continue;
+      }
       // A level outlet: any wall at the first port's height, clear of the ladder; a block outlet: on its block
       if (rule.level || rule.block || rule.stack) {
         const port = secondSpot(ops, rule, variant, ports, rng, variant.seed, kit.keepOut);
@@ -603,7 +608,7 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
     // A needed type with no spot gets wider tries on any wall
     const fallbackRng = makeRng(mixSeed(variant.seed >>> 0, FALLBACK_SEED));
     for (const rule of used) {
-      if (rule.level || rule.block || rule.stack) continue;
+      if (rule.level || rule.block || rule.stack || rule.spots) continue;
       if (ports.some((port) => port.type === rule.type && !!port.pass === !!rule.pass && !!port.relay === !!rule.relay)) continue;
       const port = fallbackPort(ops, rule, variant, cells, fallbackRng, ports);
       if (port) add(rule, port);

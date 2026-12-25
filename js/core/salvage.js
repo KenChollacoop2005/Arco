@@ -29,8 +29,9 @@ const DRUM_GROUPS = ['tinBlue', 'rust', 'paintTeal', 'steel']; // drum paint
 const TARP_GROUPS = ['tarpTeal', 'tarpTerracotta', 'tarpMustard']; // tarp colours
 const MAIN_COLLAR_TOP_MM = 3.2; // collar top over the surface, where the main line goes into the ground
 const MAIN_TANK_MM = [5.8, 17, 3]; // tank radius, top of its wall, dome rise
-const MAIN_PIPE_MM = [1.4, 2.8, 1, 5.5]; // outlet pipe radius, flange plate half size, flange depth, pipe height
-const MAIN_FITTING_MM = [2.2, 1]; // drawn outlet fitting apothem and depth, ending on the port spot
+const MAIN_PIPE_MM = 1.4; // outlet pipe radius
+// Outlet port spots by side, where the old plates put them (0.4.50); each pipe runs on its spot's axis to its end
+export const MAIN_PORT_SPOTS_MM = [[0, [22, 11.768320813309401, 5.834467405220494]], [1, [11.706113294232637, 22, 5.742197820916772]], [2, [3, 12.37897569173947, 5.881731210742146]]];
 const MAIN_DROP_MM = [1.7, 11, 2.4]; // main line radius, its height off the tank, out from the tank wall
 const MAIN_COLLAR_MM = [2.6]; // collar radius where the main line goes into the ground
 const MAIN_VALVE_MM = [1.8, 0.35, 1.6]; // valve wheel radius, rim, stem height
@@ -242,7 +243,7 @@ function scrapwater(kit) {
 }
 
 // Water main: a banded tank, outlets on three sides, the main line bending into the ground on the fourth
-// It stands on the surface at every look era (Run M10A); flange plates stay only in the plain body ports and prints read
+// It stands on the surface at every look era (Run M10A); no plates or fittings, drawn or printed (Run M11)
 function waterworks(kit) {
   const [centerX, centerY] = [kit.W / 2, kit.D / 2];
   const [radius, wall, dome] = MAIN_TANK_MM;
@@ -254,22 +255,10 @@ function waterworks(kit) {
     const level = wall * share;
     kit.add('hazard', cyl(centerX, centerY, level, level + MAIN_BAND_MM, radius + 0.3, radius + 0.3, MAIN_SIDES));
   }
-  // Outlets east, north and west: a pipe to the port spot, ending in a fitting where drawn
-  const [pipe, flange, flangeDepth, pipeZ] = MAIN_PIPE_MM;
-  const [fitting, fitDepth] = MAIN_FITTING_MM;
-  const edge = kit.clear;
-  const stop = kit.dress ? 0 : flangeDepth - SINK_MM;
-  kit.add('steel', prismX(octagon(centerY, pipeZ, pipe), centerX, kit.W - edge - stop));
-  kit.add('steel', prismY(octagon(centerX, pipeZ, pipe), centerY, kit.D - edge - stop));
-  kit.add('steel', prismX(octagon(centerY, pipeZ, pipe), edge + stop, centerX));
-  if (kit.dress) {
-    kit.add('soot', prismX(octagon(centerY, pipeZ, fitting), kit.W - edge - fitDepth, kit.W - edge));
-    kit.add('soot', prismY(octagon(centerX, pipeZ, fitting), kit.D - edge - fitDepth, kit.D - edge));
-    kit.add('soot', prismX(octagon(centerY, pipeZ, fitting), edge, edge + fitDepth));
-  } else {
-    kit.add('rust', box(kit.W - edge - flangeDepth, centerY - flange, pipeZ - flange, kit.W - edge, centerY + flange, pipeZ + flange));
-    kit.add('rust', box(centerX - flange, kit.D - edge - flangeDepth, pipeZ - flange, centerX + flange, kit.D - edge, pipeZ + flange));
-    kit.add('rust', box(edge, centerY - flange, pipeZ - flange, edge + flangeDepth, centerY + flange, pipeZ + flange));
+  // Outlets east, north and west: a pipe from the tank ending on its port spot, the port on its end
+  for (const [side, [x, y, z]] of MAIN_PORT_SPOTS_MM) {
+    if (side === 1) kit.add('steel', prismY(octagon(x, z, MAIN_PIPE_MM), centerY, y));
+    else kit.add('steel', prismX(octagon(y, z, MAIN_PIPE_MM), Math.min(x, centerX), Math.max(x, centerX)));
   }
   // Main line: out of the tank's south wall, over, and down into the ground through a collar
   const [main, mainZ, out] = MAIN_DROP_MM;
