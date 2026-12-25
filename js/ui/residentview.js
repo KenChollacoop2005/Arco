@@ -158,6 +158,13 @@ export function preferenceLine(prefers, tag = 'p') {
 }
 const prefersOf = (record) => (record.perks && record.perks.prefers ? record.perks.prefers : null);
 
+// Marks a perk element for the range hover: the perk and whose it is (Run M13)
+export function perkHover(element, id, residents) {
+  element.dataset.perk = id;
+  if (residents !== undefined && residents !== null) element.dataset.perkOf = String(residents);
+  return element;
+}
+
 // A perk's symbol in its tier's colour
 function perkIcon(perk) {
   if (perk.id === PREFERENCE_PERK) return traitIcon('prefer', perk.active, perkLabel(perk));
@@ -189,7 +196,7 @@ function iconRow(record, evaluation, nameOf, perks = [], pieceName = undefined) 
   // Effect hates on no own line: solid while triggered
   for (const group of effects.filter((item) => item.triggered && !shownOn(item, record))) row.append(traitIcon('hate', true, `${traitText('hate', group, nameOf)}: ${COPY.traitHate}. ${triggerText(group, { nameOf, pieceName })}`));
   if (record.dream) row.append(traitIcon('dream', !placed || (evaluation.dream && evaluation.dream.met), traitText('dream', record.dream, nameOf)));
-  for (const perk of perks.filter((item) => item.id !== PREFERENCE_PERK)) row.append(perkIcon(perk));
+  for (const perk of perks.filter((item) => item.id !== PREFERENCE_PERK)) row.append(perkHover(perkIcon(perk), perk.id, record.id));
   if (prefersOf(record)) row.append(preferenceIcon(prefersOf(record), perks.some((item) => item.id === PREFERENCE_PERK && item.active)));
   return row;
 }
@@ -414,6 +421,7 @@ export function perkDetail(perks, rarity) {
   for (const perk of perks) {
     const item = node('li', 'trait-line perk-detail-item');
     item.dataset.kind = 'perk';
+    item.dataset.perk = perk.id;
     const name = perkName(perk.id);
     item.append(perkIcon(perk), node('span', 'trait-label', name), node('span', `chip ${perk.active ? 'chip-full' : 'chip-partial'}`, perk.active ? COPY.perkActive : COPY.perkOff));
     const gives = perkLine(perk.id, perk.values, rarity);

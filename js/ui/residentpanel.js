@@ -370,6 +370,11 @@ export function setupResidentPanel(app, residents, hooks) {
     if (line === focused) return;
     focused = line;
     const kind = line.dataset.need ? 'need' : line.dataset.kind;
+    // A perk line shows its range instead (Run M13)
+    if (kind === 'perk') {
+      if (!(line.dataset.perk && hooks.perkFocus && hooks.perkFocus(line.dataset.perk, record.id))) hooks.focus(null);
+      return;
+    }
     const home = residents.homeOf(record.id);
     const homeOf = (id) => {
       const other = recordOf(id);

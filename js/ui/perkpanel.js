@@ -79,6 +79,9 @@ function groupRows(group, { pick = null, open = false, onToggle = null }) {
   const notes = [...new Set(group.members.map((member) => member.note))];
   const item = node('li', `perk-line perk-group${notes[0] && notes.length === 1 ? ' is-draft' : ''}${single && pick ? ' is-pickable' : ''}`);
   item.dataset.tier = group.rarity;
+  // Hover shows the perk's range for every resident in the row (Run M13)
+  item.dataset.perk = group.id;
+  item.dataset.perkOf = group.members.map((member) => member.key).join(',');
   if (single && pick) pickable(item, () => pick(group.members[0].key));
   const text = node('span', 'perk-line-text');
   const value = perkValue(group.id, group.values);
@@ -100,6 +103,8 @@ function groupRows(group, { pick = null, open = false, onToggle = null }) {
   const lines = group.members.map((member) => {
     const line = node('li', `perk-line perk-member${pick ? ' is-pickable' : ''}`);
     line.dataset.tier = member.rarity;
+    line.dataset.perk = group.id;
+    line.dataset.perkOf = member.key;
     if (pick) pickable(line, () => pick(member.key));
     const own = perkValue(group.id, member.values);
     line.append(node('span', 'perk-line-text', member.name + (own ? `, ${own}` : '')));

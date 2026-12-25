@@ -19,6 +19,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
   let report = null;
   let selected = null;
   let hovered = null;
+  // Residents a hovered perk or trait reaches: pins shown and ringed even while pins are off (Run M13)
+  let focused = new Set();
   let hidden = null;
   let token = 0;
   let stale = false; // evaluations behind the structure or the homes
@@ -32,7 +34,8 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
     return figures.get(figureKey(record));
   };
   const physics = document.querySelector('#physicsToggle');
-  const shown = () => app.mode !== 'drawing' && !physics.checked && app.tool !== 'garden' && pinsOn();
+  const pinsAllowed = () => app.mode !== 'drawing' && !physics.checked && app.tool !== 'garden';
+  const shown = () => pinsAllowed() && pinsOn();
 
   function notify() {
     for (const listener of listeners) listener();
@@ -50,15 +53,17 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       const living = occupantsOf(records, home).filter((record) => record.id !== hidden);
       living.forEach((record, slot) => {
         const spot = homeSpot(instance, app.analysis, slot, living.length);
-        // In the Arcology a hovered or selected resident shows a ring in their rarity colour
-        const ringed = app.mode === 'arcology' && (record.id === selected || record.id === hovered);
+        // With pins off only the residents in focus show
+        if (!pinsOn() && !focused.has(record.id)) return;
+        // In the Arcology a hovered, selected or focused resident shows a ring in their rarity colour
+        const ringed = (app.mode === 'arcology' && (record.id === selected || record.id === hovered)) || focused.has(record.id);
         const ring = ringed ? { point: [spot.pin[0], spot.pin[1], spot.pin[2] - PIN_RISE_MM], color: RARITY_COLOURS[rarityOf(record)] } : null;
         pins.push({ point: spot.pin, color: figureOf(record).params.accent, selected: record.id === selected, ring });
         spots.push({ id: record.id, point: spot.pin });
       });
     }
     marks.setPins(pins);
-    marks.setShown(shown());
+    marks.setShown(pinsAllowed() && (pinsOn() || focused.size > 0));
   }
 
   // Scores every resident on the current structure in the worker
@@ -152,6 +157,13 @@ export function setupResidents(app, { marks, scorer, wiring = () => null, refuse
       selected = id;
       refreshMarks();
       notify();
+    },
+    // Residents a hover reaches; their pins show and ring until it ends (Run M13)
+    setFocus(ids) {
+      const next = new Set(ids || []);
+      if (next.size === focused.size && [...next].every((id) => focused.has(id))) return;
+      focused = next;
+      refreshMarks();
     },
     // Pin under the pointer, for the Arcology ring
     hover(id) {

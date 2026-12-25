@@ -118,6 +118,22 @@ function shapesOf(kind, trait, home, focus) {
   return shapes;
 }
 
+// Perk reaches as one focus: the pieces and residents they reach lit, a cell box (or the faces it touches) round each home (Run M13)
+// reaches: [{reach (perkReach), home (instance)}]
+export function perkFocus(reaches) {
+  const focus = { modules: [], residents: [], level: null, rings: [], lines: [], shapes: [], tone: 'want' };
+  for (const { reach, home } of reaches) {
+    const box = homeBox(home);
+    if (reach.cells !== null) focus.shapes.push(boxOf(box, reach.cells));
+    if (reach.touch) focus.shapes.push(...touchOf(box));
+    focus.modules.push(...reach.modules);
+    focus.residents.push(...reach.residents);
+  }
+  focus.modules = [...new Set(focus.modules)];
+  focus.residents = [...new Set(focus.residents)];
+  return focus;
+}
+
 // An amenity's service range: its own box and a straight-line cell sphere round it
 export function rangeFocus(instance, cells) {
   return { modules: [instance.id], residents: [], level: null, rings: [], lines: [], shapes: [sphereOf(homeBox(instance), cells)], tone: 'want' };

@@ -52,6 +52,36 @@ const isIndustry = (instance) => !!FAMILIES[instance.family] && FAMILIES[instanc
 export const isStructural = (instance) => !!instance && !instance.hub && STRUCTURE_FAMILIES.includes(instance.family);
 const isFarm = (instance) => FARM_FAMILIES.includes(instance.family);
 
+// What a perk with a range reaches, by the same tests and distances its effect uses (Run M13)
+// pieces: modules counted within reach; touch: modules sharing a face; residents: others (self: the resident too, commons: Commons only)
+const PERK_REACH = {
+  plumber: { pieces: isPump }, mason: { pieces: isStructural }, gardener: { pieces: isFarm }, greenthumb: { pieces: isFarm }, siphon: { pieces: isIndustry }, alchemist: { pieces: isFarm, touch: isWaterSource },
+  electrician: { touch: isRelay }, tinkerer: { touch: isRelay }, overclocker: { touch: isPump }, hydrologist: { touch: isWaterSource },
+  neighbour: { residents: 'others' }, storyteller: { residents: 'commons' }, host: { residents: 'nearest' }, dogowner: { residents: 'others' }, mediator: { residents: 'self' },
+  landlord: { residents: 'others' }, patron: { residents: 'self' }, nightshift: { residents: 'others' }, recluse: { residents: 'others' }, chatterbox: { residents: 'others' },
+  musician: { residents: 'others' }, ratking: { residents: 'others' }, nightmayor: { residents: 'others' }, mentor: { residents: 'others' }, celebrity: { residents: 'others', cells: CROWD_REACH },
+};
+
+// A perk's reach from its resident's home: cells (null for touch only), the modules and resident keys it reaches; null for a perk without one
+// residents: [{key, at (home instance), rarity}]
+export function perkReach(id, values, resident, residents, modules) {
+  const rule = PERK_REACH[id];
+  if (!rule || !resident || !resident.at) return null;
+  const geo = geometry(modules);
+  const home = resident.at;
+  const cells = rule.pieces || rule.residents ? (rule.cells === undefined ? PERKS[id].reach : rule.cells) : null;
+  const reached = [];
+  if (rule.pieces) reached.push(...modules.filter((other) => other.id !== home.id && rule.pieces(other) && geo.gap(home, other) <= cells));
+  if (rule.touch) reached.push(...modules.filter((other) => rule.touch(other) && geo.touching(home, other)));
+  let people = [];
+  if (rule.residents) {
+    people = residents.filter((other) => (rule.residents === 'self' || other.key !== resident.key) && geo.gap(home, other.at) <= cells);
+    if (rule.residents === 'commons') people = people.filter((other) => (other.rarity || DEFAULT_RESIDENT_RARITY) === DEFAULT_RESIDENT_RARITY);
+    if (rule.residents === 'nearest') people = people.sort((first, second) => geo.gap(home, first.at) - geo.gap(home, second.at) || (first.key < second.key ? -1 : 1)).slice(0, wholeOf((values || {}).serves || 0));
+  }
+  return { cells, touch: !!rule.touch, modules: [...new Set(reached.map((other) => other.id))], residents: people.map((other) => other.key) };
+}
+
 // Why a perk is off, or null when its condition holds
 function conditionOf(id, resident, ctx) {
   const home = resident.at;

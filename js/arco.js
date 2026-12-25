@@ -1,6 +1,8 @@
 import { GARDEN_TICK_MS, GARDEN_FOCUS, TUTOR_FOCUS, CONNECTOR_CLEARANCE_MM, STORY_MM, TIMES, WINDOW_GLOW, WALKING_ENABLED, RARITY_COLOURS, VERSION, SYNC_CAPS, DEBUG_HASH, DEBUG_OFFLINE, MODULE_TEST_HASH } from './config.js';
 import { quickClick } from './core/pointer.js';
-import { rangeFocus } from './core/focus.js';
+import { rangeFocus, perkFocus } from './core/focus.js';
+import { perkReach } from './core/perkeffects.js';
+import { rarityOf } from './core/rarity.js';
 import { cardPortraitOf } from './ui/portrait.js';
 import { figureKey } from './core/figure.js';
 import { COPY } from './ui/copy.js';
@@ -813,6 +815,41 @@ residents.onChange(() => {
   // New scores may change a home's or a trigger piece's hate lines
   if (app.mode === 'arcology') showInspector();
 });
+// Trait or perk focus: modules lit up, level lines, light rings, routes, and the pins of the residents it reaches
+function showFocus(focus) {
+  traitHighlight.set(focus);
+  residents.setFocus(focus ? focus.residents : []);
+  const lit = new Set(focus ? focus.modules : []);
+  for (const instance of app.structure ? app.structure.modules : []) modules.setState(instance.id, lit.has(instance.id) ? STATE_HIGHLIGHT : app.selection.includes(instance.id) ? STATE_SELECTED : STATE_NORMAL);
+}
+
+// A perk's range from each named resident's home, as its effect measures it; false when it has none (Run M13)
+function showPerkReach(id, keys) {
+  const placed = app.structure ? app.structure.modules : [];
+  const byId = new Map(placed.map((instance) => [instance.id, instance]));
+  const housed = residents.list().filter((record) => record.home !== null && byId.has(record.home)).map((record) => ({ key: record.id, at: byId.get(record.home), rarity: rarityOf(record), record }));
+  const reaches = keys.map((key) => housed.find((entry) => entry.key === key)).filter(Boolean).map((resident) => {
+    const values = ((resident.record.perks && resident.record.perks.perks) || []).find((perk) => perk.id === id);
+    const reach = perkReach(id, values ? values.values : {}, resident, housed, placed);
+    return reach ? { reach, home: resident.at } : null;
+  }).filter(Boolean);
+  if (reaches.length === 0) return false;
+  showFocus(perkFocus(reaches));
+  return true;
+}
+
+// Hovering a perk anywhere it is listed (cards, Active perks) shows its range until the hover ends
+let perkHovered = null;
+function perkHoverAt(target) {
+  const element = target && target.closest ? target.closest('[data-perk][data-perk-of]') : null;
+  if (element === perkHovered) return;
+  if (perkHovered) showFocus(null);
+  perkHovered = element && showPerkReach(element.dataset.perk, element.dataset.perkOf.split(',')) ? element : null;
+}
+document.addEventListener('pointerover', (event) => perkHoverAt(event.target));
+document.addEventListener('focusin', (event) => perkHoverAt(event.target));
+document.addEventListener('pointerleave', () => perkHoverAt(null));
+
 const ragdoll = createRagdoll(reducedMotion);
 const residentPanel = setupResidentPanel(app, residents, {
   fits: fitsHome,
@@ -840,11 +877,9 @@ const residentPanel = setupResidentPanel(app, residents, {
   setState: (id, state) => modules.setState(id, state),
   canvas,
   // Trait focus: modules lit up, plus level lines, light rings and routes
-  focus: (focus) => {
-    traitHighlight.set(focus);
-    const lit = new Set(focus ? focus.modules : []);
-    for (const instance of app.structure ? app.structure.modules : []) modules.setState(instance.id, lit.has(instance.id) ? STATE_HIGHLIGHT : app.selection.includes(instance.id) ? STATE_SELECTED : STATE_NORMAL);
-  },
+  focus: (focus) => showFocus(focus),
+  // A hovered perk line in the resident detail: its range in the scene (Run M13)
+  perkFocus: (id, key) => showPerkReach(id, [key]),
   // Carrying a resident: the pin hides and the figure hangs from the cursor
   carry: (record) => {
     residents.hide(record.id);
