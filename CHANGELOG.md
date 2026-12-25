@@ -2,6 +2,15 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.52 (Dec 25, 2026)
+
+- One Daily result can be set to count as exactly par in its player's stats, without changing the result itself.
+- The water main and the basic pump no longer show red plates at their ports. Each outlet pipe ends in a small fitting where the port sits. Water mains have no slab at any age.
+- For players kept on the old floor rule until Dec 28: from Dec 25, "Floor N or lower" needs every floor of the home to be floor N or lower.
+- The page has a full title, a description, a share preview image and a complete set of brick icons.
+- The main menu has an About and feedback link.
+- After your first Daily result, a short note explains signing residents.
+
 ## 0.4.51 (Dec 25, 2026)
 
 - The water main has a built-in pump: its water can climb 2 floors for free. A pump's inlet may now climb too, paid from the pump's head at 2 a floor.
