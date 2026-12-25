@@ -8,6 +8,12 @@ export const SLAB_HOOKS = [[3, 17.12, 19.38, 1.12]]; // line hook of the basic s
 const PANEL_MARGIN_MM = 3; // wall kept round the recessed panel
 const PANEL_DEPTH_MM = 0.9; // recessed panel depth
 
+// Built-in skins of the basic relay (Run M13): lg 1 Relay, 2 Relay with tower; none keeps its seeded tower
+export const RELAY_SKINS = ['relay', 'tower']; // skin names in lg order from 1
+
+// The utility look a basic relay wears by its pick: 0 plain, 1 the tower frame; null when it has no pick
+export const relayLookOf = (worn) => (Number.isInteger(worn.lg) && worn.lg >= 1 && worn.lg <= RELAY_SKINS.length ? worn.lg - 1 : null);
+
 // True for a one-cell, one-story deck: the basic slab's shape (the pergola never reaches the deck recipe)
 export const isSlabPiece = (variant) => !!variant && variant.family === 'deck' && variant.fp === '1x1' && variant.h === 1;
 

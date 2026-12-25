@@ -65,6 +65,9 @@ export const isBasicPump = (instance) => !!instance && ['family', 'fp', 'h', 'se
 export const isScrapLamp = (instance) => basicSourceId(instance) === 'scraplamp';
 // Noisy for hates about noise: the noisy rooms and the Scrappy lamp's generator
 export const isNoisy = (instance) => !!instance && (NOISY_FAMILIES.includes(instance.family) || isScrapLamp(instance));
+const BASIC_RELAY = ARCOLOGY_BASIC.find((entry) => entry.id === 'relay'); // the Arcology's basic relay
+// The Arcology's basic relay, by its fixed family, size and seed
+export const isBasicRelay = (instance) => !!instance && ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === BASIC_RELAY[field]);
 // A scrappy basic source, by its fixed family, size and seed
 export const isScrappy = (instance) => !!instance && SCRAPPY.some((entry) => ['family', 'fp', 'h', 'seed'].every((field) => instance[field] === entry[field]));
 // A mid tier basic source (solar array, rain cistern)

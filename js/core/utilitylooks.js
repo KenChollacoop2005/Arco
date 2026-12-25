@@ -3,6 +3,8 @@ import { makeRng, mixSeed } from './rng.js';
 import { CELL_MM, SIGNATURE_PLANTERS } from '../config.js';
 import { FOOTPRINTS } from './grid.js';
 import { planterBoxOf } from './plots.js';
+import { isBasicRelay } from './fx.js';
+import { relayLookOf } from './slabskins.js';
 
 // Seeded looks for owned utility pieces with one body, and marks for visible traits; mesh builds only, prints and ports keep the plain body
 const LOOK_SALT = 0x4c6b; // keeps the look roll apart from shape rolls
@@ -189,7 +191,10 @@ export function dressUtility(kit) {
   if (SIGNATURE_PLANTERS.includes(kit.variant.tr)) planterBox(kit);
   const paint = LOOKS[kit.variant.family];
   const at = [kit.W / 2, kit.D / 2];
-  const look = utilityLookOf({ ...kit.variant, seed: kit.baseSeed });
+  const own = { ...kit.variant, seed: kit.baseSeed };
+  // The basic relay's built-in skin picks its look (Run M13)
+  const picked = isBasicRelay(own) ? relayLookOf(own) : null;
+  const look = picked === null ? utilityLookOf(own) : picked;
   if (paint && look > 0) paint(kit, look, at);
   if (kit.variant.tr) traitMark(kit, at);
 }

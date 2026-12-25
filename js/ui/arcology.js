@@ -29,7 +29,7 @@ import { stampLook, withLooks } from '../core/basiclooks.js';
 import { meshKey } from '../core/amenityfit.js';
 import { trayLook, HOME_LOOK_FAMILIES, MAKEOVER_ERA, LEGACY_STYLES, legacyIndexOf } from '../core/homelooks.js';
 import { legacyCards, toggleMark, drawerOffer } from './skincards.js';
-import { SLAB_SKINS } from '../core/slabskins.js';
+import { SLAB_SKINS, RELAY_SKINS, relayLookOf } from '../core/slabskins.js';
 import { showBadgeEarned } from './badgepopup.js';
 import { skinShows, skinProblem, wornMask, wornShape } from '../core/skinfit.js';
 import { skinBlockedFace } from '../core/frontage.js';
@@ -341,7 +341,7 @@ export function setupArcology(app, hooks) {
       else if (Number.isInteger(piece.lg)) looked.lg = piece.lg;
     }
     // The basic slab's built-in skin (Run M8)
-    if (slabBasic(instance) && Number.isInteger(piece.lg)) looked.lg = piece.lg;
+    if ((slabBasic(instance) || relayBasic(instance)) && Number.isInteger(piece.lg)) looked.lg = piece.lg;
     return piece.skin && !designGone(piece.skin) ? dressed(looked, piece.skin) : looked;
   });
   const legacyHeld = () => !!(data && data.legacy);
@@ -352,6 +352,8 @@ export function setupArcology(app, hooks) {
 
   // The Arcology's basic slab, the piece with built-in skins
   const slabBasic = (instance) => skinRole(instance, groups) === 'basic' && (basicByKey(variantKey(instance)) || {}).id === 'slab';
+  // The Arcology's basic relay, the piece with a plain and a tower skin (Run M13)
+  const relayBasic = (instance) => skinRole(instance, groups) === 'basic' && (basicByKey(variantKey(instance)) || {}).id === 'relay';
 
   // A piece wearing a saved design: its id, and its seed for the look while the design is still saved
   const dressed = (instance, designKey) => {
@@ -846,7 +848,8 @@ export function setupArcology(app, hooks) {
     // A piece with no skins says only that (Run M8); the slab has its built-in skins
     const slabLook = slabBasic(selected);
     const designsFit = skinShows(selected);
-    const offer = drawerOffer({ designsFit, slab: slabLook });
+    const relayLook = relayBasic(selected);
+    const offer = drawerOffer({ designsFit, slab: slabLook || relayLook });
     query('#skinNote').hidden = offer === 'none';
     if (offer === 'none') {
       list.replaceChildren(node('li', 'hint', COPY.arcologySkinNoneHere));
@@ -861,7 +864,12 @@ export function setupArcology(app, hooks) {
     const worn = !selected.skin && homeLook ? legacyIndexOf(shown) : slabPick;
     const defaultThumb = homeLook ? lookThumb(lookOf(0)) : plainPart ? makeThumb(plainPart, group.plain) : '';
     // Only the selected piece changes; others of its kind keep their own look
-    const items = [card(COPY.arcologySkinDefault, defaultThumb, !selected.skin && worn === 0, () => wear(selected.id, null), defaultThumb ? '' : 'card-default')];
+    const items = relayLook ? [] : [card(COPY.arcologySkinDefault, defaultThumb, !selected.skin && worn === 0, () => wear(selected.id, null), defaultThumb ? '' : 'card-default')];
+    // The relay's two built-in skins, free for everyone; no pick wears the tower it always had
+    RELAY_SKINS.forEach((name, index) => {
+      const chosen = !selected.skin && (relayLookOf(selected) === null ? name === 'tower' : relayLookOf(selected) === index);
+      if (relayLook) items.push(card(COPY.arcologyRelaySkins[name], lookThumb({ ...group.plain, lk: shown.lk, le: shown.le, lg: index + 1 }), chosen, () => wearLegacy(selected.id, index + 1)));
+    });
     SLAB_SKINS.forEach((name, index) => {
       if (slabLook) items.push(card(COPY.arcologySlabSkins[name], lookThumb({ ...group.plain, lk: shown.lk, le: shown.le, lg: index + 1 }), slabPick === index + 1, () => wearLegacy(selected.id, index + 1)));
     });

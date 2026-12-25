@@ -1025,6 +1025,7 @@ export const COPY = {
   badgeEarnedClose: 'Close', // draft
   arcologySkinNoneHere: 'There are currently no skins for this piece.', // draft: Skin drawer, a piece with no skins at all (Run M8)
   arcologySlabSkins: { solid: 'Solid', panelled: 'Panelled' }, // draft: the basic slab's built-in skins (Run M8)
+  arcologyRelaySkins: { relay: 'Relay', tower: 'Relay with tower' }, // draft: the basic relay's built-in skins (Run M13)
   arcologySkinRefused: { 'no-fit': 'That design is for another kind or size of piece.', fixed: 'Skins do not change how this piece looks.' }, // draft: a skin that can't go on the piece
   arcologySkinBlocked: 'Something is built against its {face}, where this design has a balcony or inset.', // draft: a skin refused by a neighbour
   faceNames: ['east face', 'north face', 'west face', 'south face', 'roof'], // draft: world faces by side, then the top
