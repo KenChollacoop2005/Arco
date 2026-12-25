@@ -60,7 +60,7 @@ test('Mason: +1 capacity for every 4 structural pieces within 2 cells, at most +
   assert.equal(homes.capacity, 0, 'homes are not structural');
   const core = effectsFor([HOME, ...ring(3), at(200, 'core', 2, 1, 0, { hub: true })], [person('a', 1, 'common', 'mason', low('mason'))]);
   assert.equal(core.capacity, 0, 'the Core supplies, so it is not structural');
-  assert.equal(perkLine('mason', { bricks: 1 }, 'common'), '+1 Brick of capacity for every 4 stairs, arches, bridges and other structural pieces within 2 cells (at most +2).');
+  assert.equal(perkLine('mason', { bricks: 1 }, 'common'), '+1 Brick of capacity for every 4 decor pieces within 2 cells (at most +2).');
 });
 
 test('structural pieces: the listed families, never homes, amenities, sources or the Core', () => {

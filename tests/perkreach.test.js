@@ -47,3 +47,13 @@ test('perk lines carry the perk and whose it is for the hover', () => {
   const element = perkHover({ dataset: {} }, 'mason', 'o19');
   assert.deepEqual({ ...element.dataset }, { perk: 'mason', perkOf: 'o19' });
 });
+
+test('Mason: every piece in the Decor tab counts as structural, and the line says decor pieces', async () => {
+  const { ARCOLOGY_BASIC } = await import('../js/config.js');
+  const { isStructural } = await import('../js/core/perkeffects.js');
+  const { COPY } = await import('../js/ui/copy.js');
+  const decor = ARCOLOGY_BASIC.filter((entry) => entry.tab === 'decor');
+  assert.ok(decor.length > 10);
+  for (const entry of decor) assert.equal(isStructural({ family: entry.family, fp: entry.fp, h: entry.h, seed: entry.seed }), true, `${entry.id} counts`);
+  assert.match(COPY.perkUp.mason, /decor pieces within 2 cells/);
+});

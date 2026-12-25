@@ -1500,7 +1500,7 @@ export const COPY = {
     plumber: '+{head} head on pumps within 3 cells.', electrician: 'Relays touching their home reach +{reach} {reach|cell|cells} further.',
     pipefitter: 'Pipes ending at their home allow +{bends} {bends|bend|bends}.', lineworker: 'Wires ending at their home allow +{bends} {bends|bend|bends}.',
     frugal: 'Their home needs {power} less power.', watersaver: 'Their home needs {water} less water.', tinkerer: 'Relays touching their home carry +{lines} {lines|line|lines}.',
-    steady: '+{rent}% rent, at least +{least} {least|Brick|Bricks}.', mason: '+{bricks} {bricks|Brick|Bricks} of capacity for every {pieces} stairs, arches, bridges and other structural pieces within 2 cells (at most +{most}).',
+    steady: '+{rent}% rent, at least +{least} {least|Brick|Bricks}.', mason: '+{bricks} {bricks|Brick|Bricks} of capacity for every {pieces} decor pieces within 2 cells (at most +{most}).',
     gardener: 'Farms within 3 cells cost {bricks} {bricks|Brick|Bricks} less (at least 1).', scavenger: 'Owned Common pieces cost {bricks} {bricks|Brick|Bricks} less (at least 1).',
     neighbour: 'Residents within 2 cells are a little happier (+{happy}).', host: 'Counts as a social amenity for the nearest neighbour within 2 cells.',
     storyteller: 'Commons within 2 cells are a little happier (+{happy}).', lucky: '+{offer}% offer chance in the Daily.',
