@@ -116,8 +116,8 @@ test('signed out: date on the Daily, Collection locked, sign in and sign up side
   assert.equal(screen.querySelector('.title-tagline').textContent, 'A daily puzzle in concrete.');
   assert.equal(screen.querySelector('.title-daily .title-button-note').textContent, 'NOV 30 2026');
   assert.equal(screen.querySelector('.title-daily .title-button-status').hidden, true);
-  // Ken, Run H2 interface: Daily, Arcology, Collection, How to play; no Sandbox
-  assert.deepEqual([...screen.querySelector('.title-menu').children].filter((element) => element.classList.contains('title-button')).map((element) => element.querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.tutorialOpen, COPY.titleCollection, COPY.titleArcology]);
+  // Ken, Run H2 interface: Daily, Arcology, Collection, How to play; no Sandbox; Run M13 adds Help
+  assert.deepEqual([...screen.querySelector('.title-menu').children].filter((element) => element.classList.contains('title-button')).map((element) => element.querySelector('.title-button-label').textContent), [COPY.titleDaily, COPY.tutorialOpen, COPY.titleHelp, COPY.titleCollection, COPY.titleArcology]);
   assert.equal(screen.querySelector('.title-sandbox'), null);
   assert.ok(screen.querySelector('.title-collection').classList.contains('is-locked'));
   assert.ok(screen.querySelector('.title-arcology').classList.contains('is-locked'));

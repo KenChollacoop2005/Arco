@@ -97,6 +97,7 @@ import { oldPowerFor, oneFeedFor } from './core/puzzle.js';
 import { unitScaleFor, NO_SCALE } from './core/units.js';
 import { residentExtras, floorRuleOn, FLOOR_RULES } from './core/residents.js';
 import { createFirstDaily } from './ui/firstdaily.js';
+import { setupHelpButtons, openHelp } from './ui/helpwiki.js';
 import { useOldFloorWords } from './ui/perktext.js';
 import { uiScale } from './core/uiscale.js';
 import { setupLoadingCard } from './ui/loadingcard.js';
@@ -176,6 +177,8 @@ for (const element of document.querySelectorAll('[data-copy-title]')) {
 for (const element of document.querySelectorAll('[data-copy-placeholder]')) {
   element.placeholder = COPY[element.dataset.copyPlaceholder];
 }
+for (const element of document.querySelectorAll('[data-help][data-copy-title]')) element.setAttribute('aria-label', element.title);
+setupHelpButtons(document);
 // Storage access can throw, so it stays lazy
 const deviceStore = moduleTestRoute ? pageStore : {
   getItem: (key) => localStorage.getItem(key),

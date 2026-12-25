@@ -21,6 +21,17 @@ export const COPY = {
   firstDailyLine2: 'Only one resident can be signed per Daily, even when several apply.', // draft
   firstDailyLine3: 'A resident you sign joins your Collection, and you can give them a home in your Arcology.', // draft
   firstDailyClose: 'Got it', // draft
+  firstDailyHelp: 'More about the Daily', // draft: link to the Daily help page
+  titleHelp: 'Help', // draft: main menu button
+  helpTitle: 'Help', // draft: help book heading
+  helpSearch: 'Search help', // draft
+  helpBack: 'Back', // draft: returns to the page before a link
+  helpClose: 'Close', // draft
+  helpContents: 'Help pages', // draft: contents list label
+  helpResults: 'Search results', // draft
+  helpNoResults: 'Nothing found. Try one shorter word.', // draft
+  helpOpenArcology: 'Help: the Arcology', // draft: "?" hover on the Arcology
+  helpOpenCollection: 'Help: the Collection', // draft: "?" hover on the Collection
   titleDaily: 'Daily Puzzle',
   titleArcology: 'Arcology',
   titleCollection: 'Collection',

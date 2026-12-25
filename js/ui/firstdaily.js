@@ -1,5 +1,6 @@
 import { COPY } from './copy.js';
 import { openNoteSheet } from './notesheet.js';
+import { openHelp } from './helpwiki.js';
 
 export const FIRST_DAILY_KEY = 'arco.firstDaily'; // accounts shown the explainer on this device
 export const FIRST_DAILY_SETTING = 'firstDailySeen'; // account setting once it was shown
@@ -27,7 +28,7 @@ export function createFirstDaily(api, storage, played) {
       if (!firstDailyDue(user, played(), storage)) return null;
       storage.setItem(FIRST_DAILY_KEY, JSON.stringify([...shownHere(storage), user.playerId]));
       api.saveSettings({ [FIRST_DAILY_SETTING]: true });
-      return openNoteSheet({ title: COPY.firstDailyTitle, lines: [COPY.firstDailyLine1, COPY.firstDailyLine2, COPY.firstDailyLine3], close: COPY.firstDailyClose });
+      return openNoteSheet({ title: COPY.firstDailyTitle, lines: [COPY.firstDailyLine1, COPY.firstDailyLine2, COPY.firstDailyLine3], link: { label: COPY.firstDailyHelp, onClick: () => openHelp('daily#signing') }, close: COPY.firstDailyClose });
     },
   };
 }

@@ -8,7 +8,7 @@ function node(tag, className, text) {
 }
 
 // A paper note over the page: title, short paragraphs, optional link; closes by its button, Esc or the shade
-// link: {label, href} opens in a new tab, or {label} alone shows as a plain placeholder
+// link: {label, href} opens in a new tab, {label, onClick} runs after closing, or {label} alone shows as a plain placeholder
 export function openNoteSheet({ title, lines = [], link = null, close = COPY.noteClose, opener = null, onClose = null }) {
   document.querySelector('.note-sheet')?.remove();
   const sheet = node('div', 'note-sheet');
@@ -32,7 +32,14 @@ export function openNoteSheet({ title, lines = [], link = null, close = COPY.not
   closer.addEventListener('click', done);
   box.append(node('h2', 'note-sheet-title', title), ...lines.map((line) => node('p', 'note-sheet-line', line)));
   if (link) {
-    const target = link.href ? node('a', 'note-sheet-link', link.label) : node('span', 'note-sheet-link is-placeholder', link.label);
+    const target = link.href ? node('a', 'note-sheet-link', link.label) : link.onClick ? node('button', 'plain note-sheet-link', link.label) : node('span', 'note-sheet-link is-placeholder', link.label);
+    if (link.onClick) {
+      target.type = 'button';
+      target.addEventListener('click', () => {
+        done();
+        link.onClick();
+      });
+    }
     if (link.href) {
       target.href = link.href;
       target.target = '_blank';

@@ -9,6 +9,7 @@ import { betaStampSvg } from './badgeart.js';
 import { VERSION, FEEDBACK_URL } from '../config.js';
 import { openNoteSheet } from './notesheet.js';
 import { createDailyClock } from './dailyclock.js';
+import { openHelp } from './helpwiki.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LOCK_PATH = 'M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v7h-9z'; // small padlock, 16 unit box
@@ -119,8 +120,10 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const arcology = button('title-arcology', COPY.titleArcology);
   const collection = button('title-collection', COPY.titleCollection);
   const howTo = button('title-howto', COPY.tutorialOpen);
+  const help = button('title-help', COPY.titleHelp);
+  help.addEventListener('click', () => openHelp('start', { opener: help }));
   const account = node('div', 'title-account');
-  menu.append(daily, howTo, collection, arcology, account);
+  menu.append(daily, howTo, help, collection, arcology, account);
   // Second line on a finished Daily, counting down to the next one
   const clock = createDailyClock({
     onTick: (time) => { dailyStatus.textContent = fill(COPY.titleDailyDone, { time }); },
