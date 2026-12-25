@@ -2,6 +2,12 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.54 (Dec 25, 2026)
+
+- Water and power from several lines into one piece now add up, whether the lines meet at one port or at different ports. Two solar arrays with 1.5 and 0.5 to spare now give a Home 2 of 2. Before, only one of the lines counted. Dailies up to Dec 25 score as they always did.
+- A source wired twice to the same piece no longer sends it more than it needs, so the rest goes on to its other lines.
+- The scrollbar on the right-hand drawer can be pressed and dragged again, with a mouse or a finger, and no longer turns the camera.
+
 ## 0.4.53 (Dec 25, 2026)
 
 - The water main and the basic pump lose the dark fitting at their outlets. Each port now sits straight on the end of its grey pipe, in the game and in prints. Ports stay exactly where they were, so lines and saved layouts are unchanged.
