@@ -1,12 +1,17 @@
 {
+  "id": "./",
   "name": "Arco",
   "short_name": "Arco",
+  "description": "Stack brutalist modules on a round plinth, give residents water and power, and play a new Daily puzzle each day.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#f2f0eb",
   "theme_color": "#f2f0eb",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

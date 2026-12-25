@@ -6,7 +6,8 @@ import { avatarFigure } from '../core/avatar.js';
 import { applyFrame } from './residentview.js';
 import { createSignInForm } from './account.js';
 import { betaStampSvg } from './badgeart.js';
-import { VERSION } from '../config.js';
+import { VERSION, FEEDBACK_URL } from '../config.js';
+import { openNoteSheet } from './notesheet.js';
 import { createDailyClock } from './dailyclock.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -66,6 +67,16 @@ export const lockIcon = (className = 'title-lock') => {
   return svg;
 };
 
+// About sheet: a short draft about Arco and the feedback link
+export function openAbout(opener = null, feedbackUrl = FEEDBACK_URL) {
+  return openNoteSheet({
+    title: COPY.aboutTitle,
+    lines: [COPY.aboutLine1, COPY.aboutLine2, COPY.aboutLine3],
+    link: feedbackUrl ? { label: COPY.aboutFeedback, href: feedbackUrl } : { label: COPY.aboutFeedbackSoon },
+    opener,
+  });
+}
+
 // Title screen: drawn ARCO, the tagline and the main menu
 // hooks: today(), dailyDone(), daily(), arcology(), collection(), profile(), afterSignIn(then), accountDailies()
 export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
@@ -89,7 +100,11 @@ export function setupTitleScreen(api, { screen, reducedMotion, hooks }) {
   const tagline = node('p', 'title-tagline', COPY.titleTagline);
   const menu = node('nav', 'title-menu');
   menu.setAttribute('aria-label', COPY.titleMenu);
-  screen.replaceChildren(art, tagline, menu);
+  // A small text link under the menu: About and feedback
+  const about = node('button', 'title-about', COPY.titleAbout);
+  about.type = 'button';
+  about.addEventListener('click', () => openAbout(about));
+  screen.replaceChildren(art, tagline, menu, about);
 
   const button = (className, label) => {
     const element = node('button', `title-button ${className}`);

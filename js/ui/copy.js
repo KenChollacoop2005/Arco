@@ -8,6 +8,14 @@ export const COPY = {
   wordmarkTitle: 'Back to the title screen',
   titleTagline: 'A daily puzzle in concrete.',
   titleMenu: 'Main menu',
+  titleAbout: 'About and feedback', // draft
+  aboutTitle: 'About Arco', // draft
+  aboutLine1: 'Arco is a small building game made by Ken. Stack brutalist concrete modules on a round plinth, run water and power to the people who live there, and see whether it all stands.', // draft
+  aboutLine2: 'There is a new Daily puzzle each day, an Arcology to grow over time, and a Sandbox where anything you build can be exported as interlocking STL files for a 3D printer.', // draft
+  aboutLine3: 'Arco is in beta, so things will change. Feedback of any kind helps.', // draft
+  aboutFeedback: 'Send feedback', // draft
+  aboutFeedbackSoon: 'Feedback form coming soon', // draft
+  noteClose: 'Close', // draft
   titleDaily: 'Daily Puzzle',
   titleArcology: 'Arcology',
   titleCollection: 'Collection',

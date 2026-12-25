@@ -208,3 +208,6 @@ body.has-phone-card #scoreTab { display: none; }
 @media (max-width: 520px) {
   .beta-stamp { right: 0; bottom: -14%; width: 78px; }
 }
+/* About and feedback: a small text link under the menu */
+.title-about { margin-top: 14px; padding: 4px 6px; border: 0; background: none; color: var(--ink-soft); font: 400 12px/1.2 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.title-about:hover, .title-about:focus-visible { color: var(--ink); }
