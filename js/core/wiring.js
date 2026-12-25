@@ -6,7 +6,7 @@ import { layCable, cablePoints } from './wires.js';
 import { waterGraph, linkCost } from './water.js';
 import { powerGraph, wireBetween, powerRole } from './power.js';
 import { lineBetween } from './lines.js';
-import { checkLine, headAt, wireStartAt, linePoints, stemLine } from './drawn.js';
+import { checkLine, headAt, wireStartAt, linePoints, stemLine, waterPaid, pullAt } from './drawn.js';
 import { fxOf, tierBends } from './fx.js';
 
 export const WIRE_TYPES = ['power', 'water', 'line']; // string types a player can connect
@@ -240,17 +240,18 @@ function drawnLines(base, wiring, type, skip = null) {
     // Plain pipes spend the head of their routed pipe
     else if (type === 'water') {
       const route = plainRoute(base, connection);
-      if (route.ok) out.push({ a: first, b: second, points: route.points, head: linkCost(route.size) });
+      if (route.ok) out.push({ a: first, b: second, points: route.points, head: linkCost(route.size), up: route.size.up });
     }
   }
   return out;
 }
 
 // Plain pipes spend head like drawn ones
-function plainHead(base, wiring, connection, first, result) {
-  const start = headAt(base.modules, drawnLines(base, wiring, 'water', connection), first);
-  if (start.gravity && result.size.up > AXIS_TOL_MM) return { ok: false, reason: 'gravity-climb', points: result.points, blocker: null };
-  if (linkCost(result.size) > start.head + HEAD_EPS) return { ok: false, reason: 'out-of-head', points: result.points, blocker: null };
+function plainHead(base, wiring, connection, first, second, result) {
+  const start = { ...headAt(base.modules, drawnLines(base, wiring, 'water', connection), first), pull: pullAt(base.modules, second) };
+  const paid = waterPaid(start, linkCost(result.size), result.size.up);
+  if (!paid.ok) return { ok: false, reason: 'gravity-climb', points: result.points, blocker: null };
+  if (paid.head > start.head + HEAD_EPS) return { ok: false, reason: 'out-of-head', points: result.points, blocker: null };
   return result;
 }
 
@@ -260,7 +261,7 @@ export function drawnStart(base, wiring, connection, first, second) {
   // Perks and source tiers at either end: more bends, or none counted for wires
   const bends = ended.reduce((sum, instance) => sum + (fxOf(instance).bends[connection.type] || 0) + tierBends(instance, connection.type), 0);
   const extra = { ...(bends > 0 ? { bends } : {}), ...(connection.type === 'power' && ended.some((instance) => fxOf(instance).nolimit) ? { nolimit: true } : {}) };
-  if (connection.type === 'water') return { ...headAt(base.modules, drawnLines(base, wiring, 'water', connection), first), ...extra };
+  if (connection.type === 'water') return { ...headAt(base.modules, drawnLines(base, wiring, 'water', connection), first), pull: pullAt(base.modules, second), ...extra };
   if (connection.type === 'line') return { used: 0 };
   const lines = drawnLines(base, wiring, 'power', connection);
   const roleOf = (instance) => (instance ? powerRole(instance) : null);
@@ -321,7 +322,7 @@ export function checkWiring(base, wiring) {
     if (!result && [first, second].some((port) => (used.get(endKey(port)) || 0) >= port.capacity + (port.type === 'power' ? fxOf(base.modules.find((instance) => instance.id === port.module)).lines : 0))) result = { ok: false, reason: 'port-full', points: [first.position, second.position], blocker: null };
     if (!result && (pairs.get(pairKey(first, second)) || 0) >= PAIR_CAPS[connection.type]) result = { ok: false, reason: 'pair-cap', points: [first.position, second.position], blocker: null };
     if (!result) result = isDrawn(connection) ? drawnRoute(base, connection, wiring) : plainRoute(base, connection);
-    if (result.ok && result.type === 'water' && !isDrawn(connection)) result = plainHead(base, wiring, connection, first, result);
+    if (result.ok && result.type === 'water' && !isDrawn(connection)) result = plainHead(base, wiring, connection, first, second, result);
     if (result.ok) {
       for (const port of [first, second]) used.set(endKey(port), (used.get(endKey(port)) || 0) + 1);
       pairs.set(pairKey(first, second), (pairs.get(pairKey(first, second)) || 0) + 1);

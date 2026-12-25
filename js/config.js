@@ -675,7 +675,8 @@ export const ARCOLOGY_OWNED_PRICE = {
 export const ARCOLOGY_BASE_BRICKS = 20; // draft: base allowance, the same for everyone
 export const ARCOLOGY_STARTER_SPARE = 2; // fewest Bricks the starter leaves spare
 export const ARCOLOGY_STARTER_LIMIT = ARCOLOGY_BASE_BRICKS - ARCOLOGY_STARTER_SPARE; // most Bricks the starter may use
-export const LOOK_ERA = 3; // look lists as they stand now; raise when one grows (2: made-over Home and Studio; 3: PVC table hydroponics)
+export const LOOK_ERA = 4; // look lists as they stand now; raise when one grows (2: made-over Home and Studio; 3: PVC table hydroponics; 4: water main and pump on the surface)
+export const SURFACE_ERA = 4; // first look era whose water main and basic pump stand on the surface, no slab (Run M10); older ones keep it so lines drawn on it stay
 export const LOOK_SPAN = 2 ** 32; // a stored look is era * span + its seed
 export const HOME_LOOK_FAMILIES = ['housing', 'studio']; // basic pieces with made-over looks (Run M7); a design of one may carry that shape (mo)
 export const PORT_ERA = 1; // source port layout new pieces get; 0 is before Run T9
@@ -924,6 +925,7 @@ export const ARCOLOGY_HEIGHT_MAX = 0.5; // draft: most an Arcology solar or wind
 export const ARCOLOGY_HEIGHT_ROUND = 0.25; // raised Arcology output rounded down to this, units
 export const ARCOLOGY_MID_BRICKS = 7; // draft: Bricks of a mid tier source
 export const ARCOLOGY_HIGH_SUPPLY = 8; // draft: units the generator room or water main supplies
+export const ARCOLOGY_MAIN_LIFT = 2; // draft: floors the water main's built-in pump lifts its water, head is spent only across
 export const ARCOLOGY_SOURCE_LINES = {
   scrappy: { head: 3, pipeBends: 6, wire: 5, wireBends: 4 },
   mid: { head: 4, pipeBends: 7, wire: 7, wireBends: 6 },

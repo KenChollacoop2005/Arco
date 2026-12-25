@@ -9,7 +9,7 @@ import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
 import { groupAt, instanceMounts } from './mounts.js';
 import { shapeBounds } from './wires.js';
-import { fxOf, arcOf, isBasicTank, pumpHead, wireBudget, gravityHead } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, wireBudget, gravityHead, builtInLift } from './fx.js';
 
 // Budgets per string type: length in cells, pivots, how deep a graze may go
 export const DRAW_RULES = {
@@ -276,6 +276,49 @@ export function measureLine(points) {
   return { length, cells: length / CELL_MM, bends: Math.max(0, points.length - 2), head, up };
 }
 
+const CLIMB_TOL = AXIS_TOL_MM / STORY_MM; // stories below this are no climb
+
+// Head a water line takes from its start: gravity water climbs only on a built-in lift, or into a pump that pays the rest
+// start: {head, gravity, lift, pull}; head: the line's full head; up: its rise in stories
+export function waterPaid(start, head, up) {
+  const lift = start.lift || 0;
+  if (!start.gravity || up <= CLIMB_TOL) return { ok: true, head, lift: start.gravity ? lift : 0, charge: 0 };
+  const climb = Math.max(0, up - lift);
+  const charge = climb > CLIMB_TOL ? climb * HEAD_PER_STORY_UP : 0;
+  if (charge > (start.pull || 0) + EPS_MM) return { ok: false, head, lift: 0, charge: 0 };
+  return { ok: true, head: head - up * HEAD_PER_STORY_UP, lift: Math.max(0, lift - up), charge };
+}
+
+// Head a pump spends pulling water up into its inlet, from the lines that feed it
+function inletCharge(modules, lines, instance, pull, seen) {
+  let charge = 0;
+  for (const line of lines) {
+    if (line.b.module !== instance.id || seen.has(line.a.module) || line.a.module === instance.id) continue;
+    const above = headAt(modules, lines, line.a, new Set([...seen, instance.id]));
+    const spent = lineSpend(line);
+    const paid = waterPaid({ ...above, pull }, spent.head, spent.up);
+    if (paid.ok) charge = Math.max(charge, paid.charge);
+  }
+  return charge;
+}
+
+// Pump head a port's line may pull against: a pump's inlet, else 0
+export function pullAt(modules, port) {
+  const instance = port && port.type === 'water-in' ? modules.find((entry) => entry.id === port.module) : null;
+  const pump = instance && hasPump(instance) ? PUMP_KINDS[instance.family] : null;
+  return pump ? pumpHead(instance, pump) : 0;
+}
+
+// Lift field, only when there is one
+const liftOf = (lift) => (lift > 0 ? { lift } : {});
+
+// Head and rise in stories of a water line {points, head?, up?}
+function lineSpend(line) {
+  if (line.head !== undefined) return { head: line.head, up: line.up || 0 };
+  const measured = measureLine(line.points);
+  return { head: measured.head, up: measured.up / STORY_MM };
+}
+
 // Totals against limits: start is head available (water) or cells already used upstream (power, line)
 export function lineTotals(type, points, start = {}) {
   const totals = measureLine(points);
@@ -283,8 +326,9 @@ export function lineTotals(type, points, start = {}) {
   if (!start.nolimit && totals.bends > rule.bends + (start.bends || 0)) return { ok: false, reason: 'too-many-bends', totals };
   if (type === 'water') {
     if (totals.cells > rule.length + EPS_MM) return { ok: false, reason: 'too-long', totals };
-    if (start.gravity && totals.up > AXIS_TOL_MM) return { ok: false, reason: 'gravity-climb', totals };
-    if (totals.head > (start.head === undefined ? Infinity : start.head) + EPS_MM) return { ok: false, reason: 'out-of-head', totals };
+    const paid = waterPaid(start, totals.head, totals.up / STORY_MM);
+    if (!paid.ok) return { ok: false, reason: 'gravity-climb', totals };
+    if (paid.head > (start.head === undefined ? Infinity : start.head) + EPS_MM) return { ok: false, reason: 'out-of-head', totals };
     return { ok: true, totals };
   }
   if (totals.cells + (start.used || 0) > (type === 'power' && start.budget !== undefined ? start.budget : rule.budget) + EPS_MM) return { ok: false, reason: 'over-budget', totals };
@@ -313,7 +357,7 @@ export function readout(type, points, start = {}) {
   const totals = measureLine(points);
   const rule = DRAW_RULES[type];
   const bendLimit = start.nolimit ? null : rule.bends + (start.bends || 0);
-  if (type === 'water') return { kind: 'head', used: round(totals.head), limit: start.head === undefined ? null : round(start.head), bends: totals.bends, bendLimit };
+  if (type === 'water') return { kind: 'head', used: round(waterPaid(start, totals.head, totals.up / STORY_MM).head), limit: start.head === undefined ? null : round(start.head), bends: totals.bends, bendLimit };
   return { kind: 'length', used: round(totals.cells + (start.used || 0)), limit: type === 'power' && start.budget !== undefined ? start.budget : rule.budget, bends: totals.bends, bendLimit };
 }
 
@@ -325,18 +369,20 @@ export function headAt(modules, lines, port, seen = new Set()) {
   const instance = modules.find((entry) => entry.id === port.module);
   if (!instance || port.roof) return { head: GRAVITY_HEAD, gravity: true };
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
-  if (pump) return { head: pumpHead(instance, pump), gravity: false };
+  // A pump's head, less what it spends pulling water up its inlet
+  if (pump) return { head: pumpHead(instance, pump) - inletCharge(modules, lines, instance, pumpHead(instance, pump), seen), gravity: false };
   if (instance.hub) return { head: ARCOLOGY_CORE_SUPPLY.head + fxOf(instance).head, gravity: false };
-  if (SOURCE_FAMILIES[instance.family] || (arcOf(instance) && isBasicTank(instance))) return { head: gravityHead(instance), gravity: !fxOf(instance).lift };
+  if (SOURCE_FAMILIES[instance.family] || (arcOf(instance) && isBasicTank(instance))) return { head: gravityHead(instance), gravity: !fxOf(instance).lift, ...liftOf(builtInLift(instance)) };
   let best = null;
   const next = new Set([...seen, instance.id]);
   const inner = passInner(instance);
   for (const line of lines) {
     if (line.b.module !== instance.id || seen.has(line.a.module) || line.a.module === instance.id) continue;
     const above = headAt(modules, lines, line.a, next);
-    const climbs = above.gravity && inner.up > AXIS_TOL_MM;
-    const spent = line.head !== undefined ? line.head : measureLine(line.points).head;
-    const left = { head: climbs ? -1 : above.head - spent - inner.head, gravity: above.gravity };
+    const spent = lineSpend(line);
+    const paid = waterPaid(above, spent.head, spent.up);
+    const climbs = !paid.ok || (above.gravity && inner.up > AXIS_TOL_MM);
+    const left = { head: climbs ? -1 : above.head - paid.head - inner.head, gravity: above.gravity, ...liftOf(paid.lift) };
     if (!best || left.head > best.head) best = left;
   }
   return best || { head: GRAVITY_HEAD, gravity: true };

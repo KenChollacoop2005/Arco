@@ -1,4 +1,4 @@
-import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, WALKING_ENABLED, BRIDGE_FAMILIES } from '../config.js';
+import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, WALKING_ENABLED, BRIDGE_FAMILIES, ARCOLOGY_MAIN_LIFT } from '../config.js';
 import { lightRadius } from '../core/lights.js';
 import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
@@ -14,7 +14,7 @@ import { pairKey } from '../core/wiring.js';
 import { playablePort, HIDDEN_PORT_TYPES, portSkin } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
-import { tierLines, arcologyHeightShare } from '../core/fx.js';
+import { tierLines, arcologyHeightShare, isBasicTank } from '../core/fx.js';
 import { isStructural } from '../core/perkeffects.js';
 import { archBridges } from '../core/archbridge.js';
 import { rolesOf } from '../core/water.js';
@@ -294,6 +294,7 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
     if (head && water.supply > 0) block.append(node('p', 'output-note', head));
     else if (head) main('drop', head);
     if (tier) block.append(node('p', 'output-note', fillIn(COPY.outputPipeReach, { head: tier.head, bends: tier.pipeBends })));
+    if (arcology && isBasicTank(variant)) block.append(node('p', 'output-note', fillIn(COPY.outputBuiltInLift, { floors: ARCOLOGY_MAIN_LIFT })));
   }
   if (relay) main('bolt', fillIn(COPY.outputRelay, { reach: relay.reach, carries: relay.carries }));
   for (const text of notes) block.append(node('p', 'output-note output-supply', text));

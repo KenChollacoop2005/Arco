@@ -123,7 +123,7 @@ test('on the arch the two ports move onto the pipe and wire ends and stay open; 
 
 // Ken, Run M8: the PVC setup, home-made on the Scrappy hydroponic and neat on the full one; only new pieces roll it
 test('PVC tables: only new pieces roll it, one table or two with one turned, holes under the slots, ports on pipe and wire ends', () => {
-  assert.equal(LOOK_ERA, PVC_LOOK_ERA);
+  assert.ok(LOOK_ERA >= PVC_LOOK_ERA, 'new pieces still roll it'); // restated in Run M10: era 4 stands the water main and pump on the surface
   assert.ok(SEEDS.every((seed) => !isPvcLook(seed, 2)), 'older looks never change');
   // Older looks build exactly as before
   // Restated in Run M9B: Ken took the paving and port posts off every hydroponic look

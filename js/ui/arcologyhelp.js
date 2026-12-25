@@ -2,8 +2,7 @@ import { COPY } from './copy.js';
 import { openPaperPop } from './paperpop.js';
 import {
   ARCOLOGY_RENT, ARCOLOGY_BASE_BRICKS, ARCOLOGY_OWNED_PRICE, RESIDENT_RARITIES, ARCOLOGY_CORE_SUPPLY, ARCOLOGY_SLOT_DEMAND, ARCOLOGY_SOURCE_BRICKS,
-  ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SOURCE_LINES,
-} from '../config.js';
+  ARCOLOGY_WATER_SUPPLY, ARCOLOGY_SOURCE_LINES, ARCOLOGY_MAIN_LIFT } from '../config.js';
 import { rarityTag } from './residentcard.js';
 import { pickCounts } from './plural.js';
 
@@ -51,6 +50,7 @@ export const helpNumbers = () => ({
   coreSlots: Math.min(ARCOLOGY_CORE_SUPPLY.water / ARCOLOGY_SLOT_DEMAND.water, ARCOLOGY_CORE_SUPPLY.power / ARCOLOGY_SLOT_DEMAND.power),
   sourceBricks: ARCOLOGY_SOURCE_BRICKS.water,
   sourceSlots: ARCOLOGY_WATER_SUPPLY.tank / ARCOLOGY_SLOT_DEMAND.water,
+  mainLift: ARCOLOGY_MAIN_LIFT,
 });
 
 // Rent by rarity under the residents card

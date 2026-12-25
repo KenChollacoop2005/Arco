@@ -1,5 +1,5 @@
 import {
-  CELL_MM, STORY_MM, WATER_QUARTERS, WATER_STEP, GRAVITY_HEAD, HEAD_PER_CELL, HEAD_PER_STORY_UP,
+  AXIS_TOL_MM, CELL_MM, STORY_MM, WATER_QUARTERS, WATER_STEP, GRAVITY_HEAD, HEAD_PER_CELL, HEAD_PER_STORY_UP,
   WATER_SOURCES, SOURCE_FAMILIES, STORE_FAMILIES, WATER_SOURCE_FAMILIES, PUMP_KINDS, DEMAND_PER_CELL, DEMAND_PER_MODULE, HUB_INPUTS, BASIN_INPUTS, PIPE_MAX_MM, MAX_PIPES_PER_PAIR, TRICKLE_ON, ARCOLOGY_CORE_SUPPLY,
 } from '../config.js';
 import { SIDES, instanceCells, worldFromModules, columnTop, moduleAt, plinthReachMm } from './grid.js';
@@ -7,7 +7,7 @@ import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
 import { serviceBeds } from './plots.js';
-import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, boostedUnits, sourceUnits, slotDemand, plotDemand, coreUnits, gravityHead, sourceLines } from './fx.js';
+import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, boostedUnits, sourceUnits, slotDemand, plotDemand, coreUnits, gravityHead, sourceLines, builtInLift } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
 
@@ -37,6 +37,21 @@ export function linkHead(head, gravity, link) {
   // Gravity water climbs nothing
   if (gravity && link.up > 0) return { left: -1, short: Math.max(0, link.flat * HEAD_PER_CELL - head) + link.up * HEAD_PER_STORY_UP };
   return { left: head - cost, short: Math.max(0, cost - head) };
+}
+
+const LIFT_EPS = 1e-6; // head slack when a pump pays a climb
+const CLIMB_TOL = AXIS_TOL_MM / STORY_MM; // a climb this small past the lift is no climb, as drawn lines judge it
+
+// Head after a link for flowing water: gravity water climbs only on a built-in lift or into a pump that pulls it
+// lift: stories the water may still climb free; pull: head of the pump the link feeds, 0 for anything else
+export function flowHead(head, gravity, link, lift = 0, pull = 0) {
+  if (!gravity || link.up <= 0 || (lift <= 0 && pull <= 0)) return { ...linkHead(head, gravity, link), lift: gravity ? lift : 0, charge: 0 };
+  const flat = link.flat * HEAD_PER_CELL;
+  const climb = Math.max(0, link.up - lift);
+  const charge = climb > CLIMB_TOL ? climb * HEAD_PER_STORY_UP : 0;
+  // Past the lift the pump pays the climb from its own head
+  if (charge > pull + LIFT_EPS) return { left: -1, short: Math.max(0, flat - head) + charge, lift: 0, charge: 0 };
+  return { left: head - flat, short: Math.max(0, flat - head), lift: Math.max(0, lift - link.up), charge };
 }
 
 // Even split in steps, capped by each branch's want; leftover steps go shortest first
@@ -102,6 +117,7 @@ const asJunction = (node) => (node.kind === 'pump' && node.powered === false ? {
 // Flow over a built network; nodes and links as plain data, units as numbers
 export function solveWater({ nodes: given, links }) {
   const nodes = given.map(asJunction);
+  const byId = new Map(nodes.map((node) => [node.id, node]));
   const order = topoOrder(nodes, links);
   const outOf = new Map(nodes.map((node) => [node.id, links.filter((link) => link.from === node.id)]));
   const supply = new Map(nodes.map((node) => [node.id, toQuarters(node.supply || 0)]));
@@ -130,31 +146,35 @@ export function solveWater({ nodes: given, links }) {
     }
     // Head: a pump resets it, a merge keeps the lowest
     const flows = arrivals.get(node.id).filter((arrival) => arrival.units > 0);
-    if (own > 0 && node.kind !== 'pump') flows.push({ head: node.head === null || node.head === undefined ? stillHead(node) : node.head, gravity: node.head === null || node.head === undefined, units: own });
+    if (own > 0 && node.kind !== 'pump') flows.push({ head: node.head === null || node.head === undefined ? stillHead(node) : node.head, gravity: node.head === null || node.head === undefined, units: own, lift: node.lift || 0 });
     let head = 0;
     let gravity = true;
+    let lift = 0;
     if (node.kind === 'pump') {
-      head = available > 0 ? node.head : 0;
+      // A pump's head, less what it spent pulling water up its inlet
+      head = available > 0 ? Math.max(0, node.head - Math.max(0, ...flows.map((flow) => flow.charge || 0))) : 0;
       gravity = false;
     } else if (flows.length > 0) {
       head = Math.min(...flows.map((flow) => flow.head));
       gravity = flows.some((flow) => flow.head === head && flow.gravity);
+      if (gravity) lift = Math.min(...flows.filter((flow) => flow.head === head && flow.gravity).map((flow) => flow.lift || 0));
     }
     const taken = node.kind === 'consumer' ? Math.min(available, demand.get(node.id)) : 0;
     available -= taken;
     // Branches that can run on this head share the rest
     const runs = [];
     for (const link of outOf.get(node.id)) {
-      const after = linkHead(head, gravity, link);
+      const pull = byId.get(link.to).kind === 'pump' ? byId.get(link.to).head : 0;
+      const after = flowHead(head, gravity, link, lift, pull);
       const runnable = available > 0 && after.left >= 0;
-      linkState.set(link.id, { units: 0, headLeft: after.left, short: after.short, runs: runnable });
+      linkState.set(link.id, { units: 0, headLeft: after.left, short: after.short, runs: runnable, lift: after.lift, charge: after.charge });
       if (runnable) runs.push({ link, want: Math.max(0, want.get(link.to) - received.get(link.to)), length: link.length || 0, port: link.port || 0, order: link.order });
     }
     const given = splitWater(available, runs);
     runs.forEach((run, index) => {
       if (given[index] <= 0) return;
       received.set(run.link.to, received.get(run.link.to) + given[index]);
-      arrivals.get(run.link.to).push({ head: linkState.get(run.link.id).headLeft, gravity, units: given[index] });
+      arrivals.get(run.link.to).push({ head: linkState.get(run.link.id).headLeft, gravity, units: given[index], lift: linkState.get(run.link.id).lift, charge: linkState.get(run.link.id).charge });
       linkState.get(run.link.id).units = given[index];
     });
     const left = available - given.reduce((sum, amount) => sum + amount, 0);
@@ -244,7 +264,7 @@ export function rolesOf(instance, powered, extra = {}) {
     roles.push({ kind: 'source', supply: units(SOURCE_FAMILIES[instance.family]) + fx.supply, head: fx.lift ? gravityHead(instance) : null, ...tierStill(instance), row: SOURCE_FAMILIES[instance.family] });
   } else if (arcOf(instance) && isBasicTank(instance)) {
     // The Arcology's basic tank is a paid, finite source
-    roles.push({ kind: 'source', supply: units('tank') + fx.supply, head: fx.lift ? gravityHead(instance) : null, ...tierStill(instance), row: 'tank' });
+    roles.push({ kind: 'source', supply: units('tank') + fx.supply, head: fx.lift ? gravityHead(instance) : null, ...tierStill(instance), lift: builtInLift(instance), row: 'tank' });
   } else if (STORE_FAMILIES[instance.family]) {
     // Tanks and springs pass water on and make none
     roles.push({ kind: 'main', supply: 0, head: null });

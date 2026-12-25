@@ -4,7 +4,7 @@ import { PIVOT_OFF_MM, WIRE_PIVOT_OFF_MM, CORNER_STUB_MM, PIPE_AXIS_SNAP } from 
 import { FAMILIES } from '../core/catalog.js';
 import { stringTypeOf, orient, withConnection, withCut, cutLine, pairKey, endKey, drawnRoute, drawnStart, pickUpEnd, samePart } from '../core/wiring.js';
 import { attachFx } from '../core/fx.js';
-import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine, pivotOnWall, solidAt } from '../core/drawn.js';
+import { checkSegment, lineTotals, pipeRuns, readout, segmentTilt, cornerPivot, stemLine, pivotOnWall, solidAt, pullAt } from '../core/drawn.js';
 import { STATE_HIGHLIGHT } from '../render/materials.js';
 import { portStates, settledHover, playablePort, portSkin } from '../core/portview.js';
 import { portCard } from '../core/portcard.js';
@@ -243,9 +243,11 @@ export function setupLines(app, hooks) {
     const segment = checked.ok && !ghost.port && !pivotOnWall(hooks.context(), ghost.point, [stemLine(drawing.start)]) ? { ok: false, reason: 'off-surface', blocker: null } : checked;
     // A pivot adds a bend before the line can end; a port ends it here
     const points = ghost.port ? [...drawing.points, ghost.point] : [...drawing.points, ghost.point, ghost.point];
-    const totals = lineTotals(drawing.type, counted(points), drawing.budget);
+    // Ending on a pump's inlet lets the pump pull the climb
+    const budget = ghost.port && drawing.type === 'water' && !drawing.budget.reversed ? { ...drawing.budget, pull: pullAt(modulesNow(), ghost.port) } : drawing.budget;
+    const totals = lineTotals(drawing.type, counted(points), budget);
     const ok = segment.ok && (totals.ok || (!ghost.port && totals.reason === 'out-of-head' && drawing.budget.reversed));
-    return { ok, result: !segment.ok ? segment : totals, numbers: readout(drawing.type, counted([...drawing.points, ghost.point]), drawing.budget) };
+    return { ok, result: !segment.ok ? segment : totals, numbers: readout(drawing.type, counted([...drawing.points, ghost.point]), budget) };
   }
 
   function readoutText(numbers) {

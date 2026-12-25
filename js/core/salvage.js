@@ -1,4 +1,5 @@
 import { box, prismX, prismY, cyl, octagon } from './kit.js';
+import { SURFACE_ERA } from '../config.js';
 import { pickGrown, makeRng, mixSeed } from './rng.js';
 
 const SINK_MM = 0.25; // parts sunk into what holds them
@@ -27,11 +28,13 @@ const FRAME_GROUPS = ['tinGrey', 'steel', 'rust']; // mismatched panel frames
 const PALLET_GROUPS = ['wood', 'wood', 'rust', 'tinGrey']; // boards, some swapped for scrap sheet
 const DRUM_GROUPS = ['tinBlue', 'rust', 'paintTeal', 'steel']; // drum paint
 const TARP_GROUPS = ['tarpTeal', 'tarpTerracotta', 'tarpMustard']; // tarp colours
-const MAIN_PAD_MM = 2; // water main concrete pad
+const MAIN_PAD_MM = 2; // water main concrete pad, looks before the surface era
+const MAIN_COLLAR_TOP_MM = 3.2; // collar top over the surface, where the main line goes into the ground
 const MAIN_TANK_MM = [5.8, 17, 3]; // tank radius, top of its wall, dome rise
 const MAIN_PIPE_MM = [1.4, 2.8, 1, 5.5]; // outlet pipe radius, flange plate half size, flange depth, pipe height
 const MAIN_DROP_MM = [1.7, 11, 2.4]; // main line radius, its height off the tank, out from the tank wall
-const MAIN_COLLAR_MM = [2.6, 1.2]; // collar where the main line goes into the ground, radius and height
+const MAIN_COLLAR_MM = [2.6]; // collar radius where the main line goes into the ground
+const MAIN_COLLAR_HIGH_MM = 1.2; // collar height over an older look's pad
 const MAIN_VALVE_MM = [1.8, 0.35, 1.6]; // valve wheel radius, rim, stem height
 const MAIN_BANDS = [0.35, 0.7]; // painted bands, shares of the tank wall
 const MAIN_BAND_MM = 0.9; // band height
@@ -61,7 +64,7 @@ const CISTERN_BOARD_MM = [1.5, 0.14, 0.06]; // board pour height, seam height, s
 const CISTERN_SPOUT_MM = [0.9, 7]; // overflow spout radius and height, on the east side
 const CISTERN_SIDES = 18; // tank facets
 const CISTERN_LOOKS = ['funnel', 'funnel', 'flat', 'cone', 'twin', 'basin', 'square', 'flat', 'cone']; // top styles; append only, never reorder
-const CISTERN_LOOK_SIZES = [4, 9, 9, 9]; // tops a look picks from, by its look era (eras 2 and 3 added none)
+const CISTERN_LOOK_SIZES = [4, 9, 9, 9, 9]; // tops a look picks from, by its look era (eras 2 to 4 added none)
 const CISTERN_FLAT_MM = [0.4, 0.9]; // flat lid overhang and thickness
 const CISTERN_HATCH_MM = [2.4, 0.5]; // hatch half size and rise on a flat lid
 const CISTERN_CONE_MM = [0.4, 2.6, 0.3]; // cone cap overhang, rise, top radius share
@@ -240,17 +243,19 @@ function scrapwater(kit) {
   if (kit.rng.chance(JUNK_CHANCE.barrel)) kit.add(kit.rng.pick(DRUM_GROUPS), cyl(kit.clear + 3, kit.D - kit.clear - 3, PALLET_TOP_MM - SINK_MM, PALLET_TOP_MM + BARREL_MM[1], BARREL_MM[0], BARREL_MM[0], 10));
 }
 
-// Water main: a banded tank on a pad, flanged outlets on three sides, the main line bending into the ground on the fourth
+// Water main: a banded tank, flanged outlets on three sides, the main line bending into the ground on the fourth
+// From the surface era it stands on the surface; older looks keep their pad, where lines may rest
 function waterworks(kit) {
   const [centerX, centerY] = [kit.W / 2, kit.D / 2];
-  kit.slab('concrete', kit.clear, 0, MAIN_PAD_MM);
+  const pad = kit.lookEra >= SURFACE_ERA ? 0 : MAIN_PAD_MM;
+  if (pad > 0) kit.slab('concrete', kit.clear, 0, pad);
   const [radius, wall, dome] = MAIN_TANK_MM;
   const paint = kit.rng.pick(MAIN_GROUPS);
-  kit.add(paint, cyl(centerX, centerY, MAIN_PAD_MM - SINK_MM, wall, radius, radius, MAIN_SIDES));
+  kit.add(paint, cyl(centerX, centerY, pad > 0 ? pad - SINK_MM : 0, wall, radius, radius, MAIN_SIDES));
   kit.add(paint, cyl(centerX, centerY, wall - SINK_MM, wall + dome, radius, radius * 0.45, MAIN_SIDES));
   kit.add('soot', cyl(centerX, centerY, wall + dome - SINK_MM, wall + dome + 0.8, radius * 0.3, radius * 0.3, 8));
   for (const share of MAIN_BANDS) {
-    const level = MAIN_PAD_MM + (wall - MAIN_PAD_MM) * share;
+    const level = pad + (wall - pad) * share;
     kit.add('hazard', cyl(centerX, centerY, level, level + MAIN_BAND_MM, radius + 0.3, radius + 0.3, MAIN_SIDES));
   }
   // Outlets east, north and west, each a pipe to a flange near the cell edge
@@ -267,7 +272,7 @@ function waterworks(kit) {
   const downY = centerY - radius - out;
   kit.add('steel', prismY(octagon(centerX, mainZ, main), downY - main, centerY - radius + SINK_MM));
   kit.add('steel', cyl(centerX, downY, 0, mainZ + main, main, main, 10));
-  kit.add('soot', cyl(centerX, downY, 0, MAIN_COLLAR_MM[1] + MAIN_PAD_MM, MAIN_COLLAR_MM[0], MAIN_COLLAR_MM[0], 10));
+  kit.add('soot', cyl(centerX, downY, 0, pad > 0 ? MAIN_COLLAR_HIGH_MM + pad : MAIN_COLLAR_TOP_MM, MAIN_COLLAR_MM[0], MAIN_COLLAR_MM[0], 10));
   // Valve wheel on the main line
   const [wheel, rim, stem] = MAIN_VALVE_MM;
   const valveY = (downY + centerY - radius) / 2;
@@ -275,7 +280,7 @@ function waterworks(kit) {
   kit.add('hazard', cyl(centerX, valveY, mainZ + main + stem, mainZ + main + stem + rim * 2, wheel, wheel, 10));
   // Gauge and ladder
   kit.add('soot', box(centerX + radius * 0.5, centerY - radius - 0.5, wall - 4, centerX + radius * 0.5 + 1.4, centerY - radius + SINK_MM, wall - 2.6));
-  kit.add('rust', box(centerX - radius * 0.7 - 0.4, centerY + radius * 0.55, MAIN_PAD_MM - SINK_MM, centerX - radius * 0.7 + 0.4, centerY + radius * 0.55 + 1.2, wall + 0.6));
+  kit.add('rust', box(centerX - radius * 0.7 - 0.4, centerY + radius * 0.55, pad > 0 ? pad - SINK_MM : 0, centerX - radius * 0.7 + 0.4, centerY + radius * 0.55 + 1.2, wall + 0.6));
 }
 
 // Side of a solar array's second port block, from its look seed (each array its own), else its seed

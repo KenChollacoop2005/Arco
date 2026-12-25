@@ -1,4 +1,4 @@
-import { CELL_MM, STORY_MM, DOCK_LIP_MM, DOCK_HEAD_MM } from '../config.js';
+import { CELL_MM, STORY_MM, DOCK_LIP_MM, DOCK_HEAD_MM, SURFACE_ERA } from '../config.js';
 import { AMENITY_IDS, ARCH_FAMILY, isDocked, hasPump, endCode, END_CAP, END_STEP, openSides } from './catalog.js';
 import { box, prismX, prismY, prismZ, cyl, pyramid, octagon, createKit } from './kit.js';
 import { makeStyle, applyFacade, applyFacades, recess, railRecess, glassPane, groove, roofTray } from './facade.js';
@@ -18,7 +18,7 @@ import { newHome, newStudio, legacyStyleOf } from './homelooks.js';
 import { variedHome, variedStudio, VARIED_SHAPE } from './homevariety.js';
 import { slabSkinOf, slabBlock } from './slabskins.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
-import { basicSourceId } from './fx.js';
+import { basicSourceId, isBasicPump } from './fx.js';
 import { SALVAGE_RECIPES } from './salvage.js';
 import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW, RAIL_RING, railJoinBit, ringOpenBit } from './amenityfit.js';
 
@@ -203,6 +203,9 @@ const PUMP_BAY_MM = [5, 2, 5, 20]; // pump room bay half width, floor, depth, to
 const PUMP_DRUM_MM = [2, 9]; // pump drum radius and height
 const SMALL_PUMP_MM = [4.5, 11, 1, 2]; // small pump body radius, height, cap, shift off center
 const PUMP_MOTOR_MM = [2.6, 3, 6]; // pump motor half length, half width, height
+const PUMP_OUTLET_SPOT_MM = [13.3, 2.6]; // basic pump outlet on the north face, x and height, where its port has always been
+const PUMP_FEED_SPOT_MM = [9.7]; // basic pump power feed on the east face, y, where its port has always been
+const PUMP_FITTING_MM = [1.2, 2.5, 1.4]; // basic pump fitting pipe radius, plate half width, plate depth; plates rise to the old curb top
 const TANK_PUMP_MM = [1.9, 2, 7, 1]; // tank pump radius, corner offset, height, cap
 const PLANT_PUMP_MM = [2.3, 2.8, 5.5, 1]; // plant room pump radius, corner offset, height, cap
 const MAIN_MM = [7, 1.6, 1.2, 2.5]; // water main radius, collar flare, collar band, base plate
@@ -1362,17 +1365,21 @@ const RECIPES = {
   },
 
   smallpump(kit) {
-    kit.slab('concrete', kit.clear, 0, CURB_MM);
+    // The Arcology's basic pump stands on the surface from the surface era, its ports on its own fittings
+    const slab = !isBasicPump({ ...kit.variant, seed: kit.baseSeed }) || kit.lookEra < SURFACE_ERA;
+    if (slab) kit.slab('concrete', kit.clear, 0, CURB_MM);
+    const foot = slab ? CURB_MM - SINK_MM : 0;
     const [radius, height, cap, shift] = SMALL_PUMP_MM;
     const [halfLength, halfWidth, motor] = PUMP_MOTOR_MM;
     const centerX = kit.W / 2 - shift;
     const centerY = kit.D / 2;
     const top = CURB_MM + height;
-    kit.add('steel', cyl(centerX, centerY, CURB_MM - SINK_MM, top, radius, radius, 14));
+    kit.add('steel', cyl(centerX, centerY, foot, top, radius, radius, 14));
     kit.add('hazard', cyl(centerX, centerY, top, top + cap, radius, radius * 0.7, 14));
     // Motor block against the pump body
     const motorX = centerX + radius + halfLength - 1;
-    kit.add('soot', box(motorX - halfLength, centerY - halfWidth, CURB_MM - SINK_MM, motorX + halfLength, centerY + halfWidth, CURB_MM + motor));
+    kit.add('soot', box(motorX - halfLength, centerY - halfWidth, foot, motorX + halfLength, centerY + halfWidth, CURB_MM + motor));
+    if (!slab) pumpFittings(kit, centerX, centerY, radius, motorX + halfLength);
   },
 
   pumptank(kit) {
@@ -1484,6 +1491,18 @@ export const RECIPE_IDS = Object.keys(RECIPES);
 
 // Made-over shape of a basic Home or Studio: a design or worn skin mark (ms), else the varied look; 0 for older looks
 const madeOverShape = (kit) => kit.variant.mo || kit.variant.ms || (kit.basicLook && !kit.legacyStyle ? VARIED_SHAPE : 0);
+
+// Basic pump fittings: a flanged outlet pipe north and a feed box east, on the spots its ports sit
+function pumpFittings(kit, centerX, centerY, radius, motorEnd) {
+  const [pipe, plate, depth] = PUMP_FITTING_MM;
+  const [outletX, outletZ] = PUMP_OUTLET_SPOT_MM;
+  const north = kit.D - kit.clear;
+  kit.add('steel', prismY(octagon(outletX, outletZ, pipe), centerY + Math.sqrt(radius * radius - (outletX - centerX) ** 2) - SINK_MM, north - depth + SINK_MM));
+  kit.add('rust', box(outletX - plate, north - depth, 0, outletX + plate, north, CURB_MM));
+  const [feedY] = PUMP_FEED_SPOT_MM;
+  const east = kit.W - kit.clear;
+  kit.add('soot', box(motorEnd - SINK_MM, feedY - plate, 0, east, feedY + plate, CURB_MM));
+}
 
 const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', water: 'waterworks', solararray: 'solararray', cistern: 'cistern', scraplamp: 'scraplamp' }; // Arcology sources and the Scrappy lamp, with their own body
 
