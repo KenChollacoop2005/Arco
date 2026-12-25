@@ -77,7 +77,7 @@ import { createResidentMarks } from './render/residents.js';
 import { createHighlight } from './render/highlight.js';
 import { setupResidents } from './ui/residents.js';
 import { setupResidentPanel } from './ui/residentpanel.js';
-import { setupDrawerFit } from './ui/drawerfit.js';
+import { setupDrawerFit, grabScrollbar } from './ui/drawerfit.js';
 import { createRagdoll } from './ui/ragdoll.js';
 import { createResidentStore, parseResidents, serializeResidents, RESIDENTS_KEY } from './core/roster.js';
 import { GUEST_SCOPE, UNCLAIMED_SCOPE, PLAYER_SETTINGS, scopeOf, scopedKey, sessionPlayer, playerNumberOf, moveSharedKeys, holdGuestItems, claimHeld, createScopedStorage, offeredIds, guestOffer, markOffered } from './core/devicescope.js';
@@ -1652,6 +1652,7 @@ lockCollection();
 api.onChange(lockCollection);
 
 // Residents and Build share the left column's height; Build always shows a full row
+for (const column of ['#leftColumn', '#rightColumn']) grabScrollbar(query(column));
 setupDrawerFit(query('#leftColumn'), ['#residentsDrawer', '#buildDrawer'], { keepRow: ['#buildDrawer'], keepCard: ['#residentsDrawer'], squeeze: ['#arcologyPerks .perk-lines'], equal: ['#residentsDrawer', '#buildDrawer'] });
 
 // Title screen on every fresh load, except profile and boards links

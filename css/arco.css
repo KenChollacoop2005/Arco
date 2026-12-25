@@ -170,6 +170,7 @@ body[data-time='night']:not([data-mode='drawing']) .stage {
   z-index: 3;
   scrollbar-width: none;
 }
+.column.is-scrolling { pointer-events: auto; } /* a scrolling column takes its scrollbar presses */
 .column-left { left: var(--gap); width: var(--panel-left-width); }
 .column-right { right: var(--gap); width: var(--panel-right-width); }
 

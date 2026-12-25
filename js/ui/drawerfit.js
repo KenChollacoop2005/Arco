@@ -149,3 +149,23 @@ export function setupDrawerFit(column, selectors, { keepRow = selectors, keepCar
   refit();
   return refit;
 }
+
+// True when a box scrolls: its content is taller than it
+export const overflows = (box) => box.scrollHeight - box.clientHeight > 1;
+
+// A column that scrolls takes the pointer, so its scrollbar scrolls and never moves the camera
+export function grabScrollbar(column) {
+  if (!column) return;
+  const mark = () => column.classList.toggle('is-scrolling', overflows(column));
+  mark();
+  if (typeof ResizeObserver === 'function') {
+    const sizes = new ResizeObserver(mark);
+    sizes.observe(column);
+    for (const child of column.children) sizes.observe(child);
+  }
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(mark).observe(column, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'class', 'style'] });
+    new MutationObserver(mark).observe(document.body, { attributes: true, attributeFilter: ['data-mode', 'class'] });
+  }
+  if (typeof window !== 'undefined') window.addEventListener('resize', mark);
+}

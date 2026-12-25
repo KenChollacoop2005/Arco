@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shareHeights, fitFloors } from '../js/ui/drawerfit.js';
+import { shareHeights, fitFloors, grabScrollbar, overflows } from '../js/ui/drawerfit.js';
 
 test('drawers share the room fairly and pass on what one does not need', () => {
   assert.deepEqual(shareHeights(500, [400, 400]), [250, 250]);
@@ -52,4 +52,18 @@ test('short windows: a kept resident card gives way to its tools first, then eve
   assert.deepEqual(fitFloors(500, [250, 300], [50], [80, null]), [80, 300], 'the resident card goes first');
   const floors = fitFloors(300, [250, 300], [50], [80, null]);
   assert.ok(Math.abs(floors[0] + floors[1] + 50 - 300) < 1e-9, 'then all fit exactly');
+});
+
+// Ken, Run M11B: the right drawer's scrollbar panned the camera
+test('a side column that scrolls takes the pointer, so its scrollbar scrolls and never moves the camera', () => {
+  const classes = new Set();
+  const column = { scrollHeight: 900, clientHeight: 500, children: [], classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) } };
+  grabScrollbar(column);
+  assert.ok(classes.has('is-scrolling'), 'a tall column is marked');
+  assert.equal(overflows({ scrollHeight: 500, clientHeight: 500 }), false, 'a column that fits lets clicks through to the camera');
+  const css = readFileSync(new URL('../css/arco.css', import.meta.url), 'utf8');
+  assert.match(css, /\.column\.is-scrolling \{ pointer-events: auto; \}/);
+  assert.match(css, /\.column \{[^}]*pointer-events: none;/, 'columns let clicks through otherwise');
+  const app = readFileSync(new URL('../js/arco.js', import.meta.url), 'utf8');
+  assert.match(app, /\['#leftColumn', '#rightColumn'\]\) grabScrollbar/, 'both side columns');
 });
