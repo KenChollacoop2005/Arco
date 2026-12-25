@@ -1627,7 +1627,7 @@ body.has-reveal > :not(.reveal-page):not(.toast):not(.debug-page):not(.reveal-co
 .served-chip[data-category='services']:not(.is-empty) { color: var(--ink); }
 :is(.served-chip, .serve-bar, .card-cat)[data-category='spirit'] { --chip-colour: #d8432a; }
 .skin-cards { --card-min: 74px; grid-template-columns: repeat(3, var(--card-min)); justify-content: space-between; column-gap: 0; } /* three a row at the cards' own size (Run M7) */
-.skin-cards .legacy-mark { color: var(--warn); font-weight: 600; }
+.skin-cards .legacy-mark { color: var(--warn); font-weight: 700; }
 .skin-cards .card-toggle { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; min-height: 0; padding: 0; font: 600 12px/1 var(--font-mono); background: var(--paper); }
 .skin-cards .card[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--ink); }
 .skin-cards .card-default img { visibility: hidden; }
