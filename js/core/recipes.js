@@ -19,6 +19,7 @@ import { variedHome, variedStudio, VARIED_SHAPE } from './homevariety.js';
 import { slabSkinOf, slabBlock } from './slabskins.js';
 import { LAMP_RECIPES, addBeacon } from './lamps.js';
 import { basicSourceId, isBasicPump } from './fx.js';
+import { joinedPumpLayout } from './mainjoin.js';
 import { SALVAGE_RECIPES } from './salvage.js';
 import { STAIR_SEAM_LEFT, STAIR_SEAM_RIGHT, STAIR_RUN_UP, STAIR_RUN_DOWN, BRIDGE_RAIL, RAIL_ON_HIGH, RAIL_ON_LOW, RAIL_RING, railJoinBit, ringOpenBit } from './amenityfit.js';
 
@@ -1369,6 +1370,8 @@ const RECIPES = {
   smallpump(kit) {
     // The Arcology's basic pump stands on the surface from the surface era, its ports on its own fittings
     const slab = !isBasicPump({ ...kit.variant, seed: kit.baseSeed }) || kit.lookEra < SURFACE_ERA;
+    // Joined to a Water main: tank toward the main, housing on the far side (Run M13)
+    if (Array.isArray(kit.variant.mj) && isBasicPump({ ...kit.variant, seed: kit.baseSeed })) return joinedPump(kit, joinedPumpLayout(kit.variant.mj));
     if (slab) kit.slab('concrete', kit.clear, 0, CURB_MM);
     const foot = slab ? CURB_MM - SINK_MM : 0;
     const [radius, height, cap, shift] = SMALL_PUMP_MM;
@@ -1517,6 +1520,21 @@ function pumpHousing(kit, low, high) {
     const top = high[2] - lidDrop - lidTall - ventGap * (slat + 1);
     kit.add('steelStub', box(low[0] + ventInset, high[1] - SINK_MM, top - ventTall, high[0] - ventInset, high[1] + lidOver, top));
   }
+}
+
+// A pump joined to a Water main: the main's pipe runs into its tank (drawn only), outlet and housing as laid out
+function joinedPump(kit, layout) {
+  const { tank, inlet, outlet, housing } = layout;
+  const [x, y] = tank.at;
+  kit.add('steel', cyl(x, y, 0, tank.top, tank.radius, tank.radius, 14));
+  kit.add('hazard', cyl(x, y, tank.top, tank.top + tank.cap, tank.radius, tank.radius * 0.7, 14));
+  const along = (alongX, poly, from, to) => (alongX ? prismX(poly, from, to) : prismY(poly, from, to));
+  const [low, high] = layout.side === 0 ? [CELL_MM - inlet.to - SINK_MM, CELL_MM - inlet.from] : [inlet.from, inlet.to + SINK_MM];
+  if (kit.forms) kit.add('steel', along(layout.alongU, octagon(inlet.along, inlet.height, inlet.radius), low, high));
+  const outletFrom = outlet.from - SINK_MM;
+  kit.add('steel', prismY(octagon(outlet.at[0], outlet.height, outlet.radius), outletFrom, outlet.to));
+  const [x0, y0, x1, y1] = housing.box;
+  pumpHousing(kit, [x0, y0, 0], [x1, y1, housing.top]);
 }
 
 const SOURCE_BODIES = { scrapsolar: 'scrapsolar', scrapwater: 'scrapwater', water: 'waterworks', solararray: 'solararray', cistern: 'cistern', scraplamp: 'scraplamp' }; // Arcology sources and the Scrappy lamp, with their own body

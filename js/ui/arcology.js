@@ -334,6 +334,7 @@ export function setupArcology(app, hooks) {
     const looked = Number.isInteger(piece.look) ? { ...instance, look: piece.look } : { ...instance, ...stampLook(instance, 0) };
     if (piece.pid !== undefined) looked.pid = piece.pid;
     if (piece.pe !== undefined) looked.pe = piece.pe;
+    if (Array.isArray(piece.mj)) looked.mj = [...piece.mj];
     // Legacy looks only with the Home Makeover badge (Run M7)
     if (HOME_LOOK_FAMILIES.includes(instance.family)) {
       if (!legacyHeld()) looked.lg = 0;

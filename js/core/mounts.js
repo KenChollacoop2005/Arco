@@ -6,7 +6,8 @@ import { buildRecipe } from './recipes.js';
 import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
-import { basicSourceId } from './fx.js';
+import { basicSourceId, isBasicPump } from './fx.js';
+import { joinedPumpLayout, mainJoins } from './mainjoin.js';
 import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, lookEraOf, isScrappy, scrappyGroups, scrappyLinks } from './plots.js';
 import { isPvcLook } from './hydroplan.js';
 import { bridgeBeds } from './archbridge.js';
@@ -563,6 +564,8 @@ export const portRulesOf = (variant) => withService(variant.hub ? HUB_PORTS : (v
 
 // String ports of a variant in its local mesh frame, from its seed
 export function variantMounts(variant, rules = portRulesOf(variant)) {
+  // A pump joined to a Water main: fixed spots from its joined layout, the inlet hidden (Run M13)
+  if (Array.isArray(variant.mj) && isBasicPump(variant)) return joinedPumpLayout(variant.mj).ports.map((port, index) => ({ index, type: port.type, capacity: PORT_TYPES[port.type].capacity, roof: false, side: port.side, position: [...port.position], normal: [SIDES[port.side][0], SIDES[port.side][1], 0], surface: 'steel', stemMm: PORT_PAST_MM, ...(port.joined ? { joined: true } : {}) }));
   // A skinned piece keeps the ports of its plain self
   if (variant.sk !== undefined) return variantMounts({ ...normalizeVariant({ ...variant, sk: undefined, mask: 0 }), ...(variant.pe !== undefined ? { pe: variant.pe } : {}), ...(variant.sv ? { sv: variant.sv } : {}) }, rules);
   // A hydroponic's look places its ports on its own containers (Run M10)
@@ -888,6 +891,7 @@ function bridgeHydroMoves(instance, entry) {
   return moved;
 }
 
+export const JOINED = 'joined'; // a port a Water main join hides (Run M13)
 export const GROUPED = 'grouped'; // a linked Scrappy group's extra port: hidden, but an old line on it still feeds the group
 
 // A lone full hydroponic of the PVC look: its tables leave every port spot in place
@@ -1024,6 +1028,8 @@ export function structureMounts(modules, boxes = worldColliders(modules), { stri
   const plots = strict ? plotCover(modules, boxes, byId) : null;
   const rows = modules.some((instance) => instance.family === ARCH_FAMILY) ? bridgeBeds(modules) : new Map();
   const ports = [];
+  // Ports a main join hides: the pump's inlet and the main outlet it meets (Run M13)
+  const joinedOutlets = new Set(mainJoins(modules).map((join) => `${join.main}:${(join.side + 2) & 3}`));
   for (const instance of modules) {
     if (only && !only.has(instance.id)) continue;
     const moved = rows.has(instance.id) ? bridgeInlets(instance, rows.get(instance.id)) : null;
@@ -1034,6 +1040,10 @@ export function structureMounts(modules, boxes = worldColliders(modules), { stri
       const reason = strict ? strictReason(port, instance, boxes, byId, plots) : coverOf(port, instance, boxes, byId, false);
       const local = pose && moved.get(port.index);
       const grouped = reason === GROUPED;
+      if (port.joined || (port.type === 'water-out' && joinedOutlets.has(`${instance.id}:${port.side}`))) {
+        ports.push({ ...port, joined: true, active: false, reason: JOINED });
+        continue;
+      }
       ports.push({ ...port, ...(local ? { position: poseApply(pose, ...local) } : {}), active: !reason || grouped, reason, ...(grouped ? { grouped: true } : {}) });
     }
   }

@@ -1,4 +1,5 @@
 import { emptyWiring, keepWiring, mapWiring, withoutBrokenLines } from './wiring.js';
+import { settleJoins } from './mainjoin.js';
 import { CELL_MM, STORY_MM, MAX_MODULES } from '../config.js';
 import { columnTop, footprintCells, footprintSize, worldFromModules, worldHeight, instanceCells, instanceInZone, moduleAt, SIDES } from './grid.js';
 import { FAMILIES, isDocked, normalizeVariant } from './catalog.js';
@@ -233,6 +234,16 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
     if (checked.removed > 0 && rules.covered) rules.covered(checked.removed);
   }
 
+  // Main joins after a change in the Arcology; a pump whose join changes loses its lines (Run M13)
+  function withJoins(next, ids, nextWiring) {
+    if (!rules.arcology) return [next, nextWiring];
+    const settled = settleJoins(next, ids);
+    if (settled === next) return [next, nextWiring];
+    const before = new Map(next.map((instance) => [instance.id, instance]));
+    const changed = settled.filter((instance) => before.get(instance.id) !== instance).map((instance) => instance.id);
+    return [settled, withoutLinesOf(nextWiring || keepWiring(wiring, modules, settled), changed)];
+  }
+
   const problemIds = (list) => new Set(validateStructure(worldFromModules(list), { freeSides: true, arcology: rules.arcology }).map((problem) => problem.id));
 
   // True when a change breaks a module that was fine
@@ -357,7 +368,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       // A new piece may lock in extra fields, such as an Arcology look
       if (rules.stamp) Object.assign(instance, rules.stamp(instance));
       // The placed module keeps its saved mask; neighbours adapt
-      commit(near([...modules, instance], [instance], [instance.id]));
+      commit(...withJoins(near([...modules, instance], [instance], [instance.id]), [instance.id]));
       return { ok: true, reason: '', id: instance.id };
     },
     // Picks a placed module up to move it; refused for anchors and supports
@@ -399,7 +410,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
       if (blocksFacing(next, id)) return { ok: false, reason: BLOCKS_REASON };
       lifted = null;
-      commit(near(next, [current, moved], [id]), cutFor([id]));
+      commit(...withJoins(near(next, [current, moved], [id]), [id], cutFor([id])));
       return { ok: true, reason: '', id };
     },
     remove(chosen) {
@@ -409,7 +420,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       if (lockedIn(ids)) return { ok: false, reason: LOCKED_REASON };
       if (breaksOthers(next, 0)) return { ok: false, reason: RESTS_REASON };
       if (ids.includes(lifted)) lifted = null;
-      commit(near(next, modules.filter((instance) => ids.includes(instance.id))), cutFor(ids));
+      commit(...withJoins(near(next, modules.filter((instance) => ids.includes(instance.id))), ids, cutFor(ids)));
       return { ok: true, reason: '', removed: ids };
     },
     // Quarter turn of a placed module, in place
@@ -428,7 +439,7 @@ export function createBuild(initial = [], { cap = MAX_MODULES, stream = null } =
       const next = modules.map((instance) => (instance.id === id ? turned : instance));
       if (breaksOthers(next, id)) return { ok: false, reason: RESTS_REASON };
       if (blocksFacing(next, id)) return { ok: false, reason: BLOCKS_REASON };
-      commit(near(next, [current, turned]), cutFor([id]));
+      commit(...withJoins(near(next, [current, turned]), [id], cutFor([id])));
       return { ok: true, reason: '' };
     },
     // Swap in a whole structure as one step

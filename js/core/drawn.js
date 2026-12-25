@@ -8,6 +8,7 @@ import { plinthReachMm } from './grid.js';
 import { hasPump, PT_POWER, PT_WATER } from './catalog.js';
 import { segmentHitsBox, toLocal } from './strings.js';
 import { groupAt, instanceMounts } from './mounts.js';
+import { mainJoins } from './mainjoin.js';
 import { shapeBounds } from './wires.js';
 import { fxOf, arcOf, isBasicTank, pumpHead, wireBudget, gravityHead, builtInLift } from './fx.js';
 
@@ -282,6 +283,8 @@ const CLIMB_TOL = AXIS_TOL_MM / STORY_MM; // stories below this are no climb
 // start: {head, gravity, lift, pull}; head: the line's full head; up: its rise in stories
 export function waterPaid(start, head, up) {
   const lift = start.lift || 0;
+  // Pumped water from a pump joined to a Water main climbs the main's lift free (Run M13)
+  if (!start.gravity && lift > 0 && up > CLIMB_TOL) return { ok: true, head: head - Math.min(up, lift) * HEAD_PER_STORY_UP, lift: 0, charge: 0 };
   if (!start.gravity || up <= CLIMB_TOL) return { ok: true, head, lift: start.gravity ? lift : 0, charge: 0 };
   const climb = Math.max(0, up - lift);
   const charge = climb > CLIMB_TOL ? climb * HEAD_PER_STORY_UP : 0;
@@ -308,6 +311,9 @@ export function pullAt(modules, port) {
   const pump = instance && hasPump(instance) ? PUMP_KINDS[instance.family] : null;
   return pump ? pumpHead(instance, pump) : 0;
 }
+
+// The main's lift a joined pump adds to its own head, else 0 (Run M13)
+const joinedLiftOf = (modules, instance) => (Array.isArray(instance.mj) ? (mainJoins(modules).find((join) => join.pump === instance.id) || { lift: 0 }).lift : 0);
 
 // Lift field, only when there is one
 const liftOf = (lift) => (lift > 0 ? { lift } : {});
@@ -370,7 +376,7 @@ export function headAt(modules, lines, port, seen = new Set()) {
   if (!instance || port.roof) return { head: GRAVITY_HEAD, gravity: true };
   const pump = hasPump(instance) ? PUMP_KINDS[instance.family] : null;
   // A pump's head, less what it spends pulling water up its inlet
-  if (pump) return { head: pumpHead(instance, pump) - inletCharge(modules, lines, instance, pumpHead(instance, pump), seen), gravity: false };
+  if (pump) return { head: pumpHead(instance, pump) - inletCharge(modules, lines, instance, pumpHead(instance, pump), seen), gravity: false, ...liftOf(joinedLiftOf(modules, instance)) };
   if (instance.hub) return { head: ARCOLOGY_CORE_SUPPLY.head + fxOf(instance).head, gravity: false };
   if (SOURCE_FAMILIES[instance.family] || (arcOf(instance) && isBasicTank(instance))) return { head: gravityHead(instance), gravity: !fxOf(instance).lift, ...liftOf(builtInLift(instance)) };
   let best = null;

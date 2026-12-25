@@ -89,7 +89,8 @@ export function planServices(modules, seedText, { base = null, mounts = base ? b
   const power = planPower(modules, seedText, { ports: mounts, context, wheels, extra: lightExtra, shared: powerShared, pinned: pinned.power, cuts, auto, oldPower, oneFeed });
   const pumpsOn = new Set(modules.filter((instance) => PUMP_KINDS[instance.family] && hasPump(instance) && power.consumers[instance.id] && power.consumers[instance.id].status === 'full').map((instance) => instance.id));
   const water = planWater(modules, seedText, { ports: mounts, context, powered: pumpsOn, shared, extra: addWater, pinned: pinned.water, cuts, auto });
-  const pipes = water.links.map((link) => ({
+  // A main join's link is the main's own pipe, drawn with the pump (Run M13)
+  const pipes = water.links.filter((link) => !link.joined).map((link) => ({
     ...makeString('pipe', portOf(link.fromPort), portOf(link.toPort), link.points, { spans: link.spans, collars: pipeCollars(context, link.points) }),
     units: water.solved.links[link.id].units,
     link: link.id,

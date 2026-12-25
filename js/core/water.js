@@ -7,6 +7,7 @@ import { hasPump, PT_WATER, residentCapacity } from './catalog.js';
 import { hashString, mixSeed, makeRng } from './rng.js';
 import { structureMounts } from './mounts.js';
 import { serviceBeds } from './plots.js';
+import { mainJoins } from './mainjoin.js';
 import { fxOf, arcOf, isBasicTank, pumpHead, demandWith, boostedUnits, sourceUnits, slotDemand, plotDemand, coreUnits, gravityHead, sourceLines, builtInLift } from './fx.js';
 import { stringContext, pathBlocked, pathLength } from './strings.js';
 import { pipeGraph, pipeSearch, pipePath, pathHead, graphParts } from './pipes.js';
@@ -45,6 +46,8 @@ const CLIMB_TOL = AXIS_TOL_MM / STORY_MM; // a climb this small past the lift is
 // Head after a link for flowing water: gravity water climbs only on a built-in lift or into a pump that pulls it
 // lift: stories the water may still climb free; pull: head of the pump the link feeds, 0 for anything else
 export function flowHead(head, gravity, link, lift = 0, pull = 0) {
+  // Pumped water from a pump joined to a Water main climbs the main's lift free (Run M13)
+  if (!gravity && lift > 0 && link.up > 0) return { ...linkHead(head, false, { flat: link.flat, up: link.up - Math.min(link.up, lift) }), lift: 0, charge: 0 };
   if (!gravity || link.up <= 0 || (lift <= 0 && pull <= 0)) return { ...linkHead(head, gravity, link), lift: gravity ? lift : 0, charge: 0 };
   const flat = link.flat * HEAD_PER_CELL;
   const climb = Math.max(0, link.up - lift);
@@ -154,6 +157,7 @@ export function solveWater({ nodes: given, links }) {
       // A pump's head, less what it spent pulling water up its inlet
       head = available > 0 ? Math.max(0, node.head - Math.max(0, ...flows.map((flow) => flow.charge || 0))) : 0;
       gravity = false;
+      lift = available > 0 ? node.lift || 0 : 0;
     } else if (flows.length > 0) {
       head = Math.min(...flows.map((flow) => flow.head));
       gravity = flows.some((flow) => flow.head === head && flow.gravity);
@@ -536,6 +540,17 @@ export function planWater(modules, seedText, { ports = structureMounts(modules),
     option.out.left--;
     option.inlet.left--;
     links.push({ id: links.length, from: option.from.id, to: node.id, flat: option.size.flat, up: option.size.up, length: option.route.length, port: option.inlet.index, fromPort: { module: option.out.module, index: option.out.index }, toPort: { module: option.inlet.module, index: option.inlet.index }, points: option.route.points, spans: option.route.spans });
+  }
+  // A pump joined to a Water main takes the main's water straight in, with the main's lift (Run M13)
+  for (const join of mainJoins(modules)) {
+    const from = nodes.find((node) => node.module === join.main && ['source', 'main'].includes(node.kind));
+    const to = nodes.find((node) => node.module === join.pump && ['pump', 'main'].includes(node.kind));
+    const out = ports.find((port) => port.module === join.main && port.joined && port.type === 'water-out');
+    const inlet = ports.find((port) => port.module === join.pump && port.joined && port.type === 'water-in');
+    if (!from || !to || !out || !inlet || downstream(from.id, to.id)) continue;
+    if (to.kind === 'pump') to.lift = join.lift;
+    addLink({ from, out: { ...out, left: 1 }, inlet: { ...inlet, left: 1 }, size: { flat: 0, up: 0 }, route: { points: [out.position, inlet.position], spans: [], length: 0 }, need: Infinity }, to);
+    links[links.length - 1].joined = true;
   }
   // Manual pipes first, as given; dropped ones say why
   const dropped = [];
