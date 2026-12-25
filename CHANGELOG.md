@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.55 (Dec 25, 2026)
+
+- A resident's card now shows every hate a nearby piece or neighbour gives them, as soon as it happens. A want that a Billboard turns into a hate reads HATE instead of Done, and hovering it names the piece and lights it on the plinth. Noisy pieces, a Musician next door, and a Recluse's or Celebrity's neighbours show the same way.
+- A home in the inspector shows when one of its residents has such a hate, and a piece that causes one lists who hates it.
+
 ## 0.4.54 (Dec 25, 2026)
 
 - Water and power from several lines into one piece now add up, whether the lines meet at one port or at different ports. Two solar arrays with 1.5 and 0.5 to spare now give a Home 2 of 2. Before, only one of the lines counted. Dailies up to Dec 25 score as they always did.
