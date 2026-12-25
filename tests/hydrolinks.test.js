@@ -5,12 +5,12 @@ import { ARCOLOGY_BASIC, CELL_MM, LOOK_ERA, PIECE_ID_BASE } from '../js/config.j
 import { basicById, coreInstance } from '../js/core/arcology.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { bridgeBeds } from '../js/core/archbridge.js';
-import { structureMounts, variantMounts, stemClear } from '../js/core/mounts.js';
+import { structureMounts, variantMounts, stemClear, bridgeHydroSpots, groupAt } from '../js/core/mounts.js';
 import { scrappyLinks, scrappyGroups, serviceBeds, plotBeds, withLinks, slotLayout, bridgeBedSpan } from '../js/core/plots.js';
 import { boundsOf } from '../js/core/facefit.js';
 import { box } from '../js/core/kit.js';
 import { GROUPS } from '../js/core/palette.js';
-import { isPvcLook, PVC_LOOK_ERA, bridgeHydroPlan, bridgeHydroPorts, BRIDGE_HYDRO_LOOKS, hydroLight, LIGHT_KINDS, SCRAPPY_LOOKS } from '../js/core/hydrolooks.js';
+import { isPvcLook, PVC_LOOK_ERA, bridgeHydroPlan, BRIDGE_HYDRO_LOOKS, hydroLight, LIGHT_KINDS, SCRAPPY_LOOKS } from '../js/core/hydrolooks.js';
 import { floatingParts, clippingParts } from './lookchecks.js';
 
 const SEEDS = Array.from({ length: 200 }, (_, index) => (index + 1) * 15485863 % 4294967291);
@@ -49,8 +49,11 @@ test('touching Scrappy hydroponics link: their facing ports close, they share wa
 
 test('a link draws a pipe and a wire from the base of the vessel to the cell edge, drawn only, and nothing floats or clips', () => {
   const shown = withLinks([piece('hydro', 2, 2, 1), piece('hydro', 3, 2, 2, { rot: 1 })]);
-  assert.equal(shown[0].hl, 1, 'east, in its own frame');
-  assert.equal(shown[1].hl, 2, 'west of a quarter-turned piece is its own north');
+  assert.equal(shown[0].hl & 15, 1, 'east, in its own frame');
+  assert.equal(shown[1].hl & 15, 2, 'west of a quarter-turned piece is its own north');
+  // Restated in Run M10: bits 4 to 7 keep the wire on one world side, so the west half runs it on its right
+  assert.equal(shown[0].hl >> 4, 0, 'east: the wire on its left, world north');
+  assert.equal(shown[1].hl >> 4, 2, 'west: the wire on its right, world north');
   for (const seed of SEEDS.slice(0, 60)) {
     const variant = { ...basicById('hydro').variant, lk: seed, le: 2 };
     const plain = buildRecipe({ id: 7, x: 0, y: 0, z: 0, rot: 0, ...variant }, 0.1).ops;
@@ -91,13 +94,17 @@ test('on a bridge arch a Scrappy hydroponic splits in two: slots across both sid
       assert.ok(bounds.max[2] <= RAIL.top + 1e-6, `${plan.look} ${seed}: ${op.group} under the railing top`);
       assert.ok(Math.max(Math.abs(bounds.max[acrossAxis] - CELL_MM / 2), Math.abs(bounds.min[acrossAxis] - CELL_MM / 2)) <= RAIL.face + 1e-6, `${plan.look} ${seed}: ${op.group} inside the railings`);
     }
-    // Ken, Run M9B: both ends at one end of the walkway, side by side mid-walkway or one on each side's containers; seated and open
-    const spots = bridgeHydroPorts(seed, bw, bp - 1);
+    // Restated in Run M10 (Ken): both at one end of the walkway, one on each side's container end face, never on a post; seated and open
+    const spots = bridgeHydroSpots(bridged(seed, bp, bw));
+    assert.ok(spots.water && spots.power, `${plan.look} ${seed}: both placed`);
     assert.deepEqual(spots.water.normal, spots.power.normal);
     const [waterAcross, powerAcross] = [spots.water.position[acrossAxis] - CELL_MM / 2, spots.power.position[acrossAxis] - CELL_MM / 2];
     assert.ok(Math.sign(waterAcross) === -Math.sign(powerAcross), `${plan.look} ${seed}: one each side of the walkway's middle`);
-    if (plan.ports === 'together') assert.ok(Math.abs(waterAcross + powerAcross) < 1e-6, `${plan.look} ${seed}: centred together`);
-    for (const spot of [spots.water, spots.power]) assert.ok(stemClear(ops, spot.position, spot.normal), `${plan.look} ${seed}: port open`);
+    const containers = ops.filter((op) => !op.cut && op.role === 'container');
+    for (const spot of [spots.water, spots.power]) {
+      assert.ok(stemClear(ops, spot.position, spot.normal), `${plan.look} ${seed}: port open`);
+      assert.ok(groupAt(containers, spot.position.map((value, axis) => value - spot.normal[axis] * 0.15)), `${plan.look} ${seed}: on a container`);
+    }
     // A pipe along the deck between the two containers
     const deck = ops.filter((op) => op.group === 'linePipe' && boundsOf(op.shape).min[2] < 0.1);
     // From the feed box on one side of the walkway to the container past its other edge
@@ -122,12 +129,13 @@ test('on the arch the two ports move onto the pipe and wire ends and stay open; 
 });
 
 // Ken, Run M8: the PVC setup, home-made on the Scrappy hydroponic and neat on the full one; only new pieces roll it
-test('PVC tables: only new pieces roll it, one table or two with one turned, holes under the slots, ports on pipe and wire ends', () => {
+test('PVC tables: only new pieces roll it, one table or two with one turned, holes under the slots, ports open on their tank or box', () => {
   assert.ok(LOOK_ERA >= PVC_LOOK_ERA, 'new pieces still roll it'); // restated in Run M10: era 4 stands the water main and pump on the surface
   assert.ok(SEEDS.every((seed) => !isPvcLook(seed, 2)), 'older looks never change');
   // Older looks build exactly as before
   // Restated in Run M9B: Ken took the paving and port posts off every hydroponic look
-  assert.equal(hash({ ...basicById('hydro').variant, lk: 7919, le: 2 }), '8de4dcca390cc1d9');
+  // Restated in Run M10: Ken's port rule takes the pipe and wire end fittings off the Scrappy hydroponic, ports sit on its container
+  assert.equal(hash({ ...basicById('hydro').variant, lk: 7919, le: 2 }), 'dec9090abe9a0ab5');
   assert.equal(hash({ ...basicById('hydrofull').variant, lk: 7919, le: 2 }), 'ac853b131543766d');
   assert.equal(hash({ ...basicById('plot').variant, lk: 7919, le: 2, bp: 1, bw: 37, bj: 0, bq: 0 }), '26f9b89b7c5665b1');
   for (const id of ['hydro', 'hydrofull']) {

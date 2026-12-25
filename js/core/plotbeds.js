@@ -1,9 +1,9 @@
-import { CELL_MM, PIPE_RADIUS_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE_RIM_MM, BRIDGE_RIM_STEPS, BRIDGE_BED_WALL_MM, BRIDGE_SPLIT, SLOT_RING_REACH, PLOT_FITTING, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
+import { CELL_MM, PIPE_RADIUS_MM, BRIDGE_WALK_HALF_MM, BRIDGE_BED_STYLES, BRIDGE_RIM_MM, BRIDGE_RIM_STEPS, BRIDGE_BED_WALL_MM, BRIDGE_SPLIT, SLOT_RING_REACH, PLOT_FITTING_HALF, PLOT_LOOK, PLOT_BED, PLOT_TYPES, PLOT_TONES, PLOT_SOIL_GAP_MM, PLOT_MOUND_GAP_MM, PLOT_CORNER_SHARE } from '../config.js';
 import { box, prismX, prismY, prismZ, prism } from './kit.js';
 import { plotLook, plotPortSpots, bridgeBedSpan, bridgeSoilSpan, bridgeSides, bridgeSoilTop } from './plots.js';
 import { makeRng, mixSeed } from './rng.js';
 import { PVC_FACE_MM } from './hydroplan.js';
-import { asRole, isPvcLook, pvcSetup, linkStubs, portSpotsOf, portEnds, vesselEntry, SCRAPPY_PORT_FACE_MM } from './hydrolooks.js';
+import { asRole, isPvcLook, pvcSetup, linkStubs, portSpotsOf, portCarriers, vesselEntry } from './hydrolooks.js';
 
 // Basic plot bodies: one bed shape across a joined group, drawn cell by cell; the Scrappy hydroponic is a seeded vessel
 const PAVE_MM = 2.5; // paving under planters and tanks
@@ -1176,29 +1176,29 @@ export function plotBed(kit, type, seed, bed = {}) {
   if (type === 'hydro') {
     const rng = makeRng(own.wearSeed);
     const pvc = isPvcLook(seed, kit.lookEra);
-    const ports = { face: SCRAPPY_PORT_FACE_MM, z: PLOT_FITTING.hydro.z };
     for (const center of kit.cellCenters()) {
       const twin = !pvc && SCRAPPY_KINDS[makeRng(own.wearSeed).int(0, SCRAPPY_KINDS.length - 1)] === 'twin';
       let entry;
-      if (pvc) entry = pvcSetup(kit, type, own, center, rng, PVC_FACE_MM.hydro, ports);
-      else {
+      // Ports sit on the container face like a planter's (Run M10); PVC tables get a small tank or box where a port shows
+      if (pvc) {
+        entry = pvcSetup(kit, type, own, center, rng, PVC_FACE_MM.hydro);
+        portCarriers(kit, center, portSpotsOf(type), { entry, extent: entry.extent, shown: kit.variant.hq });
+      } else {
         asRole(kit, 'container', () => scrappyBed(kit, own, center[0], center[1], rng));
         entry = vesselEntry(kit, center, twin);
       }
-      // Ports on pipe and wire ends (Run M9B); linked neighbours get a pipe and a wire into the base instead (Run M8)
+      // Linked neighbours get a pipe and a wire into the base (Run M8)
       const linked = kit.variant.hl || 0;
-      portEnds(kit, center, portSpotsOf(type), { ...ports, entry, skip: linked });
-      if (linked) linkStubs(kit, linked, center, entry);
+      if (linked & 15) linkStubs(kit, linked, center, entry);
     }
     return;
   }
-  // A lone full hydroponic may be the neat PVC table setup (Run M8); a lone bed has no joined neighbours
+  // A full hydroponic may be the neat PVC table setup (Run M8); hydroponics never join into one bed (Run M10)
   if (type === 'hydrofull' && !bed.mask && isPvcLook(seed, kit.lookEra)) {
     const rng = makeRng(own.wearSeed);
-    const ports = { face: frameOf(type).far, z: PLOT_FITTING.hydrofull.z };
     for (const center of kit.cellCenters()) {
-      const entry = pvcSetup(kit, type, own, center, rng, PVC_FACE_MM.hydrofull, ports);
-      portEnds(kit, center, portSpotsOf(type), { ...ports, entry });
+      const entry = pvcSetup(kit, type, own, center, rng, PVC_FACE_MM.hydrofull);
+      portCarriers(kit, center, portSpotsOf(type), { entry, extent: entry.extent, shown: kit.variant.hq });
     }
     return;
   }

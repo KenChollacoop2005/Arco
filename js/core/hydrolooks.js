@@ -7,7 +7,8 @@ import { isPvcLook, PVC_PIPE_MM, bridgeHydroPlanOf, pvcLayout, BH_ALONG_MM } fro
 export { isPvcLook, PVC_LOOK_ERA, BRIDGE_HYDRO_LOOKS } from './hydroplan.js';
 
 // Hydroponic looks from Run M8: PVC tables, the two-sided bridge version, link stubs and grow lights
-// Run M9B: no paving, posts or feed box; containers stand on the surface and ports sit on pipe and wire ends
+// Run M9B: no paving, posts or feed box; containers stand on the surface
+// Run M10: ports sit on a container face, as on planters; PVC tables get a small tank or box only where a port shows
 const EDGE_MM = CELL_MM / 2; // cell edge from its centre
 const PVC_TABLE_MM = [0.35, 0.45, 0.6]; // table top thickness, leg half width, leg inset
 const PVC_CAP_MM = [0.4, 0.15]; // end cap length and extra radius
@@ -16,16 +17,16 @@ const PVC_RISER_IN_MM = [1.5, 1.2]; // a feed rises this far inside a table's en
 const PVC_INTO_MM = 0.3; // a neat feed runs this far into its pipe
 const PVC_STRETCHER_MM = [0.25, 0.9]; // bar tying two tables' legs: half thickness and height
 const SCRAPPY_FACE_MM = 8.0; // a Scrappy hydroponic's vessel face from its middle
-export const SCRAPPY_PORT_FACE_MM = 9.5; // a Scrappy hydroponic's pipe and wire ends face out here, front space still in the cell
-const PORT_END_MM = { depth: 0.6, radius: 1.5, low: 1.2, pipe: 0.35, wire: 0.14, sink: 0.4 }; // end fitting length and radius, low run height, pipe and wire radius, how far a run sinks into its container
+const PORT_END_MM = { low: 1.2, pipe: 0.35, wire: 0.14, sink: 0.4 }; // low run height, pipe and wire radius, how far a run sinks into its container
+const CARRIER_MM = { into: 0.25, step: 0.05, tank: [1.8, 2.0, 4.4], box: [1.5, 1.6, 4.2], sink: 0.3, lid: [0.25, 0.2] }; // PVC port carriers: how far one tucks under the table edge so it prints with it, edge search step; water tank and power box half width, depth, top; how far a feed runs in; tank lid rise and inset
 const WIRE_BESIDE_MM = PORT_END_MM.pipe + PORT_END_MM.wire + 0.02; // a link's wire runs this far beside its pipe
 const COUPLING_MM = [0.55, 0.8, 0.2, 0.1]; // coupling over a twin tub gap: half width, reach in past the sink, stop short of the face, stand-off round the pipe
 const TUBE_SIDES = 10; // facets round a pipe
 export const SCRAPPY_LOOKS = ['crate', 'pool', 'tub', 'barrel', 'twin']; // vessel kinds, in the roll order plotbeds uses
 const BH_TOP_MM = 5.7; // container rims stop here; linings and taps reach 0.15 more, under the 6 mm railing
 const BH_RIM_MM = 0.4; // rim over the water
+const BRIDGE_CARRIER_LOOKS = ['sink', 'gutters', 'pvc']; // bridge looks with no flat container end at the feed end: they get a small tank and box there (Run M10)
 const BH_LINK_MM = [0.35, 0.14, 9.4, 0.3]; // deck pipe radius, wire radius, where it crosses the walkway, how far it runs into a container's end
-export const BH_PORT_MM = { face: 10.4, z: 2.6, pair: 2.4 }; // bridge port ends: face along the walkway, height, and across offset when side by side
 const BH_JOINT_MM = [0.3, 0.5, 1.0]; // pipe tying two containers on one side: radius, reach into each wall, height over the higher floor
 const DECOR_MM = { pad: [0.9, 1.4, 0.08], algae: [0.35, 0.7, 0.05], buoy: [0.55, 0.45], floater: [0.9, 0.45, 0.3] }; // spare container decor: lily pad radius range and thickness, algae blob radius range and thickness, buoy radius and rise, floater half length, half width, height
 const TARPS = ['tinBlue', 'paintTeal', 'paintRose']; // tarp lining colours
@@ -91,23 +92,27 @@ function runPath(kit, group, points, radius) {
   }
 }
 
-// Pipe or wire from a container out to an end fitting at each port spot; the port sits on the fitting's face (Run M9B)
-// entry(side, across): points from inside the container to where the run leaves it, on the port's line; skip: sides drawn as links
-export function portEnds(kit, center, spots, { face, z, entry, skip = 0 }) {
-  const { depth, radius, pipe, wire } = PORT_END_MM;
-  for (const [type, side, share] of spots) {
-    if (skip & (1 << side)) continue;
+// PVC looks: a small water tank or power box beside the table at each shown port spot, fed from the table; the port sits on its face (Run M10)
+// extent(side, across, width): where the tables end toward a side within a spot's width; shown: bits of spot indexes drawn, undefined draws all (the body ports are placed on)
+export function portCarriers(kit, center, spots, { entry, extent, shown }) {
+  spots.forEach(([type, side, share], index) => {
+    if (shown !== undefined && !(shown & (1 << index))) return;
+    const power = type === 'power';
     const across = (share - 0.5) * CELL_MM;
-    const [group, thick] = type === 'power' ? ['darkStub', wire] : ['linePipeStub', pipe];
+    const [half, depth, top] = power ? CARRIER_MM.box : CARRIER_MM.tank;
+    const inner = extent(side, across, half) - CARRIER_MM.into;
+    const [near, far] = [sideAt(center, side, inner, across - half), sideAt(center, side, inner + depth, across + half)];
+    asRole(kit, 'container', () => kit.add(power ? 'tinGrey' : 'tinBlue', spanBox([near[0], near[1], 0], [far[0], far[1], top])));
+    if (!power) {
+      const [rise, inset] = CARRIER_MM.lid;
+      const [lidNear, lidFar] = [sideAt(center, side, inner + inset, across - half + inset), sideAt(center, side, inner + depth - inset, across + half - inset)];
+      asRole(kit, 'container', () => kit.add('tinBlue', spanBox([lidNear[0], lidNear[1], top - 0.05], [lidFar[0], lidFar[1], top + rise])));
+    }
     const start = entry(side, across);
     const level = start[start.length - 1][2];
-    const out = sideAt(center, side, face - depth / 2, across);
-    const points = [...start, [...out, level]];
-    if (Math.abs(level - z) > 1e-6) points.push([...out, z]);
-    asRole(kit, type === 'power' ? 'wire' : 'pipe', () => runPath(kit, group, points, thick));
-    const [normalX, normalY] = SIDE_NORMALS[side];
-    asRole(kit, 'fitting', () => kit.add(group, turnedTube(center[0], center[1], Math.atan2(normalY, normalX), across, z, radius, face - depth, face)));
-  }
+    const into = sideAt(center, side, inner + CARRIER_MM.sink, across);
+    asRole(kit, power ? 'wire' : 'pipe', () => runPath(kit, power ? 'darkStub' : 'linePipeStub', [...start, [...into, level]], power ? PORT_END_MM.wire : PORT_END_MM.pipe));
+  });
 }
 
 // Where a Scrappy vessel's runs start: low in its wall at each side's middle; a twin's tub gap gets a coupling on its y sides
@@ -135,8 +140,8 @@ function table(kit, [x, y], turn, [halfA, halfB], top, tops, legs) {
 }
 
 // PVC pipes with plant holes on one big table or two (the second turned a little): home-made on a Scrappy hydroponic, neat on the full one
-// face: the tables' outer face from the middle; ports: {face, z} of the pipe and wire ends; returns where the feed runs start
-export function pvcSetup(kit, type, look, [centerX, centerY], rng, face, ports) {
+// face: the tables' outer face from the middle; returns where the feed runs start, with extent(side): how far the tables reach toward a side
+export function pvcSetup(kit, type, look, [centerX, centerY], rng, face) {
   const { neat, rows, radius, pipeZ, top, halfA, reach, edge, tones, legs, two, tables, holes } = pvcLayout(type, look, rng, face);
   const underside = top - PVC_TABLE_MM[0];
   const was = kit.role;
@@ -164,23 +169,34 @@ export function pvcSetup(kit, type, look, [centerX, centerY], rng, face, ports) 
     for (const signA of [-1, 1]) asRole(kit, 'support', () => kit.add(legs[0], rod(legAt(0, signA, 1), legAt(1, signA, -1), half)));
   }
   const local = (x, y, z) => [centerX + x, centerY + y, z];
+  // Where the tables end toward a side within a spot's width: out from the middle until the last table top is left behind
+  const extent = (side, across, width) => {
+    const [normalX, normalY] = SIDE_NORMALS[side];
+    let reached = 0;
+    for (let offset = -width; offset <= width + 1e-9; offset += CARRIER_MM.step * 4) {
+      for (const entry of tables) {
+        const [cos, sin, halfB] = [Math.cos(entry.turn), Math.sin(entry.turn), (entry.high - entry.low) / 2];
+        for (let out = reached; out <= EDGE_MM; out += CARRIER_MM.step) {
+          const [x, y] = [normalX * out - normalY * (across + offset), normalY * out + normalX * (across + offset) - entry.middle];
+          if (Math.abs(x * cos + y * sin) <= halfA && Math.abs(-x * sin + y * cos) <= halfB) reached = Math.max(reached, out);
+        }
+      }
+    }
+    return reached;
+  };
   const yOf = (side, across) => (side === 0 ? across : -across);
   const xOf = (side, across) => (side === 1 ? -across : across);
   if (neat) {
-    // Level with the pipes: up out of a pipe's end cap or its side, then straight out
-    return (side, across) => {
-      if (side % 2 === 0) {
-        const into = (side === 0 ? 1 : -1) * (reach + PVC_CAP_MM[0] / 2);
-        return [local(into, yOf(side, across), pipeZ), local(into, yOf(side, across), ports.z)];
-      }
+    // Level with the pipes: straight out of a pipe's end cap or its side
+    return Object.assign((side, across) => {
+      if (side % 2 === 0) return [local((side === 0 ? 1 : -1) * (reach + PVC_CAP_MM[0] / 2), yOf(side, across), pipeZ)];
       const sign = side === 1 ? 1 : -1;
-      const row = sign * (rows[rows.length - 1] + PVC_INTO_MM);
-      return [local(xOf(side, across), row, pipeZ), local(xOf(side, across), row, ports.z)];
-    };
+      return [local(xOf(side, across), sign * (rows[rows.length - 1] + PVC_INTO_MM), pipeZ)];
+    }, { extent });
   }
   // Home-made: down from under a table, then low along the ground
   const { low } = PORT_END_MM;
-  return (side, across) => {
+  return Object.assign((side, across) => {
     if (side % 2 === 0) {
       const x = (side === 0 ? 1 : -1) * (halfA - PVC_RISER_IN_MM[0]);
       const y = yOf(side, across);
@@ -192,18 +208,20 @@ export function pvcSetup(kit, type, look, [centerX, centerY], rng, face, ports) 
     const sign = side === 1 ? 1 : -1;
     const y = sign * (edge - PVC_RISER_IN_MM[1]);
     return [local(xOf(side, across), y, underside), local(xOf(side, across), y, low)];
-  };
+  }, { extent });
 }
 
 // Port spots of a plot type as [type, side, along share]
 export const portSpotsOf = (type) => plotPortSpots(type);
 
 // Pipe and wire from a Scrappy hydroponic's container to the cell edge on each linked side; the neighbour draws the other half
+// mask: linked sides, and from bit 4 the sides whose wire runs on the right of the pipe, so both halves keep it on one world side (Run M10)
 export function linkStubs(kit, mask, center, entry) {
   const { pipe, wire } = PORT_END_MM;
   for (let side = 0; side < 4; side++) {
     if (!(mask & (1 << side))) continue;
-    for (const [group, thick, across] of [['linePipeStub', pipe, 0], ['darkStub', wire, WIRE_BESIDE_MM]]) {
+    const beside = mask & (1 << (side + 4)) ? -WIRE_BESIDE_MM : WIRE_BESIDE_MM;
+    for (const [group, thick, across] of [['linePipeStub', pipe, 0], ['darkStub', wire, beside]]) {
       const start = entry(side, across);
       asRole(kit, group === 'darkStub' ? 'wire' : 'pipe', () => runPath(kit, group, [...start, [...sideAt(center, side, EDGE_MM, across), start[start.length - 1][2]]], thick));
     }
@@ -212,24 +230,6 @@ export function linkStubs(kit, mask, center, entry) {
 
 // A two-sided Scrappy hydroponic's plan: look, feed end, port layout, container span across and each side's containers
 export const bridgeHydroPlan = (seed, share) => bridgeHydroPlanOf(seed, bridgeBedSpan(share));
-
-// Across offsets of a two-sided hydroponic's water and power ends: side by side mid-walkway, or one on each side's containers
-function bridgePortAcross(plan) {
-  const middle = (plan.span[0] + plan.span[1]) / 2;
-  return plan.ports === 'together' ? { water: -plan.side * BH_PORT_MM.pair, power: plan.side * BH_PORT_MM.pair } : { water: plan.side * middle, power: -plan.side * middle };
-}
-
-// Port spots of a two-sided Scrappy hydroponic in its own frame: on the pipe and wire ends at one end of the walkway
-export function bridgeHydroPorts(seed, share, axis) {
-  const plan = bridgeHydroPlan(seed, share);
-  const offsets = bridgePortAcross(plan);
-  const spot = (across) => {
-    const along = plan.end * BH_PORT_MM.face;
-    const [x, y] = axis === 0 ? [EDGE_MM + along, EDGE_MM + across] : [EDGE_MM + across, EDGE_MM + along];
-    return { position: [x, y, BH_PORT_MM.z], normal: axis === 0 ? [plan.end, 0, 0] : [0, plan.end, 0] };
-  };
-  return { water: spot(offsets.water), power: spot(offsets.power) };
-}
 
 // A Scrappy hydroponic on a bridge arch: a container against each railing standing on the deck,
 // a pipe and wire along the deck between them, and their ends at one end of the walkway
@@ -461,16 +461,25 @@ export function bridgeHydro(kit, seed, axis, share) {
     const bottom = bottoms.get(sign).bottomAt(end);
     if (bottom > 2 * pipe - 0.3) asRole(kit, 'pipe', () => round('linePipe', into, sign * middle, 0, bottom + 0.3, pipe));
   }
-  // Up from the crossing to the end fittings, where the ports sit
-  const offsets = bridgePortAcross(plan);
-  const { depth, radius: fitting } = PORT_END_MM;
-  for (const [kind, group, thick, from] of [['water', 'linePipeStub', pipe, pipe], ['power', 'darkStub', wire, wireZ]]) {
-    const across = offsets[kind];
-    const [riserX, riserY] = at(run, across);
-    const [outX, outY] = at(end * (BH_PORT_MM.face - depth / 2), across);
-    asRole(kit, kind === 'power' ? 'wire' : 'pipe', () => runPath(kit, group, [[riserX, riserY, from], [riserX, riserY, BH_PORT_MM.z], [outX, outY, BH_PORT_MM.z]], thick));
-    const [x, y] = at(0, across);
-    asRole(kit, 'fitting', () => kit.add(group, turnedTube(x, y, walkTurn + (end > 0 ? 0 : Math.PI), 0, BH_PORT_MM.z, fitting, BH_PORT_MM.face - depth, BH_PORT_MM.face)));
+  // A small water tank and power box at the feed end where the containers have no flat end for a port (Run M10)
+  if (BRIDGE_CARRIER_LOOKS.includes(plan.look)) {
+    for (const [sign, power] of [[plan.side, false], [-plan.side, true]]) {
+      const [halfWidth, depth, top] = power ? CARRIER_MM.box : CARRIER_MM.tank;
+      part(power ? 'tinGrey' : 'tinBlue', [end * (length - CARRIER_MM.into), end * (length - CARRIER_MM.into + depth)], [sign * middle - halfWidth, sign * middle + halfWidth], 0, top);
+    }
+  }
+  // Linked along the walkway (Run M10): the pipe down the middle of the deck and the wire beside it, from the crossing to the cell edge;
+  // hl bits 4 to 7 keep the wire on one world side, so the neighbour's half lines up
+  const links = kit.variant.hl || 0;
+  for (let side = 0; side < 4; side++) {
+    if (!(links & (1 << side)) || (side & 1) !== axis) continue;
+    const toward = side < 2 ? 1 : -1;
+    const beside = (links & (1 << (side + 4)) ? -1 : 1) * (side === 0 || side === 3 ? 1 : -1) * WIRE_BESIDE_MM;
+    const edge = toward * EDGE_MM;
+    asRole(kit, 'pipe', () => tubeAlong('linePipe', 0, pipe, pipe, Math.min(run, edge), Math.max(run, edge)));
+    const step = run + toward * (pipe + wire + BH_LINK_MM[3]);
+    const points = [[run, beside, wireZ], [step, beside, wireZ], [step, beside, wire], [edge, beside, wire]].map(([along, across, z]) => [...at(along, across), z]);
+    asRole(kit, 'wire', () => runPath(kit, 'darkStub', points, wire));
   }
   kit.role = was;
 }

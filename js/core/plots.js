@@ -274,8 +274,9 @@ export function withJoins(modules) {
 }
 
 // Looked joining plots with their bed: neighbour cells in their own frame (bm), cell seed (bs), group seed (bg), the group's lowest slot height (bz); render only
+// Hydroponics never join into one bed (Run M10); they still share water as one
 export function withBeds(modules) {
-  const looked = modules.filter((instance) => instance.lk !== undefined && joinTypeOf(instance));
+  const looked = modules.filter((instance) => instance.lk !== undefined && joinTypeOf(instance) && joinTypeOf(instance) !== 'hydrofull');
   if (looked.length === 0) return modules;
   const beds = new Map();
   for (const bed of plotBeds(looked)) {
@@ -302,7 +303,10 @@ export function withBeds(modules) {
 export const bedPortCount = (cells) => Math.min(PLOT_PORT_MAX, Math.ceil(Math.sqrt(Math.max(1, cells))));
 
 // Scrappy hydroponics side by side at one level link through their facing ports (Run M8)
-export const isScrappy = (instance) => instance.lk !== undefined && (basicPlotOf(instance) || {}).plot === 'hydro';
+// Any looked Scrappy hydroponic: a plan piece carries its look as look, a shown one as lk (Run M10: the game's pieces link too)
+export const isScrappy = (instance) => lookOf(instance) !== null && (basicPlotOf(instance) || {}).plot === 'hydro';
+// Look seed and era of a looked piece, from lk and le or its stored look
+export const lookEraOf = (instance) => (instance.le !== undefined ? instance.le : Number.isInteger(instance.look) && instance.lk === undefined ? Math.floor(instance.look / LOOK_SPAN) : 0);
 // World sides of each looked Scrappy hydroponic that touch another, by id
 export function scrappyLinks(modules) {
   const byCell = new Map();
@@ -350,15 +354,21 @@ export function scrappyGroups(modules) {
 }
 // Beds that share water and power: joined beds and linked Scrappy hydroponics
 export const serviceBeds = (modules) => [...plotBeds(modules), ...scrappyGroups(modules)];
-// Linked sides in each Scrappy hydroponic's own frame (hl), render only
+// Linked sides in each Scrappy hydroponic's own frame (hl), render only; bits 4 to 7 mark sides whose wire runs right of the pipe,
+// so a link's wire keeps to world north of an east-west run and world east of a north-south one on both halves (Run M10)
+export const wireRight = (worldSide) => worldSide === 1 || worldSide === 2;
 export function withLinks(modules) {
   const links = scrappyLinks(modules);
   if (links.size === 0) return modules;
   return modules.map((instance) => {
     const mask = links.get(instance.id);
-    if (!mask || instance.bp) return instance;
+    if (!mask) return instance;
     let local = 0;
-    for (let side = 0; side < 4; side++) if (mask & (1 << side)) local |= 1 << ((side - (instance.rot & 3) + 4) & 3);
+    for (let side = 0; side < 4; side++) {
+      if (!(mask & (1 << side))) continue;
+      const own = (side - (instance.rot & 3) + 4) & 3;
+      local |= (1 << own) | (wireRight(side) ? 1 << (own + 4) : 0);
+    }
     return { ...instance, hl: local };
   });
 }

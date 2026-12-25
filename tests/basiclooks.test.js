@@ -23,7 +23,11 @@ test('basic pieces get a look seed where they stand; key, price and ports stay t
       const looksMove = ['cistern', 'solararray'].includes(entry.id);
       const ports = looksMove ? variantMounts(instance).slice(0, 1) : variantMounts(instance);
       const plain = looksMove ? JSON.stringify(JSON.parse(plainPorts).slice(0, 1)) : plainPorts;
-      assert.equal(JSON.stringify(ports), plain, `${entry.id}: same ports`);
+      // Run M10 (Ken): a hydroponic look seats its ports on its own container; type, side and capacity stay
+      if (['hydro', 'hydrofull'].includes(entry.id)) {
+        const game = (list) => JSON.stringify(list.map(({ index, type, capacity, roof, side }) => ({ index, type, capacity, roof, side })));
+        assert.equal(game(variantMounts(instance)), game(JSON.parse(plainPorts)), `${entry.id}: same port types and sides`);
+      } else assert.equal(JSON.stringify(ports), plain, `${entry.id}: same ports`);
       assert.equal(variantMounts(instance).length, JSON.parse(plainPorts).length, `${entry.id}: same port count`);
       assert.ok(variantMounts(instance).every((port) => !port.extra), `${entry.id}: no extra ports`);
     }

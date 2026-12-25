@@ -41,10 +41,12 @@ test('a single plot uses the same generator; plain pieces and the Scrappy hydrop
   const plain = [piece('farm', 0, 0), piece('farm', 1, 0)];
   assert.equal(withBeds(plain), plain, 'only looked Arcology plots');
   assert.ok(shown('hydro', SHAPES.pair).every((instance) => instance.bs === undefined));
+  // Restated in Run M10 (Ken): hydroponics never join into one bed, the full one included
+  assert.ok(shown('hydrofull', SHAPES.ell).every((instance) => instance.bs === undefined && instance.bm === undefined));
 });
 
 test('the bed shape moves no slot', () => {
-  for (const id of ['farm', 'plot', 'hydrofull']) {
+  for (const id of ['farm', 'plot']) {
     const looked = withLooks(SHAPES.ell.map(([x, y]) => piece(id, x, y)));
     assert.deepEqual(withBeds(withJoins(looked)).map(slotLayout), looked.map(slotLayout), id);
   }
@@ -52,7 +54,7 @@ test('the bed shape moves no slot', () => {
 
 test('every bed shape builds as one closed solid inside its cells, with nothing over a slot and the soil under every slot', async () => {
   const solids = await getSolids();
-  for (const id of ['farm', 'plot', 'hydrofull']) {
+  for (const id of ['farm', 'plot']) {
     for (const [name, cells] of Object.entries(SHAPES)) {
       for (const instance of shown(id, cells)) {
         const built = solids.buildVariant(instance);

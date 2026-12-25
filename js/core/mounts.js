@@ -7,12 +7,12 @@ import { variantColliders } from './physics.js';
 import { makeRng, mixSeed, hashString } from './rng.js';
 import { inShape, groupAt, inBox } from './kit.js';
 import { basicSourceId } from './fx.js';
-import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, isScrappy, scrappyGroups, scrappyLinks } from './plots.js';
+import { basicPlotOf, joinsWith, plotPortSpots, plotBeds, bedPortCount, joinTypeOf, withBeds, lookOf, lookEraOf, isScrappy, scrappyGroups, scrappyLinks } from './plots.js';
 import { isPvcLook } from './hydroplan.js';
 import { bridgeBeds } from './archbridge.js';
 import { arraySideOf, ARRAY_SECOND_SIDES } from './salvage.js';
 import { hiddenSpots, bridgeInletSpot } from './plotbeds.js';
-import { bridgeHydroPorts } from './hydrolooks.js';
+import { bridgeHydroPlan } from './hydrolooks.js';
 
 export { inShape, groupAt };
 
@@ -38,6 +38,8 @@ const NUDGE_STEP_MM = 0.25; // nudge step
 const SCAN_MAX = 400; // most spots one grid scan visits
 const SPREAD_SHARE = 0.618034; // golden ratio step spreads scan visits
 const SCAN_COARSE_MM = [1, 1]; // grid along and up, over the whole wall
+const HYDRO_SPOT_MM = { step: 0.5, reach: 9, span: 3.5, floor: 1.5, behind: 0.15 }; // hydroponic port search: step, furthest along and up or down, lowest centre, probe depth behind the face
+const HYDRO_BRIDGE_Z_MM = 2.6; // a bridge hydroponic's ports start their search here and go no lower, so their skin clears the deck
 
 // Rule presets: type, sides, each, height share (z) or mm (zMm), along, capacity, roof
 const TOP_IN = { type: 'water-in', sides: 'facade', each: 'module', z: [0.86, 0.96], roof: true }; // a home's high inlet where its gutter was, dark when roofed
@@ -563,6 +565,8 @@ export const portRulesOf = (variant) => withService(variant.hub ? HUB_PORTS : (v
 export function variantMounts(variant, rules = portRulesOf(variant)) {
   // A skinned piece keeps the ports of its plain self
   if (variant.sk !== undefined) return variantMounts({ ...normalizeVariant({ ...variant, sk: undefined, mask: 0 }), ...(variant.pe !== undefined ? { pe: variant.pe } : {}), ...(variant.sv ? { sv: variant.sv } : {}) }, rules);
+  // A hydroponic's look places its ports on its own containers (Run M10)
+  if (ownLookPorts(variant)) return hydroPorts(variant, rules);
   // A basic piece's look never moves its ports, nor does a bridge planter's or bridge arch's
   if (variant.lk !== undefined || variant.bp !== undefined || variant.br !== undefined) {
     const { lk, bp, bj, bw, bq, br, ...plain } = variant;
@@ -620,6 +624,83 @@ export function variantMounts(variant, rules = portRulesOf(variant)) {
   }
   if (rules === portRulesOf(variant)) portCache.set(key, ports);
   return ports;
+}
+
+// A hydroponic look that places its own ports: a Scrappy one off the bridges, or a full one of the PVC look
+function ownLookPorts(variant) {
+  if (lookOf(variant) === null || variant.bp !== undefined || variant.br !== undefined || variant.sk !== undefined) return false;
+  const plot = (basicPlotOf(variant) || {}).plot;
+  return plot === 'hydro' || (plot === 'hydrofull' && isPvcLook(lookOf(variant), lookEraOf(variant)));
+}
+
+// Body ops of a looked piece with its render-only fields off
+const RENDER_ONLY = ['hl', 'hq', 'bm', 'bs', 'bg', 'bz', 'jn', 'js', 'look'];
+const bodyOps = (variant) => buildRecipe(Object.fromEntries(Object.entries(variant).filter(([field]) => !RENDER_ONLY.includes(field)))).ops;
+
+// A port on a container face near a spot: along the face first, then up or down, never on a leg, pipe or gap
+function containerSpot(ops, containers, rule, side, share, level, others, floor = HYDRO_SPOT_MM.floor) {
+  const { step, reach, span, behind } = HYDRO_SPOT_MM;
+  const normal = SIDES[side];
+  const levels = [level];
+  for (let offset = step; offset <= span + 1e-9; offset += step) levels.push(level - offset, level + offset);
+  const alongs = [0];
+  for (let offset = step; offset <= reach + 1e-9; offset += step) alongs.push(-Math.sign(share || 1) * offset, Math.sign(share || 1) * offset);
+  for (const height of levels.filter((each) => each >= floor)) {
+    for (const offset of alongs) {
+      const hit = edgeHit(ops, side, [0, 0], share + offset / CELL_MM, height);
+      if (!hit) continue;
+      const inside = [hit.point[0] - normal[0] * behind, hit.point[1] - normal[1] * behind, hit.point[2]];
+      if (!groupAt(containers, inside)) continue;
+      const port = portSpot(ops, rule, hit, side, others);
+      if (port) return port;
+    }
+  }
+  return null;
+}
+
+const hydroCache = new Map(); // ports per hydroponic look
+// Each spot moves onto the nearest container face; a spot with none keeps its plain one so no index moves
+function hydroPorts(variant, rules) {
+  const [lk, le] = [lookOf(variant), lookEraOf(variant)];
+  const key = `${variantKey(variant)}:l${lk}:${le}`;
+  if (hydroCache.has(key)) return hydroCache.get(key);
+  const ops = bodyOps({ ...variant, lk, le });
+  const containers = ops.filter((op) => !op.cut && op.role === 'container');
+  const { lk: shownLook, le: shownEra, look, ...plain } = variant;
+  const fallback = variantMounts(Object.fromEntries(Object.entries(plain).filter(([field]) => !RENDER_ONLY.includes(field))), rules);
+  const ports = [];
+  rules.forEach((rule, index) => {
+    const spot = containerSpot(ops, containers, rule, rule.only[0], rule.along[0] - 0.5, rule.zMm[0], ports);
+    const port = spot ? { index, type: rule.type, capacity: rule.capacity === undefined ? PORT_TYPES[rule.type].capacity : rule.capacity, roof: false, ...spot } : fallback[index];
+    if (port) ports.push(port);
+  });
+  hydroCache.set(key, ports);
+  return ports;
+}
+
+const bridgeCache = new Map(); // water and power spots per bridge hydroponic body
+// A two-sided Scrappy hydroponic's water and power: on the walkway-end faces of the containers at its feed end, one each side (Run M10)
+export function bridgeHydroSpots(variant) {
+  const key = `${variant.lk}:${lookEraOf(variant)}:${variant.bp}:${variant.bw}:${variant.bj || 0}:${variant.bq || 0}`;
+  if (bridgeCache.has(key)) return bridgeCache.get(key);
+  const axis = variant.bp - 1;
+  const plan = bridgeHydroPlan(variant.lk ?? variant.seed, variant.bw);
+  const ops = bodyOps({ ...variant, le: lookEraOf(variant), rot: 0 });
+  const containers = ops.filter((op) => !op.cut && op.role === 'container');
+  const side = SIDES.findIndex(([stepX, stepY]) => stepX === (axis === 0 ? plan.end : 0) && stepY === (axis === 0 ? 0 : plan.end));
+  const tangent = [-SIDES[side][1], SIDES[side][0]];
+  const middle = (plan.span[0] + plan.span[1]) / 2;
+  const spots = {};
+  const placed = [];
+  for (const [kind, type, sign] of [['water', 'water-in', plan.side], ['power', 'power', -plan.side]]) {
+    const across = axis === 0 ? [0, sign * middle] : [sign * middle, 0];
+    const share = (tangent[0] * across[0] + tangent[1] * across[1]) / CELL_MM;
+    const port = containerSpot(ops, containers, { type }, side, share, HYDRO_BRIDGE_Z_MM, placed, HYDRO_BRIDGE_Z_MM);
+    if (port) placed.push({ ...port, type });
+    spots[kind] = port;
+  }
+  bridgeCache.set(key, spots);
+  return spots;
 }
 
 const lookedCache = new Map(); // level outlets per piece look
@@ -788,13 +869,13 @@ function bridgeEnd(port, instance, arch) {
 // Returns a map of port index to the port in world terms, or null for any other piece
 function bridgeHydroMoves(instance, entry) {
   if (!entry || (basicPlotOf(instance) || {}).plot !== 'hydro') return null;
-  const spots = bridgeHydroPorts(lookOf(instance) ?? instance.seed, entry.bw, entry.bp - 1);
+  const spots = bridgeHydroSpots({ ...instance, lk: lookOf(instance) ?? instance.seed, bp: entry.bp, bw: entry.bw, bj: entry.bj || 0, bq: entry.bq || 0 });
   const pose = instancePose(instance);
   const turn = { turns: pose.turns, x: 0, y: 0, z: 0 };
   const moved = new Map();
   for (const port of instanceMounts(instance)) {
     const kind = port.type === 'water-in' ? 'water' : port.type === 'power' ? 'power' : null;
-    if (!kind || [...moved.values()].some((entry) => entry.type === port.type)) continue;
+    if (!kind || !spots[kind] || [...moved.values()].some((entry) => entry.type === port.type)) continue;
     const normal = poseApply(turn, ...spots[kind].normal).map((part) => Math.round(part));
     const side = SIDES.findIndex(([stepX, stepY]) => stepX === normal[0] && stepY === normal[1]);
     moved.set(port.index, { ...port, position: poseApply(pose, ...spots[kind].position), normal, side });
@@ -950,6 +1031,19 @@ export function structureMounts(modules, boxes = worldColliders(modules), { stri
     }
   }
   return ports;
+}
+
+// A PVC hydroponic off the bridges, which draws a small tank or box at each port it shows
+const carrierLook = (instance) => instance.bp === undefined && ['hydro', 'hydrofull'].includes((basicPlotOf(instance) || {}).plot) && lookOf(instance) !== null && isPvcLook(lookOf(instance), lookEraOf(instance));
+// Port spots each PVC hydroponic shows, as bits by spot (hq), render only (Run M10); placed: the game's modules the ports come from
+export function withPortCarriers(modules, placed = modules) {
+  const ids = new Set(modules.filter(carrierLook).map((instance) => instance.id));
+  if (ids.size === 0) return modules;
+  const shown = new Map();
+  for (const port of structureMounts(placed)) {
+    if (ids.has(port.module) && port.active && !port.reason) shown.set(port.module, (shown.get(port.module) || 0) | (1 << port.index));
+  }
+  return modules.map((instance) => (ids.has(instance.id) ? { ...instance, hq: shown.get(instance.id) || 0 } : instance));
 }
 
 // Ports of the named modules covered now, as module:index keys (the Arcology's rule)

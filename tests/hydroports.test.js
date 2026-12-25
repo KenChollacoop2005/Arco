@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CELL_MM, LOOK_ERA, PIECE_ID_BASE, PLOT_FITTING } from '../js/config.js';
+import { CELL_MM, LOOK_ERA, PIECE_ID_BASE } from '../js/config.js';
 import { basicById, coreInstance } from '../js/core/arcology.js';
 import { buildRecipe } from '../js/core/recipes.js';
 import { groupAt } from '../js/core/kit.js';
-import { structureMounts, variantMounts, coveredEnds, GROUPED } from '../js/core/mounts.js';
+import { structureMounts, variantMounts, coveredEnds, GROUPED, withPortCarriers, bridgeHydroSpots } from '../js/core/mounts.js';
+import { instancePose, poseApply } from '../js/core/grid.js';
 import { withoutCoveredLines } from '../js/core/wiring.js';
 import { planServices } from '../js/core/services.js';
 import { slotLayout, withLinks, plotLook } from '../js/core/plots.js';
 import { playablePort } from '../js/core/portview.js';
-import { isPvcLook, bridgeHydroPlan, bridgeHydroPorts, hydroLight, BRIDGE_HYDRO_LOOKS } from '../js/core/hydrolooks.js';
+import { isPvcLook, bridgeHydroPlan, hydroLight, BRIDGE_HYDRO_LOOKS } from '../js/core/hydrolooks.js';
 import { PVC_PIPE_MM, PVC_PLANT_LIFT_MM } from '../js/core/hydroplan.js';
 import { boundsOf } from '../js/core/facefit.js';
 import { floatingParts, clippingParts } from './lookchecks.js';
@@ -69,39 +70,58 @@ test('the powered light stands on the surface or on the piece, never on paving',
   }
 });
 
-// Ken, Run M9B: a port is the end of its pipe or wire, with a simple fitting
-test('every port sits on the face of a pipe or wire end fitting, open, at the fitting height', () => {
-  const onFitting = (ops, port) => {
-    const fittings = ops.filter((op) => op.role === 'fitting');
-    const behind = port.position.map((value, axis) => value - port.normal[axis] * 0.1);
-    return groupAt(fittings, behind);
-  };
+// Ken, Run M10: a port sits on a solid container face, like a planter's; never on a post, a disc, a pipe or a gap
+const BEHIND_MM = 0.15; // probe depth behind a port face
+const onContainer = (ops, port) => groupAt(ops.filter((op) => !op.cut && op.role === 'container'), port.position.map((value, axis) => value - port.normal[axis] * BEHIND_MM));
+test('every port sits on a container face: each Scrappy look, the PVC tables and the full tank, and both bridge ports', () => {
   for (const { name, variant, bridge } of LOOKS) {
     if (variant.hl) continue;
     const ops = opsOf(variant);
     if (bridge) {
-      const spots = bridgeHydroPorts(variant.lk, bridge.bw, bridge.bp - 1);
-      assert.deepEqual(spots.water.normal, spots.power.normal, `${name}: both at one end of the walkway`);
-      assert.equal(onFitting(ops, spots.water), 'linePipeStub', `${name}: water on a pipe end`);
-      assert.equal(onFitting(ops, spots.power), 'darkStub', `${name}: power on a wire end`);
+      const spots = bridgeHydroSpots(variant);
+      for (const kind of ['water', 'power']) assert.ok(spots[kind] && onContainer(ops, spots[kind]), `${name}: ${kind} on a container end`);
       continue;
     }
     const ports = variantMounts(variant);
     assert.equal(ports.length, isFull(variant) ? 12 : 4, `${name}: every port placed`);
-    // The plain full tank keeps its ports on its own wall, like a planter
-    const tank = isFull(variant) && !isPvcLook(variant.lk, LOOK_ERA);
-    for (const port of ports) {
-      if (tank) {
-        assert.equal(groupAt(ops.filter((op) => op.role === 'container'), port.position.map((value, axis) => value - port.normal[axis] * 0.1)), 'steel', `${name}: port ${port.index} on the tank wall`);
-        continue;
-      }
-      assert.equal(onFitting(ops, port), port.type === 'power' ? 'darkStub' : 'linePipeStub', `${name}: port ${port.index} on its end fitting`);
-      if (!isFull(variant)) assert.ok(Math.abs(port.position[2] - PLOT_FITTING.hydro.z) < 0.3, `${name}: low, at the fitting`);
+    for (const port of ports) assert.ok(onContainer(ops, port), `${name}: port ${port.index} (${port.type}) on a container`);
+  }
+});
+
+// Ken, Run M10: a side with no port shows nothing; the Scrappy hydroponic has only water in and power
+test('nothing sticks out past the containers where no port shows: no end fittings, and PVC tanks only at shown ports', () => {
+  for (const { name, variant, bridge } of LOOKS) {
+    if (bridge || variant.hl) continue;
+    assert.deepEqual([...new Set(variantMounts(variant).map((port) => port.type))].sort(), isFull(variant) ? ['power', 'water-in', 'water-out'] : ['power', 'water-in'], `${name}: port kinds`);
+    if (isPvcLook(variant.lk, LOOK_ERA)) {
+      // Two spots shown: their tank or box only, nothing at the other spots
+      const ports = variantMounts(variant);
+      const shown = opsOf({ ...variant, hq: 3 });
+      for (const port of ports) assert.equal(!!onContainer(shown, port), port.index < 2, `${name}: spot ${port.index} ${port.index < 2 ? 'has' : 'has no'} its carrier`);
+      assert.equal(opsOf({ ...variant, hq: 0 }).filter((op) => ['tinBlue', 'tinGrey'].includes(op.group) && op.role === 'container' && boundsOf(op.shape).min[2] <= 1e-6 && boundsOf(op.shape).max[0] - boundsOf(op.shape).min[0] < 4).length, 0, `${name}: none shown, no carriers`);
+      continue;
+    }
+    if (isFull(variant)) continue;
+    // A vessel: no pipe, wire or fitting past the containers' reach
+    const ops = opsOf(variant).filter((op) => !op.cut);
+    const containers = ops.filter((op) => op.role === 'container').map((op) => boundsOf(op.shape));
+    const reach = [0, 1].map((axis) => [Math.min(...containers.map((box) => box.min[axis])), Math.max(...containers.map((box) => box.max[axis]))]);
+    for (const op of ops.filter((each) => ['pipe', 'wire', 'fitting'].includes(each.role))) {
+      const bounds = boundsOf(op.shape);
+      assert.ok([0, 1].every((axis) => bounds.min[axis] >= reach[axis][0] - 1e-6 && bounds.max[axis] <= reach[axis][1] + 1e-6), `${name}: ${op.group} ${op.role} sticks out`);
     }
   }
-  // The two bridge layouts both show up
-  const layouts = new Set(SEEDS.slice(0, 60).map((seed) => bridgeHydroPlan(seed, 37).ports));
-  assert.deepEqual([...layouts].sort(), ['split', 'together']);
+});
+
+// A placed PVC unit's carriers follow the ports its bed shows
+test('a lone PVC unit draws a carrier at its shown water inlet and power feed only', () => {
+  const core = coreInstance([-4, -4]);
+  const seed = SEEDS.find((each) => isPvcLook(each, LOOK_ERA));
+  const lone = { ...basicById('hydro').variant, id: PIECE_ID_BASE + 1, x: 3, y: 3, z: 0, rot: 0, pid: 1, lk: seed, le: LOOK_ERA };
+  const [, shown] = withPortCarriers([core, lone]);
+  const open = structureMounts([core, lone]).filter((port) => port.module === lone.id && port.active && !port.reason);
+  assert.deepEqual(open.map((port) => port.type).sort(), ['power', 'water-in']);
+  assert.equal(shown.hq, open.reduce((bits, port) => bits | (1 << port.index), 0));
 });
 
 // Ken, Run M9B: one water inlet and one power feed for a linked group, like a joined planter
@@ -191,10 +211,65 @@ test('vessel and bridge plants sit in water inside a container, centred in it; s
   assert.ok(BRIDGE_HYDRO_LOOKS.includes('barrels'));
 });
 
-test('linked units still draw pipe and wire to the cell edge in place of their facing ends', () => {
-  const shown = withLinks([unit(2, 2, 1), unit(3, 2, 2)]);
-  const ops = opsOf({ ...shown[0], x: 0, y: 0 });
-  const east = ops.filter((op) => ['pipe', 'wire'].includes(op.role) && boundsOf(op.shape).max[0] >= CELL_MM - 1e-6);
-  assert.ok(east.length >= 2, 'a pipe and a wire reach the east edge');
-  assert.ok(!ops.some((op) => op.role === 'fitting' && boundsOf(op.shape).min[0] > CELL_MM / 2 + 8 && Math.abs((boundsOf(op.shape).min[1] + boundsOf(op.shape).max[1]) / 2 - CELL_MM / 2) < 1), 'no end fitting on the linked side');
+// World ends of a unit's link runs on the cell edge it shares with a neighbour, by group
+function linkEnds(instance, side) {
+  const ops = opsOf(instance).filter((op) => !op.cut && ['pipe', 'wire'].includes(op.role));
+  const pose = instancePose(instance);
+  const own = (side - (instance.rot & 3) + 4) & 3;
+  const [axis, edge] = [own & 1, own < 2 ? CELL_MM : 0];
+  return ops.filter((op) => Math.abs((own < 2 ? boundsOf(op.shape).max : boundsOf(op.shape).min)[axis] - edge) < 1e-6).map((op) => {
+    const bounds = boundsOf(op.shape);
+    const middle = [0, 1, 2].map((index) => (bounds.min[index] + bounds.max[index]) / 2);
+    middle[axis] = edge;
+    return { group: op.group, at: poseApply(pose, ...middle) };
+  });
+}
+const LINE_UP_MM = 0.05; // ends this close meet
+
+// Ken, Run M10: the wire runs beside the pipe on the same world side along the whole run, so both halves meet
+test('linked units: the pipe and wire ends of neighbours line up on the shared edge, whichever way each is turned', () => {
+  for (const [first, second] of [[0, 0], [0, 1], [1, 3], [2, 0], [3, 2], [2, 2]]) {
+    for (const seed of SEEDS.slice(0, 12)) {
+      for (const [dx, dy, side] of [[1, 0, 0], [0, 1, 1]]) {
+        const pair = withLinks([{ ...unit(2, 2, 1), lk: seed, rot: first }, { ...unit(2 + dx, 2 + dy, 2), lk: seed * 3 % 4294967291, rot: second }]);
+        const [ours, theirs] = [linkEnds(pair[0], side), linkEnds(pair[1], (side + 2) & 3)];
+        assert.ok(ours.some((end) => end.group === 'linePipeStub') && ours.some((end) => end.group === 'darkStub'), `${seed} ${first}/${second}: a pipe and a wire reach the edge`);
+        for (const end of ours) assert.ok(theirs.some((other) => other.group === end.group && Math.hypot(...end.at.map((value, axis) => value - other.at[axis])) < LINE_UP_MM), `${seed} turns ${first}/${second} side ${side}: ${end.group} meets its neighbour's`);
+      }
+    }
+  }
+});
+
+// Ken, Run M10: arch and bridge versions connect to their neighbours the same way, with no posts or floating discs
+test('two linked units on an arch: a pipe down the deck and a wire beside it meet on the shared edge', () => {
+  for (const [index, seed] of SEEDS.slice(0, 30).entries()) {
+    const [bp, bw] = [1 + (index % 2), 35 + (index % 6)];
+    const [dx, dy, side] = bp === 1 ? [1, 0, 0] : [0, 1, 1];
+    const pair = withLinks([{ ...unit(2, 2, 1), lk: seed, bp, bw, bj: 0, bq: 0 }, { ...unit(2 + dx, 2 + dy, 2), lk: SEEDS[index + 40], bp, bw, bj: 0, bq: 0 }]);
+    const [ours, theirs] = [linkEnds(pair[0], side), linkEnds(pair[1], (side + 2) & 3)];
+    assert.ok(ours.some((end) => end.group === 'linePipe') && ours.some((end) => end.group === 'darkStub'), `${seed}: a pipe and a wire reach the edge`);
+    for (const end of ours) assert.ok(theirs.some((other) => other.group === end.group && Math.hypot(...end.at.map((value, axis) => value - other.at[axis])) < LINE_UP_MM), `${seed}: ${end.group} meets its neighbour's`);
+    for (const instance of pair) {
+      const ops = opsOf(instance);
+      assert.deepEqual(floatingParts(ops), [], `${seed}: floating`);
+      assert.deepEqual(clippingParts(ops), [], `${seed}: clipping`);
+      assert.ok(!ops.some((op) => op.role === 'fitting'), `${seed}: no end fittings`);
+    }
+  }
+});
+
+// The game's pieces carry their stored look, not lk: they link and group the same way (Run M10)
+test('plan pieces with a stored look link, share one water inlet and one power feed, and place ports on their containers', () => {
+  const core = coreInstance([-4, -4]);
+  const stored = (x, y, n) => {
+    const { lk, le, ...rest } = unit(x, y, n);
+    return { ...rest, look: le * 2 ** 32 + lk };
+  };
+  const units = [stored(2, 2, 1), stored(3, 2, 2), stored(4, 2, 3)];
+  const ports = structureMounts([core, ...units]).filter((port) => port.module !== core.id);
+  assert.deepEqual(ports.filter(playablePort).map((port) => port.type).sort(), ['power', 'water-in']);
+  for (const instance of units) {
+    const ops = opsOf({ ...instance, lk: instance.look % 2 ** 32, le: LOOK_ERA });
+    for (const port of variantMounts(instance)) assert.ok(onContainer(ops, port), `unit ${instance.pid}: port ${port.index} on a container`);
+  }
 });
