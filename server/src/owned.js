@@ -4,8 +4,10 @@ import { freshRng } from '../../js/core/rng.js';
 import { residentRecord } from '../../js/core/roster.js';
 import { rollLike, likeOf } from '../../js/core/likes.js';
 import { layoutHomeFamily, puzzleHomeOf } from '../../js/core/puzzlehome.js';
+import { aimNextTo } from '../../js/core/nextto.js';
 
 export const OWNED_RESIDENTS_SQL = 'SELECT * FROM owned_residents WHERE user_id = ?1 ORDER BY acquired, id';
+export const NEIGHBOUR_POOL_SQL = 'SELECT id, status FROM owned_residents WHERE user_id = ?1 ORDER BY id'; // residents a next-to want may name
 export const OWNED_PIECES_SQL = 'SELECT * FROM owned_pieces WHERE user_id = ?1 ORDER BY acquired, id';
 export const OPEN_DELIVERIES_SQL = 'SELECT id, granted FROM deliveries WHERE user_id = ?1 AND opened IS NULL ORDER BY granted, id';
 // Live counts against the caps: residents not yet former, unopened Deliveries, pieces
@@ -48,9 +50,10 @@ export function offerRecords(puzzle, rolls, layout = null) {
 }
 
 // Bind values for INSERT_RESIDENT_SQL from a picked offer; lived: the puzzle home looked up for offers older than it
-export function offerRow(userId, rolls, offers, choice, now, origin, lived = null) {
+// pool: the player's residents a next-to want may name (neighbourPool)
+export function offerRow(userId, rolls, offers, choice, now, origin, lived = null, pool = []) {
   const row = rolls.residents.find((entry) => entry.id === choice);
   const { homeFamily, ...offer } = offers[choice];
-  const record = { ...offer, start: null, home: null, rarity: row.rarity, source: OWNED_SOURCE_DAILY, collected: now };
+  const record = aimNextTo({ ...offer, start: null, home: null, rarity: row.rarity, source: OWNED_SOURCE_DAILY, collected: now }, pool);
   return [userId, JSON.stringify(record), record.looks, row.rarity, OWNED_SOURCE_DAILY, JSON.stringify(row.perk), row.temperament, now, origin, JSON.stringify(rollPerks(record.looks, row.rarity, record.exotic || null, { values: freshRng() })), puzzleHomeOf(homeFamily ?? lived, record.looks), rollLike(record.looks)];
 }

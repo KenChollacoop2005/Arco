@@ -6,8 +6,9 @@ import {
   FEEDBACK_MAX, FEEDBACK_KINDS, FEEDBACK_TAB, FEEDBACK_VERSION, ERROR_KIND, OWNED_CAPS, ARCOLOGY_PLAN_BYTES, ARCOLOGY_OWNED_PRICE,
 } from './config.js';
 import { rollRewards, rewardView, cleanHappiness, DELIVERY_CHOICE } from '../../js/core/rewards.js';
-import { OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
+import { NEIGHBOUR_POOL_SQL, OWNED_RESIDENTS_SQL, OWNED_PIECES_SQL, OPEN_DELIVERIES_SQL, OWNED_COUNTS_SQL, INSERT_RESIDENT_SQL, GRANT_DELIVERY_SQL, DELIVERY_OF_SQL, INSERT_PIECE_SQL, ownedResidentView, pieceView, deliveryView, offerRecords, offerRow, rewardOrigin } from './owned.js';
 import { layoutHomeFamily } from '../../js/core/puzzlehome.js';
+import { neighbourPool } from '../../js/core/nextto.js';
 import { newSalt, newToken, hashPassword, checkPassword, tokenKey, passwordTicket, ticketOk, newRecoveryCode, recoverTicket, recoverTicketOk } from './auth.js';
 import { normalizeRecovery, groupRecovery } from '../../js/core/recovery.js';
 import { cleanPlan, cleanFacts, planProblems, filingOutcome, capacityOf, basicPieces, skinsOk, pieceSkinsOk, planSkinIds, ownedGroups, makeoverPlaced, withoutLegacy, newLooksKept } from '../../js/core/arcology.js';
@@ -641,10 +642,11 @@ async function pickReward(request, env) {
   const date = typeof body.date === 'string' ? body.date : '';
   const choice = typeof body.choice === 'string' ? body.choice : '';
   const now = nowOf(env).getTime();
-  const [rewards, picks, counts] = await env.DB.batch([
+  const [rewards, picks, counts, mine] = await env.DB.batch([
     env.DB.prepare('SELECT * FROM daily_rewards WHERE user_id = ?1 AND puzzle_date = ?2').bind(user.id, date),
     env.DB.prepare('SELECT choice FROM reward_picks WHERE user_id = ?1 AND puzzle_date = ?2').bind(user.id, date),
     env.DB.prepare(OWNED_COUNTS_SQL).bind(user.id),
+    env.DB.prepare(NEIGHBOUR_POOL_SQL).bind(user.id),
   ]);
   const row = rewards.results[0];
   if (!row) throw new Refusal(404, 'no-reward');
@@ -655,7 +657,7 @@ async function pickReward(request, env) {
   if (counts.results[0].residents >= OWNED_CAPS.residents) throw new Refusal(409, 'collection-full');
   const offers = JSON.parse(row.offers);
   const lived = 'homeFamily' in (offers[choice] || {}) ? null : await livedIn(env, request, user.id, date, choice);
-  const grant = env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, offers, choice, now, rewardOrigin(date), lived));
+  const grant = env.DB.prepare(INSERT_RESIDENT_SQL).bind(...offerRow(user.id, rolls, offers, choice, now, rewardOrigin(date), lived, neighbourPool(mine.results)));
   try {
     const [, granted] = await env.DB.batch([
       env.DB.prepare('INSERT INTO reward_picks (user_id, puzzle_date, choice, picked) VALUES (?1, ?2, ?3, ?4)').bind(user.id, date, choice, now),

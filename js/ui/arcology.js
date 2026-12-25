@@ -13,6 +13,7 @@ import {
   arcologyPuzzle, ownedGroups, basicPieces, basicByKey, bricksOfKey, capacityOf, rentOf, planProblems, planServiceRent, planLayout, residentFacts, residentKey, cleanPlan, servedBy,
   planEffects, bricksBreakdown, effectsSpec, dreamRentOf, payerRent, coreCellOf, knownPart, skinTargetsOf, liftBasicSkins, skinRole, arcologyPlinth, sceneProblem, workingAmenities, paidPercent,
 } from '../core/arcology.js';
+import { liveWants } from '../core/nextto.js';
 import { homeFits } from '../core/perkeffects.js';
 import { streamFrom } from '../core/stream.js';
 import { renderActivePerks } from './perkpanel.js';
@@ -455,6 +456,9 @@ export function setupArcology(app, hooks) {
     const user = hooks.api.user();
     if (!result.ok || !user || user.id !== asked) return false;
     data = result.data;
+    // A next-to want whose resident has left reads as the generic neighbour want
+    const live = new Set((data.residents || []).map((entry) => residentKey(entry.id)));
+    for (const entry of data.residents || []) if (entry.record) entry.record = { ...entry.record, wants: liveWants(entry.record.wants, live) };
     dataOwner = asked;
     farm.setCrops(data.crops, data.now);
     return true;

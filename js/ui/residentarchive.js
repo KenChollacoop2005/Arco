@@ -9,6 +9,8 @@ import { COPY } from './copy.js';
 import { temperamentLines } from './perktext.js';
 import { SYNC_CAPS, DEFAULT_RESIDENT_SOURCE } from '../config.js';
 import { residentOrigin } from '../core/roster.js';
+import { residentKey, ownedIdOf } from '../core/arcology.js';
+import { liveWants } from '../core/nextto.js';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (match, name) => String(values[name]));
 
@@ -28,7 +30,9 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   let shown = null;
   // Owned records get their row id, since puzzle ids like r1 repeat across days
   // Perks ride along so the cards show their symbols; deployed marks those in the Arcology
-  const ownedRecord = (entry) => ({ ...entry.record, id: `owned-${entry.id}`, perks: entry.perks || entry.record.perks || null, deployed: entry.status === 'arcology' });
+  // A next-to want whose resident has left reads as the generic neighbour want
+  const liveKeys = () => new Set(owned().residents.map((entry) => residentKey(entry.id)));
+  const ownedRecord = (entry) => ({ ...entry.record, wants: liveWants(entry.record.wants, liveKeys()), id: `owned-${entry.id}`, perks: entry.perks || entry.record.perks || null, deployed: entry.status === 'arcology' });
   // In the Arcology: filed there, or housed in its draft (a draft is not filed yet)
   const placedResidents = () => withPlaces(owned().residents, housed(() => render()));
   const ownedRecords = () => placedResidents().map(ownedRecord);
@@ -55,6 +59,9 @@ export function setupResidentArchive(app, { store, showroom, archive, account, o
   };
   const cardPortrait = (record) => cardPortraitOf(figureKey(record), figureOf(record));
   const nameOf = (id) => {
+    // A want naming one of the player's own residents, by plan key
+    const own = ownedIdOf(id);
+    if (own !== null) return ([...owned().residents, ...(owned().former || [])].find((entry) => entry.id === own) || { record: { name: COPY.residentTitle } }).record.name;
     const record = (shown ? groupOf(shown.group) : store.list()).find((entry) => entry.id === id);
     return record ? record.name : COPY.residentTitle;
   };
