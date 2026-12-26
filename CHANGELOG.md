@@ -2,6 +2,11 @@
 
 One entry per version. The last number goes up for a run of fixes, the middle one for a big new feature.
 
+## 0.4.57 (Dec 26, 2026)
+
+- A pump joined to a Water main now looks joined: its tank sits against the main and takes the main's pipe, the outlet pipe comes out of the tank, and the dark box with the power port sits on the side away from the outlet. This also works for a Water main placed before 0.4.56.
+- The joined outlet is a pumped water source: it gives the main's water, lifts it the main's floors plus the pump's, and its pipes may bend 2 more times than the main's.
+
 ## 0.4.56 (Dec 26, 2026)
 
 - New Help book, from Help on the main menu or the ? on the Arcology and Collection screens: pages on the Daily, residents, building, the Arcology, the Collection, farming, the Sandbox and printing, plus a FAQ, with search and links between pages. The first Daily note links to it.
