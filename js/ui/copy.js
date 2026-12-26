@@ -217,7 +217,7 @@ export const COPY = {
   outputRelay: 'Relay: reach {reach}, carries {carries}',
   outputPipeReach: 'Pipes: head {head}, {bends} bends', // draft
   outputBuiltInLift: 'Built-in pump: lifts water up to {floors} floors.', // draft: the water main's lift (Run M10)
-  outputJoinedMain: 'Joined to the Water main: lifts water up to {floors} floors.', // draft: a pump joined to a Water main (Run M13)
+  outputJoinedMain: 'Water source (pumped), joined to the Water main: gives its {water} units of water, lifts it up to {floors} floors, pipes up to {bends} bends.', // draft: a pump joined to a Water main (Run M13B)
   outputWireReach: 'Wires: {cells} cells, {bends} bends', // draft
   bridgeRow: 'Counts as a bridge', // draft
   bridgeAbout: "An arch counts as a bridge when it's the only link between two buildings and nothing with walls is built on top. Open pieces like planters or a market are fine.", // draft
@@ -242,6 +242,7 @@ export const COPY = {
   portPower: 'Power in',
   portWaterIn: 'Water in',
   portWaterOut: 'Water out',
+  portPumpedSource: 'Water source (pumped)',
   portLine: 'Line',
   yes: 'Yes',
   no: 'No',

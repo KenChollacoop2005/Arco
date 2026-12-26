@@ -69,7 +69,7 @@ test('a join hides the main outlet and the pump inlet; the other outlets and por
   assert.deepEqual(pumpPorts.map((port) => [port.index, port.type, port.active]), [[0, 'water-in', false], [1, 'water-out', true], [2, 'power', true]], 'indices kept, inlet hidden');
   // The pump keeps its outlet facing as placed, its power on the far side
   assert.equal(pumpPorts[1].side, PUMP_OUTLET_SIDE);
-  assert.equal(pumpPorts[2].side, 0, 'main west of the pump, power east');
+  assert.equal(pumpPorts[2].side, 3, 'main west of the pump, power south, opposite the outlet');
   assert.equal(joinOf({ mj: modules[1].mj }).mj.length, 3, 'the stamp survives a plan');
   assert.deepEqual(joinOf({ mj: [1, 12, 5] }), {}, 'a stamp with the outlet facing the main is refused');
 });

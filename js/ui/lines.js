@@ -302,7 +302,7 @@ export function setupLines(app, hooks) {
       facts.append(term, value);
     }
     card.replaceChildren(
-      line('port-card-kind', COPY.portCardKinds[data.skin] || port.type),
+      line('port-card-kind', data.pumped ? COPY.portPumpedSource : COPY.portCardKinds[data.skin] || port.type),
       line('port-card-module', data.module),
       line('port-card-lines', COPY.portCardLines.replace('{used}', data.used).replace('{capacity}', data.capacity)),
       line('port-card-to', names.length > 0 ? COPY.portCardTo.replace('{names}', names.join(', ')) : COPY.portCardNone),

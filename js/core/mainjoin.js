@@ -1,6 +1,6 @@
-import { CELL_MM } from '../config.js';
+import { CELL_MM, PIPE_BENDS, JOINED_MAIN_BENDS } from '../config.js';
 import { SIDES, instancePose } from './grid.js';
-import { isBasicPump, isBasicTank, builtInLift } from './fx.js';
+import { isBasicPump, isBasicTank, builtInLift, tierLines } from './fx.js';
 import { MAIN_PORT_SPOTS_MM } from './salvage.js';
 
 // A basic pump placed against a Water main outlet joins it: the outlet runs straight into the pump (Run M13)
@@ -10,9 +10,8 @@ const ROUND_MM = 1000; // stamps keep three decimals
 const MATCH_MM = 2e-3; // a stamp still matches its main within this
 const CLEAR_MM = 3; // pump body clear of its cell edge
 const TANK_MM = [4.5, 0.5, 11, 1, 4]; // tank radius, gap from the near clear, body height, cap, base height under the body
-const OUTLET_MM = [1.2, 2.576532870531082, 3]; // outlet pipe radius, height, shift off the tank axis when it leaves away from the main
+const OUTLET_MM = [1.2, 2.576532870531082]; // outlet pipe radius, height
 const HOUSING_MM = [1, 3.9, 6, 2.5313]; // housing overlap into the tank, half width, height above the base, power port height
-const FAR_HOUSING_MM = [0.6, 7.8]; // housing gap past the outlet pipe, width, when both leave on the far face
 export const MAIN_JOIN_PIPE_MM = 1.4; // the main's outlet pipe radius, carried into the pump
 
 const round = (value) => Math.round(value * ROUND_MM) / ROUND_MM;
@@ -119,48 +118,59 @@ export function mainJoins(modules) {
 // A clean stamp from a saved piece, or nothing
 export const joinOf = (piece) => (Array.isArray(piece.mj) && piece.mj.length === 3 && Number.isInteger(piece.mj[0]) && piece.mj[0] >= 0 && piece.mj[0] <= 3 && piece.mj[0] !== PUMP_OUTLET_SIDE && piece.mj.slice(1).every((value) => Number.isFinite(value) && value >= 0 && value <= CELL_MM) ? { mj: [...piece.mj] } : {});
 
-// Joined pump layout in its own frame: tank, inlet pipe, outlet pipe, housing and port spots (shared by the recipe and its ports)
+// Joined pump layout in its own frame: tank toward the main, outlet north out of the tank, housing on the south (Run M13B)
 export function joinedPumpLayout(mj) {
   const [side, along, height] = mj;
   const [radius, gap, body, cap, base] = TANK_MM;
-  const [pipe, outletZ, shift] = OUTLET_MM;
+  const [pipe, outletZ] = OUTLET_MM;
   const [overlap, halfWidth, housingTall, powerZ] = HOUSING_MM;
-  const [housingGap, housingWide] = FAR_HOUSING_MM;
   const far = CELL_MM - CLEAR_MM;
   // u runs from the main's face into the pump, v along that face
   const at = (u, v) => (side === 2 ? [u, v] : side === 0 ? [CELL_MM - u, v] : [v, u]);
   const alongU = side !== 3;
   const tankU = CLEAR_MM + radius + gap;
-  const middle = CELL_MM / 2;
-  const tankAt = at(tankU, middle);
-  const inletEnd = tankU - Math.sqrt(Math.max(0, radius * radius - (along - middle) ** 2));
-  const box = (u0, v0, u1, v1) => {
-    const [ax, ay] = at(u0, v0);
-    const [bx, by] = at(u1, v1);
-    return [Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by)];
-  };
-  // Outlet north: across the main's face from the tank, or out the far face beside the housing
-  const across = side !== 3;
-  const outletV = across ? middle : middle - shift;
-  const outletStart = across ? middle + radius : tankU + Math.sqrt(radius * radius - shift * shift);
-  const housingFrom = tankU + radius - overlap;
-  const housing = across ? box(housingFrom, middle - halfWidth, far, middle + halfWidth) : box(housingFrom, outletV + pipe + housingGap, far, outletV + pipe + housingGap + housingWide);
-  const powerV = across ? middle : outletV + pipe + housingGap + housingWide / 2;
-  const outletPort = across ? at(tankU, far) : at(far, outletV);
+  const tankV = Math.min(far - radius, Math.max(CLEAR_MM + radius, along));
+  const tankAt = at(tankU, tankV);
+  const inletEnd = tankU - Math.sqrt(Math.max(0, radius * radius - (along - tankV) ** 2));
+  // Housing opposite the outlet: along the south face, or beside the tank when the main is south
+  const wide = halfWidth * 2;
+  const east = tankAt[0] <= CELL_MM / 2;
+  const housing = side === 3
+    ? [tankAt[0] + radius - overlap, CLEAR_MM, far, CLEAR_MM + wide]
+    : [east ? tankAt[0] : tankAt[0] - wide, CLEAR_MM, east ? tankAt[0] + wide : tankAt[0], tankAt[1] - radius + overlap];
+  const power = side === 3
+    ? { side: 0, position: [far, (housing[1] + housing[3]) / 2, powerZ] }
+    : { side: 3, position: [(housing[0] + housing[2]) / 2, CLEAR_MM, powerZ] };
   return {
     side,
     alongU,
     tank: { at: tankAt, radius, base, top: base + body, cap },
     inlet: { from: -CLEAR_MM, to: inletEnd, along, height, radius: MAIN_JOIN_PIPE_MM },
-    outlet: { across, at: across ? tankAt : at(0, outletV), from: outletStart, to: far, height: outletZ, radius: pipe },
+    outlet: { at: tankAt, from: tankAt[1] + radius, to: far, height: outletZ, radius: pipe },
     housing: { box: housing, top: base + housingTall },
     ports: [
       { type: 'water-in', side, position: [...at(CLEAR_MM, along), height], joined: true },
-      { type: 'water-out', side: PUMP_OUTLET_SIDE, position: [...outletPort, outletZ] },
-      { type: 'power', side: opposite(side), position: [...at(far, powerV), powerZ] },
+      { type: 'water-out', side: PUMP_OUTLET_SIDE, position: [tankAt[0], far, outletZ] },
+      { type: 'power', ...power },
     ],
   };
 }
 
 // Floors a joined outlet lifts: the main's built-in lift and the pump's own
 export const joinedLift = (mainLift, pumpHead, headPerStory) => mainLift + Math.floor(pumpHead / headPerStory);
+
+// A pump stamped as joined: its outlet is a pumped water source
+export const isJoinedPump = (instance) => isBasicPump(instance) && Array.isArray(instance.mj);
+
+// The main a pump is joined to now, or null
+export function joinedMainOf(modules, instance) {
+  if (!isJoinedPump(instance)) return null;
+  const join = mainJoins(modules).find((entry) => entry.pump === instance.id);
+  return join ? modules.find((entry) => entry.id === join.main) || null : null;
+}
+
+// Extra pipe bends a joined outlet gives: the main's own and two more
+export function joinedBends(modules, instance) {
+  const main = joinedMainOf(modules, instance);
+  return main ? (tierLines(main) || { pipeBends: PIPE_BENDS }).pipeBends - PIPE_BENDS + JOINED_MAIN_BENDS : 0;
+}

@@ -8,6 +8,7 @@ import { powerGraph, wireBetween, powerRole } from './power.js';
 import { lineBetween } from './lines.js';
 import { checkLine, headAt, wireStartAt, linePoints, stemLine, waterPaid, pullAt } from './drawn.js';
 import { fxOf, tierBends } from './fx.js';
+import { joinedBends } from './mainjoin.js';
 
 export const WIRE_TYPES = ['power', 'water', 'line']; // string types a player can connect
 export const PAIR_CAPS = { power: MAX_WIRES_PER_PAIR, water: MAX_PIPES_PER_PAIR, line: MAX_LINES_PER_PAIR }; // most strings per port pair
@@ -272,7 +273,7 @@ function plainHead(base, wiring, connection, first, second, result) {
 export function drawnStart(base, wiring, connection, first, second) {
   const ended = [...new Set([first, second].filter(Boolean).map((port) => port.module))].map((id) => base.modules.find((instance) => instance.id === id));
   // Perks and source tiers at either end: more bends, or none counted for wires
-  const bends = ended.reduce((sum, instance) => sum + (fxOf(instance).bends[connection.type] || 0) + tierBends(instance, connection.type), 0);
+  const bends = ended.reduce((sum, instance) => sum + (fxOf(instance).bends[connection.type] || 0) + tierBends(instance, connection.type) + (connection.type === 'water' ? joinedBends(base.modules, instance) : 0), 0);
   const extra = { ...(bends > 0 ? { bends } : {}), ...(connection.type === 'power' && ended.some((instance) => fxOf(instance).nolimit) ? { nolimit: true } : {}) };
   if (connection.type === 'water') return { ...headAt(base.modules, drawnLines(base, wiring, 'water', connection), first), pull: pullAt(base.modules, second), ...extra };
   if (connection.type === 'line') return { used: 0 };

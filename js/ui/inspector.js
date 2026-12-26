@@ -1,4 +1,4 @@
-import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, WALKING_ENABLED, BRIDGE_FAMILIES, ARCOLOGY_MAIN_LIFT, HEAD_PER_STORY_UP, PUMP_KINDS } from '../config.js';
+import { STORY_MM, MAX_OVERHANG_DEG, MAX_BRIDGE_MM, MIN_WALL_MM, BED_MM, WALKING_ENABLED, BRIDGE_FAMILIES, ARCOLOGY_MAIN_LIFT, HEAD_PER_STORY_UP, PUMP_KINDS, ARCOLOGY_HIGH_SUPPLY, ARCOLOGY_SOURCE_LINES, JOINED_MAIN_BENDS } from '../config.js';
 import { lightRadius } from '../core/lights.js';
 import { withReason } from './residentview.js';
 import { fitStatus } from '../core/checks.js';
@@ -15,7 +15,7 @@ import { playablePort, HIDDEN_PORT_TYPES, portSkin } from '../core/portview.js';
 import { PORT_COLORS } from '../render/portmarks.js';
 import { serviceOutput } from '../core/output.js';
 import { tierLines, arcologyHeightShare, isBasicTank, isBasicPump, pumpHead } from '../core/fx.js';
-import { joinedLift } from '../core/mainjoin.js';
+import { joinedLift, isJoinedPump } from '../core/mainjoin.js';
 import { isStructural } from '../core/perkeffects.js';
 import { archBridges } from '../core/archbridge.js';
 import { rolesOf } from '../core/water.js';
@@ -151,7 +151,7 @@ export function walkingText(walking, id, label = (type) => type) {
 
 const PORT_COPY = { power: 'portPower', 'water-in': 'portWaterIn', 'water-out': 'portWaterOut', line: 'portLine' }; // port type to copy key
 // Power ports by role: source, relay or Power in; others by type
-const portName = (type, variant, port = { type }) => (type === 'power' ? COPY.portCardKinds[portSkin(port, variant)] : COPY[PORT_COPY[type]] || type);
+const portName = (type, variant, port = { type }) => (type === 'power' ? COPY.portCardKinds[portSkin(port, variant)] : type === 'water-out' && isJoinedPump(variant) ? COPY.portPumpedSource : COPY[PORT_COPY[type]] || type);
 const CUTTABLE = { pipes: 'water', wires: 'power', lines: 'line', lights: 'line' }; // service lists by string type
 const hexColor = (value) => '#' + value.toString(16).padStart(6, '0');
 
@@ -301,7 +301,7 @@ function outputBlock(variant, flows, arcology = false, homes = true) {
     if (tier) block.append(node('p', 'output-note', fillIn(COPY.outputPipeReach, { head: tier.head, bends: tier.pipeBends })));
     if (arcology && isBasicTank(variant)) block.append(node('p', 'output-note', fillIn(COPY.outputBuiltInLift, { floors: ARCOLOGY_MAIN_LIFT })));
     // A pump joined to a Water main lifts with both (Run M13)
-    if (arcology && isBasicPump(variant) && Array.isArray(variant.mj)) block.append(node('p', 'output-note', fillIn(COPY.outputJoinedMain, { floors: joinedLift(ARCOLOGY_MAIN_LIFT, water.head === null ? pumpHead(variant, PUMP_KINDS[variant.family]) : water.head, HEAD_PER_STORY_UP) })));
+    if (arcology && isBasicPump(variant) && Array.isArray(variant.mj)) block.append(node('p', 'output-note', fillIn(COPY.outputJoinedMain, { water: units(ARCOLOGY_HIGH_SUPPLY, 'water'), bends: ARCOLOGY_SOURCE_LINES.high.pipeBends + JOINED_MAIN_BENDS, floors: joinedLift(ARCOLOGY_MAIN_LIFT, water.head === null ? pumpHead(variant, PUMP_KINDS[variant.family]) : water.head, HEAD_PER_STORY_UP) })));
   }
   if (relay) main('bolt', fillIn(COPY.outputRelay, { reach: relay.reach, carries: relay.carries }));
   for (const text of notes) block.append(node('p', 'output-note output-supply', text));

@@ -44,7 +44,7 @@ export function stringContext(modules) {
     boxesNear: planIndex(boxes),
     byId,
     opsOf(instance) {
-      const key = variantKey(instance) + (instance.pe === 0 ? '|pe0' : '') + (instance.lk !== undefined ? `|l${instance.lk}.${instance.le || 0}` : '');
+      const key = variantKey(instance) + (instance.pe === 0 ? '|pe0' : '') + (instance.lk !== undefined ? `|l${instance.lk}.${instance.le || 0}` : '') + (Array.isArray(instance.mj) ? `|n${instance.mj.join('.')}` : '');
       if (!ops.has(key)) ops.set(key, buildRecipe(instance).ops);
       return ops.get(key);
     },

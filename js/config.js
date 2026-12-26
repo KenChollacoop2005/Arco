@@ -928,6 +928,7 @@ export const ARCOLOGY_HEIGHT_ROUND = 0.25; // raised Arcology output rounded dow
 export const ARCOLOGY_MID_BRICKS = 7; // draft: Bricks of a mid tier source
 export const ARCOLOGY_HIGH_SUPPLY = 8; // draft: units the generator room or water main supplies
 export const ARCOLOGY_MAIN_LIFT = 2; // draft: floors the water main's built-in pump lifts its water, head is spent only across
+export const JOINED_MAIN_BENDS = 2; // draft: pipe bends a pump joined to the main adds to the main's
 export const ARCOLOGY_SOURCE_LINES = {
   scrappy: { head: 3, pipeBends: 6, wire: 5, wireBends: 4 },
   mid: { head: 4, pipeBends: 7, wire: 7, wireBends: 6 },

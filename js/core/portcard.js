@@ -3,6 +3,7 @@ import { FAMILIES } from './catalog.js';
 import { portSkin } from './portview.js';
 import { heightBonus } from './power.js';
 import { arcologyHeightShare } from './fx.js';
+import { isJoinedPump, joinedMainOf } from './mainjoin.js';
 import { NO_SCALE, shownUnits, exactUnits } from './units.js';
 
 const STRING_LISTS = ['pipes', 'wires', 'lines', 'lights']; // service lists that end on ports
@@ -14,7 +15,7 @@ const labelOf = (modules, id) => {
 };
 
 // Facts per skin: key, value and unit, read from the services plan
-function facts(skin, port, services, instance, arcology = false) {
+function facts(skin, port, services, instance, arcology = false, modules = null) {
   const power = services.power || {};
   const water = services.water || {};
   const nodeOf = (list, test) => (list || []).find((node) => node.module === port.module && test(node));
@@ -41,7 +42,10 @@ function facts(skin, port, services, instance, arcology = false) {
     const node = nodeOf(water.nodes, (entry) => ['source', 'pump'].includes(entry.kind));
     if (!node) return [];
     const head = node.head === null || node.head === undefined ? stillHead(node) : node.head;
-    return [{ key: 'units', value: round(node.supply), unit: 'units' }, { key: 'head', value: head, gravity: node.head === null || node.head === undefined }];
+    // A joined pump gives the main's water
+    const main = modules && isJoinedPump(instance) ? joinedMainOf(modules, instance) : null;
+    const mainNode = main ? (water.nodes || []).find((entry) => entry.module === main.id && entry.kind === 'source') : null;
+    return [{ key: 'units', value: round((mainNode || node).supply), unit: 'units' }, { key: 'head', value: head, gravity: node.head === null || node.head === undefined }];
   }
   if (skin === 'water-in') {
     const report = (water.consumers || {})[port.module];
@@ -76,10 +80,11 @@ export function portCard(port, { modules, services, arcology = false, scale = NO
   }
   return {
     skin,
+    ...(skin === 'water-source' && isJoinedPump(instance) ? { pumped: true } : {}),
     module: instance ? FAMILIES[instance.family].label : String(port.module),
     used: Math.min(ends.length, port.capacity),
     capacity: port.capacity,
     to: ends.map((id) => labelOf(modules, id)),
-    facts: services ? scaled(facts(skin, port, services, instance, arcology), skin, scale).map((fact) => (fact.plus ? { key: fact.key, value: `+${fact.value}`, unit: fact.unit } : fact)) : [],
+    facts: services ? scaled(facts(skin, port, services, instance, arcology, modules), skin, scale).map((fact) => (fact.plus ? { key: fact.key, value: `+${fact.value}`, unit: fact.unit } : fact)) : [],
   };
 }

@@ -92,7 +92,8 @@ export function worldBodies(modules, context) {
   const cache = new Map();
   const boxes = [];
   for (const instance of modules) {
-    const key = variantKey(instance);
+    // A joined pump's body differs from its plain self (Run M13B)
+    const key = variantKey(instance) + (Array.isArray(instance.mj) ? `|n${instance.mj.join('.')}` : '');
     if (!cache.has(key)) cache.set(key, bodyPieces(context.opsOf(instance)));
     const pose = instancePose(instance);
     for (const piece of cache.get(key)) {

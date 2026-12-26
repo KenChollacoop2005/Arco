@@ -2,6 +2,7 @@ import { PORT_PAST_MM, PORT_STEM_MAX_MM, PORT_END_SNAP_MM, POWER_SUPPLY, POWER_R
 import { endKey, stringTypeOf } from './wiring.js';
 import { frontFace } from './mounts.js';
 import { isBasicTank } from './fx.js';
+import { isJoinedPump } from './mainjoin.js';
 
 export const HIDDEN_PORT_TYPES = ['line']; // decoration hooks: never shown, hovered or pressed
 
@@ -98,7 +99,8 @@ export function portSkin(port, instance) {
   }
   if (port.type === 'water-out') {
     // Only wells, rain catchers, the Arcology Core and its basic tank make water
-    const supplied = WATER_SOURCE_FAMILIES.includes(family) || (!!instance && !!instance.hub) || isBasicTank(instance);
+    // A pump joined to a Water main is a pumped water source (Run M13B)
+    const supplied = WATER_SOURCE_FAMILIES.includes(family) || (!!instance && !!instance.hub) || isBasicTank(instance) || isJoinedPump(instance);
     return supplied && !port.pass ? 'water-source' : 'water-out';
   }
   return port.type;
